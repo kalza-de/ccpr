@@ -133,6 +133,24 @@ tree, so a binding is local and never committed. Phase advancement and
 next-step logic are a later ticket -- this module is state
 storage/mutation only.
 
+## The inbox
+
+A finding an agent makes outside its own assignment (see
+`agents/code-reviewer.md`'s Operating Rules) is filed as one file in
+`.ccpr-state/inbox/incoming/<name>.md` -- that's the agent's only
+interaction with the inbox. `ccpr.engine.inbox.ingest()` (no CLI
+wiring yet) is the other side: it validates each incoming file against
+`ccpr.schema.inbox.InboxEntry`, normalizes it, and either promotes it
+to `.ccpr-state/inbox/entries/<fingerprint>.md` -- deduplicated by a
+fingerprint over its kind/location/summary, bumping an `occurrences`
+counter on a repeat instead of writing a second entry -- or moves it
+to `.ccpr-state/inbox/rejected/<name>.md` with a sibling `.md.reason`
+file, so a malformed finding is never silently dropped. `counts()` and
+`list_entries()` read entries back for a dashboard-style view (open,
+high-severity, new-since-last-shown); `set_status()` records later
+triage (`converted` with a reference, `rejected` with a reason). v1
+only collects and shows findings -- it never blocks a gate.
+
 ## JSON Schemas
 
 `schemas/*.schema.json` (draft 2020-12) are generated from the
