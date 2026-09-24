@@ -147,6 +147,60 @@ def test_evaluate_artifact_criterion_rejects_a_path_escaping_the_project(project
     assert report.criteria[0].status == "error"
 
 
+def test_evaluate_artifact_criterion_ignores_a_heading_like_line_inside_a_fenced_code_block(project, ccpr_root):
+    (project / "docs").mkdir()
+    (project / "docs" / "SECURITY.md").write_text(
+        "Example config:\n\n```yaml\n# Auth\nenabled: true\n```\n"
+    )
+    manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["Auth"])])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "fail"
+
+
+def test_evaluate_artifact_criterion_requires_whitespace_before_a_trailing_hash(project, ccpr_root):
+    (project / "docs").mkdir()
+    (project / "docs" / "SECURITY.md").write_text("# C#\n\nDetails.\n")
+    manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["C#"])])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_artifact_criterion_rejects_an_oversized_file(project, ccpr_root):
+    (project / "docs").mkdir()
+    big = "x" * (gate._MAX_ARTIFACT_READ_SIZE + 1)
+    (project / "docs" / "BIG.md").write_text(big)
+    manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/BIG.md", sections=["Auth"])])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "error"
+
+
+def test_evaluate_artifact_criterion_rejects_a_non_regular_file(project, ccpr_root):
+    import os
+
+    (project / "docs").mkdir()
+    fifo_path = project / "docs" / "FIFO.md"
+    os.mkfifo(fifo_path)
+    manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/FIFO.md")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "error"
+
+
 def test_evaluate_artifact_criterion_with_no_path_is_pending_review_by_gate_by(project, ccpr_root):
     manifest = _manifest(
         "review",
