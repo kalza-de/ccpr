@@ -57,6 +57,33 @@ role is read/write-only and relies on the engine to run checks (tests,
 dependency audits, ...) as `command` criteria, judging the result
 instead of executing it directly.
 
+## Resolving playbooks: cross-file checks
+
+Per-file validation can't catch a playbook pointing at a phase that
+doesn't exist, a phase listing a step with no step file, or a team
+referencing an unknown agent -- each of those spans more than one
+file. The resolver (`ccpr.resolver`) loads every playbook and phase
+across all configured sources and checks those references: unknown
+`use`/`handoff`/agent references, duplicate playbook or phase ids
+across sources, missing or orphaned step files, and stale `based_on`
+copies (reported as a warning, not an error). Agents are only ever
+loaded from ccpr's own `agents/` directory -- a shared source or
+`.ccpr-local/` can reference an existing agent but not add new ones,
+for now.
+
+Sources are tried in order: ccpr's own root, then each
+`playbook_sources` entry from `ccpr.config.yml` (in config order),
+then a project's own `.ccpr-local/` directory (same sub-layout:
+`.ccpr-local/playbooks/`, `.ccpr-local/phases/<id>/...`). A project
+may only add new playbook/phase ids this way, never redefine one that
+already exists elsewhere.
+
+`ccpr check` runs the resolver automatically when called with no path
+arguments, appending its errors to the usual per-file output in the
+same `path:line: field: reason` format (cross-file issues have no
+line number, since they aren't tied to one YAML block). Explicit path
+arguments skip it and keep today's per-file-only behaviour.
+
 ## JSON Schemas
 
 `schemas/*.schema.json` (draft 2020-12) are generated from the
