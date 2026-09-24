@@ -1,0 +1,382 @@
+"""Tests for the inbox ingest engine (`ccpr.engine.inbox`): turns
+free-form findings an agent drops into `.ccpr-state/inbox/incoming/`
+into validated, deduplicated `.ccpr-state/inbox/entries/<id>.md`
+files, per playbook.
+"""
+
+import os
+
+import pytest
+
+from ccpr._vendor import yaml
+from ccpr.engine import gitops, inbox
+
+from _engine_test_helpers import commit_all, init_repo
+
+VALID_FIELDS = {
+    "timestamp": "2026-09-24T10:00:00+02:00",
+    "source": {"agent": "senior-developer", "phase": "p5-implementation"},
+    "kind": "bug",
+    "severity": "low",
+    "location": "scripts/ccpr/schema/loader.py:42",
+    "summary": "Edge case not covered by the current type check.",
+}
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "project"
+    init_repo(root)
+    (root / "README.md").write_text("project\n")
+    commit_all(root, "initial project state")
+    return root
+
+
+def _incoming_dir(project):
+    directory = project / ".ccpr-state" / "inbox" / "incoming"
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
+def _entries_dir(project):
+    return project / ".ccpr-state" / "inbox" / "entries"
+
+
+def _rejected_dir(project):
+    return project / ".ccpr-state" / "inbox" / "rejected"
+
+
+def _write_incoming(project, name, body="Extra context from the discovering agent.\n", **overrides):
+    fields = {**VALID_FIELDS, **overrides}
+    yaml_text = yaml.safe_dump(fields, sort_keys=False, default_flow_style=False)
+    path = _incoming_dir(project) / name
+    path.write_text(f"---\n{yaml_text}---\n{body}", encoding="utf-8")
+    return path
+
+
+# -- valid ingest --------------------------------------------------------
+
+
+def test_valid_incoming_file_becomes_an_entry_and_is_removed_from_incoming(project):
+    incoming = _write_incoming(project, "finding-1.md")
+
+    result = inbox.ingest(project)
+
+    assert not incoming.exists()
+    assert len(result.created) == 1
+    entry_files = list(_entries_dir(project).glob("*.md"))
+    assert len(entry_files) == 1
+    assert entry_files[0].stem == result.created[0].entry_id
+
+
+def test_created_entry_has_status_open_and_occurrences_one(project):
+    _write_incoming(project, "finding-1.md")
+
+    result = inbox.ingest(project)
+
+    entries = inbox.list_entries(project)
+    assert len(entries) == 1
+    assert entries[0].status == "open"
+    assert entries[0].occurrences == 1
+    assert entries[0].fingerprint == result.created[0].entry_id
+
+
+def test_entry_preserves_the_markdown_body_as_handover_context(project):
+    _write_incoming(project, "finding-1.md", body="This broke a downstream assumption.\n")
+
+    inbox.ingest(project)
+
+    entry_path = next(_entries_dir(project).glob("*.md"))
+    assert "This broke a downstream assumption." in entry_path.read_text(encoding="utf-8")
+
+
+def test_fingerprint_is_stable_across_whitespace_variants(project):
+    _write_incoming(project, "finding-a.md", location="  scripts/x.py:1  ", summary="  Two   spaces   here.  ")
+    result_a = inbox.ingest(project)
+    fp_a = result_a.created[0].entry_id
+
+    entries_dir = _entries_dir(project)
+    for p in entries_dir.glob("*.md"):
+        p.unlink()
+
+    _write_incoming(project, "finding-b.md", location="scripts/x.py:1", summary="Two spaces here.")
+    result_b = inbox.ingest(project)
+    fp_b = result_b.created[0].entry_id
+
+    assert fp_a == fp_b
+
+
+# -- deduplication --------------------------------------------------------
+
+
+def test_duplicate_finding_does_not_create_a_second_entry(project):
+    _write_incoming(project, "finding-1.md")
+    inbox.ingest(project)
+
+    _write_incoming(project, "finding-2.md")
+    result = inbox.ingest(project)
+
+    assert len(result.duplicates) == 1
+    assert len(list(_entries_dir(project).glob("*.md"))) == 1
+
+
+def test_duplicate_finding_increments_occurrences(project):
+    _write_incoming(project, "finding-1.md")
+    inbox.ingest(project)
+
+    _write_incoming(project, "finding-2.md")
+    inbox.ingest(project)
+
+    entries = inbox.list_entries(project)
+    assert len(entries) == 1
+    assert entries[0].occurrences == 2
+
+
+def test_duplicate_finding_removes_the_incoming_file(project):
+    _write_incoming(project, "finding-1.md")
+    inbox.ingest(project)
+    dup = _write_incoming(project, "finding-2.md")
+
+    inbox.ingest(project)
+
+    assert not dup.exists()
+
+
+# -- validation / rejection -----------------------------------------------
+
+
+def test_high_severity_without_condition_is_rejected_not_lost(project):
+    incoming = _write_incoming(project, "finding-1.md", severity="high")
+
+    result = inbox.ingest(project)
+
+    assert not incoming.exists()
+    assert len(result.rejected) == 1
+    assert "high_condition" in result.rejected[0].reason
+    rejected_path = _rejected_dir(project) / "finding-1.md"
+    assert rejected_path.is_file()
+    assert (_rejected_dir(project) / "finding-1.md.reason").is_file()
+    assert not list(_entries_dir(project).glob("*.md"))
+
+
+def test_invisible_character_is_rejected(project):
+    path = _incoming_dir(project) / "finding-1.md"
+    yaml_text = yaml.safe_dump(VALID_FIELDS, sort_keys=False, default_flow_style=False)
+    # U+FFFC OBJECT REPLACEMENT CHARACTER right before a key, mirroring
+    # the real-world bug find_invisible_characters() guards against.
+    path.write_text(f"---\n￼{yaml_text}---\n", encoding="utf-8")
+
+    result = inbox.ingest(project)
+
+    assert not path.exists()
+    assert len(result.rejected) == 1
+    assert (_rejected_dir(project) / "finding-1.md").is_file()
+
+
+def test_invalid_timestamp_is_rejected_not_invented(project):
+    incoming = _write_incoming(project, "finding-1.md", timestamp="not-a-timestamp")
+
+    result = inbox.ingest(project)
+
+    assert not incoming.exists()
+    assert len(result.rejected) == 1
+    assert "timestamp" in result.rejected[0].reason
+    assert not list(_entries_dir(project).glob("*.md"))
+
+
+def test_missing_timestamp_is_rejected(project):
+    fields = dict(VALID_FIELDS)
+    del fields["timestamp"]
+    yaml_text = yaml.safe_dump(fields, sort_keys=False, default_flow_style=False)
+    path = _incoming_dir(project) / "finding-1.md"
+    path.write_text(f"---\n{yaml_text}---\n", encoding="utf-8")
+
+    result = inbox.ingest(project)
+
+    assert len(result.rejected) == 1
+
+
+def test_oversized_incoming_file_is_rejected(project):
+    path = _incoming_dir(project) / "finding-1.md"
+    yaml_text = yaml.safe_dump(
+        {**VALID_FIELDS, "summary": "x" * 10}, sort_keys=False, default_flow_style=False
+    )
+    padding = "x" * (inbox.MAX_INCOMING_SIZE + 1)
+    path.write_text(f"---\n{yaml_text}---\n<!-- {padding} -->\n", encoding="utf-8")
+
+    result = inbox.ingest(project)
+
+    assert not path.exists()
+    assert len(result.rejected) == 1
+    assert "size" in result.rejected[0].reason
+    assert (_rejected_dir(project) / "finding-1.md").is_file()
+
+
+# -- hostile input ----------------------------------------------------------
+
+
+def test_symlink_in_incoming_is_skipped_and_target_untouched(project, tmp_path):
+    target = tmp_path / "outside-secret.md"
+    target.write_text("should never be read or moved\n", encoding="utf-8")
+    link = _incoming_dir(project) / "finding-1.md"
+    os.symlink(target, link)
+
+    result = inbox.ingest(project)
+
+    assert len(result.skipped) == 1
+    assert link.is_symlink()
+    assert target.read_text(encoding="utf-8") == "should never be read or moved\n"
+    assert not list(_entries_dir(project).glob("*.md"))
+    assert not _rejected_dir(project).exists() or not list(_rejected_dir(project).glob("*"))
+
+
+def test_non_markdown_file_in_incoming_is_ignored_and_reported(project):
+    stray = _incoming_dir(project) / "notes.txt"
+    stray.write_text("not an inbox entry\n", encoding="utf-8")
+
+    result = inbox.ingest(project)
+
+    assert len(result.skipped) == 1
+    assert stray.exists()
+
+
+# -- crash-safety / idempotency ---------------------------------------------
+
+
+def test_reingesting_after_a_simulated_crash_converges_to_one_entry(project, monkeypatch):
+    _write_incoming(project, "finding-1.md")
+
+    calls = {"n": 0}
+    original = inbox._remove_incoming
+
+    def _boom_once(path):
+        if calls["n"] == 0:
+            calls["n"] += 1
+            raise RuntimeError("simulated crash between write and delete")
+        return original(path)
+
+    monkeypatch.setattr(inbox, "_remove_incoming", _boom_once)
+
+    with pytest.raises(RuntimeError):
+        inbox.ingest(project)
+
+    # the target write already happened before the simulated crash
+    assert len(list(_entries_dir(project).glob("*.md"))) == 1
+    incoming_path = _incoming_dir(project) / "finding-1.md"
+    assert incoming_path.exists()
+
+    result = inbox.ingest(project)
+
+    entry_files = list(_entries_dir(project).glob("*.md"))
+    assert len(entry_files) == 1
+    assert not incoming_path.exists()
+    assert len(result.created) + len(result.duplicates) == 1
+
+
+def test_ingest_on_a_missing_incoming_dir_is_a_noop(project):
+    result = inbox.ingest(project)
+
+    assert result.created == []
+    assert result.duplicates == []
+    assert result.rejected == []
+    assert result.skipped == []
+
+
+# -- counts / new-since-marker ------------------------------------------------
+
+
+def test_counts_reports_open_and_high_totals(project):
+    _write_incoming(project, "f1.md", location="a.py:1", summary="First.")
+    _write_incoming(
+        project, "f2.md", location="b.py:2", summary="Second.", severity="high", high_condition="data_loss"
+    )
+    inbox.ingest(project)
+
+    counts = inbox.counts(project)
+
+    assert counts["open"] == 2
+    assert counts["high"] == 1
+
+
+def test_counts_new_defaults_to_open_count_with_no_marker(project):
+    _write_incoming(project, "f1.md")
+    inbox.ingest(project)
+
+    counts = inbox.counts(project)
+
+    assert counts["new"] == 1
+
+
+def test_mark_seen_then_counts_new_excludes_already_seen_entries(project):
+    _write_incoming(project, "f1.md", location="a.py:1", summary="First.", timestamp="2020-01-01T00:00:00+00:00")
+    inbox.ingest(project)
+    inbox.mark_seen(project)
+
+    _write_incoming(project, "f2.md", location="b.py:2", summary="Second.", timestamp="2099-01-01T00:00:00+00:00")
+    inbox.ingest(project)
+
+    counts = inbox.counts(project)
+    assert counts["open"] == 2
+    assert counts["new"] == 1
+
+
+def test_mark_seen_marker_lives_under_git_common_dir_not_working_tree(project):
+    inbox.mark_seen(project)
+
+    marker = gitops.common_dir(project) / "ccpr" / "inbox-last-seen"
+    assert marker.is_file()
+
+    import subprocess
+
+    status = subprocess.run(
+        ["git", "-C", str(project), "status", "--porcelain"], capture_output=True, text=True
+    ).stdout
+    assert status.strip() == ""
+
+
+# -- list_entries / set_status -------------------------------------------
+
+
+def test_list_entries_filters_by_status(project):
+    _write_incoming(project, "f1.md", location="a.py:1", summary="First.")
+    inbox.ingest(project)
+    entry_id = inbox.list_entries(project)[0].fingerprint
+
+    inbox.set_status(project, entry_id, "converted", reference="BUG-42")
+
+    open_entries = inbox.list_entries(project, status="open")
+    converted_entries = inbox.list_entries(project, status="converted")
+    assert open_entries == []
+    assert len(converted_entries) == 1
+    assert converted_entries[0].reference == "BUG-42"
+
+
+def test_set_status_converted_requires_a_reference(project):
+    _write_incoming(project, "f1.md")
+    inbox.ingest(project)
+    entry_id = inbox.list_entries(project)[0].fingerprint
+
+    with pytest.raises(inbox.InboxEntryError):
+        inbox.set_status(project, entry_id, "converted")
+
+
+def test_set_status_rejected_requires_a_reason(project):
+    _write_incoming(project, "f1.md")
+    inbox.ingest(project)
+    entry_id = inbox.list_entries(project)[0].fingerprint
+
+    with pytest.raises(inbox.InboxEntryError):
+        inbox.set_status(project, entry_id, "rejected")
+
+    inbox.set_status(project, entry_id, "rejected", reason="stale, already fixed upstream")
+    assert inbox.list_entries(project, status="rejected")[0].reason == "stale, already fixed upstream"
+
+
+def test_set_status_raises_for_an_unknown_entry_id(project):
+    with pytest.raises(inbox.EntryNotFoundError):
+        inbox.set_status(project, "0" * 16, "converted", reference="x")
+
+
+def test_set_status_rejects_a_non_hex_entry_id_before_touching_disk(project):
+    with pytest.raises(ValueError):
+        inbox.set_status(project, "../../../../etc/passwd", "converted", reference="x")
