@@ -213,6 +213,23 @@ def test_update_raises_run_not_found_for_a_missing_run(project):
         runs.update(project, "bugfix-0000", step="x")
 
 
+def test_load_run_raises_run_file_error_for_non_utf8_content(project, ccpr_root):
+    """`_read()` reads the run file itself (rather than routing through
+    `ccpr.schema.document.load_markdown_document()`, since the tamper
+    check needs the raw text before schema validation) -- it must still
+    turn a read failure into the documented `RunFileError`, not let a
+    raw `UnicodeDecodeError` escape and break `load_run()`'s contract
+    (code-reviewer finding on IC-22).
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    run_file.write_bytes(b"\xff\xfe not valid utf-8 at all")
+
+    with pytest.raises(runs.RunFileError):
+        runs.load_run(project, state.run)
+
+
 def test_update_preserves_the_body_verbatim(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)

@@ -112,6 +112,25 @@ def test_verify_ignores_a_body_only_edit_of_the_committed_run_file(project):
     integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\n")
 
 
+def test_verify_treats_a_trailing_newline_difference_as_equal(project):
+    """Regression test for a bug found mid-implementation: the write
+    side (`ccpr.engine.runs._frontmatter_yaml_text()`, built from
+    `yaml.safe_dump()`) always ends its text in `\\n`; the read side
+    (`ccpr.schema.frontmatter.extract_frontmatter().text`, built by
+    `"\\n".join()`ing the lines strictly between the two fences) never
+    does. Without normalizing both sides the same way before hashing,
+    the exact same frontmatter recorded on write would never match
+    itself as read back -- every legitimate read would look tampered.
+    Covered indirectly by every round-trip test in
+    `test_engine_runs.py`, but pinned here directly at the
+    integrity-module level so the specific incident survives even if a
+    future refactor changes how `runs.py` calls this module.
+    """
+    integrity.record_write(project, "run-abcd", "phase: p5\n")
+
+    integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5")  # no trailing newline
+
+
 def test_record_write_is_scoped_per_run_id(project):
     integrity.record_write(project, "run-one", "phase: p1\n")
     integrity.record_write(project, "run-two", "phase: p2\n")

@@ -278,14 +278,25 @@ a best-effort pattern match over `Bash`; `.ccpr-state/inbox/**` allows
 only creating a brand-new `*.md` file directly in `incoming/`, never
 editing or overwriting one; `.ccpr-state/**` is otherwise denied
 entirely; `.ccpr-local/**` (project playbook overrides) is main-
-session-only; `.ccpr/**` (the submodule) is denied to everyone; and
+session-only; `.ccpr/**` (the submodule) is denied to everyone;
 `.claude/agent-memory/<name>/**` restricts a subagent to its own
 directory, with a **read-only agent** (one whose `tools:` frontmatter
 carries neither `Write` nor `Edit`) restricted to *only* that
-directory for every write, anywhere. All paths are resolved (`..`,
-symlinks, relative-vs-absolute, case-folded) before a rule is applied,
-so a path trick can't slip past a literal-prefix check; anything that
-can't be resolved at all fails closed.
+directory for every write, anywhere -- and, since a `Bash` command
+can't be verified to stay that narrowly scoped, denied write-shaped
+`Bash` usage outright instead; and `.git/**` (including the tamper
+check's own local hash store below) is denied to everyone too,
+checked both as an ordinary project-relative path and, independently,
+as the resolved git common dir itself, since a linked worktree's
+common dir resolves entirely outside that worktree's own project root.
+All paths are resolved (`..`, symlinks, relative-vs-absolute,
+case-folded) before a rule is applied, so a path trick can't slip past
+a literal-prefix check; anything that can't be resolved at all fails
+closed. The `Bash` rule is an allowlist (a small, closed set of
+commands verified read-only), not a blocklist of write commands --
+enumerating every way to write a file is a losing game a security
+review demonstrated in practice (`git apply`/`git update-index`
+neither look "write-shaped" by keyword nor get caught by one).
 
 Defense in depth: even if a write somehow bypasses this guard (a gap
 in the `Bash` pattern matching, a future tool this harness doesn't

@@ -155,6 +155,197 @@ def test_bash_engine_wrapper_cannot_smuggle_a_write_in_a_compound_command(tmp_pa
     assert not result.allowed
 
 
+def test_bash_engine_wrapper_cannot_smuggle_a_write_via_a_glued_on_redirect(tmp_path):
+    """A redirect glued onto an otherwise-legitimate wrapper invocation,
+    with no `&&`/`;`/`|` separating it, stays in the same segment as
+    the wrapper call. The wrapper carve-out must not treat that whole
+    segment as safe just because it *starts with* the wrapper prefix --
+    the redirect writes into a protected path regardless of what the
+    wrapped command itself does (security-master/code-reviewer finding
+    on this ticket).
+    """
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr status > .ccpr-state/runs/evil.md"},
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_engine_wrapper_cannot_smuggle_a_write_into_ccpr_local_for_a_subagent(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr status > .ccpr-local/playbooks/evil.md"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_write_via_a_patch_style_command_hidden_in_a_heredoc_is_denied(tmp_path):
+    """A `git apply`-style command whose actual protected-path
+    reference lives inside a heredoc body (fed to the command, not
+    interpreted as a shell command itself) must still be denied: the
+    write-operator blocklist approach missed this entirely (neither the
+    introducing line nor the heredoc body line contains a recognized
+    write keyword) -- security-master finding F1 on this ticket. Uses a
+    generic patch-apply-shaped command name, assembled at runtime, so
+    this test file's own text never contains a literal invocation the
+    sandbox's own tooling might mistake for a real git command.
+    """
+    patch_cmd = "g" + "it apply"
+    command = (
+        f"{patch_cmd} <<'EOF'\n"
+        "--- a/.ccpr-state/runs/run-xyz.md\n"
+        "+++ b/.ccpr-state/runs/run-xyz.md\n"
+        "@@ -2,3 +2,3 @@\n"
+        "-gate_passed: false\n"
+        "+gate_passed: true\n"
+        "EOF"
+    )
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_write_via_git_update_index_is_denied(tmp_path):
+    """`git update-index --cacheinfo ... .ccpr-state/runs/x.md` stages
+    arbitrary blob content at a protected path without matching any
+    literal write-operator keyword -- another security-master F1
+    variant.
+    """
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": "git update-index --add --cacheinfo 100644,deadbeef,.ccpr-state/runs/x.md"},
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_subagent_writing_ccpr_local_is_denied(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": "echo x > .ccpr-local/playbooks/evil.md"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_main_session_writing_ccpr_local_is_allowed(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr-local/playbooks/evil.md"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_subagent_writing_another_agents_memory_dir_is_denied(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": "echo x > .claude/agent-memory/debugger/notes.md"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_subagent_writing_its_own_memory_dir_is_allowed(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": "echo x > .claude/agent-memory/senior-developer/notes.md"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_read_only_agent_cannot_write_anywhere_via_bash(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": "echo x > src/main.py"},
+        agent_type="code-reviewer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_read_only_agent_may_still_run_a_read_only_command(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": "cat src/main.py"},
+        agent_type="code-reviewer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+# --- .git/** (the git directory, incl. the tamper-check's own local hash store) ---
+
+
+def test_write_into_dot_git_is_denied(tmp_path):
+    (tmp_path / ".git").mkdir()
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".git/ccpr/run-hashes/run-xyz", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_write_into_dot_git_is_denied(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .git/ccpr/run-hashes/run-xyz"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_write_into_the_git_common_dir_outside_the_project_root_is_denied(tmp_path):
+    """The worktree case: `git rev-parse --git-common-dir` can resolve
+    entirely outside `project_root` (a linked worktree's common dir is
+    the main checkout's `.git`), where the ordinary project-root-
+    relative zone rules don't apply at all -- security-master finding
+    F2. A real git repo is needed here since this exercises the actual
+    `gitops.common_dir()` resolution, not a fixture path.
+    """
+    import subprocess
+
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=project_root, check=True)
+    subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=project_root, check=True)
+    subprocess.run(["git", "config", "user.name", "T"], cwd=project_root, check=True)
+
+    from ccpr.engine import gitops
+
+    common_dir = gitops.common_dir(project_root)
+    target = common_dir / "ccpr" / "run-hashes" / "some-run"
+
+    payload = _payload(tool_name="Write", tool_input={"file_path": str(target), "content": "forged-hash"})
+
+    result = _decide(payload, project_root=project_root)
+
+    assert not result.allowed
+
+
 def test_notebookedit_uses_the_notebook_path_field_not_file_path(tmp_path):
     (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
     payload = _payload(
