@@ -10,6 +10,7 @@ script wires that logic to stdin/exit codes correctly.
 import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -20,6 +21,26 @@ GUARD_COVERAGE = {
     "entry_script": "state_guard.py",
     "cases": {"allowed", "forbidden", "broken_input"},
 }
+
+_PROTECTED_PATH_RE = re.compile(r"mentions a protected path \(([^)]*)\)")
+
+
+def _fragments_mentioned(text):
+    """The comma-separated fragment list a Bash-guard denial's "mentions
+    a protected path (...)" reason names -- mirrors
+    tests/test_hook_state.py's helper of the same name.
+
+    The denied command segment itself is also echoed verbatim in the
+    same reason text (`{segment!r}`), so a plain `fragment in
+    result.stderr` check would pass even if the guard matched the
+    fragment for the wrong reason (or not at all) -- the fragment text
+    is already present in the input. Scoping the check to this
+    parenthetical instead pins that the guard's own fragment-detection
+    logic, not just the echoed input, produced it.
+    """
+    match = _PROTECTED_PATH_RE.search(text)
+    assert match, f"text does not look like a protected-path Bash denial: {text!r}"
+    return match.group(1)
 
 
 def _payload(*, tool_name, tool_input, agent_type=None):
@@ -89,7 +110,7 @@ def test_bash_redirect_into_a_protected_path_is_denied(tmp_path):
     result = _run(payload, project_dir=tmp_path)
 
     assert result.returncode == 2
-    assert ".ccpr-state" in result.stderr
+    assert ".ccpr-state" in _fragments_mentioned(result.stderr)
 
 
 def test_bash_engine_wrapper_invocation_is_allowed(tmp_path):
