@@ -40,11 +40,34 @@ def test_happy_path_resolves_with_no_errors_and_correct_effective_team():
     assert [step.id for step in entry.steps] == ["implement", "review-a", "review-b"]
 
 
-def test_source_order_is_ccpr_root_then_playbook_sources_then_local():
+def test_source_order_is_ccpr_root_only_when_no_other_sources_are_configured():
     resolution = resolve(FIXTURES / "happy")
 
     assert [s.kind for s in resolution.sources] == ["ccpr"]
     assert resolution.sources[0].root == FIXTURES / "happy"
+
+
+def test_source_order_is_ccpr_root_then_playbook_sources_then_local():
+    root = FIXTURES / "multi_source"
+    config = _config(playbook_sources=["shared"])
+
+    resolution = resolve(root, project_root=root, config=config)
+
+    assert [s.kind for s in resolution.sources] == ["ccpr", "shared", "local"]
+    assert resolution.sources[1].root == root / "shared"
+    assert resolution.sources[2].root == root / ".ccpr-local"
+
+
+def test_playbooks_from_every_source_are_loaded_and_resolve_cleanly():
+    root = FIXTURES / "multi_source"
+    config = _config(playbook_sources=["shared"])
+
+    resolution = resolve(root, project_root=root, config=config)
+
+    assert resolution.errors == []
+    assert resolution.playbook("from-ccpr") is not None
+    assert resolution.playbook("from-shared") is not None
+    assert resolution.playbook("from-local") is not None
 
 
 def test_duplicate_playbook_id_across_sources_is_an_error_naming_both_paths():
