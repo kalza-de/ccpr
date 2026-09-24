@@ -1,0 +1,84 @@
+"""Tests for the `hooks/registry.yml` schema (`ccpr.schema.hook_registry`)."""
+
+from pathlib import Path
+
+from ccpr.schema.document import load_yaml_document
+from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
+from ccpr.schema.loader import load_dataclass
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+VALID_ENTRY = {
+    "event": "PreToolUse",
+    "script": "some_guard.py",
+    "matcher": "Bash",
+    "timeout": 30,
+}
+
+
+def test_valid_entry_loads_without_issues():
+    instance, issues = load_dataclass({"hooks": [VALID_ENTRY]}, HookRegistry)
+
+    assert issues == []
+    assert instance.hooks == [
+        HookRegistryEntry(event="PreToolUse", script="some_guard.py", matcher="Bash", timeout=30)
+    ]
+
+
+def test_matcher_is_optional():
+    entry = {"event": "Stop", "script": "some_guard.py", "timeout": 10}
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert issues == []
+    assert instance.hooks[0].matcher is None
+
+
+def test_timeout_has_a_default():
+    entry = {"event": "Stop", "script": "some_guard.py"}
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert issues == []
+    assert instance.hooks[0].timeout == 30
+
+
+def test_empty_hooks_list_is_valid():
+    instance, issues = load_dataclass({"hooks": []}, HookRegistry)
+
+    assert issues == []
+    assert instance.hooks == []
+
+
+def test_unknown_field_is_rejected():
+    entry = dict(VALID_ENTRY, unexpected="nope")
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert instance is None
+    assert any("unknown field" in i.reason for i in issues)
+
+
+def test_missing_required_field_is_rejected():
+    entry = {"script": "some_guard.py"}
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert instance is None
+    assert any(i.field_path == "hooks[0].event" for i in issues)
+
+
+def test_unknown_event_is_rejected():
+    entry = dict(VALID_ENTRY, event="NotARealEvent")
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert instance is None
+    assert any("hooks[0].event" == i.field_path for i in issues)
+
+
+def test_shipped_registry_yml_loads_without_issues():
+    result = load_yaml_document(REPO_ROOT / "hooks" / "registry.yml", HookRegistry)
+
+    assert result.ok, result.issues
+    assert result.document.hooks == []
