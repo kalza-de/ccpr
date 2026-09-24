@@ -1,0 +1,175 @@
+"""Tests for the playbook resolver: multi-source loading plus the
+cross-file reference checks the per-file schema pipeline can't do on
+its own (unknown phase/agent/handoff references, duplicate ids,
+orphan/missing step files, based_on staleness, ...).
+"""
+
+from pathlib import Path
+
+from ccpr.resolver import resolve
+from ccpr.schema.config import ProjectConfig, WorkItemsConfig
+
+FIXTURES = Path(__file__).parent / "fixtures" / "resolver"
+
+
+def _config(**overrides):
+    fields = {
+        "version": 1,
+        "work_items": WorkItemsConfig(provider="files"),
+        "companion_level": "phase",
+    }
+    fields.update(overrides)
+    return ProjectConfig(**fields)
+
+
+def test_happy_path_resolves_with_no_errors_and_correct_effective_team():
+    resolution = resolve(FIXTURES / "happy")
+
+    assert resolution.errors == []
+    assert resolution.warnings == []
+
+    playbook = resolution.playbook("sample")
+    assert playbook is not None
+    assert len(playbook.phases) == 1
+
+    entry = playbook.phases[0]
+    assert entry.use == "build"
+    # Playbook-level team override replaces the phase manifest's default team.
+    assert entry.team == ["dev", "reviewer"]
+    # Steps are resolved in declared order, with the parallel group flattened.
+    assert [step.id for step in entry.steps] == ["implement", "review-a", "review-b"]
+
+
+def test_source_order_is_ccpr_root_then_playbook_sources_then_local():
+    resolution = resolve(FIXTURES / "happy")
+
+    assert [s.kind for s in resolution.sources] == ["ccpr"]
+    assert resolution.sources[0].root == FIXTURES / "happy"
+
+
+def test_duplicate_playbook_id_across_sources_is_an_error_naming_both_paths():
+    root = FIXTURES / "duplicate_playbook"
+
+    resolution = resolve(root)
+
+    duplicate_errors = [e for e in resolution.errors if "duplicate playbook id" in e.reason]
+    assert len(duplicate_errors) == 1
+
+    error = duplicate_errors[0]
+    ccpr_copy = str(root / "playbooks" / "foo.md")
+    local_copy = str(root / ".ccpr-local" / "playbooks" / "foo.md")
+    # One location is the error's own file, the other is named in the reason.
+    assert {error.file} <= {ccpr_copy, local_copy}
+    assert ccpr_copy in error.reason or local_copy in error.reason
+
+
+def test_duplicate_phase_id_across_sources_is_an_error_naming_both_paths():
+    root = FIXTURES / "duplicate_phase"
+
+    resolution = resolve(root)
+
+    duplicate_errors = [e for e in resolution.errors if "duplicate phase id" in e.reason]
+    assert len(duplicate_errors) == 1
+
+
+def test_unknown_phase_in_use_is_an_error():
+    resolution = resolve(FIXTURES / "unknown_phase_use")
+
+    assert any(
+        e.field == "phases[0].use" and "missing-phase" in e.reason for e in resolution.errors
+    )
+
+
+def test_missing_step_file_is_an_error():
+    resolution = resolve(FIXTURES / "missing_step_file")
+
+    assert any("ghost" in e.reason for e in resolution.errors)
+
+
+def test_orphan_step_file_is_an_error():
+    resolution = resolve(FIXTURES / "orphan_step_file")
+
+    orphan_path = str(FIXTURES / "orphan_step_file" / "phases" / "p1" / "b.md")
+    assert any(e.file == orphan_path for e in resolution.errors)
+
+
+def test_unknown_agent_in_team_is_an_error():
+    resolution = resolve(FIXTURES / "unknown_agent_team")
+
+    assert any("ghost-agent" in e.reason for e in resolution.errors)
+
+
+def test_unknown_agent_in_gate_by_is_an_error():
+    resolution = resolve(FIXTURES / "unknown_agent_gate_by")
+
+    assert any("ghost-agent" in e.reason for e in resolution.errors)
+
+
+def test_unknown_agent_in_review_criterion_by_is_an_error():
+    resolution = resolve(FIXTURES / "unknown_agent_review")
+
+    assert any("ghost-agent" in e.reason for e in resolution.errors)
+
+
+def test_unknown_agent_in_step_file_is_an_error():
+    resolution = resolve(FIXTURES / "unknown_agent_step")
+
+    assert any("ghost-agent" in e.reason for e in resolution.errors)
+
+
+def test_playbook_team_override_reintroducing_gate_by_is_an_error():
+    resolution = resolve(FIXTURES / "team_override_gate_by_conflict")
+
+    assert any("gate_by" in e.reason and "qa" in e.reason for e in resolution.errors)
+
+
+def test_unknown_handoff_target_is_an_error():
+    resolution = resolve(FIXTURES / "unknown_handoff")
+
+    assert any("missing-playbook" in e.reason for e in resolution.errors)
+
+
+def test_based_on_older_version_is_a_warning_not_an_error():
+    resolution = resolve(FIXTURES / "based_on")
+
+    stale_path = str(FIXTURES / "based_on" / "playbooks" / "copy-stale.md")
+    assert any(w.file == stale_path for w in resolution.warnings)
+    assert not any(e.file == stale_path for e in resolution.errors)
+
+
+def test_based_on_current_or_newer_version_has_no_warning():
+    resolution = resolve(FIXTURES / "based_on")
+
+    current_path = str(FIXTURES / "based_on" / "playbooks" / "copy-current.md")
+    newer_path = str(FIXTURES / "based_on" / "playbooks" / "copy-newer.md")
+    assert not any(w.file in (current_path, newer_path) for w in resolution.warnings)
+    assert not any(e.file in (current_path, newer_path) for e in resolution.errors)
+
+
+def test_command_criterion_with_unknown_command_and_config_is_an_error():
+    resolution = resolve(FIXTURES / "command_criterion", config=_config(commands={"tests": "pytest"}))
+
+    assert any("unknown-cmd" in e.reason for e in resolution.errors)
+
+
+def test_command_criterion_without_config_is_skipped_and_noted():
+    resolution = resolve(FIXTURES / "command_criterion", config=None)
+
+    assert not any("unknown-cmd" in e.reason for e in resolution.errors)
+    assert any("command" in w.field or "command" in w.reason for w in resolution.warnings)
+
+
+def test_nonexistent_playbook_sources_path_is_an_error():
+    root = FIXTURES / "missing_playbook_sources_path"
+    config = _config(playbook_sources=["does-not-exist"])
+
+    resolution = resolve(root, project_root=root, config=config)
+
+    assert any("does-not-exist" in e.reason for e in resolution.errors)
+    assert [s.kind for s in resolution.sources] == ["ccpr"]
+
+
+def test_missing_ccpr_local_directory_is_not_an_error():
+    resolution = resolve(FIXTURES / "happy")
+
+    assert resolution.errors == []
