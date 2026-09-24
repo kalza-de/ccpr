@@ -149,3 +149,80 @@ def test_commit_only_raises_git_error_when_not_a_repo(tmp_path):
 
     with pytest.raises(gitops.GitError):
         gitops.commit_only(plain, "f.txt", "chore(ccpr): test")
+
+
+def test_is_tracked_false_for_an_untracked_file(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "f.txt").write_text("x\n")
+
+    assert gitops.is_tracked(repo, "f.txt") is False
+
+
+def test_is_tracked_true_after_a_commit(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "f.txt").write_text("x\n")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+
+    assert gitops.is_tracked(repo, "f.txt") is True
+
+
+def test_commit_deletion_deletes_and_commits_a_tracked_clean_file(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("content\n")
+    gitops.commit_only(repo, "state/run.md", "chore(ccpr): create")
+
+    gitops.commit_deletion(repo, "state/run.md", "chore(ccpr): delete")
+
+    assert not target.exists()
+    assert _git(repo, "status", "--porcelain").strip() == ""
+    show = _git(repo, "show", "--stat", "HEAD")
+    assert "deletion(-)" in show
+
+
+def test_commit_deletion_deletes_a_tracked_file_with_local_modifications(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("content\n")
+    gitops.commit_only(repo, "state/run.md", "chore(ccpr): create")
+    target.write_text("uncommitted-local-change\n")
+
+    gitops.commit_deletion(repo, "state/run.md", "chore(ccpr): delete")
+
+    assert not target.exists()
+    assert _git(repo, "status", "--porcelain").strip() == ""
+
+
+def test_commit_deletion_raises_git_error_for_an_untracked_file(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("content\n")
+
+    with pytest.raises(gitops.GitError):
+        gitops.commit_deletion(repo, "state/run.md", "chore(ccpr): delete")
+
+    assert target.is_file()  # untouched -- nothing for git to lose, but also nothing lost
+
+
+def test_commit_deletion_leaves_unrelated_staged_change_staged(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    unrelated = repo / "unrelated.txt"
+    unrelated.write_text("base\n")
+    _git(repo, "add", "unrelated.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    unrelated.write_text("staged-change\n")
+    _git(repo, "add", "unrelated.txt")
+
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("content\n")
+    gitops.commit_only(repo, "state/run.md", "chore(ccpr): create")
+
+    gitops.commit_deletion(repo, "state/run.md", "chore(ccpr): delete")
+
+    status = _git(repo, "status", "--porcelain")
+    assert "M  unrelated.txt" in status

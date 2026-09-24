@@ -382,3 +382,66 @@ def test_body_with_dashdashdash_lines_round_trips(project, ccpr_root):
     loaded = runs.load_run(project, state.run)
     assert loaded.step == "continue-here"
     assert run_file.read_text().endswith(body)
+
+
+def test_close_removes_a_run_file_that_was_never_committed(project, ccpr_root, monkeypatch):
+    """Regression test: `start()`'s own boundary commit can fail (bad
+    git config, a rejecting hook, ...) after the run file was already
+    written to disk -- the file then exists but was never `git add`ed.
+    `close()` must not blindly `git add` + `git rm` such a path (which
+    used to raise only *after* an unconditional `path.unlink()` had
+    already destroyed the file); it must detect "never tracked" first
+    and just remove it locally, since git never had anything to lose.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+
+    def _boom(*args, **kwargs):
+        raise gitops.GitError("simulated boundary-commit failure")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(runs.gitops, "commit_only", _boom)
+        with pytest.raises(gitops.GitError):
+            runs.start(resolution, "bugfix", project, ccpr_root)
+
+    runs_dir = project / ".ccpr-state" / "runs"
+    orphan_paths = list(runs_dir.glob("*.md"))
+    assert len(orphan_paths) == 1
+    run_id = orphan_paths[0].stem
+
+    assert "??" in git(project, "status", "--porcelain")
+
+    runs.close(project, run_id, "abandoned")
+
+    assert not orphan_paths[0].exists()
+    assert git(project, "status", "--porcelain").strip() == ""
+
+
+def test_close_uses_git_rm_so_a_tracked_file_is_deleted_and_staged_atomically(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    runs.update(project, state.run, step="write-tests")  # uncommitted local change
+
+    runs.close(project, state.run, "done")
+
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    assert not run_file.exists()
+    assert git(project, "status", "--porcelain").strip() == ""
+
+
+def test_allocate_run_id_reserves_the_filename_atomically(tmp_path):
+    run_id, path = runs._allocate_run_id(tmp_path, "bugfix")
+
+    assert path.is_file()
+    assert path.read_text() == ""
+    assert run_id.startswith("bugfix-")
+
+
+def test_allocate_run_id_retries_when_the_reservation_collides(tmp_path, monkeypatch):
+    tokens = iter(["aaaa", "aaaa", "bbbb"])
+    monkeypatch.setattr(runs.secrets, "token_hex", lambda n: next(tokens))
+
+    first_id, _first_path = runs._allocate_run_id(tmp_path, "bugfix")
+    second_id, _second_path = runs._allocate_run_id(tmp_path, "bugfix")
+
+    assert first_id == "bugfix-aaaa"
+    assert second_id == "bugfix-bbbb"
