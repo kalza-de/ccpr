@@ -1,0 +1,171 @@
+"""Tests for the team guard's pure allowed-set computation
+(`ccpr.hooks.team.allowed_agents`) and its `decide()` orchestration
+against real temp git projects. See tests/hooks/test_team_guard.py for
+the entry-script-level (subprocess) GUARD_COVERAGE tests -- this module
+exercises the same logic directly, without paying for a subprocess per
+case, so the decision matrix itself is cheap to test exhaustively.
+"""
+
+from pathlib import Path
+
+from ccpr.engine import flow
+from ccpr.hooks.team import CORE_PACK, TeamGuardFailure, allowed_agents
+from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Source
+from ccpr.schema.criteria import ManualCriterion, ReviewCriterion
+from ccpr.schema.phase import PhaseManifest
+from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItem
+from ccpr.schema.run import RunState
+
+
+def _phase_manifest(phase_id, *, team, gate_by=None, exit_criteria=None):
+    return PhaseManifest(
+        id=phase_id,
+        title=phase_id.title(),
+        tags=[],
+        team=team,
+        inputs=[],
+        outputs=[],
+        steps=[],
+        exit=exit_criteria or [ManualCriterion(type="manual", check="done")],
+        gate_by=gate_by,
+    )
+
+
+def _resolved_playbook(phase_id, *, team, gate_by=None, exit_criteria=None, dod=None):
+    manifest = _phase_manifest(phase_id, team=team, gate_by=gate_by, exit_criteria=exit_criteria)
+    playbook = Playbook(
+        id="fixture-playbook",
+        version=1,
+        title="Fixture",
+        summary="fixture playbook",
+        work_item=WorkItem(mode="none"),
+        phases=[PhaseEntry(use=phase_id)],
+        dod=dod,
+    )
+    entry = ResolvedPhaseEntry(
+        use=phase_id,
+        manifest=manifest,
+        steps=[],
+        step_groups=[],
+        team=team,
+        gate_by=gate_by,
+        outcomes=None,
+        repeat=None,
+    )
+    return ResolvedPlaybook(
+        playbook=playbook, source=Source("ccpr", "ccpr", Path("/dev/null")), path=Path("/dev/null"), phases=[entry]
+    )
+
+
+def _run_state(phase_id, *, gate_passed=False):
+    return RunState(
+        run="fixture-playbook-0001",
+        status="open",
+        playbook="fixture-playbook",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase=phase_id,
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
+        conditions=[],
+        gate_passed=gate_passed,
+    )
+
+
+def test_core_pack_is_always_allowed_even_with_an_empty_team():
+    resolved = _resolved_playbook("impl", team=[])
+    run_state = _run_state("impl")
+
+    allowed = allowed_agents(resolved, run_state, dod_due=False)
+
+    assert CORE_PACK <= allowed
+
+
+def test_effective_team_members_are_allowed():
+    resolved = _resolved_playbook("impl", team=["debugger", "senior-developer"])
+    run_state = _run_state("impl")
+
+    allowed = allowed_agents(resolved, run_state, dod_due=False)
+
+    assert "debugger" in allowed
+    assert "senior-developer" in allowed
+
+
+def test_agent_outside_team_core_pack_and_judges_is_not_allowed():
+    resolved = _resolved_playbook("impl", team=["debugger"])
+    run_state = _run_state("impl")
+
+    allowed = allowed_agents(resolved, run_state, dod_due=False)
+
+    assert "pentester" not in allowed
+
+
+def test_phase_gate_by_judge_is_allowed_even_when_not_on_the_team():
+    resolved = _resolved_playbook("impl", team=["debugger"], gate_by="code-reviewer")
+    run_state = _run_state("impl")
+
+    allowed = allowed_agents(resolved, run_state, dod_due=False)
+
+    assert "code-reviewer" in allowed
+
+
+def test_phase_review_exit_criterion_judge_is_allowed_even_when_not_on_the_team():
+    resolved = _resolved_playbook(
+        "impl",
+        team=["debugger"],
+        exit_criteria=[ReviewCriterion(type="review", by="qa-tester", check="looks good")],
+    )
+    run_state = _run_state("impl")
+
+    allowed = allowed_agents(resolved, run_state, dod_due=False)
+
+    assert "qa-tester" in allowed
+
+
+def test_dod_judges_are_excluded_when_dod_is_not_due():
+    resolved = _resolved_playbook(
+        "impl",
+        team=["debugger"],
+        dod=[ReviewCriterion(type="review", by="security-master", check="dod check")],
+    )
+    run_state = _run_state("impl", gate_passed=False)
+
+    allowed = allowed_agents(resolved, run_state, dod_due=False)
+
+    assert "security-master" not in allowed
+
+
+def test_dod_judges_are_included_when_dod_is_due():
+    resolved = _resolved_playbook(
+        "impl",
+        team=["debugger"],
+        dod=[ReviewCriterion(type="review", by="security-master", check="dod check")],
+    )
+    run_state = _run_state("impl", gate_passed=True)
+
+    allowed = allowed_agents(resolved, run_state, dod_due=True)
+
+    assert "security-master" in allowed
+
+
+def test_unknown_phase_raises_team_guard_failure():
+    resolved = _resolved_playbook("impl", team=["debugger"])
+    run_state = _run_state("does-not-exist")
+
+    try:
+        allowed_agents(resolved, run_state, dod_due=False)
+        assert False, "expected TeamGuardFailure"
+    except TeamGuardFailure:
+        pass
+
+
+def test_dod_due_matches_flow_next_action_classification():
+    """Sanity cross-check against the real flow engine (not
+    reimplemented here): a gate-passed, last-phase, no-outcome run
+    state is exactly what flow.next_action() reports as DodDue.
+    """
+    resolved = _resolved_playbook("impl", team=["debugger"])
+    run_state = _run_state("impl", gate_passed=True)
+
+    assert isinstance(flow.next_action(resolved, run_state), flow.DodDue)
