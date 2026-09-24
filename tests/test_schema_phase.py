@@ -1,0 +1,77 @@
+"""Tests for the phase manifest and step file schemas."""
+
+from ccpr.schema.loader import load_dataclass
+from ccpr.schema.phase import ParallelStep, PhaseManifest
+from ccpr.schema.step import Step
+
+VALID_MANIFEST = {
+    "id": "p5-implementation",
+    "title": "Implementation",
+    "tags": ["build"],
+    "team": ["senior-developer", "code-reviewer"],
+    "gate_by": "qa-tester",
+    "inputs": ["docs/BACKLOG.md"],
+    "outputs": ["docs/HANDOVER.md"],
+    "steps": ["implement", {"parallel": ["review", "test"]}],
+    "exit": [{"type": "command", "run": "tests"}],
+}
+
+
+def test_valid_manifest_loads_without_issues():
+    instance, issues = load_dataclass(VALID_MANIFEST, PhaseManifest)
+
+    assert issues == []
+    assert instance.steps[0] == "implement"
+    assert instance.steps[1] == ParallelStep(parallel=["review", "test"])
+
+
+def test_gate_by_must_not_be_in_team():
+    data = {**VALID_MANIFEST, "gate_by": "senior-developer"}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert instance is None
+    assert any("gate_by" in i.reason for i in issues)
+
+
+def test_step_ids_must_be_unique_across_sequential_and_parallel_entries():
+    data = {**VALID_MANIFEST, "steps": ["implement", {"parallel": ["implement", "test"]}]}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert instance is None
+    assert any("duplicate" in i.reason.lower() for i in issues)
+
+
+def test_gate_by_is_optional():
+    data = {k: v for k, v in VALID_MANIFEST.items() if k != "gate_by"}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert issues == []
+    assert instance.gate_by is None
+
+
+def test_valid_step_file_loads_without_issues():
+    data = {
+        "id": "implement",
+        "agent": "senior-developer",
+        "model": "sonnet",
+        "inputs": ["docs/BACKLOG.md"],
+        "outputs": ["docs/HANDOVER.md"],
+        "constraints": ["TDD required"],
+    }
+
+    instance, issues = load_dataclass(data, Step)
+
+    assert issues == []
+    assert instance.agent == "senior-developer"
+
+
+def test_step_file_minimal_fields():
+    data = {"id": "implement", "agent": "senior-developer"}
+
+    instance, issues = load_dataclass(data, Step)
+
+    assert issues == []
+    assert instance.inputs is None
