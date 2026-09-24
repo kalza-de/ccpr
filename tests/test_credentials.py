@@ -101,6 +101,19 @@ def test_load_credentials_file_invalid_yaml_reports_error_not_a_crash(tmp_path):
     assert str(path) in error
 
 
+@pytest.mark.skipif(credentials.sys.platform == "win32", reason="symlinks need elevated privileges on Windows")
+def test_load_credentials_file_refuses_a_symlinked_credentials_file(tmp_path):
+    real = tmp_path / "real-credentials.yml"
+    real.write_text("credentials:\n  https://example.com:443:\n    token_env: X\n", encoding="utf-8")
+    link = tmp_path / "credentials.yml"
+    link.symlink_to(real)
+
+    doc, error = credentials.load_credentials_file(link)
+
+    assert doc is None
+    assert "symlink" in error.lower()
+
+
 def test_load_credentials_file_rejects_a_raw_token_field(tmp_path):
     path = tmp_path / "credentials.yml"
     path.write_text(
@@ -295,6 +308,20 @@ def test_upsert_credential_rejects_an_entry_with_both_sources(tmp_path):
             "https://example.com", CredentialEntry(token_env="X", token_file="/tmp/y"), path=path
         )
     assert not path.exists()
+
+
+@pytest.mark.skipif(credentials.sys.platform == "win32", reason="symlinks need elevated privileges on Windows")
+def test_upsert_credential_refuses_to_replace_a_symlinked_credentials_file(tmp_path):
+    real = tmp_path / "real-credentials.yml"
+    real.write_text("credentials:\n  https://other.example:443:\n    token_env: OTHER\n", encoding="utf-8")
+    link = tmp_path / "credentials.yml"
+    link.symlink_to(real)
+
+    with pytest.raises(credentials.CredentialsError, match="symlink"):
+        credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X"), path=link)
+
+    assert link.is_symlink()
+    assert "token_env: X" not in real.read_text(encoding="utf-8")
 
 
 def test_upsert_credential_creates_parent_directories(tmp_path):
