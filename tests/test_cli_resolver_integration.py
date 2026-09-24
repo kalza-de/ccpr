@@ -156,3 +156,37 @@ phases:
 
         assert result.returncode == 0
         assert "1 file(s) checked, 0 error(s)" in result.stdout
+
+
+def test_check_with_no_paths_does_not_double_report_a_per_file_schema_error():
+    # The resolver re-loads ccpr's own playbooks/phases/agents as part
+    # of building its cross-source view -- a schema issue the per-file
+    # loop already found and printed must not be printed/counted again
+    # just because the resolver's own loading pass finds it too.
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = _make_ccpr_root(Path(tmp))
+
+        _write(
+            root / "playbooks" / "broken.md",
+            """---
+id: broken
+version: 1
+title: Broken
+work_item:
+  mode: none
+phases:
+  - use: p1
+---
+# Broken
+
+Missing the required `summary` field.
+""",
+        )
+
+        result = _run_ccpr_check(root)
+
+        assert result.returncode == 1
+        assert "1 file(s) checked, 1 error(s)" in result.stdout
+        assert result.stdout.count("summary") == 1
