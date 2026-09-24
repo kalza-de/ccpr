@@ -174,6 +174,20 @@ def test_playbook_team_override_reintroducing_gate_by_is_an_error():
     assert any("gate_by" in e.reason and "qa" in e.reason for e in resolution.errors)
 
 
+def test_review_judge_in_team_without_fresh_is_an_error():
+    resolution = resolve(FIXTURES / "review_judge_in_team")
+
+    p1_path = str(FIXTURES / "review_judge_in_team" / "phases" / "p1" / "manifest.md")
+    assert any(e.file == p1_path and "qa" in e.reason and "fresh" in e.reason for e in resolution.errors)
+
+
+def test_review_judge_in_team_with_fresh_is_not_an_error():
+    resolution = resolve(FIXTURES / "review_judge_in_team")
+
+    p2_path = str(FIXTURES / "review_judge_in_team" / "phases" / "p2" / "manifest.md")
+    assert not any(e.file == p2_path for e in resolution.errors)
+
+
 def test_unknown_handoff_target_is_an_error():
     resolution = resolve(FIXTURES / "unknown_handoff")
 
