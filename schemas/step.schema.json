@@ -8,7 +8,7 @@
     },
     "agent": {
       "type": "string",
-      "description": "agent name this step is delegated to"
+      "description": "agent name this step is delegated to, or the reserved value \"orchestrator\" (see ORCHESTRATOR_AGENT)"
     },
     "model": {
       "anyOf": [

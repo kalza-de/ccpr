@@ -168,6 +168,19 @@ def test_unknown_agent_in_step_file_is_an_error():
     assert any("ghost-agent" in e.reason for e in resolution.errors)
 
 
+def test_orchestrator_reserved_step_agent_resolves_with_no_agent_file():
+    # "orchestrator" is a reserved step `agent` value for a step the
+    # main Claude Code session performs itself (no subagent launch, so
+    # no `agents/orchestrator.md` file exists or should ever be
+    # required) -- see the `tutor` playbook's `explain` step. This
+    # fixture has no `agents/` directory at all, so any non-reserved
+    # `agent` value would fail here exactly like `unknown_agent_step`
+    # above.
+    resolution = resolve(FIXTURES / "orchestrator_step_agent")
+
+    assert resolution.errors == []
+
+
 def test_playbook_team_override_reintroducing_gate_by_is_an_error():
     resolution = resolve(FIXTURES / "team_override_gate_by_conflict")
 
