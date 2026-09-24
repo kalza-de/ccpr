@@ -207,6 +207,26 @@ def test_bound_run_line_shows_playbook_phase_and_next_action(tmp_path):
     assert "impl" in line
 
 
+def test_bound_run_line_sanitizes_a_hand_edited_playbook_field(tmp_path):
+    """`RunState.validate()` (scripts/ccpr/schema/run.py) never checks
+    `playbook` against ID_PATTERN the way `Playbook.validate()` does at
+    load time -- so a run file hand-edited after `start()` (a run file
+    is trusted as read, not verified, see ccpr.hooks.team's module
+    docstring for the same limitation on the guard side) can carry a
+    `playbook` value that never actually passed that check. Must not
+    reach hook output unsanitized.
+    """
+    resolution, project = _resolution_and_project(tmp_path)
+    run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+    runs.update(project, run_state.run, playbook="evil\x07playbook\nwith-newline")
+
+    line = context.bound_run_line(resolution, project, "sess-1")
+
+    assert "\x07" not in line
+    assert "\n" not in line
+
+
 def test_bound_run_line_degrades_gracefully_for_a_corrupt_run_file(tmp_path):
     resolution, project = _resolution_and_project(tmp_path)
     run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
