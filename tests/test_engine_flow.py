@@ -507,7 +507,7 @@ def test_gate_passed_on_the_last_phase_marks_it_terminal_for_dod(project, ccpr_r
     assert flow.next_action(resolution.playbook("tutor"), updated) == flow.DodDue(playbook="tutor")
 
 
-def test_gate_passed_with_an_end_outcome_finishes_the_run_without_advancing(project, ccpr_root):
+def test_gate_passed_with_an_end_outcome_closes_the_run(project, ccpr_root):
     resolution = make_resolution(
         "bugfix",
         ["triage", "fix"],
@@ -518,12 +518,82 @@ def test_gate_passed_with_an_end_outcome_finishes_the_run_without_advancing(proj
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "not_reproducible")
 
-    updated = flow.gate_passed(resolution, project, state.run)
+    result = flow.gate_passed(resolution, project, state.run)
 
-    assert updated.phase == "triage"
-    assert updated.gate_passed is True
-    action = flow.next_action(resolution.playbook("bugfix"), updated)
-    assert action == flow.RunFinished(result="rejected", handoff=None)
+    # An ending outcome doesn't just mark the phase gate passed -- the
+    # phase's exit criteria have already been judged by the time
+    # gate_passed() is ever called (see ccpr.engine.gate.record_verdict()'s
+    # _advance()), so acting on the outcome right here doesn't skip
+    # anything the phase itself required. gate_passed() returns the
+    # RunFinished it would otherwise have only reported, since the run
+    # backing the RunState it might have returned no longer exists.
+    assert result == flow.RunFinished(result="rejected", handoff=None)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    assert not run_file.exists()
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+
+
+def test_gate_passed_with_an_end_outcome_commits_the_gate_pass_then_the_close(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage", "fix"],
+        step_groups={"triage": [["investigate"]], "fix": [["implement"]]},
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "not_reproducible")
+    log_before = _log(project)
+
+    flow.gate_passed(resolution, project, state.run)
+
+    log_after = _log(project)
+    assert len(log_after) == len(log_before) + 2
+    assert f"{state.run} close" in log_after[0]
+    assert f"{state.run} gate-pass" in log_after[1]
+    close_message = git(project, "log", "-1", "--format=%B")
+    assert state.run in close_message
+    assert "bugfix" in close_message
+    assert "rejected" in close_message
+
+
+def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_target(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "escalate": "handoff:incident-response"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "escalate")
+
+    result = flow.gate_passed(resolution, project, state.run)
+
+    assert result == flow.RunFinished(result="handoff", handoff="incident-response")
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+    close_message = git(project, "log", "-1", "--format=%B")
+    assert "handoff" in close_message
+    assert "incident-response" in close_message
+
+
+def test_gate_passed_with_an_end_outcome_removes_the_run_from_the_open_list(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "not_reproducible")
+
+    flow.gate_passed(resolution, project, state.run)
+
+    open_ids = [r.run for r in runs.list_open(project).runs]
+    assert state.run not in open_ids
 
 
 def test_gate_passed_on_a_repeating_phase_opens_a_decision_and_commits_once(project, ccpr_root):
@@ -565,12 +635,14 @@ def test_gate_passed_prefers_an_ending_outcome_over_opening_a_repeat_decision(pr
     flow.step_done(resolution, project, state.run, "iterate")
     flow.record_outcome(resolution, project, state.run, "abort")
 
-    updated = flow.gate_passed(resolution, project, state.run)
+    result = flow.gate_passed(resolution, project, state.run)
 
-    assert updated.decisions == []
-    assert flow.next_action(resolution.playbook("software-project"), updated) == flow.RunFinished(
-        result="aborted", handoff=None
-    )
+    # No decision was ever opened -- the run closed outright instead
+    # (nothing is left to check that would show it, since the run file
+    # itself is gone once gate_passed() closes it).
+    assert result == flow.RunFinished(result="aborted", handoff=None)
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
 
 
 # ---------------------------------------------------------------------------
@@ -764,40 +836,38 @@ def test_bugfix_walk_happy_path_through_every_phase(project):
 
 def test_bugfix_walk_change_request_outcome_ends_the_run(project):
     resolution = resolve(FIXTURES, project_root=project)
-    resolved = resolution.playbook("bugfix")
 
     state = runs.start(resolution, "bugfix", project, FIXTURES)
     state = flow.step_done(resolution, project, state.run, "investigate")
     state = flow.record_outcome(resolution, project, state.run, "change_request")
-    state = flow.gate_passed(resolution, project, state.run)
+    result = flow.gate_passed(resolution, project, state.run)
 
-    assert state.phase == "triage"
-    assert flow.next_action(resolved, state) == flow.RunFinished(result="change-request", handoff=None)
+    assert result == flow.RunFinished(result="change-request", handoff=None)
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
 
 
 def test_bugfix_walk_not_reproducible_outcome_ends_the_run(project):
     resolution = resolve(FIXTURES, project_root=project)
-    resolved = resolution.playbook("bugfix")
 
     state = runs.start(resolution, "bugfix", project, FIXTURES)
     state = flow.step_done(resolution, project, state.run, "investigate")
     state = flow.record_outcome(resolution, project, state.run, "not_reproducible")
-    state = flow.gate_passed(resolution, project, state.run)
+    result = flow.gate_passed(resolution, project, state.run)
 
-    assert flow.next_action(resolved, state) == flow.RunFinished(result="rejected", handoff=None)
+    assert result == flow.RunFinished(result="rejected", handoff=None)
 
 
 def test_bugfix_walk_needs_feature_outcome_recommends_a_handoff(project):
     resolution = resolve(FIXTURES, project_root=project)
-    resolved = resolution.playbook("bugfix")
     assert resolution.playbook("feature-request") is not None  # handoff target exists
 
     state = runs.start(resolution, "bugfix", project, FIXTURES)
     state = flow.step_done(resolution, project, state.run, "investigate")
     state = flow.record_outcome(resolution, project, state.run, "needs_feature")
-    state = flow.gate_passed(resolution, project, state.run)
+    result = flow.gate_passed(resolution, project, state.run)
 
-    assert flow.next_action(resolved, state) == flow.RunFinished(result="handoff", handoff="feature-request")
+    assert result == flow.RunFinished(result="handoff", handoff="feature-request")
 
 
 def test_software_project_walk_two_sprints_then_phase_complete(project):

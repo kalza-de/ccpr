@@ -176,15 +176,15 @@ def test_bugfix_playbook_change_request_outcome_ends_the_run(tmp_path):
     assert gate.returncode == 0
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
-    # A non-`continue` outcome's target ends the run (`next_action()`
-    # surfaces `RunFinished`) but -- like `end:...`/`handoff:...` in
-    # general today -- nothing yet closes the run file itself; only a
-    # passed DoD or an `abort` decision does that (see
-    # `ccpr.engine.runs.close()`'s two call sites). This asserts the
-    # actually-implemented behaviour, not a future auto-close.
+    # A non-`continue` outcome's target ends the run: `gate_passed()`
+    # closes it as soon as this phase's own exit criteria pass (see
+    # `ccpr.engine.flow.gate_passed()`'s docstring) -- the run file is
+    # gone, so there is nothing left to check status of.
+    runs_list = run_ccpr(project_root, "runs", "--json")
+    assert json.loads(runs_list.stdout)["open"] == []
+
     status = run_ccpr(project_root, "status", "--json")
-    next_action = json.loads(status.stdout)["next_action"]
-    assert next_action == {"type": "run_finished", "result": "change-request", "handoff": None}
+    assert status.returncode == 3
 
 
 def test_bugfix_playbook_not_reproducible_outcome_ends_the_run(tmp_path):
@@ -203,9 +203,11 @@ def test_bugfix_playbook_not_reproducible_outcome_ends_the_run(tmp_path):
     assert gate.returncode == 0
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
-    status = run_ccpr(project_root, "status", "--json")
-    next_action = json.loads(status.stdout)["next_action"]
-    assert next_action == {"type": "run_finished", "result": "rejected", "handoff": None}
+    runs_list = run_ccpr(project_root, "runs", "--json")
+    assert json.loads(runs_list.stdout)["open"] == []
+
+    next_result = run_ccpr(project_root, "next", "--json")
+    assert next_result.returncode == 3
 
 
 def test_bugfix_playbook_fix_phase_command_criterion_failing_blocks_progress(tmp_path):
