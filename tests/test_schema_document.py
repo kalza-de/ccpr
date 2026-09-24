@@ -7,7 +7,14 @@ every issue.
 
 from ccpr.schema.agent import Agent
 from ccpr.schema.config import ProjectConfig
-from ccpr.schema.document import Issue, load_agent_document, load_markdown_document, load_step_document, load_yaml_document
+from ccpr.schema.document import (
+    Issue,
+    load_agent_document,
+    load_markdown_document,
+    load_markdown_text,
+    load_step_document,
+    load_yaml_document,
+)
 from ccpr.schema.step import Step
 
 
@@ -29,6 +36,28 @@ def test_valid_markdown_document_loads(tmp_path):
     assert result.ok
     assert result.document.name == "code-reviewer"
     assert result.body.strip() == "Body prose."
+
+
+def test_load_markdown_text_runs_the_same_pipeline_on_already_read_text():
+    # A caller that must read the file itself (e.g. to enforce
+    # O_NOFOLLOW) still gets the exact same validation as
+    # load_markdown_document() -- it's the one that reads the file.
+    raw = "---\nname: code-reviewer\ndescription: Reviews diffs for quality.\n---\nBody prose.\n"
+
+    result = load_markdown_text(raw, Agent, file="review.md")
+
+    assert result.ok
+    assert result.document.name == "code-reviewer"
+    assert result.body.strip() == "Body prose."
+
+
+def test_load_markdown_text_reports_issues_with_the_given_file_label():
+    raw = "no frontmatter here\n"
+
+    result = load_markdown_text(raw, Agent, file="broken.md")
+
+    assert not result.ok
+    assert result.issues[0].file == "broken.md"
 
 
 def test_missing_frontmatter_is_reported_as_an_issue_not_a_crash(tmp_path):
