@@ -70,6 +70,17 @@
         }
       ],
       "description": "extra locations to load playbooks from"
+    },
+    "project": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProjectMeta"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "project type/git host, gathered by project-setup"
     }
   },
   "additionalProperties": false,
@@ -149,6 +160,38 @@
         "project"
       ],
       "description": "Connection details for the youtrack work-item provider."
+    },
+    "ProjectMeta": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "web-app",
+            "service",
+            "library",
+            "cli",
+            "mobile",
+            "other"
+          ]
+        },
+        "git_host": {
+          "type": "string",
+          "enum": [
+            "github",
+            "gitlab",
+            "forgejo-gitea",
+            "other",
+            "unknown"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "git_host"
+      ],
+      "description": "Facts about the project `ccpr.setup.detect` can't derive on its\n    own and that don't change at runtime -- gathered once by the\n    project-setup playbook's `ask` step, not re-detected on every run."
     }
   }
 }
