@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "pack id, referenced by ccpr.config.yml's `regulatory` list"
+    },
+    "title": {
+      "type": "string",
+      "description": "short human-readable name"
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RegulatoryCriterionEntry"
+      },
+      "description": "this pack's criteria"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "criteria"
+  ],
+  "description": "A named collection of tag-scoped criteria, e.g. a GDPR pack.",
+  "$defs": {
+    "RegulatoryCriterionEntry": {
+      "type": "object",
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "a phase whose manifest.tags intersects this list gets `criterion` applied"
+        },
+        "criterion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ArtifactCriterion"
+            },
+            {
+              "$ref": "#/$defs/CommandCriterion"
+            },
+            {
+              "$ref": "#/$defs/ReviewCriterion"
+            },
+            {
+              "$ref": "#/$defs/ManualCriterion"
+            }
+          ],
+          "description": "the criterion to evaluate for a matching phase"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "tags",
+        "criterion"
+      ],
+      "description": "One pack criterion, plus the tags that decide which phases it\n    applies to (any match is enough -- see the gate engine)."
+    },
+    "ArtifactCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "artifact"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "path to the expected artifact"
+        },
+        "sections": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "required section headings inside it"
+        },
+        "check": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "free-form description of what \"satisfied\" means"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "description": "Checks that an expected artifact (file/section) exists."
+    },
+    "CommandCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "command"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "run": {
+          "type": "string",
+          "description": "command name, must exist in ccpr.config.yml's `commands` mapping"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "run"
+      ],
+      "description": "Checks that a named project command succeeds."
+    },
+    "ReviewCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "review"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "by": {
+          "type": "string",
+          "description": "agent name that must perform the review"
+        },
+        "check": {
+          "type": "string",
+          "description": "what the reviewer must confirm"
+        },
+        "fresh": {
+          "type": "boolean",
+          "description": "if true, an earlier review does not satisfy this criterion"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "by",
+        "check"
+      ],
+      "description": "Checks that a named agent reviewed and confirmed something."
+    },
+    "ManualCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "manual"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "check": {
+          "type": "string",
+          "description": "what the human must confirm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "check"
+      ],
+      "description": "Checks that a human manually confirmed something."
+    }
+  }
+}

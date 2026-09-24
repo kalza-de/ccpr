@@ -112,7 +112,7 @@ def test_field_comment_strips_a_leading_noqa_lint_directive():
     assert "noqa" not in schema["properties"]["mode"]["description"]
 
 
-def test_registry_covers_all_seven_file_kinds():
+def test_registry_covers_all_eight_file_kinds():
     assert set(SCHEMA_REGISTRY) == {
         "playbook",
         "phase-manifest",
@@ -121,4 +121,5 @@ def test_registry_covers_all_seven_file_kinds():
         "run",
         "inbox-entry",
         "config",
+        "regulatory-pack",
     }
