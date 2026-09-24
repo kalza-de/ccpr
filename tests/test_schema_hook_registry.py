@@ -157,21 +157,34 @@ def test_shipped_registry_yml_loads_without_issues():
     result = load_yaml_document(REPO_ROOT / "hooks" / "registry.yml", HookRegistry)
 
     assert result.ok, result.issues
-    # team_guard.py (IC-20) and state_guard.py (IC-22) are the two
-    # production guards the registry actually registers -- everything
-    # shipped before team_guard.py was empty (IC-9). Assert on the
-    # specific entries, not just "non-empty", so a future accidental
-    # drop of an event/matcher/timeout still fails here rather than
-    # only surfacing indirectly via ccpr init.
-    assert len(result.document.hooks) == 2
+    # Production guards (team_guard.py, state_guard.py) plus the two
+    # context hooks. Assert on each specific entry, not just "non-empty",
+    # so a future accidental drop of an event/matcher/timeout still fails
+    # here rather than only surfacing indirectly via ccpr init.
     by_script = {entry.script: entry for entry in result.document.hooks}
+    assert set(by_script) == {
+        "team_guard.py",
+        "state_guard.py",
+        "context/session_start.py",
+        "context/prompt_status.py",
+    }
 
-    team_entry = by_script["team_guard.py"]
-    assert team_entry.event == "PreToolUse"
-    assert team_entry.matcher == "Agent|Task"
-    assert team_entry.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
+    team_guard = by_script["team_guard.py"]
+    assert team_guard.event == "PreToolUse"
+    assert team_guard.matcher == "Agent|Task"
+    assert team_guard.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
 
     state_entry = by_script["state_guard.py"]
     assert state_entry.event == "PreToolUse"
     assert state_entry.matcher == "Write|Edit|MultiEdit|NotebookEdit|Bash"
     assert state_entry.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
+
+    session_start = by_script["context/session_start.py"]
+    assert session_start.event == "SessionStart"
+    assert session_start.matcher is None
+    assert session_start.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
+
+    prompt_status = by_script["context/prompt_status.py"]
+    assert prompt_status.event == "UserPromptSubmit"
+    assert prompt_status.matcher is None
+    assert prompt_status.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
