@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
 from ccpr.schema.loader import load_dataclass
@@ -75,6 +77,42 @@ def test_unknown_event_is_rejected():
 
     assert instance is None
     assert any("hooks[0].event" == i.field_path for i in issues)
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "../escape.py",
+        "/etc/passwd",
+        "guards/nested.py",
+        'foo.py"; rm -rf ~ #',
+        "foo.py; echo hi",
+        "foo$(whoami).py",
+        "foo.py\nrm -rf /",
+        "no_extension",
+        "",
+    ],
+)
+def test_unsafe_or_malformed_script_name_is_rejected(script):
+    entry = dict(VALID_ENTRY, script=script)
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert instance is None
+    # validate()'s cross-field issues are rooted at the entry itself
+    # (see ccpr.schema.loader.load_dataclass), not at the individual
+    # field -- assert on the reason text instead.
+    assert any("script" in i.reason for i in issues), issues
+
+
+@pytest.mark.parametrize("script", ["some_guard.py", "guard-name_2.py", "A.py"])
+def test_safe_plain_filename_script_is_accepted(script):
+    entry = dict(VALID_ENTRY, script=script)
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert issues == []
+    assert instance.hooks[0].script == script
 
 
 def test_shipped_registry_yml_loads_without_issues():
