@@ -1,0 +1,280 @@
+"""Tests for `ccpr.credentials` -- the user-local credentials file
+resolver ("base_url -> token") that keeps a secret's source and the
+host it's valid for out of the versioned `ccpr.config.yml`.
+
+Every test points `CCPR_CONFIG_DIR` at a tmp_path directory via the
+`path=` override or the env var -- never the real home directory.
+"""
+
+import pytest
+
+from ccpr import credentials
+from ccpr.schema.credentials import CredentialEntry
+
+
+# ------------------------------------------------------------- location
+
+
+def test_credentials_dir_honors_ccpr_config_dir_override(monkeypatch, tmp_path):
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "custom"))
+
+    assert credentials.credentials_dir() == tmp_path / "custom"
+
+
+def test_credentials_path_is_credentials_yml_under_the_dir(monkeypatch, tmp_path):
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "custom"))
+
+    assert credentials.credentials_path() == tmp_path / "custom" / "credentials.yml"
+
+
+def test_credentials_dir_defaults_to_dot_config_ccpr_on_linux(monkeypatch):
+    monkeypatch.delenv("CCPR_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(credentials.sys, "platform", "linux")
+
+    assert credentials.credentials_dir() == credentials.Path.home() / ".config" / "ccpr"
+
+
+def test_credentials_dir_uses_appdata_on_windows(monkeypatch, tmp_path):
+    monkeypatch.delenv("CCPR_CONFIG_DIR", raising=False)
+    monkeypatch.setattr(credentials.sys, "platform", "win32")
+    monkeypatch.setenv("APPDATA", str(tmp_path / "AppData" / "Roaming"))
+
+    assert credentials.credentials_dir() == tmp_path / "AppData" / "Roaming" / "ccpr"
+
+
+# --------------------------------------------------------- normalisation
+
+
+@pytest.mark.parametrize(
+    ("base_url", "expected"),
+    [
+        ("https://Example.COM", "https://example.com:443"),
+        ("https://example.com:443/", "https://example.com:443"),
+        ("https://example.com/foo/", "https://example.com:443/foo"),
+        ("http://127.0.0.1:9999/", "http://127.0.0.1:9999"),
+        ("http://127.0.0.1", "http://127.0.0.1:80"),
+    ],
+)
+def test_normalize_base_url(base_url, expected):
+    assert credentials.normalize_base_url(base_url) == expected
+
+
+def test_normalize_base_url_scheme_case_and_default_port_collapse_to_the_same_key():
+    assert credentials.normalize_base_url("HTTPS://example.com") == credentials.normalize_base_url(
+        "https://example.com:443"
+    )
+
+
+# -------------------------------------------------------- load_credentials_file
+
+
+def test_load_credentials_file_missing_is_not_an_error(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    doc, error = credentials.load_credentials_file(path)
+
+    assert error is None
+    assert doc.credentials == {}
+
+
+def test_load_credentials_file_invalid_yaml_reports_error_not_a_crash(tmp_path):
+    path = tmp_path / "credentials.yml"
+    path.write_text("credentials:\n  https://example.com:443: [unterminated\n", encoding="utf-8")
+
+    doc, error = credentials.load_credentials_file(path)
+
+    assert doc is None
+    assert error is not None
+    assert str(path) in error
+
+
+def test_load_credentials_file_rejects_a_raw_token_field(tmp_path):
+    path = tmp_path / "credentials.yml"
+    path.write_text(
+        "credentials:\n  https://example.com:443:\n    token: super-secret-value\n",
+        encoding="utf-8",
+    )
+
+    doc, error = credentials.load_credentials_file(path)
+
+    assert doc is None
+    assert "unknown field" in error.lower()
+
+
+# -------------------------------------------------------------- resolve_token
+
+
+def _write_credentials(path, entries_yaml):
+    path.write_text("credentials:\n" + entries_yaml, encoding="utf-8")
+
+
+def test_resolve_token_via_token_env(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: MY_TOKEN_VAR\n")
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    resolved, error = credentials.resolve_token("https://example.com", path=path)
+
+    assert error is None
+    assert resolved.value == "the-token-value"
+    assert resolved.source_description == "$MY_TOKEN_VAR"
+
+
+def test_resolve_token_via_token_file(tmp_path):
+    token_file = tmp_path / "token.txt"
+    token_file.write_text("the-file-token\n", encoding="utf-8")
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, f"  https://example.com:443:\n    token_file: {token_file}\n")
+
+    resolved, error = credentials.resolve_token("https://example.com", path=path)
+
+    assert error is None
+    assert resolved.value == "the-file-token"
+    assert resolved.source_description == f"token file {token_file}"
+
+
+def test_resolve_token_no_matching_entry_is_a_clear_error_and_no_partial_match(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://other.example:443:\n    token_env: X\n")
+
+    resolved, error = credentials.resolve_token("https://example.com", path=path)
+
+    assert resolved is None
+    assert "no credentials for https://example.com" in error
+    assert "ccpr config" in error
+
+
+def test_resolve_token_binding_is_exact_after_normalisation(monkeypatch, tmp_path):
+    # A credentials entry for the bare host must not match a different
+    # path on the same host -- the binding is base_url-exact, not
+    # host-only.
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n")
+    monkeypatch.setenv("X", "value")
+
+    resolved, error = credentials.resolve_token("https://example.com/api", path=path)
+
+    assert resolved is None
+    assert "no credentials for https://example.com/api" in error
+
+
+def test_resolve_token_unset_token_env_is_a_fail_and_never_leaks_env_name_confusion(tmp_path, monkeypatch):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: MISSING_VAR\n")
+    monkeypatch.delenv("MISSING_VAR", raising=False)
+
+    resolved, error = credentials.resolve_token("https://example.com", path=path)
+
+    assert resolved is None
+    assert "MISSING_VAR" in error
+
+
+def test_resolve_token_missing_token_file_is_a_fail(tmp_path):
+    missing = tmp_path / "no-such-file"
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, f"  https://example.com:443:\n    token_file: {missing}\n")
+
+    resolved, error = credentials.resolve_token("https://example.com", path=path)
+
+    assert resolved is None
+    assert str(missing) in error
+
+
+def test_resolve_token_oversized_token_file_is_a_fail_not_a_big_read(tmp_path):
+    token_file = tmp_path / "huge-token"
+    token_file.write_text("x" * (credentials.MAX_TOKEN_FILE_BYTES + 1), encoding="utf-8")
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, f"  https://example.com:443:\n    token_file: {token_file}\n")
+
+    resolved, error = credentials.resolve_token("https://example.com", path=path)
+
+    assert resolved is None
+    assert "larger than" in error
+
+
+def test_resolve_token_missing_credentials_file_is_a_clear_error(tmp_path):
+    path = tmp_path / "does-not-exist" / "credentials.yml"
+
+    resolved, error = credentials.resolve_token("https://example.com", path=path)
+
+    assert resolved is None
+    assert "no credentials for https://example.com" in error
+
+
+# -------------------------------------------------------------- has_credential
+
+
+def test_has_credential_true_with_source_description(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n")
+
+    exists, source = credentials.has_credential("https://example.com", path=path)
+
+    assert exists is True
+    assert source == "$X"
+
+
+def test_has_credential_false_when_no_entry(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    exists, source = credentials.has_credential("https://example.com", path=path)
+
+    assert exists is False
+    assert source is None
+
+
+# ------------------------------------------------------------ upsert_credential
+
+
+def test_upsert_credential_writes_a_new_entry(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    written_path = credentials.upsert_credential(
+        "https://example.com", CredentialEntry(token_env="MY_VAR"), path=path
+    )
+
+    assert written_path == path
+    exists, source = credentials.has_credential("https://example.com", path=path)
+    assert exists is True
+    assert source == "$MY_VAR"
+
+
+def test_upsert_credential_preserves_existing_entries_for_other_hosts(tmp_path):
+    path = tmp_path / "credentials.yml"
+    credentials.upsert_credential("https://a.example", CredentialEntry(token_env="A_VAR"), path=path)
+
+    credentials.upsert_credential("https://b.example", CredentialEntry(token_env="B_VAR"), path=path)
+
+    a_exists, a_source = credentials.has_credential("https://a.example", path=path)
+    b_exists, b_source = credentials.has_credential("https://b.example", path=path)
+    assert a_exists is True and a_source == "$A_VAR"
+    assert b_exists is True and b_source == "$B_VAR"
+
+
+def test_upsert_credential_replaces_an_existing_entry_for_the_same_host(tmp_path):
+    path = tmp_path / "credentials.yml"
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="OLD_VAR"), path=path)
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="NEW_VAR"), path=path)
+
+    exists, source = credentials.has_credential("https://example.com", path=path)
+    assert exists is True
+    assert source == "$NEW_VAR"
+
+
+def test_upsert_credential_rejects_an_entry_with_both_sources(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    with pytest.raises(credentials.CredentialsError):
+        credentials.upsert_credential(
+            "https://example.com", CredentialEntry(token_env="X", token_file="/tmp/y"), path=path
+        )
+    assert not path.exists()
+
+
+def test_upsert_credential_creates_parent_directories(tmp_path):
+    path = tmp_path / "nested" / "dir" / "credentials.yml"
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X"), path=path)
+
+    assert path.is_file()
