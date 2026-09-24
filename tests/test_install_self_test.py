@@ -1,7 +1,11 @@
 """Tests for `ccpr.install.self_test` -- post-install/session-start verification."""
 
+import http.server
 import json
 import shutil
+import socket
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -164,3 +168,279 @@ def test_missing_settings_json_is_a_fail_not_a_crash(ccpr_root, tmp_path):
 
     assert _fails(results) != []
     assert any(r.id == "settings-file" for r in results)
+
+
+def _result(results, check_id):
+    return next((r for r in results if r.id == check_id), None)
+
+
+def _write_project_config(project_root, text):
+    (project_root / "ccpr.config.yml").write_text(text, encoding="utf-8")
+
+
+def test_missing_ccpr_config_yml_is_info_not_a_failure(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+
+    results = self_test(project_root, ccpr_root)
+
+    config_result = _result(results, "config-missing")
+    assert config_result is not None
+    assert config_result.status == "info"
+    assert _fails(results) == []
+
+
+def test_invalid_ccpr_config_yml_is_a_fail_with_validation_details(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root,
+        "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\n",
+    )
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    assert fails != []
+    assert any(r.id == "config-invalid" for r in fails)
+    assert any("youtrack" in r.message.lower() for r in fails)
+
+
+def test_valid_config_with_files_provider_and_existing_workitems_dir_is_ok(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root,
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n",
+    )
+    (project_root / ".ccpr-state" / "workitems").mkdir(parents=True)
+
+    results = self_test(project_root, ccpr_root)
+
+    assert _fails(results) == []
+    assert _result(results, "workitems-files").status == "ok"
+
+
+def test_valid_config_with_files_provider_and_missing_workitems_dir_is_a_warn(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root,
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n",
+    )
+
+    results = self_test(project_root, ccpr_root)
+
+    assert _fails(results) == []
+    workitems_result = _result(results, "workitems-files")
+    assert workitems_result.status == "warn"
+
+
+def _youtrack_config_text(base_url, token_env=None, token_file=None):
+    lines = [
+        "version: 1",
+        "work_items:",
+        "  provider: youtrack",
+        "  youtrack:",
+        f"    base_url: {base_url}",
+        "    project: CCP",
+    ]
+    if token_env is not None:
+        lines.append(f"    token_env: {token_env}")
+    if token_file is not None:
+        lines.append(f"    token_file: {token_file}")
+    lines.append("companion_level: phase")
+    return "\n".join(lines) + "\n"
+
+
+def test_youtrack_provider_with_unset_token_env_is_a_fail(ccpr_root, tmp_path, monkeypatch):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root, _youtrack_config_text("https://youtrack.invalid", token_env="CCPR_TEST_YT_TOKEN")
+    )
+    monkeypatch.delenv("CCPR_TEST_YT_TOKEN", raising=False)
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    assert any(r.id == "workitems-youtrack-token" for r in fails)
+    assert any("CCPR_TEST_YT_TOKEN" in r.message for r in fails)
+    # No network result should be attempted once the token can't be resolved.
+    assert _result(results, "workitems-youtrack-reachable") is None
+
+
+def test_youtrack_provider_with_missing_token_file_is_a_fail(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    missing_token_path = tmp_path / "no-such-token-file"
+    _write_project_config(
+        project_root, _youtrack_config_text("https://youtrack.invalid", token_file=str(missing_token_path))
+    )
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    assert any(r.id == "workitems-youtrack-token" for r in fails)
+    assert any(str(missing_token_path) in r.message for r in fails)
+
+
+class _YoutrackTestHandler(http.server.BaseHTTPRequestHandler):
+    """Minimal stand-in for the YouTrack `/api/users/me` endpoint."""
+
+    response_code = 200
+    seen_authorization = []
+
+    def do_GET(self):  # noqa: N802 -- BaseHTTPRequestHandler's naming convention.
+        type(self).seen_authorization.append(self.headers.get("Authorization"))
+        self.send_response(type(self).response_code)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(b'{"login": "test-user"}')
+
+    def log_message(self, format, *args):  # noqa: A002 -- silence test server logging.
+        pass
+
+
+@pytest.fixture
+def youtrack_server():
+    """A local HTTP server standing in for a YouTrack instance. The
+    caller sets `_YoutrackTestHandler.response_code` before issuing a
+    request to control what it returns.
+    """
+    _YoutrackTestHandler.response_code = 200
+    _YoutrackTestHandler.seen_authorization = []
+    server = http.server.HTTPServer(("127.0.0.1", 0), _YoutrackTestHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield server
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+
+
+def _base_url(server):
+    return f"http://127.0.0.1:{server.server_address[1]}"
+
+
+def test_youtrack_reachable_with_valid_token_is_ok(ccpr_root, tmp_path, monkeypatch, youtrack_server):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root, _youtrack_config_text(_base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
+    )
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+
+    results = self_test(project_root, ccpr_root)
+
+    assert _fails(results) == []
+    assert _result(results, "workitems-youtrack-reachable").status == "ok"
+    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"]
+
+
+def test_youtrack_reachable_with_401_is_a_fail_and_never_leaks_the_token(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server
+):
+    _YoutrackTestHandler.response_code = 401
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root, _youtrack_config_text(_base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
+    )
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+
+    results = self_test(project_root, ccpr_root)
+
+    reachable = _result(results, "workitems-youtrack-reachable")
+    assert reachable.status == "fail"
+    assert "401" in reachable.message
+    for r in results:
+        assert "super-secret-token-value" not in r.message
+
+
+def test_youtrack_reachable_with_404_is_a_fail(ccpr_root, tmp_path, monkeypatch, youtrack_server):
+    _YoutrackTestHandler.response_code = 404
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root, _youtrack_config_text(_base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
+    )
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "irrelevant-token")
+
+    results = self_test(project_root, ccpr_root)
+
+    reachable = _result(results, "workitems-youtrack-reachable")
+    assert reachable.status == "fail"
+    assert "404" in reachable.message
+
+
+def test_youtrack_unreachable_host_is_a_fail(ccpr_root, tmp_path, monkeypatch):
+    # A closed local port -- connection refused, nothing listening.
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        closed_port = probe.getsockname()[1]
+
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root,
+        _youtrack_config_text(f"http://127.0.0.1:{closed_port}", token_env="CCPR_TEST_YT_TOKEN"),
+    )
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "irrelevant-token")
+
+    results = self_test(project_root, ccpr_root)
+
+    reachable = _result(results, "workitems-youtrack-reachable")
+    assert reachable.status == "fail"
+    assert "irrelevant-token" not in reachable.message
+
+
+def test_quick_mode_performs_no_network_access(ccpr_root, tmp_path, monkeypatch):
+    # A non-routable address (TEST-NET-1, RFC 5737) instead of a plain
+    # closed port: some sandboxes refuse a closed-port connection
+    # immediately too, which would make a network-access bug pass by
+    # accident. 192.0.2.1 must hang until our own timeout, so a quick
+    # run that actually reached out would make this test slow.
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root,
+        _youtrack_config_text("http://192.0.2.1", token_env="CCPR_TEST_YT_TOKEN"),
+    )
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "irrelevant-token")
+
+    started = time.monotonic()
+    results = self_test(project_root, ccpr_root, quick=True)
+    elapsed = time.monotonic() - started
+
+    assert elapsed < 1.0
+    assert _result(results, "workitems-youtrack-reachable") is None
+    assert _result(results, "workitems-youtrack-token") is None
+    assert _fails(results) == []
+
+
+def test_quick_mode_still_reports_config_validity(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root,
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n",
+    )
+
+    results = self_test(project_root, ccpr_root, quick=True)
+
+    assert _result(results, "config-valid").status == "ok"
+    assert _result(results, "workitems-files") is None
