@@ -1,0 +1,747 @@
+"""Tests for `ccpr.engine.flow`: the next-step computation.
+
+`next_action()` is a pure function -- it takes a `ResolvedPlaybook` and a
+`RunState` and returns one of a closed set of `Action`s, never touching
+disk. The transition functions (`step_done`, `record_outcome`,
+`gate_passed`, `decide`) are the only things allowed to change what
+`next_action()` will return next time: each rewrites the run file
+through `ccpr.engine.runs`, and a phase transition or a passed gate is
+committed to git as one boundary (see `ccpr.engine.runs.commit_boundary`).
+"""
+
+from pathlib import Path
+
+import pytest
+
+from ccpr.engine import flow, runs
+from ccpr.resolver import resolve
+from ccpr.schema.run import Decision
+
+from _engine_test_helpers import commit_all, git, init_repo, make_resolution
+
+FIXTURES = Path(__file__).parent / "fixtures" / "flow"
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "project"
+    init_repo(root)
+    (root / "README.md").write_text("project\n")
+    commit_all(root, "initial project state")
+    return root
+
+
+@pytest.fixture
+def ccpr_root(tmp_path):
+    root = tmp_path / "ccpr"
+    init_repo(root)
+    (root / "README.md").write_text("ccpr\n")
+    commit_all(root, "ccpr base")
+    return root
+
+
+def _log(root):
+    return git(root, "log", "--oneline").strip().splitlines()
+
+
+# ---------------------------------------------------------------------------
+# next_action(): purity
+# ---------------------------------------------------------------------------
+
+
+def test_next_action_is_pure_and_deterministic():
+    resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
+    resolved = resolution.playbook("bugfix")
+    run_state = runs.RunState(
+        run="bugfix-0000",
+        status="open",
+        playbook="bugfix",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase="fix",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
+        conditions=[],
+    )
+
+    first = flow.next_action(resolved, run_state)
+    second = flow.next_action(resolved, run_state)
+
+    assert first == second == flow.RunSteps(phase="fix", steps=["implement"])
+    # the input objects themselves are untouched
+    assert run_state.steps_done == []
+    assert run_state.phase == "fix"
+
+
+# ---------------------------------------------------------------------------
+# next_action(): the RunSteps / RecordOutcome / GateDue progression
+# ---------------------------------------------------------------------------
+
+
+def test_next_action_offers_the_first_undone_group_only():
+    resolution = make_resolution(
+        "build",
+        ["build"],
+        step_groups={"build": [["implement"], ["review-a", "review-b"]]},
+    )
+    resolved = resolution.playbook("build")
+    run_state = runs.RunState(
+        run="build-0000",
+        status="open",
+        playbook="build",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase="build",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
+        conditions=[],
+    )
+
+    assert flow.next_action(resolved, run_state) == flow.RunSteps(phase="build", steps=["implement"])
+
+    run_state = runs.dataclasses.replace(run_state, steps_done=["implement"])
+    action = flow.next_action(resolved, run_state)
+    assert isinstance(action, flow.RunSteps)
+    assert action.phase == "build"
+    assert set(action.steps) == {"review-a", "review-b"}
+
+    # one of the two parallel steps finishing removes only that one
+    run_state = runs.dataclasses.replace(run_state, steps_done=["implement", "review-a"])
+    assert flow.next_action(resolved, run_state) == flow.RunSteps(phase="build", steps=["review-b"])
+
+
+def test_next_action_is_gate_due_once_all_steps_of_a_no_outcome_phase_are_done():
+    resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
+    resolved = resolution.playbook("bugfix")
+    run_state = runs.RunState(
+        run="bugfix-0000",
+        status="open",
+        playbook="bugfix",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase="fix",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
+        conditions=[],
+        steps_done=["implement"],
+    )
+
+    assert flow.next_action(resolved, run_state) == flow.GateDue(phase="fix")
+
+
+def test_next_action_requires_an_outcome_before_gate_due_when_the_phase_declares_one():
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+    )
+    resolved = resolution.playbook("bugfix")
+    run_state = runs.RunState(
+        run="bugfix-0000",
+        status="open",
+        playbook="bugfix",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase="triage",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
+        conditions=[],
+        steps_done=["investigate"],
+    )
+
+    action = flow.next_action(resolved, run_state)
+    assert action == flow.RecordOutcome(phase="triage", options=["bug", "not_reproducible"])
+
+    run_state = runs.dataclasses.replace(run_state, outcome="bug")
+    assert flow.next_action(resolved, run_state) == flow.GateDue(phase="triage")
+
+
+def test_next_action_is_dod_due_once_the_last_phase_gate_has_passed():
+    resolution = make_resolution("tutor", ["explain"])
+    resolved = resolution.playbook("tutor")
+    run_state = runs.RunState(
+        run="tutor-0000",
+        status="open",
+        playbook="tutor",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase="explain",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
+        conditions=[],
+        gate_passed=True,
+    )
+
+    assert flow.next_action(resolved, run_state) == flow.DodDue(playbook="tutor")
+
+
+def test_next_action_is_run_finished_for_an_end_outcome_once_the_gate_has_passed():
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+    )
+    resolved = resolution.playbook("bugfix")
+    run_state = runs.RunState(
+        run="bugfix-0000",
+        status="open",
+        playbook="bugfix",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase="triage",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
+        conditions=[],
+        outcome="not_reproducible",
+        gate_passed=True,
+    )
+
+    assert flow.next_action(resolved, run_state) == flow.RunFinished(result="rejected", handoff=None)
+
+
+def test_next_action_is_run_finished_with_a_handoff_for_a_handoff_outcome():
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        outcomes={"triage": {"bug": "continue", "needs_feature": "handoff:feature-request"}},
+    )
+    resolved = resolution.playbook("bugfix")
+    run_state = runs.RunState(
+        run="bugfix-0000",
+        status="open",
+        playbook="bugfix",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase="triage",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
+        conditions=[],
+        outcome="needs_feature",
+        gate_passed=True,
+    )
+
+    assert flow.next_action(resolved, run_state) == flow.RunFinished(result="handoff", handoff="feature-request")
+
+
+def test_next_action_is_decision_pending_when_a_repeat_decision_is_open():
+    resolution = make_resolution("software-project", ["sprint"], repeats={"sprint": "per-sprint"})
+    resolved = resolution.playbook("software-project")
+    decision = Decision(
+        id="sprint-iteration-0-repeat",
+        question="another iteration?",
+        options=["next-iteration", "phase-complete"],
+        state="open",
+    )
+    run_state = runs.RunState(
+        run="software-project-0000",
+        status="open",
+        playbook="software-project",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase="sprint",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[decision],
+        conditions=[],
+        gate_passed=True,
+    )
+
+    assert flow.next_action(resolved, run_state) == flow.DecisionPending(decision=decision)
+
+
+def test_next_action_raises_for_a_phase_not_in_the_playbook():
+    resolution = make_resolution("bugfix", ["fix"])
+    resolved = resolution.playbook("bugfix")
+    run_state = runs.RunState(
+        run="bugfix-0000",
+        status="open",
+        playbook="bugfix",
+        playbook_version=1,
+        ccpr_ref="deadbeef",
+        phase="no-such-phase",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
+        conditions=[],
+    )
+
+    with pytest.raises(flow.IllegalStateError):
+        flow.next_action(resolved, run_state)
+
+
+# ---------------------------------------------------------------------------
+# step_done()
+# ---------------------------------------------------------------------------
+
+
+def test_step_done_marks_a_step_and_does_not_commit(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    log_before = _log(project)
+
+    updated = flow.step_done(resolution, project, state.run, "implement")
+
+    assert updated.steps_done == ["implement"]
+    assert _log(project) == log_before
+
+
+def test_step_done_rejects_a_step_not_in_the_current_phase(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage", "fix"],
+        step_groups={"triage": [["investigate"]], "fix": [["implement"]]},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.step_done(resolution, project, state.run, "implement")
+
+
+def test_step_done_rejects_marking_the_same_step_done_twice(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "implement")
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.step_done(resolution, project, state.run, "implement")
+
+
+def test_step_done_rejects_a_step_after_the_gate_has_passed(project, ccpr_root):
+    resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
+    state = runs.start(resolution, "tutor", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "explain-step")
+    flow.gate_passed(resolution, project, state.run)
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.step_done(resolution, project, state.run, "explain-step")
+
+
+# ---------------------------------------------------------------------------
+# record_outcome()
+# ---------------------------------------------------------------------------
+
+
+def test_record_outcome_requires_all_steps_done(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.record_outcome(resolution, project, state.run, "bug")
+
+
+def test_record_outcome_rejects_an_undeclared_outcome(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "investigate")
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.record_outcome(resolution, project, state.run, "not-a-declared-outcome")
+
+
+def test_record_outcome_rejects_a_phase_with_no_declared_outcomes(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "implement")
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.record_outcome(resolution, project, state.run, "anything")
+
+
+def test_record_outcome_does_not_commit(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "investigate")
+    log_before = _log(project)
+
+    updated = flow.record_outcome(resolution, project, state.run, "bug")
+
+    assert updated.outcome == "bug"
+    assert _log(project) == log_before
+
+
+# ---------------------------------------------------------------------------
+# gate_passed()
+# ---------------------------------------------------------------------------
+
+
+def test_gate_passed_rejects_open_steps(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.gate_passed(resolution, project, state.run)
+
+
+def test_gate_passed_rejects_a_missing_outcome(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "investigate")
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.gate_passed(resolution, project, state.run)
+
+
+def test_gate_passed_rejects_a_second_call_for_the_same_phase(project, ccpr_root):
+    resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
+    state = runs.start(resolution, "tutor", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "explain-step")
+    flow.gate_passed(resolution, project, state.run)
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.gate_passed(resolution, project, state.run)
+
+
+def test_gate_passed_advances_to_the_next_phase_and_commits_once(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["fix", "review"],
+        step_groups={"fix": [["implement"]], "review": [["code-review"]]},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "implement")
+    log_before = _log(project)
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.phase == "review"
+    assert updated.iteration == 0
+    assert updated.steps_done == []
+    assert updated.outcome is None
+    assert updated.gate_passed is False
+    log_after = _log(project)
+    assert len(log_after) == len(log_before) + 1
+    assert f"{state.run} gate-pass" in log_after[0]
+
+
+def test_gate_passed_on_the_last_phase_marks_it_terminal_for_dod(project, ccpr_root):
+    resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
+    state = runs.start(resolution, "tutor", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "explain-step")
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.phase == "explain"
+    assert updated.gate_passed is True
+    assert flow.next_action(resolution.playbook("tutor"), updated) == flow.DodDue(playbook="tutor")
+
+
+def test_gate_passed_with_an_end_outcome_finishes_the_run_without_advancing(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage", "fix"],
+        step_groups={"triage": [["investigate"]], "fix": [["implement"]]},
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "not_reproducible")
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.phase == "triage"
+    assert updated.gate_passed is True
+    action = flow.next_action(resolution.playbook("bugfix"), updated)
+    assert action == flow.RunFinished(result="rejected", handoff=None)
+
+
+def test_gate_passed_on_a_repeating_phase_opens_a_decision_and_commits_once(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    log_before = _log(project)
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.gate_passed is True
+    assert updated.phase == "sprint"
+    assert updated.iteration == 0
+    assert len(updated.decisions) == 1
+    decision = updated.decisions[0]
+    assert decision.state == "open"
+    assert set(decision.options) == {"next-iteration", "phase-complete"}
+    log_after = _log(project)
+    assert len(log_after) == len(log_before) + 1
+
+
+# ---------------------------------------------------------------------------
+# decide()
+# ---------------------------------------------------------------------------
+
+
+def test_decide_next_iteration_restarts_steps_and_bumps_the_counter(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+    log_before = _log(project)
+
+    updated = flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+
+    assert updated.iteration == 1
+    assert updated.steps_done == []
+    assert updated.gate_passed is False
+    assert updated.phase == "sprint"
+    decided = next(d for d in updated.decisions if d.id == decision_id)
+    assert decided.state == "decided"
+    assert decided.choice == "next-iteration"
+    log_after = _log(project)
+    assert len(log_after) == len(log_before) + 1
+
+
+def test_decide_phase_complete_advances_to_the_next_phase(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project",
+        ["sprint", "p-final"],
+        step_groups={"sprint": [["iterate"]], "p-final": [["wrap-up"]]},
+        repeats={"sprint": "per-sprint"},
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+
+    updated = flow.decide(resolution, project, state.run, decision_id, "phase-complete")
+
+    assert updated.phase == "p-final"
+    assert updated.iteration == 0
+    assert updated.steps_done == []
+
+
+def test_decide_rejects_an_unknown_decision(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.decide(resolution, project, state.run, "no-such-decision", "next-iteration")
+
+
+def test_decide_rejects_an_unknown_option(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.decide(resolution, project, state.run, decision_id, "not-an-option")
+
+
+def test_decide_rejects_deciding_an_already_decided_decision(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+    flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+
+    with pytest.raises(flow.IllegalTransitionError):
+        flow.decide(resolution, project, state.run, decision_id, "phase-complete")
+
+
+# ---------------------------------------------------------------------------
+# Full walks through fixture playbooks shaped like the real v1 playbooks
+# ---------------------------------------------------------------------------
+
+
+def test_tutor_walk_to_dod_due(project):
+    resolution = resolve(FIXTURES, project_root=project)
+    assert resolution.errors == []
+    resolved = resolution.playbook("tutor")
+
+    state = runs.start(resolution, "tutor", project, FIXTURES)
+    assert flow.next_action(resolved, state) == flow.RunSteps(phase="explain", steps=["explain-step"])
+
+    state = flow.step_done(resolution, project, state.run, "explain-step")
+    assert flow.next_action(resolved, state) == flow.GateDue(phase="explain")
+
+    state = flow.gate_passed(resolution, project, state.run)
+    assert flow.next_action(resolved, state) == flow.DodDue(playbook="tutor")
+
+
+def test_bugfix_walk_happy_path_through_every_phase(project):
+    resolution = resolve(FIXTURES, project_root=project)
+    assert resolution.errors == []
+    resolved = resolution.playbook("bugfix")
+
+    state = runs.start(resolution, "bugfix", project, FIXTURES)
+
+    state = flow.step_done(resolution, project, state.run, "investigate")
+    assert flow.next_action(resolved, state) == flow.RecordOutcome(
+        phase="triage", options=["bug", "change_request", "not_reproducible", "needs_feature"]
+    )
+    state = flow.record_outcome(resolution, project, state.run, "bug")
+    state = flow.gate_passed(resolution, project, state.run)
+    assert state.phase == "fix"
+
+    state = flow.step_done(resolution, project, state.run, "implement")
+    state = flow.gate_passed(resolution, project, state.run)
+    assert state.phase == "review"
+
+    state = flow.step_done(resolution, project, state.run, "code-review")
+    state = flow.gate_passed(resolution, project, state.run)
+    assert state.phase == "postmortem"
+
+    state = flow.step_done(resolution, project, state.run, "write-postmortem")
+    state = flow.gate_passed(resolution, project, state.run)
+    assert flow.next_action(resolved, state) == flow.DodDue(playbook="bugfix")
+
+
+def test_bugfix_walk_change_request_outcome_ends_the_run(project):
+    resolution = resolve(FIXTURES, project_root=project)
+    resolved = resolution.playbook("bugfix")
+
+    state = runs.start(resolution, "bugfix", project, FIXTURES)
+    state = flow.step_done(resolution, project, state.run, "investigate")
+    state = flow.record_outcome(resolution, project, state.run, "change_request")
+    state = flow.gate_passed(resolution, project, state.run)
+
+    assert state.phase == "triage"
+    assert flow.next_action(resolved, state) == flow.RunFinished(result="change-request", handoff=None)
+
+
+def test_bugfix_walk_not_reproducible_outcome_ends_the_run(project):
+    resolution = resolve(FIXTURES, project_root=project)
+    resolved = resolution.playbook("bugfix")
+
+    state = runs.start(resolution, "bugfix", project, FIXTURES)
+    state = flow.step_done(resolution, project, state.run, "investigate")
+    state = flow.record_outcome(resolution, project, state.run, "not_reproducible")
+    state = flow.gate_passed(resolution, project, state.run)
+
+    assert flow.next_action(resolved, state) == flow.RunFinished(result="rejected", handoff=None)
+
+
+def test_bugfix_walk_needs_feature_outcome_recommends_a_handoff(project):
+    resolution = resolve(FIXTURES, project_root=project)
+    resolved = resolution.playbook("bugfix")
+    assert resolution.playbook("feature-request") is not None  # handoff target exists
+
+    state = runs.start(resolution, "bugfix", project, FIXTURES)
+    state = flow.step_done(resolution, project, state.run, "investigate")
+    state = flow.record_outcome(resolution, project, state.run, "needs_feature")
+    state = flow.gate_passed(resolution, project, state.run)
+
+    assert flow.next_action(resolved, state) == flow.RunFinished(result="handoff", handoff="feature-request")
+
+
+def test_software_project_walk_two_sprints_then_phase_complete(project):
+    resolution = resolve(FIXTURES, project_root=project)
+    assert resolution.errors == []
+    resolved = resolution.playbook("software-project")
+
+    state = runs.start(resolution, "software-project", project, FIXTURES)
+    assert state.phase == "p0"
+
+    state = flow.step_done(resolution, project, state.run, "kickoff")
+    state = flow.gate_passed(resolution, project, state.run)
+    assert state.phase == "p1"
+
+    assert flow.next_action(resolved, state) == flow.RunSteps(phase="p1", steps=["spec"])
+    state = flow.step_done(resolution, project, state.run, "spec")
+    action = flow.next_action(resolved, state)
+    assert isinstance(action, flow.RunSteps)
+    assert set(action.steps) == {"build-a", "build-b"}
+    state = flow.step_done(resolution, project, state.run, "build-a")
+    state = flow.step_done(resolution, project, state.run, "build-b")
+    state = flow.gate_passed(resolution, project, state.run)
+    assert state.phase == "sprint"
+    assert state.iteration == 0
+
+    # sprint 1
+    state = flow.step_done(resolution, project, state.run, "iterate")
+    state = flow.gate_passed(resolution, project, state.run)
+    decision_id = state.decisions[-1].id
+    state = flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+    assert state.iteration == 1
+    assert state.phase == "sprint"
+
+    # sprint 2, then declare the phase complete
+    state = flow.step_done(resolution, project, state.run, "iterate")
+    state = flow.gate_passed(resolution, project, state.run)
+    decision_id = state.decisions[-1].id
+    state = flow.decide(resolution, project, state.run, decision_id, "phase-complete")
+    assert state.phase == "p-final"
+    assert state.iteration == 0
+
+    state = flow.step_done(resolution, project, state.run, "wrap-up")
+    state = flow.gate_passed(resolution, project, state.run)
+    assert flow.next_action(resolved, state) == flow.DodDue(playbook="software-project")
+
+
+def test_software_project_mid_flow_entry_into_the_repeating_phase_continues_the_counter(project):
+    resolution = resolve(FIXTURES, project_root=project)
+
+    state = runs.start(
+        resolution,
+        "software-project",
+        project,
+        FIXTURES,
+        start_phase="sprint",
+        start_iteration=7,
+        reason="ccpr started tracking this project mid-sprint",
+    )
+
+    assert state.phase == "sprint"
+    assert state.iteration == 7
+    assert state.entry.declared_done == ["p0", "p1"]
+
+
+def test_software_project_mid_flow_entry_inside_a_non_repeating_phase_is_rejected(project):
+    resolution = resolve(FIXTURES, project_root=project)
+
+    with pytest.raises(runs.MidFlowEntryError):
+        runs.start(
+            resolution,
+            "software-project",
+            project,
+            FIXTURES,
+            start_phase="p1",
+            start_iteration=1,
+            reason="not a valid boundary",
+        )
+
+
+def test_software_project_mid_flow_entry_without_a_reason_is_rejected(project):
+    resolution = resolve(FIXTURES, project_root=project)
+
+    with pytest.raises(runs.MidFlowEntryError):
+        runs.start(resolution, "software-project", project, FIXTURES, start_phase="p-final")
