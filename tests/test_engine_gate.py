@@ -493,6 +493,29 @@ def test_retry_resets_attempts_and_stays_in_the_phase(project, ccpr_root):
     assert report.attempt == 1
 
 
+def test_pass_with_conditions_rejects_a_condition_with_blank_text(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    updated = runs.load_run(project, state.run)
+    decision = next(d for d in updated.decisions if d.state == "open")
+
+    with pytest.raises(gate.PassWithConditionsRequiresConditionsError):
+        gate.decide_gate(
+            resolution, project, state.run, decision.id, "pass-with-conditions",
+            conditions=[{"text": "   ", "due": "build"}],
+        )
+
+    # nothing was written -- the decision is still open
+    updated = runs.load_run(project, state.run)
+    assert next(d for d in updated.decisions if d.id == decision.id).state == "open"
+
+
 def test_abort_closes_the_run(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
@@ -580,6 +603,37 @@ def test_regulatory_pack_name_rejects_an_absolute_looking_name(project, ccpr_roo
 
     with pytest.raises(gate.UnknownRegulatoryPackError):
         gate.evaluate(resolution, project, state.run, config)
+
+
+def test_regulatory_pack_review_criterion_judge_in_team_is_an_error(project, ccpr_root):
+    # The static resolver check (see test_resolver.py) can't see a
+    # regulatory pack's criteria, since they're only loaded at gate
+    # time -- the gate itself must enforce the same "judge not on the
+    # team it grades" rule here.
+    (ccpr_root / "regulatory").mkdir()
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\n"
+        "id: gdpr\n"
+        "title: GDPR\n"
+        "criteria:\n"
+        "  - tags: [data-handling]\n"
+        "    criterion:\n"
+        "      type: review\n"
+        "      by: qa\n"
+        "      check: personal data processing is documented\n"
+        "---\n"
+        "# GDPR\n"
+    )
+    source = Source("ccpr", "ccpr", ccpr_root)
+    manifest = _manifest("build", tags=["data-handling"], team=["qa", "dev"])
+    resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(regulatory=["gdpr"])
+
+    report = gate.evaluate(resolution, project, state.run, config)
+
+    result = next(c for c in report.criteria if c.id.startswith("regulatory:gdpr["))
+    assert result.status == "error"
 
 
 def test_unknown_regulatory_pack_name_is_an_error(project, ccpr_root):
