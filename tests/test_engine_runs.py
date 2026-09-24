@@ -320,3 +320,65 @@ def test_close_leaves_unrelated_staged_change_staged(project, ccpr_root):
 def test_close_raises_run_not_found_for_a_missing_run(project):
     with pytest.raises(runs.RunNotFoundError):
         runs.close(project, "bugfix-0000", "done")
+
+
+def test_list_open_returns_only_open_runs(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    open_state = runs.start(resolution, "bugfix", project, ccpr_root)
+    closed_state = runs.start(resolution, "bugfix", project, ccpr_root)
+    runs.close(project, closed_state.run, "done")
+
+    result = runs.list_open(project)
+
+    assert [r.run for r in result.runs] == [open_state.run]
+    assert result.issues == []
+
+
+def test_list_open_reports_a_corrupt_run_file_without_raising(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    good = runs.start(resolution, "bugfix", project, ccpr_root)
+    other = runs.start(resolution, "bugfix", project, ccpr_root)
+    other_path = project / ".ccpr-state" / "runs" / f"{other.run}.md"
+    other_path.write_text("---\nnot: valid-run-state\n---\n")
+
+    result = runs.list_open(project)
+
+    assert [r.run for r in result.runs] == [good.run]
+    assert result.issues
+    assert all(issue.file == str(other_path) for issue in result.issues)
+
+
+def test_list_open_returns_empty_when_runs_dir_is_absent(project):
+    result = runs.list_open(project)
+
+    assert result.runs == []
+    assert result.issues == []
+
+
+def test_runs_for_work_item_filters_by_work_item(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    match = runs.start(resolution, "bugfix", project, ccpr_root, work_item="BUG-1")
+    runs.start(resolution, "bugfix", project, ccpr_root, work_item="BUG-2")
+    runs.start(resolution, "bugfix", project, ccpr_root)
+
+    result = runs.runs_for_work_item(project, "BUG-1")
+
+    assert [r.run for r in result.runs] == [match.run]
+
+
+def test_body_with_dashdashdash_lines_round_trips(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    body = "Session notes.\n\n---\n\nMore notes after a rule.\n"
+    # start() writes an empty body, so there are exactly two "---\n"
+    # fences in the freshly-written file -- safe to split on here to
+    # seed a body that itself contains a "---" line.
+    header, _empty_body = run_file.read_text().split("---\n", 2)[1:]
+    run_file.write_text("---\n" + header + "---\n" + body)
+
+    runs.update(project, state.run, step="continue-here")
+
+    loaded = runs.load_run(project, state.run)
+    assert loaded.step == "continue-here"
+    assert run_file.read_text().endswith(body)
