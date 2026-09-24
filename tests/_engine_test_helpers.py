@@ -60,6 +60,7 @@ def make_resolved_playbook(playbook_id, phase_ids, *, version=1, work_item_mode=
             use=phase_id,
             manifest=make_phase_manifest(phase_id),
             steps=[],
+            step_groups=[],
             team=[],
             gate_by=None,
             outcomes=None,

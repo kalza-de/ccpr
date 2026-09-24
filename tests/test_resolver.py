@@ -40,6 +40,17 @@ def test_happy_path_resolves_with_no_errors_and_correct_effective_team():
     assert [step.id for step in entry.steps] == ["implement", "review-a", "review-b"]
 
 
+def test_resolved_phase_entry_exposes_parallel_group_boundaries():
+    resolution = resolve(FIXTURES / "happy")
+
+    entry = resolution.playbook("sample").phases[0]
+
+    # `steps` flattens groups for callers that only need step order; a
+    # step-runner deciding what may run concurrently needs the group
+    # boundaries back, which `step_groups` restores.
+    assert entry.step_groups == [["implement"], ["review-a", "review-b"]]
+
+
 def test_source_order_is_ccpr_root_only_when_no_other_sources_are_configured():
     resolution = resolve(FIXTURES / "happy")
 
