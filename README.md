@@ -19,6 +19,48 @@ with an error. The submodule step itself works already:
 git submodule add <url> .ccpr && .ccpr/bin/ccpr init
 ```
 
+## Validating files: `ccpr check`
+
+`ccpr check [PATH...]` validates playbooks, phase manifests, step
+files, agent definitions and `ccpr.config.yml` against their schemas
+(unknown fields, missing required fields, wrong types, and a handful
+of cross-field rules such as "a phase's `gate_by` agent can't also be
+a member of its own `team`"). Given no paths, it scans every Markdown
+file under `playbooks/`, `phases/` and `agents/`; given paths, it
+checks exactly those files (or, for a directory, every `.md` file
+under it). Each problem is printed as one `path:line: field: reason`
+line (the line number is omitted when it can't be located), followed
+by a `<n> file(s) checked, <n> error(s)` summary.
+
+Exit codes:
+
+- `0` — every checked file is valid.
+- `1` — at least one validation error was found.
+- `2` — usage error (a given path doesn't exist).
+- `3` — nothing to check (zero files found; this is deliberately not
+  the same as "0").
+
+## JSON Schemas
+
+`schemas/*.schema.json` (draft 2020-12) are generated from the
+dataclasses in `scripts/ccpr/schema/` — one file per ccpr file kind —
+so editors can offer autocompletion/validation for `ccpr.config.yml`.
+Regenerate them after changing a schema dataclass:
+
+```sh
+PYTHONPATH=scripts .venv/bin/python -m ccpr.schema --write
+```
+
+This is a development-only command; a test (`test_schema_drift.py`)
+regenerates every schema in memory on each run and fails if the
+committed files no longer match, so the two can't silently drift
+apart. Note that editor JSON Schema support only applies to
+`ccpr.config.yml` itself (plain YAML) — it does not cover YAML
+frontmatter embedded inside Markdown files (playbooks, phase
+manifests, step files, agent definitions), since no common editor
+resolves a JSON Schema against a frontmatter block today. `ccpr check`
+is what validates those.
+
 ## Requirements
 
 - Python >= 3.10
