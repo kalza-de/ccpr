@@ -29,8 +29,12 @@ a member of its own `team`"). Given no paths, it scans every Markdown
 file under `playbooks/`, `phases/` and `agents/`; given paths, it
 checks exactly those files (or, for a directory, every `.md` file
 under it). Each problem is printed as one `path:line: field: reason`
-line (the line number is omitted when it can't be located), followed
-by a `<n> file(s) checked, <n> error(s)` summary.
+line, followed by a `<n> file(s) checked, <n> error(s)` summary. The
+line number is a best-effort lookup of the offending field's top-level
+key: it's omitted when that key can't be located at all, and for a
+field nested inside a list (e.g. an error under the third `phases`
+entry) it points at the enclosing top-level key rather than that
+specific entry.
 
 Exit codes:
 
