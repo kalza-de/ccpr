@@ -1,0 +1,183 @@
+"""Unit tests for the context-hook execution harness
+(`ccpr.hooks.context_harness`).
+
+Context hooks (SessionStart, UserPromptSubmit) are NOT guards: they
+must never block the user, so `run_context_hook()` always returns exit
+code 0 -- on any internal failure it degrades to a single warning
+line instead of failing closed. See `ccpr.hooks.harness` for the
+guard harness this deliberately does not share exit-code semantics
+with.
+
+Subprocess-level deadline coverage (a genuinely stalled stdin read or
+a hung `build()`) lives in tests/test_hook_context_deadline.py, the
+same split `ccpr.hooks.harness`'s own tests use (see
+tests/test_hook_deadline.py) -- an in-memory `io.StringIO` double
+can't reproduce a real blocking OS read.
+"""
+
+import io
+import json
+
+from ccpr.hooks.context_harness import ContextResult, run_context_hook
+
+
+def _stdin(obj_or_text):
+    text = obj_or_text if isinstance(obj_or_text, str) else json.dumps(obj_or_text)
+    return io.StringIO(text)
+
+
+def test_normal_text_is_printed_and_exit_code_is_zero():
+    stdout = io.StringIO()
+
+    def build(payload):
+        return ContextResult(text=f"[ccpr] hello {payload['session_id']}")
+
+    exit_code = run_context_hook(
+        build, name="fixture", stdin=_stdin({"session_id": "abc"}), stdout=stdout
+    )
+
+    assert exit_code == 0
+    assert stdout.getvalue().strip() == "[ccpr] hello abc"
+
+
+def test_plain_string_return_is_accepted_like_a_contextresult():
+    stdout = io.StringIO()
+
+    exit_code = run_context_hook(
+        lambda payload: "[ccpr] plain string", name="fixture", stdin=_stdin({"session_id": "abc"}), stdout=stdout
+    )
+
+    assert exit_code == 0
+    assert stdout.getvalue().strip() == "[ccpr] plain string"
+
+
+def test_empty_text_prints_nothing_but_still_exits_zero():
+    stdout = io.StringIO()
+
+    exit_code = run_context_hook(
+        lambda payload: ContextResult(text=""), name="fixture", stdin=_stdin({"session_id": "abc"}), stdout=stdout
+    )
+
+    assert exit_code == 0
+    assert stdout.getvalue() == ""
+
+
+def test_build_exception_degrades_to_a_warning_line_and_exit_zero():
+    stdout = io.StringIO()
+
+    def build(payload):
+        raise RuntimeError("boom")
+
+    exit_code = run_context_hook(build, name="fixture", stdin=_stdin({"session_id": "abc"}), stdout=stdout)
+
+    assert exit_code == 0
+    assert stdout.getvalue().strip() == "[ccpr] fixture unavailable: unhandled RuntimeError: boom"
+
+
+def test_broken_json_stdin_degrades_to_a_warning_line_and_exit_zero():
+    stdout = io.StringIO()
+
+    exit_code = run_context_hook(lambda payload: "unreachable", name="fixture", stdin=_stdin("not json"), stdout=stdout)
+
+    assert exit_code == 0
+    assert "unavailable" in stdout.getvalue()
+    assert "invalid JSON" in stdout.getvalue()
+
+
+def test_empty_stdin_degrades_to_a_warning_line_and_exit_zero():
+    stdout = io.StringIO()
+
+    exit_code = run_context_hook(lambda payload: "unreachable", name="fixture", stdin=_stdin(""), stdout=stdout)
+
+    assert exit_code == 0
+    assert "unavailable" in stdout.getvalue()
+
+
+def test_missing_required_field_degrades_to_a_warning_line_and_exit_zero():
+    stdout = io.StringIO()
+
+    exit_code = run_context_hook(
+        lambda payload: "unreachable",
+        name="fixture",
+        stdin=_stdin({}),
+        stdout=stdout,
+        required_fields={"session_id": str},
+    )
+
+    assert exit_code == 0
+    assert "unavailable" in stdout.getvalue()
+    assert "session_id" in stdout.getvalue()
+
+
+def test_oversized_payload_degrades_to_a_warning_line_and_exit_zero():
+    stdout = io.StringIO()
+    huge = json.dumps({"session_id": "x" * 1000})
+
+    exit_code = run_context_hook(
+        lambda payload: "unreachable", name="fixture", stdin=_stdin(huge), stdout=stdout, max_payload_bytes=10
+    )
+
+    assert exit_code == 0
+    assert "unavailable" in stdout.getvalue()
+
+
+def test_non_contextresult_non_str_return_degrades_to_a_warning_line():
+    stdout = io.StringIO()
+
+    exit_code = run_context_hook(lambda payload: 42, name="fixture", stdin=_stdin({"session_id": "abc"}), stdout=stdout)
+
+    assert exit_code == 0
+    assert "unavailable" in stdout.getvalue()
+
+
+def test_env_updates_are_appended_to_claude_env_file_as_export_lines(tmp_path):
+    env_file = tmp_path / "env.sh"
+    env_file.write_text("# pre-existing\n", encoding="utf-8")
+    stdout = io.StringIO()
+
+    def build(payload):
+        return ContextResult(text="[ccpr] ok", env_updates={"CCPR_SESSION_ID": payload["session_id"]})
+
+    exit_code = run_context_hook(
+        build,
+        name="fixture",
+        stdin=_stdin({"session_id": "sess-123"}),
+        stdout=stdout,
+        env={"CLAUDE_ENV_FILE": str(env_file)},
+    )
+
+    assert exit_code == 0
+    content = env_file.read_text(encoding="utf-8")
+    assert content == "# pre-existing\nexport CCPR_SESSION_ID=sess-123\n"
+
+
+def test_env_updates_are_skipped_when_claude_env_file_is_not_set():
+    stdout = io.StringIO()
+
+    def build(payload):
+        return ContextResult(text="[ccpr] ok", env_updates={"CCPR_SESSION_ID": "sess-123"})
+
+    # No exception, no env writing -- just proceeds without it.
+    exit_code = run_context_hook(build, name="fixture", stdin=_stdin({"session_id": "sess-123"}), stdout=stdout, env={})
+
+    assert exit_code == 0
+    assert stdout.getvalue().strip() == "[ccpr] ok"
+
+
+def test_a_failing_env_file_write_still_prints_text_and_exits_zero(tmp_path):
+    stdout = io.StringIO()
+    unwritable_dir_as_file = tmp_path / "not-a-dir-env-file" / "env.sh"  # parent dir doesn't exist
+
+    def build(payload):
+        return ContextResult(text="[ccpr] ok despite env failure", env_updates={"X": "1"})
+
+    exit_code = run_context_hook(
+        build,
+        name="fixture",
+        stdin=_stdin({"session_id": "sess-123"}),
+        stdout=stdout,
+        env={"CLAUDE_ENV_FILE": str(unwritable_dir_as_file)},
+    )
+
+    assert exit_code == 0
+    assert "[ccpr] ok despite env failure" in stdout.getvalue()
