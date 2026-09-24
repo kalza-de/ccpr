@@ -117,6 +117,17 @@ same `path:line: field: reason` format (cross-file issues have no
 line number, since they aren't tied to one YAML block). Explicit path
 arguments skip it and keep today's per-file-only behaviour.
 
+## Shipped playbooks
+
+- **`tutor`** -- explain code or concepts; the user learns, nothing is
+  shipped. One read-only phase, no subagents: the orchestrator (the
+  main Claude Code session) explains directly, using the reserved step
+  value `agent: orchestrator` (`ccpr.schema.step.ORCHESTRATOR_AGENT`)
+  for a step performed by the orchestrator itself rather than
+  delegated to a subagent -- the resolver accepts it without an
+  `agents/orchestrator.md` file, and it is never eligible to be
+  launched as one.
+
 ## Run state: the engine
 
 `ccpr.engine` owns the per-run state file that is
