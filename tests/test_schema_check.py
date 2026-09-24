@@ -34,6 +34,18 @@ def test_unrecognised_location_raises():
         derive_kind(Path("docs/random-notes.md"))
 
 
+def test_run_file_is_derived_from_ccpr_state_runs_directory():
+    assert derive_kind(Path(".ccpr-state/runs/bugfix-a1b2.md")) == "run"
+
+
+def test_inbox_entries_file_is_derived_from_ccpr_state_inbox_entries_directory():
+    assert derive_kind(Path(".ccpr-state/inbox/entries/deadbeefdeadbeef.md")) == "inbox-entry"
+
+
+def test_inbox_incoming_file_is_derived_from_ccpr_state_inbox_incoming_directory():
+    assert derive_kind(Path(".ccpr-state/inbox/incoming/some-finding.md")) == "inbox-entry"
+
+
 def test_check_file_on_valid_fixture_has_no_issues():
     path = Path(__file__).parent / "fixtures" / "playbooks" / "valid-playbook.md"
 
@@ -48,6 +60,49 @@ def test_check_file_on_invalid_fixture_reports_issues():
     issues = check_file(path)
 
     assert issues != []
+
+
+def test_check_file_on_a_valid_run_file_has_no_issues(tmp_path):
+    path = tmp_path / ".ccpr-state" / "runs" / "bugfix-a1b2.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "---\n"
+        "run: bugfix-a1b2\n"
+        "status: open\n"
+        "playbook: bugfix\n"
+        "playbook_version: 1\n"
+        "ccpr_ref: deadbeef\n"
+        "phase: p5-implementation\n"
+        "iteration: 0\n"
+        "gate_attempts: 0\n"
+        "decisions: []\n"
+        "conditions: []\n"
+        "---\n",
+        encoding="utf-8",
+    )
+
+    assert derive_kind(path) == "run"
+    assert check_file(path) == []
+
+
+def test_check_file_on_a_valid_inbox_entry_has_no_issues(tmp_path):
+    path = tmp_path / ".ccpr-state" / "inbox" / "entries" / "deadbeefdeadbeef.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "---\n"
+        "timestamp: 2026-09-24T10:00:00+02:00\n"  # unquoted, as an agent would naturally write it
+        "source:\n"
+        "  agent: senior-developer\n"
+        "kind: bug\n"
+        "severity: low\n"
+        "location: scripts/ccpr/schema/loader.py:42\n"
+        "summary: Edge case not covered by the current type check.\n"
+        "---\n",
+        encoding="utf-8",
+    )
+
+    assert derive_kind(path) == "inbox-entry"
+    assert check_file(path) == []
 
 
 def test_discover_default_files_only_looks_under_the_three_known_dirs(tmp_path):

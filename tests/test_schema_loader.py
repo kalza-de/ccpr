@@ -6,6 +6,7 @@ dataclasses, free-key mappings) are tested in isolation from any real
 ccpr file-kind schema.
 """
 
+import datetime
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -91,6 +92,30 @@ def test_wrong_type_for_string_field_is_reported():
 
     assert instance is None
     assert any(i.field_path == "name" for i in issues)
+
+
+def test_unquoted_yaml_timestamp_for_a_string_field_is_coerced_to_isoformat():
+    # An unquoted ISO 8601-looking scalar (e.g. a frontmatter
+    # `timestamp: 2026-09-24T10:00:00+02:00`) is auto-resolved to a
+    # datetime.datetime by YAML's default resolver before it ever
+    # reaches the loader -- a str-typed field must still accept it
+    # rather than reporting a spurious type mismatch.
+    value = datetime.datetime(2026, 9, 24, 10, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=2)))
+    data = {"name": value, "count": 1}
+
+    instance, issues = load_dataclass(data, Leaf)
+
+    assert issues == []
+    assert instance.name == "2026-09-24T10:00:00+02:00"
+
+
+def test_unquoted_yaml_date_for_a_string_field_is_coerced_to_isoformat():
+    data = {"name": datetime.date(2026, 9, 24), "count": 1}
+
+    instance, issues = load_dataclass(data, Leaf)
+
+    assert issues == []
+    assert instance.name == "2026-09-24"
 
 
 def test_default_field_may_be_omitted():
