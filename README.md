@@ -90,41 +90,6 @@ role is read/write-only and relies on the engine to run checks (tests,
 dependency audits, ...) as `command` criteria, judging the result
 instead of executing it directly.
 
-## Shipped playbooks and phases
-
-`phases/*/manifest.md` ships reusable phases any playbook can drop
-into its own `phases` list by id — unlike `agents/`, ccpr ships no
-playbooks of its own yet, only building blocks a project's own
-playbook (or a shared `playbook_sources` entry) composes.
-
-- **`holistic-review`** reviews a whole phase/iteration's accumulated
-  changes as one range — `RunState.iteration_base` (recorded when the
-  phase/iteration began) to the project's current `HEAD` — rather than
-  repeating each step's own diff. Its one step delegates to
-  `code-reviewer` (`model: opus`) and writes
-  `docs/reviews/<run>-<phase>-<iteration>.md`; since `code-reviewer`
-  carries no `Write` tool, the orchestrator writes that file itself
-  from the agent's returned report (see "Judging gates" below for the
-  path placeholders and freshness check this relies on). Its gate
-  can't use `gate_by` (`code-reviewer` is the phase's only team
-  member, and a phase's judge must not also be on its team) — instead,
-  a `review` exit criterion with `fresh: true` has `code-reviewer`
-  confirm the report's verdict in a new session, which `fresh: true`
-  permits despite being the same role.
-- **`postmortem`** reflects on a finished run's own record (handover
-  prose, gate verdicts, review reports) and proposes 0–3 learnings,
-  each targeting an agent's own `.claude/agent-memory/<agent>/`, a
-  project rule under `.claude/rules/<topic>.md`, or a local playbook
-  change under `.ccpr-local/` — never a file inside `.ccpr/` itself.
-  "Nothing learned" is a complete, valid result. Its one step
-  delegates to `project-planner` (the one shipped role that both
-  carries `Write` and already owns planning/tracking work) and writes
-  `docs/postmortems/<run>.md`; its exit criterion is `manual` with no
-  `gate_by`, so a human — not an agent — confirms or declines each
-  proposal before anything is applied. An applied proposal is a plain
-  commit to its target with an `Instinct: <description>` trailer (a
-  later reversal uses `Instinct-Revoked: <description>` instead).
-
 ## Resolving playbooks: cross-file checks
 
 Per-file validation can't catch a playbook pointing at a phase that
@@ -152,7 +117,7 @@ same `path:line: field: reason` format (cross-file issues have no
 line number, since they aren't tied to one YAML block). Explicit path
 arguments skip it and keep today's per-file-only behaviour.
 
-## Shipped playbooks
+## Shipped playbooks and phases
 
 - **`tutor`** -- explain code or concepts; the user learns, nothing is
   shipped. One read-only phase, no subagents: the orchestrator (the
@@ -162,6 +127,38 @@ arguments skip it and keep today's per-file-only behaviour.
   delegated to a subagent -- the resolver accepts it without an
   `agents/orchestrator.md` file, and it is never eligible to be
   launched as one.
+
+`phases/*/manifest.md` also ships two reusable phases any playbook can
+drop into its own `phases` list by id, not tied to `tutor` or to any
+one playbook:
+
+- **`holistic-review`** reviews a whole phase/iteration's accumulated
+  changes as one range -- `RunState.iteration_base` (recorded when the
+  phase/iteration began) to the project's current `HEAD` -- rather than
+  repeating each step's own diff. Its one step delegates to
+  `code-reviewer` (`model: opus`) and writes
+  `docs/reviews/<run>-<phase>-<iteration>.md`; since `code-reviewer`
+  carries no `Write` tool, the orchestrator writes that file itself
+  from the agent's returned report (see "Judging gates" below for the
+  path placeholders and freshness check this relies on). Its gate
+  can't use `gate_by` (`code-reviewer` is the phase's only team
+  member, and a phase's judge must not also be on its team) -- instead,
+  a `review` exit criterion with `fresh: true` has `code-reviewer`
+  confirm the report's verdict in a new session, which `fresh: true`
+  permits despite being the same role.
+- **`postmortem`** reflects on a finished run's own record (handover
+  prose, gate verdicts, review reports) and proposes 0-3 learnings,
+  each targeting an agent's own `.claude/agent-memory/<agent>/`, a
+  project rule under `.claude/rules/<topic>.md`, or a local playbook
+  change under `.ccpr-local/` -- never a file inside `.ccpr/` itself.
+  "Nothing learned" is a complete, valid result. Its one step
+  delegates to `project-planner` (the one shipped role that both
+  carries `Write` and already owns planning/tracking work) and writes
+  `docs/postmortems/<run>.md`; its exit criterion is `manual` with no
+  `gate_by`, so a human -- not an agent -- confirms or declines each
+  proposal before anything is applied. An applied proposal is a plain
+  commit to its target with an `Instinct: <description>` trailer (a
+  later reversal uses `Instinct-Revoked: <description>` instead).
 
 ## Run state: the engine
 
