@@ -1,0 +1,89 @@
+"""Shared test helpers for the engine CLI test modules (not collected by
+pytest itself -- imported explicitly, hence the leading underscore).
+
+Builds a real `.ccpr/` submodule layout under a fresh project root: the
+project root is one git repo, `.ccpr/` (this repo's own `bin/` +
+`scripts/`, plus a fixture `playbooks/`/`phases/`/`agents/` tree) is a
+second, separate git repo nested inside it -- mirroring how ccpr is
+actually deployed (see `ccpr.paths.detect_project_root`) and matching
+what `ccpr.engine.runs.start()` requires: both the project root and
+the ccpr root must be git repositories with at least one commit
+(`gitops.rev_parse_head()` is called on the ccpr root to pin
+`ccpr_ref`).
+"""
+
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+FIXTURE_CCPR_ROOT = REPO_ROOT / "tests" / "fixtures" / "engine_cli"
+
+DEFAULT_CONFIG = """\
+version: 1
+work_items:
+  provider: files
+companion_level: step
+commands:
+  tests: "true"
+"""
+
+
+def git(root, *args):
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def init_repo(root):
+    root.mkdir(parents=True, exist_ok=True)
+    git(root, "init", "-q")
+    git(root, "config", "user.email", "test@example.com")
+    git(root, "config", "user.name", "Test")
+    return root
+
+
+def commit_all(root, message):
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", message)
+
+
+def make_project(tmp_path, *, config=DEFAULT_CONFIG):
+    """A fresh `<tmp_path>/project` with a `.ccpr/` submodule layout:
+    this repo's own `bin/` + `scripts/` (the engine) plus the fixture
+    `playbooks/`/`phases/`/`agents/` tree, both the project root and
+    `.ccpr/` committed as their own git repos.
+
+    Returns the project root `Path`.
+    """
+    project_root = tmp_path / "project"
+    ccpr_root = project_root / ".ccpr"
+
+    init_repo(project_root)
+    (project_root / "ccpr.config.yml").write_text(config, encoding="utf-8")
+    commit_all(project_root, "initial project state")
+
+    init_repo(ccpr_root)
+    shutil.copytree(REPO_ROOT / "bin", ccpr_root / "bin", dirs_exist_ok=True)
+    shutil.copytree(REPO_ROOT / "scripts", ccpr_root / "scripts", dirs_exist_ok=True)
+    for name in ("agents", "playbooks", "phases"):
+        shutil.copytree(FIXTURE_CCPR_ROOT / name, ccpr_root / name, dirs_exist_ok=True)
+    commit_all(ccpr_root, "ccpr base")
+
+    return project_root
+
+
+def run_ccpr(project_root, *args, env=None):
+    """Run the real `.ccpr/bin/ccpr` entry point as a subprocess against
+    `project_root`. No `--project` is passed -- project-root detection
+    is exercised the same way a real deployment would use it.
+    """
+    ccpr_bin = project_root / ".ccpr" / "bin" / "ccpr"
+    return subprocess.run(
+        [sys.executable, str(ccpr_bin), *args],
+        cwd=str(project_root),
+        capture_output=True,
+        text=True,
+        env=env,
+    )
