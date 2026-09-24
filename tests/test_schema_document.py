@@ -1,0 +1,157 @@
+"""Tests for the per-file document-loading pipeline.
+
+Ties together invisible-character scanning, frontmatter extraction,
+YAML parsing and the generic loader, and attaches file/line context to
+every issue.
+"""
+
+from ccpr.schema.agent import Agent
+from ccpr.schema.config import ProjectConfig
+from ccpr.schema.document import Issue, load_agent_document, load_markdown_document, load_step_document, load_yaml_document
+from ccpr.schema.step import Step
+
+
+def write(tmp_path, name, content):
+    path = tmp_path / name
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
+def test_valid_markdown_document_loads(tmp_path):
+    path = write(
+        tmp_path,
+        "review.md",
+        "---\nname: code-reviewer\ndescription: Reviews diffs for quality.\n---\nBody prose.\n",
+    )
+
+    result = load_markdown_document(path, Agent)
+
+    assert result.ok
+    assert result.document.name == "code-reviewer"
+    assert result.body.strip() == "Body prose."
+
+
+def test_missing_frontmatter_is_reported_as_an_issue_not_a_crash(tmp_path):
+    path = write(tmp_path, "broken.md", "no frontmatter here at all\n")
+
+    result = load_markdown_document(path, Agent)
+
+    assert not result.ok
+    assert len(result.issues) == 1
+    assert str(path) in result.issues[0].file
+
+
+def test_field_issue_gets_a_line_number_when_the_key_is_locatable(tmp_path):
+    path = write(
+        tmp_path,
+        "agent.md",
+        "---\nname: demo\ndescription: 5\n---\nbody\n",
+    )
+
+    result = load_markdown_document(path, Agent)
+
+    assert not result.ok
+    description_issue = next(i for i in result.issues if i.field == "description")
+    assert description_issue.line == 3
+
+
+def test_invisible_character_in_frontmatter_is_reported_before_yaml_parsing(tmp_path):
+    path = write(
+        tmp_path,
+        "agent.md",
+        "---\nname: demo\n￼description: x\n---\nbody\n",
+    )
+
+    result = load_markdown_document(path, Agent)
+
+    assert not result.ok
+    assert "U+FFFC" in result.issues[0].reason
+
+
+def test_issue_format_includes_path_line_field_and_reason(tmp_path):
+    path = write(tmp_path, "agent.md", "---\nname: demo\n---\nbody\n")
+
+    result = load_markdown_document(path, Agent)
+
+    assert not result.ok
+    formatted = result.issues[0].format()
+    assert formatted.startswith(str(path))
+    assert "description" in formatted
+
+
+def test_agent_name_must_equal_filename_stem(tmp_path):
+    path = write(
+        tmp_path,
+        "senior-developer.md",
+        "---\nname: wrong-name\ndescription: x\n---\nbody\n",
+    )
+
+    result = load_agent_document(path)
+
+    assert not result.ok
+    assert any("senior-developer" in i.reason for i in result.issues)
+
+
+def test_agent_name_matching_stem_passes(tmp_path):
+    path = write(
+        tmp_path,
+        "senior-developer.md",
+        "---\nname: senior-developer\ndescription: x\n---\nbody\n",
+    )
+
+    result = load_agent_document(path)
+
+    assert result.ok
+
+
+def test_step_body_must_not_be_empty(tmp_path):
+    path = write(tmp_path, "implement.md", "---\nid: implement\nagent: senior-developer\n---\n\n\n")
+
+    result = load_step_document(path)
+
+    assert not result.ok
+    assert any("body" in i.field.lower() for i in result.issues)
+
+
+def test_step_with_prompt_body_passes(tmp_path):
+    path = write(
+        tmp_path,
+        "implement.md",
+        "---\nid: implement\nagent: senior-developer\n---\nImplement the feature.\n",
+    )
+
+    result = load_step_document(path)
+
+    assert result.ok
+
+
+def test_yaml_document_has_no_frontmatter_fences(tmp_path):
+    path = write(
+        tmp_path,
+        "ccpr.config.yml",
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n",
+    )
+
+    result = load_yaml_document(path, ProjectConfig)
+
+    assert result.ok
+    assert result.document.version == 1
+
+
+def test_yaml_document_invisible_character_check_covers_whole_file(tmp_path):
+    path = write(
+        tmp_path,
+        "ccpr.config.yml",
+        "version: 1\nwork_items:\n￼  provider: files\ncompanion_level: phase\n",
+    )
+
+    result = load_yaml_document(path, ProjectConfig)
+
+    assert not result.ok
+    assert "U+FFFC" in result.issues[0].reason
+
+
+def test_issue_is_a_plain_dataclass_with_expected_fields():
+    issue = Issue(file="a.md", field="name", reason="unknown field", line=3)
+
+    assert issue.format() == "a.md:3: name: unknown field"
