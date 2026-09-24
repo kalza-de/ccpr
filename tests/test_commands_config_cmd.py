@@ -46,8 +46,8 @@ def project(tmp_path):
     return _init_repo(tmp_path / "project")
 
 
-def _run(capsys, *args):
-    exit_code = config_cmd.run(list(args), REPO_ROOT)
+def _run(capsys, *args, ccpr_root=REPO_ROOT):
+    exit_code = config_cmd.run(list(args), ccpr_root)
     captured = capsys.readouterr()
     return exit_code, captured.out, captured.err
 
@@ -259,6 +259,60 @@ def test_write_unknown_regulatory_pack_is_rejected_and_nothing_written(capsys, p
     assert code == 1
     assert not (project / "ccpr.config.yml").is_file()
     assert "some-pack-that-does-not-exist" in err
+
+
+def test_write_accepts_a_regulatory_pack_that_actually_resolves(capsys, project, tmp_path):
+    ccpr_root = tmp_path / "ccpr-root"
+    (ccpr_root / "regulatory").mkdir(parents=True)
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\nid: gdpr\ntitle: GDPR\ncriteria: []\n---\n# GDPR\n", encoding="utf-8"
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - gdpr\n")
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+    )
+
+    assert code == 0, err
+    assert "gdpr" in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+def test_write_rejects_a_regulatory_pack_whose_file_fails_to_parse(capsys, project, tmp_path):
+    # A shallow "does a file with this stem exist" check would accept
+    # this -- the gate's own resolution (ccpr.engine.gate.load_regulatory_pack)
+    # additionally requires the file to actually parse as a valid
+    # RegulatoryPack, and ccpr config write must apply the exact same
+    # check so it never writes a config the gate later rejects.
+    ccpr_root = tmp_path / "ccpr-root"
+    (ccpr_root / "regulatory").mkdir(parents=True)
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\nid: gdpr\ntitle: GDPR\n---\n# GDPR (missing required 'criteria' field)\n", encoding="utf-8"
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - gdpr\n")
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+    )
+
+    assert code == 1
+    assert not (project / "ccpr.config.yml").is_file()
+    assert "gdpr" in err
+
+
+def test_write_rejects_a_regulatory_pack_name_that_is_not_kebab_case(capsys, project, tmp_path):
+    ccpr_root = tmp_path / "ccpr-root"
+    (ccpr_root / "regulatory").mkdir(parents=True)
+    (ccpr_root / "regulatory" / "GDPR.md").write_text(
+        "---\nid: gdpr\ntitle: GDPR\ncriteria: []\n---\n# GDPR\n", encoding="utf-8"
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - GDPR\n")
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+    )
+
+    assert code == 1
+    assert not (project / "ccpr.config.yml").is_file()
 
 
 def test_write_json_output_reports_written_and_diff(capsys, project):
