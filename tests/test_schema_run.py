@@ -1,7 +1,7 @@
 """Tests for the per-run state file schema."""
 
 from ccpr.schema.loader import load_dataclass
-from ccpr.schema.run import Condition, Decision, EntryDeclaration, RunState
+from ccpr.schema.run import Condition, Decision, EntryDeclaration, LastGate, ReadOnlyBaseline, RunState
 
 VALID = {
     "run": "run-2026-01",
@@ -216,3 +216,62 @@ def test_entry_declaration_rejects_a_negative_iteration():
 
     assert instance is None
     assert any("iteration" in i.reason for i in issues)
+
+
+def test_last_gate_defaults_to_none():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.last_gate is None
+
+
+def test_last_gate_round_trips():
+    data = {
+        **VALID,
+        "last_gate": {
+            "verdict": "failed",
+            "attempt": 2,
+            "failed": ["exit[0]", "exit[1]"],
+            "at": "2026-01-01T00:00:00+00:00",
+        },
+    }
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.last_gate == LastGate(
+        verdict="failed", attempt=2, failed=["exit[0]", "exit[1]"], at="2026-01-01T00:00:00+00:00"
+    )
+
+
+def test_last_gate_verdict_rejects_unknown_value():
+    data = {
+        **VALID,
+        "last_gate": {"verdict": "bogus", "attempt": 1, "failed": [], "at": "2026-01-01T00:00:00+00:00"},
+    }
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert instance is None
+    assert any("verdict" in i.field_path for i in issues)
+
+
+def test_read_only_baseline_defaults_to_none():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.read_only_baseline is None
+
+
+def test_read_only_baseline_round_trips():
+    data = {
+        **VALID,
+        "read_only_baseline": {"phase": "p5-implementation", "head": "deadbeef", "status_hash": "abc123"},
+    }
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.read_only_baseline == ReadOnlyBaseline(
+        phase="p5-implementation", head="deadbeef", status_hash="abc123"
+    )

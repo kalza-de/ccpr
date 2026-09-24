@@ -106,6 +106,28 @@
         }
       ],
       "description": "mid-flow start declaration, if this run didn't begin at phase 1"
+    },
+    "last_gate": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LastGate"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "the most recent gate verdict recorded for this run"
+    },
+    "read_only_baseline": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReadOnlyBaseline"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "git baseline for the current read_only phase, if any"
     }
   },
   "additionalProperties": false,
@@ -228,6 +250,66 @@
         "declared_done"
       ],
       "description": "A `start()` that begins later than the playbook's first phase.\n\n    Always paired with a human-supplied reason -- the engine never\n    infers *why* a run skips its earlier phases, it only records the\n    declaration so the fact is visible in the run's history."
+    },
+    "LastGate": {
+      "type": "object",
+      "properties": {
+        "verdict": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed",
+            "passed_with_conditions"
+          ]
+        },
+        "attempt": {
+          "type": "integer",
+          "description": "the attempt number this verdict was reached on"
+        },
+        "failed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "criterion ids that failed or errored; empty when passed"
+        },
+        "at": {
+          "type": "string",
+          "description": "ISO 8601 timestamp (with UTC offset) the verdict was recorded"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "verdict",
+        "attempt",
+        "failed",
+        "at"
+      ],
+      "description": "The most recent gate verdict recorded for this run, written only\n    by `ccpr.engine.gate.record_verdict()`."
+    },
+    "ReadOnlyBaseline": {
+      "type": "object",
+      "properties": {
+        "phase": {
+          "type": "string",
+          "description": "phase id this baseline was recorded for"
+        },
+        "head": {
+          "type": "string",
+          "description": "HEAD commit SHA of the project at phase start"
+        },
+        "status_hash": {
+          "type": "string",
+          "description": "hash of `git status --porcelain=v1 -z`, .ccpr-state/ paths excluded"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "phase",
+        "head",
+        "status_hash"
+      ],
+      "description": "Git state recorded when a `read_only` phase begins, so its gate\n    can detect whether anything changed during the phase."
     }
   }
 }
