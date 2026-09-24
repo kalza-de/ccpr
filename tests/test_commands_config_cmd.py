@@ -84,6 +84,21 @@ def test_detect_unknown_project_dir_is_a_usage_error(capsys, tmp_path):
 # ----------------------------------------------------------------- show
 
 
+def test_show_refuses_to_follow_a_symlinked_config_path(capsys, project, tmp_path):
+    # A planted `ccpr.config.yml -> /etc/passwd`-style symlink must
+    # never be silently dereferenced and its target's content printed.
+    target = tmp_path / "outside-secret.txt"
+    target.write_text("top secret content\n", encoding="utf-8")
+    (project / "ccpr.config.yml").symlink_to(target)
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 1
+    assert "symlink" in err.lower()
+    assert "top secret content" not in out
+    assert "top secret content" not in err
+
+
 def test_show_no_config_file_exits_ok_with_informational_message(capsys, project):
     code, out, err = _run(capsys, "show", "--project", str(project))
 
@@ -125,6 +140,28 @@ def test_show_invalid_config_exits_with_validation_error(capsys, project):
 
 
 # ---------------------------------------------------------------- write
+
+
+def test_write_refuses_to_follow_a_symlinked_config_path_and_writes_nothing(capsys, project, tmp_path):
+    # If `ccpr.config.yml` is itself a symlink an attacker planted (a
+    # malicious PR checkout, a poisoned dependency postinstall), the
+    # diff-source read must not silently disclose the target's
+    # content, and the "existing config" load must not follow it either.
+    target = tmp_path / "outside-secret.txt"
+    target.write_text("top secret content\n", encoding="utf-8")
+    (project / "ccpr.config.yml").symlink_to(target)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert "symlink" in err.lower()
+    assert "top secret content" not in out
+    assert "top secret content" not in err
+    # write_atomic()'s Path.replace() would have replaced the symlink
+    # inode itself rather than following it -- but this must refuse
+    # before ever reaching that point, so the symlink is untouched too.
+    assert (project / "ccpr.config.yml").is_symlink()
 
 
 def test_write_writes_a_new_config_from_detection_plus_answers(capsys, project):
