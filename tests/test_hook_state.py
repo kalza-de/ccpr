@@ -346,6 +346,70 @@ def test_write_into_the_git_common_dir_outside_the_project_root_is_denied(tmp_pa
     assert not result.allowed
 
 
+def test_bash_write_into_ccpr_sessions_is_denied_even_without_a_leading_dot(tmp_path):
+    """`ccpr/sessions/<id>` (the session-binding files `ccpr.engine.session`
+    reads to resolve a session's bound run) lives under the git common
+    dir, not under any project-root-relative `.ccpr*` path -- so unlike
+    `.ccpr-state`/`.ccpr/`/`.ccpr-local`, it has no leading dot for the
+    literal-substring scan to key on. Without this fragment, deleting it
+    (e.g. `rm -rf ccpr/sessions`, no obfuscation needed at all) forces
+    every session in the project to read as unbound -- which the MCP
+    tool guard (ccpr.hooks.mcp) then treats as its one deliberately
+    unrestricted case, fully bypassing whatever `mcp_tools` restriction
+    the current phase declared (security review finding SEC-1, IC-46).
+    """
+    payload = _payload(tool_name="Bash", tool_input={"command": "rm -rf ccpr/sessions"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_write_into_ccpr_sessions_via_git_common_dir_substitution_is_denied(tmp_path):
+    """The exact exploit form found in review: the git-common-dir root
+    itself is produced by a command substitution (so it resolves to a
+    real absolute path only at execution time, outside this guard's
+    reach), but the `ccpr/sessions` suffix is still literal, static text
+    in the command -- the fragment scan operates on that text, so this
+    is caught the same way the leading-dot-less form above is, without
+    needing to evaluate the substitution itself.
+    """
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": 'rm -rf "$(git rev-parse --git-common-dir)/ccpr/sessions"'},
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_write_into_ccpr_run_hashes_is_denied_even_without_a_leading_dot(tmp_path):
+    """Same gap, same fix, for the integrity tamper-check's own hash
+    store (`ccpr.engine.integrity`'s `ccpr/run-hashes/<run>`) -- also
+    git-common-dir-relative, also dot-less, also previously unprotected
+    against a directly-typed Bash path.
+    """
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > ccpr/run-hashes/run-xyz"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_cat_of_ccpr_sessions_without_a_leading_dot_is_still_allowed(tmp_path):
+    """The new fragment must not turn the Bash rule into a full
+    blocklist for this path -- an unambiguously read-only command
+    mentioning it stays allowed, exactly like the existing `.ccpr-state`
+    fragment's own read-only carve-out.
+    """
+    payload = _payload(tool_name="Bash", tool_input={"command": "cat ccpr/sessions/sess-1"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
 def test_notebookedit_uses_the_notebook_path_field_not_file_path(tmp_path):
     (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
     payload = _payload(
