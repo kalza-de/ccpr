@@ -32,6 +32,11 @@ class VariantB:
 
 
 @dataclass
+class Shaped:
+    tags: str | list[str]
+
+
+@dataclass
 class Container:
     id: str
     leaf: Leaf
@@ -161,6 +166,20 @@ def test_free_key_mapping_field_path_uses_the_key():
 
     assert instance is None
     assert any(i.field_path == "labels.tier" for i in issues)
+
+
+def test_shape_union_reports_the_specific_inner_issue_not_a_generic_one():
+    # tags is str | list[str]; the value IS a list (so list[str] is the
+    # matching shape), but one of its items is the wrong type. The
+    # reported issue should point at that item, not fall back to a
+    # generic "does not match any of (str, list)" message.
+    data = {"tags": ["a", 5]}
+
+    instance, issues = load_dataclass(data, Shaped)
+
+    assert instance is None
+    assert any(i.field_path == "tags[1]" for i in issues)
+    assert not any("does not match any of" in i.reason for i in issues)
 
 
 def test_multiple_errors_across_the_document_are_all_collected():
