@@ -47,6 +47,35 @@ def test_runs_select_without_session_env_is_a_usage_error(tmp_path):
     assert "CCPR_SESSION_ID" in result.stderr
 
 
+def test_runs_select_binds_the_session_to_an_existing_run(tmp_path):
+    import os
+
+    project_root = make_project(tmp_path)
+    started = run_ccpr(project_root, "runs", "start", "bugfix", "--json")
+    run_id = json.loads(started.stdout)["run"]
+    env = dict(os.environ, CCPR_SESSION_ID="select-test-session")
+
+    result = run_ccpr(project_root, "runs", "select", run_id, "--json", env=env)
+
+    assert result.returncode == 0
+
+    status = run_ccpr(project_root, "status", "--json", env=env)
+    assert json.loads(status.stdout)["run"] == run_id
+
+
+def test_runs_select_with_an_unknown_run_id_is_a_clean_engine_error(tmp_path):
+    import os
+
+    project_root = make_project(tmp_path)
+    env = dict(os.environ, CCPR_SESSION_ID="select-test-session-2")
+
+    result = run_ccpr(project_root, "runs", "select", "does-not-exist", env=env)
+
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    assert "does-not-exist" in result.stderr
+
+
 def test_runs_start_binds_the_session_when_env_var_present(tmp_path, monkeypatch):
     import os
 

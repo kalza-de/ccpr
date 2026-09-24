@@ -83,3 +83,18 @@ def test_inbox_rejects_an_entry_missing_required_fields(tmp_path):
     payload = json.loads(result.stdout)
     assert len(payload["ingest"]["rejected"]) == 1
     assert payload["counts"]["open"] == 0
+
+
+def test_inbox_with_a_corrupted_last_seen_marker_is_a_clean_engine_error(tmp_path):
+    # inbox.counts() raises ValueError for a malformed last-seen marker
+    # (no UTC offset, not ISO 8601) -- must surface as exit 1 + message,
+    # never an uncaught traceback.
+    project_root = make_project(tmp_path)
+    marker_path = project_root / ".git" / "ccpr" / "inbox-last-seen"
+    marker_path.parent.mkdir(parents=True, exist_ok=True)
+    marker_path.write_text("not-a-timestamp", encoding="utf-8")
+
+    result = run_ccpr(project_root, "inbox", "--json")
+
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr

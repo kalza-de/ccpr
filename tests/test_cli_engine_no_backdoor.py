@@ -11,8 +11,16 @@ transition functions (`ccpr.engine.flow.step_done()`/
 static source scan, not a mock-based unit test, precisely because the
 thing being guarded against is a *code path that could exist* -- a
 mock only proves the paths a test happens to exercise stay clean.
+
+A plain substring/name scan like this one can still be evaded by an
+import alias it doesn't happen to list (`import ccpr.engine.atomic as
+_x; _x.write_text(...)`) -- `tests/test_cli_engine_state_write_guard.py`
+is the belt-and-suspenders complement: a *runtime* check that patches
+the one primitive every real mutation funnels through and inspects
+each call's actual caller, so it can't be fooled by spelling.
 """
 
+import re
 from pathlib import Path
 
 from ccpr.cli import ENGINE_COMMANDS
@@ -33,6 +41,19 @@ FORBIDDEN_PATTERNS = (
     "._render(",
 )
 
+# Generic filesystem-write primitives no command module should ever
+# need at all (they only ever print/return data; every real state
+# change goes through the engine) -- word-boundary regexes so a
+# legitimate call like `runs_mod.list_open(...)` doesn't false-positive
+# on a bare "open(" substring.
+FORBIDDEN_REGEXES = (
+    re.compile(r"\.write_text\("),
+    re.compile(r"\.write_bytes\("),
+    re.compile(r"\bos\.write\("),
+    re.compile(r"\bos\.open\("),
+    re.compile(r"(?<![\w.])open\("),
+)
+
 
 def test_documented_engine_subcommands_are_exactly_these():
     # A regression guard as much as a documentation check: adding a new
@@ -51,5 +72,9 @@ def test_no_command_module_writes_run_state_directly():
         for pattern in FORBIDDEN_PATTERNS:
             if pattern in content:
                 offenders.append(f"{path.name}: contains {pattern!r}")
+        for regex in FORBIDDEN_REGEXES:
+            match = regex.search(content)
+            if match:
+                offenders.append(f"{path.name}: contains {match.group(0)!r}")
 
     assert not offenders, "Raw run-state setter usage found in the engine CLI:\n" + "\n".join(offenders)

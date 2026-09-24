@@ -116,3 +116,34 @@ def test_decide_unknown_decision_id_is_an_engine_error(tmp_path):
     result = run_ccpr(project_root, "decide", "no-such-decision", "whatever")
 
     assert result.returncode == 1
+
+
+def test_decide_gate_decision_with_an_unknown_run_id_is_a_clean_engine_error(tmp_path):
+    # gate.decide_gate() starts with runs.load_run(), which raises
+    # RunNotFoundError for a bad id -- the gate-decision routing branch
+    # must catch it too (a sibling bug to the flow.decide() branch,
+    # which already did), never leak an uncaught traceback.
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    result = run_ccpr(
+        project_root, "decide", "gate-phase-triage-attempt-3", "retry", "--run", "does-not-exist"
+    )
+
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    assert "does-not-exist" in result.stderr
+
+
+def test_decide_correctly_routes_a_phase_named_like_the_gate_decision_prefix(tmp_path):
+    # A repeat-decision id for a phase literally named "gate-phase" or
+    # "gate-dod" (e.g. "gate-phase-iteration-0-repeat") must not be
+    # misrouted to gate.decide_gate() just because it starts with
+    # "gate-phase-" -- only the full gate-decision shape
+    # ("gate-<phase|dod>-...-attempt-<n>") should route there.
+    from ccpr.commands.decide_cmd import _is_gate_decision
+
+    assert _is_gate_decision("gate-phase-triage-attempt-3") is True
+    assert _is_gate_decision("gate-dod-postmortem-attempt-1") is True
+    assert _is_gate_decision("gate-phase-iteration-0-repeat") is False
+    assert _is_gate_decision("triage-iteration-0-repeat") is False

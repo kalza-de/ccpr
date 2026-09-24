@@ -85,3 +85,29 @@ def test_status_with_explicit_run_flag_disambiguates(tmp_path):
 
     assert result.returncode == 0
     assert json.loads(result.stdout)["run"] == run_id
+
+
+def test_status_with_an_unknown_run_id_is_a_clean_engine_error(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    result = run_ccpr(project_root, "status", "--run", "does-not-exist")
+
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+
+
+def test_status_with_a_corrupted_last_seen_marker_is_a_clean_engine_error(tmp_path):
+    # inbox.counts() (folded into status's payload) raises ValueError
+    # for a malformed last-seen marker -- must surface as exit 1 +
+    # message, never an uncaught traceback.
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    marker_path = project_root / ".git" / "ccpr" / "inbox-last-seen"
+    marker_path.parent.mkdir(parents=True, exist_ok=True)
+    marker_path.write_text("not-a-timestamp", encoding="utf-8")
+
+    result = run_ccpr(project_root, "status")
+
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr

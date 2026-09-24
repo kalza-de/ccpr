@@ -75,6 +75,20 @@ def test_gate_judge_with_malformed_syntax_is_a_usage_error(tmp_path):
     assert result.returncode == 2
 
 
+def test_gate_with_an_unknown_run_id_is_a_clean_engine_error(tmp_path):
+    # ccpr.engine.gate._scope() starts with runs.load_run(), which
+    # raises RunNotFoundError for a bad id -- must surface as a clean
+    # exit 1 + message, never an uncaught traceback.
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    result = run_ccpr(project_root, "gate", "--run", "does-not-exist")
+
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+    assert "does-not-exist" in result.stderr
+
+
 def test_gate_judge_repeatable_flag_covers_multiple_criteria(tmp_path):
     project_root = make_project(tmp_path)
     _start_and_reach_triage_gate(project_root)
