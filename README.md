@@ -365,6 +365,81 @@ documented, accepted limits (a `Bash` command hidden behind command
 substitution, an unresolvable `agent_type` on a payload this guard
 can't otherwise identify, ...).
 
+## Session context: the SessionStart/UserPromptSubmit hooks
+
+Two more hooks are registered by `ccpr init`, but they are **context
+hooks, not guards**: `hooks/context/session_start.py` and
+`hooks/context/prompt_status.py` (logic in `scripts/ccpr/hooks/context.py`,
+run through `scripts/ccpr/hooks/context_harness.py` instead of the
+guard harness) never block anything -- verified against
+https://code.claude.com/docs/en/hooks (fetched 24.09.2026): exit code
+2 blocks the prompt outright on `UserPromptSubmit`, and even on
+`SessionStart`, where it happens to be non-blocking, it still surfaces
+as a noisy error notice. Both events add plain stdout to the model's
+context automatically on exit 0, so neither hook needs the JSON
+`hookSpecificOutput.additionalContext` envelope. Every internal
+failure (bad stdin, an exception, a deadline overrun) degrades to a
+single `[ccpr] <name> unavailable: <reason>` line instead. The naming
+convention (`hooks/context/*.py`) is also what keeps these two out of
+the guard-coverage meta-test: `hooks/*.py` is scanned non-recursively,
+so a script one directory deeper is never discovered by it; a lighter
+meta-test (`tests/test_hook_context_coverage.py`) requires the same
+kind of full coverage from a context hook's own test module instead
+(`"normal"`/`"degrades_gracefully"` in place of a guard's
+`"allowed"`/`"forbidden"`/`"broken_input"`).
+
+**SessionStart** injects the orchestrator brief (`orchestrator/BRIEF.md`,
+shipped separately so it can be read and updated on its own), the
+open-runs choice list, the session's own bound run if any, an inbox
+summary (only the three counts from `ccpr.engine.inbox.counts()` --
+never an entry's own `summary`/`location` text, which can be agent- or
+attacker-written, see that module's docstring), a `ccpr.config.yml`
+hint if it's missing, and any failing `quick=True` self-test check. It
+also exports `CCPR_SESSION_ID` (the hook payload's `session_id`,
+sanitized) via `$CLAUDE_ENV_FILE` -- verified (same fetch) to be a
+file path Claude Code provides to a `SessionStart` hook, which it
+sources into every later `Bash` tool call in the session once the
+hook appends `export NAME=value` lines to it. If a future Claude Code
+version's payload doesn't carry `CLAUDE_ENV_FILE`, the export is
+silently skipped (`ccpr.hooks.context_harness._apply_env_updates()`
+is a no-op without it) -- the documented fallback is that the
+orchestrator passes `--run <id>` explicitly to `.ccpr/bin/ccpr`
+instead of relying on the env var.
+
+**UserPromptSubmit** injects exactly one line for the session's bound
+run, recomputed fresh from the run file on every call (never cached,
+so a phase change made between two prompts -- by the engine, another
+tool call, or a `/compact` -- shows up immediately):
+
+    [ccpr] <playbook> · <phase> iter <n> · next: <action summary> · team: <agents>
+
+Nothing is injected when no run is bound and none are open; a short
+hint ("N run(s) open, none bound to this session") when runs are open
+but none is bound yet. Measured against the fixture playbook in
+`tests/hooks/test_prompt_status.py`: a typical line is ~110 characters
+(~28 tokens at a chars/4 estimate) and the whole hook call, including
+interpreter startup, resolving the playbook and rendering the line,
+takes under 150ms. The `SessionStart` context (brief included) is
+larger -- typically 2.5-3 KB (~650-700 tokens) and a similar ~100-150ms
+-- since it loads once per session rather than once per prompt.
+
+Practice-test checklist (the automated half -- a run's phase changing
+between two `prompt_status.py` calls without restarting the process --
+is covered by `tests/test_hook_context.py::
+test_build_prompt_status_line_recomputes_after_a_phase_change_from_another_session`;
+the rest needs a real Claude Code session):
+
+- [ ] Start a run in a real Claude Code session and confirm the status
+      line appears on the next prompt.
+- [ ] Advance the run a step (e.g. via `.ccpr/bin/ccpr step done` once
+      that ticket ships) and confirm the very next prompt's line
+      reflects the new phase/step -- not the one from session start.
+- [ ] Run `/compact` mid-session and confirm `SessionStart` fires with
+      `source: "compact"`, the bound run is still shown, and the next
+      prompt's status line still matches the run file on disk.
+- [ ] Check `$CLAUDE_ENV_FILE` (or the orchestrator's own environment)
+      actually carries `CCPR_SESSION_ID` after session start.
+
 ## Requirements
 
 - Python >= 3.10
