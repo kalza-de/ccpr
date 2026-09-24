@@ -44,6 +44,19 @@ Exit codes:
 - `3` — nothing to check (zero files found; this is deliberately not
   the same as "0").
 
+## Subagents
+
+`agents/*.md` ships 15 Claude Code subagent definitions (e.g.
+`senior-developer`, `code-reviewer`, `security-master`, `project-guide`).
+A playbook's phase names the team of agents allowed to work in it; the
+engine and its hooks enforce that team, so an agent's `description` is
+not used for routing and is kept short — it loads into every session,
+since all shipped agents are always installed. Only `senior-developer`,
+`debugger`, `devops` and `pentester` carry the `Bash` tool; every other
+role is read/write-only and relies on the engine to run checks (tests,
+dependency audits, ...) as `command` criteria, judging the result
+instead of executing it directly.
+
 ## JSON Schemas
 
 `schemas/*.schema.json` (draft 2020-12) are generated from the
