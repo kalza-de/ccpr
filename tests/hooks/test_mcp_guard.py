@@ -47,6 +47,9 @@ phases:
   - use: restricted-phase
   - use: unrestricted-phase
   - use: no-mcp-tools-phase
+  - use: override-phase
+    mcp_tools:
+      - "mcp__slack__*"
 ---
 Fixture playbook.
 """
@@ -102,6 +105,24 @@ mcp_tools: []
 Fixture phase whose manifest declares an empty mcp_tools list.
 """
 
+OVERRIDE_PHASE_MANIFEST_MD = """---
+id: override-phase
+title: Override Phase
+tags: []
+team:
+  - debugger
+inputs: []
+outputs: []
+steps: []
+exit:
+  - type: manual
+    check: "exit review"
+mcp_tools:
+  - "mcp__github__*"
+---
+Fixture phase whose manifest declares mcp_tools, overridden by the playbook.
+"""
+
 
 def _write_fixture_playbooks(project_root):
     local = project_root / ".ccpr-local"
@@ -109,6 +130,7 @@ def _write_fixture_playbooks(project_root):
     (local / "phases" / "restricted-phase").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "unrestricted-phase").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "no-mcp-tools-phase").mkdir(parents=True, exist_ok=True)
+    (local / "phases" / "override-phase").mkdir(parents=True, exist_ok=True)
 
     (local / "playbooks" / "mcp-guard-test.md").write_text(PLAYBOOK_MD, encoding="utf-8")
     (local / "phases" / "restricted-phase" / "manifest.md").write_text(
@@ -119,6 +141,9 @@ def _write_fixture_playbooks(project_root):
     )
     (local / "phases" / "no-mcp-tools-phase" / "manifest.md").write_text(
         NO_MCP_TOOLS_PHASE_MANIFEST_MD, encoding="utf-8"
+    )
+    (local / "phases" / "override-phase" / "manifest.md").write_text(
+        OVERRIDE_PHASE_MANIFEST_MD, encoding="utf-8"
     )
 
 
@@ -237,6 +262,25 @@ def test_empty_mcp_tools_list_denies_every_mcp_tool(tmp_path):
 
     assert result.returncode == 2
     assert "is not allowed" in result.stderr
+
+
+def test_playbook_override_beats_the_manifests_mcp_tools(tmp_path):
+    """override-phase's manifest declares mcp_tools: [mcp__github__*],
+    but the playbook's phase entry overrides it to [mcp__slack__*] --
+    see PLAYBOOK_MD. The guard must enforce the effective (overridden)
+    value, not the manifest's own.
+    """
+    project = _new_project(tmp_path)
+    run_state = _start_run(project, phase="override-phase")
+    session.bind(project, "sess-override", run_state.run)
+
+    denied = _run(_payload("sess-override", tool_name="mcp__github__create_issue"), project_dir=project)
+    assert denied.returncode == 2
+    assert "'mcp__github__create_issue' is not allowed" in denied.stderr
+
+    session.bind(project, "sess-override-2", run_state.run)
+    allowed = _run(_payload("sess-override-2", tool_name="mcp__slack__post"), project_dir=project)
+    assert allowed.returncode == 0, allowed.stderr
 
 
 def test_non_mcp_tool_call_is_allowed_explicitly(tmp_path):
