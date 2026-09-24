@@ -119,7 +119,7 @@ arguments skip it and keep today's per-file-only behaviour.
 
 ## Run state: the engine
 
-`ccpr.engine` (no CLI wiring yet) owns the per-run state file that is
+`ccpr.engine` owns the per-run state file that is
 the single source of truth for one playbook run:
 `.ccpr-state/runs/<run>.md`, YAML frontmatter for structured state,
 free Markdown body for handover prose. `ccpr.engine.runs.start()`
@@ -160,7 +160,7 @@ mandatory reason recorded on the run.
 
 ## Judging gates: the gate engine
 
-`ccpr.engine.gate` (no CLI wiring yet) judges whatever the flow engine
+`ccpr.engine.gate` judges whatever the flow engine
 says is due -- a phase's exit criteria, or the playbook's definition
 of done. `evaluate(resolution, project_root, run_id, config)` runs
 every machine-checkable criterion (`artifact`: file/section existence,
@@ -194,8 +194,8 @@ phase manifest's `tags`.
 A finding an agent makes outside its own assignment (see
 `agents/code-reviewer.md`'s Operating Rules) is filed as one file in
 `.ccpr-state/inbox/incoming/<name>.md` -- that's the agent's only
-interaction with the inbox. `ccpr.engine.inbox.ingest()` (no CLI
-wiring yet) is the other side: it validates each incoming file against
+interaction with the inbox. `ccpr.engine.inbox.ingest()` is the other
+side: it validates each incoming file against
 `ccpr.schema.inbox.InboxEntry`, normalizes it, and either promotes it
 to `.ccpr-state/inbox/entries/<fingerprint>.md` -- deduplicated by a
 fingerprint over its kind/location/summary, bumping an `occurrences`
@@ -206,6 +206,56 @@ file, so a malformed finding is never silently dropped. `counts()` and
 high-severity, new-since-last-shown); `set_status()` records later
 triage (`converted` with a reference, `rejected` with a reason). v1
 only collects and shows findings -- it never blocks a gate.
+
+## Engine commands (escape hatch)
+
+Humans never *need* these -- the orchestrator (main Claude session)
+drives the engine through natural language and its own tool calls.
+`.ccpr/bin/ccpr <subcommand>` exists for when the orchestrator is
+stuck, for debugging, and for headless/CI use. Every subcommand only
+ever calls the engine's already-legal transitions (never a raw field
+setter); `tests/test_cli_engine_no_backdoor.py` guards that statically.
+
+Project root, run selection and config are resolved the same way for
+every subcommand below:
+
+- **Project root**: `--project <dir>`, else the parent of the `.ccpr/`
+  submodule ccpr is running from.
+- **Run**: `--run <id>`, else the run bound to the current session
+  (`CCPR_SESSION_ID`, exported into a session's environment by another
+  ticket's session-start hook), else the sole open run, else an error
+  listing the open runs and asking for `--run`.
+- **Config**: `ccpr.config.yml` if present (a `command` exit/DoD
+  criterion needs its `commands` mapping; a validation error there
+  exits 1 with the schema issues).
+
+`--json` prints a machine-readable, stable-key summary instead of
+plain text for every subcommand.
+
+| Subcommand | Purpose |
+| --- | --- |
+| `status` | Run, playbook@version, phase, iteration, next action, effective team, open decisions/conditions, last gate verdict, inbox counts. |
+| `next` | Just the next action -- the same computation as `status`, concise. |
+| `runs` | List every open run (and any invalid run file as an issue). |
+| `runs start <playbook> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a new run; `--at-phase` begins it later than the playbook's first phase (only at a phase boundary, with a mandatory `--reason`). Binds the session when `CCPR_SESSION_ID` is present. |
+| `runs select <run-id>` | Bind the current session (`CCPR_SESSION_ID` required) to an existing open run. |
+| `step done <step-id>` | Mark a step of the current phase done. |
+| `outcome <name>` | Record the current phase's declared outcome. |
+| `gate` | Evaluate the current gate (a phase's exit criteria, or the playbook's DoD) and print the report; pending review/manual criteria are listed with their judge. Auto-records the verdict once nothing is left pending. |
+| `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement for a pending criterion (repeatable); once every pending criterion has one, records the verdict. A still-pending `manual` criterion is additionally offered as an interactive y/n prompt in a TTY, unless `--non-interactive`. A `review` criterion is never prompted interactively -- it needs an agent's actual judgement (the orchestrator or `claude -p` headless), not a bare confirmation. |
+| `decide <decision-id> <option> [--condition "text@phase" ...]` | Resolve an open decision -- routed to `flow.decide()` (a repeat-phase decision) or `gate.decide_gate()` (a decision opened after three consecutive gate failures: `retry`, `pass-with-conditions`, `adjust-playbook`, `abort`), by the decision id's shape. `--condition` is only valid with `pass-with-conditions`. |
+| `inbox [--all]` | Ingest `incoming/`, then show counts and open entries (`--all` for every status). |
+| `inbox mark-seen` | Record "now" as the inbox's last-seen marker (resets the `new` count). |
+
+There is deliberately no `runs close`: a run only ever closes through
+`gate` reaching a passed DoD, or `decide ... abort` -- adding a direct
+close would itself be exactly the kind of raw state-setter this CLI
+must not expose.
+
+Exit codes: `0` -- ok. `1` -- an engine/validation error, or a
+recorded gate verdict of `failed`. `2` -- usage error (bad flags, an
+ambiguous run selection, a malformed `--judge`/`--condition`). `3` --
+nothing to do (e.g. no open run for `status`/`next`).
 
 ## JSON Schemas
 
