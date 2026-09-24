@@ -181,3 +181,51 @@ def test_a_failing_env_file_write_still_prints_text_and_exits_zero(tmp_path):
 
     assert exit_code == 0
     assert "[ccpr] ok despite env failure" in stdout.getvalue()
+
+
+def test_env_updates_reject_an_unsafe_variable_name_but_still_print_text(tmp_path):
+    """`env_updates` is currently only ever populated by one caller
+    with one fixed literal key ("CCPR_SESSION_ID"), but the name isn't
+    otherwise validated -- defense in depth against a future caller
+    building it from something less fixed. An unsafe name (shell
+    metacharacters, not a valid identifier) must not reach the export
+    line unescaped; the whole write is skipped rather than partially
+    applied, same "best-effort, never costs the text" contract as any
+    other env-file failure.
+    """
+    env_file = tmp_path / "env.sh"
+    stdout = io.StringIO()
+
+    def build(payload):
+        return ContextResult(text="[ccpr] ok", env_updates={"NOT VALID; rm -rf /": "x"})
+
+    exit_code = run_context_hook(
+        build, name="fixture", stdin=_stdin({"session_id": "sess-123"}), stdout=stdout, env={"CLAUDE_ENV_FILE": str(env_file)}
+    )
+
+    assert exit_code == 0
+    assert "[ccpr] ok" in stdout.getvalue()
+    assert not env_file.exists() or "rm -rf" not in env_file.read_text(encoding="utf-8")
+
+
+def test_env_updates_never_follow_a_symlinked_claude_env_file(tmp_path):
+    real_target = tmp_path / "real-target.sh"
+    real_target.write_text("# should stay untouched\n", encoding="utf-8")
+    env_file_link = tmp_path / "env.sh"
+    env_file_link.symlink_to(real_target)
+    stdout = io.StringIO()
+
+    def build(payload):
+        return ContextResult(text="[ccpr] ok", env_updates={"CCPR_SESSION_ID": "sess-123"})
+
+    exit_code = run_context_hook(
+        build,
+        name="fixture",
+        stdin=_stdin({"session_id": "sess-123"}),
+        stdout=stdout,
+        env={"CLAUDE_ENV_FILE": str(env_file_link)},
+    )
+
+    assert exit_code == 0
+    assert "[ccpr] ok" in stdout.getvalue()
+    assert real_target.read_text(encoding="utf-8") == "# should stay untouched\n"

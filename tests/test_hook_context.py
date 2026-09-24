@@ -386,6 +386,30 @@ def test_self_test_warning_lines_reports_only_failures(tmp_path):
     assert all("unavailable" not in line for line in lines)
 
 
+def test_self_test_warning_lines_sanitizes_a_checks_own_message(tmp_path, monkeypatch):
+    """A check's `message` is mostly trusted (paths, static text), but
+    e.g. `_check_agent_copies()` interpolates filenames globbed from
+    `ccpr_root`'s own `agents/*.md` -- not run through the same
+    discipline as everything else this module shows. Sanitized as
+    defense in depth, same as every other not-provably-safe token.
+    """
+    project = tmp_path / "project"
+    init_repo(project)
+
+    class _FakeResult:
+        id = "fake-check"
+        status = "fail"
+        message = "evil\x07message\nwith control chars"
+
+    monkeypatch.setattr(context, "self_test", lambda *a, **k: [_FakeResult()])
+
+    lines = context.self_test_warning_lines(project, REPO_ROOT)
+
+    assert len(lines) == 1
+    assert "\x07" not in lines[0]
+    assert "\n" not in lines[0]
+
+
 # ---------------------------------------------------------------------------
 # build_session_start_context / build_prompt_status_line (integration)
 # ---------------------------------------------------------------------------
