@@ -1,0 +1,65 @@
+"""End-to-end tests for `ccpr config detect|write|show`, run via the
+real `bin/ccpr` entry point as a subprocess -- exercising the actual
+CLI wiring (subcommand dispatch, exit codes, --json output), not just
+`ccpr.commands.config_cmd` directly (see test_commands_config_cmd.py
+for the deeper in-process cases).
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
+
+
+def run_ccpr(*args):
+    return subprocess.run(
+        [sys.executable, str(CCPR_BIN), *args],
+        capture_output=True,
+        text=True,
+    )
+
+
+def _init_git_repo(path):
+    subprocess.run(["git", "init"], cwd=path, check=True, capture_output=True, text=True)
+
+
+def test_config_detect_via_the_real_entry_point(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / "go.mod").write_text("module x\n\ngo 1.21\n", encoding="utf-8")
+
+    result = run_ccpr("config", "detect", "--project", str(project), "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["languages"] == ["go"]
+
+
+def test_config_write_then_show_round_trip_via_the_real_entry_point(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+
+    answers = project / "answers.yml"
+    answers.write_text("work_items:\n  provider: files\ncompanion_level: exceptions\n", encoding="utf-8")
+
+    written = run_ccpr("config", "write", "--project", str(project), "--answers", str(answers))
+    assert written.returncode == 0, written.stderr
+    assert (project / "ccpr.config.yml").is_file()
+
+    shown = run_ccpr("config", "show", "--project", str(project), "--json")
+    assert shown.returncode == 0, shown.stderr
+    payload = json.loads(shown.stdout)
+    assert payload["exists"] is True
+    assert payload["config"]["companion_level"] == "exceptions"
+
+
+def test_config_with_no_subcommand_is_a_usage_error(tmp_path):
+    result = run_ccpr("config")
+
+    assert result.returncode == 2
+    assert "detect" in result.stderr
