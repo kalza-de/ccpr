@@ -1,7 +1,7 @@
 """Tests for the per-run state file schema."""
 
 from ccpr.schema.loader import load_dataclass
-from ccpr.schema.run import Condition, Decision, RunState
+from ccpr.schema.run import Condition, Decision, EntryDeclaration, RunState
 
 VALID = {
     "run": "run-2026-01",
@@ -151,3 +151,68 @@ def test_condition_status_rejects_unknown_value():
 
     assert instance is None
     assert any(i.field_path == "conditions[0].status" for i in issues)
+
+
+def test_steps_done_outcome_and_gate_passed_default_to_untouched():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.steps_done == []
+    assert instance.outcome is None
+    assert instance.gate_passed is False
+    assert instance.entry is None
+
+
+def test_steps_done_accepts_a_list_of_step_ids():
+    data = {**VALID, "steps_done": ["implement", "review-a"]}
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.steps_done == ["implement", "review-a"]
+
+
+def test_entry_declaration_round_trips():
+    data = {
+        **VALID,
+        "entry": {
+            "phase": "p3-architecture",
+            "reason": "work item was already past triage/fix when the run started",
+            "declared_done": ["p0-problem", "p1-conception", "p2-validation"],
+            "iteration": 0,
+        },
+    }
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.entry == EntryDeclaration(
+        phase="p3-architecture",
+        reason="work item was already past triage/fix when the run started",
+        declared_done=["p0-problem", "p1-conception", "p2-validation"],
+        iteration=0,
+    )
+
+
+def test_entry_declaration_rejects_an_empty_reason():
+    data = {
+        **VALID,
+        "entry": {"phase": "p3-architecture", "reason": "  ", "declared_done": []},
+    }
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert instance is None
+    assert any("reason" in i.reason.lower() for i in issues)
+
+
+def test_entry_declaration_rejects_a_negative_iteration():
+    data = {
+        **VALID,
+        "entry": {"phase": "sprint", "reason": "resuming after an outage", "declared_done": [], "iteration": -1},
+    }
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert instance is None
+    assert any("iteration" in i.reason for i in issues)

@@ -73,6 +73,39 @@
         }
       ],
       "description": "external work-item reference, if any"
+    },
+    "steps_done": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "step ids completed in the current phase/iteration"
+    },
+    "outcome": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "outcome name recorded for the current phase/iteration, if it declares any"
+    },
+    "gate_passed": {
+      "type": "boolean",
+      "description": "whether the current phase/iteration's gate has passed"
+    },
+    "entry": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EntryDeclaration"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "mid-flow start declaration, if this run didn't begin at phase 1"
     }
   },
   "additionalProperties": false,
@@ -164,6 +197,37 @@
         "status"
       ],
       "description": "A condition that must be met (or waived) by a given point."
+    },
+    "EntryDeclaration": {
+      "type": "object",
+      "properties": {
+        "phase": {
+          "type": "string",
+          "description": "phase id this run starts at; must be a phase boundary in the playbook"
+        },
+        "reason": {
+          "type": "string",
+          "description": "why this run does not start at the playbook's first phase/iteration"
+        },
+        "declared_done": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "phase ids treated as already complete when this run began"
+        },
+        "iteration": {
+          "type": "integer",
+          "description": "starting iteration, for a repeating phase (the counter continues from here)"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "phase",
+        "reason",
+        "declared_done"
+      ],
+      "description": "A `start()` that begins later than the playbook's first phase.\n\n    Always paired with a human-supplied reason -- the engine never\n    infers *why* a run skips its earlier phases, it only records the\n    declaration so the fact is visible in the run's history."
     }
   }
 }
