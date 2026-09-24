@@ -1,0 +1,447 @@
+"""Tests for `ccpr.hooks.context`: the SessionStart/UserPromptSubmit
+context-building logic (IC-23).
+
+`summarize_action`, `open_runs_overview` and `bound_run_line` take an
+already-resolved `Resolution` (see `_engine_test_helpers.make_resolution`)
+so most of this module is tested the same cheap, file-free way
+`ccpr.engine.flow` itself is -- only `build_session_start_context()`/
+`build_prompt_status_line()` (the top-level assemblers that actually
+call `ccpr.resolver.resolve()`) need a real temp git project with real
+playbook/phase files on disk.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _engine_test_helpers import init_repo, make_resolution  # noqa: E402
+
+from ccpr._vendor import yaml  # noqa: E402
+from ccpr.engine import flow, inbox, runs, session  # noqa: E402
+from ccpr.hooks import context  # noqa: E402
+from ccpr.hooks.context_harness import ContextResult  # noqa: E402
+from ccpr.resolver import resolve  # noqa: E402
+from ccpr.schema.run import Decision  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+# ---------------------------------------------------------------------------
+# summarize_action -- pure
+# ---------------------------------------------------------------------------
+
+
+def test_summarize_run_steps():
+    action = flow.RunSteps(phase="impl", steps=["draft", "review"])
+    assert context.summarize_action(action) == "run step(s) draft, review in phase impl"
+
+
+def test_summarize_record_outcome():
+    action = flow.RecordOutcome(phase="impl", options=["continue", "abort"])
+    assert "record an outcome" in context.summarize_action(action)
+    assert "continue" in context.summarize_action(action)
+    assert "impl" in context.summarize_action(action)
+
+
+def test_summarize_gate_due():
+    action = flow.GateDue(phase="impl")
+    assert context.summarize_action(action) == "gate check due for phase impl"
+
+
+def test_summarize_decision_pending():
+    decision = Decision(
+        id="impl-iteration-0-repeat", question="Another iteration?", options=["next-iteration", "phase-complete"], state="open"
+    )
+    action = flow.DecisionPending(decision=decision)
+    assert "Another iteration?" in context.summarize_action(action)
+
+
+def test_summarize_dod_due():
+    action = flow.DodDue(playbook="bugfix")
+    assert context.summarize_action(action) == "definition of done due"
+
+
+def test_summarize_run_finished_without_handoff():
+    action = flow.RunFinished(result="done")
+    assert context.summarize_action(action) == "run finished (done)"
+
+
+def test_summarize_run_finished_with_handoff():
+    action = flow.RunFinished(result="handoff", handoff="follow-up-playbook")
+    summary = context.summarize_action(action)
+    assert "handoff" in summary
+    assert "follow-up-playbook" in summary
+
+
+def test_summarize_action_sanitizes_control_characters_in_free_text():
+    decision = Decision(
+        id="impl-iteration-0-repeat",
+        question="evil\x1b[31mquestion\x07 with\ncontrol chars",
+        options=["next-iteration", "phase-complete"],
+        state="open",
+    )
+    action = flow.DecisionPending(decision=decision)
+
+    summary = context.summarize_action(action)
+
+    assert "\x1b" not in summary
+    assert "\x07" not in summary
+    assert "\n" not in summary
+
+
+# ---------------------------------------------------------------------------
+# open_runs_overview
+# ---------------------------------------------------------------------------
+
+
+def _resolution_and_project(tmp_path, *, phase_ids=("impl",), **kwargs):
+    project = tmp_path / "project"
+    init_repo(project)
+    resolution = make_resolution("fixture-playbook", list(phase_ids), **kwargs)
+    return resolution, project
+
+
+def test_open_runs_overview_is_empty_when_no_runs(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path)
+
+    assert context.open_runs_overview(resolution, project) == []
+
+
+def test_open_runs_overview_lists_run_playbook_phase_iteration_and_next_action(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path, step_groups={"impl": [["draft"]]})
+    run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
+
+    lines = context.open_runs_overview(resolution, project)
+
+    assert len(lines) == 1
+    assert run_state.run in lines[0]
+    assert "fixture-playbook" in lines[0]
+    assert "impl" in lines[0]
+    assert "draft" in lines[0]
+
+
+def test_open_runs_overview_skips_closed_runs(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path, step_groups={"impl": [["draft"]]})
+    run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
+    runs.update(project, run_state.run, steps_done=["draft"])
+    flow.gate_passed(resolution, project, run_state.run)  # only phase -> gate-pass, no next phase -> DoD due
+    runs.close(project, run_state.run, "done")
+
+    assert context.open_runs_overview(resolution, project) == []
+
+
+def test_open_runs_overview_handles_an_unresolvable_playbook_gracefully(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path)
+    run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
+    # A resolution that no longer knows this run's playbook (e.g. it
+    # was removed from .ccpr-local since the run started).
+    empty_resolution = make_resolution("some-other-playbook", ["impl"])
+
+    lines = context.open_runs_overview(empty_resolution, project)
+
+    assert len(lines) == 1
+    assert run_state.run in lines[0]
+    assert "not resolvable" in lines[0]
+
+
+def test_open_runs_overview_caps_the_list_with_an_overflow_note(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path)
+    for _ in range(context.MAX_OPEN_RUNS_SHOWN + 3):
+        runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
+
+    lines = context.open_runs_overview(resolution, project)
+
+    assert len(lines) == context.MAX_OPEN_RUNS_SHOWN + 1
+    assert "3 more" in lines[-1]
+
+
+# ---------------------------------------------------------------------------
+# bound_run_line
+# ---------------------------------------------------------------------------
+
+
+def test_bound_run_line_is_none_when_nothing_is_bound(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path)
+
+    assert context.bound_run_line(resolution, project, "sess-1") is None
+
+
+def test_bound_run_line_shows_playbook_phase_and_next_action(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path, step_groups={"impl": [["draft"]]})
+    run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+
+    line = context.bound_run_line(resolution, project, "sess-1")
+
+    assert run_state.run in line
+    assert "fixture-playbook" in line
+    assert "impl" in line
+
+
+def test_bound_run_line_degrades_gracefully_for_a_corrupt_run_file(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path)
+    run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+    (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").write_text("not valid", encoding="utf-8")
+
+    line = context.bound_run_line(resolution, project, "sess-1")
+
+    assert "could not be loaded" in line
+
+
+# ---------------------------------------------------------------------------
+# inbox_summary_line
+# ---------------------------------------------------------------------------
+
+
+def _write_inbox_entry(project, name, *, severity="low", high_condition=None, location="src/foo.py:10"):
+    incoming = project / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True, exist_ok=True)
+    fields = {
+        "timestamp": "2026-01-01T00:00:00+00:00",
+        "source": {"agent": "code-reviewer"},
+        "kind": "bug",
+        "severity": severity,
+        "location": location,
+        "summary": "a finding",
+    }
+    if high_condition:
+        fields["high_condition"] = high_condition
+    yaml_text = yaml.safe_dump(fields, sort_keys=False, default_flow_style=False)
+    (incoming / name).write_text(f"---\n{yaml_text}---\n", encoding="utf-8")
+
+
+def test_inbox_summary_line_is_none_when_no_open_entries(tmp_path):
+    project = tmp_path / "project"
+    init_repo(project)
+
+    assert context.inbox_summary_line(project) is None
+
+
+def test_inbox_summary_line_shows_open_high_and_new_counts(tmp_path):
+    project = tmp_path / "project"
+    init_repo(project)
+    _write_inbox_entry(project, "a.md", location="src/foo.py:10")
+    _write_inbox_entry(project, "b.md", severity="high", high_condition="data_loss", location="src/bar.py:20")
+    inbox.ingest(project)
+
+    line = context.inbox_summary_line(project)
+
+    assert "2 open" in line
+    assert "1 high" in line
+
+
+# ---------------------------------------------------------------------------
+# config_status_line
+# ---------------------------------------------------------------------------
+
+
+def test_config_status_line_is_none_when_a_valid_config_exists(tmp_path):
+    project = tmp_path / "project"
+    init_repo(project)
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n", encoding="utf-8"
+    )
+
+    assert context.config_status_line(project, REPO_ROOT) is None
+
+
+def test_config_status_line_offers_the_project_setup_playbook_when_missing(tmp_path):
+    project = tmp_path / "project"
+    init_repo(project)
+
+    line = context.config_status_line(project, REPO_ROOT)
+
+    assert line is not None
+    assert "ccpr.config.yml" in line
+
+
+# ---------------------------------------------------------------------------
+# self_test_warning_lines
+# ---------------------------------------------------------------------------
+
+
+def test_self_test_warning_lines_reports_only_failures(tmp_path):
+    project = tmp_path / "project"
+    init_repo(project)
+    # No .claude/settings.json, no agents copied -- the real self_test()
+    # will report several "fail" checks (agent copies, settings file).
+
+    lines = context.self_test_warning_lines(project, REPO_ROOT)
+
+    assert lines  # at least one failure expected against a bare project
+    assert all("unavailable" not in line for line in lines)
+
+
+# ---------------------------------------------------------------------------
+# build_session_start_context / build_prompt_status_line (integration)
+# ---------------------------------------------------------------------------
+
+PLAYBOOK_MD = """---
+id: guard-test
+version: 1
+title: Guard Test
+summary: fixture playbook for the context hooks' integration tests.
+work_item:
+  mode: none
+phases:
+  - use: impl-phase
+---
+Fixture playbook.
+"""
+
+PHASE_MANIFEST_MD = """---
+id: impl-phase
+title: Impl Phase
+tags: []
+team:
+  - debugger
+  - senior-developer
+gate_by: code-reviewer
+inputs: []
+outputs: []
+steps:
+  - draft
+exit:
+  - type: manual
+    check: "looks fine"
+---
+Fixture phase.
+"""
+
+
+def _write_fixture_playbook(project_root):
+    local = project_root / ".ccpr-local"
+    (local / "playbooks").mkdir(parents=True, exist_ok=True)
+    (local / "phases" / "impl-phase").mkdir(parents=True, exist_ok=True)
+    (local / "playbooks" / "guard-test.md").write_text(PLAYBOOK_MD, encoding="utf-8")
+    (local / "phases" / "impl-phase" / "manifest.md").write_text(PHASE_MANIFEST_MD, encoding="utf-8")
+
+
+def _new_project(tmp_path, name="project"):
+    project = tmp_path / name
+    init_repo(project)
+    _write_fixture_playbook(project)
+    return project
+
+
+def _payload(session_id, *, source=None):
+    body = {"session_id": session_id, "hook_event_name": "SessionStart"}
+    if source is not None:
+        body["source"] = source
+    return body
+
+
+def test_build_session_start_context_includes_brief_open_runs_and_config_hint(tmp_path):
+    project = _new_project(tmp_path)
+
+    result = context.build_session_start_context(_payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={})
+
+    assert isinstance(result, ContextResult)
+    assert "orchestrator" in result.text.lower()  # from orchestrator/BRIEF.md
+    assert "ccpr.config.yml" in result.text  # no config in this bare project
+
+
+def test_build_session_start_context_exports_sanitized_session_id(tmp_path):
+    project = _new_project(tmp_path)
+
+    result = context.build_session_start_context(
+        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert result.env_updates.get("CCPR_SESSION_ID") == "sess-1"
+
+
+def test_build_session_start_context_shows_the_bound_run_after_starting_one(tmp_path):
+    project = _new_project(tmp_path)
+    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+
+    result = context.build_session_start_context(
+        _payload("sess-1", source="resume"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert run_state.run in result.text
+    assert "impl-phase" in result.text
+
+
+def test_build_session_start_context_is_resilient_to_an_unsafe_session_id(tmp_path):
+    project = _new_project(tmp_path)
+
+    result = context.build_session_start_context(
+        _payload("../unsafe id"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    # No crash, still produces the brief -- just no session-bound section.
+    assert "orchestrator" in result.text.lower()
+    assert result.env_updates == {}
+
+
+def test_build_prompt_status_line_is_empty_with_no_runs_at_all(tmp_path):
+    project = _new_project(tmp_path)
+
+    line = context.build_prompt_status_line(
+        {"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert line == ""
+
+
+def test_build_prompt_status_line_hints_when_runs_open_but_none_bound(tmp_path):
+    project = _new_project(tmp_path)
+    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    runs.start(resolution, "guard-test", project, REPO_ROOT)
+
+    line = context.build_prompt_status_line(
+        {"session_id": "sess-unbound"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert line != ""
+    assert "1 run" in line
+
+
+def test_build_prompt_status_line_shows_the_documented_format_when_bound(tmp_path):
+    project = _new_project(tmp_path)
+    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+
+    line = context.build_prompt_status_line(
+        {"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert line.startswith("[ccpr] guard-test")
+    assert "impl-phase" in line
+    assert "iter 0" in line
+    assert "next:" in line
+    assert "team:" in line
+    assert "debugger" in line
+
+
+def test_build_prompt_status_line_recomputes_after_a_phase_change_from_another_session(tmp_path):
+    """Automates the "status line after /compact" practice test's
+    machine-checkable half: the line is always recomputed fresh from
+    the run file on disk, never cached -- so a phase change made by
+    another process (the engine, as another orchestrator session would
+    trigger it) between two prompt-hook calls is picked up immediately.
+    The genuinely manual half (a real Claude Code `/compact`) is a
+    checklist item in the README.
+    """
+    project = _new_project(tmp_path)
+    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+    env = {"CLAUDE_PROJECT_DIR": str(project)}
+
+    before = context.build_prompt_status_line({"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env=env)
+    assert "impl-phase" in before
+
+    # Simulate "another session" advancing the run through the engine.
+    runs.update(project, run_state.run, steps_done=["draft"])
+    flow.gate_passed(resolution, project, run_state.run)  # last phase -> gate-pass, DoD due next
+
+    after = context.build_prompt_status_line({"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env=env)
+
+    assert before != after
+    assert "definition of done" in after.lower()
