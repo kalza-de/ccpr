@@ -180,6 +180,39 @@ def test_tagged_union_unknown_type_tag_is_reported():
     assert any(i.field_path == "items[0]" for i in issues)
 
 
+def _yaml_alias_bomb(depth):
+    """A compact, deeply self-shared list -- what `yaml.safe_load()`
+    hands back for a YAML anchor/alias "billion laughs"-style payload
+    (parsing itself stays cheap; the danger is naively repr()-ing the
+    resulting object, which walks the *unrolled* tree, not the shared
+    graph, and is exponential in `depth`).
+    """
+    bomb = ["x", "x"]
+    for _ in range(depth):
+        bomb = [bomb, bomb]
+    return bomb
+
+
+def test_literal_field_rejection_does_not_repr_an_unbounded_compound_value():
+    bomb = _yaml_alias_bomb(15)  # naive repr() would be tens of KB+ here
+
+    instance, issues = load_dataclass({"type": bomb, "value": "v"}, VariantA)
+
+    assert instance is None
+    assert len(issues) == 1
+    assert len(issues[0].reason) < 500
+
+
+def test_tagged_union_unknown_type_tag_does_not_repr_an_unbounded_compound_value():
+    bomb = _yaml_alias_bomb(15)
+    data = {"id": "c1", "leaf": {"name": "x", "count": 1}, "items": [{"type": bomb}]}
+
+    instance, issues = load_dataclass(data, Container)
+
+    assert instance is None
+    assert any(i.field_path == "items[0]" and len(i.reason) < 500 for i in issues)
+
+
 def test_free_key_mapping_field_path_uses_the_key():
     data = {
         "id": "c1",
