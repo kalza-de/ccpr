@@ -181,6 +181,20 @@ def test_orchestrator_reserved_step_agent_resolves_with_no_agent_file():
     assert resolution.errors == []
 
 
+def test_agents_directory_may_not_define_a_real_orchestrator_agent():
+    # The reserved step value "orchestrator" (ORCHESTRATOR_AGENT) only
+    # stays safe as a sentinel for "no subagent, the orchestrator
+    # itself" as long as no real `agents/orchestrator.md` can ever
+    # shadow it -- otherwise a step's `agent: orchestrator` would
+    # become ambiguous between the sentinel and a real, launchable
+    # agent. Reject the file outright instead of silently accepting it.
+    resolution = resolve(FIXTURES / "orchestrator_agent_file_reserved")
+
+    assert any(
+        "orchestrator" in e.reason and "reserved" in e.reason for e in resolution.errors
+    )
+
+
 def test_playbook_team_override_reintroducing_gate_by_is_an_error():
     resolution = resolve(FIXTURES / "team_override_gate_by_conflict")
 

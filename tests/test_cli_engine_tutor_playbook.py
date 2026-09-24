@@ -3,40 +3,20 @@
 point as a subprocess.
 
 Unlike every other `test_cli_engine_*` module, the `.ccpr/` layout
-built here copies this repo's own `agents/`, `playbooks/` and
-`phases/` directories (via `_make_real_project()` below), not
-`tests/fixtures/engine_cli/`'s fixture set -- so a regression in the
-actual shipped `tutor` files themselves (not just in engine behaviour)
-would fail these tests.
+built here (`_make_real_project()`, `make_project(source_root=
+REPO_ROOT)`) copies this repo's own `agents/`, `playbooks/` and
+`phases/` directories, not `tests/fixtures/engine_cli/`'s fixture set
+-- so a regression in the actual shipped `tutor` files themselves (not
+just in engine behaviour) would fail these tests.
 """
 
 import json
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, commit_all, init_repo, run_ccpr
+from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr
 
 
 def _make_real_project(tmp_path, *, config=DEFAULT_CONFIG):
-    """Like `_cli_engine_test_helpers.make_project()`, but `.ccpr/`'s
-    `agents/`/`playbooks/`/`phases/` are this repo's own real
-    directories, not the `tests/fixtures/engine_cli/` fixture set.
-    """
-    import shutil
-
-    project_root = tmp_path / "project"
-    ccpr_root = project_root / ".ccpr"
-
-    init_repo(project_root)
-    (project_root / "ccpr.config.yml").write_text(config, encoding="utf-8")
-    commit_all(project_root, "initial project state")
-
-    init_repo(ccpr_root)
-    shutil.copytree(REPO_ROOT / "bin", ccpr_root / "bin", dirs_exist_ok=True)
-    shutil.copytree(REPO_ROOT / "scripts", ccpr_root / "scripts", dirs_exist_ok=True)
-    for name in ("agents", "playbooks", "phases"):
-        shutil.copytree(REPO_ROOT / name, ccpr_root / name, dirs_exist_ok=True)
-    commit_all(ccpr_root, "ccpr base")
-
-    return project_root
+    return make_project(tmp_path, config=config, source_root=REPO_ROOT)
 
 
 def test_tutor_playbook_walks_start_to_close_via_the_cli(tmp_path):
