@@ -127,6 +127,22 @@ arguments skip it and keep today's per-file-only behaviour.
   delegated to a subagent -- the resolver accepts it without an
   `agents/orchestrator.md` file, and it is never eligible to be
   launched as one.
+- **`bugfix`** -- fix a single, already-known bug outside a project's
+  own planning flow, test-first. Four phases: `triage` (`debugger`)
+  reproduces the report and classifies it into `bug` (continue),
+  `change_request` or `not_reproducible` (either ends the run
+  immediately -- see `ccpr.schema.playbook.PhaseEntry.outcomes`);
+  `fix` (`senior-developer`) writes a failing regression test, then the
+  minimal change that makes it pass; `review` (`code-reviewer` +
+  `senior-developer`) reviews the fix's diff and resolves any findings
+  before a *fresh* `code-reviewer` re-check closes the phase; then the
+  shared `postmortem` phase (see below) closes the run out. `review`'s
+  diff range can't use `RunState.iteration_base` the way
+  `holistic-review` does -- that value resets to the *end* of the fix
+  phase by the time `review` starts, not its beginning -- so this
+  playbook's own `phases/review/manifest.md` documents how to recover
+  the fix phase's actual base from `.ccpr-state/runs/<run>.md`'s own
+  git history instead.
 
 `phases/*/manifest.md` also ships two reusable phases any playbook can
 drop into its own `phases` list by id, not tied to `tutor` or to any
