@@ -50,6 +50,33 @@ def test_artifact_criterion_fresh_head_requires_a_path():
     assert any("fresh_head" in i.reason and "path" in i.reason for i in issues)
 
 
+def test_artifact_criterion_sections_defaults_to_none():
+    data = {"type": "artifact", "path": "docs/HANDOVER.md"}
+
+    instance, issues = load_dataclass(data, ArtifactCriterion)
+
+    assert issues == []
+    assert instance.sections is None
+
+
+def test_artifact_criterion_sections_loads_as_a_list_of_strings():
+    data = {"type": "artifact", "path": "docs/REVIEW.md", "sections": ["Critical", "Verdict"]}
+
+    instance, issues = load_dataclass(data, ArtifactCriterion)
+
+    assert issues == []
+    assert instance.sections == ["Critical", "Verdict"]
+
+
+def test_artifact_criterion_sections_rejects_a_non_list_value():
+    data = {"type": "artifact", "path": "docs/REVIEW.md", "sections": "Critical"}
+
+    instance, issues = load_dataclass(data, ArtifactCriterion)
+
+    assert instance is None
+    assert any(i.field_path == "sections" for i in issues)
+
+
 def test_command_criterion_requires_run():
     data = {"type": "command"}
 

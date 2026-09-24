@@ -275,3 +275,51 @@ def test_read_only_baseline_round_trips():
     assert instance.read_only_baseline == ReadOnlyBaseline(
         phase="p5-implementation", head="deadbeef", status_hash="abc123"
     )
+
+
+def test_iteration_base_defaults_to_none():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.iteration_base is None
+
+
+def test_iteration_base_round_trips():
+    data = {**VALID, "iteration_base": "deadbeef1234"}
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.iteration_base == "deadbeef1234"
+
+
+def test_run_base_defaults_to_none():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.run_base is None
+
+
+def test_run_base_round_trips():
+    data = {**VALID, "run_base": "cafef00d5678"}
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.run_base == "cafef00d5678"
+
+
+def test_work_item_defaults_to_none():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.work_item is None
+
+
+def test_work_item_round_trips():
+    data = {**VALID, "work_item": "IC-51"}
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.work_item == "IC-51"

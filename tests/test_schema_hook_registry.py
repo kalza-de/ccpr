@@ -46,6 +46,16 @@ def test_timeout_has_a_default():
     assert instance.hooks[0].timeout == 30
 
 
+@pytest.mark.parametrize("timeout", [0, -1, -30])
+def test_non_positive_timeout_is_rejected(timeout):
+    entry = dict(VALID_ENTRY, timeout=timeout)
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert instance is None
+    assert any("timeout" in i.reason for i in issues), issues
+
+
 def test_empty_hooks_list_is_valid():
     instance, issues = load_dataclass({"hooks": []}, HookRegistry)
 
