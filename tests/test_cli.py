@@ -64,3 +64,63 @@ def test_bin_ccpr_is_executable():
     # bit would silently break that path while every subprocess.run()
     # test above stays green, since sys.executable is invoked explicitly.
     assert os.access(CCPR_BIN, os.X_OK)
+
+
+FIXTURES = REPO_ROOT / "tests" / "fixtures"
+
+
+def test_check_valid_file_exits_zero_with_a_positive_summary():
+    result = run_ccpr("check", str(FIXTURES / "playbooks" / "valid-playbook.md"))
+
+    assert result.returncode == 0
+    assert "1 file(s) checked, 0 error(s)" in result.stdout
+
+
+def test_check_invalid_file_exits_one_with_a_path_line():
+    result = run_ccpr("check", str(FIXTURES / "playbooks" / "invalid-playbook.md"))
+
+    assert result.returncode == 1
+    assert str(FIXTURES / "playbooks" / "invalid-playbook.md") in result.stdout
+
+
+def test_check_on_repo_with_no_playbooks_phases_or_agents_yet_exits_three():
+    # The real playbooks/, phases/ and agents/ directories are still
+    # empty at this point in the project -- zero files found is not a
+    # pass, so this must exit 3, not 0.
+    result = run_ccpr("check")
+
+    assert result.returncode == 3
+
+
+def test_check_explicit_empty_directory_exits_three(tmp_path):
+    result = run_ccpr("check", str(tmp_path))
+
+    assert result.returncode == 3
+
+
+def test_check_nonexistent_path_is_a_usage_error():
+    result = run_ccpr("check", "does/not/exist.md")
+
+    assert result.returncode == 2
+    assert result.stderr.strip() != ""
+
+
+def test_check_multiple_valid_files_are_all_reported():
+    result = run_ccpr(
+        "check",
+        str(FIXTURES / "playbooks" / "valid-playbook.md"),
+        str(FIXTURES / "agents" / "valid-agent.md"),
+        str(FIXTURES / "phases" / "p5-implementation" / "manifest.md"),
+        str(FIXTURES / "phases" / "p5-implementation" / "implement.md"),
+        str(FIXTURES / "ccpr.config.yml"),
+    )
+
+    assert result.returncode == 0
+    assert "5 file(s) checked, 0 error(s)" in result.stdout
+
+
+def test_unknown_subcommand_still_fails_now_that_check_exists():
+    result = run_ccpr("still-not-a-real-command")
+
+    assert result.returncode != 0
+    assert "not implemented" in result.stderr.lower()
