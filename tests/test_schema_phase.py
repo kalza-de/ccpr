@@ -68,6 +68,31 @@ def test_read_only_can_be_set_true():
     assert instance.read_only is True
 
 
+def test_mcp_tools_defaults_to_none_meaning_unrestricted():
+    instance, issues = load_dataclass(VALID_MANIFEST, PhaseManifest)
+
+    assert issues == []
+    assert instance.mcp_tools is None
+
+
+def test_mcp_tools_can_be_declared_as_a_list_of_glob_patterns():
+    data = {**VALID_MANIFEST, "mcp_tools": ["mcp__github__*", "mcp__youtrack__get_issue"]}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert issues == []
+    assert instance.mcp_tools == ["mcp__github__*", "mcp__youtrack__get_issue"]
+
+
+def test_mcp_tools_can_be_declared_as_an_empty_list_meaning_no_mcp_tools_allowed():
+    data = {**VALID_MANIFEST, "mcp_tools": []}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert issues == []
+    assert instance.mcp_tools == []
+
+
 def test_valid_step_file_loads_without_issues():
     data = {
         "id": "implement",

@@ -28,6 +28,27 @@ def test_valid_playbook_loads_without_issues():
     assert instance.phases[1].team == []
 
 
+def test_phase_entry_mcp_tools_defaults_to_none():
+    instance, issues = load_dataclass(VALID, Playbook)
+
+    assert issues == []
+    assert instance.phases[0].mcp_tools is None
+
+
+def test_phase_entry_mcp_tools_can_override_the_manifest():
+    data = {
+        **VALID,
+        "phases": [
+            {"use": "p5-implementation", "mcp_tools": ["mcp__github__*"]},
+        ],
+    }
+
+    instance, issues = load_dataclass(data, Playbook)
+
+    assert issues == []
+    assert instance.phases[0].mcp_tools == ["mcp__github__*"]
+
+
 def test_id_must_be_kebab_case():
     data = {**VALID, "id": "Not_Kebab"}
 

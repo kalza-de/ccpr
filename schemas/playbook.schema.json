@@ -132,6 +132,20 @@
           ],
           "description": "overrides the phase's default team; [] = orchestrator only"
         },
+        "mcp_tools": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "overrides the phase manifest's mcp_tools; None = no override"
+        },
         "outcomes": {
           "anyOf": [
             {
