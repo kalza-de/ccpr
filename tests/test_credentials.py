@@ -282,6 +282,20 @@ def test_load_credentials_file_rejects_a_raw_token_field(tmp_path):
     assert "unknown field" in error.lower()
 
 
+# --------------------------------------------------- describe_credential_source
+
+
+def test_describe_credential_source_for_token_env():
+    assert credentials.describe_credential_source(CredentialEntry(token_env="YOUTRACK_TOKEN")) == "$YOUTRACK_TOKEN"
+
+
+def test_describe_credential_source_for_token_file():
+    assert (
+        credentials.describe_credential_source(CredentialEntry(token_file="/home/me/.yt-token"))
+        == "token file /home/me/.yt-token"
+    )
+
+
 # -------------------------------------------------------------- resolve_token
 
 
