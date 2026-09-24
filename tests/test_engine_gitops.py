@@ -226,3 +226,41 @@ def test_commit_deletion_leaves_unrelated_staged_change_staged(tmp_path):
 
     status = _git(repo, "status", "--porcelain")
     assert "M  unrelated.txt" in status
+
+
+def test_show_head_content_returns_the_committed_blob(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("committed content\n")
+    _git(repo, "add", "state/run.md")
+    _git(repo, "commit", "-q", "-m", "add run.md")
+
+    assert gitops.show_head_content(repo, "state/run.md") == "committed content\n"
+
+
+def test_show_head_content_returns_none_for_a_path_never_committed(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("uncommitted\n")
+
+    assert gitops.show_head_content(repo, "state/run.md") is None
+
+
+def test_show_head_content_returns_none_when_head_has_no_commits_yet(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+
+    assert gitops.show_head_content(repo, "state/run.md") is None
+
+
+def test_show_head_content_reflects_the_last_committed_version_not_the_working_tree(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("v1\n")
+    _git(repo, "add", "state/run.md")
+    _git(repo, "commit", "-q", "-m", "v1")
+    target.write_text("v2 uncommitted\n")
+
+    assert gitops.show_head_content(repo, "state/run.md") == "v1\n"

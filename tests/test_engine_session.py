@@ -72,11 +72,15 @@ def test_bind_rejects_a_closed_run(project, open_run):
     # close() deletes the run file entirely (git history is the
     # archive), so the only way a run file can carry `status: closed`
     # is a hand-edited/foreign one -- exactly the case bind() must
-    # still reject rather than trust blindly.
+    # still reject rather than trust blindly. As of the tamper-check
+    # layer (ccpr.engine.integrity), a hand-edited frontmatter is
+    # caught even earlier than the status check below: load_run()
+    # itself raises RunTamperedError before bind() ever sees a `status`
+    # field to inspect -- still a rejection, just a stricter one.
     run_file = project / ".ccpr-state" / "runs" / f"{open_run.run}.md"
     run_file.write_text(run_file.read_text().replace("status: open", "status: closed"))
 
-    with pytest.raises(runs.RunNotOpenError):
+    with pytest.raises(runs.RunTamperedError):
         session.bind(project, "session-1", open_run.run)
 
 

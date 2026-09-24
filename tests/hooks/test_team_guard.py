@@ -270,6 +270,32 @@ def test_corrupt_run_file_blocks(tmp_path):
     assert "missing or invalid" in result.stderr
 
 
+def test_hand_edited_run_file_blocks_via_the_tamper_check(tmp_path):
+    """A run file that parses as valid frontmatter but whose content
+    doesn't match this engine's own recorded write (nor the last
+    git-committed version) is exactly the forged-run-file attack IC-22
+    closes: an agent with ordinary filesystem-write access hand-editing
+    `phase`/`gate_passed` to widen its own allowed set. `team.py` never
+    catches `ccpr.engine.integrity.RunTamperedError` specially -- the
+    harness's own catch-all already fails closed on any exception
+    `decide()` raises (see hooks/team_guard.py's module docstring), so
+    this only needs to prove that actually happens end to end.
+    """
+    project = _new_project(tmp_path)
+    run_state = _start_run(project)
+    session.bind(project, "sess-tampered", run_state.run)
+
+    run_path = project / ".ccpr-state" / "runs" / f"{run_state.run}.md"
+    tampered = run_path.read_text(encoding="utf-8").replace("gate_passed: false", "gate_passed: true")
+    run_path.write_text(tampered, encoding="utf-8")
+
+    result = _run(_payload("sess-tampered", subagent_type="pentester"), project_dir=project)
+
+    assert result.returncode == 2
+    assert "failed closed" in result.stderr
+    assert "RunTamperedError" in result.stderr
+
+
 def test_unsafe_session_id_blocks(tmp_path):
     project = _bare_project(tmp_path)
 
