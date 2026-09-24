@@ -131,18 +131,21 @@ arguments skip it and keep today's per-file-only behaviour.
   own planning flow, test-first. Four phases: `triage` (`debugger`)
   reproduces the report and classifies it into `bug` (continue),
   `change_request` or `not_reproducible` (either ends the run
-  immediately -- see `ccpr.schema.playbook.PhaseEntry.outcomes`);
-  `fix` (`senior-developer`) writes a failing regression test, then the
+  immediately -- see `ccpr.schema.playbook.PhaseEntry.outcomes`; both
+  target `end:...`, so `flow.gate_passed()` closes the run itself the
+  moment `triage`'s own exit criteria pass, no separate `runs close`
+  needed -- see "Run state: the engine" below); `fix`
+  (`senior-developer`) writes a failing regression test, then the
   minimal change that makes it pass; `review` (`code-reviewer` +
-  `senior-developer`) reviews the fix's diff and resolves any findings
+  `senior-developer`) reviews the run's diff and resolves any findings
   before a *fresh* `code-reviewer` re-check closes the phase; then the
   shared `postmortem` phase (see below) closes the run out. `review`'s
   diff range can't use `RunState.iteration_base` the way
   `holistic-review` does -- that value resets to the *end* of the fix
-  phase by the time `review` starts, not its beginning -- so this
-  playbook's own `phases/review/manifest.md` documents how to recover
-  the fix phase's actual base from `.ccpr-state/runs/<run>.md`'s own
-  git history instead.
+  phase by the time `review` starts, not its beginning -- so it uses
+  `RunState.run_base` instead (see below); this playbook's `triage`
+  phase only ever writes a documentation note, never production code,
+  so `run_base..HEAD` covers exactly the fix phase's own work.
 - **`project-setup`** -- configure a project's `ccpr.config.yml` with
   the human. `ccpr init` (above) is technical install only and never
   asks a question; this is where the orchestrator actually detects,
@@ -223,6 +226,14 @@ log. `None` only when the project had no commits yet at run start
 (`start()` only requires a git repository, not an existing commit).
 Exposed as `iteration_base` by `ccpr status --json`.
 
+`RunState.run_base` is the same kind of fact, recorded once and never
+again: the project's git `HEAD` sha at the moment the run itself
+started (`start()` only -- no phase transition touches it). A
+phase/step whose scope is "everything this run has changed so far",
+regardless of how many phase transitions happened since (e.g.
+`bugfix`'s `review` phase, see above), diffs from here instead.
+Exposed as `run_base` by `ccpr status --json`.
+
 ## Next-step computation: the flow engine
 
 `ccpr.engine.flow` computes what's due next for a run. `next_action()` is
@@ -267,6 +278,15 @@ on the third in a row, opens a structured decision (`retry`,
 `decide_gate()` can resolve. A `pass-with-conditions` decision attaches
 open `Condition`s to the run, re-checked as due criteria at whatever
 phase they name.
+
+A passed phase gate whose recorded outcome targets `end:<reason>` or
+`handoff:<playbook>` closes the run right there, inside
+`flow.gate_passed()` -- see "Run state: the engine" above and that
+function's docstring for exactly when and why (its own exit criteria
+have always already passed by that point, so this never skips
+anything the phase itself required). `GateReport` (what `evaluate()`
+and `record_verdict()` both return) carries `closed`/`result`/`handoff`
+so a caller learns about it without a second lookup.
 
 An `artifact` criterion's `path` may reference the run currently being
 judged via the placeholders `{run}`, `{phase}` and `{iteration}` --
@@ -338,23 +358,24 @@ plain text for every subcommand.
 
 | Subcommand | Purpose |
 | --- | --- |
-| `status` | Run, playbook@version, phase, iteration, iteration base commit, next action, effective team, open decisions/conditions, last gate verdict, inbox counts. |
+| `status` | Run, playbook@version, phase, iteration, iteration base commit, run base commit, next action, effective team, open decisions/conditions, last gate verdict, inbox counts. |
 | `next` | Just the next action -- the same computation as `status`, concise. |
 | `runs` | List every open run (and any invalid run file as an issue). |
 | `runs start <playbook> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a new run; `--at-phase` begins it later than the playbook's first phase (only at a phase boundary, with a mandatory `--reason`). Binds the session when `CCPR_SESSION_ID` is present. |
 | `runs select <run-id>` | Bind the current session (`CCPR_SESSION_ID` required) to an existing open run. |
 | `step done <step-id>` | Mark a step of the current phase done. |
 | `outcome <name>` | Record the current phase's declared outcome. |
-| `gate` | Evaluate the current gate (a phase's exit criteria, or the playbook's DoD) and print the report; pending review/manual criteria are listed with their judge. Auto-records the verdict once nothing is left pending. |
+| `gate` | Evaluate the current gate (a phase's exit criteria, or the playbook's DoD) and print the report; pending review/manual criteria are listed with their judge. Auto-records the verdict once nothing is left pending. Prints a `run closed: ...` line (and `--json`'s `closed`/`result`/`handoff` keys) when this verdict closed the run -- a passed DoD, or a phase gate that passed with an `end:...`/`handoff:...` outcome. |
 | `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement for a pending criterion (repeatable); once every pending criterion has one, records the verdict. A still-pending `manual` criterion is additionally offered as an interactive y/n prompt in a TTY, unless `--non-interactive`. A `review` criterion is never prompted interactively -- it needs an agent's actual judgement (the orchestrator or `claude -p` headless), not a bare confirmation. |
 | `decide <decision-id> <option> [--condition "text@phase" ...]` | Resolve an open decision -- routed to `flow.decide()` (a repeat-phase decision) or `gate.decide_gate()` (a decision opened after three consecutive gate failures: `retry`, `pass-with-conditions`, `adjust-playbook`, `abort`), by the decision id's shape. `--condition` is only valid with `pass-with-conditions`. |
 | `inbox [--all]` | Ingest `incoming/`, then show counts and open entries (`--all` for every status). |
 | `inbox mark-seen` | Record "now" as the inbox's last-seen marker (resets the `new` count). |
 
 There is deliberately no `runs close`: a run only ever closes through
-`gate` reaching a passed DoD, or `decide ... abort` -- adding a direct
-close would itself be exactly the kind of raw state-setter this CLI
-must not expose.
+`gate` reaching a passed DoD, `gate` passing a phase whose recorded
+outcome targets `end:...`/`handoff:...`, or `decide ... abort` --
+adding a direct close would itself be exactly the kind of raw
+state-setter this CLI must not expose.
 
 Exit codes: `0` -- ok. `1` -- an engine/validation error, or a
 recorded gate verdict of `failed`. `2` -- usage error (bad flags, an
