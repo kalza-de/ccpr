@@ -143,6 +143,23 @@ arguments skip it and keep today's per-file-only behaviour.
   playbook's own `phases/review/manifest.md` documents how to recover
   the fix phase's actual base from `.ccpr-state/runs/<run>.md`'s own
   git history instead.
+- **`project-setup`** -- configure a project's `ccpr.config.yml` with
+  the human. `ccpr init` (above) is technical install only and never
+  asks a question; this is where the orchestrator actually detects,
+  asks, writes and checks, one phase (`setup`) with four ordered
+  `agent: orchestrator` steps and no subagents, same shape as `tutor`.
+  Its steps never hand-write YAML -- they drive the `ccpr config`
+  command family below (`detect`, then `write --answers <file>
+  --dry-run` to show a diff before ever touching disk, then for real,
+  then `show` plus a full `ccpr init` self-test). A second run against
+  a project that already has a config is a *reconfigure*: `write`
+  always diffs against what's there. Also works headless -- a CI job
+  or a future hosted service can call `ccpr config write` directly
+  with its own answers file, no Claude Code session required. See
+  `playbooks/project-setup.md` for the full rationale, including why
+  its definition of done uses an `artifact` + two `manual` criteria
+  rather than a `command` criterion (a `command` criterion's `run`
+  name would have to already exist in the very config being created).
 
 `phases/*/manifest.md` also ships two reusable phases any playbook can
 drop into its own `phases` list by id, not tied to `tutor` or to any
@@ -343,6 +360,55 @@ Exit codes: `0` -- ok. `1` -- an engine/validation error, or a
 recorded gate verdict of `failed`. `2` -- usage error (bad flags, an
 ambiguous run selection, a malformed `--judge`/`--condition`). `3` --
 nothing to do (e.g. no open run for `status`/`next`).
+
+## Project configuration: `ccpr config`
+
+`ccpr config detect|write|show` is what the `project-setup` playbook's
+steps actually call -- the orchestrator never hand-writes
+`ccpr.config.yml` YAML, and the same commands work headless (a CI job,
+a future hosted service) with their own `--answers` file, no Claude
+Code session required. Project root resolution matches
+`ccpr init`: `--project <dir>`, else the parent of the `.ccpr/`
+submodule.
+
+- **`ccpr config detect [--project <dir>] [--json]`** runs
+  `ccpr.setup.detect` -- a local, network-free read of the project:
+  languages/frameworks from marker files (`pyproject.toml` ->
+  `python`, `package.json` -> `node` plus a framework guess from its
+  dependencies, `go.mod` -> `go`, `Cargo.toml` -> `rust`,
+  `pom.xml`/`build.gradle` -> `java`), a git host guess from the
+  remote URL (`github`/`gitlab`/`forgejo-gitea`/`other`/`unknown` --
+  never a live check against the host, just a string heuristic),
+  whether `docs/` exists, suggested test/lint commands per detected
+  language, whether the project looks greenfield (very few/no commits
+  and no recognised source markers), and whether a `ccpr.config.yml`
+  already exists. Never writes anything.
+- **`ccpr config write --answers <file.yml> [--project <dir>]
+  [--dry-run] [--json]`** merges a detection run with the given
+  answers file (`ccpr.schema.config.SetupAnswers` -- work-item
+  provider, companion level, project type/git host overrides,
+  default playbook, regulatory, commands; reuses
+  `WorkItemsConfig`/`YouTrackConfig` verbatim, so a raw `token` field
+  is rejected by the generic schema loader's unknown-field check, not
+  by a convention a caller has to remember never to write one),
+  validates the merged result against `ProjectConfig` and against the
+  regulatory packs ccpr actually ships (an unknown pack name is
+  rejected here rather than being written and only failing later, at
+  gate time, with `UnknownRegulatoryPackError`), shows a unified diff
+  against any existing `ccpr.config.yml` (a second run is a
+  *reconfigure*, not a fresh write), and writes atomically unless
+  `--dry-run`. `--answers` is required.
+- **`ccpr config show [--project <dir>] [--json]`** prints the
+  `ccpr.config.yml` that's actually on disk. No file present is not an
+  error -- it prints an informational message (or `{"exists": false,
+  ...}` for `--json`) and exits `0`.
+
+Exit codes: `0` -- ok (including "no config yet" for `show`). `1` -- a
+validation error (invalid answers, an invalid merged config, an
+unknown regulatory pack, or an existing config that fails schema
+validation for `show`) -- `write` never writes anything in any of
+these cases. `2` -- usage error (a bad flag, an unresolvable project
+root, a missing `--answers` file).
 
 ## JSON Schemas
 
