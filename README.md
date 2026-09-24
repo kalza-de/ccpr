@@ -78,6 +78,23 @@ manifests, step files, agent definitions), since no common editor
 resolves a JSON Schema against a frontmatter block today. `ccpr check`
 is what validates those.
 
+## Hook guards
+
+Rules are enforced with Claude Code hooks: small scripts registered
+in `.claude/settings.json` or a subagent's frontmatter that receive a
+JSON payload on stdin and decide whether an action goes ahead. A hook
+command that crashes exits 1, which Claude Code treats as a
+*non-blocking* error — the action goes through — so a naive guard
+fails open on its own bugs. `scripts/ccpr/hooks/harness.py` closes
+that gap: a guard is written as a pure `decide(payload) -> Decision`
+function, and `run_guard()` funnels every failure mode (bad stdin, an
+exception, an unexpected return value, a missing/wrong-typed field)
+through exit 2, which blocks unconditionally. Guard entry scripts
+live under `hooks/`; each one needs a test module under `tests/hooks/`
+covering three mandatory cases (allowed/forbidden/broken input) per
+the template in `tests/hooks/helpers.py` — `tests/test_hook_guard_coverage.py`
+fails the suite if any guard is missing that coverage.
+
 ## Requirements
 
 - Python >= 3.10
