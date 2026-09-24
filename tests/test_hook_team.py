@@ -8,6 +8,8 @@ case, so the decision matrix itself is cheap to test exhaustively.
 
 from pathlib import Path
 
+import pytest
+
 from ccpr.engine import flow
 from ccpr.hooks.team import CORE_PACK, TeamGuardFailure, allowed_agents
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Source
@@ -153,11 +155,8 @@ def test_unknown_phase_raises_team_guard_failure():
     resolved = _resolved_playbook("impl", team=["debugger"])
     run_state = _run_state("does-not-exist")
 
-    try:
+    with pytest.raises(TeamGuardFailure):
         allowed_agents(resolved, run_state, dod_due=False)
-        assert False, "expected TeamGuardFailure"
-    except TeamGuardFailure:
-        pass
 
 
 def test_dod_due_matches_flow_next_action_classification():

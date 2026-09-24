@@ -300,6 +300,47 @@ def test_non_agent_tool_call_is_allowed_explicitly(tmp_path):
     assert "not a subagent-launch call" in result.stdout
 
 
+def test_task_tool_call_without_subagent_type_is_allowed_as_not_a_subagent_launch(tmp_path):
+    """`Task` is registered on this guard's matcher alongside `Agent`
+    (see hooks/registry.yml) because it isn't confirmed unreachable
+    for a subagent launch -- but per the docs it's documented as a
+    separate, background-task-management tool, whose payload may
+    legitimately carry no `subagent_type` at all. Such a call must be
+    allowed through untouched, the same as any other non-subagent tool
+    (see test_non_agent_tool_call_is_allowed_explicitly) -- not blocked
+    as "missing subagent_type", which would make this guard collaterally
+    deny ordinary Task usage project-wide.
+    """
+    project = _bare_project(tmp_path)
+
+    result = _run(
+        _payload("sess-task-no-subagent-type", tool_name="Task", tool_input={"task": "do something"}),
+        project_dir=project,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "not a subagent launch" in result.stdout
+
+
+def test_task_tool_call_with_subagent_type_is_gated_like_an_agent_call(tmp_path):
+    """If a `Task` call ever *does* carry `subagent_type`, treat it as
+    a genuine subagent launch and apply the same allowed-set logic --
+    covers the one scenario under which `Task` is meant to be gated at
+    all.
+    """
+    project = _new_project(tmp_path)
+    run_state = _start_run(project)
+    session.bind(project, "sess-task-with-subagent-type", run_state.run)
+
+    result = _run(
+        _payload("sess-task-with-subagent-type", tool_name="Task", subagent_type="pentester"),
+        project_dir=project,
+    )
+
+    assert result.returncode == 2
+    assert "'pentester' is not allowed" in result.stderr
+
+
 def test_guard_never_writes_to_the_project_tree(tmp_path):
     project = _new_project(tmp_path)
     run_state = _start_run(project)

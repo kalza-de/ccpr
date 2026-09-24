@@ -234,6 +234,15 @@ the core pack (`project-guide`, `wingman`) may start; every other
 inconsistency (an unresolvable playbook, a missing/invalid run file,
 an unsafe session id) fails closed.
 
+Known limitation: the guard trusts the run file (`.ccpr-state/runs/*.md`)
+as read, not as verified -- it can't tell a file written through
+`ccpr.engine.runs`/`flow`'s own transitions from one an agent with
+ordinary filesystem-write access hand-edited directly to widen its own
+allowed set. Closing that needs a companion guard (deny writes to
+`.ccpr-state/**`/`.ccpr-local/**`) or a git-boundary integrity check --
+tracked as a follow-up, not yet built. See
+`scripts/ccpr/hooks/team.py`'s module docstring for the full writeup.
+
 ## Requirements
 
 - Python >= 3.10
