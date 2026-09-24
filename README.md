@@ -84,6 +84,22 @@ same `path:line: field: reason` format (cross-file issues have no
 line number, since they aren't tied to one YAML block). Explicit path
 arguments skip it and keep today's per-file-only behaviour.
 
+## Run state: the engine
+
+`ccpr.engine` (no CLI wiring yet) owns the per-run state file that is
+the single source of truth for one playbook run:
+`.ccpr-state/runs/<run>.md`, YAML frontmatter for structured state,
+free Markdown body for handover prose. `ccpr.engine.runs.start()`
+creates it and pins `playbook_version`/`ccpr_ref`; `update()` rewrites
+fields locally; `commit_boundary()` and `close()` commit it via
+`ccpr.engine.gitops.commit_only()`, which restricts a commit to
+exactly that one path so anything else staged or modified in the
+working tree is never swept in. `ccpr.engine.session` binds a Claude
+Code session to a run id under the git common dir, never the working
+tree, so a binding is local and never committed. Phase advancement and
+next-step logic are a later ticket -- this module is state
+storage/mutation only.
+
 ## JSON Schemas
 
 `schemas/*.schema.json` (draft 2020-12) are generated from the
