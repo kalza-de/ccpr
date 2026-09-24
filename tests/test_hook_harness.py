@@ -17,7 +17,12 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.hooks.harness import Decision, run_guard
+from ccpr.hooks.harness import (
+    DEFAULT_DEADLINE_SECONDS,
+    REGISTERED_HOOK_TIMEOUT_SECONDS,
+    Decision,
+    run_guard,
+)
 from ccpr.hooks.payload import UnsafeSessionId, sanitize_session_id
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -372,3 +377,11 @@ def test_lone_surrogate_in_block_reason_still_fails_closed_with_exit_two():
     )
 
     assert exit_code == 2
+
+
+def test_registered_hook_timeout_is_comfortably_above_the_default_deadline():
+    # REGISTERED_HOOK_TIMEOUT_SECONDS's own module comment relies on
+    # this ordering ("so this harness's own deadline is always what
+    # fires first"); nothing else enforces it, so lock it down here
+    # rather than let the two constants silently drift apart.
+    assert REGISTERED_HOOK_TIMEOUT_SECONDS > DEFAULT_DEADLINE_SECONDS

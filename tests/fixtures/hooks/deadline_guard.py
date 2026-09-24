@@ -25,6 +25,12 @@ untrusted process environment:
 - `CCPR_TEST_DECISION` (optional, default `allow`): `"allow"` or
   `"block"`, to also cover the fast-path cases without a second
   fixture file.
+- `CCPR_TEST_REASON_BYTES` (optional, default unset): if set, the
+  block reason is padded to this many bytes. Used to reproduce a
+  `report()` write that blocks on a full, undrained OS pipe buffer
+  (the parent test process deliberately not reading stdout/stderr) --
+  the deadline must still fire and terminate the process even though
+  the blocking happens *after* `decide()` has already returned.
 """
 
 import os
@@ -50,12 +56,16 @@ def main():
     deadline_seconds = float(os.environ["CCPR_TEST_DEADLINE_SECONDS"])
     sleep_seconds = float(os.environ.get("CCPR_TEST_DECIDE_SLEEP_SECONDS", "0"))
     decision_kind = os.environ.get("CCPR_TEST_DECISION", "allow")
+    reason_bytes = os.environ.get("CCPR_TEST_REASON_BYTES")
 
     def decide(payload):
         if sleep_seconds:
             time.sleep(sleep_seconds)
         if decision_kind == "block":
-            return Decision.block("fixture block reason")
+            reason = "fixture block reason"
+            if reason_bytes:
+                reason = reason.ljust(int(reason_bytes), "x")
+            return Decision.block(reason)
         return Decision.allow("fixture allow reason")
 
     return run_guard(decide, name="deadline_guard", deadline_seconds=deadline_seconds)
