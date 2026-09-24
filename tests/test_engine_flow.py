@@ -476,6 +476,25 @@ def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_base(
     assert updated.iteration_base == new_head
 
 
+def test_gate_passed_advancing_to_the_next_phase_leaves_run_base_unchanged(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["fix", "review"],
+        step_groups={"fix": [["implement"]], "review": [["code-review"]]},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "implement")
+
+    (project / "CHANGE.md").write_text("more work happened during the fix phase\n")
+    commit_all(project, "fix phase work")
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    # run_base is set once at runs.start() and never touched again --
+    # unlike iteration_base, which the same transition just refreshed.
+    assert updated.run_base == state.run_base
+
+
 def test_gate_passed_on_the_last_phase_marks_it_terminal_for_dod(project, ccpr_root):
     resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
     state = runs.start(resolution, "tutor", project, ccpr_root)
@@ -618,6 +637,23 @@ def test_decide_next_iteration_records_a_fresh_iteration_base(project, ccpr_root
     updated = flow.decide(resolution, project, state.run, decision_id, "next-iteration")
 
     assert updated.iteration_base == new_head
+
+
+def test_decide_next_iteration_leaves_run_base_unchanged(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+
+    (project / "SPRINT-1.md").write_text("sprint 1 work\n")
+    commit_all(project, "sprint 1 work")
+
+    updated = flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+
+    assert updated.run_base == state.run_base
 
 
 def test_decide_phase_complete_records_a_fresh_iteration_base(project, ccpr_root):

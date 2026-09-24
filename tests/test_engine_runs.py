@@ -76,6 +76,24 @@ def test_start_on_a_project_with_no_commits_yet_leaves_iteration_base_unset(tmp_
     assert state.iteration_base is None
 
 
+def test_start_records_the_project_head_as_the_run_base(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    head_before_start = gitops.rev_parse_head(project)
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert state.run_base == head_before_start
+
+
+def test_start_on_a_project_with_no_commits_yet_leaves_run_base_unset(tmp_path, ccpr_root):
+    project = init_repo(tmp_path / "fresh-project")  # git init, but nothing committed yet
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert state.run_base is None
+
+
 def test_start_writes_a_file_that_round_trips_through_the_schema(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
 
@@ -517,6 +535,25 @@ def test_start_supports_mid_flow_entry_at_a_phase_boundary(project, ccpr_root):
         declared_done=["triage", "fix"],
         iteration=0,
     )
+
+
+def test_start_mid_flow_entry_records_the_run_base_at_the_actual_start(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["triage", "fix", "review"])
+    head_before_start = gitops.rev_parse_head(project)
+
+    state = runs.start(
+        resolution,
+        "bugfix",
+        project,
+        ccpr_root,
+        start_phase="review",
+        reason="ticket was already through triage/fix upstream",
+    )
+
+    # run_base is the project's HEAD when this run actually started, not
+    # some notion of "where phase 1 would have begun" -- a mid-flow
+    # entry never had a phase 1 to begin with.
+    assert state.run_base == head_before_start
 
 
 def test_start_rejects_mid_flow_entry_without_a_reason(project, ccpr_root):

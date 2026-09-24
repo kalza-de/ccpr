@@ -138,6 +138,16 @@
           "type": "null"
         }
       ]
+    },
+    "run_base": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "additionalProperties": false,

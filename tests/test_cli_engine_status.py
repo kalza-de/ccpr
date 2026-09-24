@@ -51,6 +51,7 @@ def test_status_json_has_the_documented_keys(tmp_path):
         "phase",
         "iteration",
         "iteration_base",
+        "run_base",
         "team",
         "next_action",
         "decisions_open",
