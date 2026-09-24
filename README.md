@@ -11,12 +11,13 @@ install/update and as an escape hatch.
 
 ## Install
 
+`init` is not implemented yet — only `--version` and `--help` are
+available today, so the second half of this command currently exits
+with an error. The submodule step itself works already:
+
 ```sh
 git submodule add <url> .ccpr && .ccpr/bin/ccpr init
 ```
-
-`init` is not implemented yet — only `--version` and `--help` are
-available today.
 
 ## Requirements
 

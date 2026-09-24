@@ -1,9 +1,14 @@
-"""Guard test: no internal-infrastructure paths leak into shipped code.
+"""Guard test: no hardcoded ~/.claude or ~/.ccpr dotdir paths.
 
 ccpr is installed as a submodule into a target project and must never
 assume or write to the *installing user's* Claude configuration
 directory, nor hardcode a ccpr-specific dotdir path. This scans every
 git-tracked file under the directories that ship to consumers.
+
+Scope: this only checks the four dotdir patterns below. It does not
+check for other kinds of internal-context leakage (infra hostnames,
+tool/vendor names, project-internal codenames) -- that stays a manual
+review responsibility for now.
 """
 
 import subprocess
