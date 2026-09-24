@@ -129,9 +129,34 @@ fields locally; `commit_boundary()` and `close()` commit it via
 exactly that one path so anything else staged or modified in the
 working tree is never swept in. `ccpr.engine.session` binds a Claude
 Code session to a run id under the git common dir, never the working
-tree, so a binding is local and never committed. Phase advancement and
-next-step logic are a later ticket -- this module is state
-storage/mutation only.
+tree, so a binding is local and never committed. `start()` also accepts
+an optional mid-flow entry (`start_phase`/`start_iteration`/`reason`) for
+a run that begins later than the playbook's first phase. Deciding what's
+due *next* and judging gates are a different module and a later ticket,
+respectively -- see "Next-step computation" below.
+
+## Next-step computation: the flow engine
+
+`ccpr.engine.flow` computes what's due next for a run. `next_action()` is
+a pure function from a resolved playbook plus a run's current state to
+one of a closed set of actions -- `RunSteps` (a step, or a whole
+not-yet-done parallel group), `RecordOutcome` (a phase that declares
+outcomes needs one recorded), `GateDue`, `DecisionPending` (a repeating
+phase waiting on a human's next-iteration/phase-complete choice),
+`DodDue`, or `RunFinished` (with an optional `handoff` recommendation).
+It never touches disk and never judges a gate itself -- checking exit
+criteria is a later ticket's job, this only says what's due.
+
+Four transition functions are the only way to change what `next_action()`
+returns next: `step_done()` and `record_outcome()` accumulate facts
+without committing; `gate_passed()` and `decide()` cross a phase boundary
+(or resolve a repeat-phase decision) and always commit exactly one git
+boundary. Phase order always comes from the playbook itself -- nothing
+here can set a run's phase to an arbitrary value, so skipping a phase or
+going back is structurally unreachable, not just discouraged. A run can
+also start later than a playbook's first phase (`runs.start(...,
+start_phase=..., reason=...)`), but only at a phase boundary, with a
+mandatory reason recorded on the run.
 
 ## The inbox
 
