@@ -1,0 +1,151 @@
+"""Tests for the minimal git plumbing the engine uses to commit run
+files: `git -C <root> ...` invocations only, never `shell=True`.
+"""
+
+import subprocess
+
+import pytest
+
+from ccpr.engine import gitops
+
+
+def _git(root, *args):
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def _init_repo(root):
+    root.mkdir(parents=True, exist_ok=True)
+    _git(root, "init", "-q")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "user.name", "Test")
+    return root
+
+
+def test_is_git_repo_true_for_a_git_checkout(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+
+    assert gitops.is_git_repo(repo) is True
+
+
+def test_is_git_repo_false_for_a_plain_directory(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    assert gitops.is_git_repo(plain) is False
+
+
+def test_rev_parse_head_returns_the_current_commit(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "f.txt").write_text("x\n")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+
+    sha = gitops.rev_parse_head(repo)
+
+    assert sha == _git(repo, "rev-parse", "HEAD").strip()
+
+
+def test_rev_parse_head_raises_git_error_when_not_a_repo(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    with pytest.raises(gitops.GitError):
+        gitops.rev_parse_head(plain)
+
+
+def test_common_dir_resolves_to_an_absolute_dot_git(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+
+    result = gitops.common_dir(repo)
+
+    assert result == (repo / ".git").resolve()
+
+
+def test_common_dir_raises_git_error_when_not_a_repo(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    with pytest.raises(gitops.GitError):
+        gitops.common_dir(plain)
+
+
+def test_commit_only_commits_exactly_the_given_path(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("content\n")
+
+    gitops.commit_only(repo, "state/run.md", "chore(ccpr): test commit")
+
+    log = _git(repo, "log", "--oneline").strip()
+    assert log == log  # sanity: exactly one line
+    assert len(log.splitlines()) == 1
+    assert "test commit" in log
+    show = _git(repo, "show", "--stat", "HEAD")
+    assert "state/run.md" in show
+
+
+def test_commit_only_leaves_unrelated_staged_change_staged(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    unrelated = repo / "unrelated.txt"
+    unrelated.write_text("base\n")
+    _git(repo, "add", "unrelated.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+
+    unrelated.write_text("staged-change\n")
+    _git(repo, "add", "unrelated.txt")
+
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("content\n")
+
+    gitops.commit_only(repo, "state/run.md", "chore(ccpr): boundary")
+
+    status = _git(repo, "status", "--porcelain")
+    assert "M  unrelated.txt" in status
+
+
+def test_commit_only_leaves_unrelated_unstaged_change_unstaged(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    unrelated = repo / "unrelated.txt"
+    unrelated.write_text("base\n")
+    _git(repo, "add", "unrelated.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+
+    unrelated.write_text("unstaged-change\n")
+
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("content\n")
+
+    gitops.commit_only(repo, "state/run.md", "chore(ccpr): boundary")
+
+    status = _git(repo, "status", "--porcelain")
+    assert " M unrelated.txt" in status
+
+
+def test_commit_only_commits_a_deletion(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    target = repo / "state" / "run.md"
+    target.parent.mkdir(parents=True)
+    target.write_text("content\n")
+    gitops.commit_only(repo, "state/run.md", "chore(ccpr): create")
+
+    target.unlink()
+    gitops.commit_only(repo, "state/run.md", "chore(ccpr): delete")
+
+    status = _git(repo, "status", "--porcelain")
+    assert status.strip() == ""
+    show = _git(repo, "show", "--stat", "HEAD")
+    assert "1 deletion" in show or "deletion(-)" in show
+
+
+def test_commit_only_raises_git_error_when_not_a_repo(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    (plain / "f.txt").write_text("x\n")
+
+    with pytest.raises(gitops.GitError):
+        gitops.commit_only(plain, "f.txt", "chore(ccpr): test")
