@@ -4,6 +4,8 @@ exit criteria or the playbook's definition of done).
 
 import json
 
+from ccpr.commands import gate_cmd, runs_cmd, steps_cmd
+
 from _cli_engine_test_helpers import make_project, run_ccpr
 
 
@@ -147,3 +149,56 @@ def test_gate_judge_repeatable_flag_covers_multiple_criteria(tmp_path):
     assert result.returncode == 0
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["phase"] == "postmortem"
+
+
+# --- interactive TTY prompt path (--non-interactive is the only other way in) ---
+#
+# Every test above drives `ccpr gate` as a subprocess with no TTY attached
+# to stdin, so `interactive = sys.stdin.isatty() and not args.non_interactive`
+# is always False there. Driven in-process instead (like
+# test_cli_engine_state_write_guard.py) so `sys.stdin.isatty` and `input()`
+# can be monkeypatched -- faking a real TTY is not worth the cost here.
+
+
+def test_gate_prompts_interactively_for_a_pending_manual_criterion(tmp_path, monkeypatch, capsys):
+    project_root = make_project(tmp_path)
+    ccpr_root = project_root / ".ccpr"
+    monkeypatch.setenv("CCPR_SESSION_ID", "interactive-test-session")
+    assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
+    assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
+    assert steps_cmd.run_outcome(["bug"], ccpr_root) == 0
+
+    monkeypatch.setattr(gate_cmd.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda prompt: "y")
+    capsys.readouterr()
+
+    exit_code = gate_cmd.run(["--json"], ccpr_root)
+
+    assert exit_code == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["verdict"] == "passed"
+
+
+def test_gate_non_interactive_flag_skips_the_prompt_even_with_a_tty(tmp_path, monkeypatch, capsys):
+    project_root = make_project(tmp_path)
+    ccpr_root = project_root / ".ccpr"
+    monkeypatch.setenv("CCPR_SESSION_ID", "interactive-test-session")
+    assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
+    assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
+    assert steps_cmd.run_outcome(["bug"], ccpr_root) == 0
+
+    monkeypatch.setattr(gate_cmd.sys.stdin, "isatty", lambda: True)
+
+    def _unexpected_input(prompt):
+        raise AssertionError("input() must not be called with --non-interactive")
+
+    monkeypatch.setattr("builtins.input", _unexpected_input)
+    capsys.readouterr()
+
+    exit_code = gate_cmd.run(["--non-interactive", "--json"], ccpr_root)
+
+    assert exit_code == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["verdict"] is None
+    [criterion] = report["criteria"]
+    assert criterion["status"] == "pending"

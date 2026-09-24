@@ -427,6 +427,38 @@ def test_evaluate_command_criterion_unknown_command_name_is_an_error(project, cc
     assert report.criteria[0].status == "error"
 
 
+def test_evaluate_command_criterion_unparseable_command_string_is_an_error(project, ccpr_root):
+    """A malformed `commands:` entry (e.g. an unterminated quote) makes
+    `shlex.split()` raise `ValueError` -- must degrade to an `error`
+    criterion, not propagate and crash the whole gate evaluation.
+    """
+    manifest = _manifest("build", exit=[CommandCriterion(type="command", run="broken")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"broken": "echo 'unterminated"})
+
+    report = gate.evaluate(resolution, project, state.run, config)
+
+    assert report.criteria[0].status == "error"
+    assert "could not parse" in report.criteria[0].detail
+
+
+def test_evaluate_command_criterion_blank_command_string_is_an_error(project, ccpr_root):
+    """A `commands:` entry that's all whitespace parses to an empty
+    argv -- distinct from "unknown command name" (no matching config
+    entry at all) and from "unparseable" (a shlex syntax error).
+    """
+    manifest = _manifest("build", exit=[CommandCriterion(type="command", run="blank")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"blank": "   "})
+
+    report = gate.evaluate(resolution, project, state.run, config)
+
+    assert report.criteria[0].status == "error"
+    assert "empty command" in report.criteria[0].detail
+
+
 def test_evaluate_command_criterion_no_config_is_an_error(project, ccpr_root):
     manifest = _manifest("build", exit=[CommandCriterion(type="command", run="tests")])
     resolution = _resolution("pb", ["build"], {"build": manifest})

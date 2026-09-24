@@ -492,3 +492,21 @@ def test_timestamp_with_z_suffix_is_accepted_and_kept_as_given(project):
 def test_counts_rejects_a_naive_since_value(project):
     with pytest.raises(ValueError):
         inbox.counts(project, since="2026-01-01T00:00:00")
+
+
+def test_counts_explicit_since_overrides_the_stored_last_seen_marker(project):
+    """`counts(..., since=...)`'s explicit-`since` branch shares its
+    comparison logic with the marker-based branch (both end up calling
+    `_parse_iso8601()` the same way), but no existing test passes a
+    valid, explicit `since` and confirms it actually takes priority
+    over the stored marker rather than being ignored.
+    """
+    _write_incoming(project, "f1.md", location="a.py:1", summary="First.", timestamp="2099-01-01T00:00:00+00:00")
+    inbox.ingest(project)
+    inbox.mark_seen(project)  # marker = now (2026-ish) -- well before the entry's 2099 timestamp
+
+    without_since = inbox.counts(project)
+    assert without_since["new"] == 1  # entry is after the marker -> new
+
+    with_later_since = inbox.counts(project, since="2099-06-01T00:00:00+00:00")
+    assert with_later_since["new"] == 0  # explicit since is after the entry -> not new, overriding the marker
