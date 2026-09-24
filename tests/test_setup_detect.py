@@ -123,6 +123,36 @@ def test_git_host_detected_as_github_from_remote_url(tmp_path):
     assert result.git_host == "github"
 
 
+def test_git_remote_url_strips_embedded_credentials_from_an_https_url(tmp_path):
+    # CI systems commonly embed a short-lived push token directly in the
+    # origin URL (e.g. GitLab CI's gitlab-ci-token:<token>@..., GitHub
+    # Actions' x-access-token:<token>@...). `ccpr config detect` prints
+    # this field verbatim (plain text and --json) -- a raw token must
+    # never reach that output.
+    _init_repo(tmp_path)
+    _git(tmp_path, "remote", "add", "origin", "https://gitlab-ci-token:s3cr3t-token@gitlab.com/example/repo.git")
+    _commit(tmp_path)
+
+    result = detect(tmp_path)
+
+    assert "s3cr3t-token" not in result.git_remote_url
+    assert result.git_remote_url == "https://gitlab.com/example/repo.git"
+    assert result.git_host == "gitlab"
+
+
+def test_git_remote_url_keeps_the_ssh_user_which_is_not_a_secret(tmp_path):
+    _init_repo(tmp_path)
+    _git(tmp_path, "remote", "add", "origin", "git@gitlab.com:example/repo.git")
+    _commit(tmp_path)
+
+    result = detect(tmp_path)
+
+    # The scp-like SSH form's "git@" is a fixed, non-secret username
+    # (the ssh service account), not user-supplied credentials -- must
+    # be preserved so the URL still resolves/reads as expected.
+    assert result.git_remote_url == "git@gitlab.com:example/repo.git"
+
+
 def test_git_host_detected_as_gitlab_from_remote_url(tmp_path):
     _init_repo(tmp_path)
     _git(tmp_path, "remote", "add", "origin", "git@gitlab.com:example/repo.git")
