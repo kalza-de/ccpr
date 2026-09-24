@@ -18,16 +18,14 @@ PHASES_DIR = REPO_ROOT / "phases"
 
 FORBIDDEN_SUBSTRINGS = (
     "~/.claude",
-    # Same ban as test_agents.py's FORBIDDEN_SUBSTRINGS: a confidence-
-    # scored "instinct" is an external, personal-tooling convention, not
-    # a ccpr concept -- the postmortem phase's own commit-trailer
-    # convention is "Learning:"/"Learning-Revoked:" instead (see
-    # test_postmortem_step_mentions_the_learning_commit_trailer below).
-    "instinct",
-    # Unlike agents/*.md, "handover" is not banned here: ccpr.engine.runs
-    # itself documents a run file's free Markdown body as "free handover
-    # prose" -- current, official vocabulary, not a leaked old-system
-    # reference.
+    # Unlike agents/*.md, neither "handover" nor "instinct" is banned
+    # here: ccpr.engine.runs itself documents a run file's free
+    # Markdown body as "free handover prose", and "Instinct:"/
+    # "Instinct-Revoked:" is this phase's own commit-trailer convention
+    # (see test_postmortem_step_mentions_the_instinct_commit_trailer
+    # below) -- a learning incorporated as a change, not the old
+    # confidence-scored instinct *store* agents/*.md's ban strips from
+    # agent bodies. Both are current, official ccpr vocabulary here.
 )
 
 
@@ -52,10 +50,10 @@ def test_postmortem_step_forbids_the_ccpr_submodule_as_a_proposal_target():
     assert "never" in text.lower()
 
 
-def test_postmortem_step_mentions_the_learning_commit_trailer():
+def test_postmortem_step_mentions_the_instinct_commit_trailer():
     text = _read("postmortem", "reflect.md")
 
-    assert "Learning:" in text
+    assert "Instinct:" in text
 
 
 def test_postmortem_manifest_also_documents_the_ccpr_submodule_exclusion():
