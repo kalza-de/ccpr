@@ -329,6 +329,29 @@ def test_record_verdict_never_lets_a_supplied_judgement_override_a_machine_resul
 # ---------------------------------------------------------------------------
 
 
+def test_gate_attempts_do_not_leak_from_the_last_phase_gate_into_dod(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, dod=[CommandCriterion(type="command", run="checks")]
+    )
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config_fail = _config(commands={"checks": "false"})
+    config_pass = _config(commands={"checks": "true"})
+
+    # two failed phase-gate attempts, then a pass on the third
+    gate.record_verdict(resolution, project, state.run, config_fail, judgements={})
+    gate.record_verdict(resolution, project, state.run, config_fail, judgements={})
+    passed = gate.record_verdict(resolution, project, state.run, config_pass, judgements={})
+    assert passed.verdict == "passed"
+
+    updated = runs.load_run(project, state.run)
+    assert updated.gate_attempts == 0
+
+    dod_report = gate.evaluate(resolution, project, state.run, config_fail)
+    assert dod_report.scope == "dod"
+    assert dod_report.attempt == 1
+
+
 def test_dod_pass_closes_the_run(project, ccpr_root):
     build = _manifest("build")
     resolution = _resolution("pb", ["build"], {"build": build}, dod=[ManualCriterion(type="manual", check="ship it")])
