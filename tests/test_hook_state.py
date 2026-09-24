@@ -676,6 +676,7 @@ def test_a_subagent_may_not_write_another_agents_memory_directory(tmp_path):
 
     assert not result.allowed
     assert "senior-developer" in result.reason
+    assert "another agent's" in result.reason
 
 
 def test_the_main_session_may_write_any_agents_memory_directory(tmp_path):
@@ -706,6 +707,7 @@ def test_a_subagent_may_not_write_a_bare_agent_memory_path_with_no_owner_subdire
 
     assert not result.allowed
     assert "senior-developer" in result.reason
+    assert "another agent's" in result.reason
 
 
 # --- Read-only agents -------------------------------------------------------
@@ -736,6 +738,7 @@ def test_a_read_only_agent_may_not_write_a_source_file(tmp_path):
 
     assert not result.allowed
     assert "code-reviewer" in result.reason
+    assert "read-only agent" in result.reason
 
 
 def test_a_full_access_agent_may_write_an_ordinary_source_file(tmp_path):
@@ -791,6 +794,49 @@ def test_an_unknown_agent_type_fails_closed_on_an_otherwise_allowed_write(tmp_pa
     assert not result.allowed
     assert "could not load an agent definition" in result.reason
     assert "not-a-real-agent" in result.reason
+
+
+# --- Project-root resolution: $CLAUDE_PROJECT_DIR, then payload.cwd -------
+
+
+def test_decide_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_path):
+    """`_resolve_project_root()` prefers `$CLAUDE_PROJECT_DIR` but falls
+    back to the payload's own `cwd` when that env var is absent --
+    mirrors the equivalent test in tests/test_hook_team.py. Every other
+    test in this module goes through `_decide()`, which always supplies
+    `CLAUDE_PROJECT_DIR` explicitly, so this fallback branch had no
+    direct test. A write outside every protected zone is the cheapest
+    way to observe it: it only resolves to "outside every
+    ccpr-protected path" if `project_root` (and therefore the
+    relative-path zone check) was actually computed from `cwd`, not
+    left unresolved.
+    """
+    payload = _payload(tool_name="Write", tool_input={"file_path": "src/main.py", "content": "x"}, cwd=str(tmp_path))
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+
+    assert result.allowed
+    assert "outside every ccpr-protected path" in result.reason
+
+
+def test_decide_denies_a_protected_write_resolved_via_payload_cwd(tmp_path):
+    """Same fallback, but proving it also feeds into the zone check
+    correctly for a *protected* path, not just the "everything else is
+    allowed" default -- a project_root that silently resolved to the
+    wrong directory could still coincidentally produce an "allowed"
+    verdict for the test above.
+    """
+    (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".ccpr-state/runs/foo.md", "content": "x"},
+        cwd=str(tmp_path),
+    )
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+
+    assert not result.allowed
+    assert ".ccpr-state/runs" in result.reason
 
 
 # --- Broken/missing fields --------------------------------------------------
