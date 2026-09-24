@@ -265,3 +265,58 @@ def test_commit_boundary_leaves_unrelated_staged_change_staged(project, ccpr_roo
 def test_commit_boundary_raises_run_not_found_for_a_missing_run(project):
     with pytest.raises(runs.RunNotFoundError):
         runs.commit_boundary(project, "bugfix-0000", "gate-pass")
+
+
+def test_close_deletes_the_run_file(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+
+    runs.close(project, state.run, "done")
+
+    assert not run_file.exists()
+
+
+def test_close_commits_the_deletion(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    log_before = git(project, "log", "--oneline").strip().splitlines()
+
+    runs.close(project, state.run, "done")
+
+    log_after = git(project, "log", "--oneline").strip().splitlines()
+    assert len(log_after) == len(log_before) + 1
+    show = git(project, "show", "--stat", "HEAD")
+    assert f".ccpr-state/runs/{state.run}.md" in show
+    assert "deletion" in show
+    status = git(project, "status", "--porcelain")
+    assert status.strip() == ""
+
+
+def test_close_commit_message_includes_run_id_playbook_and_result(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    runs.close(project, state.run, "done")
+
+    message = git(project, "log", "-1", "--format=%B")
+    assert state.run in message
+    assert "bugfix" in message
+    assert "done" in message
+
+
+def test_close_leaves_unrelated_staged_change_staged(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    (project / "unrelated.txt").write_text("staged-change\n")
+    git(project, "add", "unrelated.txt")
+
+    runs.close(project, state.run, "done")
+
+    status = git(project, "status", "--porcelain")
+    assert "A  unrelated.txt" in status
+
+
+def test_close_raises_run_not_found_for_a_missing_run(project):
+    with pytest.raises(runs.RunNotFoundError):
+        runs.close(project, "bugfix-0000", "done")
