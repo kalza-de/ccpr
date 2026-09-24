@@ -129,6 +129,24 @@ def test_invalid_settings_json_fails_and_leaves_file_untouched(ccpr_root, git_pr
     assert settings_path.read_text(encoding="utf-8") == "{not valid json"
 
 
+def test_unexpected_exception_in_a_step_exits_cleanly_not_a_crash(ccpr_root, git_project_root, monkeypatch):
+    # A tool meant to "run safely in CI" must never surface a raw
+    # traceback for a bug in one of its own steps -- run_init() has an
+    # outer catch-all specifically so an exception type nobody
+    # anticipated still produces a clean, reportable failure.
+    import ccpr.install.run as run_mod
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(run_mod.layout_mod, "ensure_layout", boom)
+
+    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert any("boom" in e for e in outcome.errors)
+
+
 def test_json_summary_is_valid_json_and_reports_ok(ccpr_root, git_project_root):
     outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
 
