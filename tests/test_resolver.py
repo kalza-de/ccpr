@@ -10,6 +10,7 @@ from ccpr.resolver import resolve
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 
 FIXTURES = Path(__file__).parent / "fixtures" / "resolver"
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _config(**overrides):
@@ -280,3 +281,42 @@ def test_duplicate_step_id_within_one_phase_dir_is_an_error_not_a_silent_overwri
     # One location is the error's own file, the other is named in the reason.
     assert duplicate_errors[0].file in (a_path, b_path)
     assert a_path in duplicate_errors[0].reason or b_path in duplicate_errors[0].reason
+
+
+# ---------------------------------------------------------------------------
+# ccpr's own shipped library phases (holistic-review, postmortem), resolved
+# through a project playbook that uses both -- IC-26
+# ---------------------------------------------------------------------------
+
+
+def test_resolver_resolves_a_fixture_playbook_using_both_library_phases(tmp_path):
+    project_root = tmp_path / "project"
+    local_playbooks = project_root / ".ccpr-local" / "playbooks"
+    local_playbooks.mkdir(parents=True)
+    (local_playbooks / "release-check.md").write_text(
+        """---
+id: release-check
+version: 1
+title: Release Check
+summary: Fixture playbook exercising both of ccpr's shipped library phases end to end.
+work_item:
+  mode: none
+phases:
+  - use: holistic-review
+  - use: postmortem
+dod:
+  - type: manual
+    check: "the release shipped"
+---
+# Release check
+
+Fixture playbook used by the resolver test suite (IC-26).
+"""
+    )
+
+    resolution = resolve(REPO_ROOT, project_root=project_root)
+
+    assert resolution.errors == []
+    playbook = resolution.playbook("release-check")
+    assert playbook is not None
+    assert [entry.use for entry in playbook.phases] == ["holistic-review", "postmortem"]

@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from ccpr.schema.check import DEFAULT_SCAN_DIRS
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
 
@@ -83,16 +85,28 @@ def test_check_invalid_file_exits_one_with_a_path_line():
     assert str(FIXTURES / "playbooks" / "invalid-playbook.md") in result.stdout
 
 
-def test_check_on_repo_discovers_the_shipped_agents_and_playbooks():
-    # agents/ ships 15 subagent definitions (IC-25); playbooks/ and
-    # phases/ now ship the first real playbook, `tutor` (IC-27): one
-    # playbook file, one phase manifest, one step file. The "zero
-    # files found is not a pass" invariant itself is covered against an
-    # explicit empty directory below, independent of repo content.
+def test_check_on_repo_discovers_the_shipped_agents_playbooks_and_phases():
+    # agents/ ships 15 subagent definitions (IC-25); playbooks/ ships
+    # the tutor playbook (IC-27); phases/ ships tutor's explain phase
+    # (IC-27) plus the holistic-review and postmortem library phases
+    # (IC-26). The exact count is derived from the same directories
+    # `ccpr check` itself scans (DEFAULT_SCAN_DIRS) rather than
+    # hard-coded, so this test never needs bumping again as more of any
+    # of these ship -- only the "zero files found is not a pass"
+    # invariant is worth pinning as a literal, and that's covered
+    # against an explicit empty directory below, independent of repo
+    # content.
+    expected_count = sum(
+        len(list((REPO_ROOT / sub).rglob("*.md")))
+        for sub in DEFAULT_SCAN_DIRS
+        if (REPO_ROOT / sub).is_dir()
+    )
+    assert expected_count > 0
+
     result = run_ccpr("check")
 
     assert result.returncode == 0
-    assert "18 file(s) checked, 0 error(s)" in result.stdout
+    assert f"{expected_count} file(s) checked, 0 error(s)" in result.stdout
 
 
 def test_check_explicit_empty_directory_exits_three(tmp_path):
