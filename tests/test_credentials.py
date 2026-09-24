@@ -313,3 +313,24 @@ def test_upsert_credential_writes_the_file_and_its_directory_with_restrictive_pe
 
     assert (path.stat().st_mode & 0o777) == 0o600
     assert (path.parent.stat().st_mode & 0o777) == 0o700
+
+
+@pytest.mark.skipif(credentials.sys.platform == "win32", reason="POSIX file mode bits, not meaningful on Windows")
+def test_upsert_credential_never_leaves_the_file_with_permissive_bits_even_briefly(tmp_path, monkeypatch):
+    # The file must be created with 0600 from the very first byte on
+    # disk (via write_atomic's os.open(mode=...) path), not written
+    # permissively and chmod()'d afterwards -- fail hard if a chmod()
+    # call on the credentials file itself is ever attempted.
+    path = tmp_path / "nested" / "dir" / "credentials.yml"
+    real_chmod = credentials.os.chmod
+
+    def spying_chmod(target, mode):
+        if str(target) == str(path):
+            raise AssertionError("upsert_credential must not chmod() the credentials file after writing it")
+        return real_chmod(target, mode)
+
+    monkeypatch.setattr(credentials.os, "chmod", spying_chmod)
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X"), path=path)
+
+    assert (path.stat().st_mode & 0o777) == 0o600
