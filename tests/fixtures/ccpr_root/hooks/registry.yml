@@ -1,0 +1,7 @@
+hooks:
+  - event: PreToolUse
+    matcher: Bash
+    script: fixture_guard.py
+    timeout: 15
+  - event: Stop
+    script: fixture_stop_guard.py
