@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "step id, referenced by a phase manifest's steps list"
+    },
+    "agent": {
+      "type": "string",
+      "description": "agent name this step is delegated to"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "model override for this step"
+    },
+    "inputs": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "documents/artifacts this step expects to exist"
+    },
+    "outputs": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "documents/artifacts this step produces"
+    },
+    "constraints": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "rules the agent must follow while executing this step"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "agent"
+  ],
+  "description": "One step's frontmatter. Body = the prompt template."
+}

@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "timestamp": {
+      "type": "string",
+      "description": "ISO 8601 with timezone"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "bug",
+        "security",
+        "docs",
+        "test-gap",
+        "tech-debt",
+        "other"
+      ],
+      "description": "category of this finding"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "description": "how urgent this finding is"
+    },
+    "location": {
+      "type": "string",
+      "description": "where the finding was made, e.g. a file:line"
+    },
+    "summary": {
+      "type": "string",
+      "description": "one sentence, no newline"
+    },
+    "high_condition": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "security_vulnerability",
+            "data_loss",
+            "production_outage"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "fingerprint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "filled in later by the engine"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "converted",
+        "rejected"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "timestamp",
+    "source",
+    "kind",
+    "severity",
+    "location",
+    "summary"
+  ],
+  "description": "One finding filed outside its discovering agent's assignment.",
+  "$defs": {
+    "Source": {
+      "type": "object",
+      "properties": {
+        "agent": {
+          "type": "string",
+          "description": "agent that filed this entry"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "phase id the agent was working in, if any"
+        },
+        "run": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "run id the agent was working in, if any"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "agent"
+      ],
+      "description": "Where an inbox entry came from."
+    }
+  }
+}

@@ -1,0 +1,299 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "kebab-case playbook id"
+    },
+    "version": {
+      "type": "integer",
+      "description": "monotonically increasing revision of this playbook"
+    },
+    "title": {
+      "type": "string",
+      "description": "short human-readable name"
+    },
+    "summary": {
+      "type": "string",
+      "description": "one- to two-sentence description of what this playbook is for"
+    },
+    "work_item": {
+      "$ref": "#/$defs/WorkItem"
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PhaseEntry"
+      },
+      "description": "ordered list of phases this playbook runs through"
+    },
+    "dod": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ArtifactCriterion"
+              },
+              {
+                "$ref": "#/$defs/CommandCriterion"
+              },
+              {
+                "$ref": "#/$defs/ReviewCriterion"
+              },
+              {
+                "$ref": "#/$defs/ManualCriterion"
+              }
+            ]
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "definition of done for the whole playbook"
+    },
+    "based_on": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "\"<playbook-id>@<version>\" this playbook derives from"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "title",
+    "summary",
+    "work_item",
+    "phases"
+  ],
+  "description": "An ordered phase sequence plus its definition of done.",
+  "$defs": {
+    "WorkItem": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "required",
+            "optional",
+            "none"
+          ],
+          "description": "whether a work item is required to run this playbook"
+        },
+        "types": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "allowed work-item types, e.g. [\"bug\", \"feature\"]"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "description": "Whether and how this playbook ties to an external work item."
+    },
+    "PhaseEntry": {
+      "type": "object",
+      "properties": {
+        "use": {
+          "type": "string",
+          "description": "phase id, referencing a phase manifest"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "overrides the phase's default team; [] = orchestrator only"
+        },
+        "outcomes": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "outcome name -> target (continue/end:.../handoff:...)"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "per-sprint"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "repeat this entry, e.g. once per sprint"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "use"
+      ],
+      "description": "One slot in a playbook's ordered phase list."
+    },
+    "ArtifactCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "artifact"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "path to the expected artifact"
+        },
+        "sections": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "required section headings inside it"
+        },
+        "check": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "free-form description of what \"satisfied\" means"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "description": "Checks that an expected artifact (file/section) exists."
+    },
+    "CommandCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "command"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "run": {
+          "type": "string",
+          "description": "command name, must exist in ccpr.config.yml's `commands` mapping"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "run"
+      ],
+      "description": "Checks that a named project command succeeds."
+    },
+    "ReviewCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "review"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "by": {
+          "type": "string",
+          "description": "agent name that must perform the review"
+        },
+        "check": {
+          "type": "string",
+          "description": "what the reviewer must confirm"
+        },
+        "fresh": {
+          "type": "boolean",
+          "description": "if true, an earlier review does not satisfy this criterion"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "by",
+        "check"
+      ],
+      "description": "Checks that a named agent reviewed and confirmed something."
+    },
+    "ManualCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "manual"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "check": {
+          "type": "string",
+          "description": "what the human must confirm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "check"
+      ],
+      "description": "Checks that a human manually confirmed something."
+    }
+  }
+}

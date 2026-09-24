@@ -1,0 +1,169 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "run": {
+      "type": "string",
+      "description": "run id"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed"
+      ],
+      "description": "whether this run is still active"
+    },
+    "playbook": {
+      "type": "string",
+      "description": "playbook id this run follows"
+    },
+    "playbook_version": {
+      "type": "integer",
+      "description": "playbook version this run was started under"
+    },
+    "ccpr_ref": {
+      "type": "string",
+      "description": "ccpr version/ref the run was started under"
+    },
+    "phase": {
+      "type": "string",
+      "description": "current phase id"
+    },
+    "iteration": {
+      "type": "integer",
+      "description": "0-based iteration count within the current phase"
+    },
+    "gate_attempts": {
+      "type": "integer",
+      "description": "number of gate attempts made in the current phase"
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Decision"
+      },
+      "description": "open/decided questions for this run"
+    },
+    "conditions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Condition"
+      },
+      "description": "conditions that must be met (or waived) for this run"
+    },
+    "step": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "current step id within the current phase"
+    },
+    "work_item": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "external work-item reference, if any"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "run",
+    "status",
+    "playbook",
+    "playbook_version",
+    "ccpr_ref",
+    "phase",
+    "iteration",
+    "gate_attempts",
+    "decisions",
+    "conditions"
+  ],
+  "description": "Where a run currently stands within its playbook.",
+  "$defs": {
+    "Decision": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "decision id, unique within this run"
+        },
+        "question": {
+          "type": "string",
+          "description": "the question being decided"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "at least two choices"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "open",
+            "decided"
+          ]
+        },
+        "choice": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "required iff state == \"decided\""
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "question",
+        "options",
+        "state"
+      ],
+      "description": "An open question the engine or a human needs to resolve."
+    },
+    "Condition": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "what must hold"
+        },
+        "due": {
+          "type": "string",
+          "description": "phase id or an ISO date this condition is due by"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "met",
+            "waived"
+          ],
+          "description": "current state of this condition"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "due",
+        "status"
+      ],
+      "description": "A condition that must be met (or waived) by a given point."
+    }
+  }
+}

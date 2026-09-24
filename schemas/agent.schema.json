@@ -1,0 +1,352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "must equal the filename stem"
+    },
+    "description": {
+      "type": "string",
+      "description": "when to delegate to this subagent"
+    },
+    "tools": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "comma-separated string or list; inherits all tools if omitted"
+    },
+    "disallowedTools": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "tools to deny; applied before `tools`"
+    },
+    "model": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "e.g. sonnet/opus/haiku/fable, a full model id, or \"inherit\""
+    },
+    "permissionMode": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "default",
+            "acceptEdits",
+            "auto",
+            "dontAsk",
+            "bypassPermissions",
+            "plan",
+            "manual"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "noqa: E501 -- permission mode for this subagent's tool calls"
+    },
+    "maxTurns": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "agentic turn limit before the subagent is marked partial"
+    },
+    "skills": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "skills to preload for this subagent"
+    },
+    "mcpServers": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "MCP server names to make available (see module docstring)"
+    },
+    "hooks": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AgentHooks"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "lifecycle hooks for this subagent"
+    },
+    "memory": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "user",
+            "project",
+            "local"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "persistent cross-session memory scope"
+    },
+    "background": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "keep running in the background even when Claude wants foreground"
+    },
+    "omitClaudeMd": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "launch without CLAUDE.md files"
+    },
+    "effort": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "reasoning effort level"
+    },
+    "isolation": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "worktree"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "run in a temporary git worktree"
+    },
+    "color": {
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "red",
+            "blue",
+            "green",
+            "yellow",
+            "purple",
+            "orange",
+            "pink",
+            "cyan"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "display color"
+    },
+    "initialPrompt": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "auto-submitted first turn when run as a main session"
+    },
+    "experimental": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "experimental options (see module docstring)"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "name",
+    "description"
+  ],
+  "description": "A Claude Code subagent definition's frontmatter.",
+  "$defs": {
+    "AgentHooks": {
+      "type": "object",
+      "properties": {
+        "PreToolUse": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/HookMatcher"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "runs before a tool call"
+        },
+        "PostToolUse": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/HookMatcher"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "runs after a tool call"
+        },
+        "Stop": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/HookMatcher"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "runs when the (sub)agent stops"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Hook definitions, keyed by the (fixed) set of documented events."
+    },
+    "HookMatcher": {
+      "type": "object",
+      "properties": {
+        "hooks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HookCommand"
+          },
+          "description": "commands run for this matcher"
+        },
+        "matcher": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "tool-name pattern; omitted for events with no matcher (e.g. Stop)"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "hooks"
+      ],
+      "description": "One matcher entry within a hook event's list."
+    },
+    "HookCommand": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "command"
+          ],
+          "description": "discriminator; currently the only supported hook kind"
+        },
+        "command": {
+          "type": "string",
+          "description": "shell command to run"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "command"
+      ],
+      "description": "One command a hook runs."
+    }
+  }
+}

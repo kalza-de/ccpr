@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "integer",
+      "description": "config schema version"
+    },
+    "work_items": {
+      "$ref": "#/$defs/WorkItemsConfig"
+    },
+    "companion_level": {
+      "type": "string",
+      "enum": [
+        "step",
+        "phase",
+        "exceptions"
+      ],
+      "description": "how often the companion checks in"
+    },
+    "default_playbook": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "playbook id used when none is specified"
+    },
+    "regulatory": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "applicable regulatory regimes, e.g. [\"gdpr\"]"
+    },
+    "commands": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "command name -> shell command string"
+    },
+    "playbook_sources": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "extra locations to load playbooks from"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "work_items",
+    "companion_level"
+  ],
+  "description": "Top-level `ccpr.config.yml` document.",
+  "$defs": {
+    "WorkItemsConfig": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "files",
+            "youtrack"
+          ],
+          "description": "which work-item tracker the engine talks to"
+        },
+        "youtrack": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/YouTrackConfig"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "required iff provider == \"youtrack\""
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "provider"
+      ],
+      "description": "Which work-item tracker the engine talks to."
+    },
+    "YouTrackConfig": {
+      "type": "object",
+      "properties": {
+        "base_url": {
+          "type": "string",
+          "description": "base URL of the tracker instance"
+        },
+        "project": {
+          "type": "string",
+          "description": "project key/id within the tracker"
+        },
+        "token_env": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "env var name holding the API token"
+        },
+        "token_file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "path to a file holding the API token"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "base_url",
+        "project"
+      ],
+      "description": "Connection details for the youtrack work-item provider."
+    }
+  }
+}
