@@ -73,7 +73,7 @@
           "type": "null"
         }
       ],
-      "description": "noqa: E501 -- permission mode for this subagent's tool calls"
+      "description": "permission mode for this subagent's tool calls"
     },
     "maxTurns": {
       "anyOf": [

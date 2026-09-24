@@ -99,6 +99,19 @@ def test_free_key_mapping_uses_additional_properties_schema():
     assert commands_schema["additionalProperties"] == {"type": "string"}
 
 
+def test_field_comment_strips_a_leading_noqa_lint_directive():
+    @dataclass
+    class WithNoqaComment:
+        # A long Literal line needing a lint suppression shouldn't leak
+        # the suppression itself into the generated description.
+        mode: str  # noqa: E501 -- which mode to use
+
+    schema = generate_schema(WithNoqaComment)
+
+    assert schema["properties"]["mode"]["description"] == "which mode to use"
+    assert "noqa" not in schema["properties"]["mode"]["description"]
+
+
 def test_registry_covers_all_seven_file_kinds():
     assert set(SCHEMA_REGISTRY) == {
         "playbook",
