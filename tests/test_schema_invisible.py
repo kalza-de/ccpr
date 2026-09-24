@@ -58,6 +58,18 @@ def test_bidi_control_character_is_flagged():
     assert findings == [(1, 11, 0x202E)]
 
 
+def test_line_separator_character_does_not_shift_later_line_numbers():
+    # U+2028 LINE SEPARATOR is not itself flagged (category Zl, not in
+    # the forbidden set), but str.splitlines() treats it as a line
+    # break too -- the scanner must count physical "\n"-delimited
+    # lines only, or a later finding's reported line drifts by one.
+    text = "a b\n​c\n"
+
+    findings = find_invisible_characters(text)
+
+    assert findings == [(2, 1, 0x200B)]
+
+
 def test_multiple_findings_are_all_reported_in_order():
     text = "a​b​c\n"
 
