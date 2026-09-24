@@ -223,6 +223,18 @@ def test_has_credential_false_when_no_entry(tmp_path):
     assert source is None
 
 
+def test_has_credential_raises_on_a_broken_credentials_file_instead_of_reporting_not_found(tmp_path):
+    # A corrupt/unparseable file must not be folded into "not found" --
+    # that would tell `ccpr config show` (and its user) to run
+    # `ccpr config` on a setup that's actually already there but
+    # broken, instead of surfacing the real problem.
+    path = tmp_path / "credentials.yml"
+    path.write_text("credentials:\n  https://example.com:443: [unterminated\n", encoding="utf-8")
+
+    with pytest.raises(credentials.CredentialsError):
+        credentials.has_credential("https://example.com", path=path)
+
+
 # ------------------------------------------------------------ upsert_credential
 
 
@@ -278,3 +290,13 @@ def test_upsert_credential_creates_parent_directories(tmp_path):
     credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X"), path=path)
 
     assert path.is_file()
+
+
+@pytest.mark.skipif(credentials.sys.platform == "win32", reason="POSIX file mode bits, not meaningful on Windows")
+def test_upsert_credential_writes_the_file_and_its_directory_with_restrictive_permissions(tmp_path):
+    path = tmp_path / "nested" / "dir" / "credentials.yml"
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X"), path=path)
+
+    assert (path.stat().st_mode & 0o777) == 0o600
+    assert (path.parent.stat().st_mode & 0o777) == 0o700
