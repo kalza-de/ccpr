@@ -382,6 +382,22 @@ def test_record_outcome_does_not_commit(project, ccpr_root):
     assert _log(project) == log_before
 
 
+def test_record_outcome_allows_overwriting_before_the_gate_passes(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "bug")
+
+    updated = flow.record_outcome(resolution, project, state.run, "not_reproducible")
+
+    assert updated.outcome == "not_reproducible"
+
+
 # ---------------------------------------------------------------------------
 # gate_passed()
 # ---------------------------------------------------------------------------
@@ -491,6 +507,32 @@ def test_gate_passed_on_a_repeating_phase_opens_a_decision_and_commits_once(proj
     assert set(decision.options) == {"next-iteration", "phase-complete"}
     log_after = _log(project)
     assert len(log_after) == len(log_before) + 1
+
+
+def test_gate_passed_prefers_an_ending_outcome_over_opening_a_repeat_decision(project, ccpr_root):
+    """A phase can declare both `repeat: per-sprint` and outcomes (e.g.
+    a sprint phase that can also be aborted). The outcome is checked
+    first in `gate_passed()`, so a non-`continue` outcome ends the run
+    outright instead of opening a next-iteration/phase-complete decision
+    nobody will ever see.
+    """
+    resolution = make_resolution(
+        "software-project",
+        ["sprint"],
+        step_groups={"sprint": [["iterate"]]},
+        repeats={"sprint": "per-sprint"},
+        outcomes={"sprint": {"on-track": "continue", "abort": "end:aborted"}},
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.record_outcome(resolution, project, state.run, "abort")
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.decisions == []
+    assert flow.next_action(resolution.playbook("software-project"), updated) == flow.RunFinished(
+        result="aborted", handoff=None
+    )
 
 
 # ---------------------------------------------------------------------------

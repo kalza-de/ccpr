@@ -114,6 +114,23 @@ def test_unknown_phase_in_use_is_an_error():
     )
 
 
+def test_duplicate_phase_use_within_one_playbook_is_an_error():
+    """A playbook referencing the same phase id twice in its `phases`
+    list would make `flow.next_action()`'s phase lookup ambiguous --
+    `_find_entry()`/`_next_entry()` both resolve the *first* matching
+    entry, so a run actually on the second occurrence would silently
+    use the first one's outcomes/steps and gate_passed() would advance
+    to whatever follows the *first* occurrence, a real phase skip/repeat.
+    Reject it here instead, at resolve time.
+    """
+    resolution = resolve(FIXTURES / "duplicate_phase_use_in_playbook")
+
+    assert any(
+        e.field == "phases[1].use" and "p1" in e.reason and "already used" in e.reason
+        for e in resolution.errors
+    )
+
+
 def test_missing_step_file_is_an_error():
     resolution = resolve(FIXTURES / "missing_step_file")
 
