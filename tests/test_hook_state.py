@@ -155,6 +155,41 @@ def test_bash_engine_wrapper_cannot_smuggle_a_write_in_a_compound_command(tmp_pa
     assert not result.allowed
 
 
+def test_notebookedit_uses_the_notebook_path_field_not_file_path(tmp_path):
+    (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
+    payload = _payload(
+        tool_name="NotebookEdit",
+        tool_input={"notebook_path": ".ccpr-state/runs/foo.ipynb", "new_source": "x"},
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state/runs" in result.reason
+
+
+def test_notebookedit_outside_protected_paths_is_allowed(tmp_path):
+    payload = _payload(tool_name="NotebookEdit", tool_input={"notebook_path": "notebooks/analysis.ipynb", "new_source": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_multiedit_is_mapped_defensively_to_file_path_like_edit(tmp_path):
+    """MultiEdit no longer exists as a live Claude Code tool (see the
+    module docstring's deviation note) -- this only proves the
+    defensive mapping still works if a legacy client ever emits it.
+    """
+    (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
+    payload = _payload(tool_name="MultiEdit", tool_input={"file_path": ".ccpr-state/runs/foo.md", "edits": []})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state/runs" in result.reason
+
+
 # --- .ccpr-state/inbox/** ------------------------------------------------
 
 
@@ -375,6 +410,33 @@ def test_a_full_access_agent_may_write_an_ordinary_source_file(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert result.allowed
+
+
+def test_an_agent_type_with_a_path_traversal_attempt_fails_closed(tmp_path):
+    """`agent_type` is untrusted `PreToolUse` payload content -- the
+    read-only-agent lookup must never let it escape `<ccpr_root>/agents/`
+    (e.g. to read some other .md file elsewhere and be fooled into
+    treating it as a permissive agent definition). A path-shaped
+    agent_type must fail closed exactly like an unknown one.
+    """
+    fake_ccpr_root = tmp_path / "fake-ccpr"
+    (fake_ccpr_root / "agents").mkdir(parents=True)
+    outside = tmp_path / "outside-agents-dir"
+    outside.mkdir()
+    (outside / "evil.md").write_text(
+        "---\nname: evil\ndescription: x\ntools: Read, Write, Edit\nmodel: sonnet\n---\nbody\n"
+    )
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": "src/main.py", "content": "x"},
+        agent_type="../../outside-agents-dir/evil",
+    )
+
+    result = _decide(payload, project_root=project_root, ccpr_root=fake_ccpr_root)
+
+    assert not result.allowed
 
 
 def test_an_unknown_agent_type_fails_closed_on_an_otherwise_allowed_write(tmp_path):
