@@ -53,11 +53,17 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     settings = json.loads((project / ".claude" / "settings.json").read_text())
     assert settings["permissions"]["deny"] == ["SendMessage"]
     assert "defaultMode" not in settings["permissions"]
-    # hooks/registry.yml registers team_guard.py (IC-20) for PreToolUse.
+    # hooks/registry.yml registers team_guard.py (IC-20) and
+    # state_guard.py (IC-22) for PreToolUse.
     pretooluse_groups = settings["hooks"]["PreToolUse"]
     assert any(
         group.get("matcher") == "Agent|Task"
         and any(h["command"] == hook_command("team_guard.py") for h in group["hooks"])
+        for group in pretooluse_groups
+    )
+    assert any(
+        group.get("matcher") == "Write|Edit|MultiEdit|NotebookEdit|Bash"
+        and any(h["command"] == hook_command("state_guard.py") for h in group["hooks"])
         for group in pretooluse_groups
     )
 
@@ -80,6 +86,20 @@ def test_team_guard_hook_registration_passes_the_init_self_test(tmp_path):
     payload = json.loads(result.stdout)
     assert payload["ok"] is True
     hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/team_guard.py")
+    assert hook_check["status"] == "ok"
+
+
+def test_state_guard_hook_registration_passes_the_init_self_test(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["ok"] is True
+    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/state_guard.py")
     assert hook_check["status"] == "ok"
 
 

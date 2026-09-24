@@ -1,0 +1,118 @@
+"""Entry-script-level tests for hooks/state_guard.py (IC-22).
+
+Runs the real entry script as a subprocess (see tests/hooks/helpers.py)
+against real temp directories. See tests/test_hook_state.py for the
+pure `ccpr.hooks.state.decide()` matrix, exercised directly (no
+subprocess) for speed; this module only needs to prove the entry
+script wires that logic to stdin/exit codes correctly.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from helpers import run_guard_case  # noqa: E402
+
+GUARD_COVERAGE = {
+    "entry_script": "state_guard.py",
+    "cases": {"allowed", "forbidden", "broken_input"},
+}
+
+
+def _payload(*, tool_name, tool_input, agent_type=None):
+    body = {
+        "session_id": "sess-1",
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool_name,
+        "tool_input": tool_input,
+    }
+    if agent_type is not None:
+        body["agent_id"] = "agent-1"
+        body["agent_type"] = agent_type
+    return json.dumps(body)
+
+
+def _env(project_dir):
+    env = dict(os.environ)
+    env["CLAUDE_PROJECT_DIR"] = str(project_dir)
+    return env
+
+
+def _run(payload_text, *, project_dir):
+    return run_guard_case("state_guard.py", payload_text, env=_env(project_dir))
+
+
+def test_allowed_write_outside_every_protected_path(tmp_path):
+    payload = _payload(tool_name="Write", tool_input={"file_path": "src/main.py", "content": "x"})
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert "outside every ccpr-protected path" in result.stdout
+
+
+def test_forbidden_write_to_runs(tmp_path):
+    (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-state/runs/foo.md", "content": "x"})
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 2
+    assert ".ccpr-state/runs" in result.stderr
+
+
+def test_broken_input_fails_closed_with_exit_two():
+    broken_inputs = ["", "not json", '{"tool_name": 5}']
+
+    for stdin_text in broken_inputs:
+        result = run_guard_case("state_guard.py", stdin_text, env=dict(os.environ))
+
+        assert result.returncode == 2, f"stdin={stdin_text!r} did not fail closed"
+        assert "failed closed" in result.stderr
+
+
+def test_bash_read_only_command_on_a_protected_path_is_allowed(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "cat .ccpr-state/runs/a.md"})
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_bash_redirect_into_a_protected_path_is_denied(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr-state/runs/a.md"})
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 2
+
+
+def test_bash_engine_wrapper_invocation_is_allowed(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr status"})
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_read_only_agent_writing_a_source_file_is_denied(tmp_path):
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": "src/main.py", "content": "x"},
+        agent_type="code-reviewer",
+    )
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 2
+    assert "code-reviewer" in result.stderr
+
+
+def test_a_non_guarded_tool_is_allowed_without_touching_the_filesystem(tmp_path):
+    payload = _payload(tool_name="Grep", tool_input={"pattern": "TODO"})
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 0, result.stderr

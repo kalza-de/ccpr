@@ -1,0 +1,416 @@
+"""Tests for the state guard's pure `ccpr.hooks.state.decide()` logic
+(IC-22): path normalization, per-zone allow/deny rules, and the
+read-only-agent override. See tests/hooks/test_state_guard.py for the
+entry-script-level (subprocess) GUARD_COVERAGE tests.
+
+`ccpr_root` is always this repo's own checkout (`REPO_ROOT`) so the
+read-only-agent lookup (`.ccpr/agents/<name>.md` in a consuming
+project, `agents/<name>.md` here) resolves against real shipped agent
+definitions: `code-reviewer`/`wingman`/`project-guide` carry no
+Write/Edit tool (read-only); `senior-developer`/`debugger` do.
+"""
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from ccpr.hooks.state import decide
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _payload(*, tool_name, tool_input, agent_type=None, cwd=None):
+    body = {
+        "session_id": "sess-1",
+        "hook_event_name": "PreToolUse",
+        "tool_name": tool_name,
+        "tool_input": tool_input,
+    }
+    if agent_type is not None:
+        body["agent_id"] = "agent-1"
+        body["agent_type"] = agent_type
+    if cwd is not None:
+        body["cwd"] = cwd
+    return body
+
+
+def _decide(payload, *, project_root, ccpr_root=REPO_ROOT):
+    env = {"CLAUDE_PROJECT_DIR": str(project_root)}
+    return decide(payload, ccpr_root=ccpr_root, env=env)
+
+
+# --- Non-guarded tool calls pass through untouched -------------------
+
+
+def test_a_non_guarded_tool_is_allowed_explicitly(tmp_path):
+    payload = _payload(tool_name="Read", tool_input={"file_path": "anything"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+    assert "not a guarded write tool" in result.reason
+
+
+# --- .ccpr-state/runs/** -----------------------------------------------
+
+
+def test_write_to_runs_is_denied_for_the_main_session(tmp_path):
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-state/runs/foo.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state/runs" in result.reason
+
+
+def test_edit_to_runs_is_denied_for_a_subagent(tmp_path):
+    (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
+    target = tmp_path / ".ccpr-state" / "runs" / "foo.md"
+    target.write_text("phase: p1\n")
+    payload = _payload(
+        tool_name="Edit",
+        tool_input={"file_path": str(target), "old_string": "p1", "new_string": "p9"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_write_to_runs_via_a_relative_dotdot_path_is_still_denied(tmp_path):
+    (tmp_path / "sub").mkdir()
+    payload = _payload(tool_name="Write", tool_input={"file_path": "sub/../.ccpr-state/runs/foo.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_write_to_runs_via_an_absolute_path_is_still_denied(tmp_path):
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": str(tmp_path / ".ccpr-state" / "runs" / "foo.md"), "content": "x"},
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_write_to_runs_via_a_symlinked_directory_is_denied(tmp_path):
+    (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
+    alias = tmp_path / "alias"
+    alias.symlink_to(tmp_path / ".ccpr-state" / "runs", target_is_directory=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": "alias/foo.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_write_to_runs_with_a_doubled_slash_is_still_denied(tmp_path):
+    (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": "./.ccpr-state//runs/foo.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_redirect_into_runs_is_denied(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr-state/runs/a.md"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_bash_cat_of_runs_is_allowed(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "cat .ccpr-state/runs/a.md"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_engine_wrapper_invocation_is_allowed(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr status"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_engine_wrapper_cannot_smuggle_a_write_in_a_compound_command(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": "rm -rf .ccpr-state/runs && .ccpr/bin/ccpr status"},
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+# --- .ccpr-state/inbox/** ------------------------------------------------
+
+
+def test_creating_a_new_finding_in_incoming_is_allowed_for_a_subagent(tmp_path):
+    (tmp_path / ".ccpr-state" / "inbox" / "incoming").mkdir(parents=True)
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".ccpr-state/inbox/incoming/finding.md", "content": "x"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_creating_a_new_finding_in_incoming_is_allowed_for_the_main_session(tmp_path):
+    (tmp_path / ".ccpr-state" / "inbox" / "incoming").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-state/inbox/incoming/finding.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_overwriting_an_existing_incoming_file_is_denied(tmp_path):
+    incoming = tmp_path / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True)
+    (incoming / "finding.md").write_text("existing\n")
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-state/inbox/incoming/finding.md", "content": "y"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_editing_anything_in_the_inbox_is_denied(tmp_path):
+    incoming = tmp_path / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True)
+    (incoming / "finding.md").write_text("existing\n")
+    payload = _payload(
+        tool_name="Edit",
+        tool_input={"file_path": ".ccpr-state/inbox/incoming/finding.md", "old_string": "e", "new_string": "E"},
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_creating_a_file_nested_inside_incoming_is_denied(tmp_path):
+    (tmp_path / ".ccpr-state" / "inbox" / "incoming" / "sub").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-state/inbox/incoming/sub/finding.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_creating_a_non_md_file_in_incoming_is_denied(tmp_path):
+    (tmp_path / ".ccpr-state" / "inbox" / "incoming").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-state/inbox/incoming/finding.txt", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_writing_into_inbox_entries_is_denied(tmp_path):
+    (tmp_path / ".ccpr-state" / "inbox" / "entries").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-state/inbox/entries/abcd1234.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+# --- .ccpr-state/** otherwise ---------------------------------------------
+
+
+def test_writing_elsewhere_under_ccpr_state_is_denied(tmp_path):
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-state/workitems/item-1.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+# --- .ccpr-local/** -------------------------------------------------------
+
+
+def test_main_session_may_edit_ccpr_local(tmp_path):
+    (tmp_path / ".ccpr-local" / "playbooks").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-local/playbooks/custom.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_subagent_may_not_edit_ccpr_local(tmp_path):
+    (tmp_path / ".ccpr-local" / "playbooks").mkdir(parents=True)
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".ccpr-local/playbooks/custom.md", "content": "x"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+# --- .ccpr/** (the submodule) ----------------------------------------------
+
+
+def test_writing_into_the_ccpr_submodule_is_denied_for_the_main_session(tmp_path):
+    (tmp_path / ".ccpr" / "hooks").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr/hooks/evil.py", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_writing_into_the_ccpr_submodule_is_denied_for_a_subagent(tmp_path):
+    (tmp_path / ".ccpr" / "hooks").mkdir(parents=True)
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".ccpr/hooks/evil.py", "content": "x"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+# --- .claude/agent-memory/<name>/** ----------------------------------------
+
+
+def test_a_subagent_may_write_its_own_memory_directory(tmp_path):
+    memory_dir = tmp_path / ".claude" / "agent-memory" / "senior-developer"
+    memory_dir.mkdir(parents=True)
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".claude/agent-memory/senior-developer/notes.md", "content": "x"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_a_subagent_may_not_write_another_agents_memory_directory(tmp_path):
+    memory_dir = tmp_path / ".claude" / "agent-memory" / "debugger"
+    memory_dir.mkdir(parents=True)
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".claude/agent-memory/debugger/notes.md", "content": "x"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "senior-developer" in result.reason
+
+
+def test_the_main_session_may_write_any_agents_memory_directory(tmp_path):
+    memory_dir = tmp_path / ".claude" / "agent-memory" / "debugger"
+    memory_dir.mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".claude/agent-memory/debugger/notes.md", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+# --- Read-only agents -------------------------------------------------------
+
+
+def test_a_read_only_agent_may_write_its_own_memory_directory(tmp_path):
+    memory_dir = tmp_path / ".claude" / "agent-memory" / "code-reviewer"
+    memory_dir.mkdir(parents=True)
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".claude/agent-memory/code-reviewer/notes.md", "content": "x"},
+        agent_type="code-reviewer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_a_read_only_agent_may_not_write_a_source_file(tmp_path):
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": "src/main.py", "content": "x"},
+        agent_type="code-reviewer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "code-reviewer" in result.reason
+
+
+def test_a_full_access_agent_may_write_an_ordinary_source_file(tmp_path):
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": "src/main.py", "content": "x"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_an_unknown_agent_type_fails_closed_on_an_otherwise_allowed_write(tmp_path):
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": "src/main.py", "content": "x"},
+        agent_type="not-a-real-agent",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+# --- Broken/missing fields --------------------------------------------------
+
+
+def test_missing_path_field_is_denied(tmp_path):
+    payload = _payload(tool_name="Write", tool_input={"content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_missing_command_field_is_denied(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_no_project_root_resolvable_is_denied():
+    payload = _payload(tool_name="Write", tool_input={"file_path": "src/main.py", "content": "x"})
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+
+    assert not result.allowed

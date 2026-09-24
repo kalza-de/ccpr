@@ -255,24 +255,54 @@ actually registers into a project's `.claude/settings.json` (schema:
 test fixture for the harness itself and is deliberately not listed
 there.
 
-The one production guard registered so far is the **team guard**
-(`hooks/team_guard.py`, logic in `scripts/ccpr/hooks/team.py`): a
-`PreToolUse` guard on `Agent`/`Task` calls that only lets a subagent
-start if it's in the current run's core pack, effective team, or
-judges (the phase's `gate_by`/review-criterion reviewers, plus the
-playbook's DoD judges once the DoD is due). No bound run means only
-the core pack (`project-guide`, `wingman`) may start; every other
-inconsistency (an unresolvable playbook, a missing/invalid run file,
-an unsafe session id) fails closed.
+Two production guards are registered so far.
 
-Known limitation: the guard trusts the run file (`.ccpr-state/runs/*.md`)
-as read, not as verified -- it can't tell a file written through
-`ccpr.engine.runs`/`flow`'s own transitions from one an agent with
-ordinary filesystem-write access hand-edited directly to widen its own
-allowed set. Closing that needs a companion guard (deny writes to
-`.ccpr-state/**`/`.ccpr-local/**`) or a git-boundary integrity check --
-tracked as a follow-up, not yet built. See
-`scripts/ccpr/hooks/team.py`'s module docstring for the full writeup.
+The **team guard** (`hooks/team_guard.py`, logic in
+`scripts/ccpr/hooks/team.py`): a `PreToolUse` guard on `Agent`/`Task`
+calls that only lets a subagent start if it's in the current run's
+core pack, effective team, or judges (the phase's `gate_by`/review-
+criterion reviewers, plus the playbook's DoD judges once the DoD is
+due). No bound run means only the core pack (`project-guide`,
+`wingman`) may start; every other inconsistency (an unresolvable
+playbook, a missing/invalid run file, an unsafe session id) fails
+closed.
+
+The **state guard** (`hooks/state_guard.py`, logic in
+`scripts/ccpr/hooks/state.py`): a `PreToolUse` guard on
+`Write`/`Edit`/`MultiEdit`/`NotebookEdit`/`Bash` calls that denies a
+write-shaped call into a path only the engine itself, or only the main
+session, may write. This is what closes the team guard's own
+known-limitation writeup below: `.ccpr-state/runs/**` (the run files
+the team guard trusts) is denied to everyone, for both file tools and
+a best-effort pattern match over `Bash`; `.ccpr-state/inbox/**` allows
+only creating a brand-new `*.md` file directly in `incoming/`, never
+editing or overwriting one; `.ccpr-state/**` is otherwise denied
+entirely; `.ccpr-local/**` (project playbook overrides) is main-
+session-only; `.ccpr/**` (the submodule) is denied to everyone; and
+`.claude/agent-memory/<name>/**` restricts a subagent to its own
+directory, with a **read-only agent** (one whose `tools:` frontmatter
+carries neither `Write` nor `Edit`) restricted to *only* that
+directory for every write, anywhere. All paths are resolved (`..`,
+symlinks, relative-vs-absolute, case-folded) before a rule is applied,
+so a path trick can't slip past a literal-prefix check; anything that
+can't be resolved at all fails closed.
+
+Defense in depth: even if a write somehow bypasses this guard (a gap
+in the `Bash` pattern matching, a future tool this harness doesn't
+cover yet, filesystem access entirely outside Claude Code), the engine
+itself no longer simply trusts a run file's on-disk content --
+`ccpr.engine.integrity` hashes the frontmatter text of every engine
+write under the git common dir and verifies it (or the last git-
+committed version, for a teammate's pulled change) on every engine
+read, raising `RunTamperedError` otherwise; the team guard already
+fails closed on any exception `decide()` raises, so a hand-edited run
+file is blocked whether or not the state guard's own pattern matching
+caught the write that produced it. See
+`scripts/ccpr/hooks/team.py`'s and `scripts/ccpr/engine/integrity.py`'s
+module docstrings for the full writeup, including each guard's
+documented, accepted limits (a `Bash` command hidden behind command
+substitution, an unresolvable `agent_type` on a payload this guard
+can't otherwise identify, ...).
 
 ## Requirements
 

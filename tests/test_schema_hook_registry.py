@@ -120,14 +120,21 @@ def test_shipped_registry_yml_loads_without_issues():
     result = load_yaml_document(REPO_ROOT / "hooks" / "registry.yml", HookRegistry)
 
     assert result.ok, result.issues
-    # team_guard.py (IC-20) is the first production guard the registry
-    # actually registers -- everything shipped before it was empty
-    # (IC-9). Assert on the specific entry, not just "non-empty", so a
-    # future accidental drop of the event/matcher/timeout still fails
-    # here rather than only surfacing indirectly via ccpr init.
-    assert len(result.document.hooks) == 1
-    entry = result.document.hooks[0]
-    assert entry.event == "PreToolUse"
-    assert entry.script == "team_guard.py"
-    assert entry.matcher == "Agent|Task"
-    assert entry.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
+    # team_guard.py (IC-20) and state_guard.py (IC-22) are the two
+    # production guards the registry actually registers -- everything
+    # shipped before team_guard.py was empty (IC-9). Assert on the
+    # specific entries, not just "non-empty", so a future accidental
+    # drop of an event/matcher/timeout still fails here rather than
+    # only surfacing indirectly via ccpr init.
+    assert len(result.document.hooks) == 2
+    by_script = {entry.script: entry for entry in result.document.hooks}
+
+    team_entry = by_script["team_guard.py"]
+    assert team_entry.event == "PreToolUse"
+    assert team_entry.matcher == "Agent|Task"
+    assert team_entry.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
+
+    state_entry = by_script["state_guard.py"]
+    assert state_entry.event == "PreToolUse"
+    assert state_entry.matcher == "Write|Edit|MultiEdit|NotebookEdit|Bash"
+    assert state_entry.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
