@@ -116,6 +116,43 @@ def test_safe_plain_filename_script_is_accepted(script):
     assert instance.hooks[0].script == script
 
 
+@pytest.mark.parametrize("script", ["context/session_start.py", "context/prompt_status.py", "context/a-b_2.py"])
+def test_context_subdirectory_script_is_accepted(script):
+    """`context/` is the one, deliberately narrow exception to the
+    plain-filename rule (IC-23): context hooks (SessionStart,
+    UserPromptSubmit -- never-blocking, see
+    ccpr.hooks.context_harness) live under hooks/context/ so the
+    guard-coverage meta-test's non-recursive hooks/*.py scan
+    (tests/hooks/guard_coverage.py) never mistakes one for a guard
+    needing the three mandatory guard test cases.
+    """
+    entry = dict(VALID_ENTRY, script=script)
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert issues == []
+    assert instance.hooks[0].script == script
+
+
+@pytest.mark.parametrize(
+    "script",
+    [
+        "guards/nested.py",  # any OTHER subdirectory stays rejected -- see test above
+        "context/../escape.py",
+        "context//double-slash.py",
+        "sub/context/session_start.py",
+        "CONTEXT/session_start.py",  # exact prefix match only, not case-insensitive
+    ],
+)
+def test_non_context_subdirectory_script_stays_rejected(script):
+    entry = dict(VALID_ENTRY, script=script)
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert instance is None
+    assert any("script" in i.reason for i in issues), issues
+
+
 def test_shipped_registry_yml_loads_without_issues():
     result = load_yaml_document(REPO_ROOT / "hooks" / "registry.yml", HookRegistry)
 
