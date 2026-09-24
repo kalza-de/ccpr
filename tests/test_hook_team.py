@@ -6,17 +6,23 @@ exercises the same logic directly, without paying for a subprocess per
 case, so the decision matrix itself is cheap to test exhaustively.
 """
 
+import sys
 from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _engine_test_helpers import init_repo  # noqa: E402
+
 from ccpr.engine import flow
-from ccpr.hooks.team import CORE_PACK, TeamGuardFailure, allowed_agents
+from ccpr.hooks.team import CORE_PACK, TeamGuardFailure, allowed_agents, decide
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Source
 from ccpr.schema.criteria import ManualCriterion, ReviewCriterion
 from ccpr.schema.phase import PhaseManifest
 from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItem
 from ccpr.schema.run import RunState
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _phase_manifest(phase_id, *, team, gate_by=None, exit_criteria=None):
@@ -178,3 +184,45 @@ def test_dod_due_matches_flow_next_action_classification():
     run_state = _run_state("impl", gate_passed=True)
 
     assert isinstance(flow.next_action(resolved, run_state), flow.DodDue)
+
+
+# --- decide()'s project-root resolution: $CLAUDE_PROJECT_DIR, then payload.cwd ---
+
+
+def test_decide_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_path):
+    """`_resolve_project_root()` prefers `$CLAUDE_PROJECT_DIR` but falls
+    back to the payload's own `cwd` when that env var is absent -- the
+    module docstring says this path "is not exercised during ordinary
+    Claude Code operation", which is exactly why it needs a direct
+    test: every other test in this module supplies `CLAUDE_PROJECT_DIR`
+    explicitly. A core-pack subagent needs no bound run, so it's the
+    cheapest way to reach this branch and observe its effect (a
+    non-`None` project root that resolves to a real git repo).
+    """
+    project_root = init_repo(tmp_path / "project")
+    payload = {
+        "session_id": "sess-cwd-fallback",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Task",
+        "tool_input": {"subagent_type": "project-guide"},
+        "cwd": str(project_root),
+    }
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+
+    assert result.allowed
+    assert "core pack" in result.reason
+
+
+def test_decide_denies_when_neither_claude_project_dir_nor_cwd_is_available():
+    payload = {
+        "session_id": "sess-no-root",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Task",
+        "tool_input": {"subagent_type": "project-guide"},
+    }
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+
+    assert not result.allowed
+    assert "could not determine the project root" in result.reason

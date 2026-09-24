@@ -6,7 +6,15 @@ module only needs the matching predicate itself, exhaustively, without
 paying for a subprocess or a resolver run per case.
 """
 
-from ccpr.hooks.mcp import matches_mcp_tool
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _engine_test_helpers import init_repo  # noqa: E402
+
+from ccpr.hooks.mcp import decide, matches_mcp_tool
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_exact_match_is_allowed():
@@ -55,3 +63,40 @@ def test_multiple_patterns_are_or_combined():
 
     assert matches_mcp_tool("mcp__youtrack__get_issue", patterns)
     assert not matches_mcp_tool("mcp__youtrack__create_issue", patterns)
+
+
+# --- decide()'s project-root resolution: $CLAUDE_PROJECT_DIR, then payload.cwd ---
+
+
+def test_decide_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_path):
+    """`_resolve_project_root()` prefers `$CLAUDE_PROJECT_DIR` but falls
+    back to the payload's own `cwd` when that env var is absent. An
+    unbound session needs no fixture playbook/run at all (MCP tools are
+    deliberately unrestricted then -- see the module docstring), making
+    it the cheapest way to reach and observe this fallback.
+    """
+    project_root = init_repo(Path(str(tmp_path)) / "project")
+    payload = {
+        "session_id": "sess-cwd-fallback",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "mcp__github__create_issue",
+        "cwd": str(project_root),
+    }
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+
+    assert result.allowed
+    assert "no run is bound to this session" in result.reason
+
+
+def test_decide_denies_when_neither_claude_project_dir_nor_cwd_is_available():
+    payload = {
+        "session_id": "sess-no-root",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "mcp__github__create_issue",
+    }
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+
+    assert not result.allowed
+    assert "could not determine the project root" in result.reason

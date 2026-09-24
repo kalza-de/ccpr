@@ -693,6 +693,27 @@ def test_build_prompt_status_line_hints_when_runs_open_but_none_bound(tmp_path):
     assert "1 run" in line
 
 
+def test_build_prompt_status_line_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_path):
+    """`_project_root()` prefers `$CLAUDE_PROJECT_DIR` but falls back to
+    the payload's own `cwd` when that env var is absent. Every other
+    test in this module supplies `CLAUDE_PROJECT_DIR` explicitly, so
+    this fallback branch has no direct coverage otherwise. Reuses the
+    "runs open but none bound" scenario above (via `cwd` instead of the
+    env var) since its non-empty, project-root-dependent output can't
+    be confused with the project-root-is-None case, which always
+    returns `""` -- unlike some other sections here, whose text can
+    overlap with the always-present orchestrator brief.
+    """
+    project = _new_project(tmp_path)
+    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    runs.start(resolution, "guard-test", project, REPO_ROOT)
+
+    line = context.build_prompt_status_line({"session_id": "sess-unbound", "cwd": str(project)}, ccpr_root=REPO_ROOT, env={})
+
+    assert line != ""
+    assert "1 run" in line
+
+
 def test_build_prompt_status_line_shows_the_documented_format_when_bound(tmp_path):
     project = _new_project(tmp_path)
     resolution = resolve(REPO_ROOT, project_root=project, config=None)

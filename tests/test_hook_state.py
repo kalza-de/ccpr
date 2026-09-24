@@ -633,6 +633,19 @@ def test_writing_into_the_ccpr_submodule_is_denied_for_a_subagent(tmp_path):
     assert "git submodule" in result.reason
 
 
+def test_bash_write_into_the_ccpr_submodule_is_denied(tmp_path):
+    """Only the `Write`-tool path into `.ccpr/**` was covered above --
+    `_bash_protected_fragments()` recognizes a plain (non-wrapper) Bash
+    command writing into it too, but that path had no direct test.
+    """
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr/hooks/evil.py"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr/" in _fragments_mentioned(result.reason)
+
+
 # --- .claude/agent-memory/<name>/** ----------------------------------------
 
 
@@ -673,6 +686,26 @@ def test_the_main_session_may_write_any_agents_memory_directory(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert result.allowed
+
+
+def test_a_subagent_may_not_write_a_bare_agent_memory_path_with_no_owner_subdirectory(tmp_path):
+    """`_agent_memory_owner()` returns `None` for a bare
+    `.claude/agent-memory` target with no `<name>` subdirectory at all
+    -- a different branch than "owned by a different agent" above (that
+    one has a real, just-mismatched owner). Every other agent-memory
+    test in this module targets a path with a real subdirectory
+    component, so this "no owner at all" branch had no direct test.
+    """
+    payload = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".claude/agent-memory", "content": "x"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "senior-developer" in result.reason
 
 
 # --- Read-only agents -------------------------------------------------------
