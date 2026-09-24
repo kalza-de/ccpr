@@ -250,3 +250,47 @@ def test_setup_answers_commands_and_regulatory_are_optional():
     assert instance.commands is None
     assert instance.regulatory is None
     assert instance.playbook_sources is None
+    assert instance.youtrack_credentials is None
+
+
+def test_setup_answers_youtrack_credentials_with_token_env_loads():
+    data = {
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": "https://example.invalid", "project": "CCP"},
+        },
+        "companion_level": "phase",
+        "youtrack_credentials": {"token_env": "YOUTRACK_TOKEN"},
+    }
+
+    instance, issues = load_dataclass(data, SetupAnswers)
+
+    assert issues == []
+    assert instance.youtrack_credentials.token_env == "YOUTRACK_TOKEN"
+    assert instance.youtrack_credentials.token_file is None
+
+
+def test_setup_answers_youtrack_credentials_rejects_a_raw_token_field():
+    data = {
+        "work_items": {"provider": "files"},
+        "companion_level": "phase",
+        "youtrack_credentials": {"token": "super-secret-do-not-write-me"},
+    }
+
+    instance, issues = load_dataclass(data, SetupAnswers)
+
+    assert instance is None
+    assert any(i.field_path == "youtrack_credentials.token" and i.reason == "unknown field" for i in issues)
+
+
+def test_setup_answers_youtrack_credentials_rejects_both_sources_given():
+    data = {
+        "work_items": {"provider": "files"},
+        "companion_level": "phase",
+        "youtrack_credentials": {"token_env": "X", "token_file": "/tmp/y"},
+    }
+
+    instance, issues = load_dataclass(data, SetupAnswers)
+
+    assert instance is None
+    assert any("exactly one of" in i.reason for i in issues)
