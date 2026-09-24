@@ -65,6 +65,19 @@ def test_normalize_base_url_scheme_case_and_default_port_collapse_to_the_same_ke
     )
 
 
+@pytest.mark.parametrize(
+    ("base_url", "expected"),
+    [
+        ("https://[2001:db8::1]:8443/path", "https://[2001:db8::1]:8443/path"),
+        ("https://[2001:DB8::1]", "https://[2001:db8::1]:443"),
+        ("https://[::1]:8443/", "https://[::1]:8443"),
+        ("http://[::1]", "http://[::1]:80"),
+    ],
+)
+def test_normalize_base_url_re_brackets_ipv6_hosts(base_url, expected):
+    assert credentials.normalize_base_url(base_url) == expected
+
+
 # -------------------------------------------------------- load_credentials_file
 
 
