@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.engine import flow, runs
+from ccpr.engine import flow, gitops, runs
 from ccpr.resolver import resolve
 from ccpr.schema.run import Decision
 
@@ -457,6 +457,25 @@ def test_gate_passed_advances_to_the_next_phase_and_commits_once(project, ccpr_r
     assert f"{state.run} gate-pass" in log_after[0]
 
 
+def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_base(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["fix", "review"],
+        step_groups={"fix": [["implement"]], "review": [["code-review"]]},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "implement")
+
+    (project / "CHANGE.md").write_text("more work happened during the fix phase\n")
+    commit_all(project, "fix phase work")
+    new_head = gitops.rev_parse_head(project)
+    assert new_head != state.iteration_base
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.iteration_base == new_head
+
+
 def test_gate_passed_on_the_last_phase_marks_it_terminal_for_dod(project, ccpr_root):
     resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
     state = runs.start(resolution, "tutor", project, ccpr_root)
@@ -580,6 +599,46 @@ def test_decide_phase_complete_advances_to_the_next_phase(project, ccpr_root):
     assert updated.phase == "p-final"
     assert updated.iteration == 0
     assert updated.steps_done == []
+
+
+def test_decide_next_iteration_records_a_fresh_iteration_base(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+
+    (project / "SPRINT-1.md").write_text("sprint 1 work\n")
+    commit_all(project, "sprint 1 work")
+    new_head = gitops.rev_parse_head(project)
+    assert new_head != state.iteration_base
+
+    updated = flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+
+    assert updated.iteration_base == new_head
+
+
+def test_decide_phase_complete_records_a_fresh_iteration_base(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project",
+        ["sprint", "p-final"],
+        step_groups={"sprint": [["iterate"]], "p-final": [["wrap-up"]]},
+        repeats={"sprint": "per-sprint"},
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+
+    (project / "SPRINT-1.md").write_text("sprint 1 work\n")
+    commit_all(project, "sprint 1 work")
+    new_head = gitops.rev_parse_head(project)
+
+    updated = flow.decide(resolution, project, state.run, decision_id, "phase-complete")
+
+    assert updated.iteration_base == new_head
 
 
 def test_decide_rejects_an_unknown_decision(project, ccpr_root):

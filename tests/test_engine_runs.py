@@ -55,6 +55,27 @@ def test_start_writes_a_valid_run_file(project, ccpr_root):
     assert state.work_item is None
 
 
+def test_start_records_the_project_head_as_the_iteration_base(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    head_before_start = gitops.rev_parse_head(project)
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    # start()'s own boundary commit (the run file itself) moves HEAD --
+    # the recorded base is the project's state *before* that bookkeeping
+    # commit, not after it.
+    assert state.iteration_base == head_before_start
+
+
+def test_start_on_a_project_with_no_commits_yet_leaves_iteration_base_unset(tmp_path, ccpr_root):
+    project = init_repo(tmp_path / "fresh-project")  # git init, but nothing committed yet
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert state.iteration_base is None
+
+
 def test_start_writes_a_file_that_round_trips_through_the_schema(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
 

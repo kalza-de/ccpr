@@ -128,6 +128,16 @@
         }
       ],
       "description": "git baseline for the current read_only phase, if any"
+    },
+    "iteration_base": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "additionalProperties": false,

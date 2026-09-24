@@ -50,6 +50,7 @@ def test_status_json_has_the_documented_keys(tmp_path):
         "playbook_version",
         "phase",
         "iteration",
+        "iteration_base",
         "team",
         "next_action",
         "decisions_open",
