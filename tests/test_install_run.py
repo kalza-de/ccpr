@@ -118,6 +118,24 @@ def test_agent_conflict_fails_the_run(ccpr_root, git_project_root):
     assert (dest_dir / "agent-one.md").read_text() == "project-authored, not a ccpr copy\n"
 
 
+def test_failing_self_test_check_fails_the_run(ccpr_root, git_project_root):
+    # An invalid ccpr.config.yml passes every earlier setup step (it
+    # isn't read until the final self-test) but must still fail the
+    # whole run -- the self-test result is the run's last word, not
+    # just advisory logging.
+    (git_project_root / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert any("self-test" in e for e in outcome.errors)
+    self_test_ids = {r["id"] for r in outcome.self_test_results}
+    assert "config-invalid" in self_test_ids
+
+
 def test_invalid_settings_json_fails_and_leaves_file_untouched(ccpr_root, git_project_root):
     settings_path = git_project_root / ".claude" / "settings.json"
     settings_path.parent.mkdir(parents=True)

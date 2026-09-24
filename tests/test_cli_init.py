@@ -105,6 +105,23 @@ def test_json_flag_prints_a_valid_json_summary(tmp_path):
     assert payload["project_root"] == str(project)
 
 
+def test_invalid_config_fails_the_self_test_and_json_reports_it(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive", "--json")
+
+    assert result.returncode != 0
+    payload = json.loads(result.stdout)
+    assert payload["ok"] is False
+    assert any(r["id"] == "config-invalid" and r["status"] == "fail" for r in payload["self_test"])
+
+
 def test_project_owned_agent_conflict_exits_nonzero_and_is_not_overwritten(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
