@@ -4,11 +4,12 @@ parsing, exit codes, --json output), not just `ccpr.install.run`
 directly (see test_install_run.py for the deeper orchestration cases).
 
 Most tests here run against this repo's own real content (15 shipped
-agents, the shipped empty hooks/registry.yml) via `--project <tmp>`.
-The auto-detection tests use a standalone fixture ccpr root laid out
-as a real `.ccpr/` submodule would be, so no-project-root and
-git-submodule-adoption behaviour can be exercised without touching
-this repo's own git history.
+agents, the shipped hooks/registry.yml -- one production guard,
+team_guard.py, as of IC-20) via `--project <tmp>`. The auto-detection
+tests use a standalone fixture ccpr root laid out as a real `.ccpr/`
+submodule would be, so no-project-root and git-submodule-adoption
+behaviour can be exercised without touching this repo's own git
+history.
 """
 
 import json
@@ -16,6 +17,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from ccpr.install.settings import hook_command
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
@@ -50,8 +53,13 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     settings = json.loads((project / ".claude" / "settings.json").read_text())
     assert settings["permissions"]["deny"] == ["SendMessage"]
     assert "defaultMode" not in settings["permissions"]
-    # hooks/registry.yml ships empty for now (IC-9) -- no hooks key yet.
-    assert "hooks" not in settings
+    # hooks/registry.yml registers team_guard.py (IC-20) for PreToolUse.
+    pretooluse_groups = settings["hooks"]["PreToolUse"]
+    assert any(
+        group.get("matcher") == "Agent|Task"
+        and any(h["command"] == hook_command("team_guard.py") for h in group["hooks"])
+        for group in pretooluse_groups
+    )
 
     for rel in (
         ".ccpr-local/playbooks/.gitkeep",
@@ -59,6 +67,20 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
         ".ccpr-state/inbox/incoming/.gitkeep",
     ):
         assert (project / rel).is_file()
+
+
+def test_team_guard_hook_registration_passes_the_init_self_test(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["ok"] is True
+    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/team_guard.py")
+    assert hook_check["status"] == "ok"
 
 
 def test_second_run_is_byte_identical(tmp_path):

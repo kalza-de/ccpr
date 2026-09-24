@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from ccpr.hooks.harness import REGISTERED_HOOK_TIMEOUT_SECONDS
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
 from ccpr.schema.loader import load_dataclass
@@ -119,4 +120,14 @@ def test_shipped_registry_yml_loads_without_issues():
     result = load_yaml_document(REPO_ROOT / "hooks" / "registry.yml", HookRegistry)
 
     assert result.ok, result.issues
-    assert result.document.hooks == []
+    # team_guard.py (IC-20) is the first production guard the registry
+    # actually registers -- everything shipped before it was empty
+    # (IC-9). Assert on the specific entry, not just "non-empty", so a
+    # future accidental drop of the event/matcher/timeout still fails
+    # here rather than only surfacing indirectly via ccpr init.
+    assert len(result.document.hooks) == 1
+    entry = result.document.hooks[0]
+    assert entry.event == "PreToolUse"
+    assert entry.script == "team_guard.py"
+    assert entry.matcher == "Agent|Task"
+    assert entry.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
