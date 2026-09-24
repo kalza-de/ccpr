@@ -30,14 +30,18 @@ def _stdin(obj_or_text):
 
 
 def test_valid_allow_exits_zero():
+    stdout = io.StringIO()
+
     exit_code = run_guard(
         lambda payload: Decision.allow("ok"),
         name="fake",
         stdin=_stdin({"session_id": "abc"}),
+        stdout=stdout,
         stderr=io.StringIO(),
     )
 
     assert exit_code == 0
+    assert "ok" in stdout.getvalue()
 
 
 def test_valid_block_exits_two_with_reason_on_stderr():
@@ -148,6 +152,14 @@ def test_block_with_empty_reason_is_rejected_at_construction():
         Decision.block("")
 
 
+def test_block_with_empty_reason_is_rejected_via_direct_construction_too():
+    # The invariant must hold regardless of entry point: Decision is a
+    # public dataclass, so constructing it directly (not through the
+    # block() classmethod) must not be a way to bypass the same rule.
+    with pytest.raises(ValueError):
+        Decision(allowed=False, reason="")
+
+
 def test_import_error_in_entry_script_still_exits_two():
     # Proves the documented entry-script wrapper pattern: even when a
     # guard's own package import fails outright, the process must
@@ -178,6 +190,16 @@ def test_sanitize_session_id_accepts_a_safe_token():
     assert sanitize_session_id("abc-123_XYZ") == "abc-123_XYZ"
 
 
+def test_sanitize_session_id_accepts_exactly_the_max_length():
+    token = "a" * 128  # MAX_SESSION_ID_LENGTH
+    assert sanitize_session_id(token) == token
+
+
+def test_sanitize_session_id_rejects_one_over_the_max_length():
+    with pytest.raises(UnsafeSessionId):
+        sanitize_session_id("a" * 129)
+
+
 def test_unsafe_session_id_inside_decide_fails_closed():
     def decide(payload):
         sanitize_session_id(payload["session_id"])
@@ -190,3 +212,163 @@ def test_unsafe_session_id_inside_decide_fails_closed():
 
     assert exit_code == 2
     assert "failed closed" in stderr.getvalue()
+
+
+@pytest.mark.parametrize("code", [0, 1, None])
+def test_sys_exit_inside_decide_fails_closed(code):
+    # SystemExit (raised by sys.exit(), argparse.error(), a vendored
+    # CLI-style dependency, ...) is a BaseException, not an Exception
+    # -- a plain `except Exception` catch-all lets it escape run_guard
+    # entirely and sets the *real* process exit code, silently
+    # reopening the exact fail-open trap (a bare exit 1, or even an
+    # explicit exit 0) this harness exists to close.
+    def decide(payload):
+        sys.exit(code)
+
+    stderr = io.StringIO()
+    exit_code = run_guard(decide, name="fake", stdin=_stdin({}), stderr=stderr)
+
+    assert exit_code == 2
+    assert "failed closed" in stderr.getvalue()
+
+
+def test_keyboard_interrupt_inside_decide_fails_closed():
+    # KeyboardInterrupt is also a BaseException. For a security gate,
+    # an interrupted decision must still fail closed rather than let
+    # the guarded action through.
+    def decide(payload):
+        raise KeyboardInterrupt()
+
+    stderr = io.StringIO()
+    exit_code = run_guard(decide, name="fake", stdin=_stdin({}), stderr=stderr)
+
+    assert exit_code == 2
+    assert "failed closed" in stderr.getvalue()
+
+
+def test_bool_value_is_rejected_for_an_int_required_field():
+    # isinstance(True, int) is True in Python -- without a special
+    # case, a caller sending `"trust_level": true` would silently
+    # satisfy a `{"trust_level": int}` shape check and hand decide()
+    # a bool where a real int was declared.
+    stderr = io.StringIO()
+
+    exit_code = run_guard(
+        lambda payload: Decision.allow(),
+        name="fake",
+        required_fields={"trust_level": int},
+        stdin=_stdin({"trust_level": True}),
+        stderr=stderr,
+    )
+
+    assert exit_code == 2
+    assert "trust_level" in stderr.getvalue()
+
+
+def test_int_value_is_still_accepted_for_an_int_required_field():
+    exit_code = run_guard(
+        lambda payload: Decision.allow(),
+        name="fake",
+        required_fields={"trust_level": int},
+        stdin=_stdin({"trust_level": 3}),
+        stderr=io.StringIO(),
+    )
+
+    assert exit_code == 0
+
+
+def test_oversized_payload_fails_closed():
+    # A conservative size cap bounds memory use against a large
+    # payload; it does not bound wall-clock time (an indefinitely
+    # slow/stalled stdin write is a documented, accepted limitation --
+    # see the harness module docstring).
+    stderr = io.StringIO()
+
+    exit_code = run_guard(
+        lambda payload: Decision.allow(),
+        name="fake",
+        stdin=_stdin(json.dumps({"padding": "x" * 100})),
+        stderr=stderr,
+        max_payload_bytes=10,
+    )
+
+    assert exit_code == 2
+    assert "failed closed" in stderr.getvalue()
+
+
+def test_payload_within_the_size_cap_is_accepted():
+    exit_code = run_guard(
+        lambda payload: Decision.allow(),
+        name="fake",
+        stdin=_stdin({"a": 1}),
+        stderr=io.StringIO(),
+        max_payload_bytes=1000,
+    )
+
+    assert exit_code == 0
+
+
+class _RaisingStream:
+    """A stream whose write() always raises -- simulates a closed
+    pipe (BrokenPipeError) or an encoding failure (UnicodeEncodeError
+    from a reason string containing a lone surrogate, which json.loads
+    can produce from a "\\ud800"-style escape). run_guard()'s own
+    print() calls must never let this propagate out uncaught: that
+    would default to the interpreter's exit code 1, the exact
+    fail-open trap this harness exists to close.
+    """
+
+    def write(self, _text):
+        raise BrokenPipeError("simulated closed pipe")
+
+    def flush(self):
+        pass
+
+
+def test_broken_stdout_on_the_allow_path_still_fails_closed():
+    # If the positive-marker print() itself can't be delivered, this
+    # harness prefers the conservative outcome (fail closed) over
+    # silently returning 0 without confirmation the message went out.
+    exit_code = run_guard(
+        lambda payload: Decision.allow("ok"),
+        name="fake",
+        stdin=_stdin({}),
+        stdout=_RaisingStream(),
+        stderr=io.StringIO(),
+    )
+
+    assert exit_code == 2
+
+
+def test_broken_stderr_on_the_block_path_still_returns_two():
+    exit_code = run_guard(
+        lambda payload: Decision.block("nope"),
+        name="fake",
+        stdin=_stdin({}),
+        stderr=_RaisingStream(),
+    )
+
+    assert exit_code == 2
+
+
+def test_broken_stderr_while_reporting_an_exception_still_returns_two():
+    def decide(payload):
+        raise RuntimeError("boom")
+
+    exit_code = run_guard(decide, name="fake", stdin=_stdin({}), stderr=_RaisingStream())
+
+    assert exit_code == 2
+
+
+def test_lone_surrogate_in_block_reason_still_fails_closed_with_exit_two():
+    # A lone surrogate is valid inside a Python str (json.loads can
+    # produce one from a "\ud800" escape) but raises UnicodeEncodeError
+    # when written to a real text stream under the default strict
+    # error handler.
+    exit_code = run_guard(
+        lambda payload: Decision.block("bad: \ud800"),
+        name="fake",
+        stdin=_stdin({}),
+    )
+
+    assert exit_code == 2

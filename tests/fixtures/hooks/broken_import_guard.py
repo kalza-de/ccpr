@@ -17,10 +17,13 @@ def main():
         # fails before the harness itself is ever reached.
         from ccpr.hooks.this_module_does_not_exist import decide  # noqa: F401
     except Exception as exc:
-        print(
-            f"ccpr guard broken_import_guard failed closed: import error: {exc}",
-            file=sys.stderr,
-        )
+        try:
+            print(
+                f"ccpr guard broken_import_guard failed closed: import error: {exc}",
+                file=sys.stderr,
+            )
+        except Exception:
+            pass
         return 2
     return 0  # unreachable
 
