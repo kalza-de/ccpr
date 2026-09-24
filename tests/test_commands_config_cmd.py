@@ -215,6 +215,94 @@ def test_write_reconfigure_shows_a_diff_against_the_existing_config_and_preserve
     assert "version: 3" in text
 
 
+def test_write_reconfigure_preserves_project_type_when_answers_only_change_git_host(capsys, project):
+    # Code review finding: an answers file that names only git_host
+    # (exactly what phases/setup/ask.md's item 6 describes -- "only
+    # ask git host if detect reported unknown") must not silently drop
+    # a previously-recorded project.type just because it wasn't
+    # repeated.
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
+        "project:\n  type: library\n  git_host: other\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS + "git_host: github\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "type: library" in text
+    assert "git_host: github" in text
+
+
+def test_write_reconfigure_preserves_existing_commands_when_answers_omit_them(capsys, project):
+    # A reconfigure that doesn't mention `commands` must not silently
+    # replace a hand-tuned command with a fresh (possibly different,
+    # possibly empty) detection guess.
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
+        "commands:\n  tests: my-custom-test-runner\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "my-custom-test-runner" in text
+
+
+def test_write_reconfigure_preserves_regulatory_and_default_playbook_when_omitted(capsys, project):
+    ccpr_root = project.parent / "ccpr-root"
+    (ccpr_root / "regulatory").mkdir(parents=True)
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\nid: gdpr\ntitle: GDPR\ncriteria: []\n---\n# GDPR\n", encoding="utf-8"
+    )
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
+        "default_playbook: bugfix\nregulatory:\n  - gdpr\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+    )
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "default_playbook: bugfix" in text
+    assert "- gdpr" in text
+
+
+def test_write_answers_can_explicitly_clear_a_previously_set_list_field(capsys, project, tmp_path):
+    # An explicit empty list (`regulatory: []`) is different from
+    # omitting the field entirely -- omitting it carries the existing
+    # value over (see the preservation test above), but this must
+    # still be able to *remove* a previously-set value on request.
+    ccpr_root = tmp_path / "ccpr-root"
+    (ccpr_root / "regulatory").mkdir(parents=True)
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\nid: gdpr\ntitle: GDPR\ncriteria: []\n---\n# GDPR\n", encoding="utf-8"
+    )
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\nregulatory:\n  - gdpr\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory: []\n")
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+    )
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "gdpr" not in text
+    assert "regulatory" not in text  # an empty list is dropped entirely when rendering, like any other None
+
+
 def test_write_invalid_answers_exit_1_and_nothing_written(capsys, project):
     answers = _write_answers(project, "companion_level: not-a-real-level\n")
 

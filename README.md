@@ -390,18 +390,32 @@ submodule.
   default playbook, regulatory, commands; reuses
   `WorkItemsConfig`/`YouTrackConfig` verbatim, so a raw `token` field
   is rejected by the generic schema loader's unknown-field check, not
-  by a convention a caller has to remember never to write one),
-  validates the merged result against `ProjectConfig` and against the
-  regulatory packs ccpr actually ships (an unknown pack name is
-  rejected here rather than being written and only failing later, at
-  gate time, with `UnknownRegulatoryPackError`), shows a unified diff
+  by a convention a caller has to remember never to write one). An
+  answer that's actually given always wins; an *omitted* answer
+  carries the matching field's value over unchanged from any existing
+  `ccpr.config.yml` on a reconfigure instead of silently dropping or
+  replacing it with a fresh guess (`commands` alone falls back to a
+  fresh detection suggestion only when there's no existing config to
+  carry over from) -- an explicit empty list/dict (`regulatory: []`)
+  still clears a field outright, so a reconfigure can deliberately
+  remove a previously-set value. Validates the merged result against
+  `ProjectConfig` and against the regulatory packs ccpr actually ships,
+  resolved exactly the way `ccpr.engine.gate` resolves them at gate
+  time (`ccpr.engine.gate.load_regulatory_pack()` -- kebab-case name,
+  file presence, *and* that it actually parses as a valid
+  `RegulatoryPack`, not just a matching filename): an invalid pack name
+  is rejected here rather than being written and only failing later, at
+  gate time, with `UnknownRegulatoryPackError`. Shows a unified diff
   against any existing `ccpr.config.yml` (a second run is a
   *reconfigure*, not a fresh write), and writes atomically unless
-  `--dry-run`. `--answers` is required.
+  `--dry-run`. Refuses outright, writing nothing, if `ccpr.config.yml`
+  is itself a symlink, rather than silently reading through it for the
+  diff. `--answers` is required.
 - **`ccpr config show [--project <dir>] [--json]`** prints the
   `ccpr.config.yml` that's actually on disk. No file present is not an
   error -- it prints an informational message (or `{"exists": false,
-  ...}` for `--json`) and exits `0`.
+  ...}` for `--json`) and exits `0`. Also refuses, rather than
+  dereferencing, a symlinked `ccpr.config.yml`.
 
 Exit codes: `0` -- ok (including "no config yet" for `show`). `1` -- a
 validation error (invalid answers, an invalid merged config, an
