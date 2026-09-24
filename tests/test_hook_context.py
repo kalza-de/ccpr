@@ -491,6 +491,107 @@ def test_build_session_start_context_is_resilient_to_an_unsafe_session_id(tmp_pa
     assert result.env_updates == {}
 
 
+def test_build_session_start_context_still_shows_the_brief_when_resolution_fails(tmp_path, monkeypatch):
+    """`resolve()`/`_load_project_config()` are the first things
+    `build_session_start_context()` does after finding a project root
+    -- a failure there must not cost the orchestrator brief (loaded
+    independently, further down) or any other section that doesn't
+    need a resolution.
+    """
+    project = _new_project(tmp_path)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "resolve", _boom)
+
+    result = context.build_session_start_context(
+        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "orchestrator" in result.text.lower()
+    assert "unavailable" in result.text
+
+
+def test_build_session_start_context_still_shows_the_brief_when_bound_run_line_raises(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "bound_run_line", _boom)
+
+    result = context.build_session_start_context(
+        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "orchestrator" in result.text.lower()
+    # Open runs are computed independently of bound_run_line() -- still shown.
+    assert run_state.run in result.text
+
+
+def test_build_session_start_context_still_shows_the_brief_when_inbox_counts_raises(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+
+    def _boom(*args, **kwargs):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(context.inbox, "counts", _boom)
+
+    result = context.build_session_start_context(
+        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "orchestrator" in result.text.lower()
+
+
+def test_build_session_start_context_still_shows_the_brief_when_self_test_raises(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "self_test", _boom)
+
+    result = context.build_session_start_context(
+        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "orchestrator" in result.text.lower()
+
+
+def test_build_session_start_context_marks_seen_only_after_later_sections_are_computed(tmp_path, monkeypatch):
+    """A side effect that records "the inbox has been shown" must be
+    causally downstream of every section that still has a chance to
+    fail, not upstream of it -- otherwise a later failure can discard
+    the inbox line the model never actually saw while still marking it
+    seen, silently losing a "new since last time" notification on the
+    next session start.
+    """
+    project = _new_project(tmp_path)
+    calls = []
+
+    real_mark_seen = context.inbox.mark_seen
+
+    def _tracking_mark_seen(project_root):
+        calls.append("mark_seen")
+        return real_mark_seen(project_root)
+
+    def _tracking_config_status_line(*args, **kwargs):
+        calls.append("config_status_line")
+        return None
+
+    monkeypatch.setattr(context.inbox, "mark_seen", _tracking_mark_seen)
+    monkeypatch.setattr(context, "config_status_line", _tracking_config_status_line)
+
+    context.build_session_start_context(_payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)})
+
+    assert calls == ["config_status_line", "mark_seen"]
+
+
 def test_build_prompt_status_line_is_empty_with_no_runs_at_all(tmp_path):
     project = _new_project(tmp_path)
 
