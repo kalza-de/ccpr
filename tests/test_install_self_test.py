@@ -1,4 +1,4 @@
-"""Tests for `ccpr.install.self_test` -- post-install verification."""
+"""Tests for `ccpr.install.self_test` -- post-install/session-start verification."""
 
 import json
 import shutil
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.install.self_test import self_test
+from ccpr.install.self_test import CheckResult, self_test
 from ccpr.install.settings import DENIED_TOOL, hook_command
 
 FIXTURE_CCPR_ROOT = Path(__file__).resolve().parent / "fixtures" / "ccpr_root"
@@ -48,39 +48,83 @@ def _write_healthy_project(ccpr_root, project_root):
     settings_path.write_text(json.dumps(_healthy_settings(), indent=2) + "\n", encoding="utf-8")
 
 
-def test_healthy_install_has_no_issues(ccpr_root, tmp_path):
+def _fails(results):
+    return [r for r in results if r.status == "fail"]
+
+
+def test_result_is_a_structured_check_result():
+    result = CheckResult(id="x", status="ok", message="fine")
+
+    assert result.id == "x"
+    assert result.status == "ok"
+    assert result.message == "fine"
+
+
+def test_healthy_install_has_no_failures(ccpr_root, tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
 
-    issues = self_test(project_root, ccpr_root)
+    results = self_test(project_root, ccpr_root)
 
-    assert issues == []
+    assert _fails(results) == []
+    assert all(isinstance(r, CheckResult) for r in results)
 
 
-def test_missing_agent_copy_is_an_issue(ccpr_root, tmp_path):
+def test_missing_agent_copy_is_a_fail(ccpr_root, tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
     (project_root / ".claude" / "agents" / "agent-one.md").unlink()
 
-    issues = self_test(project_root, ccpr_root)
+    results = self_test(project_root, ccpr_root)
 
-    assert any("agent-one.md" in issue for issue in issues)
+    fails = _fails(results)
+    assert any("agent-one.md" in r.message for r in fails)
+    assert any(r.id == "agent-copy:agent-one.md" for r in fails)
 
 
-def test_agent_copy_that_differs_from_source_is_an_issue(ccpr_root, tmp_path):
+def test_agent_copy_that_differs_from_source_is_a_fail(ccpr_root, tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
     (project_root / ".claude" / "agents" / "agent-one.md").write_text("tampered\n")
 
-    issues = self_test(project_root, ccpr_root)
+    results = self_test(project_root, ccpr_root)
 
-    assert any("agent-one.md" in issue for issue in issues)
+    assert any("agent-one.md" in r.message and "differs" in r.message for r in _fails(results))
 
 
-def test_missing_registry_hook_in_settings_is_an_issue(ccpr_root, tmp_path):
+def test_stale_agent_copy_no_longer_shipped_is_a_fail(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+
+    # Simulate a previous ccpr init that copied "agent-one.md", followed
+    # by the ccpr submodule dropping that agent -- the managed
+    # .gitignore block still lists it, but the source is gone.
+    (ccpr_root / "agents" / "agent-one.md").unlink()
+    gitignore_path = project_root / ".gitignore"
+    gitignore_path.write_text(
+        "\n".join(
+            [
+                "# >>> ccpr managed >>>",
+                ".claude/agents/agent-one.md",
+                ".claude/agents/agent-two.md",
+                "# <<< ccpr managed <<<",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    assert any(r.id == "agent-copy:agent-one.md" and "stale" in r.message for r in fails)
+
+
+def test_missing_registry_hook_in_settings_is_a_fail(ccpr_root, tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
@@ -89,12 +133,12 @@ def test_missing_registry_hook_in_settings_is_an_issue(ccpr_root, tmp_path):
     del data["hooks"]["Stop"]
     settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
-    issues = self_test(project_root, ccpr_root)
+    results = self_test(project_root, ccpr_root)
 
-    assert any("Stop" in issue and "fixture_stop_guard.py" in issue for issue in issues)
+    assert any("Stop" in r.message and "fixture_stop_guard.py" in r.message for r in _fails(results))
 
 
-def test_missing_sendmessage_deny_is_an_issue(ccpr_root, tmp_path):
+def test_missing_sendmessage_deny_is_a_fail(ccpr_root, tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
@@ -103,12 +147,12 @@ def test_missing_sendmessage_deny_is_an_issue(ccpr_root, tmp_path):
     data["permissions"]["deny"] = []
     settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
-    issues = self_test(project_root, ccpr_root)
+    results = self_test(project_root, ccpr_root)
 
-    assert any("SendMessage" in issue for issue in issues)
+    assert any("SendMessage" in r.message for r in _fails(results))
 
 
-def test_missing_settings_json_is_an_issue_not_a_crash(ccpr_root, tmp_path):
+def test_missing_settings_json_is_a_fail_not_a_crash(ccpr_root, tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()
     agents_dir = project_root / ".claude" / "agents"
@@ -116,6 +160,7 @@ def test_missing_settings_json_is_an_issue_not_a_crash(ccpr_root, tmp_path):
     for src in (ccpr_root / "agents").glob("*.md"):
         (agents_dir / src.name).write_bytes(src.read_bytes())
 
-    issues = self_test(project_root, ccpr_root)
+    results = self_test(project_root, ccpr_root)
 
-    assert issues != []
+    assert _fails(results) != []
+    assert any(r.id == "settings-file" for r in results)
