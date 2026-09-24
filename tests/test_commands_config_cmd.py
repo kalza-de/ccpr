@@ -298,6 +298,65 @@ def test_write_reconfigure_preserves_regulatory_and_default_playbook_when_omitte
     assert "- gdpr" in text
 
 
+def test_write_reconfigure_with_legacy_youtrack_token_fields_still_preserves_other_settings(
+    capsys, project, tmp_path, credentials_dir
+):
+    # Code review finding (IC-45): a pre-IC-45 project's committed
+    # ccpr.config.yml can still have youtrack.token_env in it -- now
+    # hard-rejected, so the existing file no longer parses under the
+    # current schema. A routine reconfigure must still carry over its
+    # other settings (default_playbook, commands, regulatory) rather
+    # than silently dropping them just because the youtrack block
+    # itself needs migrating away from the legacy token field.
+    ccpr_root = tmp_path / "ccpr-root"
+    (ccpr_root / "regulatory").mkdir(parents=True)
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\nid: gdpr\ntitle: GDPR\ncriteria: []\n---\n# GDPR\n", encoding="utf-8"
+    )
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: https://youtrack.invalid\n    project: CCP\n"
+        "    token_env: OLD_LEGACY_TOKEN\n"
+        "companion_level: phase\n"
+        "default_playbook: bugfix\n"
+        "commands:\n  tests: my-custom-test-runner\n"
+        "regulatory:\n  - gdpr\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS)
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+    )
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "default_playbook: bugfix" in text
+    assert "my-custom-test-runner" in text
+    assert "gdpr" in text
+    assert "token_env" not in text
+
+
+def test_write_reconfigure_with_an_existing_config_invalid_for_an_unrelated_reason_still_falls_back_to_no_carryover(
+    capsys, project
+):
+    # Only the specific pre-IC-45 legacy-token-field case is tolerated
+    # for carry-over purposes -- any other kind of invalid existing
+    # config still falls back to "no existing config" (the prior,
+    # unchanged behaviour), it just doesn't crash or misbehave.
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "provider: files" in text
+
+
 def test_write_answers_can_explicitly_clear_a_previously_set_list_field(capsys, project, tmp_path):
     # An explicit empty list (`regulatory: []`) is different from
     # omitting the field entirely -- omitting it carries the existing
