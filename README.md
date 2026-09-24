@@ -158,6 +158,37 @@ also start later than a playbook's first phase (`runs.start(...,
 start_phase=..., reason=...)`), but only at a phase boundary, with a
 mandatory reason recorded on the run.
 
+## Judging gates: the gate engine
+
+`ccpr.engine.gate` (no CLI wiring yet) judges whatever the flow engine
+says is due -- a phase's exit criteria, or the playbook's definition
+of done. `evaluate(resolution, project_root, run_id, config)` runs
+every machine-checkable criterion (`artifact`: file/section existence,
+a required section matched only as an actual Markdown heading, never
+a substring; `command`: a `ccpr.config.yml`-configured command run
+with an argument list, never a shell) and reports every other one
+(`review`, `manual`, a path-less `artifact`, a due `condition`) as
+`pending` with its judge -- it never writes to the run file.
+`record_verdict(..., judgements={...})` re-runs those same checks (a
+supplied judgement can never override a machine result), requires a
+`(passed, note)` judgement for every criterion still pending, then
+writes the verdict: a pass advances the run (`flow.gate_passed()`, or
+`runs.close(..., "done")` for a passed DoD); a failure is recorded and,
+on the third in a row, opens a structured decision (`retry`,
+`pass-with-conditions`, `adjust-playbook`, `abort`) that only
+`decide_gate()` can resolve. A `pass-with-conditions` decision attaches
+open `Condition`s to the run, re-checked as due criteria at whatever
+phase they name.
+
+A phase manifest's `read_only: true` adds a `read-only` criterion: the
+engine snapshots the project's git `HEAD` and a hash of `git status
+--porcelain=v1 -z` (paths under `.ccpr-state/` excluded) when the run
+enters the phase, and the gate fails if either changed. A project's
+`ccpr.config.yml` can activate one or more shared **regulatory packs**
+(`regulatory/<name>.md`, shipped under ccpr's own root) -- a pack
+criterion applies to a phase whenever any of its tags matches the
+phase manifest's `tags`.
+
 ## The inbox
 
 A finding an agent makes outside its own assignment (see

@@ -1,0 +1,521 @@
+"""Tests for `ccpr.engine.gate`: judging a phase's exit criteria (or a
+playbook's definition of done) and recording the resulting verdict.
+
+`evaluate()` only ever runs the machine-checkable criteria (artifact,
+command) and reports every other criterion (review, manual, a no-path
+artifact, a due condition) as `pending` -- it never writes to the run
+file. `record_verdict()` re-runs those same checks, requires a
+judgement for every criterion still pending, and is the only thing
+that writes `last_gate`, advances the phase (or closes the run), and
+opens a gate decision after three consecutive failures.
+"""
+
+from pathlib import Path
+
+import pytest
+
+from ccpr.engine import gate, runs
+from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
+from ccpr.schema.config import ProjectConfig, WorkItemsConfig
+from ccpr.schema.criteria import ArtifactCriterion, CommandCriterion, ManualCriterion, ReviewCriterion
+from ccpr.schema.phase import PhaseManifest
+from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItem
+
+from _engine_test_helpers import commit_all, git, init_repo
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "project"
+    init_repo(root)
+    (root / "README.md").write_text("project\n")
+    commit_all(root, "initial project state")
+    return root
+
+
+@pytest.fixture
+def ccpr_root(tmp_path):
+    root = tmp_path / "ccpr"
+    init_repo(root)
+    (root / "README.md").write_text("ccpr\n")
+    commit_all(root, "ccpr base")
+    return root
+
+
+def _log(root):
+    return git(root, "log", "--oneline").strip().splitlines()
+
+
+def _config(**kwargs):
+    return ProjectConfig(version=1, work_items=WorkItemsConfig(provider="files"), companion_level="phase", **kwargs)
+
+
+def _manifest(phase_id, *, exit=None, gate_by=None, read_only=False, tags=None, team=None):
+    return PhaseManifest(
+        id=phase_id,
+        title=phase_id.title(),
+        tags=tags or [],
+        team=team or [],
+        inputs=[],
+        outputs=[],
+        steps=[],
+        exit=exit or [],
+        gate_by=gate_by,
+        read_only=read_only,
+    )
+
+
+def _resolution(playbook_id, phase_ids, manifests, *, dod=None, source=None, work_item_mode="none"):
+    source = source or Source("ccpr", "ccpr", Path("/dev/null"))
+    playbook = Playbook(
+        id=playbook_id,
+        version=1,
+        title=playbook_id.title(),
+        summary="test playbook",
+        work_item=WorkItem(mode=work_item_mode),
+        phases=[PhaseEntry(use=pid) for pid in phase_ids],
+        dod=dod,
+    )
+    phases = [
+        ResolvedPhaseEntry(
+            use=pid,
+            manifest=manifests[pid],
+            steps=[],
+            step_groups=[],
+            team=manifests[pid].team,
+            gate_by=manifests[pid].gate_by,
+            outcomes=None,
+            repeat=None,
+        )
+        for pid in phase_ids
+    ]
+    resolved = ResolvedPlaybook(playbook=playbook, source=source, path=Path("/dev/null"), phases=phases)
+    return Resolution(sources=[source], playbooks={playbook_id: resolved}, errors=[], warnings=[])
+
+
+# ---------------------------------------------------------------------------
+# artifact criterion
+# ---------------------------------------------------------------------------
+
+
+def test_evaluate_artifact_criterion_a_heading_match_is_not_a_substring_match(project, ccpr_root):
+    (project / "docs").mkdir()
+    (project / "docs" / "SECURITY.md").write_text(
+        "This document discusses Auth flows, but has no such heading.\n"
+    )
+    manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["Auth"])])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].id == "exit[0]"
+    assert report.criteria[0].type == "artifact"
+    assert report.criteria[0].status == "fail"
+    assert "Auth" in report.criteria[0].detail
+
+
+def test_evaluate_artifact_criterion_passes_on_a_real_heading(project, ccpr_root):
+    (project / "docs").mkdir()
+    (project / "docs" / "SECURITY.md").write_text("# Auth\n\nDetails.\n")
+    manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["Auth"])])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_artifact_criterion_rejects_an_absolute_path(project, ccpr_root):
+    manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="/etc/passwd")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "error"
+
+
+def test_evaluate_artifact_criterion_rejects_a_path_escaping_the_project(project, ccpr_root):
+    manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="../outside.md")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "error"
+
+
+def test_evaluate_artifact_criterion_with_no_path_is_pending_review_by_gate_by(project, ccpr_root):
+    manifest = _manifest(
+        "review",
+        gate_by="qa",
+        exit=[ArtifactCriterion(type="artifact", check="the design doc reads well")],
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "pending"
+    assert report.criteria[0].judge == "qa"
+
+
+# ---------------------------------------------------------------------------
+# command criterion
+# ---------------------------------------------------------------------------
+
+
+def test_evaluate_command_criterion_pass(project, ccpr_root):
+    manifest = _manifest("build", exit=[CommandCriterion(type="command", run="ok")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config(commands={"ok": "true"}))
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_command_criterion_fail(project, ccpr_root):
+    manifest = _manifest("build", exit=[CommandCriterion(type="command", run="bad")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config(commands={"bad": "false"}))
+
+    assert report.criteria[0].status == "fail"
+
+
+def test_evaluate_command_criterion_could_not_be_started_is_an_error_not_a_fail(project, ccpr_root):
+    manifest = _manifest("build", exit=[CommandCriterion(type="command", run="ghost")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"ghost": "this-binary-does-not-exist-anywhere-really"})
+
+    report = gate.evaluate(resolution, project, state.run, config)
+
+    assert report.criteria[0].status == "error"
+
+
+def test_evaluate_command_criterion_unknown_command_name_is_an_error(project, ccpr_root):
+    manifest = _manifest("build", exit=[CommandCriterion(type="command", run="unregistered")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config(commands={"other": "true"}))
+
+    assert report.criteria[0].status == "error"
+
+
+def test_evaluate_command_criterion_no_config_is_an_error(project, ccpr_root):
+    manifest = _manifest("build", exit=[CommandCriterion(type="command", run="tests")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "error"
+
+
+# ---------------------------------------------------------------------------
+# evaluate(): preview verdict, no state change
+# ---------------------------------------------------------------------------
+
+
+def test_evaluate_does_not_write_to_the_run_file(project, ccpr_root):
+    manifest = _manifest("build", exit=[ReviewCriterion(type="review", by="reviewer", check="looks good")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    log_before = _log(project)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.verdict is None
+    assert runs.load_run(project, state.run).last_gate is None
+    assert _log(project) == log_before
+
+
+def test_evaluate_includes_inbox_counts(project, ccpr_root):
+    manifest = _manifest("build")
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.inbox == {"open": 0, "high": 0, "new": 0}
+
+
+# ---------------------------------------------------------------------------
+# record_verdict(): judgements, passing, advancing
+# ---------------------------------------------------------------------------
+
+
+def test_record_verdict_with_judgements_passes_and_advances_with_one_boundary_commit(project, ccpr_root):
+    build = _manifest(
+        "build",
+        exit=[
+            ReviewCriterion(type="review", by="reviewer", check="looks good"),
+            ManualCriterion(type="manual", check="human ok"),
+        ],
+    )
+    done = _manifest("done")
+    resolution = _resolution("pb", ["build", "done"], {"build": build, "done": done})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    log_before = _log(project)
+
+    preview = gate.evaluate(resolution, project, state.run, None)
+    assert {c.status for c in preview.criteria} == {"pending"}
+    assert preview.verdict is None
+
+    report = gate.record_verdict(
+        resolution,
+        project,
+        state.run,
+        None,
+        judgements={"exit[0]": (True, "reviewer signed off"), "exit[1]": (True, "confirmed")},
+    )
+
+    assert report.verdict == "passed"
+    updated = runs.load_run(project, state.run)
+    assert updated.phase == "done"
+    assert updated.last_gate.verdict == "passed"
+    assert updated.last_gate.failed == []
+    assert len(_log(project)) == len(log_before) + 1
+
+
+def test_record_verdict_rejects_a_negative_judgement_and_does_not_advance(project, ccpr_root):
+    build = _manifest("build", exit=[ReviewCriterion(type="review", by="reviewer", check="looks good")])
+    done = _manifest("done")
+    resolution = _resolution("pb", ["build", "done"], {"build": build, "done": done})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.record_verdict(
+        resolution, project, state.run, None, judgements={"exit[0]": (False, "not ready")}
+    )
+
+    assert report.verdict == "failed"
+    updated = runs.load_run(project, state.run)
+    assert updated.phase == "build"
+
+
+def test_record_verdict_raises_when_a_pending_criterion_has_no_judgement(project, ccpr_root):
+    build = _manifest("build", exit=[ReviewCriterion(type="review", by="reviewer", check="looks good")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    with pytest.raises(gate.MissingJudgementError):
+        gate.record_verdict(resolution, project, state.run, None, judgements={})
+
+    assert runs.load_run(project, state.run).last_gate is None
+
+
+def test_record_verdict_never_lets_a_supplied_judgement_override_a_machine_result(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="bad")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"bad": "false"})
+
+    report = gate.record_verdict(
+        resolution, project, state.run, config, judgements={"exit[0]": (True, "trust me")}
+    )
+
+    assert report.verdict == "failed"
+    assert report.criteria[0].status == "fail"
+
+
+# ---------------------------------------------------------------------------
+# DoD
+# ---------------------------------------------------------------------------
+
+
+def test_dod_pass_closes_the_run(project, ccpr_root):
+    build = _manifest("build")
+    resolution = _resolution("pb", ["build"], {"build": build}, dod=[ManualCriterion(type="manual", check="ship it")])
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    gate.record_verdict(resolution, project, state.run, None, judgements={})
+
+    report = gate.evaluate(resolution, project, state.run, None)
+    assert report.scope == "dod"
+
+    final = gate.record_verdict(resolution, project, state.run, None, judgements={"dod[0]": (True, "shipped")})
+
+    assert final.verdict == "passed"
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+
+
+# ---------------------------------------------------------------------------
+# three failures -> decision -> pass-with-conditions -> condition re-checked
+# ---------------------------------------------------------------------------
+
+
+def test_three_failures_open_a_decision_then_pass_with_conditions_carries_a_condition_forward(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    done = _manifest("done", exit=[ManualCriterion(type="manual", check="final check")])
+    resolution = _resolution("pb", ["build", "done"], {"build": build, "done": done})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+
+    for attempt in (1, 2, 3):
+        report = gate.record_verdict(resolution, project, state.run, config, judgements={})
+        assert report.verdict == "failed"
+        assert report.attempt == attempt
+
+    updated = runs.load_run(project, state.run)
+    open_decisions = [d for d in updated.decisions if d.state == "open"]
+    assert len(open_decisions) == 1
+    decision = open_decisions[0]
+    assert set(decision.options) == {"retry", "pass-with-conditions", "adjust-playbook", "abort"}
+
+    with pytest.raises(gate.GateDecisionPendingError):
+        gate.evaluate(resolution, project, state.run, config)
+
+    gate.decide_gate(
+        resolution,
+        project,
+        state.run,
+        decision.id,
+        "pass-with-conditions",
+        conditions=[{"text": "fix the check before shipping", "due": "done"}],
+    )
+
+    updated = runs.load_run(project, state.run)
+    assert updated.phase == "done"
+    assert updated.gate_attempts == 0
+    assert updated.last_gate.verdict == "passed_with_conditions"
+    assert any(c.text == "fix the check before shipping" and c.status == "open" for c in updated.conditions)
+
+    next_report = gate.evaluate(resolution, project, state.run, config)
+    condition_results = [c for c in next_report.criteria if c.type == "condition"]
+    assert len(condition_results) == 1
+    assert condition_results[0].status == "pending"
+
+
+def test_retry_resets_attempts_and_stays_in_the_phase(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    updated = runs.load_run(project, state.run)
+    decision = next(d for d in updated.decisions if d.state == "open")
+
+    gate.decide_gate(resolution, project, state.run, decision.id, "retry")
+
+    updated = runs.load_run(project, state.run)
+    assert updated.phase == "build"
+    assert updated.gate_attempts == 0
+    assert next(d for d in updated.decisions if d.id == decision.id).state == "decided"
+
+    # a further failure can now run through the same three-strikes cycle again
+    report = gate.record_verdict(resolution, project, state.run, config, judgements={})
+    assert report.attempt == 1
+
+
+def test_abort_closes_the_run(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    updated = runs.load_run(project, state.run)
+    decision = next(d for d in updated.decisions if d.state == "open")
+
+    gate.decide_gate(resolution, project, state.run, decision.id, "abort")
+
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+
+
+# ---------------------------------------------------------------------------
+# regulatory packs
+# ---------------------------------------------------------------------------
+
+
+def test_regulatory_pack_criterion_applies_only_to_matching_tags(project, ccpr_root):
+    (ccpr_root / "regulatory").mkdir()
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\n"
+        "id: gdpr\n"
+        "title: GDPR\n"
+        "criteria:\n"
+        "  - tags: [data-handling]\n"
+        "    criterion:\n"
+        "      type: manual\n"
+        "      check: personal data processing is documented\n"
+        "---\n"
+        "# GDPR\n"
+    )
+    source = Source("ccpr", "ccpr", ccpr_root)
+    tagged = _manifest("tagged", tags=["data-handling"])
+    untagged = _manifest("untagged", tags=["other"])
+    resolution_tagged = _resolution("pb", ["tagged"], {"tagged": tagged}, source=source)
+    resolution_untagged = _resolution("pb2", ["untagged"], {"untagged": untagged}, source=source)
+    config = _config(regulatory=["gdpr"])
+
+    state_tagged = runs.start(resolution_tagged, "pb", project, ccpr_root)
+    report_tagged = gate.evaluate(resolution_tagged, project, state_tagged.run, config)
+    assert any(c.id.startswith("regulatory:gdpr[") for c in report_tagged.criteria)
+
+    state_untagged = runs.start(resolution_untagged, "pb2", project, ccpr_root)
+    report_untagged = gate.evaluate(resolution_untagged, project, state_untagged.run, config)
+    assert not any(c.id.startswith("regulatory:gdpr[") for c in report_untagged.criteria)
+
+
+def test_unknown_regulatory_pack_name_is_an_error(project, ccpr_root):
+    source = Source("ccpr", "ccpr", ccpr_root)
+    manifest = _manifest("build", tags=["data-handling"])
+    resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(regulatory=["does-not-exist"])
+
+    with pytest.raises(gate.UnknownRegulatoryPackError):
+        gate.evaluate(resolution, project, state.run, config)
+
+
+# ---------------------------------------------------------------------------
+# read-only phases
+# ---------------------------------------------------------------------------
+
+
+def test_read_only_phase_gate_fails_on_a_change_outside_ccpr_state(project, ccpr_root):
+    ro = _manifest("review", read_only=True)
+    resolution = _resolution("pb", ["review"], {"review": ro})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    (project / "orchestrator-edit.md").write_text("oops\n")
+
+    report = gate.evaluate(resolution, project, state.run, None)
+    result = next(c for c in report.criteria if c.id == "read-only")
+    assert result.status == "fail"
+
+
+def test_read_only_phase_gate_passes_on_a_change_inside_ccpr_state(project, ccpr_root):
+    ro = _manifest("review", read_only=True)
+    resolution = _resolution("pb", ["review"], {"review": ro})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    incoming = project / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True, exist_ok=True)
+    (incoming / "finding.md").write_text("---\nkind: bug\n---\n")
+
+    report = gate.evaluate(resolution, project, state.run, None)
+    result = next(c for c in report.criteria if c.id == "read-only")
+    assert result.status == "pass"
+
+
+def test_non_read_only_phase_has_no_read_only_criterion(project, ccpr_root):
+    manifest = _manifest("review", read_only=False)
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert not any(c.id == "read-only" for c in report.criteria)
