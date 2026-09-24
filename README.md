@@ -431,12 +431,25 @@ submodule.
   *reconfigure*, not a fresh write), and writes atomically unless
   `--dry-run`. Refuses outright, writing nothing, if `ccpr.config.yml`
   is itself a symlink, rather than silently reading through it for the
-  diff. `--answers` is required.
+  diff. `--answers` is required. An answers file's `youtrack_credentials`
+  (`token_env`/`token_file`, reusing the same schema `credentials.yml`
+  itself uses) never ends up in `ccpr.config.yml` -- it's sent to the
+  user-local credentials file instead (`ccpr.credentials.
+  upsert_credential()`, preserving every other host's entry already
+  there), bound to the merged config's own
+  `work_items.youtrack.base_url`; the command's output states where
+  that file lives. Given without a `youtrack` work-item provider, it's
+  rejected as a validation error and nothing is written. See "Security
+  notes" below for why the token source lives outside the repo at all.
 - **`ccpr config show [--project <dir>] [--json]`** prints the
   `ccpr.config.yml` that's actually on disk. No file present is not an
   error -- it prints an informational message (or `{"exists": false,
   ...}` for `--json`) and exits `0`. Also refuses, rather than
-  dereferencing, a symlinked `ccpr.config.yml`.
+  dereferencing, a symlinked `ccpr.config.yml`. For a `youtrack`
+  provider, also reports whether a matching credentials entry exists
+  (`youtrack credentials: found (...)`/`not found`, or
+  `youtrack_credentials: {exists, source}` for `--json`) -- the token
+  source (an env var name or a file path), never the token value.
 
 Exit codes: `0` -- ok (including "no config yet" for `show`). `1` -- a
 validation error (invalid answers, an invalid merged config, an
@@ -444,6 +457,56 @@ unknown regulatory pack, or an existing config that fails schema
 validation for `show`) -- `write` never writes anything in any of
 these cases. `2` -- usage error (a bad flag, an unresolvable project
 root, a missing `--answers` file).
+
+### Security notes
+
+`ccpr.config.yml` is a versioned, committed file -- it gets the same
+scrutiny as any other file in the repo, which in practice means
+**whoever can get a change into it can also change what's under
+`.ccpr/`**, since both are reviewed (or not) by the same process. That
+used to matter for the `youtrack` work-item provider in a very
+concrete way: before a token source moved out of it, `ccpr.config.yml`
+could name an arbitrary environment variable or file path as
+`token_env`/`token_file` *and* the host that token got sent to
+(`base_url`) -- a single tampered line in a reviewed-like-code file
+controlled both which secret got read and where it went.
+
+The fix is a split:
+
+- `ccpr.config.yml`'s `youtrack` block only ever carries `base_url`
+  and `project` -- which tracker, not which secret. A `token_env`/
+  `token_file` found there is rejected hard (no compatibility shim,
+  see `ccpr.schema.config.YouTrackConfig`).
+- The token source lives in a **user-local credentials file**
+  (`ccpr.credentials`), outside the repo entirely: `~/.config/ccpr/
+  credentials.yml` on Linux/macOS, `%APPDATA%\ccpr\credentials.yml` on
+  Windows, or wherever `CCPR_CONFIG_DIR` points (mainly for tests and
+  containers -- never point it at a directory something else writes
+  to unsupervised). Entries are keyed by the tracker's `base_url`
+  after normalisation (scheme, lowercased host, explicit/default port,
+  path without a trailing slash), so a token is only ever sent to the
+  exact host it was filed under -- never a partial or fuzzy match.
+  `ccpr config write --answers <file>` (its `youtrack_credentials`
+  field) and a future non-file work-item provider both go through this
+  same module rather than each inventing their own lookup.
+- `base_url` itself must be `https`, except for a loopback host
+  (`localhost`/`127.0.0.1`/`::1`) used by local test servers --
+  enforced at schema validation, so `ccpr check` catches a plain-http,
+  non-loopback tracker before it's ever used to send a token anywhere.
+- No match between a configured `base_url` and a credentials entry is
+  a hard failure with no request sent -- never a silent fallback to
+  "no token" or a fuzzy nearest-match guess.
+- Before the live self-test request (`ccpr init`'s
+  `workitems-youtrack-checking` check), the host and the token's
+  *source* (a token file path or an env var name) are shown -- never
+  the token value itself.
+
+None of this makes `ccpr.config.yml` any less worth reviewing:
+whoever can edit it can still point a project at a different
+already-configured tracker, add `playbook_sources`, or change which
+`commands` a gate's `command` criterion runs. It only removes the one
+thing a versioned file should never be able to do on its own: name an
+arbitrary secret and have it sent somewhere.
 
 ## JSON Schemas
 
