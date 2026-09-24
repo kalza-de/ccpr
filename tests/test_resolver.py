@@ -173,3 +173,18 @@ def test_missing_ccpr_local_directory_is_not_an_error():
     resolution = resolve(FIXTURES / "happy")
 
     assert resolution.errors == []
+
+
+def test_duplicate_step_id_within_one_phase_dir_is_an_error_not_a_silent_overwrite():
+    root = FIXTURES / "duplicate_step_id_in_phase"
+
+    resolution = resolve(root)
+
+    a_path = str(root / "phases" / "p1" / "a.md")
+    b_path = str(root / "phases" / "p1" / "b.md")
+    duplicate_errors = [e for e in resolution.errors if "duplicate step id" in e.reason]
+
+    assert len(duplicate_errors) == 1
+    # One location is the error's own file, the other is named in the reason.
+    assert duplicate_errors[0].file in (a_path, b_path)
+    assert a_path in duplicate_errors[0].reason or b_path in duplicate_errors[0].reason
