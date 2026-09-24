@@ -1,5 +1,7 @@
 """Tests for the ccpr.config.yml project config schema."""
 
+import pytest
+
 from ccpr.schema.config import ProjectConfig, SetupAnswers, WorkItemsConfig, YouTrackConfig
 from ccpr.schema.loader import load_dataclass
 
@@ -30,47 +32,9 @@ def test_youtrack_provider_without_youtrack_block_is_rejected():
     assert any("youtrack" in i.reason.lower() for i in issues)
 
 
-def test_youtrack_provider_with_both_token_env_and_token_file_is_rejected():
-    data = {
-        "version": 1,
-        "work_items": {
-            "provider": "youtrack",
-            "youtrack": {
-                "base_url": "https://example.invalid",
-                "project": "CCP",
-                "token_env": "YOUTRACK_TOKEN",
-                "token_file": "/run/secrets/youtrack",
-            },
-        },
-        "companion_level": "phase",
-    }
-
-    instance, issues = load_dataclass(data, ProjectConfig)
-
-    assert instance is None
-    assert any("token_env" in i.reason or "token_file" in i.reason for i in issues)
-
-
-def test_youtrack_provider_with_exactly_one_token_source_passes():
-    data = {
-        "version": 1,
-        "work_items": {
-            "provider": "youtrack",
-            "youtrack": {
-                "base_url": "https://example.invalid",
-                "project": "CCP",
-                "token_env": "YOUTRACK_TOKEN",
-            },
-        },
-        "companion_level": "phase",
-    }
-
-    instance, issues = load_dataclass(data, ProjectConfig)
-
-    assert issues == []
-
-
-def test_youtrack_provider_without_any_token_source_is_rejected():
+def test_youtrack_provider_with_base_url_and_project_only_passes():
+    # Since IC-45, ccpr.config.yml never carries a token source itself
+    # -- base_url + project is a complete, valid youtrack block.
     data = {
         "version": 1,
         "work_items": {
@@ -82,8 +46,85 @@ def test_youtrack_provider_without_any_token_source_is_rejected():
 
     instance, issues = load_dataclass(data, ProjectConfig)
 
+    assert issues == []
+
+
+def test_youtrack_provider_with_token_env_in_repo_config_is_rejected_hard():
+    # IC-45: a token source no longer belongs in the versioned
+    # ccpr.config.yml at all -- no compatibility shim, rejected with a
+    # message pointing at `ccpr config` instead of the old
+    # "exactly one of token_env/token_file" cross-field rule.
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {
+                "base_url": "https://example.invalid",
+                "project": "CCP",
+                "token_env": "YOUTRACK_TOKEN",
+            },
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
     assert instance is None
-    assert any("token_env" in i.reason or "token_file" in i.reason for i in issues)
+    issue = next(i for i in issues if i.field_path == "work_items.youtrack.token_env")
+    assert "ccpr config" in issue.reason
+
+
+def test_youtrack_provider_with_token_file_in_repo_config_is_rejected_hard():
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {
+                "base_url": "https://example.invalid",
+                "project": "CCP",
+                "token_file": "/run/secrets/youtrack",
+            },
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert instance is None
+    issue = next(i for i in issues if i.field_path == "work_items.youtrack.token_file")
+    assert "ccpr config" in issue.reason
+
+
+def test_youtrack_base_url_must_be_https():
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": "http://example.invalid", "project": "CCP"},
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "[::1]"])
+def test_youtrack_base_url_allows_plain_http_for_loopback_hosts(host):
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": f"http://{host}:8080", "project": "CCP"},
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert issues == []
 
 
 def test_companion_level_rejects_unknown_value():
