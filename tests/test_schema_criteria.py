@@ -32,6 +32,24 @@ def test_artifact_criterion_with_path_only_is_valid():
     assert instance == ArtifactCriterion(type="artifact", path="docs/HANDOVER.md")
 
 
+def test_artifact_criterion_defaults_fresh_head_to_false():
+    data = {"type": "artifact", "path": "docs/HANDOVER.md"}
+
+    instance, issues = load_dataclass(data, ArtifactCriterion)
+
+    assert issues == []
+    assert instance.fresh_head is False
+
+
+def test_artifact_criterion_fresh_head_requires_a_path():
+    data = {"type": "artifact", "check": "the report is current", "fresh_head": True}
+
+    instance, issues = load_dataclass(data, ArtifactCriterion)
+
+    assert instance is None
+    assert any("fresh_head" in i.reason and "path" in i.reason for i in issues)
+
+
 def test_command_criterion_requires_run():
     data = {"type": "command"}
 

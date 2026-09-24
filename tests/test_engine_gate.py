@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.engine import gate, runs
+from ccpr.engine import gate, gitops, runs
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 from ccpr.schema.criteria import ArtifactCriterion, CommandCriterion, ManualCriterion, ReviewCriterion
@@ -214,6 +214,124 @@ def test_evaluate_artifact_criterion_with_no_path_is_pending_review_by_gate_by(p
 
     assert report.criteria[0].status == "pending"
     assert report.criteria[0].judge == "qa"
+
+
+# ---------------------------------------------------------------------------
+# artifact criterion: path placeholders ({run}/{phase}/{iteration})
+# ---------------------------------------------------------------------------
+
+
+def test_evaluate_artifact_criterion_substitutes_run_phase_iteration_placeholders(project, ccpr_root):
+    manifest = _manifest(
+        "review",
+        exit=[ArtifactCriterion(type="artifact", path="docs/reviews/{run}-{phase}-{iteration}.md")],
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    (project / "docs" / "reviews").mkdir(parents=True)
+    (project / "docs" / "reviews" / f"{state.run}-review-0.md").write_text("the report\n")
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_artifact_criterion_placeholder_path_not_found_is_a_clear_fail(project, ccpr_root):
+    manifest = _manifest(
+        "review",
+        exit=[ArtifactCriterion(type="artifact", path="docs/reviews/{run}-{phase}-{iteration}.md")],
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "fail"
+    assert f"{state.run}-review-0.md" in report.criteria[0].detail
+
+
+# ---------------------------------------------------------------------------
+# artifact criterion: fresh_head
+# ---------------------------------------------------------------------------
+
+
+def _write_report(project, path, *, reviewed_head, body="Report body.\n"):
+    full = project / path
+    full.parent.mkdir(parents=True, exist_ok=True)
+    full.write_text(f"---\nreviewed_head: {reviewed_head}\n---\n{body}")
+
+
+def test_evaluate_artifact_criterion_fresh_head_passes_when_reviewed_head_is_current(project, ccpr_root):
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    _write_report(project, "docs/REVIEW.md", reviewed_head=gitops.rev_parse_head(project))
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_artifact_criterion_fresh_head_fails_when_head_moved_on_since_the_review(project, ccpr_root):
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    stale_head = gitops.rev_parse_head(project)
+    _write_report(project, "docs/REVIEW.md", reviewed_head=stale_head)
+    (project / "CHANGE.md").write_text("one more change after the review\n")
+    commit_all(project, "a change after the review")
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "fail"
+    assert "stale" in report.criteria[0].detail.lower() or "re-review" in report.criteria[0].detail.lower()
+
+
+def test_evaluate_artifact_criterion_fresh_head_fails_when_the_field_is_missing(project, ccpr_root):
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    (project / "docs").mkdir()
+    (project / "docs" / "REVIEW.md").write_text("---\nverdict: passed\n---\nNo reviewed_head here.\n")
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "fail"
+    assert "reviewed_head" in report.criteria[0].detail
+
+
+def test_evaluate_artifact_criterion_fresh_head_rejects_a_short_sha_bypass_attempt(project, ccpr_root):
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    full_head = gitops.rev_parse_head(project)
+    _write_report(project, "docs/REVIEW.md", reviewed_head=full_head[:7])
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "fail"
+
+
+def test_evaluate_artifact_criterion_fresh_head_fails_with_no_frontmatter_at_all(project, ccpr_root):
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    (project / "docs").mkdir()
+    (project / "docs" / "REVIEW.md").write_text("Just prose, no frontmatter fences at all.\n")
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "fail"
 
 
 # ---------------------------------------------------------------------------
