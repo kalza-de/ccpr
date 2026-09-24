@@ -187,6 +187,88 @@ def test_load_credentials_file_accepts_a_private_dir_and_file(tmp_path):
     assert doc.credentials == {}
 
 
+# ------------------------------------------------ location safety (project root, L3)
+
+
+def test_load_credentials_file_refuses_a_dir_inside_the_project_root(tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    directory = project_root / ".ccpr-secrets"
+    directory.mkdir(mode=0o700)
+
+    doc, error = credentials.load_credentials_file(directory / "credentials.yml", project_root=project_root)
+
+    assert doc is None
+    assert "outside the project" in error.lower()
+    assert str(project_root) in error
+
+
+def test_load_credentials_file_refuses_the_project_root_itself(tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir(mode=0o700)
+
+    doc, error = credentials.load_credentials_file(project_root / "credentials.yml", project_root=project_root)
+
+    assert doc is None
+    assert "outside the project" in error.lower()
+
+
+def test_load_credentials_file_accepts_a_dir_outside_the_project_root(tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir(mode=0o700)
+    directory = tmp_path / "ccpr-config-dir"
+    directory.mkdir(mode=0o700)
+
+    doc, error = credentials.load_credentials_file(directory / "credentials.yml", project_root=project_root)
+
+    assert error is None
+    assert doc.credentials == {}
+
+
+def test_load_credentials_file_ignores_project_root_check_when_not_given(tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    directory = project_root / ".ccpr-secrets"
+    directory.mkdir(mode=0o700)
+
+    doc, error = credentials.load_credentials_file(directory / "credentials.yml")
+
+    assert error is None
+    assert doc.credentials == {}
+
+
+def test_resolve_token_refuses_a_dir_inside_the_project_root(tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    path = project_root / ".ccpr-secrets" / "credentials.yml"
+
+    resolved, error = credentials.resolve_token("https://example.com", path=path, project_root=project_root)
+
+    assert resolved is None
+    assert "outside the project" in error.lower()
+
+
+def test_has_credential_raises_for_a_dir_inside_the_project_root(tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    path = project_root / ".ccpr-secrets" / "credentials.yml"
+
+    with pytest.raises(credentials.CredentialsError, match="outside the project"):
+        credentials.has_credential("https://example.com", path=path, project_root=project_root)
+
+
+def test_upsert_credential_refuses_a_dir_inside_the_project_root(tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    path = project_root / ".ccpr-secrets" / "credentials.yml"
+
+    with pytest.raises(credentials.CredentialsError, match="outside the project"):
+        credentials.upsert_credential(
+            "https://example.com", CredentialEntry(token_env="X"), path=path, project_root=project_root
+        )
+    assert not path.exists()
+
+
 def test_load_credentials_file_rejects_a_raw_token_field(tmp_path):
     path = tmp_path / "credentials.yml"
     _write_private_file(

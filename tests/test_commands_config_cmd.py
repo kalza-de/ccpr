@@ -497,6 +497,22 @@ def test_write_json_output_reports_written_and_diff(capsys, project):
 # ----------------------------------------------- youtrack_credentials (IC-45)
 
 
+def test_write_refuses_a_credentials_dir_inside_the_project(capsys, project, monkeypatch):
+    # A project-controlled .envrc/direnv could otherwise point
+    # CCPR_CONFIG_DIR right back inside the repo it's meant to stay
+    # out of -- see the "Security notes" README section.
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(project / ".ccpr-secrets"))
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert "outside the project" in err.lower()
+    assert not (project / ".ccpr-secrets").exists()
+
+
 def test_write_youtrack_credentials_answer_is_written_to_the_credentials_file_not_the_repo_config(
     capsys, project, credentials_dir
 ):
@@ -595,6 +611,21 @@ def test_write_without_youtrack_credentials_answer_reports_credentials_not_writt
 
 
 # ------------------------------------------------------- show + credentials
+
+
+def test_show_reports_a_credentials_dir_inside_the_project_as_an_error(capsys, project, monkeypatch):
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(project / ".ccpr-secrets"))
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: https://youtrack.invalid\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "youtrack credentials: not found" not in out.lower()
+    assert "outside the project" in out.lower()
 
 
 def test_show_reports_a_found_youtrack_credential_without_revealing_the_value(capsys, project, credentials_dir):

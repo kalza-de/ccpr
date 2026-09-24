@@ -305,6 +305,20 @@ def _write_credentials(directory, base_url, *, token_env=None, token_file=None):
         directory.chmod(0o700)
 
 
+def test_youtrack_provider_refuses_a_credentials_dir_inside_the_project(ccpr_root, tmp_path, monkeypatch):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _youtrack_config_text("https://youtrack.invalid"))
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(project_root / ".ccpr-secrets"))
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    assert any(r.id == "workitems-youtrack-token" for r in fails)
+    assert any("outside the project" in r.message for r in fails)
+
+
 def test_youtrack_provider_with_no_matching_credentials_entry_is_a_fail(ccpr_root, tmp_path, credentials_dir):
     project_root = tmp_path / "project"
     project_root.mkdir()
