@@ -334,6 +334,52 @@ def test_evaluate_artifact_criterion_fresh_head_fails_with_no_frontmatter_at_all
     assert report.criteria[0].status == "fail"
 
 
+def test_evaluate_artifact_criterion_combines_fresh_head_and_sections_like_holistic_review_does(
+    project, ccpr_root
+):
+    """Pins the exact shape the shipped `holistic-review` phase uses:
+    one artifact criterion checking both `fresh_head` and `sections` at
+    once -- a single read must satisfy both, in either order of defect.
+    """
+    manifest = _manifest(
+        "review",
+        exit=[
+            ArtifactCriterion(
+                type="artifact", path="docs/REVIEW.md", sections=["Critical", "Verdict"], fresh_head=True
+            )
+        ],
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    # Fresh HEAD, but missing a required section -- fresh_head alone
+    # must not be enough to pass.
+    _write_report(
+        project, "docs/REVIEW.md", reviewed_head=gitops.rev_parse_head(project), body="## Critical\nNone.\n"
+    )
+    report = gate.evaluate(resolution, project, state.run, None)
+    assert report.criteria[0].status == "fail"
+    assert "Verdict" in report.criteria[0].detail
+
+    # Both current and complete -- passes.
+    _write_report(
+        project,
+        "docs/REVIEW.md",
+        reviewed_head=gitops.rev_parse_head(project),
+        body="## Critical\nNone.\n\n## Verdict\nApprove.\n",
+    )
+    report = gate.evaluate(resolution, project, state.run, None)
+    assert report.criteria[0].status == "pass"
+
+    # Complete, but stale -- fresh_head still catches it even though
+    # sections are all present.
+    (project / "CHANGE.md").write_text("a change after the review\n")
+    commit_all(project, "a change after the review")
+    report = gate.evaluate(resolution, project, state.run, None)
+    assert report.criteria[0].status == "fail"
+    assert "stale" in report.criteria[0].detail.lower()
+
+
 # ---------------------------------------------------------------------------
 # command criterion
 # ---------------------------------------------------------------------------

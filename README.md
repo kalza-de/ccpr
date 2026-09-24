@@ -122,8 +122,8 @@ playbook (or a shared `playbook_sources` entry) composes.
   `docs/postmortems/<run>.md`; its exit criterion is `manual` with no
   `gate_by`, so a human — not an agent — confirms or declines each
   proposal before anything is applied. An applied proposal is a plain
-  commit to its target with an `Instinct: <description>` trailer (a
-  later reversal uses `Instinct-Revoked: <description>` instead).
+  commit to its target with a `Learning: <description>` trailer (a
+  later reversal uses `Learning-Revoked: <description>` instead).
 
 ## Resolving playbooks: cross-file checks
 
