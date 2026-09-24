@@ -62,7 +62,7 @@
           "type": "null"
         }
       ],
-      "description": "filled in later by the engine"
+      "description": "filled in later by the engine, ignores/overwrites an agent-supplied value"
     },
     "status": {
       "type": "string",
@@ -71,6 +71,32 @@
         "converted",
         "rejected"
       ]
+    },
+    "occurrences": {
+      "type": "integer",
+      "description": "how many times this fingerprint was filed; bumped by ingest on a duplicate"
+    },
+    "reference": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "required once status is 'converted', e.g. the work-item id it became"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "required once status is 'rejected' during later triage"
     }
   },
   "additionalProperties": false,

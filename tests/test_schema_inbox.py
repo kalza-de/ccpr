@@ -89,3 +89,75 @@ def test_source_run_is_optional():
     assert issues == []
     assert source.phase is None
     assert source.run is None
+
+
+def test_new_entry_defaults_occurrences_to_one_and_has_no_reference_or_reason():
+    instance, issues = load_dataclass(VALID, InboxEntry)
+
+    assert issues == []
+    assert instance.occurrences == 1
+    assert instance.reference is None
+    assert instance.reason is None
+
+
+def test_occurrences_below_one_is_rejected():
+    data = {**VALID, "occurrences": 0}
+
+    instance, issues = load_dataclass(data, InboxEntry)
+
+    assert instance is None
+    assert any("occurrences" in i.reason for i in issues)
+
+
+def test_converted_status_without_reference_is_rejected():
+    data = {**VALID, "status": "converted"}
+
+    instance, issues = load_dataclass(data, InboxEntry)
+
+    assert instance is None
+    assert any("reference" in i.reason for i in issues)
+
+
+def test_converted_status_with_reference_passes():
+    data = {**VALID, "status": "converted", "reference": "BUG-42"}
+
+    instance, issues = load_dataclass(data, InboxEntry)
+
+    assert issues == []
+    assert instance.reference == "BUG-42"
+
+
+def test_reference_set_without_converted_status_is_rejected():
+    data = {**VALID, "status": "open", "reference": "BUG-42"}
+
+    instance, issues = load_dataclass(data, InboxEntry)
+
+    assert instance is None
+    assert any("reference" in i.reason for i in issues)
+
+
+def test_rejected_status_without_reason_is_rejected():
+    data = {**VALID, "status": "rejected"}
+
+    instance, issues = load_dataclass(data, InboxEntry)
+
+    assert instance is None
+    assert any(i.reason for i in issues if "reason" in i.reason)
+
+
+def test_rejected_status_with_reason_passes():
+    data = {**VALID, "status": "rejected", "reason": "duplicate of an existing tracker item"}
+
+    instance, issues = load_dataclass(data, InboxEntry)
+
+    assert issues == []
+    assert instance.reason == "duplicate of an existing tracker item"
+
+
+def test_reason_set_without_rejected_status_is_rejected():
+    data = {**VALID, "status": "open", "reason": "not applicable yet"}
+
+    instance, issues = load_dataclass(data, InboxEntry)
+
+    assert instance is None
+    assert any("reason" in i.reason for i in issues if i.field_path == "<root>")
