@@ -52,6 +52,32 @@ def test_resolved_phase_entry_exposes_parallel_group_boundaries():
     assert entry.step_groups == [["implement"], ["review-a", "review-b"]]
 
 
+def test_resolved_phase_entry_exposes_the_manifests_mcp_tools_when_not_overridden():
+    resolution = resolve(FIXTURES / "mcp_tools")
+
+    assert resolution.errors == [], resolution.errors
+
+    entry = resolution.playbook("sample").phases[0]
+    assert entry.use == "declared"
+    assert entry.mcp_tools == ["mcp__github__*"]
+
+
+def test_resolved_phase_entry_mcp_tools_defaults_to_none_when_the_manifest_never_declares_it():
+    resolution = resolve(FIXTURES / "mcp_tools")
+
+    entry = resolution.playbook("sample").phases[1]
+    assert entry.use == "unset"
+    assert entry.mcp_tools is None
+
+
+def test_playbook_phase_entry_mcp_tools_override_replaces_the_manifests_value():
+    resolution = resolve(FIXTURES / "mcp_tools")
+
+    entry = resolution.playbook("sample").phases[2]
+    assert entry.use == "overridden"
+    assert entry.mcp_tools == ["mcp__slack__*"]
+
+
 def test_source_order_is_ccpr_root_only_when_no_other_sources_are_configured():
     resolution = resolve(FIXTURES / "happy")
 
