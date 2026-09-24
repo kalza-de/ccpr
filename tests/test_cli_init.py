@@ -4,8 +4,8 @@ parsing, exit codes, --json output), not just `ccpr.install.run`
 directly (see test_install_run.py for the deeper orchestration cases).
 
 Most tests here run against this repo's own real content (15 shipped
-agents, the shipped hooks/registry.yml -- one production guard,
-team_guard.py, as of IC-20) via `--project <tmp>`. The auto-detection
+agents, the shipped hooks/registry.yml -- three production guards,
+team_guard.py/state_guard.py/mcp_guard.py) via `--project <tmp>`. The auto-detection
 tests use a standalone fixture ccpr root laid out as a real `.ccpr/`
 submodule would be, so no-project-root and git-submodule-adoption
 behaviour can be exercised without touching this repo's own git
@@ -53,8 +53,8 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     settings = json.loads((project / ".claude" / "settings.json").read_text())
     assert settings["permissions"]["deny"] == ["SendMessage"]
     assert "defaultMode" not in settings["permissions"]
-    # hooks/registry.yml registers team_guard.py (IC-20) and
-    # state_guard.py (IC-22) for PreToolUse.
+    # hooks/registry.yml registers team_guard.py (IC-20), state_guard.py
+    # (IC-22) and mcp_guard.py (IC-46) for PreToolUse.
     pretooluse_groups = settings["hooks"]["PreToolUse"]
     assert any(
         group.get("matcher") == "Agent|Task"
@@ -64,6 +64,11 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     assert any(
         group.get("matcher") == "Write|Edit|MultiEdit|NotebookEdit|Bash"
         and any(h["command"] == hook_command("state_guard.py") for h in group["hooks"])
+        for group in pretooluse_groups
+    )
+    assert any(
+        group.get("matcher") == "mcp__.*"
+        and any(h["command"] == hook_command("mcp_guard.py") for h in group["hooks"])
         for group in pretooluse_groups
     )
 
@@ -100,6 +105,20 @@ def test_state_guard_hook_registration_passes_the_init_self_test(tmp_path):
     payload = json.loads(result.stdout)
     assert payload["ok"] is True
     hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/state_guard.py")
+    assert hook_check["status"] == "ok"
+
+
+def test_mcp_guard_hook_registration_passes_the_init_self_test(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["ok"] is True
+    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/mcp_guard.py")
     assert hook_check["status"] == "ok"
 
 

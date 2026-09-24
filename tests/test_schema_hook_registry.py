@@ -157,7 +157,7 @@ def test_shipped_registry_yml_loads_without_issues():
     result = load_yaml_document(REPO_ROOT / "hooks" / "registry.yml", HookRegistry)
 
     assert result.ok, result.issues
-    # Production guards (team_guard.py, state_guard.py) plus the two
+    # Production guards (team_guard.py, state_guard.py, mcp_guard.py) plus the two
     # context hooks. Assert on each specific entry, not just "non-empty",
     # so a future accidental drop of an event/matcher/timeout still fails
     # here rather than only surfacing indirectly via ccpr init.
@@ -167,6 +167,7 @@ def test_shipped_registry_yml_loads_without_issues():
         "state_guard.py",
         "context/session_start.py",
         "context/prompt_status.py",
+        "mcp_guard.py",
     }
 
     team_guard = by_script["team_guard.py"]
@@ -188,3 +189,8 @@ def test_shipped_registry_yml_loads_without_issues():
     assert prompt_status.event == "UserPromptSubmit"
     assert prompt_status.matcher is None
     assert prompt_status.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
+
+    mcp_guard = by_script["mcp_guard.py"]
+    assert mcp_guard.event == "PreToolUse"
+    assert mcp_guard.matcher == "mcp__.*"
+    assert mcp_guard.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS

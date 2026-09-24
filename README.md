@@ -376,7 +376,7 @@ actually registers into a project's `.claude/settings.json` (schema:
 test fixture for the harness itself and is deliberately not listed
 there.
 
-Two production guards are registered so far.
+Three production guards are registered so far.
 
 The **team guard** (`hooks/team_guard.py`, logic in
 `scripts/ccpr/hooks/team.py`): a `PreToolUse` guard on `Agent`/`Task`
@@ -438,6 +438,30 @@ module docstrings for the full writeup, including each guard's
 documented, accepted limits (a `Bash` command hidden behind command
 substitution, an unresolvable `agent_type` on a payload this guard
 can't otherwise identify, ...).
+
+The **MCP tool guard** (`hooks/mcp_guard.py`, logic in
+`scripts/ccpr/hooks/mcp.py`): a `PreToolUse` guard, matched on
+`mcp__.*`, that restricts which MCP tools the current run's phase may
+call. A phase manifest's optional `mcp_tools` field is a list of glob
+patterns matched against a tool call's full name
+(`mcp__<server>__<tool>`, e.g. `mcp__github__*` or
+`mcp__youtrack__get_issue`) -- a playbook's phase entry may override
+it, the same override semantics the team guard already uses for
+`team`. Leaving the field undeclared (the default) keeps that phase
+unrestricted; declaring it as a list, even an empty one, restricts
+every MCP tool call to only what matches -- an empty list denies MCP
+tools outright. This applies identically to the main session and to
+any subagent call. No run bound to the session is the one deliberate
+exception to this guard's own fail-closed default: there is no phase
+to restrict by in that case, so every MCP tool stays unrestricted,
+same as the team guard's core-pack-only default is itself the
+stricter case, not the looser one. Every other inconsistency (a bound
+run that isn't open, a phase no longer in its playbook, an
+unresolvable playbook, a missing/tampered run file, an unsafe session
+id) fails closed, exactly like the team guard. Matching is
+case-sensitive (`fnmatch.fnmatchcase()`, not the case-folding
+`fnmatch()`) so the guard's behaviour doesn't depend on which OS it
+runs on.
 
 ## Session context: the SessionStart/UserPromptSubmit hooks
 
