@@ -1,0 +1,86 @@
+"""Tests for the criterion schema (tagged union on `type`).
+
+Criteria are shared by playbooks (`dod`) and phase manifests (`exit`),
+each a document check of one of four kinds.
+"""
+
+from ccpr.schema.criteria import (
+    ArtifactCriterion,
+    CommandCriterion,
+    Criterion,
+    ManualCriterion,
+    ReviewCriterion,
+)
+from ccpr.schema.loader import load_dataclass
+
+
+def test_artifact_criterion_requires_path_or_check():
+    data = {"type": "artifact"}
+
+    instance, issues = load_dataclass(data, ArtifactCriterion)
+
+    assert instance is None
+    assert any("path" in i.reason and "check" in i.reason for i in issues)
+
+
+def test_artifact_criterion_with_path_only_is_valid():
+    data = {"type": "artifact", "path": "docs/HANDOVER.md"}
+
+    instance, issues = load_dataclass(data, ArtifactCriterion)
+
+    assert issues == []
+    assert instance == ArtifactCriterion(type="artifact", path="docs/HANDOVER.md")
+
+
+def test_command_criterion_requires_run():
+    data = {"type": "command"}
+
+    instance, issues = load_dataclass(data, CommandCriterion)
+
+    assert instance is None
+    assert any(i.field_path == "run" for i in issues)
+
+
+def test_review_criterion_defaults_fresh_to_false():
+    data = {"type": "review", "by": "code-reviewer", "check": "no criticals open"}
+
+    instance, issues = load_dataclass(data, ReviewCriterion)
+
+    assert issues == []
+    assert instance.fresh is False
+
+
+def test_manual_criterion_loads():
+    data = {"type": "manual", "check": "PO signed off"}
+
+    instance, issues = load_dataclass(data, ManualCriterion)
+
+    assert issues == []
+    assert instance == ManualCriterion(type="manual", check="PO signed off")
+
+
+def test_criterion_union_dispatches_on_type_field():
+    from dataclasses import dataclass
+
+    @dataclass
+    class Wrapper:
+        items: list[Criterion]
+
+    data = {
+        "items": [
+            {"type": "artifact", "check": "x"},
+            {"type": "command", "run": "tests"},
+            {"type": "review", "by": "code-reviewer", "check": "y"},
+            {"type": "manual", "check": "z"},
+        ]
+    }
+
+    instance, issues = load_dataclass(data, Wrapper)
+
+    assert issues == []
+    assert [type(item).__name__ for item in instance.items] == [
+        "ArtifactCriterion",
+        "CommandCriterion",
+        "ReviewCriterion",
+        "ManualCriterion",
+    ]
