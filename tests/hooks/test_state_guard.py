@@ -7,6 +7,7 @@ subprocess) for speed; this module only needs to prove the entry
 script wires that logic to stdin/exit codes correctly.
 """
 
+import hashlib
 import json
 import os
 import sys
@@ -79,6 +80,7 @@ def test_bash_read_only_command_on_a_protected_path_is_allowed(tmp_path):
     result = _run(payload, project_dir=tmp_path)
 
     assert result.returncode == 0, result.stderr
+    assert "without being unambiguously read-only" in result.stdout
 
 
 def test_bash_redirect_into_a_protected_path_is_denied(tmp_path):
@@ -87,6 +89,7 @@ def test_bash_redirect_into_a_protected_path_is_denied(tmp_path):
     result = _run(payload, project_dir=tmp_path)
 
     assert result.returncode == 2
+    assert ".ccpr-state" in result.stderr
 
 
 def test_bash_engine_wrapper_invocation_is_allowed(tmp_path):
@@ -111,8 +114,29 @@ def test_read_only_agent_writing_a_source_file_is_denied(tmp_path):
 
 
 def test_a_non_guarded_tool_is_allowed_without_touching_the_filesystem(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "main.py").write_text("x = 1\n", encoding="utf-8")
     payload = _payload(tool_name="Grep", tool_input={"pattern": "TODO"})
 
+    before = _tree_snapshot(tmp_path)
     result = _run(payload, project_dir=tmp_path)
+    after = _tree_snapshot(tmp_path)
 
     assert result.returncode == 0, result.stderr
+    assert before == after
+
+
+def _tree_snapshot(root):
+    """`{relative_path: (size, mtime_ns, content_hash)}` for every file
+    under `root` -- a guard that touched the project tree despite
+    allowing a non-guarded tool call would show up here. Mirrors
+    `tests/hooks/test_team_guard.py`'s helper of the same name.
+    """
+    snapshot = {}
+    for path in sorted(root.rglob("*")):
+        if path.is_file():
+            data = path.read_bytes()
+            stat = path.stat()
+            rel = str(path.relative_to(root))
+            snapshot[rel] = (stat.st_size, stat.st_mtime_ns, hashlib.sha256(data).hexdigest())
+    return snapshot

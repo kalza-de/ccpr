@@ -12,6 +12,7 @@ Write/Edit tool (read-only); `senior-developer`/`debugger` do.
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,25 @@ import pytest
 from ccpr.hooks.state import decide
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+_PROTECTED_PATH_RE = re.compile(r"mentions a protected path \(([^)]*)\)")
+
+
+def _fragments_mentioned(reason):
+    """The comma-separated fragment list a Bash-guard denial's "mentions
+    a protected path (...)" reason names.
+
+    The denied command segment itself is also echoed verbatim in the
+    same reason string (`{segment!r}`), so a plain `fragment in
+    result.reason` check would pass even if the guard matched the
+    fragment for the wrong reason (or not at all) -- the fragment text
+    is already present in the input. Scoping the check to this
+    parenthetical instead pins that the guard's own fragment-detection
+    logic, not just the echoed input, produced it.
+    """
+    match = _PROTECTED_PATH_RE.search(reason)
+    assert match, f"reason does not look like a protected-path Bash denial: {reason!r}"
+    return match.group(1)
 
 
 def _payload(*, tool_name, tool_input, agent_type=None, cwd=None):
@@ -78,6 +98,7 @@ def test_edit_to_runs_is_denied_for_a_subagent(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state/runs" in result.reason
 
 
 def test_write_to_runs_via_a_relative_dotdot_path_is_still_denied(tmp_path):
@@ -87,6 +108,7 @@ def test_write_to_runs_via_a_relative_dotdot_path_is_still_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state/runs" in result.reason
 
 
 def test_write_to_runs_via_an_absolute_path_is_still_denied(tmp_path):
@@ -98,6 +120,7 @@ def test_write_to_runs_via_an_absolute_path_is_still_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state/runs" in result.reason
 
 
 def test_write_to_runs_via_a_symlinked_directory_is_denied(tmp_path):
@@ -109,6 +132,7 @@ def test_write_to_runs_via_a_symlinked_directory_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state/runs" in result.reason
 
 
 def test_write_to_runs_with_a_doubled_slash_is_still_denied(tmp_path):
@@ -118,6 +142,7 @@ def test_write_to_runs_with_a_doubled_slash_is_still_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state/runs" in result.reason
 
 
 def test_bash_redirect_into_runs_is_denied(tmp_path):
@@ -126,6 +151,7 @@ def test_bash_redirect_into_runs_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
 
 
 def test_bash_cat_of_runs_is_allowed(tmp_path):
@@ -153,6 +179,7 @@ def test_bash_engine_wrapper_cannot_smuggle_a_write_in_a_compound_command(tmp_pa
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
 
 
 def test_bash_engine_wrapper_cannot_smuggle_a_write_via_a_glued_on_redirect(tmp_path):
@@ -172,6 +199,7 @@ def test_bash_engine_wrapper_cannot_smuggle_a_write_via_a_glued_on_redirect(tmp_
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
 
 
 def test_bash_engine_wrapper_cannot_smuggle_a_write_into_ccpr_local_for_a_subagent(tmp_path):
@@ -184,6 +212,7 @@ def test_bash_engine_wrapper_cannot_smuggle_a_write_into_ccpr_local_for_a_subage
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-local" in _fragments_mentioned(result.reason)
 
 
 def test_bash_write_via_a_patch_style_command_hidden_in_a_heredoc_is_denied(tmp_path):
@@ -212,6 +241,7 @@ def test_bash_write_via_a_patch_style_command_hidden_in_a_heredoc_is_denied(tmp_
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
 
 
 def test_bash_write_via_git_update_index_is_denied(tmp_path):
@@ -228,6 +258,7 @@ def test_bash_write_via_git_update_index_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
 
 
 def test_bash_subagent_writing_ccpr_local_is_denied(tmp_path):
@@ -240,6 +271,7 @@ def test_bash_subagent_writing_ccpr_local_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-local" in _fragments_mentioned(result.reason)
 
 
 def test_bash_main_session_writing_ccpr_local_is_allowed(tmp_path):
@@ -260,6 +292,7 @@ def test_bash_subagent_writing_another_agents_memory_dir_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".claude/agent-memory/debugger" in _fragments_mentioned(result.reason)
 
 
 def test_bash_subagent_writing_its_own_memory_dir_is_allowed(tmp_path):
@@ -284,6 +317,8 @@ def test_bash_read_only_agent_cannot_write_anywhere_via_bash(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "code-reviewer" in result.reason
+    assert "read-only agent" in result.reason
 
 
 def test_bash_read_only_agent_may_still_run_a_read_only_command(tmp_path):
@@ -308,6 +343,7 @@ def test_write_into_dot_git_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".git/**" in result.reason
 
 
 def test_bash_write_into_dot_git_is_denied(tmp_path):
@@ -316,6 +352,7 @@ def test_bash_write_into_dot_git_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".git/" in _fragments_mentioned(result.reason)
 
 
 def test_write_into_the_git_common_dir_outside_the_project_root_is_denied(tmp_path):
@@ -344,6 +381,7 @@ def test_write_into_the_git_common_dir_outside_the_project_root_is_denied(tmp_pa
     result = _decide(payload, project_root=project_root)
 
     assert not result.allowed
+    assert "git common dir" in result.reason
 
 
 def test_bash_write_into_ccpr_sessions_is_denied_even_without_a_leading_dot(tmp_path):
@@ -363,6 +401,7 @@ def test_bash_write_into_ccpr_sessions_is_denied_even_without_a_leading_dot(tmp_
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "ccpr/sessions" in _fragments_mentioned(result.reason)
 
 
 def test_bash_write_into_ccpr_sessions_via_git_common_dir_substitution_is_denied(tmp_path):
@@ -382,6 +421,7 @@ def test_bash_write_into_ccpr_sessions_via_git_common_dir_substitution_is_denied
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "ccpr/sessions" in _fragments_mentioned(result.reason)
 
 
 def test_bash_write_into_ccpr_run_hashes_is_denied_even_without_a_leading_dot(tmp_path):
@@ -395,6 +435,7 @@ def test_bash_write_into_ccpr_run_hashes_is_denied_even_without_a_leading_dot(tm
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "ccpr/run-hashes" in _fragments_mentioned(result.reason)
 
 
 def test_bash_cat_of_ccpr_sessions_without_a_leading_dot_is_still_allowed(tmp_path):
@@ -479,6 +520,7 @@ def test_overwriting_an_existing_incoming_file_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "never overwritten" in result.reason
 
 
 def test_editing_anything_in_the_inbox_is_denied(tmp_path):
@@ -493,6 +535,7 @@ def test_editing_anything_in_the_inbox_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "editing or overwriting anything in the inbox is denied" in result.reason
 
 
 def test_creating_a_file_nested_inside_incoming_is_denied(tmp_path):
@@ -502,6 +545,7 @@ def test_creating_a_file_nested_inside_incoming_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "not a nested path" in result.reason
 
 
 def test_creating_a_non_md_file_in_incoming_is_denied(tmp_path):
@@ -511,6 +555,7 @@ def test_creating_a_non_md_file_in_incoming_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "*.md file" in result.reason
 
 
 def test_writing_into_inbox_entries_is_denied(tmp_path):
@@ -520,6 +565,7 @@ def test_writing_into_inbox_entries_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "only be written by the engine itself" in result.reason
 
 
 # --- .ccpr-state/** otherwise ---------------------------------------------
@@ -531,6 +577,7 @@ def test_writing_elsewhere_under_ccpr_state_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "only be written by the engine itself" in result.reason
 
 
 # --- .ccpr-local/** -------------------------------------------------------
@@ -556,6 +603,7 @@ def test_subagent_may_not_edit_ccpr_local(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert ".ccpr-local/** may only be written by the main session" in result.reason
 
 
 # --- .ccpr/** (the submodule) ----------------------------------------------
@@ -568,6 +616,7 @@ def test_writing_into_the_ccpr_submodule_is_denied_for_the_main_session(tmp_path
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "git submodule" in result.reason
 
 
 def test_writing_into_the_ccpr_submodule_is_denied_for_a_subagent(tmp_path):
@@ -581,6 +630,7 @@ def test_writing_into_the_ccpr_submodule_is_denied_for_a_subagent(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "git submodule" in result.reason
 
 
 # --- .claude/agent-memory/<name>/** ----------------------------------------
@@ -692,6 +742,8 @@ def test_an_agent_type_with_a_path_traversal_attempt_fails_closed(tmp_path):
     result = _decide(payload, project_root=project_root, ccpr_root=fake_ccpr_root)
 
     assert not result.allowed
+    assert "could not load an agent definition" in result.reason
+    assert "../../outside-agents-dir/evil" in result.reason
 
 
 def test_an_unknown_agent_type_fails_closed_on_an_otherwise_allowed_write(tmp_path):
@@ -704,6 +756,8 @@ def test_an_unknown_agent_type_fails_closed_on_an_otherwise_allowed_write(tmp_pa
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "could not load an agent definition" in result.reason
+    assert "not-a-real-agent" in result.reason
 
 
 # --- Broken/missing fields --------------------------------------------------
@@ -715,6 +769,7 @@ def test_missing_path_field_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "tool_input.file_path" in result.reason
 
 
 def test_missing_command_field_is_denied(tmp_path):
@@ -723,6 +778,7 @@ def test_missing_command_field_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
+    assert "tool_input.command" in result.reason
 
 
 def test_no_project_root_resolvable_is_denied():
@@ -731,3 +787,4 @@ def test_no_project_root_resolvable_is_denied():
     result = decide(payload, ccpr_root=REPO_ROOT, env={})
 
     assert not result.allowed
+    assert "could not determine the project root" in result.reason
