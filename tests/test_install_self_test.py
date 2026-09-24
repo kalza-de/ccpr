@@ -295,7 +295,14 @@ def _write_credentials(directory, base_url, *, token_env=None, token_file=None):
     if token_file is not None:
         lines.append(f"    token_file: {token_file}")
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / "credentials.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    path = directory / "credentials.yml"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    # Some environments' default umask (e.g. 002) would otherwise leave
+    # this group-writable, tripping ccpr.credentials' own location-safety
+    # guard -- these tests aren't exercising that guard, so pin it private.
+    if credentials.sys.platform != "win32":
+        path.chmod(0o600)
+        directory.chmod(0o700)
 
 
 def test_youtrack_provider_with_no_matching_credentials_entry_is_a_fail(ccpr_root, tmp_path, credentials_dir):

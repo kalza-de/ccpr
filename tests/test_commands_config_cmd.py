@@ -661,9 +661,10 @@ def test_show_reports_a_broken_credentials_file_as_an_error_not_as_missing(capsy
     # found" -- that would send them to re-run `ccpr config` on a
     # setup that's actually already there but broken.
     credentials_dir.mkdir(parents=True)
-    (credentials_dir / "credentials.yml").write_text(
-        "credentials:\n  https://youtrack.invalid:443: [unterminated\n", encoding="utf-8"
-    )
+    credentials_dir.chmod(0o700)
+    broken_credentials = credentials_dir / "credentials.yml"
+    broken_credentials.write_text("credentials:\n  https://youtrack.invalid:443: [unterminated\n", encoding="utf-8")
+    broken_credentials.chmod(0o600)
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    base_url: https://youtrack.invalid\n    project: CCP\ncompanion_level: phase\n",
@@ -679,9 +680,10 @@ def test_show_reports_a_broken_credentials_file_as_an_error_not_as_missing(capsy
 
 def test_show_json_reports_a_broken_credentials_file_as_an_error(capsys, project, credentials_dir):
     credentials_dir.mkdir(parents=True)
-    (credentials_dir / "credentials.yml").write_text(
-        "credentials:\n  https://youtrack.invalid:443: [unterminated\n", encoding="utf-8"
-    )
+    credentials_dir.chmod(0o700)
+    broken_credentials = credentials_dir / "credentials.yml"
+    broken_credentials.write_text("credentials:\n  https://youtrack.invalid:443: [unterminated\n", encoding="utf-8")
+    broken_credentials.chmod(0o600)
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    base_url: https://youtrack.invalid\n    project: CCP\ncompanion_level: phase\n",

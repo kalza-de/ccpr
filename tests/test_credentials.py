@@ -12,6 +12,17 @@ from ccpr import credentials
 from ccpr.schema.credentials import CredentialEntry
 
 
+def _write_private_file(path, text):
+    """Write `text` to `path` and chmod it to 0600 -- some environments'
+    default umask (e.g. 002) would otherwise leave a plain
+    `write_text()` group-writable, tripping the location-safety guard
+    in tests that aren't specifically testing that guard. A no-op
+    chmod target on Windows never gets here (all such tests skip).
+    """
+    path.write_text(text, encoding="utf-8")
+    path.chmod(0o600)
+
+
 # ------------------------------------------------------------- location
 
 
@@ -92,7 +103,7 @@ def test_load_credentials_file_missing_is_not_an_error(tmp_path):
 
 def test_load_credentials_file_invalid_yaml_reports_error_not_a_crash(tmp_path):
     path = tmp_path / "credentials.yml"
-    path.write_text("credentials:\n  https://example.com:443: [unterminated\n", encoding="utf-8")
+    _write_private_file(path, "credentials:\n  https://example.com:443: [unterminated\n")
 
     doc, error = credentials.load_credentials_file(path)
 
@@ -114,11 +125,73 @@ def test_load_credentials_file_refuses_a_symlinked_credentials_file(tmp_path):
     assert "symlink" in error.lower()
 
 
+@pytest.mark.skipif(credentials.sys.platform == "win32", reason="symlinks need elevated privileges on Windows")
+def test_load_credentials_file_refuses_a_symlinked_credentials_dir(tmp_path):
+    real_dir = tmp_path / "real-dir"
+    real_dir.mkdir()
+    link_dir = tmp_path / "linked-dir"
+    link_dir.symlink_to(real_dir, target_is_directory=True)
+
+    doc, error = credentials.load_credentials_file(link_dir / "credentials.yml")
+
+    assert doc is None
+    assert "symlink" in error.lower()
+
+
+@pytest.mark.skipif(credentials.sys.platform == "win32", reason="POSIX ownership bits, not meaningful on Windows")
+def test_load_credentials_file_refuses_a_dir_not_owned_by_the_current_user(tmp_path, monkeypatch):
+    directory = tmp_path / "dir"
+    directory.mkdir()
+    real_getuid = credentials.os.getuid
+    monkeypatch.setattr(credentials.os, "getuid", lambda: real_getuid() + 1)
+
+    doc, error = credentials.load_credentials_file(directory / "credentials.yml")
+
+    assert doc is None
+    assert "not owned" in error.lower()
+
+
+@pytest.mark.skipif(credentials.sys.platform == "win32", reason="POSIX mode bits, not meaningful on Windows")
+def test_load_credentials_file_refuses_a_group_writable_dir(tmp_path):
+    directory = tmp_path / "dir"
+    directory.mkdir(mode=0o700)
+    credentials.os.chmod(directory, 0o770)  # force the bit past this process's umask
+
+    doc, error = credentials.load_credentials_file(directory / "credentials.yml")
+
+    assert doc is None
+    assert "writable" in error.lower()
+
+
+@pytest.mark.skipif(credentials.sys.platform == "win32", reason="POSIX mode bits, not meaningful on Windows")
+def test_load_credentials_file_refuses_a_world_writable_existing_file(tmp_path):
+    directory = tmp_path / "dir"
+    directory.mkdir(mode=0o700)
+    path = directory / "credentials.yml"
+    path.write_text("credentials:\n  https://example.com:443:\n    token_env: X\n", encoding="utf-8")
+    credentials.os.chmod(path, 0o666)
+
+    doc, error = credentials.load_credentials_file(path)
+
+    assert doc is None
+    assert "writable" in error.lower()
+
+
+def test_load_credentials_file_accepts_a_private_dir_and_file(tmp_path):
+    directory = tmp_path / "dir"
+    directory.mkdir(mode=0o700)
+
+    doc, error = credentials.load_credentials_file(directory / "credentials.yml")
+
+    assert error is None
+    assert doc.credentials == {}
+
+
 def test_load_credentials_file_rejects_a_raw_token_field(tmp_path):
     path = tmp_path / "credentials.yml"
-    path.write_text(
+    _write_private_file(
+        path,
         "credentials:\n  https://example.com:443:\n    token: super-secret-value\n",
-        encoding="utf-8",
     )
 
     doc, error = credentials.load_credentials_file(path)
@@ -131,7 +204,7 @@ def test_load_credentials_file_rejects_a_raw_token_field(tmp_path):
 
 
 def _write_credentials(path, entries_yaml):
-    path.write_text("credentials:\n" + entries_yaml, encoding="utf-8")
+    _write_private_file(path, "credentials:\n" + entries_yaml)
 
 
 def test_resolve_token_via_token_env(monkeypatch, tmp_path):
@@ -255,7 +328,7 @@ def test_has_credential_raises_on_a_broken_credentials_file_instead_of_reporting
     # `ccpr config` on a setup that's actually already there but
     # broken, instead of surfacing the real problem.
     path = tmp_path / "credentials.yml"
-    path.write_text("credentials:\n  https://example.com:443: [unterminated\n", encoding="utf-8")
+    _write_private_file(path, "credentials:\n  https://example.com:443: [unterminated\n")
 
     with pytest.raises(credentials.CredentialsError):
         credentials.has_credential("https://example.com", path=path)
