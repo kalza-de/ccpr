@@ -343,6 +343,27 @@ def test_close_commit_message_includes_run_id_playbook_and_result(project, ccpr_
     assert "done" in message
 
 
+def test_close_commit_message_includes_the_handoff_target_when_given(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    runs.close(project, state.run, "handoff", handoff="follow-up-playbook")
+
+    message = git(project, "log", "-1", "--format=%B")
+    assert "handoff" in message
+    assert "follow-up-playbook" in message
+
+
+def test_close_commit_message_omits_a_handoff_line_when_none_given(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    runs.close(project, state.run, "done")
+
+    message = git(project, "log", "-1", "--format=%B")
+    assert "handoff" not in message
+
+
 def test_close_leaves_unrelated_staged_change_staged(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
