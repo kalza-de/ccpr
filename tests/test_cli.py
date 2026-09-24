@@ -83,13 +83,16 @@ def test_check_invalid_file_exits_one_with_a_path_line():
     assert str(FIXTURES / "playbooks" / "invalid-playbook.md") in result.stdout
 
 
-def test_check_on_repo_with_no_playbooks_phases_or_agents_yet_exits_three():
-    # The real playbooks/, phases/ and agents/ directories are still
-    # empty at this point in the project -- zero files found is not a
-    # pass, so this must exit 3, not 0.
+def test_check_on_repo_discovers_the_shipped_agents():
+    # agents/ now ships 15 subagent definitions (IC-25); playbooks/ and
+    # phases/ are still empty at this point in the project. The "zero
+    # files found is not a pass" invariant itself is covered against an
+    # explicit empty directory below, independent of repo content.
     result = run_ccpr("check")
 
-    assert result.returncode == 3
+    assert result.returncode == 0
+    assert "file(s) checked" in result.stdout
+    assert "0 file(s) checked" not in result.stdout
 
 
 def test_check_explicit_empty_directory_exits_three(tmp_path):
