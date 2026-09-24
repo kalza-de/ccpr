@@ -11,7 +11,7 @@ import re
 import pytest
 
 from ccpr.engine import gitops, runs
-from ccpr.schema.run import Condition, Decision, RunState
+from ccpr.schema.run import Condition, Decision, EntryDeclaration, RunState
 
 from _engine_test_helpers import commit_all, git, init_repo, make_resolution
 
@@ -426,6 +426,90 @@ def test_close_uses_git_rm_so_a_tracked_file_is_deleted_and_staged_atomically(pr
     run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
     assert not run_file.exists()
     assert git(project, "status", "--porcelain").strip() == ""
+
+
+def test_start_without_mid_flow_params_records_no_entry_declaration(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["triage", "fix", "review"])
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert state.entry is None
+    assert state.phase == "triage"
+    assert state.iteration == 0
+
+
+def test_start_supports_mid_flow_entry_at_a_phase_boundary(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["triage", "fix", "review"])
+
+    state = runs.start(
+        resolution,
+        "bugfix",
+        project,
+        ccpr_root,
+        start_phase="review",
+        reason="ticket was already through triage/fix upstream",
+    )
+
+    assert state.phase == "review"
+    assert state.iteration == 0
+    assert state.entry == EntryDeclaration(
+        phase="review",
+        reason="ticket was already through triage/fix upstream",
+        declared_done=["triage", "fix"],
+        iteration=0,
+    )
+
+
+def test_start_rejects_mid_flow_entry_without_a_reason(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["triage", "fix", "review"])
+
+    with pytest.raises(runs.MidFlowEntryError):
+        runs.start(resolution, "bugfix", project, ccpr_root, start_phase="review")
+
+
+def test_start_rejects_mid_flow_entry_at_an_unknown_phase(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["triage", "fix", "review"])
+
+    with pytest.raises(runs.MidFlowEntryError):
+        runs.start(resolution, "bugfix", project, ccpr_root, start_phase="no-such-phase", reason="testing")
+
+
+def test_start_mid_flow_entry_into_a_repeating_phase_requires_start_iteration(project, ccpr_root):
+    resolution = make_resolution("software-project", ["p0", "sprint"], repeats={"sprint": "per-sprint"})
+
+    with pytest.raises(runs.MidFlowEntryError):
+        runs.start(resolution, "software-project", project, ccpr_root, start_phase="sprint", reason="resuming")
+
+
+def test_start_mid_flow_entry_into_a_repeating_phase_carries_the_iteration_forward(project, ccpr_root):
+    resolution = make_resolution("software-project", ["p0", "sprint"], repeats={"sprint": "per-sprint"})
+
+    state = runs.start(
+        resolution,
+        "software-project",
+        project,
+        ccpr_root,
+        start_phase="sprint",
+        start_iteration=7,
+        reason="resuming a sprint counter that started before ccpr tracked it",
+    )
+
+    assert state.phase == "sprint"
+    assert state.iteration == 7
+    assert state.entry.iteration == 7
+    assert state.entry.declared_done == ["p0"]
+
+
+def test_start_rejects_start_iteration_for_a_non_repeating_phase(project, ccpr_root):
+    """Mid-flow entry is only ever a phase *boundary* (first step, no
+    steps done yet); a non-repeating phase has no iteration concept at
+    all, so a caller asking for one is really asking to start somewhere
+    inside the phase -- not a boundary, and therefore rejected.
+    """
+    resolution = make_resolution("bugfix", ["triage", "fix", "review"])
+
+    with pytest.raises(runs.MidFlowEntryError):
+        runs.start(resolution, "bugfix", project, ccpr_root, start_phase="fix", start_iteration=2, reason="testing")
 
 
 def test_allocate_run_id_reserves_the_filename_atomically(tmp_path):

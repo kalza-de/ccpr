@@ -41,36 +41,61 @@ def make_phase_manifest(phase_id):
     )
 
 
-def make_resolved_playbook(playbook_id, phase_ids, *, version=1, work_item_mode="none", source=None):
+def make_resolved_playbook(
+    playbook_id,
+    phase_ids,
+    *,
+    version=1,
+    work_item_mode="none",
+    source=None,
+    step_groups=None,
+    outcomes=None,
+    repeats=None,
+    dod=None,
+):
     """A `ResolvedPlaybook` built directly from dataclasses (not the
     file-based resolver) so engine tests don't need real playbook/phase
     files on disk.
+
+    `step_groups`, `outcomes` and `repeats` are optional `phase_id ->
+    ...` overrides for phases that need them (a parallel group, a
+    declared outcome map, a `repeat: per-sprint` entry); phases not
+    mentioned keep the empty/`None` defaults.
     """
     source = source or Source("ccpr", "ccpr", "/dev/null")
+    step_groups = step_groups or {}
+    outcomes = outcomes or {}
+    repeats = repeats or {}
     playbook = Playbook(
         id=playbook_id,
         version=version,
         title=playbook_id.title(),
         summary="test playbook",
         work_item=WorkItem(mode=work_item_mode),
-        phases=[PhaseEntry(use=phase_id) for phase_id in phase_ids],
+        phases=[
+            PhaseEntry(use=phase_id, outcomes=outcomes.get(phase_id), repeat=repeats.get(phase_id))
+            for phase_id in phase_ids
+        ],
+        dod=dod,
     )
     phases = [
         ResolvedPhaseEntry(
             use=phase_id,
             manifest=make_phase_manifest(phase_id),
             steps=[],
-            step_groups=[],
+            step_groups=step_groups.get(phase_id, []),
             team=[],
             gate_by=None,
-            outcomes=None,
-            repeat=None,
+            outcomes=outcomes.get(phase_id),
+            repeat=repeats.get(phase_id),
         )
         for phase_id in phase_ids
     ]
     return ResolvedPlaybook(playbook=playbook, source=source, path="/dev/null", phases=phases)
 
 
-def make_resolution(playbook_id, phase_ids, *, version=1, work_item_mode="none"):
-    resolved = make_resolved_playbook(playbook_id, phase_ids, version=version, work_item_mode=work_item_mode)
+def make_resolution(playbook_id, phase_ids, *, version=1, work_item_mode="none", **kwargs):
+    resolved = make_resolved_playbook(
+        playbook_id, phase_ids, version=version, work_item_mode=work_item_mode, **kwargs
+    )
     return Resolution(sources=[], playbooks={playbook_id: resolved}, errors=[], warnings=[])
