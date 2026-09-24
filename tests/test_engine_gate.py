@@ -546,6 +546,42 @@ def test_regulatory_pack_criterion_applies_only_to_matching_tags(project, ccpr_r
     assert not any(c.id.startswith("regulatory:gdpr[") for c in report_untagged.criteria)
 
 
+def test_regulatory_pack_name_rejects_a_traversal_reaching_a_sibling_file(project, ccpr_root):
+    # A pack name is a config-supplied identifier, never a path --
+    # "regulatory/../outside-secret" would otherwise resolve to a
+    # sibling of regulatory/, escaping it by one level.
+    (ccpr_root / "regulatory").mkdir()
+    outside = ccpr_root / "outside-secret.md"
+    outside.write_text("---\nid: secret\ntitle: Secret\ncriteria: []\n---\n# Secret\n")
+
+    source = Source("ccpr", "ccpr", ccpr_root)
+    manifest = _manifest("build", tags=["data-handling"])
+    resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(regulatory=["../outside-secret"])
+
+    with pytest.raises(gate.UnknownRegulatoryPackError):
+        gate.evaluate(resolution, project, state.run, config)
+
+
+def test_regulatory_pack_name_rejects_an_absolute_looking_name(project, ccpr_root, tmp_path):
+    # An absolute-looking pack name must not be able to discard
+    # ccpr_root entirely and name an arbitrary file on disk.
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    absolute_target = elsewhere / "abs-secret.md"
+    absolute_target.write_text("---\nid: secret\ntitle: Secret\ncriteria: []\n---\n# Secret\n")
+
+    source = Source("ccpr", "ccpr", ccpr_root)
+    manifest = _manifest("build", tags=["data-handling"])
+    resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(regulatory=[str(elsewhere / "abs-secret")])
+
+    with pytest.raises(gate.UnknownRegulatoryPackError):
+        gate.evaluate(resolution, project, state.run, config)
+
+
 def test_unknown_regulatory_pack_name_is_an_error(project, ccpr_root):
     source = Source("ccpr", "ccpr", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"])
