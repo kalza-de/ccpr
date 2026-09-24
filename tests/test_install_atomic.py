@@ -8,6 +8,10 @@ against the same project). Both callers now share this one, harder
 helper instead of each re-implementing (or half-implementing) it.
 """
 
+import sys
+
+import pytest
+
 from ccpr.install.atomic import write_atomic
 
 
@@ -59,3 +63,31 @@ def test_two_concurrent_style_calls_use_different_temp_filenames(tmp_path, monke
 
     assert len(seen_tmp_names) == 2
     assert seen_tmp_names[0] != seen_tmp_names[1]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file mode bits, not meaningful on Windows")
+def test_mode_is_applied_to_the_file_from_creation_not_via_a_later_chmod(tmp_path, monkeypatch):
+    # A caller that needs strict permissions (ccpr.credentials, a
+    # secrets file) must never have a window where the file exists on
+    # disk with looser permissions -- so this must not rely on a
+    # chmod() call after the write. Fail the test hard if one happens.
+    import os
+
+    def _forbidden_chmod(*args, **kwargs):
+        raise AssertionError("write_atomic(mode=...) must not call os.chmod()")
+
+    monkeypatch.setattr(os, "chmod", _forbidden_chmod)
+    target = tmp_path / "secret.yml"
+
+    write_atomic(target, "content\n", mode=0o600)
+
+    assert target.read_text(encoding="utf-8") == "content\n"
+    assert (target.stat().st_mode & 0o777) == 0o600
+
+
+def test_mode_none_keeps_default_permissive_behaviour_unchanged(tmp_path):
+    target = tmp_path / "out.txt"
+
+    write_atomic(target, "hello\n")
+
+    assert target.read_text(encoding="utf-8") == "hello\n"
