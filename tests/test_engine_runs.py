@@ -11,7 +11,7 @@ import re
 import pytest
 
 from ccpr.engine import gitops, runs
-from ccpr.schema.run import RunState
+from ccpr.schema.run import Condition, Decision, RunState
 
 from _engine_test_helpers import commit_all, git, init_repo, make_resolution
 
@@ -160,3 +160,108 @@ def test_start_retries_the_run_id_on_collision(project, ccpr_root, monkeypatch):
 def test_load_run_raises_run_not_found_for_a_missing_run(project):
     with pytest.raises(runs.RunNotFoundError):
         runs.load_run(project, "bugfix-0000")
+
+
+def test_update_rewrites_a_field_without_committing(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    log_before = git(project, "log", "--oneline").strip().splitlines()
+
+    updated = runs.update(project, state.run, step="write-tests")
+
+    assert updated.step == "write-tests"
+    reloaded = runs.load_run(project, state.run)
+    assert reloaded.step == "write-tests"
+    log_after = git(project, "log", "--oneline").strip().splitlines()
+    assert log_after == log_before  # no new commit
+
+
+def test_update_can_add_a_decision(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    decision = Decision(id="d1", question="Lean or Full?", options=["lean", "full"], state="open")
+
+    updated = runs.update(project, state.run, decisions=[decision])
+
+    assert updated.decisions == [decision]
+    assert runs.load_run(project, state.run).decisions == [decision]
+
+
+def test_update_can_add_a_condition(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    condition = Condition(text="PO sign-off", due="p7-launch", status="open")
+
+    updated = runs.update(project, state.run, conditions=[condition])
+
+    assert updated.conditions == [condition]
+
+
+def test_update_rejects_an_invalid_result_before_writing(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    with pytest.raises(runs.RunFileError):
+        runs.update(project, state.run, iteration=-1)
+
+    # the file on disk must be untouched by the rejected update
+    assert runs.load_run(project, state.run).iteration == 0
+
+
+def test_update_raises_run_not_found_for_a_missing_run(project):
+    with pytest.raises(runs.RunNotFoundError):
+        runs.update(project, "bugfix-0000", step="x")
+
+
+def test_update_preserves_the_body_verbatim(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    run_file.write_text(run_file.read_text() + "Handover notes.\n")
+
+    runs.update(project, state.run, step="next")
+
+    assert run_file.read_text().endswith("Handover notes.\n")
+
+
+def test_commit_boundary_commits_the_current_file_state(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    runs.update(project, state.run, step="write-tests")
+    log_before = git(project, "log", "--oneline").strip().splitlines()
+
+    result = runs.commit_boundary(project, state.run, "gate-pass")
+
+    assert result.step == "write-tests"
+    log_after = git(project, "log", "--oneline").strip().splitlines()
+    assert len(log_after) == len(log_before) + 1
+    assert f"{state.run} gate-pass" in log_after[0]
+
+
+def test_commit_boundary_includes_optional_detail_in_the_body(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    runs.update(project, state.run, gate_attempts=1)
+
+    runs.commit_boundary(project, state.run, "gate-fail", detail="gate_attempts: 1")
+
+    message = git(project, "log", "-1", "--format=%B")
+    assert "gate_attempts: 1" in message
+
+
+def test_commit_boundary_leaves_unrelated_staged_change_staged(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    runs.update(project, state.run, step="write-tests")
+    (project / "unrelated.txt").write_text("staged-change\n")
+    git(project, "add", "unrelated.txt")
+
+    runs.commit_boundary(project, state.run, "gate-pass")
+
+    status = git(project, "status", "--porcelain")
+    assert "A  unrelated.txt" in status
+
+
+def test_commit_boundary_raises_run_not_found_for_a_missing_run(project):
+    with pytest.raises(runs.RunNotFoundError):
+        runs.commit_boundary(project, "bugfix-0000", "gate-pass")
