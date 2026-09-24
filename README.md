@@ -11,13 +11,35 @@ install/update and as an escape hatch.
 
 ## Install
 
-`init` is not implemented yet — only `--version` and `--help` are
-available today, so the second half of this command currently exits
-with an error. The submodule step itself works already:
-
 ```sh
 git submodule add <url> .ccpr && .ccpr/bin/ccpr init
 ```
+
+`init` is technical setup only, safe to run on every clone and in CI:
+it copies `agents/*.md` into `.claude/agents/` (plain files, never
+symlinks, tracked individually in a managed `.gitignore` block since a
+project may keep its own agents alongside them), creates
+`.ccpr-local/playbooks/` and `.ccpr-state/{runs,inbox/incoming}/`, and
+merges its hook registrations plus a `SendMessage` deny rule into
+`.claude/settings.json` — never touching a project's own hooks, deny
+rules, `permissions.defaultMode`, or any other existing entry. A
+second run is idempotent (byte-identical output); a run that finds a
+`.claude/agents/<name>.md` that isn't a previous `ccpr init` copy
+refuses to overwrite it and reports a conflict instead. It ends with a
+self-test that verifies its own writes and exits non-zero if anything
+looks off.
+
+Runs non-interactively by default. If the project isn't a git
+repository yet, `init` offers to run `git init` when stdin is a TTY;
+pass `--non-interactive` (or run outside a TTY, e.g. in CI) to fail
+instead of prompting. `--project <dir>` overrides project-root
+detection (normally: the parent of the `.ccpr/` submodule). `--json`
+prints a machine-readable summary instead of plain text. Interactive
+project configuration (work-item provider, playbook choice, ...) is a
+separate playbook, not part of `init`.
+
+Exit codes: `0` — ok. `1` — a setup step or the final self-test
+failed. `2` — usage error (the project root couldn't be determined).
 
 ## Validating files: `ccpr check`
 
@@ -141,6 +163,12 @@ needs a test module under `tests/hooks/` covering three mandatory
 cases (allowed/forbidden/broken input) per the template in
 `tests/hooks/helpers.py` — `tests/test_hook_guard_coverage.py` fails
 the suite if any guard is missing that coverage.
+
+`hooks/registry.yml` declares which of those guard scripts `ccpr init`
+actually registers into a project's `.claude/settings.json` (schema:
+`scripts/ccpr/schema/hook_registry.py`). It ships empty for now — no
+production guards exist yet; `hooks/example_guard.py` is a test
+fixture for the harness itself, not something `init` registers.
 
 ## Requirements
 

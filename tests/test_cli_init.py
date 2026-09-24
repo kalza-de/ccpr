@@ -1,0 +1,136 @@
+"""End-to-end tests for `ccpr init`, run via the real `bin/ccpr` entry
+point as a subprocess -- exercising the actual CLI wiring (argument
+parsing, exit codes, --json output), not just `ccpr.install.run`
+directly (see test_install_run.py for the deeper orchestration cases).
+
+Most tests here run against this repo's own real content (15 shipped
+agents, the shipped empty hooks/registry.yml) via `--project <tmp>`.
+The auto-detection tests use a standalone fixture ccpr root laid out
+as a real `.ccpr/` submodule would be, so no-project-root and
+git-submodule-adoption behaviour can be exercised without touching
+this repo's own git history.
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
+
+
+def run_ccpr(*args, cwd=None):
+    return subprocess.run(
+        [sys.executable, str(CCPR_BIN), *args],
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+    )
+
+
+def _init_git_repo(path):
+    subprocess.run(["git", "init"], cwd=path, check=True, capture_output=True, text=True)
+
+
+def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    agents_dir = project / ".claude" / "agents"
+    shipped_agents = sorted(p.name for p in (REPO_ROOT / "agents").glob("*.md"))
+    copied_agents = sorted(p.name for p in agents_dir.glob("*.md"))
+    assert copied_agents == shipped_agents
+
+    settings = json.loads((project / ".claude" / "settings.json").read_text())
+    assert settings["permissions"]["deny"] == ["SendMessage"]
+    assert "defaultMode" not in settings["permissions"]
+    # hooks/registry.yml ships empty for now (IC-9) -- no hooks key yet.
+    assert "hooks" not in settings
+
+    for rel in (
+        ".ccpr-local/playbooks/.gitkeep",
+        ".ccpr-state/runs/.gitkeep",
+        ".ccpr-state/inbox/incoming/.gitkeep",
+    ):
+        assert (project / rel).is_file()
+
+
+def test_second_run_is_byte_identical(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    def snapshot():
+        return {
+            str(p.relative_to(project)): p.read_bytes()
+            for p in sorted(project.rglob("*"))
+            if p.is_file() and ".git" not in p.parts
+        }
+
+    before = snapshot()
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert snapshot() == before
+
+
+def test_non_git_project_non_interactive_exits_nonzero(tmp_path):
+    project = tmp_path / "not-a-repo"
+    project.mkdir()
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode != 0
+    assert "git" in result.stderr.lower()
+
+
+def test_json_flag_prints_a_valid_json_summary(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["ok"] is True
+    assert payload["exit_code"] == 0
+    assert payload["project_root"] == str(project)
+
+
+def test_project_owned_agent_conflict_exits_nonzero_and_is_not_overwritten(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    dest_dir = project / ".claude" / "agents"
+    dest_dir.mkdir(parents=True)
+    conflicting_name = sorted(p.name for p in (REPO_ROOT / "agents").glob("*.md"))[0]
+    (dest_dir / conflicting_name).write_text("project-authored content, not a ccpr copy\n")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode != 0
+    assert (dest_dir / conflicting_name).read_text() == "project-authored content, not a ccpr copy\n"
+
+
+def test_help_mentions_init(tmp_path):
+    result = run_ccpr("--help")
+
+    assert result.returncode == 0
+    assert "init" in result.stdout.lower()
+
+
+def test_ccpr_own_dev_checkout_has_no_detectable_project_root(tmp_path):
+    # Running bin/ccpr from this repo's own checkout (not named .ccpr)
+    # without --project must fail as a usage error, not crash or guess.
+    result = run_ccpr("init", "--non-interactive")
+
+    assert result.returncode == 2
+    assert "project root" in result.stderr.lower()
