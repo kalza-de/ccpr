@@ -232,7 +232,7 @@ def test_open_runs_overview_sanitizes_a_hand_edited_run_id(tmp_path):
     either -- the same gap the `playbook` field has (see the sibling
     test above). Unlike `playbook`/`phase`, `run` was not caught by
     the first hardening pass: it sits right next to the two sanitized
-    fields in `_run_overview_line()`'s f-string, unsanitized, and
+    fields in `_run_summary_core()`'s f-string, unsanitized, and
     reaches every open run's line, not just the session's own bound
     run.
     """
@@ -590,6 +590,24 @@ def test_build_session_start_context_marks_seen_only_after_later_sections_are_co
     context.build_session_start_context(_payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)})
 
     assert calls == ["config_status_line", "mark_seen"]
+
+
+def test_build_session_start_context_with_no_resolvable_project_root_still_shows_the_brief():
+    """Neither `$CLAUDE_PROJECT_DIR` nor the payload's `cwd` -- a
+    session running entirely outside any project. Every project-
+    scoped section is skipped (nothing to read), but the brief itself
+    doesn't depend on a project root at all.
+    """
+    result = context.build_session_start_context({"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env={})
+
+    assert "orchestrator" in result.text.lower()
+    assert "Open runs" not in result.text
+
+
+def test_build_prompt_status_line_with_no_resolvable_project_root_is_empty():
+    line = context.build_prompt_status_line({"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env={})
+
+    assert line == ""
 
 
 def test_build_prompt_status_line_is_empty_with_no_runs_at_all(tmp_path):
