@@ -1,7 +1,7 @@
 """Tests for the vendored pure-Python PyYAML copy.
 
 ccpr ships its own copy of PyYAML's pure-Python `yaml` package under
-lib/ccpr/_vendor/yaml so the engine has no third-party runtime
+scripts/ccpr/_vendor/yaml so the engine has no third-party runtime
 dependency. These tests confirm the vendored copy is actually the one
 being used -- even on a machine where a system-wide PyYAML is also
 installed -- and that the safe (de)serialization round-trips.
