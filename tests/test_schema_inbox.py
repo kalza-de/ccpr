@@ -142,7 +142,7 @@ def test_rejected_status_without_reason_is_rejected():
     instance, issues = load_dataclass(data, InboxEntry)
 
     assert instance is None
-    assert any(i.reason for i in issues if "reason" in i.reason)
+    assert any("reason" in i.reason for i in issues)
 
 
 def test_rejected_status_with_reason_passes():

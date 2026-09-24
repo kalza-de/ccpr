@@ -5,6 +5,7 @@ files, per playbook.
 """
 
 import os
+from pathlib import Path
 
 import pytest
 
@@ -380,3 +381,114 @@ def test_set_status_raises_for_an_unknown_entry_id(project):
 def test_set_status_rejects_a_non_hex_entry_id_before_touching_disk(project):
     with pytest.raises(ValueError):
         inbox.set_status(project, "../../../../etc/passwd", "converted", reference="x")
+
+
+# -- hardening: TOCTOU close, batch isolation, corrupt-entry safety, races --
+
+
+def test_read_no_follow_refuses_to_read_through_a_symlink(project, tmp_path):
+    target = tmp_path / "outside-secret.md"
+    target.write_text("target content\n", encoding="utf-8")
+    link = _incoming_dir(project) / "link.md"
+    os.symlink(target, link)
+
+    with pytest.raises(OSError):
+        inbox._read_no_follow(link, inbox.MAX_INCOMING_SIZE)
+
+
+def test_unexpected_parse_error_on_one_file_does_not_abort_the_whole_batch(project, monkeypatch):
+    _write_incoming(project, "bad.md")
+    _write_incoming(project, "good.md", location="b.py:2", summary="Second.")
+
+    original = inbox.document.load_markdown_text
+
+    def _boom(raw, cls, **kwargs):
+        if kwargs.get("file", "").endswith("bad.md"):
+            raise RuntimeError("simulated parser bug")
+        return original(raw, cls, **kwargs)
+
+    monkeypatch.setattr(inbox.document, "load_markdown_text", _boom)
+
+    result = inbox.ingest(project)
+
+    assert len(result.created) == 1
+    assert len(result.rejected) == 1
+    assert "simulated parser bug" in result.rejected[0].reason
+    assert (_rejected_dir(project) / "bad.md").is_file()
+    assert not (_incoming_dir(project) / "bad.md").exists()
+    assert not (_incoming_dir(project) / "good.md").exists()
+
+
+def test_duplicate_against_a_corrupted_existing_entry_is_rejected_not_crashed(project):
+    _write_incoming(project, "f1.md")
+    inbox.ingest(project)
+    entry_path = next(_entries_dir(project).glob("*.md"))
+    entry_path.write_text("---\nnot: a-valid-entry\n---\n", encoding="utf-8")
+
+    _write_incoming(project, "f2.md")  # same location/summary -> same fingerprint
+
+    result = inbox.ingest(project)
+
+    assert len(result.rejected) == 1
+    assert "invalid" in result.rejected[0].reason.lower()
+    assert not (_incoming_dir(project) / "f2.md").exists()
+    assert (_rejected_dir(project) / "f2.md").is_file()
+
+
+def test_a_lost_creation_race_is_treated_as_a_duplicate_not_a_lost_write(project, monkeypatch):
+    from ccpr.schema.inbox import InboxEntry, Source
+
+    _write_incoming(project, "f1.md")
+    entries_dir = _entries_dir(project)
+    entries_dir.mkdir(parents=True, exist_ok=True)
+
+    original_open = inbox.os.open
+    calls = {"n": 0}
+
+    def _racy_open(path, flags, *args, **kwargs):
+        if (flags & os.O_CREAT) and (flags & os.O_EXCL) and calls["n"] == 0:
+            calls["n"] += 1
+            # Simulate a concurrent ingest() call winning the reservation
+            # race: by the time this call learns it lost, the winner has
+            # already written a real entry for this fingerprint.
+            winner = InboxEntry(
+                timestamp=VALID_FIELDS["timestamp"],
+                source=Source(**VALID_FIELDS["source"]),
+                kind=VALID_FIELDS["kind"],
+                severity=VALID_FIELDS["severity"],
+                location=VALID_FIELDS["location"].strip(),
+                summary=" ".join(VALID_FIELDS["summary"].split()),
+                fingerprint=Path(path).stem,
+                occurrences=1,
+            )
+            Path(path).write_text(inbox._render(winner, ""), encoding="utf-8")
+            raise FileExistsError("simulated concurrent winner")
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(inbox.os, "open", _racy_open)
+
+    result = inbox.ingest(project)
+
+    assert len(result.duplicates) == 1
+    assert len(result.created) == 0
+    entries = inbox.list_entries(project)
+    assert len(entries) == 1
+    assert entries[0].occurrences == 2
+
+
+def test_timestamp_with_z_suffix_is_accepted_and_kept_as_given(project):
+    # "keep timestamp as given, don't invent" (design decision) --
+    # 'Z' is valid ISO 8601 UTC shorthand and must be accepted, but the
+    # stored value is the literal text an agent wrote, not a
+    # reformatted one.
+    _write_incoming(project, "f1.md", timestamp="2026-09-24T10:00:00Z")
+
+    result = inbox.ingest(project)
+
+    assert len(result.created) == 1
+    assert inbox.list_entries(project)[0].timestamp == "2026-09-24T10:00:00Z"
+
+
+def test_counts_rejects_a_naive_since_value(project):
+    with pytest.raises(ValueError):
+        inbox.counts(project, since="2026-01-01T00:00:00")
