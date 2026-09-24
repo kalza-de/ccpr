@@ -437,10 +437,17 @@ submodule.
   user-local credentials file instead (`ccpr.credentials.
   upsert_credential()`, preserving every other host's entry already
   there), bound to the merged config's own
-  `work_items.youtrack.base_url`; the command's output states where
-  that file lives. Given without a `youtrack` work-item provider, it's
-  rejected as a validation error and nothing is written. See "Security
-  notes" below for why the token source lives outside the repo at all.
+  `work_items.youtrack.base_url`. In both dry-run and real mode, plain
+  text and `--json`, the command states the exact binding it's about
+  to make (or would make) -- `binding $YOUTRACK_TOKEN to
+  https://yt.example in <credentials_path>`, or `credentials_source`/
+  `credentials_base_url`/`credentials_path` for `--json` -- before ever
+  touching the token value, so a tampered answers file (or a
+  prompt-injected setup agent) can't bind an unrelated secret to an
+  attacker-controlled host unseen. Given without a `youtrack` work-item
+  provider, it's rejected as a validation error and nothing is written.
+  See "Security notes" below for why the token source lives outside
+  the repo at all.
 - **`ccpr config show [--project <dir>] [--json]`** prints the
   `ccpr.config.yml` that's actually on disk. No file present is not an
   error -- it prints an informational message (or `{"exists": false,
@@ -497,9 +504,27 @@ The fix is a split:
   a hard failure with no request sent -- never a silent fallback to
   "no token" or a fuzzy nearest-match guess.
 - Before the live self-test request (`ccpr init`'s
-  `workitems-youtrack-checking` check), the host and the token's
-  *source* (a token file path or an env var name) are shown -- never
-  the token value itself.
+  `workitems-youtrack-checking` check) *and* before `ccpr config
+  write` ever binds a source to a host (dry-run or real, plain text or
+  `--json`), the host and the token's *source* (a token file path or
+  an env var name) are shown -- never the token value itself.
+- The credentials directory and file are created with restrictive
+  POSIX permissions (`0700`/`0600`) from their very first byte on
+  disk -- no window where either briefly exists with looser,
+  umask-dependent permissions. Before reading or writing, `ccpr`
+  also refuses (rather than silently trusting) a credentials directory
+  or file that's a symlink, not owned by the current user, or
+  group/world-writable; Windows skips the ownership/permission check
+  (no `os.getuid()`/POSIX mode bits there) but still refuses a
+  symlink. A resolved credentials directory that lives *inside* the
+  project itself is refused outright, too -- a project-controlled
+  `.envrc`/direnv setting `CCPR_CONFIG_DIR` to somewhere under its own
+  checkout would otherwise silently defeat the entire "outside the
+  repo" guarantee above; point `CCPR_CONFIG_DIR` (if you set it at
+  all) somewhere direnv-scoped project settings can't reach.
+- An IPv6 literal `base_url` (`https://[2001:db8::1]:8443/...`) keeps
+  its brackets through normalisation, so it round-trips as a valid URL
+  instead of colliding on the address's own colons.
 
 None of this makes `ccpr.config.yml` any less worth reviewing:
 whoever can edit it can still point a project at a different

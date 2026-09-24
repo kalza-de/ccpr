@@ -544,6 +544,47 @@ def test_write_youtrack_credentials_output_states_where_the_credentials_file_liv
     assert str(credentials.credentials_path()) in out
 
 
+def test_write_youtrack_credentials_output_states_the_binding_plain(capsys, project, credentials_dir):
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert (
+        f"binding $YOUTRACK_TOKEN to https://youtrack.invalid in {credentials.credentials_path()}" in out
+    )
+
+
+def test_write_youtrack_credentials_dry_run_output_states_the_binding_plain(capsys, project, credentials_dir):
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run"
+    )
+
+    assert code == 0, err
+    assert (
+        f"binding $YOUTRACK_TOKEN to https://youtrack.invalid in {credentials.credentials_path()}" in out
+    )
+    assert not credentials.credentials_path().is_file()
+
+
+def test_write_youtrack_credentials_output_states_the_binding_for_a_token_file(capsys, project, tmp_path, credentials_dir):
+    token_file = tmp_path / "yt.token"
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + f"youtrack_credentials:\n  token_file: {token_file}\n"
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert f"binding token file {token_file} to https://youtrack.invalid in" in out
+
+
 def test_write_youtrack_credentials_dry_run_writes_nothing(capsys, project, credentials_dir):
     answers = _write_answers(
         project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
@@ -596,6 +637,50 @@ def test_write_json_output_reports_credentials_path_when_written(capsys, project
     payload = json.loads(out)
     assert payload["credentials_written"] is True
     assert payload["credentials_path"] == str(credentials.credentials_path())
+
+
+def test_write_json_output_reports_the_binding_when_written(capsys, project, credentials_dir):
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), "--json"
+    )
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload["credentials_source"] == "$YOUTRACK_TOKEN"
+    assert payload["credentials_base_url"] == "https://youtrack.invalid"
+
+
+def test_write_json_dry_run_reports_the_binding(capsys, project, credentials_dir):
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), "--json", "--dry-run"
+    )
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload["credentials_written"] is False
+    assert payload["credentials_source"] == "$YOUTRACK_TOKEN"
+    assert payload["credentials_base_url"] == "https://youtrack.invalid"
+
+
+def test_write_json_output_omits_the_binding_when_no_credentials_answer_given(capsys, project, credentials_dir):
+    answers = _write_answers(project, YOUTRACK_ANSWERS)
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), "--json"
+    )
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload["credentials_source"] is None
+    assert payload["credentials_base_url"] is None
 
 
 def test_write_without_youtrack_credentials_answer_reports_credentials_not_written(capsys, project, credentials_dir):
