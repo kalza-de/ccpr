@@ -346,3 +346,15 @@ Fixture playbook used by the resolver test suite (IC-26).
     playbook = resolution.playbook("release-check")
     assert playbook is not None
     assert [entry.use for entry in playbook.phases] == ["holistic-review", "postmortem"]
+
+
+def test_resolver_resolves_the_real_bugfix_playbook_from_the_repo_root():
+    # Unlike the fixture-based tests above, this resolves ccpr's own
+    # shipped `bugfix` playbook (IC-28) -- a regression in the actual
+    # shipped files, not just in resolver behaviour, fails this test.
+    resolution = resolve(REPO_ROOT)
+
+    assert resolution.errors == []
+    playbook = resolution.playbook("bugfix")
+    assert playbook is not None
+    assert [entry.use for entry in playbook.phases] == ["triage", "fix", "review", "postmortem"]
