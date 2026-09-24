@@ -190,3 +190,58 @@ Missing the required `summary` field.
         assert result.returncode == 1
         assert "1 file(s) checked, 1 error(s)" in result.stdout
         assert result.stdout.count("summary") == 1
+
+
+def test_check_detects_project_root_from_a_dot_ccpr_submodule_layout():
+    # The normal deployment shape: ccpr checked out at <project>/.ccpr/,
+    # with .ccpr-local/ living next to it at the project root, not
+    # inside .ccpr/ itself. Project-root detection and the resulting
+    # .ccpr-local lookup are both project-root-relative -- proven here
+    # by an error that only surfaces if a playbook from that
+    # project-root-relative .ccpr-local/ was actually loaded and
+    # cross-checked.
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        project_root = Path(tmp)
+        ccpr_dir = project_root / ".ccpr"
+        _make_ccpr_root(ccpr_dir)
+
+        _write(
+            ccpr_dir / "phases" / "p1" / "manifest.md",
+            """---
+id: p1
+title: P1
+tags: []
+team: []
+inputs: []
+outputs: []
+steps: []
+exit: []
+---
+# P1
+""",
+        )
+
+        local_playbook = project_root / ".ccpr-local" / "playbooks" / "local-pb.md"
+        _write(
+            local_playbook,
+            """---
+id: local-pb
+version: 1
+title: Local PB
+summary: Fixture playbook added via the project's .ccpr-local override.
+work_item:
+  mode: none
+phases:
+  - use: nonexistent-phase
+---
+# Local PB
+""",
+        )
+
+        result = _run_ccpr_check(ccpr_dir)
+
+        assert result.returncode == 1
+        assert "nonexistent-phase" in result.stdout
+        assert str(local_playbook) in result.stdout
