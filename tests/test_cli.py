@@ -119,6 +119,19 @@ def test_check_multiple_valid_files_are_all_reported():
     assert "5 file(s) checked, 0 error(s)" in result.stdout
 
 
+def test_check_same_file_reached_twice_is_only_counted_once():
+    # A directory argument and a file argument inside it can both
+    # resolve to the same file; it must not be double-counted/printed.
+    result = run_ccpr(
+        "check",
+        str(FIXTURES / "playbooks"),
+        str(FIXTURES / "playbooks" / "valid-playbook.md"),
+    )
+
+    assert result.returncode == 1  # invalid-playbook.md in that dir still has issues
+    assert "2 file(s) checked" in result.stdout
+
+
 def test_unknown_subcommand_still_fails_now_that_check_exists():
     result = run_ccpr("still-not-a-real-command")
 
