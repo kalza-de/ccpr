@@ -1,0 +1,187 @@
+"""Tests for `ccpr.install.settings` -- `.claude/settings.json` merge."""
+
+import json
+
+import pytest
+
+from ccpr.install.settings import (
+    DENIED_TOOL,
+    InvalidSettingsError,
+    merge_settings,
+)
+from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
+
+TWO_ENTRY_REGISTRY = HookRegistry(
+    hooks=[
+        HookRegistryEntry(event="PreToolUse", script="fixture_guard.py", matcher="Bash", timeout=15),
+        HookRegistryEntry(event="Stop", script="fixture_stop_guard.py"),
+    ]
+)
+
+EMPTY_REGISTRY = HookRegistry(hooks=[])
+
+
+def _settings_path(project_root):
+    return project_root / ".claude" / "settings.json"
+
+
+def _read_settings(project_root):
+    return json.loads(_settings_path(project_root).read_text(encoding="utf-8"))
+
+
+def test_fresh_settings_json_is_created_with_exact_hook_shape(tmp_path):
+    result = merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    assert result.created_file is True
+    data = _read_settings(tmp_path)
+
+    assert data["hooks"]["PreToolUse"] == [
+        {
+            "matcher": "Bash",
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/fixture_guard.py"',
+                    "timeout": 15,
+                }
+            ],
+        }
+    ]
+    assert data["hooks"]["Stop"] == [
+        {
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/fixture_stop_guard.py"',
+                    "timeout": 30,
+                }
+            ],
+        }
+    ]
+    # No matcher concept for Stop -- key must be absent entirely, not "".
+    assert "matcher" not in data["hooks"]["Stop"][0]
+
+
+def test_fresh_settings_json_denies_sendmessage_and_sets_no_default_mode(tmp_path):
+    merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    data = _read_settings(tmp_path)
+    assert data["permissions"]["deny"] == [DENIED_TOOL]
+    assert "defaultMode" not in data["permissions"]
+
+
+def test_empty_registry_creates_no_hooks_key(tmp_path):
+    merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    data = _read_settings(tmp_path)
+    assert "hooks" not in data
+
+
+def test_file_ends_with_2_space_indent_and_trailing_newline(tmp_path):
+    merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    text = _settings_path(tmp_path).read_text(encoding="utf-8")
+    assert text.endswith("}\n")
+    assert not text.endswith("}\n\n")
+    assert '\n  "' in text  # 2-space indent
+
+
+def test_second_run_is_byte_identical(tmp_path):
+    merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+    before = _settings_path(tmp_path).read_bytes()
+
+    result = merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    assert result.created_file is False
+    assert _settings_path(tmp_path).read_bytes() == before
+
+
+def test_foreign_entries_are_preserved_and_ccpr_hooks_added_once_on_rerun(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    original = {
+        "hooks": {
+            "PreToolUse": [
+                {
+                    "matcher": "Edit",
+                    "hooks": [{"type": "command", "command": "echo project-owned-hook", "timeout": 5}],
+                }
+            ]
+        },
+        "permissions": {
+            "deny": ["Bash(rm -rf /)"],
+            "defaultMode": "acceptEdits",
+        },
+        "someOtherProjectSetting": {"nested": True},
+    }
+    settings_path.write_text(json.dumps(original, indent=2) + "\n", encoding="utf-8")
+
+    merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+    once = _read_settings(tmp_path)
+    merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+    twice = _read_settings(tmp_path)
+
+    assert once == twice  # idempotent at the JSON-value level
+
+    # Foreign entries untouched.
+    assert {
+        "matcher": "Edit",
+        "hooks": [{"type": "command", "command": "echo project-owned-hook", "timeout": 5}],
+    } in twice["hooks"]["PreToolUse"]
+    assert "Bash(rm -rf /)" in twice["permissions"]["deny"]
+    assert twice["permissions"]["defaultMode"] == "acceptEdits"
+    assert twice["someOtherProjectSetting"] == {"nested": True}
+
+    # ccpr's own entries present exactly once.
+    ccpr_groups = [g for g in twice["hooks"]["PreToolUse"] if g.get("matcher") == "Bash"]
+    assert len(ccpr_groups) == 1
+    assert DENIED_TOOL in twice["permissions"]["deny"]
+    assert twice["permissions"]["deny"].count(DENIED_TOOL) == 1
+
+
+def test_shrinking_registry_removes_the_dropped_hook_but_keeps_foreign_ones(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    original = {
+        "hooks": {
+            "PreToolUse": [
+                {"matcher": "Edit", "hooks": [{"type": "command", "command": "echo foreign", "timeout": 5}]}
+            ]
+        }
+    }
+    settings_path.write_text(json.dumps(original) + "\n", encoding="utf-8")
+
+    merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+    one_entry_registry = HookRegistry(
+        hooks=[HookRegistryEntry(event="PreToolUse", script="fixture_guard.py", matcher="Bash", timeout=15)]
+    )
+    merge_settings(tmp_path, one_entry_registry)
+
+    data = _read_settings(tmp_path)
+    assert "Stop" not in data["hooks"]
+    commands = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
+    assert any("fixture_guard.py" in c for c in commands)
+    assert any(c == "echo foreign" for c in commands)
+    assert not any("fixture_stop_guard.py" in c for c in commands)
+
+
+def test_invalid_json_raises_and_leaves_file_untouched(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    settings_path.write_text("{not valid json", encoding="utf-8")
+
+    with pytest.raises(InvalidSettingsError):
+        merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    assert settings_path.read_text(encoding="utf-8") == "{not valid json"
+
+
+def test_non_object_json_raises_and_leaves_file_untouched(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    settings_path.write_text("[1, 2, 3]", encoding="utf-8")
+
+    with pytest.raises(InvalidSettingsError):
+        merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    assert settings_path.read_text(encoding="utf-8") == "[1, 2, 3]"
