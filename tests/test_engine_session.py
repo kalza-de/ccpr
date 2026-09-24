@@ -3,6 +3,8 @@ Claude Code session can resume "which run am I on" without that
 binding polluting the project's git history.
 """
 
+import os
+
 import pytest
 
 from ccpr.engine import gitops, runs, session
@@ -109,3 +111,27 @@ def test_unbind_rejects_an_unsafe_session_id(project):
 def test_bound_run_rejects_an_unsafe_session_id(project):
     with pytest.raises(UnsafeSessionId):
         session.bound_run(project, "not safe!")
+
+
+def test_bind_writes_atomically_leaving_no_tmp_file_behind(project, open_run):
+    session.bind(project, "session-1", open_run.run)
+
+    sessions_dir = gitops.common_dir(project) / "ccpr" / "sessions"
+    assert sorted(p.name for p in sessions_dir.iterdir()) == ["session-1"]
+
+
+def test_bind_failure_does_not_corrupt_an_existing_binding(project, ccpr_root, open_run, monkeypatch):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    other_run = runs.start(resolution, "bugfix", project, ccpr_root)
+    session.bind(project, "session-1", open_run.run)
+
+    def _boom(*args, **kwargs):
+        raise OSError("simulated disk failure")
+
+    monkeypatch.setattr(os, "fsync", _boom)
+
+    with pytest.raises(OSError):
+        session.bind(project, "session-1", other_run.run)
+
+    monkeypatch.undo()
+    assert session.bound_run(project, "session-1") == open_run.run
