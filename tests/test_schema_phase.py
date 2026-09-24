@@ -52,6 +52,22 @@ def test_gate_by_is_optional():
     assert instance.gate_by is None
 
 
+def test_read_only_defaults_to_false():
+    instance, issues = load_dataclass(VALID_MANIFEST, PhaseManifest)
+
+    assert issues == []
+    assert instance.read_only is False
+
+
+def test_read_only_can_be_set_true():
+    data = {**VALID_MANIFEST, "read_only": True}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert issues == []
+    assert instance.read_only is True
+
+
 def test_valid_step_file_loads_without_issues():
     data = {
         "id": "implement",

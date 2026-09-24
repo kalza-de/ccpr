@@ -82,6 +82,10 @@
         }
       ],
       "description": "agent that judges the gate; must not be a team member"
+    },
+    "read_only": {
+      "type": "boolean",
+      "description": "the phase's working tree must not change; gate adds a \"read-only\" criterion"
     }
   },
   "additionalProperties": false,
