@@ -89,6 +89,51 @@ def test_gate_with_an_unknown_run_id_is_a_clean_engine_error(tmp_path):
     assert "does-not-exist" in result.stderr
 
 
+def test_gate_judge_pass_on_an_end_outcome_closes_the_run_and_reports_it(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    run_ccpr(project_root, "step", "done", "investigate")
+    run_ccpr(project_root, "outcome", "not_reproducible")
+
+    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass", "--json")
+
+    assert result.returncode == 0
+    report = json.loads(result.stdout)
+    assert report["verdict"] == "passed"
+    assert report["closed"] is True
+    assert report["result"] == "rejected"
+    assert report["handoff"] is None
+
+    runs_list = run_ccpr(project_root, "runs", "--json")
+    assert json.loads(runs_list.stdout)["open"] == []
+
+
+def test_gate_judge_pass_on_an_end_outcome_prints_the_closed_result_as_text(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    run_ccpr(project_root, "step", "done", "investigate")
+    run_ccpr(project_root, "outcome", "not_reproducible")
+
+    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")
+
+    assert result.returncode == 0
+    assert "closed" in result.stdout
+    assert "rejected" in result.stdout
+
+
+def test_gate_judge_pass_with_a_continuing_outcome_reports_not_closed(tmp_path):
+    project_root = make_project(tmp_path)
+    _start_and_reach_triage_gate(project_root)
+
+    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass", "--json")
+
+    assert result.returncode == 0
+    report = json.loads(result.stdout)
+    assert report["closed"] is False
+    assert report["result"] is None
+    assert report["handoff"] is None
+
+
 def test_gate_judge_repeatable_flag_covers_multiple_criteria(tmp_path):
     project_root = make_project(tmp_path)
     _start_and_reach_triage_gate(project_root)

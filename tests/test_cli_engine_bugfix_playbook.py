@@ -174,12 +174,18 @@ def test_bugfix_playbook_change_request_outcome_ends_the_run(tmp_path):
 
     gate = _judge(project_root, "exit[1]")
     assert gate.returncode == 0
-    assert json.loads(gate.stdout)["verdict"] == "passed"
+    gate_report = json.loads(gate.stdout)
+    assert gate_report["verdict"] == "passed"
 
     # A non-`continue` outcome's target ends the run: `gate_passed()`
     # closes it as soon as this phase's own exit criteria pass (see
-    # `ccpr.engine.flow.gate_passed()`'s docstring) -- the run file is
-    # gone, so there is nothing left to check status of.
+    # `ccpr.engine.flow.gate_passed()`'s docstring), and this same
+    # `ccpr gate` call reports it -- the run file is gone, so there is
+    # nothing left to check status of.
+    assert gate_report["closed"] is True
+    assert gate_report["result"] == "change-request"
+    assert gate_report["handoff"] is None
+
     runs_list = run_ccpr(project_root, "runs", "--json")
     assert json.loads(runs_list.stdout)["open"] == []
 
@@ -201,7 +207,11 @@ def test_bugfix_playbook_not_reproducible_outcome_ends_the_run(tmp_path):
 
     gate = _judge(project_root, "exit[1]")
     assert gate.returncode == 0
-    assert json.loads(gate.stdout)["verdict"] == "passed"
+    gate_report = json.loads(gate.stdout)
+    assert gate_report["verdict"] == "passed"
+    assert gate_report["closed"] is True
+    assert gate_report["result"] == "rejected"
+    assert gate_report["handoff"] is None
 
     runs_list = run_ccpr(project_root, "runs", "--json")
     assert json.loads(runs_list.stdout)["open"] == []

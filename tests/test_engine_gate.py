@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.engine import gate, gitops, runs
+from ccpr.engine import flow, gate, gitops, runs
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 from ccpr.schema.criteria import ArtifactCriterion, CommandCriterion, ManualCriterion, ReviewCriterion
@@ -65,15 +65,16 @@ def _manifest(phase_id, *, exit=None, gate_by=None, read_only=False, tags=None, 
     )
 
 
-def _resolution(playbook_id, phase_ids, manifests, *, dod=None, source=None, work_item_mode="none"):
+def _resolution(playbook_id, phase_ids, manifests, *, dod=None, source=None, work_item_mode="none", outcomes=None):
     source = source or Source("ccpr", "ccpr", Path("/dev/null"))
+    outcomes = outcomes or {}
     playbook = Playbook(
         id=playbook_id,
         version=1,
         title=playbook_id.title(),
         summary="test playbook",
         work_item=WorkItem(mode=work_item_mode),
-        phases=[PhaseEntry(use=pid) for pid in phase_ids],
+        phases=[PhaseEntry(use=pid, outcomes=outcomes.get(pid)) for pid in phase_ids],
         dod=dod,
     )
     phases = [
@@ -84,7 +85,7 @@ def _resolution(playbook_id, phase_ids, manifests, *, dod=None, source=None, wor
             step_groups=[],
             team=manifests[pid].team,
             gate_by=manifests[pid].gate_by,
-            outcomes=None,
+            outcomes=outcomes.get(pid),
             repeat=None,
         )
         for pid in phase_ids
@@ -582,8 +583,76 @@ def test_dod_pass_closes_the_run(project, ccpr_root):
     final = gate.record_verdict(resolution, project, state.run, None, judgements={"dod[0]": (True, "shipped")})
 
     assert final.verdict == "passed"
+    assert final.closed is True
+    assert final.result == "done"
+    assert final.handoff is None
     with pytest.raises(runs.RunNotFoundError):
         runs.load_run(project, state.run)
+
+
+def test_evaluate_reports_closed_as_false_before_any_verdict_is_recorded(project, ccpr_root):
+    build = _manifest("build")
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.closed is False
+    assert report.result is None
+    assert report.handoff is None
+
+
+def test_record_verdict_with_an_end_outcome_closes_the_run_and_reports_it(project, ccpr_root):
+    triage = _manifest("triage")
+    resolution = _resolution(
+        "pb", ["triage"], {"triage": triage}, outcomes={"triage": {"reject": "end:rejected"}}
+    )
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    flow.record_outcome(resolution, project, state.run, "reject")
+
+    report = gate.record_verdict(resolution, project, state.run, None, judgements={})
+
+    assert report.verdict == "passed"
+    assert report.closed is True
+    assert report.result == "rejected"
+    assert report.handoff is None
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+
+
+def test_record_verdict_with_a_handoff_outcome_reports_the_handoff_target(project, ccpr_root):
+    triage = _manifest("triage")
+    resolution = _resolution(
+        "pb", ["triage"], {"triage": triage}, outcomes={"triage": {"escalate": "handoff:incident-response"}}
+    )
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    flow.record_outcome(resolution, project, state.run, "escalate")
+
+    report = gate.record_verdict(resolution, project, state.run, None, judgements={})
+
+    assert report.closed is True
+    assert report.result == "handoff"
+    assert report.handoff == "incident-response"
+
+
+def test_record_verdict_with_a_continuing_outcome_does_not_close_the_run(project, ccpr_root):
+    triage = _manifest("triage")
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb",
+        ["triage", "build"],
+        {"triage": triage, "build": build},
+        outcomes={"triage": {"bug": "continue"}},
+    )
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    flow.record_outcome(resolution, project, state.run, "bug")
+
+    report = gate.record_verdict(resolution, project, state.run, None, judgements={})
+
+    assert report.closed is False
+    assert report.result is None
+    assert report.handoff is None
+    assert runs.load_run(project, state.run).phase == "build"
 
 
 # ---------------------------------------------------------------------------
