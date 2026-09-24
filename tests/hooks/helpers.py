@@ -41,9 +41,15 @@ HOOKS_DIR = REPO_ROOT / "hooks"
 MANDATORY_CASES = frozenset({"allowed", "forbidden", "broken_input"})
 
 
-def run_guard_case(entry_script, stdin_text):
+def run_guard_case(entry_script, stdin_text, *, env=None):
     """Run `hooks/<entry_script>` as a subprocess with `stdin_text` on
     stdin. Returns the `subprocess.CompletedProcess`.
+
+    `env`, if given, replaces the subprocess's environment entirely
+    (not merged with the caller's) -- a guard that reads an env var
+    (e.g. `CLAUDE_PROJECT_DIR`) needs a test seam for "the var is
+    unset" as well as "the var is set to X", and a merge could leak
+    the test runner's own environment into either case.
     """
     path = HOOKS_DIR / entry_script
     return subprocess.run(
@@ -51,4 +57,5 @@ def run_guard_case(entry_script, stdin_text):
         input=stdin_text,
         capture_output=True,
         text=True,
+        env=env,
     )
