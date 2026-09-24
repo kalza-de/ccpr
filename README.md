@@ -26,17 +26,26 @@ rules, `permissions.defaultMode`, or any other existing entry. A
 second run is idempotent (byte-identical output); a run that finds a
 `.claude/agents/<name>.md` that isn't a previous `ccpr init` copy
 refuses to overwrite it and reports a conflict instead. It ends with a
-self-test that verifies its own writes and exits non-zero if anything
-looks off.
+self-test that verifies its own writes (agent copies, hook
+registrations, the `SendMessage` deny rule) and exits non-zero if
+anything looks off. If `ccpr.config.yml` is present, the self-test
+also validates it and checks the configured work-item provider is
+actually usable: for the `youtrack` provider, that its token resolves
+and a real authenticated request against the instance succeeds — a
+broken token or an unreachable host is reported as a failure, never
+silently treated as "no work-item tracker configured". A missing
+`ccpr.config.yml` is reported as informational, not a failure; a later
+project-setup playbook creates it.
 
 Runs non-interactively by default. If the project isn't a git
 repository yet, `init` offers to run `git init` when stdin is a TTY;
 pass `--non-interactive` (or run outside a TTY, e.g. in CI) to fail
 instead of prompting. `--project <dir>` overrides project-root
 detection (normally: the parent of the `.ccpr/` submodule). `--json`
-prints a machine-readable summary instead of plain text. Interactive
-project configuration (work-item provider, playbook choice, ...) is a
-separate playbook, not part of `init`.
+prints a machine-readable summary instead of plain text, including the
+full list of self-test check results. Interactive project
+configuration (work-item provider, playbook choice, ...) is a separate
+playbook, not part of `init`.
 
 Exit codes: `0` — ok. `1` — a setup step or the final self-test
 failed. `2` — usage error (the project root couldn't be determined).
