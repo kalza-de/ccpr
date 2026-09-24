@@ -220,9 +220,19 @@ the suite if any guard is missing that coverage.
 
 `hooks/registry.yml` declares which of those guard scripts `ccpr init`
 actually registers into a project's `.claude/settings.json` (schema:
-`scripts/ccpr/schema/hook_registry.py`). It ships empty for now — no
-production guards exist yet; `hooks/example_guard.py` is a test
-fixture for the harness itself, not something `init` registers.
+`scripts/ccpr/schema/hook_registry.py`); `hooks/example_guard.py` is a
+test fixture for the harness itself and is deliberately not listed
+there.
+
+The one production guard registered so far is the **team guard**
+(`hooks/team_guard.py`, logic in `scripts/ccpr/hooks/team.py`): a
+`PreToolUse` guard on `Agent`/`Task` calls that only lets a subagent
+start if it's in the current run's core pack, effective team, or
+judges (the phase's `gate_by`/review-criterion reviewers, plus the
+playbook's DoD judges once the DoD is due). No bound run means only
+the core pack (`project-guide`, `wingman`) may start; every other
+inconsistency (an unresolvable playbook, a missing/invalid run file,
+an unsafe session id) fails closed.
 
 ## Requirements
 
