@@ -89,6 +89,35 @@ def test_summarize_action_sanitizes_control_characters_in_free_text():
     assert "\n" not in summary
 
 
+def test_summarize_run_steps_sanitizes_step_ids_and_phase():
+    """Step ids and phase ids come from a phase manifest's own `steps`/
+    `id` fields, which -- unlike a playbook id -- carry no ID_PATTERN
+    schema check today (see ccpr.hooks.context._sanitize_id's
+    docstring), so this module treats them as free text too.
+    """
+    action = flow.RunSteps(phase="impl\x07evil", steps=["draft\x1b[31m", "review\ncontinued"])
+
+    summary = context.summarize_action(action)
+
+    assert "\x07" not in summary
+    assert "\x1b" not in summary
+    assert "\n" not in summary
+    assert "draft" in summary
+    assert "review" in summary
+    assert "impl" in summary
+
+
+def test_summarize_record_outcome_sanitizes_outcome_names():
+    action = flow.RecordOutcome(phase="impl", options=["continue\x07", "needs\nwork"])
+
+    summary = context.summarize_action(action)
+
+    assert "\x07" not in summary
+    assert "\n" not in summary
+    assert "continue" in summary
+    assert "needs" in summary
+
+
 # ---------------------------------------------------------------------------
 # open_runs_overview
 # ---------------------------------------------------------------------------
@@ -187,6 +216,28 @@ def test_bound_run_line_degrades_gracefully_for_a_corrupt_run_file(tmp_path):
     line = context.bound_run_line(resolution, project, "sess-1")
 
     assert "could not be loaded" in line
+
+
+def test_bound_run_line_sanitizes_and_caps_a_corrupt_run_files_error_message(tmp_path):
+    """A schema-validation error's message can echo back a fragment of
+    the bad file's own content (see ccpr.schema.document's issue
+    formatting) -- a corrupt run file is exactly the kind of low-trust
+    content this hook must not forward verbatim into its own output.
+    """
+    resolution, project = _resolution_and_project(tmp_path)
+    run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+    malicious = "status: 'open\x1b[31mnotes: " + ("x" * 500) + "\ncontrol\x07chars"
+    (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").write_text(
+        f"---\n{malicious}\n---\n", encoding="utf-8"
+    )
+
+    line = context.bound_run_line(resolution, project, "sess-1")
+
+    assert "\x1b" not in line
+    assert "\x07" not in line
+    assert "\n" not in line
+    assert len(line) < 300
 
 
 # ---------------------------------------------------------------------------
