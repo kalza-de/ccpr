@@ -90,6 +90,41 @@ role is read/write-only and relies on the engine to run checks (tests,
 dependency audits, ...) as `command` criteria, judging the result
 instead of executing it directly.
 
+## Shipped playbooks and phases
+
+`phases/*/manifest.md` ships reusable phases any playbook can drop
+into its own `phases` list by id — unlike `agents/`, ccpr ships no
+playbooks of its own yet, only building blocks a project's own
+playbook (or a shared `playbook_sources` entry) composes.
+
+- **`holistic-review`** reviews a whole phase/iteration's accumulated
+  changes as one range — `RunState.iteration_base` (recorded when the
+  phase/iteration began) to the project's current `HEAD` — rather than
+  repeating each step's own diff. Its one step delegates to
+  `code-reviewer` (`model: opus`) and writes
+  `docs/reviews/<run>-<phase>-<iteration>.md`; since `code-reviewer`
+  carries no `Write` tool, the orchestrator writes that file itself
+  from the agent's returned report (see "Judging gates" below for the
+  path placeholders and freshness check this relies on). Its gate
+  can't use `gate_by` (`code-reviewer` is the phase's only team
+  member, and a phase's judge must not also be on its team) — instead,
+  a `review` exit criterion with `fresh: true` has `code-reviewer`
+  confirm the report's verdict in a new session, which `fresh: true`
+  permits despite being the same role.
+- **`postmortem`** reflects on a finished run's own record (handover
+  prose, gate verdicts, review reports) and proposes 0–3 learnings,
+  each targeting an agent's own `.claude/agent-memory/<agent>/`, a
+  project rule under `.claude/rules/<topic>.md`, or a local playbook
+  change under `.ccpr-local/` — never a file inside `.ccpr/` itself.
+  "Nothing learned" is a complete, valid result. Its one step
+  delegates to `project-planner` (the one shipped role that both
+  carries `Write` and already owns planning/tracking work) and writes
+  `docs/postmortems/<run>.md`; its exit criterion is `manual` with no
+  `gate_by`, so a human — not an agent — confirms or declines each
+  proposal before anything is applied. An applied proposal is a plain
+  commit to its target with an `Instinct: <description>` trailer (a
+  later reversal uses `Instinct-Revoked: <description>` instead).
+
 ## Resolving playbooks: cross-file checks
 
 Per-file validation can't catch a playbook pointing at a phase that
@@ -146,6 +181,18 @@ a run that begins later than the playbook's first phase. Deciding what's
 due *next* and judging gates are a different module and a later ticket,
 respectively -- see "Next-step computation" below.
 
+`RunState.iteration_base` is the project's git `HEAD` sha recorded as a
+plain fact whenever a run enters a fresh phase or iteration --
+`start()`, a phase advance, and a repeating phase's `next-iteration`
+decision all set it, mirroring exactly when `ReadOnlyBaseline` is
+recorded and for the same reason: it must never linger from a phase it
+no longer describes. A phase/step whose scope is "everything this
+iteration changed" (e.g. the `holistic-review` library phase) diffs
+from here to the current `HEAD` instead of re-deriving a base from git
+log. `None` only when the project had no commits yet at run start
+(`start()` only requires a git repository, not an existing commit).
+Exposed as `iteration_base` by `ccpr status --json`.
+
 ## Next-step computation: the flow engine
 
 `ccpr.engine.flow` computes what's due next for a run. `next_action()` is
@@ -190,6 +237,22 @@ on the third in a row, opens a structured decision (`retry`,
 `decide_gate()` can resolve. A `pass-with-conditions` decision attaches
 open `Condition`s to the run, re-checked as due criteria at whatever
 phase they name.
+
+An `artifact` criterion's `path` may reference the run currently being
+judged via the placeholders `{run}`, `{phase}` and `{iteration}` --
+e.g. `docs/reviews/{run}-{phase}-{iteration}.md` for an artifact meant
+to be produced fresh each time a phase/iteration runs. `ccpr.engine.gate`
+substitutes them (plain string replacement, not a format-string parse,
+so an unrelated `{` elsewhere in a path can't raise) right before
+resolving the path; nothing else in ccpr expands them, so a literal
+placeholder checked outside a gate (e.g. `ccpr check`) is simply not a
+real file, not an error. `fresh_head: true` adds a second check on top:
+the artifact's frontmatter must carry a `reviewed_head` field equal to
+the project's current `HEAD` sha (the full 40-character value -- a
+short/abbreviated sha is rejected outright, since it could otherwise
+coincidentally satisfy a substring-style comparison), so a report
+written for an earlier commit stops satisfying the criterion the
+moment the working tree moves on and a re-review is genuinely needed.
 
 A phase manifest's `read_only: true` adds a `read-only` criterion: the
 engine snapshots the project's git `HEAD` and a hash of `git status
@@ -245,7 +308,7 @@ plain text for every subcommand.
 
 | Subcommand | Purpose |
 | --- | --- |
-| `status` | Run, playbook@version, phase, iteration, next action, effective team, open decisions/conditions, last gate verdict, inbox counts. |
+| `status` | Run, playbook@version, phase, iteration, iteration base commit, next action, effective team, open decisions/conditions, last gate verdict, inbox counts. |
 | `next` | Just the next action -- the same computation as `status`, concise. |
 | `runs` | List every open run (and any invalid run file as an issue). |
 | `runs start <playbook> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a new run; `--at-phase` begins it later than the playbook's first phase (only at a phase boundary, with a mandatory `--reason`). Binds the session when `CCPR_SESSION_ID` is present. |
