@@ -137,3 +137,28 @@ def test_every_description_is_short_with_no_example_block():
         assert "<example" not in agent.description.lower(), (
             f"{agent.name}: description still contains an <example> block"
         )
+
+
+def test_every_agent_has_project_scoped_persistent_memory_enabled():
+    """`memory: project` (IC-22) gives every agent a persistent
+    `.claude/agent-memory/<name>/` directory (verified against
+    https://code.claude.com/docs/en/sub-agents, "Enable persistent
+    memory" table: `project` -> `.claude/agent-memory/<name-of-agent>/`,
+    project-specific and shareable via version control) -- exactly the
+    directory `ccpr.hooks.state`'s state guard scopes a subagent's
+    writes to. Claude Code auto-enables Read/Write/Edit for that one
+    directory once memory is on, even for an agent whose `tools:`
+    frontmatter lists neither -- consistent with, not a bypass of, the
+    state guard's read-only-agent rule.
+    """
+    for path in _agent_files():
+        agent = _load(path).document
+        assert agent.memory == "project", f"{agent.name}: memory is {agent.memory!r}, expected 'project'"
+
+
+def test_every_body_warns_against_personal_data_in_inbox_findings_or_memory():
+    for path in _agent_files():
+        text = path.read_text(encoding="utf-8")
+        assert "personal data" in text.lower(), (
+            f"{path.name}: Operating Rules is missing the no-personal-data-in-inbox/memory line"
+        )
