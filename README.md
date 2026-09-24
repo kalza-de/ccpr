@@ -383,10 +383,13 @@ The **team guard** (`hooks/team_guard.py`, logic in
 calls that only lets a subagent start if it's in the current run's
 core pack, effective team, or judges (the phase's `gate_by`/review-
 criterion reviewers, plus the playbook's DoD judges once the DoD is
-due). No bound run means only the core pack (`project-guide`,
-`wingman`) may start; every other inconsistency (an unresolvable
-playbook, a missing/invalid run file, an unsafe session id) fails
-closed.
+due). The core pack is `project-guide`, `wingman`, and Claude Code's
+own read-only built-ins `Explore` and `claude-code-guide`; every other
+built-in (`general-purpose`, `Plan`, `statusline-setup`, ...) is only
+allowed if a playbook's team/judges lists it explicitly. No bound run
+means only the core pack may start; every other inconsistency (an
+unresolvable playbook, a missing/invalid run file, an unsafe session
+id) fails closed.
 
 The **state guard** (`hooks/state_guard.py`, logic in
 `scripts/ccpr/hooks/state.py`): a `PreToolUse` guard on

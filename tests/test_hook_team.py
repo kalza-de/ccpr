@@ -84,6 +84,16 @@ def test_core_pack_is_always_allowed_even_with_an_empty_team():
     assert CORE_PACK <= allowed
 
 
+def test_core_pack_includes_the_builtin_read_only_agents():
+    """Explore and claude-code-guide (IC-20) are read-only Claude Code
+    built-ins added to the core pack -- see ccpr.hooks.team's module
+    docstring for the verified exact subagent_type strings. Other
+    built-ins (general-purpose, Plan, statusline-setup, ...) stay out.
+    """
+    assert {"project-guide", "wingman", "Explore", "claude-code-guide"} <= CORE_PACK
+    assert "general-purpose" not in CORE_PACK
+
+
 def test_effective_team_members_are_allowed():
     resolved = _resolved_playbook("impl", team=["debugger", "senior-developer"])
     run_state = _run_state("impl")

@@ -25,6 +25,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_guard_case  # noqa: E402
 
@@ -200,6 +202,43 @@ def test_core_pack_is_allowed_even_with_no_bound_run(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert "'wingman' is in the core pack" in result.stdout
+
+
+@pytest.mark.parametrize("subagent_type", ["Explore", "claude-code-guide"])
+def test_builtin_core_addition_is_allowed_with_no_bound_run(tmp_path, subagent_type):
+    """Explore and claude-code-guide (IC-20) are read-only Claude Code
+    built-ins joining the core pack alongside project-guide/wingman --
+    see ccpr.hooks.team's module docstring for the verified exact
+    subagent_type strings. Allowed even with no run bound, same as any
+    other core-pack member.
+    """
+    project = _bare_project(tmp_path)
+
+    result = _run(_payload(f"sess-unbound-{subagent_type}", subagent_type=subagent_type), project_dir=project)
+
+    assert result.returncode == 0, result.stderr
+    assert f"{subagent_type!r} is in the core pack" in result.stdout
+
+
+@pytest.mark.parametrize("subagent_type", ["Explore", "claude-code-guide"])
+def test_builtin_core_addition_is_allowed_with_a_bound_run(tmp_path, subagent_type):
+    project = _new_project(tmp_path)
+    run_state = _start_run(project)
+    session.bind(project, f"sess-bound-{subagent_type}", run_state.run)
+
+    result = _run(_payload(f"sess-bound-{subagent_type}", subagent_type=subagent_type), project_dir=project)
+
+    assert result.returncode == 0, result.stderr
+    assert f"{subagent_type!r} is allowed" in result.stdout
+
+
+def test_general_purpose_builtin_is_still_blocked(tmp_path):
+    project = _bare_project(tmp_path)
+
+    result = _run(_payload("sess-general-purpose", subagent_type="general-purpose"), project_dir=project)
+
+    assert result.returncode == 2
+    assert "'general-purpose' is not allowed" in result.stderr
 
 
 def test_no_bound_run_blocks_a_non_core_agent_and_says_to_start_or_select_a_run(tmp_path):
