@@ -14,10 +14,19 @@ from pathlib import Path
 
 import pytest
 
+from ccpr import credentials
 from ccpr.commands import config_cmd
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MINIMAL_ANSWERS = "work_items:\n  provider: files\ncompanion_level: phase\n"
+YOUTRACK_ANSWERS = (
+    "work_items:\n"
+    "  provider: youtrack\n"
+    "  youtrack:\n"
+    "    base_url: https://youtrack.invalid\n"
+    "    project: CCP\n"
+    "companion_level: phase\n"
+)
 
 
 def _git(root, *args):
@@ -44,6 +53,18 @@ def _write_answers(tmp_path, text):
 @pytest.fixture
 def project(tmp_path):
     return _init_repo(tmp_path / "project")
+
+
+@pytest.fixture
+def credentials_dir(monkeypatch, tmp_path):
+    """Points `CCPR_CONFIG_DIR` at a tmp_path directory -- never the
+    real home directory -- so `ccpr config write`'s credentials-file
+    write (through `ccpr.credentials`, called with no `path=`
+    override, same as production code) is isolated per test.
+    """
+    directory = tmp_path / "ccpr-config-dir"
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(directory))
+    return directory
 
 
 def _run(capsys, *args, ccpr_root=REPO_ROOT):
@@ -412,3 +433,165 @@ def test_write_json_output_reports_written_and_diff(capsys, project):
     payload = json.loads(out)
     assert payload["written"] is True
     assert payload["config"]["companion_level"] == "phase"
+
+
+# ----------------------------------------------- youtrack_credentials (IC-45)
+
+
+def test_write_youtrack_credentials_answer_is_written_to_the_credentials_file_not_the_repo_config(
+    capsys, project, credentials_dir
+):
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    config_text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "token_env" not in config_text
+    assert "YOUTRACK_TOKEN" not in config_text
+    exists, source = credentials.has_credential("https://youtrack.invalid")
+    assert exists is True
+    assert source == "$YOUTRACK_TOKEN"
+
+
+def test_write_youtrack_credentials_output_states_where_the_credentials_file_lives(
+    capsys, project, credentials_dir
+):
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert str(credentials.credentials_path()) in out
+
+
+def test_write_youtrack_credentials_dry_run_writes_nothing(capsys, project, credentials_dir):
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run"
+    )
+
+    assert code == 0, err
+    assert not credentials.credentials_path().is_file()
+
+
+def test_write_youtrack_credentials_preserves_entries_for_other_hosts(capsys, project, tmp_path, credentials_dir):
+    credentials.upsert_credential(
+        "https://other.invalid", credentials.CredentialEntry(token_env="OTHER_TOKEN")
+    )
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    other_exists, other_source = credentials.has_credential("https://other.invalid")
+    assert other_exists is True
+    assert other_source == "$OTHER_TOKEN"
+
+
+def test_write_youtrack_credentials_without_youtrack_provider_is_rejected(capsys, project, credentials_dir):
+    answers = _write_answers(project, MINIMAL_ANSWERS + "youtrack_credentials:\n  token_env: X\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert not (project / "ccpr.config.yml").is_file()
+    assert not credentials.credentials_path().is_file()
+
+
+def test_write_json_output_reports_credentials_path_when_written(capsys, project, credentials_dir):
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), "--json"
+    )
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload["credentials_written"] is True
+    assert payload["credentials_path"] == str(credentials.credentials_path())
+
+
+def test_write_without_youtrack_credentials_answer_reports_credentials_not_written(capsys, project, credentials_dir):
+    answers = _write_answers(project, YOUTRACK_ANSWERS)
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), "--json"
+    )
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload["credentials_written"] is False
+
+
+# ------------------------------------------------------- show + credentials
+
+
+def test_show_reports_a_found_youtrack_credential_without_revealing_the_value(capsys, project, credentials_dir):
+    credentials.upsert_credential(
+        "https://youtrack.invalid", credentials.CredentialEntry(token_env="YOUTRACK_TOKEN_VALUE_MARKER")
+    )
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: https://youtrack.invalid\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "youtrack credentials: found" in out.lower()
+    assert "$YOUTRACK_TOKEN_VALUE_MARKER" in out
+
+
+def test_show_reports_a_missing_youtrack_credential(capsys, project, credentials_dir):
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: https://youtrack.invalid\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "youtrack credentials: not found" in out.lower()
+    assert "ccpr config" in out.lower()
+
+
+def test_show_json_reports_credentials_existence(capsys, project, credentials_dir):
+    credentials.upsert_credential("https://youtrack.invalid", credentials.CredentialEntry(token_env="X"))
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: https://youtrack.invalid\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project), "--json")
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload["youtrack_credentials"]["exists"] is True
+    assert payload["youtrack_credentials"]["source"] == "$X"
+
+
+def test_show_files_provider_has_no_credentials_section(capsys, project):
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n", encoding="utf-8"
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project), "--json")
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert "youtrack_credentials" not in payload
