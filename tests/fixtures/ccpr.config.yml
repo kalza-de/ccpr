@@ -1,0 +1,6 @@
+version: 1
+work_items:
+  provider: files
+companion_level: phase
+commands:
+  tests: pytest -q
