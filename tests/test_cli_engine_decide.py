@@ -1,0 +1,118 @@
+"""Tests for `ccpr decide` -- resolving an open Decision, routed to
+either `ccpr.engine.flow.decide()` (a repeat decision) or
+`ccpr.engine.gate.decide_gate()` (a decision opened after three
+consecutive gate failures), by the decision id's `gate-phase-`/
+`gate-dod-` prefix.
+"""
+
+import json
+
+from _cli_engine_test_helpers import make_project, run_ccpr
+
+
+def _fail_triage_gate_three_times(project_root):
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    run_ccpr(project_root, "step", "done", "investigate")
+    run_ccpr(project_root, "outcome", "bug")
+    for _ in range(3):
+        run_ccpr(project_root, "gate", "--judge", "exit[0]=fail:not ready")
+
+
+def test_gate_fails_three_times_opens_a_decision(tmp_path):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+
+    status = run_ccpr(project_root, "status", "--json")
+    payload = json.loads(status.stdout)
+    assert payload["decisions_open"] == ["gate-phase-triage-attempt-3"]
+    # A gate-failure decision is ccpr.engine.gate's own bookkeeping, not
+    # ccpr.engine.flow's -- next_action() still reports GateDue (the
+    # phase's own steps/outcome are unaffected); attempting to
+    # evaluate/judge the gate again is what actually enforces the
+    # decision (see test_gate_while_a_gate_decision_is_open_is_rejected).
+    assert payload["next_action"]["type"] == "gate_due"
+
+
+def test_gate_while_a_gate_decision_is_open_is_rejected(tmp_path):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+
+    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")
+
+    assert result.returncode == 1
+
+
+def test_decide_pass_with_conditions_requires_a_condition(tmp_path):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+
+    result = run_ccpr(
+        project_root, "decide", "gate-phase-triage-attempt-3", "pass-with-conditions"
+    )
+
+    assert result.returncode == 2
+
+
+def test_decide_pass_with_conditions_advances_and_records_the_condition(tmp_path):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+
+    result = run_ccpr(
+        project_root,
+        "decide",
+        "gate-phase-triage-attempt-3",
+        "pass-with-conditions",
+        "--condition",
+        "add a regression test@postmortem",
+        "--json",
+    )
+
+    assert result.returncode == 0
+    payload = json.loads(result.stdout)
+    assert payload["closed"] is False
+    assert payload["phase"] == "fix"
+
+    status = run_ccpr(project_root, "status", "--json")
+    status_payload = json.loads(status.stdout)
+    assert status_payload["phase"] == "fix"
+    assert status_payload["conditions_open"] == ["add a regression test"]
+
+
+def test_decide_retry_clears_the_decision_and_resets_attempts(tmp_path):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+
+    result = run_ccpr(project_root, "decide", "gate-phase-triage-attempt-3", "retry", "--json")
+
+    assert result.returncode == 0
+    status = run_ccpr(project_root, "status", "--json")
+    payload = json.loads(status.stdout)
+    assert payload["decisions_open"] == []
+    assert payload["phase"] == "triage"
+
+    # Now judgeable again since the decision was cleared.
+    passed = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")
+    assert passed.returncode == 0
+
+
+def test_decide_abort_closes_the_run(tmp_path):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+
+    result = run_ccpr(project_root, "decide", "gate-phase-triage-attempt-3", "abort", "--json")
+
+    assert result.returncode == 0
+    payload = json.loads(result.stdout)
+    assert payload["closed"] is True
+
+    runs_list = run_ccpr(project_root, "runs", "--json")
+    assert json.loads(runs_list.stdout)["open"] == []
+
+
+def test_decide_unknown_decision_id_is_an_engine_error(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    result = run_ccpr(project_root, "decide", "no-such-decision", "whatever")
+
+    assert result.returncode == 1
