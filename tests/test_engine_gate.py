@@ -702,6 +702,46 @@ def test_three_failures_open_a_decision_then_pass_with_conditions_carries_a_cond
     assert condition_results[0].status == "pending"
 
 
+def test_pass_with_conditions_on_a_phase_with_an_ending_outcome_is_rejected(project, ccpr_root):
+    """`pass-with-conditions` attaches a `Condition` and then proceeds
+    exactly like an ordinary pass (see decide_gate()'s docstring) -- but
+    for a phase whose recorded outcome targets `end:.../handoff:...`,
+    "proceeds like an ordinary pass" now means `flow.gate_passed()`
+    closes the run in the very same call (IC-47), deleting the
+    condition before it could ever be checked. Reject this combination
+    up front instead of silently discarding what the human just asked
+    to track.
+    """
+    triage = _manifest("triage", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution(
+        "pb", ["triage"], {"triage": triage}, outcomes={"triage": {"reject": "end:rejected"}}
+    )
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    flow.record_outcome(resolution, project, state.run, "reject")
+    config = _config(commands={"checks": "false"})
+
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    before = runs.load_run(project, state.run)
+    decision = next(d for d in before.decisions if d.state == "open")
+
+    with pytest.raises(gate.PassWithConditionsClosesTheRunError):
+        gate.decide_gate(
+            resolution,
+            project,
+            state.run,
+            decision.id,
+            "pass-with-conditions",
+            conditions=[{"text": "double check before shipping", "due": "triage"}],
+        )
+
+    # Nothing was written: the decision is still open, the run is still
+    # open, and the condition was never attached.
+    after = runs.load_run(project, state.run)
+    assert after == before
+
+
 def test_retry_resets_attempts_and_stays_in_the_phase(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
