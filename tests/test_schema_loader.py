@@ -1,0 +1,176 @@
+"""Tests for the generic dict-to-dataclass loader.
+
+Uses small throwaway dataclasses defined in this file so the loader's
+mapping rules (unknown/missing fields, type coercion, unions, nested
+dataclasses, free-key mappings) are tested in isolation from any real
+ccpr file-kind schema.
+"""
+
+from dataclasses import dataclass, field
+from typing import Literal
+
+from ccpr.schema.loader import load_dataclass
+
+
+@dataclass
+class Leaf:
+    name: str
+    count: int
+    active: bool = False
+
+
+@dataclass
+class VariantA:
+    type: Literal["a"]
+    value: str
+
+
+@dataclass
+class VariantB:
+    type: Literal["b"]
+    amount: int
+
+
+@dataclass
+class Container:
+    id: str
+    leaf: Leaf
+    tags: list[str] = field(default_factory=list)
+    note: str | None = None
+    items: "list[VariantA | VariantB]" = field(default_factory=list)
+    labels: dict[str, str] | None = None
+
+
+def test_valid_document_loads_without_issues():
+    data = {"name": "demo", "count": 3, "active": True}
+
+    instance, issues = load_dataclass(data, Leaf)
+
+    assert issues == []
+    assert instance == Leaf(name="demo", count=3, active=True)
+
+
+def test_missing_required_field_is_reported():
+    data = {"count": 3}
+
+    instance, issues = load_dataclass(data, Leaf)
+
+    assert instance is None
+    assert len(issues) == 1
+    assert issues[0].field_path == "name"
+    assert "missing" in issues[0].reason.lower()
+
+
+def test_unknown_field_is_reported_with_field_path():
+    data = {"name": "demo", "count": 1, "bogus": "nope"}
+
+    instance, issues = load_dataclass(data, Leaf)
+
+    assert instance is None
+    assert any(i.field_path == "bogus" and "unknown" in i.reason.lower() for i in issues)
+
+
+def test_bool_is_rejected_where_int_is_expected():
+    data = {"name": "demo", "count": True}
+
+    instance, issues = load_dataclass(data, Leaf)
+
+    assert instance is None
+    assert any(i.field_path == "count" for i in issues)
+
+
+def test_wrong_type_for_string_field_is_reported():
+    data = {"name": 42, "count": 1}
+
+    instance, issues = load_dataclass(data, Leaf)
+
+    assert instance is None
+    assert any(i.field_path == "name" for i in issues)
+
+
+def test_default_field_may_be_omitted():
+    data = {"name": "demo", "count": 1}
+
+    instance, issues = load_dataclass(data, Leaf)
+
+    assert issues == []
+    assert instance.active is False
+
+
+def test_nested_dataclass_field_path_is_dotted():
+    data = {"id": "c1", "leaf": {"name": "x", "count": "not-an-int"}}
+
+    instance, issues = load_dataclass(data, Container)
+
+    assert instance is None
+    assert any(i.field_path == "leaf.count" for i in issues)
+
+
+def test_list_of_strings_field_path_uses_brackets():
+    data = {"id": "c1", "leaf": {"name": "x", "count": 1}, "tags": ["a", 5]}
+
+    instance, issues = load_dataclass(data, Container)
+
+    assert instance is None
+    assert any(i.field_path == "tags[1]" for i in issues)
+
+
+def test_optional_field_accepts_none_and_absence():
+    data = {"id": "c1", "leaf": {"name": "x", "count": 1}, "note": None}
+
+    instance, issues = load_dataclass(data, Container)
+
+    assert issues == []
+    assert instance.note is None
+
+
+def test_tagged_union_picks_matching_variant_by_type_field():
+    data = {
+        "id": "c1",
+        "leaf": {"name": "x", "count": 1},
+        "items": [{"type": "a", "value": "v"}, {"type": "b", "amount": 3}],
+    }
+
+    instance, issues = load_dataclass(data, Container)
+
+    assert issues == []
+    assert instance.items == [VariantA(type="a", value="v"), VariantB(type="b", amount=3)]
+
+
+def test_tagged_union_unknown_type_tag_is_reported():
+    data = {
+        "id": "c1",
+        "leaf": {"name": "x", "count": 1},
+        "items": [{"type": "c", "value": "v"}],
+    }
+
+    instance, issues = load_dataclass(data, Container)
+
+    assert instance is None
+    assert any(i.field_path == "items[0]" for i in issues)
+
+
+def test_free_key_mapping_field_path_uses_the_key():
+    data = {
+        "id": "c1",
+        "leaf": {"name": "x", "count": 1},
+        "labels": {"env": "prod", "tier": 7},
+    }
+
+    instance, issues = load_dataclass(data, Container)
+
+    assert instance is None
+    assert any(i.field_path == "labels.tier" for i in issues)
+
+
+def test_multiple_errors_across_the_document_are_all_collected():
+    data = {"leaf": {"count": "x"}, "bogus": 1}
+
+    instance, issues = load_dataclass(data, Container)
+
+    field_paths = {i.field_path for i in issues}
+    assert instance is None
+    assert "id" in field_paths
+    assert "leaf.name" in field_paths
+    assert "leaf.count" in field_paths
+    assert "bogus" in field_paths
