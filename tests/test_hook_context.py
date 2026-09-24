@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _engine_test_helpers import init_repo, make_resolution  # noqa: E402
 
 from ccpr._vendor import yaml  # noqa: E402
-from ccpr.engine import flow, inbox, runs, session  # noqa: E402
+from ccpr.engine import flow, inbox, integrity, runs, session  # noqa: E402
 from ccpr.hooks import context  # noqa: E402
 from ccpr.hooks.context_harness import ContextResult  # noqa: E402
 from ccpr.resolver import resolve  # noqa: E402
@@ -280,11 +280,16 @@ def test_bound_run_line_degrades_gracefully_for_a_corrupt_run_file(tmp_path):
     assert "could not be loaded" in line
 
 
-def test_bound_run_line_sanitizes_and_caps_a_corrupt_run_files_error_message(tmp_path):
-    """A schema-validation error's message can echo back a fragment of
-    the bad file's own content (see ccpr.schema.document's issue
-    formatting) -- a corrupt run file is exactly the kind of low-trust
-    content this hook must not forward verbatim into its own output.
+def test_bound_run_line_flags_a_tampered_run_files_integrity_failure(tmp_path):
+    """A hand-edited run file with well-formed frontmatter fences, but
+    never re-recorded via `ccpr.engine.integrity.record_write()`,
+    matches neither this engine's own last recorded write nor the last
+    git-committed version -- `runs.RunTamperedError`, the tamper-check
+    layer underneath the state guard (defense in depth: see that
+    module's docstring). This is exactly the signal a human should
+    see as such, not conflated with an ordinary corrupt/missing file
+    -- and the forged content itself must still never reach hook
+    output unsanitized.
     """
     resolution, project = _resolution_and_project(tmp_path)
     run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
@@ -296,6 +301,37 @@ def test_bound_run_line_sanitizes_and_caps_a_corrupt_run_files_error_message(tmp
 
     line = context.bound_run_line(resolution, project, "sess-1")
 
+    assert "failed its integrity check" in line
+    assert "\x1b" not in line
+    assert "\x07" not in line
+    assert "\n" not in line
+    assert len(line) < 300
+
+
+def test_bound_run_line_sanitizes_and_caps_a_schema_invalid_run_files_error_message(tmp_path):
+    """A run file whose frontmatter matches this engine's own last
+    recorded write (`ccpr.engine.integrity.record_write()`) passes the
+    tamper check -- but can still fail ordinary schema validation
+    (disk corruption after a legitimate write, a future schema change
+    applied to an old file, ...). Must degrade to the *other*,
+    distinct "could not be loaded" wording, not the tamper-check one --
+    and the schema error's own message (which can echo back a
+    fragment of the bad content, see `ccpr.schema.document`'s issue
+    formatting) must still be sanitized/capped.
+    """
+    resolution, project = _resolution_and_project(tmp_path)
+    run_state = runs.start(resolution, "fixture-playbook", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+    malicious = "status: 'open\x1b[31mnotes: " + ("x" * 500) + "\ncontrol\x07chars"
+    integrity.record_write(project, run_state.run, malicious)
+    (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").write_text(
+        f"---\n{malicious}\n---\n", encoding="utf-8"
+    )
+
+    line = context.bound_run_line(resolution, project, "sess-1")
+
+    assert "could not be loaded" in line
+    assert "failed its integrity check" not in line
     assert "\x1b" not in line
     assert "\x07" not in line
     assert "\n" not in line
