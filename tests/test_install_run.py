@@ -1,0 +1,139 @@
+"""Tests for `ccpr.install.run` -- the `ccpr init` orchestrator."""
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from ccpr.install.run import EXIT_FAILURE, EXIT_OK, EXIT_USAGE_ERROR, run_init
+
+FIXTURE_CCPR_ROOT = Path(__file__).resolve().parent / "fixtures" / "ccpr_root"
+
+
+@pytest.fixture
+def ccpr_root(tmp_path):
+    dest = tmp_path / "ccpr_root"
+    shutil.copytree(FIXTURE_CCPR_ROOT, dest)
+    return dest
+
+
+@pytest.fixture
+def git_project_root(tmp_path):
+    root = tmp_path / "project"
+    root.mkdir()
+    subprocess.run(["git", "init"], cwd=root, check=True, capture_output=True, text=True)
+    return root
+
+
+def _snapshot(project_root):
+    files = {}
+    for path in sorted(project_root.rglob("*")):
+        if path.is_file():
+            files[str(path.relative_to(project_root))] = path.read_bytes()
+    return files
+
+
+def test_fresh_init_succeeds_and_writes_the_expected_layout(ccpr_root, git_project_root):
+    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_OK, outcome.errors
+    assert (git_project_root / ".ccpr-local" / "playbooks" / ".gitkeep").is_file()
+    assert (git_project_root / ".ccpr-state" / "runs" / ".gitkeep").is_file()
+    assert (git_project_root / ".ccpr-state" / "inbox" / "incoming" / ".gitkeep").is_file()
+    assert (git_project_root / ".claude" / "agents" / "agent-one.md").is_file()
+    assert (git_project_root / ".claude" / "agents" / "agent-two.md").is_file()
+    assert (git_project_root / ".claude" / "settings.json").is_file()
+
+
+def test_second_run_is_byte_identical(ccpr_root, git_project_root):
+    run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    before = _snapshot(git_project_root)
+
+    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_OK, outcome.errors
+    assert _snapshot(git_project_root) == before
+
+
+def test_non_git_project_non_interactive_fails_without_prompting(ccpr_root, tmp_path):
+    project_root = tmp_path / "not-a-repo"
+    project_root.mkdir()
+
+    outcome = run_init(ccpr_root, project=project_root, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert any("git" in e.lower() for e in outcome.errors)
+    assert not (project_root / ".git").exists()
+
+
+def test_non_git_project_interactive_yes_runs_git_init_and_proceeds(ccpr_root, tmp_path):
+    project_root = tmp_path / "not-a-repo-yet"
+    project_root.mkdir()
+
+    outcome = run_init(
+        ccpr_root,
+        project=project_root,
+        non_interactive=False,
+        input_fn=lambda _prompt: "y",
+        stdin_isatty=True,
+    )
+
+    assert outcome.exit_code == EXIT_OK, outcome.errors
+    assert (project_root / ".git").is_dir()
+
+
+def test_non_git_project_interactive_no_aborts(ccpr_root, tmp_path):
+    project_root = tmp_path / "declined"
+    project_root.mkdir()
+
+    outcome = run_init(
+        ccpr_root,
+        project=project_root,
+        non_interactive=False,
+        input_fn=lambda _prompt: "n",
+        stdin_isatty=True,
+    )
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert not (project_root / ".git").exists()
+
+
+def test_no_project_root_detectable_is_a_usage_error(ccpr_root):
+    outcome = run_init(ccpr_root, project=None, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_USAGE_ERROR
+
+
+def test_agent_conflict_fails_the_run(ccpr_root, git_project_root):
+    dest_dir = git_project_root / ".claude" / "agents"
+    dest_dir.mkdir(parents=True)
+    (dest_dir / "agent-one.md").write_text("project-authored, not a ccpr copy\n")
+
+    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert any("agent-one.md" in e for e in outcome.errors)
+    assert (dest_dir / "agent-one.md").read_text() == "project-authored, not a ccpr copy\n"
+
+
+def test_invalid_settings_json_fails_and_leaves_file_untouched(ccpr_root, git_project_root):
+    settings_path = git_project_root / ".claude" / "settings.json"
+    settings_path.parent.mkdir(parents=True)
+    settings_path.write_text("{not valid json", encoding="utf-8")
+
+    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert settings_path.read_text(encoding="utf-8") == "{not valid json"
+
+
+def test_json_summary_is_valid_json_and_reports_ok(ccpr_root, git_project_root):
+    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    payload = outcome.as_json_dict()
+    encoded = json.dumps(payload)
+    decoded = json.loads(encoded)
+    assert decoded["ok"] is True
+    assert decoded["exit_code"] == EXIT_OK
