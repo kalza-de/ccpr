@@ -33,9 +33,11 @@ also validates it and checks the configured work-item provider is
 actually usable: for the `youtrack` provider, that its token resolves
 and a real authenticated request against the instance succeeds — a
 broken token or an unreachable host is reported as a failure, never
-silently treated as "no work-item tracker configured". A missing
-`ccpr.config.yml` is reported as informational, not a failure; a later
-project-setup playbook creates it.
+silently treated as "no work-item tracker configured"; for the
+`files` provider, a not-yet-created state directory is only a
+warning, since it's created lazily on first work-item write, not by
+`init`. A missing `ccpr.config.yml` is reported as informational, not
+a failure; a later project-setup playbook creates it.
 
 Runs non-interactively by default. If the project isn't a git
 repository yet, `init` offers to run `git init` when stdin is a TTY;

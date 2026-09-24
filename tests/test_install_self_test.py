@@ -204,8 +204,25 @@ def test_invalid_ccpr_config_yml_is_a_fail_with_validation_details(ccpr_root, tm
 
     fails = _fails(results)
     assert fails != []
-    assert any(r.id == "config-invalid" for r in fails)
+    assert any(r.id.startswith("config-invalid:") for r in fails)
     assert any("youtrack" in r.message.lower() for r in fails)
+
+
+def test_invalid_config_with_two_independent_issues_gets_two_distinct_ids(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root,
+        "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: always\n",
+    )
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    ids = {r.id for r in fails if r.id.startswith("config-invalid:")}
+    assert len(ids) == 2
+    assert ids == {"config-invalid:work_items", "config-invalid:companion_level"}
 
 
 def test_valid_config_with_files_provider_and_existing_workitems_dir_is_ok(ccpr_root, tmp_path):
@@ -291,14 +308,37 @@ def test_youtrack_provider_with_missing_token_file_is_a_fail(ccpr_root, tmp_path
     assert any(str(missing_token_path) in r.message for r in fails)
 
 
+def test_youtrack_provider_with_oversized_token_file_is_a_fail_not_a_big_read(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    token_path = tmp_path / "huge-token-file"
+    token_path.write_text("x" * (8192 + 1), encoding="utf-8")
+    _write_project_config(
+        project_root, _youtrack_config_text("https://youtrack.invalid", token_file=str(token_path))
+    )
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    assert any(r.id == "workitems-youtrack-token" for r in fails)
+    assert any("larger than" in r.message for r in fails)
+
+
 class _YoutrackTestHandler(http.server.BaseHTTPRequestHandler):
     """Minimal stand-in for the YouTrack `/api/users/me` endpoint."""
 
     response_code = 200
     seen_authorization = []
+    redirect_target = None  # set to a path to make the ping path respond 302 there
 
     def do_GET(self):  # noqa: N802 -- BaseHTTPRequestHandler's naming convention.
         type(self).seen_authorization.append(self.headers.get("Authorization"))
+        if type(self).redirect_target is not None and self.path.startswith("/api/users/me"):
+            self.send_response(302)
+            self.send_header("Location", type(self).redirect_target)
+            self.end_headers()
+            return
         self.send_response(type(self).response_code)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -316,6 +356,7 @@ def youtrack_server():
     """
     _YoutrackTestHandler.response_code = 200
     _YoutrackTestHandler.seen_authorization = []
+    _YoutrackTestHandler.redirect_target = None
     server = http.server.HTTPServer(("127.0.0.1", 0), _YoutrackTestHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -382,6 +423,55 @@ def test_youtrack_reachable_with_404_is_a_fail(ccpr_root, tmp_path, monkeypatch,
     reachable = _result(results, "workitems-youtrack-reachable")
     assert reachable.status == "fail"
     assert "404" in reachable.message
+
+
+def test_youtrack_reachable_never_follows_a_redirect_off_base_url(ccpr_root, tmp_path, monkeypatch, youtrack_server):
+    # A redirect target on the *same* server: if it were followed, the
+    # server would see a second GET (with the Authorization header
+    # re-sent) for it. Refusing the redirect must mean that second
+    # request never happens, regardless of same- or cross-host target.
+    _YoutrackTestHandler.redirect_target = "/elsewhere"
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root, _youtrack_config_text(_base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
+    )
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+
+    results = self_test(project_root, ccpr_root)
+
+    reachable = _result(results, "workitems-youtrack-reachable")
+    assert reachable.status == "fail"
+    assert "302" in reachable.message
+    assert len(_YoutrackTestHandler.seen_authorization) == 1
+    for r in results:
+        assert "super-secret-token-value" not in r.message
+
+
+def test_youtrack_token_with_an_embedded_newline_is_a_fail_and_never_leaks_the_token(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server
+):
+    # A token containing a control character trips http.client's own
+    # header-injection guard when the Authorization header is sent.
+    # That guard's own exception message embeds the raw (invalid)
+    # header value -- i.e. the token -- so this must be caught and
+    # turned into a generic message, not str(exc).
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root, _youtrack_config_text(_base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
+    )
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "secret-value\r\nX-Injected: evil")
+
+    results = self_test(project_root, ccpr_root)
+
+    reachable = _result(results, "workitems-youtrack-reachable")
+    assert reachable.status == "fail"
+    for r in results:
+        assert "secret-value" not in r.message
+        assert "X-Injected" not in r.message
 
 
 def test_youtrack_unreachable_host_is_a_fail(ccpr_root, tmp_path, monkeypatch):

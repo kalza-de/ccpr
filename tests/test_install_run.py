@@ -133,7 +133,7 @@ def test_failing_self_test_check_fails_the_run(ccpr_root, git_project_root):
     assert outcome.exit_code == EXIT_FAILURE
     assert any("self-test" in e for e in outcome.errors)
     self_test_ids = {r["id"] for r in outcome.self_test_results}
-    assert "config-invalid" in self_test_ids
+    assert "config-invalid:work_items" in self_test_ids
 
 
 def test_invalid_settings_json_fails_and_leaves_file_untouched(ccpr_root, git_project_root):

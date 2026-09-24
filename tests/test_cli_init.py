@@ -119,7 +119,7 @@ def test_invalid_config_fails_the_self_test_and_json_reports_it(tmp_path):
     assert result.returncode != 0
     payload = json.loads(result.stdout)
     assert payload["ok"] is False
-    assert any(r["id"] == "config-invalid" and r["status"] == "fail" for r in payload["self_test"])
+    assert any(r["id"] == "config-invalid:work_items" and r["status"] == "fail" for r in payload["self_test"])
 
 
 def test_project_owned_agent_conflict_exits_nonzero_and_is_not_overwritten(tmp_path):
