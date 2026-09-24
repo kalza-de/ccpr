@@ -237,35 +237,45 @@ def test_load_credentials_file_ignores_project_root_check_when_not_given(tmp_pat
     assert doc.credentials == {}
 
 
-def test_resolve_token_refuses_a_dir_inside_the_project_root(tmp_path):
-    project_root = tmp_path / "project"
-    project_root.mkdir()
-    path = project_root / ".ccpr-secrets" / "credentials.yml"
-
-    resolved, error = credentials.resolve_token("https://example.com", path=path, project_root=project_root)
-
-    assert resolved is None
-    assert "outside the project" in error.lower()
+def _resolve_token_error(path, project_root):
+    _resolved, error = credentials.resolve_token("https://example.com", path=path, project_root=project_root)
+    return error
 
 
-def test_has_credential_raises_for_a_dir_inside_the_project_root(tmp_path):
-    project_root = tmp_path / "project"
-    project_root.mkdir()
-    path = project_root / ".ccpr-secrets" / "credentials.yml"
-
-    with pytest.raises(credentials.CredentialsError, match="outside the project"):
+def _has_credential_error(path, project_root):
+    with pytest.raises(credentials.CredentialsError) as excinfo:
         credentials.has_credential("https://example.com", path=path, project_root=project_root)
+    return str(excinfo.value)
 
 
-def test_upsert_credential_refuses_a_dir_inside_the_project_root(tmp_path):
-    project_root = tmp_path / "project"
-    project_root.mkdir()
-    path = project_root / ".ccpr-secrets" / "credentials.yml"
-
-    with pytest.raises(credentials.CredentialsError, match="outside the project"):
+def _upsert_credential_error(path, project_root):
+    with pytest.raises(credentials.CredentialsError) as excinfo:
         credentials.upsert_credential(
             "https://example.com", CredentialEntry(token_env="X"), path=path, project_root=project_root
         )
+    return str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    "call_entry_point",
+    [_resolve_token_error, _has_credential_error, _upsert_credential_error],
+    ids=["resolve_token", "has_credential", "upsert_credential"],
+)
+def test_project_root_check_is_forwarded_by_every_entry_point(tmp_path, call_entry_point):
+    """`resolve_token`/`has_credential`/`upsert_credential` all funnel the
+    "inside the project root" rejection through `load_credentials_file()` /
+    `_verify_credentials_location()` -- the full location-safety matrix is
+    covered by the `test_load_credentials_file_*` tests above. This only
+    pins that `project_root` is actually forwarded by each public entry
+    point, not the matrix itself.
+    """
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    path = project_root / ".ccpr-secrets" / "credentials.yml"
+
+    error = call_entry_point(path, project_root)
+
+    assert "outside the project" in error.lower()
     assert not path.exists()
 
 

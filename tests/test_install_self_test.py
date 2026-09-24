@@ -57,14 +57,6 @@ def _fails(results):
     return [r for r in results if r.status == "fail"]
 
 
-def test_result_is_a_structured_check_result():
-    result = CheckResult(id="x", status="ok", message="fine")
-
-    assert result.id == "x"
-    assert result.status == "ok"
-    assert result.message == "fine"
-
-
 def test_healthy_install_has_no_failures(ccpr_root, tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()

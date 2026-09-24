@@ -15,14 +15,6 @@ import pytest
 from ccpr.install.atomic import write_atomic
 
 
-def test_writes_the_given_text(tmp_path):
-    target = tmp_path / "out.txt"
-
-    write_atomic(target, "hello\n")
-
-    assert target.read_text(encoding="utf-8") == "hello\n"
-
-
 def test_overwrites_existing_content(tmp_path):
     target = tmp_path / "out.txt"
     target.write_text("old\n", encoding="utf-8")
@@ -85,9 +77,20 @@ def test_mode_is_applied_to_the_file_from_creation_not_via_a_later_chmod(tmp_pat
     assert (target.stat().st_mode & 0o777) == 0o600
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file mode bits, not meaningful on Windows")
 def test_mode_none_keeps_default_permissive_behaviour_unchanged(tmp_path):
-    target = tmp_path / "out.txt"
+    # `mode=None` must not accidentally inherit the strict-mode caller's
+    # 0o600 behaviour -- it should keep going through `write_text()`,
+    # i.e. the umask-governed default (here forced to a known umask so
+    # the assertion isn't at the mercy of the test runner's umask).
+    import os
 
-    write_atomic(target, "hello\n")
+    target = tmp_path / "out.txt"
+    previous_umask = os.umask(0o022)
+    try:
+        write_atomic(target, "hello\n")
+    finally:
+        os.umask(previous_umask)
 
     assert target.read_text(encoding="utf-8") == "hello\n"
+    assert (target.stat().st_mode & 0o777) == 0o644

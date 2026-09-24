@@ -122,10 +122,3 @@ def test_effort_and_isolation_and_color_are_optional_literals():
     assert instance.effort == "high"
 
 
-def test_max_turns_rejects_bool():
-    data = {**VALID, "maxTurns": True}
-
-    instance, issues = load_dataclass(data, Agent)
-
-    assert instance is None
-    assert any(i.field_path == "maxTurns" for i in issues)

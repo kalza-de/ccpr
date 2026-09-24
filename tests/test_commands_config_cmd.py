@@ -624,7 +624,7 @@ def test_write_youtrack_credentials_without_youtrack_provider_is_rejected(capsys
     assert not credentials.credentials_path().is_file()
 
 
-def test_write_json_output_reports_credentials_path_when_written(capsys, project, credentials_dir):
+def test_write_json_output_reports_the_full_credentials_subset_when_written(capsys, project, credentials_dir):
     answers = _write_answers(
         project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
     )
@@ -637,19 +637,6 @@ def test_write_json_output_reports_credentials_path_when_written(capsys, project
     payload = json.loads(out)
     assert payload["credentials_written"] is True
     assert payload["credentials_path"] == str(credentials.credentials_path())
-
-
-def test_write_json_output_reports_the_binding_when_written(capsys, project, credentials_dir):
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
-    )
-
-    code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), "--json"
-    )
-
-    assert code == 0, err
-    payload = json.loads(out)
     assert payload["credentials_source"] == "$YOUTRACK_TOKEN"
     assert payload["credentials_base_url"] == "https://youtrack.invalid"
 
@@ -670,20 +657,7 @@ def test_write_json_dry_run_reports_the_binding(capsys, project, credentials_dir
     assert payload["credentials_base_url"] == "https://youtrack.invalid"
 
 
-def test_write_json_output_omits_the_binding_when_no_credentials_answer_given(capsys, project, credentials_dir):
-    answers = _write_answers(project, YOUTRACK_ANSWERS)
-
-    code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), "--json"
-    )
-
-    assert code == 0, err
-    payload = json.loads(out)
-    assert payload["credentials_source"] is None
-    assert payload["credentials_base_url"] is None
-
-
-def test_write_without_youtrack_credentials_answer_reports_credentials_not_written(capsys, project, credentials_dir):
+def test_write_json_output_reports_credentials_not_written_when_no_answer_given(capsys, project, credentials_dir):
     answers = _write_answers(project, YOUTRACK_ANSWERS)
 
     code, out, err = _run(
@@ -693,6 +667,8 @@ def test_write_without_youtrack_credentials_answer_reports_credentials_not_writt
     assert code == 0, err
     payload = json.loads(out)
     assert payload["credentials_written"] is False
+    assert payload["credentials_source"] is None
+    assert payload["credentials_base_url"] is None
 
 
 # ------------------------------------------------------- show + credentials
