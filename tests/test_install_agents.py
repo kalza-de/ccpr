@@ -157,6 +157,107 @@ def test_pre_existing_symlink_at_destination_is_a_conflict_not_followed(ccpr_roo
     assert (dest_dir / "agent-one.md").is_symlink()
 
 
+def test_poisoned_managed_block_entry_outside_agents_dir_is_never_deleted(ccpr_root, project_root):
+    # An attacker (or an accidental hand-edit inside the "managed"
+    # markers, which nothing enforces users to stay out of) plants a
+    # traversal entry in a project's own .gitignore. sync_agents()
+    # must never trust *any* line inside the managed block as a
+    # deletion target unless it actually matches
+    # ".claude/agents/<name>.md" -- see the stale-removal step.
+    canary = project_root.parent / "canary.txt"
+    canary.write_text("do not delete me\n")
+    project_root.mkdir(exist_ok=True)
+    (project_root / ".gitignore").write_text(
+        f"{GITIGNORE_MANAGED_START}\n"
+        "../canary.txt\n"
+        f"{GITIGNORE_MANAGED_END}\n"
+    )
+
+    result = sync_agents(ccpr_root, project_root)
+
+    assert canary.is_file()
+    assert canary.read_text() == "do not delete me\n"
+    assert "../canary.txt" not in result.removed
+
+
+def test_poisoned_managed_block_entry_with_absolute_path_is_never_deleted(ccpr_root, project_root, tmp_path):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("do not delete me either\n")
+    project_root.mkdir(exist_ok=True)
+    (project_root / ".gitignore").write_text(
+        f"{GITIGNORE_MANAGED_START}\n"
+        f"{victim}\n"
+        f"{GITIGNORE_MANAGED_END}\n"
+    )
+
+    sync_agents(ccpr_root, project_root)
+
+    assert victim.is_file()
+    assert victim.read_text() == "do not delete me either\n"
+
+
+def test_poisoned_managed_block_entry_is_not_silently_adopted_either(ccpr_root, project_root):
+    # Beyond "not deleted": a bogus entry must not leak back into the
+    # rewritten gitignore block as if it were a legitimate ccpr copy.
+    project_root.mkdir(exist_ok=True)
+    (project_root / ".gitignore").write_text(
+        f"{GITIGNORE_MANAGED_START}\n"
+        "../../etc/passwd\n"
+        f"{GITIGNORE_MANAGED_END}\n"
+    )
+
+    sync_agents(ccpr_root, project_root)
+
+    gitignore = (project_root / ".gitignore").read_text()
+    assert "../../etc/passwd" not in gitignore
+
+
+def test_directory_sitting_at_an_agent_destination_is_a_conflict_not_a_crash(ccpr_root, project_root):
+    dest_dir = _dest_agents_dir(project_root)
+    dest_dir.mkdir(parents=True)
+    (dest_dir / "agent-one.md").mkdir()  # a directory, not a file or symlink
+
+    result = sync_agents(ccpr_root, project_root)
+
+    assert not result.ok
+    assert ".claude/agents/agent-one.md" in result.conflicts
+    assert (dest_dir / "agent-one.md").is_dir()
+
+
+def test_duplicate_start_marker_is_not_trusted_and_original_lines_survive(ccpr_root, project_root):
+    project_root.mkdir(exist_ok=True)
+    gitignore_path = project_root / ".gitignore"
+    malformed = (
+        "custom-rule/\n"
+        f"{GITIGNORE_MANAGED_START}\n"
+        "old1\n"
+        f"{GITIGNORE_MANAGED_START}\n"
+        "old2\n"
+        f"{GITIGNORE_MANAGED_END}\n"
+        "after-block-rule\n"
+    )
+    gitignore_path.write_text(malformed)
+
+    sync_agents(ccpr_root, project_root)
+
+    content = gitignore_path.read_text()
+    # Nothing from the malformed original is silently dropped --
+    # ccpr appends a fresh, unambiguous block instead of guessing
+    # which of the two START markers it should pair with the END.
+    assert "custom-rule/" in content
+    assert "old1" in content
+    assert "old2" in content
+    assert "after-block-rule" in content
+    assert content.count(GITIGNORE_MANAGED_END) >= 1
+
+
+def test_no_temp_files_left_behind_after_gitignore_write(ccpr_root, project_root):
+    sync_agents(ccpr_root, project_root)
+
+    names = [p.name for p in project_root.iterdir()]
+    assert not any(n.endswith(".tmp") for n in names)
+
+
 def test_existing_managed_gitignore_block_is_replaced_in_place(ccpr_root, project_root):
     project_root.mkdir(exist_ok=True)
     gitignore_path = project_root / ".gitignore"
