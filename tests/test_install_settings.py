@@ -7,6 +7,7 @@ import pytest
 from ccpr.install.settings import (
     DENIED_TOOL,
     InvalidSettingsError,
+    hook_command,
     merge_settings,
 )
 from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
@@ -185,3 +186,54 @@ def test_non_object_json_raises_and_leaves_file_untouched(tmp_path):
         merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
 
     assert settings_path.read_text(encoding="utf-8") == "[1, 2, 3]"
+
+
+def test_symlink_at_settings_path_is_refused_not_read_through(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    secret = tmp_path.parent / "secret.json"
+    secret.write_text('{"api_key": "super-secret"}', encoding="utf-8")
+    settings_path.symlink_to(secret)
+
+    with pytest.raises(InvalidSettingsError):
+        merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    # The symlink target must never be modified, and the symlink
+    # itself must still point where it did (never replaced/followed).
+    assert secret.read_text(encoding="utf-8") == '{"api_key": "super-secret"}'
+    assert settings_path.is_symlink()
+    assert settings_path.resolve() == secret.resolve()
+
+
+def test_foreign_hook_command_merely_containing_the_marker_substring_survives(tmp_path):
+    # A foreign command that happens to *mention* /.ccpr/hooks/ (e.g. a
+    # log message, an unrelated tool's own path) must not be mistaken
+    # for a ccpr-generated one -- only an exact match of the generated
+    # template counts.
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    foreign_command = 'echo "look, a path: /.ccpr/hooks/not-actually-mine.py"'
+    original = {
+        "hooks": {
+            "PreToolUse": [
+                {"matcher": "Bash", "hooks": [{"type": "command", "command": foreign_command, "timeout": 5}]}
+            ]
+        }
+    }
+    settings_path.write_text(json.dumps(original) + "\n", encoding="utf-8")
+
+    merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    data = _read_settings(tmp_path)
+    commands = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
+    assert foreign_command in commands
+
+
+def test_hook_command_rejects_a_script_name_it_did_not_generate_itself(tmp_path):
+    # Defense in depth: HookRegistryEntry.validate() already rejects
+    # this at the schema/loader boundary, but hook_command() must not
+    # rely solely on that -- a HookRegistry can be constructed
+    # directly (bypassing the loader's validate() call), so the
+    # command-string builder re-checks its own input.
+    with pytest.raises(ValueError):
+        hook_command('evil.py"; rm -rf ~ #')
