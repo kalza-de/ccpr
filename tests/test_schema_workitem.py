@@ -3,8 +3,10 @@ intra-document rules (`validate()`), enforced independently of which
 provider ever loads or writes the document.
 """
 
+import typing
+
 from ccpr.schema.loader import load_dataclass
-from ccpr.schema.workitem import OPEN_STATES, TERMINAL_STATES, Milestone, MilestonesFile, WorkItem
+from ccpr.schema.workitem import OPEN_STATES, TERMINAL_STATES, Milestone, MilestonesFile, WorkItem, WorkItemState
 
 VALID_STORY = {
     "id": "wi-a1b2c3",
@@ -115,6 +117,11 @@ def test_open_and_terminal_states_partition_the_full_state_literal():
     module (`ccpr.engine.gate`, `ccpr.commands.workitem_view`,
     `ccpr.engine.runs`, `ccpr.commands.workitem_cmd.STATE_CHOICES`)
     imports these two instead of redeclaring the same four strings.
+
+    Checked here as a test rather than a module-level `assert` (IC-17
+    fix pass #2, item 7): a bare `assert` in production code vanishes
+    entirely under `python -O`, silently dropping this guard exactly
+    when it matters least to lose it.
     """
-    assert set(OPEN_STATES) | set(TERMINAL_STATES) == {"open", "in-progress", "done", "wont-do"}
+    assert set(OPEN_STATES) | set(TERMINAL_STATES) == set(typing.get_args(WorkItemState))
     assert set(OPEN_STATES).isdisjoint(TERMINAL_STATES)
