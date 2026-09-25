@@ -184,6 +184,25 @@ def test_a_symlinked_ccpr_state_subdir_fails_init_with_a_clean_message(ccpr_root
     assert list(outside_target.iterdir()) == []
 
 
+def test_a_symlinked_ccpr_local_fails_init_with_a_clean_message(ccpr_root, git_project_root):
+    """Same refusal as the `.ccpr-state/runs` case above, for the other
+    directory `ensure_layout()` scaffolds (`.ccpr-local/playbooks`,
+    IC-61 residual) -- routed through the same generic
+    `ccpr_paths.UnsafeStatePathError`, so no separate `except` clause
+    was needed in `run_init()` to surface it cleanly.
+    """
+    outside_target = git_project_root.parent / "ccpr-local-outside-target"
+    outside_target.mkdir()
+    (git_project_root / ".ccpr-local").symlink_to(outside_target)
+
+    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert any("symlink" in e.lower() for e in outcome.errors)
+    assert not any("unexpected error" in e.lower() for e in outcome.errors)
+    assert list(outside_target.iterdir()) == []
+
+
 def test_json_summary_is_valid_json_and_reports_ok(ccpr_root, git_project_root):
     outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
 

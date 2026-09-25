@@ -46,10 +46,64 @@ def test_a_symlinked_ccpr_state_subdir_raises_instead_of_creating_outside(tmp_pa
     tell that apart from an already-real directory, so `ccpr init`
     would happily write `.gitkeep` at whatever the symlink points to.
     """
-    outside_target = tmp_path.parent / "outside-target"
+    outside_target = tmp_path.parent / f"{tmp_path.name}-outside"
     outside_target.mkdir()
     (tmp_path / ".ccpr-state").mkdir()
     (tmp_path / ".ccpr-state" / "runs").symlink_to(outside_target)
+
+    with pytest.raises(UnsafeStatePathError, match="symlink"):
+        ensure_layout(tmp_path)
+
+    assert list(outside_target.iterdir()) == []
+
+
+# -- symlinked .gitkeep leaf / .ccpr-local (IC-61 residual) ------------------
+
+
+def test_a_dangling_gitkeep_symlink_is_refused_not_created_through(tmp_path):
+    """`.ccpr-state/runs/.gitkeep` itself can be a symlink a hostile
+    clone/merge delivers -- `verify_state_dir()`/`_target_dir()` only
+    pins the *directory* ancestors, the previous `gitkeep.touch(
+    exist_ok=True)` still transparently followed (or created through)
+    a symlinked leaf.
+    """
+    outside_target = tmp_path.parent / f"{tmp_path.name}-outside"
+    (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
+    (tmp_path / ".ccpr-state" / "runs" / ".gitkeep").symlink_to(outside_target / "pwned")
+
+    with pytest.raises(UnsafeStatePathError, match="symlink"):
+        ensure_layout(tmp_path)
+
+    assert not outside_target.exists()
+
+
+def test_a_gitkeep_symlink_to_an_existing_outside_file_is_refused_not_unchanged(tmp_path):
+    outside_target = tmp_path.parent / f"{tmp_path.name}-outside"
+    outside_target.mkdir()
+    (outside_target / "existing").write_text("x\n", encoding="utf-8")
+    (tmp_path / ".ccpr-state" / "runs").mkdir(parents=True)
+    (tmp_path / ".ccpr-state" / "runs" / ".gitkeep").symlink_to(outside_target / "existing")
+
+    with pytest.raises(UnsafeStatePathError, match="symlink"):
+        ensure_layout(tmp_path)
+
+
+def test_a_symlinked_ccpr_local_raises_instead_of_creating_outside(tmp_path):
+    outside_target = tmp_path.parent / f"{tmp_path.name}-outside"
+    outside_target.mkdir()
+    (tmp_path / ".ccpr-local").symlink_to(outside_target)
+
+    with pytest.raises(UnsafeStatePathError, match="symlink"):
+        ensure_layout(tmp_path)
+
+    assert list(outside_target.iterdir()) == []
+
+
+def test_a_symlinked_ccpr_local_playbooks_raises_instead_of_creating_outside(tmp_path):
+    outside_target = tmp_path.parent / f"{tmp_path.name}-outside"
+    outside_target.mkdir()
+    (tmp_path / ".ccpr-local").mkdir()
+    (tmp_path / ".ccpr-local" / "playbooks").symlink_to(outside_target)
 
     with pytest.raises(UnsafeStatePathError, match="symlink"):
         ensure_layout(tmp_path)
