@@ -1152,7 +1152,11 @@ def test_pass_with_conditions_rejects_an_unknown_milestone(project, ccpr_root):
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
-    with pytest.raises(gate.MilestoneNotFoundError):
+    # gate.DeferMilestoneNotFoundError (IC-17 fix pass #2, item 5) --
+    # renamed from gate.MilestoneNotFoundError to stop clashing by name
+    # with the unrelated runs.MilestoneNotFoundError (runs.start()'s
+    # own "--milestone doesn't exist" error).
+    with pytest.raises(gate.DeferMilestoneNotFoundError):
         gate.decide_gate(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             defer=["follow-up work"], milestone="does-not-exist", config=config,
