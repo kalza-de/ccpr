@@ -318,6 +318,32 @@ def test_update_item_can_clear_an_optional_field_with_explicit_none(provider):
     assert updated.fields.parent is None
 
 
+def test_update_item_rejects_retyping_an_epic_away_while_a_story_still_parents_to_it(provider):
+    epic = provider.create_item(title="Epic", type="epic", priority="medium")
+    story = provider.create_item(title="Story", type="story", priority="medium", parent=epic.fields.id)
+
+    with pytest.raises(workitems.WorkItemValidationError, match=story.fields.id):
+        provider.update_item(epic.fields.id, type="task")
+
+
+def test_update_item_allows_retyping_an_epic_with_no_dependents(provider):
+    epic = provider.create_item(title="Epic", type="epic", priority="medium")
+
+    updated = provider.update_item(epic.fields.id, type="task")
+
+    assert updated.fields.type == "task"
+
+
+def test_update_item_allows_retyping_an_epic_after_its_last_dependent_is_reparented(provider):
+    epic = provider.create_item(title="Epic", type="epic", priority="medium")
+    story = provider.create_item(title="Story", type="story", priority="medium", parent=epic.fields.id)
+    provider.update_item(story.fields.id, parent=None)
+
+    updated = provider.update_item(epic.fields.id, type="task")
+
+    assert updated.fields.type == "task"
+
+
 def test_set_state_updates_only_state(provider):
     created = provider.create_item(title="A", type="task", priority="low")
 
