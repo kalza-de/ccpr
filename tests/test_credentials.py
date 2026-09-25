@@ -406,6 +406,21 @@ def test_resolve_token_missing_credentials_file_is_a_clear_error(tmp_path):
     assert "no credentials for https://example.com" in error
 
 
+def test_resolve_token_with_a_malformed_base_url_is_a_clear_error_not_a_crash(tmp_path):
+    # http://[10.0.0.5] is malformed (an IPv4 literal in brackets) --
+    # urlsplit() itself raises ValueError here; normalize_base_url()
+    # must never let that escape as an uncaught crash. Fail closed: no
+    # entry can be found for something that can't even be normalized,
+    # same outcome as an ordinary "no credentials for" lookup miss.
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n")
+
+    resolved, error = credentials.resolve_token("http://[10.0.0.5]", path=path)
+
+    assert resolved is None
+    assert error is not None
+
+
 # --------------------------------------------- resolve_token insecure-http gate
 
 
@@ -462,9 +477,6 @@ def test_resolve_token_never_gates_an_https_entry_even_with_the_opt_in_set(monke
 
     assert error is None
     assert resolved.value == "the-token-value"
-
-
-# -------------------------------------------------------------- has_credential
 
 
 # --------------------------------------------------- insecure_http_warning
@@ -529,6 +541,17 @@ def test_insecure_http_warning_degrades_to_none_on_a_broken_credentials_file(tmp
     assert credentials.insecure_http_warning("http://10.0.0.5", path=path) is None
 
 
+def test_insecure_http_warning_degrades_to_none_for_a_malformed_base_url(tmp_path):
+    # http://[10.0.0.5] is malformed -- must never crash a status line.
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n")
+
+    assert credentials.insecure_http_warning("http://[10.0.0.5]", path=path) is None
+
+
+# -------------------------------------------------------------- has_credential
+
+
 def test_has_credential_true_with_source_description(monkeypatch, tmp_path):
     path = tmp_path / "credentials.yml"
     _write_credentials(path, "  https://example.com:443:\n    token_env: X\n")
@@ -543,6 +566,16 @@ def test_has_credential_false_when_no_entry(tmp_path):
     path = tmp_path / "credentials.yml"
 
     exists, source = credentials.has_credential("https://example.com", path=path)
+
+    assert exists is False
+    assert source is None
+
+
+def test_has_credential_false_for_a_malformed_base_url_not_a_crash(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n")
+
+    exists, source = credentials.has_credential("http://[10.0.0.5]", path=path)
 
     assert exists is False
     assert source is None
@@ -606,6 +639,14 @@ def test_upsert_credential_rejects_an_entry_with_both_sources(tmp_path):
         credentials.upsert_credential(
             "https://example.com", CredentialEntry(token_env="X", token_file="/tmp/y"), path=path
         )
+    assert not path.exists()
+
+
+def test_upsert_credential_rejects_a_malformed_base_url_not_a_crash(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    with pytest.raises(credentials.CredentialsError):
+        credentials.upsert_credential("http://[10.0.0.5]", CredentialEntry(token_env="X"), path=path)
     assert not path.exists()
 
 
