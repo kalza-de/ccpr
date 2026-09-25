@@ -21,7 +21,7 @@ from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 from ccpr.schema.criteria import ArtifactCriterion, CommandCriterion, ManualCriterion, ReviewCriterion
 from ccpr.schema.phase import PhaseManifest
 from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItem
-from ccpr.schema.run import Decision
+from ccpr.schema.run import Condition, Decision
 
 from _engine_test_helpers import commit_all, git, init_repo
 
@@ -1254,3 +1254,88 @@ def test_record_verdict_fails_when_a_criterion_errors_not_just_when_it_fails(pro
 
     assert report.criteria[0].status == "error"
     assert report.verdict == "failed"
+
+
+# ---------------------------------------------------------------------------
+# systemic pattern: one full-CriterionResult test per criterion kind
+#
+# The mutation report's dominant survivor pattern is CriterionResult's
+# non-`.status` fields (`.type`, `.detail`) going unasserted at most
+# construction sites -- rather than upgrading every existing test, one
+# test per criterion *kind* below compares the complete result.
+# ---------------------------------------------------------------------------
+
+
+def test_evaluate_artifact_criterion_reports_the_full_criterion_result(project, ccpr_root):
+    (project / "docs").mkdir()
+    (project / "docs" / "SECURITY.md").write_text("# Auth\n\nDetails.\n")
+    manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["Auth"])])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "artifact", "pass", detail="docs/SECURITY.md: all sections present"
+    )
+
+
+def test_evaluate_command_criterion_reports_the_full_criterion_result(project, ccpr_root):
+    manifest = _manifest("build", exit=[CommandCriterion(type="command", run="ok")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config(commands={"ok": "true"}))
+
+    assert report.criteria[0] == gate.CriterionResult("exit[0]", "command", "pass", detail="exit 0")
+
+
+def test_evaluate_review_criterion_reports_the_full_criterion_result(project, ccpr_root):
+    manifest = _manifest("build", exit=[ReviewCriterion(type="review", by="reviewer", check="looks good")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "review", "pending", detail="looks good", judge="reviewer"
+    )
+
+
+def test_evaluate_manual_criterion_reports_the_full_criterion_result(project, ccpr_root):
+    manifest = _manifest("build", gate_by="qa", exit=[ManualCriterion(type="manual", check="human ok")])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "manual", "pending", detail="human ok", judge="qa"
+    )
+
+
+def test_evaluate_condition_criterion_reports_the_full_criterion_result(project, ccpr_root):
+    build = _manifest("build", gate_by="qa")
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    condition = Condition(text="fix the flaky test", due="build", status="open")
+    runs.update(project, state.run, conditions=[condition])
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "condition[0]", "condition", "pending", detail="fix the flaky test", judge="qa"
+    )
+
+
+def test_evaluate_read_only_criterion_reports_the_full_criterion_result(project, ccpr_root):
+    ro = _manifest("review", read_only=True)
+    resolution = _resolution("pb", ["review"], {"review": ro})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    result = next(c for c in report.criteria if c.id == "read-only")
+    assert result == gate.CriterionResult(
+        "read-only", "read-only", "pass", detail="working tree unchanged since the phase began"
+    )
