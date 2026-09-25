@@ -274,11 +274,72 @@ def test_bugfix_playbook_dod_command_criterion_failing_blocks_the_dod(tmp_path):
 
 def test_bugfix_playbook_accepts_but_does_not_require_a_work_item(tmp_path):
     project_root = _make_real_project(tmp_path)
+    added = run_ccpr(
+        project_root, "item", "add", "--title", "Crash on save", "--type", "bug", "--priority", "high", "--json"
+    )
+    assert added.returncode == 0
+    item_id = json.loads(added.stdout)["fields"]["id"]
 
-    with_item = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", "BUG-1", "--json")
+    with_item = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id, "--json")
     assert with_item.returncode == 0
-    assert json.loads(with_item.stdout)["work_item"] == "BUG-1"
+    assert json.loads(with_item.stdout)["work_item"] == item_id
+
+    # start() mirrors the referenced item to "in-progress" (IC-17).
+    shown = run_ccpr(project_root, "item", "show", item_id, "--json")
+    assert json.loads(shown.stdout)["fields"]["state"] == "in-progress"
 
     without_item = run_ccpr(project_root, "runs", "start", "bugfix", "--json")
     assert without_item.returncode == 0
     assert json.loads(without_item.stdout)["work_item"] is None
+
+
+def test_bugfix_playbook_rejects_a_work_item_of_the_wrong_type(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    added = run_ccpr(
+        project_root, "item", "add", "--title", "New dashboard", "--type", "task", "--priority", "low", "--json"
+    )
+    item_id = json.loads(added.stdout)["fields"]["id"]
+
+    result = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id)
+
+    assert result.returncode == 1
+    assert "type" in (result.stdout + result.stderr).lower()
+    assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
+
+
+def test_bugfix_playbook_rejects_a_milestone(tmp_path):
+    # bugfix.md declares no `milestone:` policy at all -- resolves to
+    # the schema default MilestonePolicy(mode="none"), exercised here
+    # against the real, shipped playbook.
+    project_root = _make_real_project(tmp_path)
+
+    result = run_ccpr(project_root, "runs", "start", "bugfix", "--milestone", "sprint-1")
+
+    assert result.returncode == 1
+    assert "milestone" in (result.stdout + result.stderr).lower()
+    assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
+
+
+def test_bugfix_playbook_mirrors_the_work_item_on_dod_close_and_abort(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    added = run_ccpr(
+        project_root, "item", "add", "--title", "Crash on save", "--type", "bug", "--priority", "high", "--json"
+    )
+    item_id = json.loads(added.stdout)["fields"]["id"]
+
+    started = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id, "--json")
+    run_id = json.loads(started.stdout)["run"]
+
+    _write_sections(
+        project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
+    )
+    assert run_ccpr(project_root, "step", "done", "reproduce").returncode == 0
+    assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
+    gate = _judge(project_root, "exit[1]")
+    assert json.loads(gate.stdout)["verdict"] == "passed"
+
+    # not_reproducible ends the run via "end:rejected", which is outside
+    # IC-17's mirror scope (only "done"/"aborted" mirror) -- the item is
+    # left exactly as start()'s own mirror left it.
+    shown = run_ccpr(project_root, "item", "show", item_id, "--json")
+    assert json.loads(shown.stdout)["fields"]["state"] == "in-progress"

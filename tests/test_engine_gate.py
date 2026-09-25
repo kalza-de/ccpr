@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from ccpr.engine import flow, gate, gitops, runs
+from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 from ccpr.schema.criteria import ArtifactCriterion, CommandCriterion, ManualCriterion, ReviewCriterion
@@ -631,6 +632,26 @@ def test_dod_pass_closes_the_run(project, ccpr_root):
         runs.load_run(project, state.run)
 
 
+def test_dod_pass_mirrors_the_work_item_to_done(project, ccpr_root):
+    """`_advance()`'s `config` threading (IC-17) reaches
+    `runs.close()`'s `work_items_config` all the way from
+    `record_verdict()`'s own `config` argument.
+    """
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, dod=[ManualCriterion(type="manual", check="ship it")],
+        work_item_mode="optional",
+    )
+    config = _config()
+    item = FilesWorkItemProvider(project).create_item(title="ship it", type="task", priority="medium")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=config.work_items)
+    gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    gate.record_verdict(resolution, project, state.run, config, judgements={"dod[0]": (True, "shipped")})
+
+    assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "done"
+
+
 def test_dod_with_multiple_criteria_evaluates_every_one_of_them(project, ccpr_root):
     """`_run_criteria()`'s DoD loop iterates `resolved.playbook.dod or
     []` -- with two-or-more DoD criteria, every one of them must show up
@@ -873,6 +894,29 @@ def test_abort_closes_the_run(project, ccpr_root):
 
     with pytest.raises(runs.RunNotFoundError):
         runs.load_run(project, state.run)
+
+
+def test_abort_mirrors_the_work_item_back_to_open(project, ccpr_root):
+    """`decide_gate()`'s `config` threading (IC-17) reaches
+    `runs.close()`'s `work_items_config` for the `abort` branch too.
+    """
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build}, work_item_mode="optional")
+    config = _config(commands={"checks": "false"})
+    item = FilesWorkItemProvider(project).create_item(title="in flight", type="task", priority="medium")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=config.work_items
+    )
+
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    updated = runs.load_run(project, state.run)
+    decision = next(d for d in updated.decisions if d.state == "open")
+
+    gate.decide_gate(resolution, project, state.run, decision.id, "abort", config=config)
+
+    assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "open"
 
 
 # ---------------------------------------------------------------------------
