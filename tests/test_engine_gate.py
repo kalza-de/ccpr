@@ -726,6 +726,71 @@ def test_record_verdict_with_an_end_outcome_closes_the_run_and_reports_it(projec
         runs.load_run(project, state.run)
 
 
+def test_gate_on_a_run_stuck_mid_close_reports_no_gate_due(project, ccpr_root):
+    """A run whose gate-pass boundary for an ending outcome already
+    committed, but whose `close()` never got to run (a git-hook
+    rejection, a full disk, a mirror provider failure between its own
+    preflight and its actual `set_state()` call, ...) reports
+    `RunFinished` from `flow.next_action()` -- `_scope()` treats that
+    the same as "nothing due", which is accurate (there is no new
+    criterion to judge) but leaves `evaluate()`/`record_verdict()`
+    unable to do anything about it. `gate.resume_pending_close()`
+    (tested below) is the way out.
+    """
+    triage = _manifest("triage")
+    resolution = _resolution("pb", ["triage"], {"triage": triage}, outcomes={"triage": {"reject": "end:rejected"}})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    flow.record_outcome(resolution, project, state.run, "reject")
+    runs.update(project, state.run, gate_passed=True)
+    runs.commit_boundary(
+        project, state.run, "gate-pass", detail="phase: triage\noutcome: reject -> end:rejected"
+    )
+
+    with pytest.raises(gate.NotGateDueError):
+        gate.evaluate(resolution, project, state.run, None)
+
+
+def test_resume_pending_close_finishes_a_run_stuck_mid_close(project, ccpr_root):
+    """Regression (IC-17 fix pass, H1b): before this fix there was no
+    way to finish a run stuck in the state the test above constructs --
+    `flow.gate_passed()`'s own "already gate_passed" resume branch
+    (see its docstring) was only ever reachable from *inside*
+    `gate_passed()` itself, on a second call, which nothing in the
+    public `ccpr.engine.gate`/CLI surface ever made again -- there is
+    no public `runs close` to retry it directly.
+    """
+    triage = _manifest("triage")
+    resolution = _resolution("pb", ["triage"], {"triage": triage}, outcomes={"triage": {"reject": "end:rejected"}})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    flow.record_outcome(resolution, project, state.run, "reject")
+    runs.update(project, state.run, gate_passed=True)
+    runs.commit_boundary(
+        project, state.run, "gate-pass", detail="phase: triage\noutcome: reject -> end:rejected"
+    )
+
+    report = gate.resume_pending_close(resolution, project, state.run, None)
+
+    assert report is not None
+    assert report.closed is True
+    assert report.result == "rejected"
+    assert report.handoff is None
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+
+
+def test_resume_pending_close_returns_none_for_an_ordinary_run(project, ccpr_root):
+    """The common case -- a run with a gate genuinely due -- must not be
+    mistaken for a stuck close; `resume_pending_close()` returns `None`
+    so the caller proceeds with the ordinary `evaluate()`/
+    `record_verdict()` flow.
+    """
+    triage = _manifest("triage")
+    resolution = _resolution("pb", ["triage"], {"triage": triage})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    assert gate.resume_pending_close(resolution, project, state.run, None) is None
+
+
 def test_record_verdict_with_a_handoff_outcome_reports_the_handoff_target(project, ccpr_root):
     triage = _manifest("triage")
     resolution = _resolution(

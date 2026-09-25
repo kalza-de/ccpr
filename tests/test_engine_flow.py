@@ -716,6 +716,71 @@ def test_gate_passed_with_a_handoff_outcome_does_not_mirror_the_work_item(projec
     assert provider.get_item(item_id).fields.state == "in-progress"
 
 
+def _corrupt_workitems_store(project_root):
+    """Break `health_check()` for the `files` provider by dropping an
+    unparseable item file into the store -- `FilesWorkItemProvider.
+    _load_universe()` validates the *whole* store on every read (see
+    its module docstring), so this makes every subsequent provider
+    call (including `health_check()`) fail, regardless of which item
+    it's actually about.
+    """
+    workitems_dir = project_root / ".ccpr-state" / "workitems"
+    workitems_dir.mkdir(parents=True, exist_ok=True)
+    (workitems_dir / "wi-badbad.md").write_text("---\nid: wi-badbad\ntitle: broken\n---\n", encoding="utf-8")
+
+
+def test_gate_passed_with_an_end_outcome_does_not_commit_the_gate_pass_boundary_when_the_mirror_preflight_fails(
+    project, ccpr_root
+):
+    """Regression (IC-17 H1): before this fix, the ending-outcome branch
+    of `gate_passed()` committed the gate-pass boundary *first*, then
+    called `runs.close()`, whose own provider preflight (config/health)
+    could still raise -- leaving the run gate_passed with an ending
+    outcome recorded, but its file never deleted (a zombie run:
+    `next_action()` now reports `RunFinished`, so `ccpr gate` refuses
+    it with `NotGateDueError`, and there was no way to retry the close
+    via the CLI). The preflight must run *before* anything is
+    committed, so a failure here leaves the run exactly as it was --
+    still open, gate not passed -- ready for an ordinary retry once the
+    tracker is fixed.
+    """
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+        work_item_mode="optional",
+    )
+    item_id = make_work_item(project, state="open")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "not_reproducible")
+    log_before = _log(project)
+
+    _corrupt_workitems_store(project)
+    with pytest.raises(runs.WorkItemUnavailableError):
+        flow.gate_passed(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    # No boundary commit happened, and the run is untouched -- not
+    # gate_passed, still open, still there to retry.
+    assert _log(project) == log_before
+    reloaded = runs.load_run(project, state.run)
+    assert reloaded.gate_passed is False
+    assert reloaded.status == "open"
+
+    # Repair the store and retry: the run finishes closing normally.
+    (project / ".ccpr-state" / "workitems" / "wi-badbad.md").unlink()
+    result = flow.gate_passed(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    assert result == flow.RunFinished(result="rejected", handoff=None)
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "open"
+
+
 def test_gate_passed_with_an_end_outcome_removes_the_run_from_the_open_list(project, ccpr_root):
     resolution = make_resolution(
         "bugfix",

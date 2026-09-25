@@ -5,6 +5,7 @@ exit criteria or the playbook's definition of done).
 import json
 
 from ccpr.commands import context, gate_cmd, runs_cmd, steps_cmd
+from ccpr.engine import runs as runs_mod
 
 from _cli_engine_test_helpers import make_project, run_ccpr
 
@@ -181,6 +182,38 @@ def test_gate_reports_a_clean_error_when_the_workitems_provider_is_unavailable(t
 
     assert exit_code == context.EXIT_ENGINE_ERROR
     assert "not reachable" in capsys.readouterr().err
+
+
+def test_gate_finishes_a_run_stuck_mid_close_instead_of_reporting_no_gate_due(tmp_path, monkeypatch, capsys):
+    # Regression (IC-17 fix pass, H1b): construct the exact state an
+    # interrupted runs.close() leaves behind (the gate-pass boundary
+    # for an ending outcome already committed, but the run file still
+    # on disk) directly -- see gate.resume_pending_close()'s docstring
+    # for the real-world triggers (a git-hook rejection, a full disk,
+    # a mirror provider failure between preflight and set_state()).
+    # Before this fix `ccpr gate` refused this run with "no gate due".
+    project_root = make_project(tmp_path)
+    ccpr_root = project_root / ".ccpr"
+    monkeypatch.setenv("CCPR_SESSION_ID", "stuck-mid-close-session")
+    assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
+    assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
+    assert steps_cmd.run_outcome(["not_reproducible"], ccpr_root) == 0
+
+    ctx = context.build_context(ccpr_root, project=None)
+    run_id = context.resolve_run_id(ctx, None)
+    runs_mod.update(ctx.project_root, run_id, gate_passed=True)
+    runs_mod.commit_boundary(
+        ctx.project_root, run_id, "gate-pass", detail="phase: triage\noutcome: not_reproducible -> end:rejected"
+    )
+    capsys.readouterr()
+
+    exit_code = gate_cmd.run(["--json"], ccpr_root)
+
+    assert exit_code == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["closed"] is True
+    assert report["result"] == "rejected"
+    assert runs_mod.list_open(ctx.project_root).runs == []
 
 
 def test_gate_prompts_interactively_for_a_pending_manual_criterion(tmp_path, monkeypatch, capsys):
