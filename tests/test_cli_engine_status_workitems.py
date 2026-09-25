@@ -186,6 +186,27 @@ def test_status_survives_a_corrupted_work_item_store(tmp_path):
     assert "error" in payload["work_item"]
 
 
+def test_status_distinguishes_a_deleted_work_item_from_an_unavailable_provider(tmp_path):
+    """Regression (IC-17 fix pass, L5): `_work_item_view()` used to
+    catch `workitems.WorkItemNotFoundError` under the same broad
+    `workitems.WorkItemError` handler as a genuinely unreachable
+    provider, so `ccpr status` reported "work item: unavailable
+    (no work item wi-...)" for a run whose item was simply deleted --
+    misleading, since the tracker itself is perfectly reachable.
+    """
+    project_root = _make_project(tmp_path)
+    epic_id = _add_item(project_root, "--title", "Epic 1", "--type", "epic", "--priority", "high")
+    run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", epic_id)
+    (project_root / ".ccpr-state" / "workitems" / f"{epic_id}.md").unlink()
+
+    payload = _status_json(project_root)
+
+    assert payload["work_item"] == {"not_found": epic_id}
+
+    text_result = run_ccpr(project_root, "status")
+    assert f"work item: {epic_id} not found" in text_result.stdout
+
+
 def test_status_shows_a_notice_when_the_provider_is_unreachable(tmp_path, capsys, monkeypatch):
     # A real permission-denied `.ccpr-state` can't be used to exercise
     # this in a subprocess test: `.ccpr-state/workitems` and
