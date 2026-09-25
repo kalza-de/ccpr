@@ -79,6 +79,7 @@ def test_tagged_union_becomes_anyof_of_refs():
         "#/$defs/CommandCriterion",
         "#/$defs/ReviewCriterion",
         "#/$defs/ManualCriterion",
+        "#/$defs/WorkItemsCriterion",
     }
 
 

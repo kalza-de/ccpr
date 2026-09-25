@@ -10,6 +10,7 @@ from ccpr.schema.criteria import (
     Criterion,
     ManualCriterion,
     ReviewCriterion,
+    WorkItemsCriterion,
 )
 from ccpr.schema.loader import load_dataclass
 
@@ -104,6 +105,33 @@ def test_manual_criterion_loads():
     assert instance == ManualCriterion(type="manual", check="PO signed off")
 
 
+def test_workitems_criterion_loads_a_known_check():
+    data = {"type": "workitems", "check": "epic-done"}
+
+    instance, issues = load_dataclass(data, WorkItemsCriterion)
+
+    assert issues == []
+    assert instance == WorkItemsCriterion(type="workitems", check="epic-done")
+
+
+def test_workitems_criterion_rejects_an_unknown_check():
+    data = {"type": "workitems", "check": "epic-completed"}
+
+    instance, issues = load_dataclass(data, WorkItemsCriterion)
+
+    assert instance is None
+    assert any(i.field_path == "check" for i in issues)
+
+
+def test_workitems_criterion_requires_check():
+    data = {"type": "workitems"}
+
+    instance, issues = load_dataclass(data, WorkItemsCriterion)
+
+    assert instance is None
+    assert any(i.field_path == "check" for i in issues)
+
+
 def test_criterion_union_dispatches_on_type_field():
     from dataclasses import dataclass
 
@@ -117,6 +145,7 @@ def test_criterion_union_dispatches_on_type_field():
             {"type": "command", "run": "tests"},
             {"type": "review", "by": "code-reviewer", "check": "y"},
             {"type": "manual", "check": "z"},
+            {"type": "workitems", "check": "milestone-exists"},
         ]
     }
 
@@ -128,4 +157,5 @@ def test_criterion_union_dispatches_on_type_field():
         "CommandCriterion",
         "ReviewCriterion",
         "ManualCriterion",
+        "WorkItemsCriterion",
     ]
