@@ -414,3 +414,56 @@ def test_list_items_paginates_past_the_page_size(provider, fake, monkeypatch):
     items = provider.list_items()
 
     assert {i.fields.id for i in items} == {"TEST-1", "TEST-2"}
+
+
+# -- milestones -------------------------------------------------------
+
+
+def test_list_milestones_reads_fix_version_bundle_values(provider, fake):
+    fake.bundle_values["Fix versions"] = [{"name": "Sprint 1"}, {"name": "Sprint 2", "description": "Q1 release"}]
+
+    milestones = provider.list_milestones()
+
+    by_name = {m.name: m for m in milestones}
+    assert set(by_name) == {"Sprint 1", "Sprint 2"}
+    assert by_name["Sprint 2"].description == "Q1 release"
+
+
+def test_list_milestones_converts_a_release_date_to_iso(provider, fake):
+    # 2025-01-15T00:00:00Z in epoch milliseconds.
+    fake.bundle_values["Fix versions"] = [{"name": "Sprint 1", "releaseDate": 1736899200000}]
+
+    milestones = provider.list_milestones()
+
+    assert milestones[0].target == "2025-01-15"
+
+
+def test_list_milestones_empty_bundle_is_an_empty_list(provider, fake):
+    assert provider.list_milestones() == []
+
+
+def test_create_milestone_in_engine_mode_creates_a_bundle_value(provider, fake):
+    milestone = provider.create_milestone("Sprint 3", target="2025-06-01", description="mid-year")
+
+    assert milestone.name == "Sprint 3"
+    assert milestone.target == "2025-06-01"
+    assert milestone.description == "mid-year"
+    assert any(v["name"] == "Sprint 3" for v in fake.bundle_values["Fix versions"])
+
+
+def test_create_milestone_in_engine_mode_rejects_a_duplicate_name(provider, fake):
+    fake.bundle_values["Fix versions"] = [{"name": "Sprint 1"}]
+
+    with pytest.raises(WorkItemValidationError, match="Sprint 1"):
+        provider.create_milestone("Sprint 1")
+
+
+def test_create_milestone_in_human_mode_refuses_with_a_clear_message(fake, tmp_path):
+    human_provider = YouTrackWorkItemProvider(
+        tmp_path, make_config(milestone_mode="human"), token=fake.token, request_json=fake
+    )
+
+    with pytest.raises(WorkItemValidationError, match="tracker"):
+        human_provider.create_milestone("Sprint 1")
+
+    assert fake.bundle_values["Fix versions"] == []
