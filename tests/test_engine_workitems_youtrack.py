@@ -271,6 +271,20 @@ def test_provider_rejects_a_malformed_project_shape_at_construction():
         )
 
 
+@pytest.mark.parametrize("bad_base_url", ["https:10.0.0.5", "https:///x", "https://", "https:foo"])
+def test_provider_rejects_a_base_url_with_no_parseable_hostname(bad_base_url):
+    # Security review finding #12: YouTrackConfig's schema-level https
+    # check only looks at the scheme -- "https:10.0.0.5" has scheme
+    # "https" with urlsplit() reporting no hostname at all (it's parsed
+    # as an opaque path, not a network location), so a token could
+    # still end up resolved and sent nowhere sensible. The provider
+    # refuses this independently of the schema check.
+    with pytest.raises(WorkItemValidationError, match="hostname"):
+        YouTrackWorkItemProvider(
+            "/proj", make_config(base_url=bad_base_url), token="t", request_json=lambda *a, **k: None
+        )
+
+
 # -- get_item -------------------------------------------------------------
 
 
