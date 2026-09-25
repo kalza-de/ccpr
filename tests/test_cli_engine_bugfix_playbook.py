@@ -320,7 +320,7 @@ def test_bugfix_playbook_rejects_a_milestone(tmp_path):
     assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
 
 
-def test_bugfix_playbook_mirrors_the_work_item_on_dod_close_and_abort(tmp_path):
+def test_bugfix_playbook_mirrors_the_work_item_to_open_on_an_end_outcome(tmp_path):
     project_root = _make_real_project(tmp_path)
     added = run_ccpr(
         project_root, "item", "add", "--title", "Crash on save", "--type", "bug", "--priority", "high", "--json"
@@ -338,8 +338,8 @@ def test_bugfix_playbook_mirrors_the_work_item_on_dod_close_and_abort(tmp_path):
     gate = _judge(project_root, "exit[1]")
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
-    # not_reproducible ends the run via "end:rejected", which is outside
-    # IC-17's mirror scope (only "done"/"aborted" mirror) -- the item is
-    # left exactly as start()'s own mirror left it.
+    # not_reproducible ends the run via "end:rejected" -- an end:<reason>
+    # outcome mirrors a work item back to "open" the same way an abort
+    # does (PO decision), not just DoD-pass/abort as originally scoped.
     shown = run_ccpr(project_root, "item", "show", item_id, "--json")
-    assert json.loads(shown.stdout)["fields"]["state"] == "in-progress"
+    assert json.loads(shown.stdout)["fields"]["state"] == "open"

@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.engine import flow, gitops, runs
+from ccpr.engine import flow, gitops, runs, workitems
 from ccpr.resolver import resolve
 from ccpr.schema.run import Decision
 
-from _engine_test_helpers import commit_all, git, init_repo, make_resolution
+from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution, make_work_item
 
 FIXTURES = Path(__file__).parent / "fixtures" / "flow"
 
@@ -615,6 +615,114 @@ def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_targe
     close_message = git(project, "log", "-1", "--format=%B")
     assert "handoff" in close_message
     assert "incident-response" in close_message
+
+
+# -- work-item mirroring on an ending outcome (IC-17) -----------------------
+
+
+def test_gate_passed_with_an_end_outcome_named_done_still_mirrors_to_open_not_done(project, ccpr_root):
+    """Regression: `runs.close()`'s mirror decision must come from an
+    explicit request the caller makes, never be inferred from the
+    literal `result` text. A playbook outcome target `end:done`
+    produces `result="done"` -- textually identical to a passed DoD's
+    own `result="done"` -- even though this is an *end* outcome, which
+    mirrors to "open" (the same rule as abort), not "done". Before this
+    fix, `gate_passed()` had no `work_items_config` parameter at all
+    (it could never reach `runs.close()`'s mirror, regardless of a
+    perfectly valid config existing elsewhere) and the literal-string
+    match would have picked the wrong mirror target besides.
+    """
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "already_fixed": "end:done"}},
+        work_item_mode="optional",
+    )
+    item_id = make_work_item(project, state="open")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "already_fixed")
+
+    result = flow.gate_passed(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    assert result == flow.RunFinished(result="done", handoff=None)
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "open"
+
+
+def test_gate_passed_with_an_end_outcome_mirrors_the_work_item_to_open(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+        work_item_mode="optional",
+    )
+    item_id = make_work_item(project, state="open")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "not_reproducible")
+
+    flow.gate_passed(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "open"
+
+
+def test_gate_passed_with_an_end_outcome_leaves_the_work_item_alone_when_another_run_is_still_open(
+    project, ccpr_root
+):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+        work_item_mode="optional",
+    )
+    item_id = make_work_item(project, state="open")
+    first = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    flow.step_done(resolution, project, first.run, "investigate")
+    flow.record_outcome(resolution, project, first.run, "not_reproducible")
+
+    flow.gate_passed(resolution, project, first.run, work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "in-progress"
+
+
+def test_gate_passed_with_a_handoff_outcome_does_not_mirror_the_work_item(project, ccpr_root):
+    """The follow-up run a handoff recommends continues working the
+    same item -- mirroring it back to "open" here would be wrong (see
+    ccpr.engine.runs.close()'s docstring).
+    """
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "escalate": "handoff:incident-response"}},
+        work_item_mode="optional",
+    )
+    item_id = make_work_item(project, state="open")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "escalate")
+
+    flow.gate_passed(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "in-progress"
 
 
 def test_gate_passed_with_an_end_outcome_removes_the_run_from_the_open_list(project, ccpr_root):
