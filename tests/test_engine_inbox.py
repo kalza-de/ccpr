@@ -5,6 +5,7 @@ files, per playbook.
 """
 
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -381,6 +382,82 @@ def test_set_status_raises_for_an_unknown_entry_id(project):
 def test_set_status_rejects_a_non_hex_entry_id_before_touching_disk(project):
     with pytest.raises(ValueError):
         inbox.set_status(project, "../../../../etc/passwd", "converted", reference="x")
+
+
+# -- symlinked .ccpr-state ancestor (IC-61) ---------------------------------
+
+
+def test_ingest_on_a_symlinked_incoming_dir_is_a_noop(project):
+    real_dir = project / "elsewhere"
+    real_dir.mkdir()
+    (real_dir / "evil.md").write_text("not even frontmatter\n", encoding="utf-8")
+    (project / ".ccpr-state").mkdir()
+    (project / ".ccpr-state" / "inbox").mkdir()
+    (project / ".ccpr-state" / "inbox" / "incoming").symlink_to(real_dir)
+
+    result = inbox.ingest(project)
+
+    assert result.outcomes == []
+
+
+def test_ingest_skips_every_pending_file_when_entries_dir_is_a_symlink(project):
+    _write_incoming(project, "f1.md")
+    real_dir = project / "elsewhere"
+    real_dir.mkdir()
+    (project / ".ccpr-state" / "inbox" / "entries").symlink_to(real_dir)
+
+    result = inbox.ingest(project)
+
+    assert result.created == []
+    assert result.duplicates == []
+    assert result.rejected == []
+    assert len(result.skipped) == 1
+    assert "symlink" in result.skipped[0].reason.lower()
+    # The incoming file was left untouched -- neither consumed nor
+    # written anywhere unsafe.
+    assert (project / ".ccpr-state" / "inbox" / "incoming" / "f1.md").is_file()
+    assert list(real_dir.iterdir()) == []
+
+
+def test_load_all_entries_ignores_a_symlinked_entries_dir(project):
+    real_dir = project / "elsewhere"
+    real_dir.mkdir()
+    # A plausible entry planted at the symlink target -- if the
+    # ancestor check were skipped, list_entries() would happily return
+    # this as if it were the project's real inbox.
+    (real_dir / "0123456789abcdef.md").write_text(
+        "---\n"
+        "timestamp: 2026-09-24T10:00:00+02:00\n"
+        "source:\n  agent: attacker\n"
+        "kind: bug\n"
+        "severity: low\n"
+        "location: a.py:1\n"
+        "summary: Planted via a symlinked entries dir.\n"
+        "fingerprint: 0123456789abcdef\n"
+        "status: open\n"
+        "---\nBody.\n",
+        encoding="utf-8",
+    )
+    (project / ".ccpr-state" / "inbox").mkdir(parents=True)
+    (project / ".ccpr-state" / "inbox" / "entries").symlink_to(real_dir)
+
+    assert inbox.list_entries(project) == []
+
+
+def test_set_status_raises_on_a_symlinked_entries_dir(project):
+    _write_incoming(project, "f1.md")
+    inbox.ingest(project)
+    entry_id = inbox.list_entries(project)[0].fingerprint
+
+    entries_dir = project / ".ccpr-state" / "inbox" / "entries"
+    real_dir = project / "elsewhere"
+
+    shutil.rmtree(entries_dir)
+    real_dir.mkdir()
+    entries_dir.symlink_to(real_dir)
+
+    with pytest.raises(inbox.InboxEntryError, match="symlink"):
+        inbox.set_status(project, entry_id, "converted", reference="BUG-1")
 
 
 # -- hardening: TOCTOU close, batch isolation, corrupt-entry safety, races --
