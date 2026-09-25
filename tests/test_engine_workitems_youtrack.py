@@ -19,7 +19,7 @@ import pytest
 
 from ccpr.credentials import CredentialEntry, upsert_credential
 from ccpr.engine.workitems.http import AuthError, NotFoundError, TransportError
-from ccpr.engine.workitems.provider import WorkItemNotFoundError, WorkItemValidationError
+from ccpr.engine.workitems.provider import WorkItemError, WorkItemNotFoundError, WorkItemValidationError
 from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider, propose_mappings
 from ccpr.schema.config import YouTrackConfig
 
@@ -97,6 +97,11 @@ class _FakeYouTrack:
                                   "Fix versions": "pcf-fixversions"}
         self.commands = []
         self.seen_urls = []
+        # Simulates YouTrack's documented "a command can return success
+        # without the mutation actually applying" quirk (IC-58 fix
+        # pass, MEDIUM): when True, /commands still records the call
+        # and returns 200, but never touches the issue's links.
+        self.ignore_commands = False
 
     def seed_issue(self, idReadable, **fields):
         issue = {
@@ -173,6 +178,8 @@ class _FakeYouTrack:
 
         if method == "POST" and path == "/commands":
             self.commands.append(body)
+            if self.ignore_commands:
+                return {}
             query_text = body["query"]
             target_id = body["issues"][0]["idReadable"]
             issue = self.issues[target_id]
@@ -611,6 +618,18 @@ def test_create_item_links_to_its_parent_epic(provider, fake):
     assert fake.commands[-1] == {"query": "subtask of TEST-1", "issues": [{"idReadable": item.fields.id}]}
 
 
+def test_create_item_raises_when_the_link_command_does_not_actually_apply(provider, fake):
+    # YouTrack's /api/commands can report success without the mutation
+    # actually applying (IC-58 fix pass, MEDIUM) -- create_item() must
+    # re-read the issue and raise rather than silently return an item
+    # with the wrong (or no) parent.
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    fake.ignore_commands = True
+
+    with pytest.raises(WorkItemError, match="TEST-1"):
+        provider.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+
+
 def test_create_item_rejects_an_unknown_milestone(provider):
     with pytest.raises(WorkItemValidationError, match="Sprint 9"):
         provider.create_item(title="X", type="story", priority="medium", milestone="Sprint 9")
@@ -741,6 +760,30 @@ def test_update_item_rejects_a_parent_that_is_not_an_epic(provider, fake):
 
     with pytest.raises(WorkItemValidationError, match="epic"):
         provider.update_item(created.fields.id, parent="TEST-1")
+
+
+def test_update_item_raises_when_the_unlink_command_does_not_actually_apply(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    created = provider.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+    fake.ignore_commands = True
+
+    with pytest.raises(WorkItemError, match=created.fields.id):
+        provider.update_item(created.fields.id, parent=None)
+
+
+def test_update_item_raises_when_the_relink_command_does_not_actually_apply(provider, fake):
+    # The removal half of a parent *change* is verified first (see
+    # update_item()) -- with commands ignored, that's the one that
+    # fails, before the "subtask of TEST-2" add command is even sent.
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    fake.seed_issue("TEST-2", **_basic_fields(type_name="Epic"))
+    created = provider.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+    fake.ignore_commands = True
+
+    with pytest.raises(WorkItemError, match=created.fields.id):
+        provider.update_item(created.fields.id, parent="TEST-2")
+
+    assert fake.commands[-1]["query"] == "remove subtask of TEST-1"
 
 
 def test_update_item_rejects_retyping_an_epic_with_dependents(provider, fake):
