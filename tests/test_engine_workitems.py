@@ -8,7 +8,8 @@ loudly rather than silently produce a wrong result.
 
 import pytest
 
-from ccpr.engine import workitems
+from ccpr.engine import filelock, workitems
+from ccpr.engine.workitems import files as workitems_files
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.schema.config import WorkItemsConfig
 
@@ -306,3 +307,20 @@ def test_health_check_reports_not_ok_on_a_broken_store(project, provider):
 
     assert not status.ok
     assert status.detail  # names the problem, never raises
+
+
+# -- store-wide write lock -------------------------------------------------
+
+
+def test_a_write_op_raises_a_clean_work_item_error_when_the_lock_is_held(project, provider, monkeypatch):
+    # A short timeout so this test doesn't itself take DEFAULT_TIMEOUT
+    # seconds to fail -- exclusive_lock() looks DEFAULT_TIMEOUT up at
+    # call time (not as a bound default), so this monkeypatch is seen
+    # by the provider's own (un-parameterised) exclusive_lock() call.
+    monkeypatch.setattr(filelock, "DEFAULT_TIMEOUT", 0.2)
+
+    with filelock.exclusive_lock(workitems_files._lock_path(project)):
+        with pytest.raises(workitems.WorkItemError) as exc_info:
+            provider.create_milestone("Sprint 24")
+
+    assert not isinstance(exc_info.value, filelock.LockTimeoutError)
