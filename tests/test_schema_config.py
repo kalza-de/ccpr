@@ -95,6 +95,70 @@ def test_youtrack_provider_with_token_file_in_repo_config_is_rejected_hard():
     assert "ccpr config" in issue.reason
 
 
+def test_youtrack_config_accepts_type_state_priority_maps_and_milestone_mode():
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {
+                "base_url": "https://example.invalid",
+                "project": "CCP",
+                "type_map": {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"},
+                "state_map": {"open": "Open", "in-progress": "In Progress", "done": "Fixed", "wont-do": "Won't fix"},
+                "priority_map": {"critical": "Critical", "high": "High", "medium": "Normal", "low": "Low"},
+                "milestone_mode": "human",
+            },
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert issues == []
+    youtrack = instance.work_items.youtrack
+    assert youtrack.type_map == {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"}
+    assert youtrack.state_map["done"] == "Fixed"
+    assert youtrack.priority_map["low"] == "Low"
+    assert youtrack.milestone_mode == "human"
+
+
+def test_youtrack_config_maps_and_milestone_mode_default_when_omitted():
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": "https://example.invalid", "project": "CCP"},
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert issues == []
+    youtrack = instance.work_items.youtrack
+    assert youtrack.type_map is None
+    assert youtrack.state_map is None
+    assert youtrack.priority_map is None
+    assert youtrack.milestone_mode == "engine"
+
+
+def test_youtrack_config_rejects_an_unknown_milestone_mode():
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": "https://example.invalid", "project": "CCP", "milestone_mode": "auto"},
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert instance is None
+    issue = next(i for i in issues if i.field_path == "work_items.youtrack.milestone_mode")
+    assert "auto" in issue.reason
+
+
 def test_youtrack_base_url_must_be_https():
     data = {
         "version": 1,
