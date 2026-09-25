@@ -4,7 +4,7 @@ exit criteria or the playbook's definition of done).
 
 import json
 
-from ccpr.commands import gate_cmd, runs_cmd, steps_cmd
+from ccpr.commands import context, gate_cmd, runs_cmd, steps_cmd
 
 from _cli_engine_test_helpers import make_project, run_ccpr
 
@@ -158,6 +158,29 @@ def test_gate_judge_repeatable_flag_covers_multiple_criteria(tmp_path):
 # is always False there. Driven in-process instead (like
 # test_cli_engine_state_write_guard.py) so `sys.stdin.isatty` and `input()`
 # can be monkeypatched -- faking a real TTY is not worth the cost here.
+
+
+def test_gate_reports_a_clean_error_when_the_workitems_provider_is_unavailable(tmp_path, monkeypatch, capsys):
+    # gate_cmd.py must map WorkItemsUnavailableError to a clean exit 1
+    # + message, the same way it already does for the other engine
+    # errors evaluate() can raise -- exercised via a monkeypatched
+    # evaluate() rather than a real fixture playbook, since no shipped
+    # or fixture playbook declares a workitems criterion yet (IC-17's
+    # S2 slice only wires the criterion type into the engine).
+    project_root = make_project(tmp_path)
+    ccpr_root = project_root / ".ccpr"
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    def _boom(*args, **kwargs):
+        raise gate_cmd.gate_mod.WorkItemsUnavailableError("work-item provider is not reachable/usable: boom")
+
+    monkeypatch.setattr(gate_cmd.gate_mod, "evaluate", _boom)
+    capsys.readouterr()
+
+    exit_code = gate_cmd.run([], ccpr_root)
+
+    assert exit_code == context.EXIT_ENGINE_ERROR
+    assert "not reachable" in capsys.readouterr().err
 
 
 def test_gate_prompts_interactively_for_a_pending_manual_criterion(tmp_path, monkeypatch, capsys):
