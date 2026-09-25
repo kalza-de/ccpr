@@ -20,7 +20,7 @@ import pytest
 from ccpr.credentials import CredentialEntry, upsert_credential
 from ccpr.engine.workitems.http import AuthError, NotFoundError, TransportError
 from ccpr.engine.workitems.provider import WorkItemNotFoundError, WorkItemValidationError
-from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
+from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider, propose_mappings
 from ccpr.schema.config import YouTrackConfig
 
 TYPE_MAP = {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"}
@@ -773,3 +773,30 @@ def test_health_check_uses_real_http_end_to_end(tmp_path, monkeypatch):
 
     assert health.ok is True
     assert _YoutrackPingHandler.seen_authorization == ["Bearer e2e-secret-token"]
+
+
+# -- propose_mappings ---------------------------------------------------
+
+
+def test_propose_mappings_matches_tracker_values_case_insensitively(fake):
+    fake.bundle_values["Type"] = [{"name": "Epic"}, {"name": "Story"}, {"name": "Bug"}, {"name": "task"}]
+    fake.bundle_values["State"] = [{"name": "Open"}, {"name": "in-progress"}, {"name": "Fixed"}]
+    fake.bundle_values["Priority"] = [{"name": "Critical"}, {"name": "High"}, {"name": "Normal"}, {"name": "Low"}]
+
+    proposal = propose_mappings("https://youtrack.invalid", fake.token, fake.project, request_json=fake)
+
+    assert proposal["type_map"] == {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "task"}
+    assert proposal["state_map"] == {"open": "Open", "in-progress": "in-progress"}
+    assert proposal["priority_map"] == {"critical": "Critical", "high": "High", "low": "Low"}
+
+
+def test_propose_mappings_leaves_out_a_value_with_no_confident_match(fake):
+    fake.bundle_values["Type"] = [{"name": "Feature"}]
+    fake.bundle_values["State"] = []
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings("https://youtrack.invalid", fake.token, fake.project, request_json=fake)
+
+    assert proposal["type_map"] == {}
+    assert proposal["state_map"] == {}
+    assert proposal["priority_map"] == {}
