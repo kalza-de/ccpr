@@ -7,6 +7,8 @@ this command never touches a run.
 """
 
 import json
+import os
+import sys
 from datetime import date
 from pathlib import Path
 
@@ -15,6 +17,12 @@ import pytest
 from ccpr.commands import roadmap_cmd, workitem_cmd
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+_ROOT_BYPASSES_PERMISSION_BITS = hasattr(os, "geteuid") and os.geteuid() == 0
+skip_unless_permission_bits_apply = pytest.mark.skipif(
+    sys.platform == "win32" or _ROOT_BYPASSES_PERMISSION_BITS,
+    reason="POSIX directory permission bits, meaningless on Windows or as root",
+)
 
 
 @pytest.fixture
@@ -206,3 +214,21 @@ def test_roadmap_text_output_mentions_the_milestone_and_open_item(project, capsy
     out = capsys.readouterr().out
     assert "sprint-1" in out
     assert "Do the thing" in out
+
+
+# -- unreachable store (IC-17 fix pass) --------------------------------------
+
+
+@skip_unless_permission_bits_apply
+def test_roadmap_on_a_permission_denied_store_fails_cleanly(project, capsys):
+    state_dir = project / ".ccpr-state"
+    (state_dir / "workitems").mkdir(parents=True)
+    state_dir.chmod(0o000)
+    try:
+        exit_code = run_roadmap(project)
+    finally:
+        state_dir.chmod(0o700)
+
+    err = capsys.readouterr().err
+    assert exit_code == 1
+    assert "Traceback" not in err

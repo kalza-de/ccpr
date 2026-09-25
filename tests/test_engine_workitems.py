@@ -6,12 +6,21 @@ edited by hand, so a schema error or a dangling reference must fail
 loudly rather than silently produce a wrong result.
 """
 
+import os
+import sys
+
 import pytest
 
 from ccpr.engine import filelock, workitems
 from ccpr.engine.workitems import files as workitems_files
 from ccpr.engine.workitems.files import FilesWorkItemProvider, _allocate_item_id
 from ccpr.schema.config import WorkItemsConfig
+
+_ROOT_BYPASSES_PERMISSION_BITS = hasattr(os, "geteuid") and os.geteuid() == 0
+skip_unless_permission_bits_apply = pytest.mark.skipif(
+    sys.platform == "win32" or _ROOT_BYPASSES_PERMISSION_BITS,
+    reason="POSIX directory permission bits, meaningless on Windows or as root",
+)
 
 
 @pytest.fixture
@@ -452,6 +461,57 @@ def test_health_check_reports_not_ok_on_a_broken_store(project, provider):
 
     assert not status.ok
     assert status.detail  # names the problem, never raises
+
+
+@skip_unless_permission_bits_apply
+def test_health_check_reports_not_ok_on_a_permission_error_instead_of_raising(project, provider):
+    # health_check()'s own contract (ccpr.engine.workitems.provider.
+    # WorkItemProvider.health_check): "never raises for a routine
+    # connectivity or validation problem" -- an unreadable store is
+    # exactly that, not a programming error.
+    state_dir = project / ".ccpr-state"
+    (state_dir / "workitems").mkdir(parents=True)
+    state_dir.chmod(0o000)
+    try:
+        status = provider.health_check()
+    finally:
+        state_dir.chmod(0o700)
+
+    assert not status.ok
+    assert status.detail
+
+
+# -- read-path OSError translation (IC-17 fix pass) -------------------------
+
+
+@skip_unless_permission_bits_apply
+def test_list_items_wraps_a_permission_error_as_a_work_item_error(project, provider):
+    # A raw PermissionError escaping from the directory-chain check
+    # (ccpr.paths.verify_dir_chain(), reached via ccpr.schema.check.
+    # load_work_items()) must never surface as an uncaught traceback --
+    # every provider method funnels through _load_universe(), so this
+    # is fixed there, once, mirroring _locked()'s existing OSError ->
+    # WorkItemError translation on the write side.
+    state_dir = project / ".ccpr-state"
+    (state_dir / "workitems").mkdir(parents=True)
+    state_dir.chmod(0o000)
+    try:
+        with pytest.raises(workitems.WorkItemError):
+            provider.list_items()
+    finally:
+        state_dir.chmod(0o700)
+
+
+@skip_unless_permission_bits_apply
+def test_get_item_wraps_a_permission_error_as_a_work_item_error(project, provider):
+    state_dir = project / ".ccpr-state"
+    (state_dir / "workitems").mkdir(parents=True)
+    state_dir.chmod(0o000)
+    try:
+        with pytest.raises(workitems.WorkItemError):
+            provider.get_item("wi-a1b2c3")
+    finally:
+        state_dir.chmod(0o700)
 
 
 # -- store-wide write lock -------------------------------------------------

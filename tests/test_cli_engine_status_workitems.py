@@ -14,8 +14,21 @@ import json
 from pathlib import Path
 
 from _cli_engine_test_helpers import make_project, run_ccpr
+from ccpr.commands import status_cmd
+from ccpr.engine import workitems as workitems_mod
 
 FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures" / "engine_cli_workitems"
+
+
+class _ExplodingProvider:
+    """A stub `WorkItemProvider` whose every method raises, standing in
+    for a provider that's entirely unreachable (a permission-denied
+    store, a network-down remote tracker, ...) -- see
+    `test_status_shows_a_notice_when_the_provider_is_unreachable()`.
+    """
+
+    def get_item(self, item_id):
+        raise workitems_mod.WorkItemError("simulated: store unreachable")
 
 
 def _make_project(tmp_path):
@@ -172,6 +185,32 @@ def test_status_survives_a_corrupted_work_item_store(tmp_path):
     assert result.returncode == 0, result.stderr
     assert "Traceback" not in result.stderr
     payload = json.loads(result.stdout)
+    assert payload["run"]
+    assert "error" in payload["work_item"]
+
+
+def test_status_shows_a_notice_when_the_provider_is_unreachable(tmp_path, capsys, monkeypatch):
+    # A real permission-denied `.ccpr-state` can't be used to exercise
+    # this in a subprocess test: `.ccpr-state/workitems` and
+    # `.ccpr-state/runs` are siblings under the same `.ccpr-state`
+    # root, so making the work-item store unreachable via directory
+    # permissions makes the *run* file unreachable first (a separate,
+    # pre-existing gap in `ccpr.engine.runs`'s own use of
+    # `ccpr.paths.verify_dir_chain()`, out of this fix's scope) --
+    # `ccpr status` would then fail before ever reaching the work-item
+    # code this test means to exercise. A stub provider raising
+    # `WorkItemError` isolates exactly the scenario `_work_item_view()`
+    # must handle, independent of that unrelated gap and of OS
+    # permission semantics.
+    project_root = _make_project(tmp_path)
+    epic_id = _add_item(project_root, "--title", "Epic 1", "--type", "epic", "--priority", "high")
+    run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", epic_id)
+    monkeypatch.setattr(workitems_mod, "get_provider", lambda *args, **kwargs: _ExplodingProvider())
+
+    exit_code = status_cmd.run(["--project", str(project_root), "--json"], project_root / ".ccpr")
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
     assert payload["run"]
     assert "error" in payload["work_item"]
 
