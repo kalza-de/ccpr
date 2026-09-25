@@ -150,8 +150,6 @@ def _youtrack_data(base_url):
         "http://172.31.255.255",
         "http://192.168.0.1",
         "http://192.168.255.255",
-        "http://100.64.0.1",
-        "http://100.127.255.255",
         "http://[fd00::1]:8080",
         "http://[fdff:ffff::1]",
     ],
@@ -169,10 +167,29 @@ def test_youtrack_base_url_allows_plain_http_for_a_literal_private_ip_host(base_
 @pytest.mark.parametrize(
     "base_url",
     [
+        "http://100.64.0.0",
+        "http://100.64.0.1",
+        "http://100.100.100.100",
+        "http://100.127.255.255",
+    ],
+)
+def test_youtrack_base_url_rejects_plain_http_for_cgnat_shared_address_space(base_url):
+    # PO decision (post-review): 100.64.0.0/10 is ISP-shared CGNAT
+    # space, not a single operator's own private network -- an
+    # arbitrary other customer behind the same carrier-grade NAT could
+    # share that address, so it's no longer treated as "private"
+    # enough for the plain-http exception.
+    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    [
         "http://172.15.255.255",  # just below 172.16.0.0/12
         "http://172.32.0.0",  # just above 172.16.0.0/12
-        "http://100.63.255.255",  # just below 100.64.0.0/10
-        "http://100.128.0.0",  # just above 100.64.0.0/10
         "http://9.255.255.255",  # just below 10.0.0.0/8
         "http://11.0.0.0",  # just above 10.0.0.0/8
         "http://192.167.255.255",  # just below 192.168.0.0/16
