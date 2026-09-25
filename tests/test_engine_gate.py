@@ -1013,6 +1013,79 @@ def test_pass_with_conditions_milestone_applies_only_to_created_items(project, c
     assert provider.get_item(existing.fields.id).fields.milestone is None
 
 
+def test_pass_with_conditions_at_dod_scope_does_not_parent_the_deferred_item_to_the_closing_epic(project, ccpr_root):
+    """A DoD-scope pass-with-conditions mirrors the run's epic to
+    `done` in the very same call that creates the `--defer` item(s)
+    (see `_advance()`'s `scope == "dod"` branch, which always closes).
+    Parenting the new item to that epic -- the way a *phase*-scope
+    pass-with-conditions does (see
+    `test_pass_with_conditions_defer_parents_the_new_item_to_the_runs_epic`)
+    -- would leave a `done` epic with a freshly created open child. The
+    item must come out unparented, with the epic named in its body so
+    the link back isn't lost entirely.
+    """
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="the epic", type="epic", priority="medium", state="open")
+
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, work_item_mode="optional",
+        dod=[CommandCriterion(type="command", run="checks")],
+    )
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    config_fail = _config(commands={"checks": "false"})
+    gate.record_verdict(resolution, project, state.run, config_fail, judgements={})
+    decision = _fail_three_times(resolution, project, state.run, config_fail)
+    assert decision.id.startswith("gate-dod-")
+
+    before_ids = {item.fields.id for item in provider.list_items()}
+
+    gate.decide_gate(
+        resolution, project, state.run, decision.id, "pass-with-conditions",
+        defer=["fix the check before shipping"], config=config_fail,
+    )
+
+    after_ids = {item.fields.id for item in provider.list_items()}
+    created = provider.get_item((after_ids - before_ids).pop())
+
+    assert created.fields.parent is None
+    assert epic.fields.id in created.body
+    assert provider.get_item(epic.fields.id).fields.state == "done"
+
+
+def test_pass_with_conditions_at_dod_scope_still_applies_the_milestone_to_the_unparented_item(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    epic = provider.create_item(title="the epic", type="epic", priority="medium", state="open")
+
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, work_item_mode="optional",
+        dod=[CommandCriterion(type="command", run="checks")],
+    )
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    config_fail = _config(commands={"checks": "false"})
+    gate.record_verdict(resolution, project, state.run, config_fail, judgements={})
+    decision = _fail_three_times(resolution, project, state.run, config_fail)
+
+    before_ids = {item.fields.id for item in provider.list_items()}
+
+    gate.decide_gate(
+        resolution, project, state.run, decision.id, "pass-with-conditions",
+        defer=["ship the follow-up separately"], milestone="release-1", config=config_fail,
+    )
+
+    after_ids = {item.fields.id for item in provider.list_items()}
+    created = provider.get_item((after_ids - before_ids).pop())
+
+    assert created.fields.parent is None
+    assert created.fields.milestone == "release-1"
+
+
 def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(project, ccpr_root):
     """Regression (fix pass #2 follow-up, found by the full-suite run
     after item 1): `decide_gate()`'s pass-with-conditions resolves a

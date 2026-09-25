@@ -11,8 +11,9 @@ from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project, run_ccpr
 _FAILING_CONFIG = DEFAULT_CONFIG.replace('tests: "true"', 'tests: "false"')
 
 
-def _advance_through_every_phase(project_root):
-    run_ccpr(project_root, "runs", "start", "bugfix")
+def _advance_through_every_phase(project_root, *, work_item=None):
+    start_args = ("runs", "start", "bugfix") + (("--work-item", work_item) if work_item else ())
+    run_ccpr(project_root, *start_args)
     run_ccpr(project_root, "step", "done", "investigate")
     run_ccpr(project_root, "outcome", "bug")
     run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")  # triage -> fix
@@ -77,3 +78,48 @@ def test_full_run_via_dod_fail_three_times_then_pass_with_conditions(tmp_path):
     items = run_ccpr(project_root, "item", "list", "--json")
     titles = [item["fields"]["title"] for item in json.loads(items.stdout)]
     assert "follow up on the flaky test command" in titles
+
+
+def test_full_run_via_dod_pass_with_conditions_leaves_the_closing_epic_unparented(tmp_path):
+    """The same DoD-gate-fails-three-times path as
+    `test_full_run_via_dod_fail_three_times_then_pass_with_conditions`,
+    but with the run linked to an epic: closing the run mirrors that
+    epic to `done` in the same call that creates the `--defer` item, so
+    the new item must not be parented to it (a done epic with an open
+    child would be self-contradictory). The epic is named in the new
+    item's body instead.
+    """
+    project_root = make_project(tmp_path, config=_FAILING_CONFIG)
+    added = run_ccpr(
+        project_root, "item", "add", "--title", "the epic", "--type", "epic", "--priority", "medium", "--json"
+    )
+    epic_id = json.loads(added.stdout)["fields"]["id"]
+
+    _advance_through_every_phase(project_root, work_item=epic_id)
+
+    for _ in range(3):
+        run_ccpr(project_root, "gate", "--json")
+
+    decided = run_ccpr(
+        project_root,
+        "decide",
+        "gate-dod-postmortem-attempt-3",
+        "pass-with-conditions",
+        "--defer",
+        "follow up on the flaky test command",
+        "--json",
+    )
+    assert decided.returncode == 0
+    assert json.loads(decided.stdout)["closed"] is True
+
+    items = run_ccpr(project_root, "item", "list", "--json")
+    created = next(
+        item for item in json.loads(items.stdout) if item["fields"]["title"] == "follow up on the flaky test command"
+    )
+    assert created["fields"]["parent"] is None
+
+    shown = run_ccpr(project_root, "item", "show", created["fields"]["id"], "--json")
+    assert epic_id in json.loads(shown.stdout)["body"]
+
+    epic = run_ccpr(project_root, "item", "show", epic_id, "--json")
+    assert json.loads(epic.stdout)["fields"]["state"] == "done"
