@@ -1,0 +1,308 @@
+"""Tests for the work-item provider interface (`ccpr.engine.workitems`)
+and its `files` implementation: create/read/update/list items and
+milestones under `.ccpr-state/workitems/` and `.ccpr-state/
+milestones.yml`, and "validate on every read" -- these files may be
+edited by hand, so a schema error or a dangling reference must fail
+loudly rather than silently produce a wrong result.
+"""
+
+import pytest
+
+from ccpr.engine import workitems
+from ccpr.engine.workitems.files import FilesWorkItemProvider
+from ccpr.schema.config import WorkItemsConfig
+
+
+@pytest.fixture
+def project(tmp_path):
+    return tmp_path
+
+
+@pytest.fixture
+def provider(project):
+    return FilesWorkItemProvider(project)
+
+
+# -- factory ------------------------------------------------------------
+
+
+def test_get_provider_returns_a_files_provider_for_files_config(project):
+    provider = workitems.get_provider(project, WorkItemsConfig(provider="files"))
+
+    assert isinstance(provider, FilesWorkItemProvider)
+
+
+def test_get_provider_raises_not_implemented_for_youtrack(project):
+    config = WorkItemsConfig(provider="youtrack", youtrack=None)
+    # WorkItemsConfig.validate() requires a youtrack block when the
+    # provider is "youtrack" -- irrelevant here, get_provider() never
+    # validates the config itself, only branches on .provider.
+    with pytest.raises(workitems.ProviderNotImplementedError, match="IC-58"):
+        workitems.get_provider(project, config)
+
+
+# -- create_item ----------------------------------------------------------
+
+
+def test_create_item_allocates_a_wi_prefixed_id(provider):
+    item = provider.create_item(title="Add login form", type="story", priority="medium")
+
+    assert item.fields.id.startswith("wi-")
+    assert item.fields.title == "Add login form"
+    assert item.fields.state == "open"
+
+
+def test_create_item_writes_a_file_readable_via_get_item(provider):
+    created = provider.create_item(title="Fix crash", type="bug", priority="high", body="Steps to reproduce.\n")
+
+    fetched = provider.get_item(created.fields.id)
+
+    assert fetched.fields == created.fields
+    assert fetched.body == "Steps to reproduce.\n"
+
+
+def test_create_item_rejects_an_unknown_type(provider):
+    with pytest.raises(workitems.WorkItemValidationError):
+        provider.create_item(title="X", type="feature", priority="medium")
+
+
+def test_create_item_rejects_an_epic_with_a_parent(provider):
+    epic = provider.create_item(title="Epic", type="epic", priority="medium")
+
+    with pytest.raises(workitems.WorkItemValidationError):
+        provider.create_item(title="Bad", type="epic", priority="medium", parent=epic.fields.id)
+
+
+def test_create_item_with_a_parent_that_does_not_exist_is_rejected(provider):
+    with pytest.raises(workitems.WorkItemValidationError, match="wi-000000"):
+        provider.create_item(title="Story", type="story", priority="medium", parent="wi-000000")
+
+
+def test_create_item_with_a_parent_that_is_not_an_epic_is_rejected(provider):
+    task = provider.create_item(title="Task", type="task", priority="low")
+
+    with pytest.raises(workitems.WorkItemValidationError, match="not an epic"):
+        provider.create_item(title="Story", type="story", priority="medium", parent=task.fields.id)
+
+
+def test_create_item_with_a_valid_epic_parent_succeeds(provider):
+    epic = provider.create_item(title="Epic", type="epic", priority="medium")
+
+    story = provider.create_item(title="Story", type="story", priority="medium", parent=epic.fields.id)
+
+    assert story.fields.parent == epic.fields.id
+
+
+def test_create_item_with_an_unknown_milestone_is_rejected(provider):
+    with pytest.raises(workitems.WorkItemValidationError, match="Sprint 99"):
+        provider.create_item(title="X", type="task", priority="low", milestone="Sprint 99")
+
+
+def test_create_item_with_an_existing_milestone_succeeds(provider):
+    provider.create_milestone("Sprint 24")
+
+    item = provider.create_item(title="X", type="task", priority="low", milestone="Sprint 24")
+
+    assert item.fields.milestone == "Sprint 24"
+
+
+def test_create_item_two_items_get_distinct_ids(provider):
+    a = provider.create_item(title="A", type="task", priority="low")
+    b = provider.create_item(title="B", type="task", priority="low")
+
+    assert a.fields.id != b.fields.id
+
+
+# -- get_item -------------------------------------------------------------
+
+
+def test_get_item_raises_for_an_unknown_id(provider):
+    with pytest.raises(workitems.WorkItemNotFoundError):
+        provider.get_item("wi-missing")
+
+
+def test_get_item_raises_loudly_on_a_hand_broken_file(project, provider):
+    directory = project / ".ccpr-state" / "workitems"
+    directory.mkdir(parents=True)
+    (directory / "wi-a1b2c3.md").write_text(
+        "---\nid: wi-a1b2c3\ntitle: Demo\ntype: task\nstate: open\npriority: medium\nassignee: olli\n---\nBody.\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(workitems.WorkItemValidationError, match="assignee"):
+        provider.get_item("wi-a1b2c3")
+
+
+def test_get_item_raises_loudly_when_id_does_not_match_filename(project, provider):
+    directory = project / ".ccpr-state" / "workitems"
+    directory.mkdir(parents=True)
+    (directory / "wi-a1b2c3.md").write_text(
+        "---\nid: wi-wrongid\ntitle: Demo\ntype: task\nstate: open\npriority: medium\n---\nBody.\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(workitems.WorkItemValidationError, match="wi-a1b2c3"):
+        provider.get_item("wi-a1b2c3")
+
+
+# -- list_items -------------------------------------------------------------
+
+
+def test_list_items_returns_every_item(provider):
+    provider.create_item(title="A", type="task", priority="low")
+    provider.create_item(title="B", type="task", priority="low")
+
+    items = provider.list_items()
+
+    assert {item.fields.title for item in items} == {"A", "B"}
+
+
+def test_list_items_filters_by_epic(provider):
+    epic = provider.create_item(title="Epic", type="epic", priority="medium")
+    other_epic = provider.create_item(title="Other epic", type="epic", priority="medium")
+    story = provider.create_item(title="Story", type="story", priority="medium", parent=epic.fields.id)
+    provider.create_item(title="Other story", type="story", priority="medium", parent=other_epic.fields.id)
+
+    items = provider.list_items(epic=epic.fields.id)
+
+    assert [item.fields.id for item in items] == [story.fields.id]
+
+
+def test_list_items_filters_by_milestone(provider):
+    provider.create_milestone("Sprint 24")
+    in_sprint = provider.create_item(title="In sprint", type="task", priority="low", milestone="Sprint 24")
+    provider.create_item(title="Not in sprint", type="task", priority="low")
+
+    items = provider.list_items(milestone="Sprint 24")
+
+    assert [item.fields.id for item in items] == [in_sprint.fields.id]
+
+
+def test_list_items_filters_by_state(provider):
+    open_item = provider.create_item(title="Open", type="task", priority="low")
+    done_item = provider.create_item(title="Done", type="task", priority="low")
+    provider.set_state(done_item.fields.id, "done")
+
+    items = provider.list_items(state="open")
+
+    assert [item.fields.id for item in items] == [open_item.fields.id]
+
+
+def test_list_items_on_an_empty_store_is_empty(provider):
+    assert provider.list_items() == []
+
+
+# -- update_item / set_state ------------------------------------------------
+
+
+def test_update_item_changes_only_given_fields(provider):
+    created = provider.create_item(title="A", type="task", priority="low")
+
+    updated = provider.update_item(created.fields.id, title="A (renamed)")
+
+    assert updated.fields.title == "A (renamed)"
+    assert updated.fields.type == "task"
+    assert updated.fields.priority == "low"
+
+
+def test_update_item_can_update_the_body(provider):
+    created = provider.create_item(title="A", type="task", priority="low", body="old body\n")
+
+    updated = provider.update_item(created.fields.id, body="new body\n")
+
+    assert updated.body == "new body\n"
+    assert provider.get_item(created.fields.id).body == "new body\n"
+
+
+def test_update_item_leaves_body_unchanged_when_not_given(provider):
+    created = provider.create_item(title="A", type="task", priority="low", body="kept\n")
+
+    updated = provider.update_item(created.fields.id, title="A2")
+
+    assert updated.body == "kept\n"
+
+
+def test_update_item_raises_for_an_unknown_id(provider):
+    with pytest.raises(workitems.WorkItemNotFoundError):
+        provider.update_item("wi-missing", title="X")
+
+
+def test_update_item_rejects_an_unknown_field(provider):
+    created = provider.create_item(title="A", type="task", priority="low")
+
+    with pytest.raises(workitems.WorkItemValidationError, match="assignee"):
+        provider.update_item(created.fields.id, assignee="olli")
+
+
+def test_update_item_rejects_an_invalid_resulting_state(provider):
+    created = provider.create_item(title="A", type="task", priority="low")
+
+    with pytest.raises(workitems.WorkItemValidationError):
+        provider.update_item(created.fields.id, state="cancelled")
+
+
+def test_update_item_can_clear_an_optional_field_with_explicit_none(provider):
+    epic = provider.create_item(title="Epic", type="epic", priority="medium")
+    story = provider.create_item(title="Story", type="story", priority="medium", parent=epic.fields.id)
+
+    updated = provider.update_item(story.fields.id, parent=None)
+
+    assert updated.fields.parent is None
+
+
+def test_set_state_updates_only_state(provider):
+    created = provider.create_item(title="A", type="task", priority="low")
+
+    updated = provider.set_state(created.fields.id, "in-progress")
+
+    assert updated.fields.state == "in-progress"
+    assert updated.fields.title == "A"
+
+
+# -- milestones ---------------------------------------------------------
+
+
+def test_create_milestone_and_list_milestones(provider):
+    provider.create_milestone("Sprint 24", target="2026-09-30", description="Value-mapper completion")
+
+    milestones = provider.list_milestones()
+
+    assert [m.name for m in milestones] == ["Sprint 24"]
+    assert milestones[0].target == "2026-09-30"
+
+
+def test_create_milestone_rejects_a_duplicate_name(provider):
+    provider.create_milestone("Sprint 24")
+
+    with pytest.raises(workitems.WorkItemValidationError, match="Sprint 24"):
+        provider.create_milestone("Sprint 24")
+
+
+def test_create_milestone_rejects_a_malformed_target(provider):
+    with pytest.raises(workitems.WorkItemValidationError):
+        provider.create_milestone("Sprint 24", target="30.09.2026")
+
+
+def test_list_milestones_on_an_empty_store_is_empty(provider):
+    assert provider.list_milestones() == []
+
+
+# -- health_check -----------------------------------------------------------
+
+
+def test_health_check_ok_on_an_empty_store(provider):
+    status = provider.health_check()
+
+    assert status.ok
+    assert "0 item" in status.detail
+
+
+def test_health_check_reports_not_ok_on_a_broken_store(project, provider):
+    directory = project / ".ccpr-state" / "workitems"
+    directory.mkdir(parents=True)
+    (directory / "wi-a1b2c3.md").write_text("not even frontmatter\n", encoding="utf-8")
+
+    status = provider.health_check()
+
+    assert not status.ok
+    assert status.detail  # names the problem, never raises
