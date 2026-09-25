@@ -193,6 +193,22 @@ def test_youtrack_base_url_rejects_plain_http_for_a_public_ip():
     assert any("https" in i.reason.lower() for i in issues)
 
 
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "http://[fcff:ffff::1]",  # just below fd00::/8
+        "http://[fe00::1]",  # just above fd00::/8
+        "http://[2001:db8::1]",  # an ordinary global unicast address
+        "http://[::1a]",  # not loopback (that's exactly ::1), not private either
+    ],
+)
+def test_youtrack_base_url_rejects_plain_http_for_a_non_private_ipv6_address(base_url):
+    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
 def test_youtrack_base_url_rejects_plain_http_for_a_hostname_even_if_it_looks_like_an_ip():
     # No DNS resolution anywhere in this check -- a hostname that
     # merely embeds an IP-looking prefix must never be treated as the
