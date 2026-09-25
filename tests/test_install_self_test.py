@@ -299,13 +299,15 @@ def credentials_dir(monkeypatch, tmp_path):
     return directory
 
 
-def _write_credentials(directory, base_url, *, token_env=None, token_file=None):
+def _write_credentials(directory, base_url, *, token_env=None, token_file=None, allow_insecure_http=None):
     key = credentials.normalize_base_url(base_url)
     lines = ["credentials:", f"  {key}:"]
     if token_env is not None:
         lines.append(f"    token_env: {token_env}")
     if token_file is not None:
         lines.append(f"    token_file: {token_file}")
+    if allow_insecure_http is not None:
+        lines.append(f"    allow_insecure_http: {'true' if allow_insecure_http else 'false'}")
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / "credentials.yml"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -393,6 +395,30 @@ def test_youtrack_provider_with_oversized_token_file_is_a_fail_not_a_big_read(cc
     fails = _fails(results)
     assert any(r.id == "workitems-youtrack-token" for r in fails)
     assert any("larger than" in r.message for r in fails)
+
+
+def test_youtrack_provider_with_private_ip_http_base_url_without_opt_in_is_a_fail(
+    ccpr_root, tmp_path, monkeypatch, credentials_dir
+):
+    # IC-56: a private-IP http base_url is schema-valid, but resolving
+    # its token is still gated on the user-local opt-in -- and this
+    # never even attempts a network call (the gate fires before any
+    # request is sent, so no real host at 10.0.0.5 is needed here).
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _youtrack_config_text("http://10.0.0.5:8080"))
+    _write_credentials(credentials_dir, "http://10.0.0.5:8080", token_env="CCPR_TEST_YT_TOKEN")
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    assert any(r.id == "workitems-youtrack-token" for r in fails)
+    assert any("allow_insecure_http" in r.message for r in fails)
+    for r in results:
+        assert "super-secret-token-value" not in r.message
+    assert _result(results, "workitems-youtrack-reachable") is None
 
 
 class _YoutrackTestHandler(http.server.BaseHTTPRequestHandler):
@@ -528,6 +554,34 @@ def test_youtrack_reachable_never_follows_a_redirect_off_base_url(
     _write_healthy_project(ccpr_root, project_root)
     _write_project_config(project_root, _youtrack_config_text(_base_url(youtrack_server)))
     _write_credentials(credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+
+    results = self_test(project_root, ccpr_root)
+
+    reachable = _result(results, "workitems-youtrack-reachable")
+    assert reachable.status == "fail"
+    assert "302" in reachable.message
+    assert len(_YoutrackTestHandler.seen_authorization) == 1
+    for r in results:
+        assert "super-secret-token-value" not in r.message
+
+
+def test_youtrack_reachable_never_follows_a_redirect_for_an_http_base_url_with_the_opt_in(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    # IC-56: setting allow_insecure_http on a *loopback* http entry is
+    # a harmless no-op (the gate never triggers for loopback), but it
+    # must not somehow weaken the redirect refusal either -- the same
+    # single-request assertion as the plain redirect test above, now
+    # with the opt-in set.
+    _YoutrackTestHandler.redirect_target = "/elsewhere"
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _youtrack_config_text(_base_url(youtrack_server)))
+    _write_credentials(
+        credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN", allow_insecure_http=True
+    )
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
 
     results = self_test(project_root, ccpr_root)
