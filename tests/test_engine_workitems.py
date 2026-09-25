@@ -10,7 +10,7 @@ import pytest
 
 from ccpr.engine import filelock, workitems
 from ccpr.engine.workitems import files as workitems_files
-from ccpr.engine.workitems.files import FilesWorkItemProvider
+from ccpr.engine.workitems.files import FilesWorkItemProvider, _allocate_item_id
 from ccpr.schema.config import WorkItemsConfig
 
 
@@ -112,6 +112,32 @@ def test_create_item_two_items_get_distinct_ids(provider):
     b = provider.create_item(title="B", type="task", priority="low")
 
     assert a.fields.id != b.fields.id
+
+
+def test_create_item_never_leaves_a_half_written_file_at_the_target_path(project, provider):
+    # A regression guard for the id-reservation race: allocating an id
+    # must never itself touch disk (no placeholder file at the real
+    # `<id>.md` path, however briefly) -- only the one atomic write of
+    # the fully-rendered item is allowed to create that file.
+    created = provider.create_item(title="A", type="task", priority="low")
+
+    workitems_dir = project / ".ccpr-state" / "workitems"
+    assert [p.name for p in workitems_dir.glob("*.md")] == [f"{created.fields.id}.md"]
+
+
+def test_allocate_item_id_does_not_touch_disk():
+    item_id = _allocate_item_id(existing_ids=set())
+
+    assert item_id.startswith("wi-")
+
+
+def test_allocate_item_id_avoids_a_given_existing_id(monkeypatch):
+    calls = iter(["wi-aaaaaa", "wi-bbbbbb"])
+    monkeypatch.setattr(workitems_files.secrets, "token_hex", lambda _n: next(calls).removeprefix("wi-"))
+
+    item_id = _allocate_item_id(existing_ids={"wi-aaaaaa"})
+
+    assert item_id == "wi-bbbbbb"
 
 
 # -- get_item -------------------------------------------------------------

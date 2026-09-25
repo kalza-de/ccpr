@@ -85,3 +85,51 @@ def test_concurrent_create_item_never_reports_a_lost_write(tmp_path):
     provider = FilesWorkItemProvider(tmp_path)
     persisted_ids = {item.fields.id for item in provider.list_items()}
     assert persisted_ids == reported_ids
+
+
+def _reader_worker(project_root, stop_event, error_queue):
+    provider = FilesWorkItemProvider(project_root)
+    while not stop_event.is_set():
+        try:
+            provider.list_items()
+        except Exception as exc:  # noqa: BLE001 -- reported to the parent, not swallowed
+            error_queue.put(repr(exc))
+
+
+def test_concurrent_create_item_never_exposes_a_half_created_item_to_a_reader(tmp_path):
+    """A reader (not itself covered by the write lock, by design -- see
+    `ccpr.engine.workitems.files` module docstring) must never observe
+    a half-created item file while a writer is mid-`create_item()`.
+    """
+    n = 20
+    ctx = multiprocessing.get_context("fork")
+    barrier = ctx.Barrier(n)
+    queue = ctx.Queue()
+    stop_event = ctx.Event()
+    error_queue = ctx.Queue()
+
+    reader = ctx.Process(target=_reader_worker, args=(tmp_path, stop_event, error_queue))
+    reader.start()
+
+    writers = [ctx.Process(target=_create_item_worker, args=(tmp_path, i, barrier, queue)) for i in range(n)]
+    for p in writers:
+        p.start()
+    for p in writers:
+        p.join(timeout=30)
+        assert not p.is_alive()
+
+    stop_event.set()
+    reader.join(timeout=10)
+    assert not reader.is_alive()
+
+    results = [queue.get_nowait() for _ in range(n)]
+    errors = [r for r in results if r[0] == "error"]
+    assert errors == []
+
+    reader_errors = []
+    while not error_queue.empty():
+        reader_errors.append(error_queue.get_nowait())
+    assert reader_errors == []
+
+    provider = FilesWorkItemProvider(tmp_path)
+    assert len(provider.list_items()) == n
