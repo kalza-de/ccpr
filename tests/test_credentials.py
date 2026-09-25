@@ -406,6 +406,64 @@ def test_resolve_token_missing_credentials_file_is_a_clear_error(tmp_path):
     assert "no credentials for https://example.com" in error
 
 
+# --------------------------------------------- resolve_token insecure-http gate
+
+
+def test_resolve_token_refuses_a_private_ip_http_entry_without_the_opt_in(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  http://10.0.0.5:80:\n    token_env: MY_TOKEN_VAR\n")
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token("http://10.0.0.5", path=path)
+
+    assert "http://10.0.0.5" in str(excinfo.value)
+    assert "allow_insecure_http" in str(excinfo.value)
+    assert "the-token-value" not in str(excinfo.value)
+
+
+def test_resolve_token_allows_a_private_ip_http_entry_with_the_opt_in(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(
+        path, "  http://10.0.0.5:80:\n    token_env: MY_TOKEN_VAR\n    allow_insecure_http: true\n"
+    )
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    resolved, error = credentials.resolve_token("http://10.0.0.5", path=path)
+
+    assert error is None
+    assert resolved.value == "the-token-value"
+
+
+def test_resolve_token_never_gates_a_loopback_http_entry(monkeypatch, tmp_path):
+    # The opt-in is only meaningful for a *non-loopback* http host --
+    # a loopback tracker (used by local test servers) must keep
+    # working exactly as before, opt-in or not.
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  http://127.0.0.1:8080:\n    token_env: MY_TOKEN_VAR\n")
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    resolved, error = credentials.resolve_token("http://127.0.0.1:8080", path=path)
+
+    assert error is None
+    assert resolved.value == "the-token-value"
+
+
+def test_resolve_token_never_gates_an_https_entry_even_with_the_opt_in_set(monkeypatch, tmp_path):
+    # Setting allow_insecure_http on an https entry is a harmless
+    # no-op -- the gate only ever triggers for plain http.
+    path = tmp_path / "credentials.yml"
+    _write_credentials(
+        path, "  https://example.com:443:\n    token_env: MY_TOKEN_VAR\n    allow_insecure_http: true\n"
+    )
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    resolved, error = credentials.resolve_token("https://example.com", path=path)
+
+    assert error is None
+    assert resolved.value == "the-token-value"
+
+
 # -------------------------------------------------------------- has_credential
 
 
