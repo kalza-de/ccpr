@@ -63,6 +63,7 @@ class _FakeYouTrack:
         self.custom_field_ids = {"Type": "pcf-type", "State": "pcf-state", "Priority": "pcf-priority",
                                   "Fix versions": "pcf-fixversions"}
         self.commands = []
+        self.seen_urls = []
 
     def seed_issue(self, idReadable, **fields):
         issue = {
@@ -89,6 +90,7 @@ class _FakeYouTrack:
 
     def __call__(self, url, *, token, method="GET", body=None, timeout=10):
         assert token == self.token, "wrong bearer token sent to the tracker"
+        self.seen_urls.append(url)
         path = url.split("/api", 1)[1]
         path, _, query = path.partition("?")
 
@@ -410,6 +412,20 @@ def test_list_items_filters_by_epic(provider, fake):
     items = provider.list_items(epic="TEST-1")
 
     assert [i.fields.id for i in items] == ["TEST-2"]
+
+
+def test_list_items_url_encodes_the_search_query(fake, tmp_path):
+    # A raw space/colon in a URL is invalid and some HTTP servers
+    # reject it outright -- the query must be percent-encoded even
+    # though the fake router itself doesn't care.
+    fake.project = "My Project"
+    provider_ = YouTrackWorkItemProvider(tmp_path, make_config(project="My Project"), token=fake.token, request_json=fake)
+
+    provider_.list_items()
+
+    issues_url = next(u for u in fake.seen_urls if "/issues?" in u)
+    assert " " not in issues_url
+    assert "My%20Project" in issues_url or "My+Project" in issues_url
 
 
 def test_list_items_paginates_past_the_page_size(provider, fake, monkeypatch):
