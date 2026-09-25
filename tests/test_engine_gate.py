@@ -19,7 +19,15 @@ from ccpr.engine import flow, gate, gitops, runs
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
-from ccpr.schema.criteria import ArtifactCriterion, CommandCriterion, ManualCriterion, ReviewCriterion
+from ccpr.engine import workitems
+from ccpr.engine.workitems.files import FilesWorkItemProvider
+from ccpr.schema.criteria import (
+    ArtifactCriterion,
+    CommandCriterion,
+    ManualCriterion,
+    ReviewCriterion,
+    WorkItemsCriterion,
+)
 from ccpr.schema.phase import PhaseManifest
 from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItemPolicy
 from ccpr.schema.run import Condition, Decision
@@ -1383,3 +1391,84 @@ def test_evaluate_read_only_criterion_reports_the_full_criterion_result(project,
     assert result == gate.CriterionResult(
         "read-only", "read-only", "pass", detail="working tree unchanged since the phase began"
     )
+
+
+# ---------------------------------------------------------------------------
+# workitems criterion
+# ---------------------------------------------------------------------------
+
+
+def test_evaluate_workitems_milestone_exists_passes_when_a_milestone_exists(project, ccpr_root):
+    FilesWorkItemProvider(project).create_milestone("release-1")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "pass"
+    assert report.criteria[0].type == "workitems"
+
+
+def test_evaluate_workitems_milestone_exists_fails_when_none_exist(project, ccpr_root):
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "no milestones" in report.criteria[0].detail
+
+
+def test_evaluate_workitems_criterion_without_config_raises_loudly(project, ccpr_root):
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    with pytest.raises(gate.WorkItemsUnavailableError):
+        gate.evaluate(resolution, project, state.run, None)
+
+
+def test_evaluate_workitems_criterion_with_a_broken_store_raises_loudly(project, ccpr_root):
+    directory = project / ".ccpr-state" / "workitems"
+    directory.mkdir(parents=True)
+    (directory / "wi-a1b2c3.md").write_text("not even frontmatter\n", encoding="utf-8")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    with pytest.raises(gate.WorkItemsUnavailableError):
+        gate.evaluate(resolution, project, state.run, _config())
+
+
+def test_evaluate_workitems_criterion_with_a_provider_error_mid_evaluation_raises_loudly(
+    project, ccpr_root, monkeypatch
+):
+    # The store is empty (so health_check() itself passes) -- the
+    # failure only surfaces once the criterion's own check actually
+    # calls into the provider, proving the loud-error path isn't just
+    # the up-front health check.
+    def _boom(self):
+        raise workitems.WorkItemValidationError("simulated tracker failure")
+
+    monkeypatch.setattr(FilesWorkItemProvider, "list_milestones", _boom)
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    with pytest.raises(gate.WorkItemsUnavailableError):
+        gate.evaluate(resolution, project, state.run, _config())
+
+
+def test_record_verdict_on_a_workitems_provider_error_writes_nothing(project, ccpr_root):
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    with pytest.raises(gate.WorkItemsUnavailableError):
+        gate.record_verdict(resolution, project, state.run, None)
+
+    after = runs.load_run(project, state.run)
+    assert after.gate_attempts == 0
+    assert after.last_gate is None
