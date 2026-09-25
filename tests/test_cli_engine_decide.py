@@ -116,6 +116,12 @@ def test_decide_unknown_decision_id_is_an_engine_error(tmp_path):
     result = run_ccpr(project_root, "decide", "no-such-decision", "whatever")
 
     assert result.returncode == 1
+    # gate.decide_gate() looks up the decision via `next((...), None)`
+    # and raises the intended GateError for a `None` result -- without
+    # that default, a bare StopIteration would also exit 1 here, so the
+    # returncode alone can't tell "clean engine error" apart from
+    # "crashed with a traceback".
+    assert "Traceback" not in result.stderr
 
 
 def test_decide_gate_decision_with_an_unknown_run_id_is_a_clean_engine_error(tmp_path):

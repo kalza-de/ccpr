@@ -21,6 +21,7 @@ from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 from ccpr.schema.criteria import ArtifactCriterion, CommandCriterion, ManualCriterion, ReviewCriterion
 from ccpr.schema.phase import PhaseManifest
 from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItem
+from ccpr.schema.run import Decision
 
 from _engine_test_helpers import commit_all, git, init_repo
 
@@ -1059,3 +1060,96 @@ def test_read_only_phase_gate_errors_when_the_baseline_is_for_a_different_phase(
     result = next(c for c in report.criteria if c.id == "read-only")
     assert result.status == "error"
     assert "no read-only baseline" in result.detail
+
+
+# ---------------------------------------------------------------------------
+# decide_gate(): unknown/stale decision ids, and only the targeted
+# decision changes
+# ---------------------------------------------------------------------------
+
+
+def test_decide_gate_with_no_decisions_at_all_raises_gate_error_not_stopiteration(project, ccpr_root):
+    """`decide_gate()` looks up the decision via `next((...), None)` and
+    raises `GateError` when it's `None` -- without the `None` default,
+    an empty/non-matching decisions list would instead let a bare
+    `StopIteration` escape.
+    """
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    with pytest.raises(gate.GateError):
+        gate.decide_gate(resolution, project, state.run, "no-such-decision", "retry")
+
+
+def test_decide_gate_with_a_different_open_decision_raises_gate_error(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+    updated = runs.load_run(project, state.run)
+    open_decision = next(d for d in updated.decisions if d.state == "open")
+
+    with pytest.raises(gate.GateError):
+        gate.decide_gate(resolution, project, state.run, "not-" + open_decision.id, "retry")
+
+
+def test_decide_gate_only_updates_the_targeted_decision_leaves_other_decisions_untouched(project, ccpr_root):
+    """`new_decisions = [decided if d.id == decision_id else d for d in
+    run_state.decisions]` must only replace the one decision matching
+    `decision_id` -- every existing test only ever has a single decision
+    on a run, so a `replace-predicate always true` mutant would go
+    unnoticed.
+    """
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+    updated = runs.load_run(project, state.run)
+    open_decision = next(d for d in updated.decisions if d.state == "open")
+    other_decision = Decision(id="unrelated-decision", question="something else?", options=["a", "b"], state="open")
+    runs.update(project, state.run, decisions=[*updated.decisions, other_decision])
+
+    gate.decide_gate(resolution, project, state.run, open_decision.id, "retry")
+
+    final = runs.load_run(project, state.run)
+    untouched = next(d for d in final.decisions if d.id == "unrelated-decision")
+    assert untouched.state == "open"
+    assert untouched.choice is None
+
+
+def test_pass_with_conditions_tolerates_a_recorded_outcome_when_the_phase_has_no_outcomes_map(project, ccpr_root):
+    """`decide_gate()`'s `entry is not None and entry.outcomes and
+    run_state.outcome is not None` guard must short-circuit on
+    `entry.outcomes` before ever indexing `entry.outcomes[run_state.outcome]`.
+    A phase can have a `run_state.outcome` set from before the playbook
+    was revised to drop its `outcomes:` map entirely -- this must still
+    proceed like an ordinary pass, not crash.
+    """
+    triage = _manifest("triage", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["triage"], {"triage": triage})  # no outcomes declared
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    runs.update(project, state.run, outcome="bug")
+    config = _config(commands={"checks": "false"})
+
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    updated = runs.load_run(project, state.run)
+    decision = next(d for d in updated.decisions if d.state == "open")
+
+    gate.decide_gate(
+        resolution,
+        project,
+        state.run,
+        decision.id,
+        "pass-with-conditions",
+        conditions=[{"text": "double check before shipping", "due": "triage"}],
+    )
+
+    final = runs.load_run(project, state.run)
+    assert final.last_gate.verdict == "passed_with_conditions"

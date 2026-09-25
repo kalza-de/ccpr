@@ -55,6 +55,20 @@ def test_start_writes_a_valid_run_file(project, ccpr_root):
     assert state.work_item is None
 
 
+def test_start_does_not_record_a_read_only_baseline_for_a_non_read_only_phase(project, ccpr_root):
+    """`_read_only_baseline_for()`'s `entry is not None and
+    entry.manifest.read_only` guard must compute a baseline only for a
+    phase actually marked `read_only` -- an AND->OR mutant here would
+    compute one for essentially every resolvable phase instead, since
+    `entry is not None` is true for almost any phase id.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert state.read_only_baseline is None
+
+
 def test_start_records_the_project_head_as_the_iteration_base(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     head_before_start = gitops.rev_parse_head(project)
@@ -594,6 +608,29 @@ def test_start_mid_flow_entry_into_a_repeating_phase_carries_the_iteration_forwa
     assert state.iteration == 7
     assert state.entry.iteration == 7
     assert state.entry.declared_done == ["p0"]
+
+
+def test_start_mid_flow_entry_into_a_repeating_phase_accepts_start_iteration_zero(project, ccpr_root):
+    """`_resolve_start_point()`'s `if start_iteration < 0: raise
+    MidFlowEntryError(...)` must reject only *negative* values -- a
+    valid `start_iteration=0` (resuming right at the first iteration of
+    a per-sprint phase) must succeed, not be rejected by an off-by-one
+    `<=` boundary.
+    """
+    resolution = make_resolution("software-project", ["p0", "sprint"], repeats={"sprint": "per-sprint"})
+
+    state = runs.start(
+        resolution,
+        "software-project",
+        project,
+        ccpr_root,
+        start_phase="sprint",
+        start_iteration=0,
+        reason="resuming a sprint counter that starts fresh at iteration 0",
+    )
+
+    assert state.phase == "sprint"
+    assert state.iteration == 0
 
 
 def test_start_rejects_start_iteration_for_a_non_repeating_phase(project, ccpr_root):
