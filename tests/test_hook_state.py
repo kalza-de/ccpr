@@ -162,6 +162,23 @@ def test_bash_cat_of_runs_is_allowed(tmp_path):
     assert result.allowed
 
 
+def test_bash_redirect_into_runs_split_by_a_backslash_newline_is_still_denied(tmp_path):
+    # A backslash immediately followed by a newline is a bash line
+    # continuation -- the shell joins it back into one logical command
+    # (`echo x > .ccpr-state/runs/a.md`) before executing it. The
+    # segment splitter used to treat every `\n` as a hard separator
+    # with no such joining, which broke the literal ".ccpr-state"
+    # substring across two different segments -- neither one then
+    # contained the whole fragment, so nothing matched at all (found in
+    # this fix pass's pentest re-review).
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr-\\\nstate/runs/a.md"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
 def test_bash_engine_wrapper_invocation_is_allowed(tmp_path):
     payload = _payload(tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr status"})
 
@@ -409,6 +426,58 @@ def test_bash_item_add_by_the_main_session_is_allowed():
     result = decide(payload, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": "/tmp"})
 
     assert result.allowed
+
+
+def test_bash_item_add_split_by_a_backslash_newline_by_a_non_planning_agent_is_denied(tmp_path):
+    # Same bash line-continuation join as the .ccpr-state fragment
+    # bypass above, but for the mutation-restriction regex specifically
+    # -- "item" and "add" must still be recognised as adjacent once the
+    # continuation is joined back into one logical command.
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr item \\\nadd --title x --type task --priority low"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "konzeptor" in result.reason
+
+
+def test_bash_item_add_uppercased_by_a_non_planning_agent_is_denied(tmp_path):
+    # A case-insensitive filesystem/shell quirk must not let `ITEM ADD`
+    # slip past a case-sensitive regex -- mirrors this module's other
+    # checks, which already case-fold path text for the same reason.
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr ITEM ADD --title x --type task --priority low"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+@pytest.mark.parametrize("prefix, suffix", [("'", "'"), ('"', '"'), ("(", ")"), ("`", "`")])
+def test_bash_item_add_right_after_a_quote_paren_or_backtick_by_a_non_planning_agent_is_denied(
+    tmp_path, prefix, suffix
+):
+    # The boundary character right before "ccpr" must also recognise a
+    # quote/opening-paren/backtick, not just a path separator or
+    # whitespace -- e.g. `sh -c '...'`, a subshell `(...)`, or an
+    # old-style command substitution `` `...` `` can all place a bare
+    # "ccpr" directly after one of these.
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": f"sh -c {prefix}ccpr item add --title x --type task --priority low{suffix}"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
 
 
 def test_bash_item_list_by_a_non_planning_agent_stays_allowed(tmp_path):
