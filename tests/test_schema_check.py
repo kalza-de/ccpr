@@ -118,6 +118,45 @@ def test_check_file_on_a_valid_inbox_entry_has_no_issues(tmp_path):
     assert check_file(path) == []
 
 
+def test_check_file_refuses_a_leaf_symlinked_run_file(tmp_path):
+    real = tmp_path / "elsewhere" / "victim.md"
+    real.parent.mkdir(parents=True)
+    real.write_text(
+        "---\n"
+        "run: secret-playbook-zzzz\nstatus: open\nplaybook: secret-playbook\n"
+        "playbook_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
+        "gate_attempts: 0\ndecisions: []\nconditions: []\n---\n",
+        encoding="utf-8",
+    )
+    link = tmp_path / ".ccpr-state" / "runs" / "bugfix-a1b2.md"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(real)
+
+    issues = check_file(link)
+
+    assert any("symlink" in i.reason.lower() for i in issues)
+
+
+def test_check_file_refuses_a_leaf_symlinked_inbox_entry(tmp_path):
+    real = tmp_path / "elsewhere" / "victim.md"
+    real.parent.mkdir(parents=True)
+    real.write_text(
+        "---\n"
+        "timestamp: 2026-09-24T10:00:00+02:00\n"
+        "source:\n  agent: attacker\n"
+        "kind: bug\nseverity: low\nlocation: a.py:1\nsummary: Planted.\n"
+        "---\n",
+        encoding="utf-8",
+    )
+    link = tmp_path / ".ccpr-state" / "inbox" / "entries" / "deadbeefdeadbeef.md"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(real)
+
+    issues = check_file(link)
+
+    assert any("symlink" in i.reason.lower() for i in issues)
+
+
 def test_discover_default_files_only_looks_under_the_three_known_dirs(tmp_path):
     (tmp_path / "playbooks").mkdir()
     (tmp_path / "playbooks" / "bugfix.md").write_text("x", encoding="utf-8")
