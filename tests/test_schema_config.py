@@ -127,6 +127,119 @@ def test_youtrack_base_url_allows_plain_http_for_loopback_hosts(host):
     assert issues == []
 
 
+# ---------------------------------------------------- IC-56 private-IP http
+
+
+def _youtrack_data(base_url):
+    return {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": base_url, "project": "CCP"},
+        },
+        "companion_level": "phase",
+    }
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "http://10.0.0.5:8080",
+        "http://10.255.255.255",
+        "http://172.16.0.1",
+        "http://172.31.255.255",
+        "http://192.168.0.1",
+        "http://192.168.255.255",
+        "http://100.64.0.1",
+        "http://100.127.255.255",
+        "http://[fd00::1]:8080",
+        "http://[fdff:ffff::1]",
+    ],
+)
+def test_youtrack_base_url_allows_plain_http_for_a_literal_private_ip_host(base_url):
+    # IC-56: the schema check relaxes structurally for a literal
+    # private-IP host -- whether a token is actually ever sent there
+    # still depends on the user-local `allow_insecure_http` opt-in,
+    # enforced separately at token-resolution time (ccpr.credentials).
+    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+
+    assert issues == []
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "http://172.15.255.255",  # just below 172.16.0.0/12
+        "http://172.32.0.0",  # just above 172.16.0.0/12
+        "http://100.63.255.255",  # just below 100.64.0.0/10
+        "http://100.128.0.0",  # just above 100.64.0.0/10
+        "http://9.255.255.255",  # just below 10.0.0.0/8
+        "http://11.0.0.0",  # just above 10.0.0.0/8
+        "http://192.167.255.255",  # just below 192.168.0.0/16
+        "http://192.169.0.0",  # just above 192.168.0.0/16
+    ],
+)
+def test_youtrack_base_url_rejects_plain_http_just_outside_a_private_range(base_url):
+    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+def test_youtrack_base_url_rejects_plain_http_for_a_public_ip():
+    instance, issues = load_dataclass(_youtrack_data("http://8.8.8.8"), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+def test_youtrack_base_url_rejects_plain_http_for_a_hostname_even_if_it_looks_like_an_ip():
+    # No DNS resolution anywhere in this check -- a hostname that
+    # merely embeds an IP-looking prefix must never be treated as the
+    # literal IP itself.
+    instance, issues = load_dataclass(_youtrack_data("http://internal.example.invalid.evil.com"), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+def test_youtrack_base_url_rejects_plain_http_for_an_ordinary_hostname():
+    instance, issues = load_dataclass(_youtrack_data("http://internal-tracker"), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+def test_youtrack_base_url_rejects_an_ipv4_mapped_ipv6_private_address():
+    # ::ffff:10.0.0.5 technically maps to a private IPv4 address, but
+    # is a known IP-filter-bypass trick -- fail closed rather than
+    # unwrap it.
+    instance, issues = load_dataclass(_youtrack_data("http://[::ffff:10.0.0.5]"), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+def test_youtrack_base_url_rejects_a_private_ip_host_with_userinfo():
+    # http://user@10.0.0.5 is a classic host-confusion vector -- fail
+    # closed even though `urlsplit` unambiguously resolves the host to
+    # a private IP here.
+    instance, issues = load_dataclass(_youtrack_data("http://x@10.0.0.5"), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+def test_youtrack_base_url_rejects_a_malformed_ipv4_in_brackets():
+    # http://[10.0.0.5] is malformed (brackets are IPv6-only per RFC
+    # 3986) -- urlsplit() itself raises ValueError; the schema check
+    # must turn that into a validation issue, not crash.
+    instance, issues = load_dataclass(_youtrack_data("http://[10.0.0.5]"), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
 def test_companion_level_rejects_unknown_value():
     data = {**VALID_FILES, "companion_level": "always"}
 
