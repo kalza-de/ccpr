@@ -704,6 +704,69 @@ def test_close_with_mirror_open_leaves_the_work_item_alone_when_another_run_is_s
     assert provider.get_item(item_id).fields.state == "open"
 
 
+def test_close_with_mirror_open_never_reopens_an_item_already_marked_done(project, ccpr_root):
+    """Regression (IC-17 fix pass, M2): `mirror="open"` must only reset
+    an item that is currently `in-progress` -- never overwrite a `done`
+    (or `wont-do`) state. Scenario: two runs start against the same
+    item while it's still open; run A later passes its DoD and mirrors
+    the item to `done`; run B (started earlier, so `runs.start()`'s
+    own already-closed check never saw a reason to refuse it) is then
+    aborted and requests `mirror="open"` -- before this fix, since no
+    *other* run was still open, `_mirror_close()` reset the item back
+    to `open`, silently undoing run A's completed work.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="open")
+    first = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    second = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    runs.close(project, first.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "done"
+
+    runs.close(project, second.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
+
+    assert provider.get_item(item_id).fields.state == "done"
+
+
+def test_close_with_mirror_open_treats_an_unreadable_same_store_run_as_conservatively_still_open(
+    project, ccpr_root
+):
+    """Regression (IC-17 fix pass, M2): `runs_for_work_item()` reports a
+    corrupt/unreadable run file as an `Issue`, not as a loaded `RunState`
+    -- `_mirror_close()`'s old `still_open` check only ever looked at
+    `.runs`, so a run this store can't even parse right now silently
+    didn't count as "still open" at all. Since a corrupt run's own
+    `work_item`/`status` can't be read, there's no way to know whether
+    it's actually still open and referencing this same item -- the safe
+    (if conservative) choice is to treat *any* run-store read issue as
+    "something might still be open", refusing to mirror rather than
+    risking clobbering a state a still-active (just unreadable) run
+    depends on.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="open")
+    first = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    # Corrupt the *other* run's file directly -- unreadable, but still
+    # present, so a naive `.runs`-only scan silently drops it.
+    runs_dir = project / ".ccpr-state" / "runs"
+    other_run_path = next(p for p in runs_dir.glob("*.md") if p.name != f"{first.run}.md")
+    other_run_path.write_text("not a valid run file at all", encoding="utf-8")
+
+    runs.close(project, first.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
+
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "in-progress"
+
+
 def test_close_does_not_mirror_a_run_with_no_work_item(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
