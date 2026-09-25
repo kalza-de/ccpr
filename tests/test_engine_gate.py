@@ -1013,6 +1013,38 @@ def test_pass_with_conditions_milestone_applies_only_to_created_items(project, c
     assert provider.get_item(existing.fields.id).fields.milestone is None
 
 
+def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(project, ccpr_root):
+    """Regression (fix pass #2 follow-up, found by the full-suite run
+    after item 1): `decide_gate()`'s pass-with-conditions resolves a
+    provider unconditionally (for --defer/--item, regardless of
+    whether *this run* has a work_item at all) and now forwards it to
+    `_advance()` -> `runs.close(provider=...)`. `close()` used to treat
+    "a provider was given" as "a mirror is needed" -- but a run with no
+    `work_item` needs no mirror at all (`needs_mirror` is `False`
+    regardless of `mirror`), so it must not call `_mirror_close()` just
+    because a provider happens to be sitting there for an unrelated
+    reason. Before this fix this raised WorkItemMirrorError trying to
+    set_state(None, "done").
+    """
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, dod=[CommandCriterion(type="command", run="checks")]
+    )
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config_fail = _config(commands={"checks": "false"})
+    gate.record_verdict(resolution, project, state.run, config_fail, judgements={})
+    decision = _fail_three_times(resolution, project, state.run, config_fail)
+    assert decision.id.startswith("gate-dod-")
+
+    gate.decide_gate(
+        resolution, project, state.run, decision.id, "pass-with-conditions",
+        defer=["fix the check before shipping"], config=config_fail,
+    )
+
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+
+
 def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_twice(
     project, ccpr_root, monkeypatch
 ):
