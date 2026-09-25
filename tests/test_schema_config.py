@@ -273,6 +273,39 @@ def test_youtrack_base_url_rejects_a_malformed_ipv4_in_brackets():
     assert any("https" in i.reason.lower() for i in issues)
 
 
+def test_youtrack_base_url_rejects_a_loopback_host_with_userinfo():
+    # L1 (security review): userinfo is a host-confusion vector on a
+    # loopback host too, not only a private-IP one.
+    instance, issues = load_dataclass(_youtrack_data("http://x@127.0.0.1"), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+@pytest.mark.parametrize("base_url", ["http://10.0.0.5:abc", "http://10.0.0.5:99999"])
+def test_youtrack_base_url_rejects_an_invalid_port(base_url):
+    # Orchestrator probe: urlsplit().port raises ValueError lazily for
+    # a non-numeric or out-of-range port -- accessing .hostname alone
+    # (the old check) never triggers that validation.
+    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
+@pytest.mark.parametrize("base_url", ["http://[fd00::1%eth0]", "http://[fd00::1%25eth0]:8080"])
+def test_youtrack_base_url_rejects_an_ipv6_zone_id(base_url):
+    # Orchestrator probe: ipaddress.ip_address() accepts an IPv6 zone
+    # id (a scope id like %eth0, raw or percent-encoded) and still
+    # reports the address as being inside a private network -- must
+    # not let an attacker-chosen interface name smuggle a host past
+    # the private-IP check.
+    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+
+    assert instance is None
+    assert any("https" in i.reason.lower() for i in issues)
+
+
 def test_companion_level_rejects_unknown_value():
     data = {**VALID_FILES, "companion_level": "always"}
 

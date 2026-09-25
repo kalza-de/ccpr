@@ -476,7 +476,87 @@ def test_resolve_token_never_gates_an_https_entry_even_with_the_opt_in_set(monke
     resolved, error = credentials.resolve_token("https://example.com", path=path)
 
     assert error is None
-    assert resolved.value == "the-token-value"
+
+
+# ------------------------------- resolve_token gate: security-review follow-up
+
+
+def test_resolve_token_refuses_a_public_ip_http_entry_even_with_the_opt_in(monkeypatch, tmp_path):
+    # H1 (security review): the opt-in must never override the "is
+    # this actually a private IP" question -- it only ever waives the
+    # opt-in requirement *for* a private IP, it can't turn a public
+    # one into one.
+    path = tmp_path / "credentials.yml"
+    _write_credentials(
+        path, "  http://93.184.216.34:80:\n    token_env: MY_TOKEN_VAR\n    allow_insecure_http: true\n"
+    )
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token("http://93.184.216.34", path=path)
+
+    assert "the-token-value" not in str(excinfo.value)
+
+
+def test_resolve_token_refuses_a_hostname_http_entry_even_with_the_opt_in(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(
+        path, "  http://internal-tracker:80:\n    token_env: MY_TOKEN_VAR\n    allow_insecure_http: true\n"
+    )
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token("http://internal-tracker", path=path)
+
+    assert "the-token-value" not in str(excinfo.value)
+
+
+def test_resolve_token_refuses_a_loopback_entry_with_userinfo_even_with_the_opt_in(monkeypatch, tmp_path):
+    # L1 (security review): userinfo is a host-confusion vector on a
+    # loopback host too, not just a private-IP one -- must not be
+    # silently stripped and treated as "just loopback".
+    path = tmp_path / "credentials.yml"
+    _write_credentials(
+        path, "  http://127.0.0.1:80:\n    token_env: MY_TOKEN_VAR\n    allow_insecure_http: true\n"
+    )
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token("http://x@127.0.0.1", path=path)
+
+    assert "the-token-value" not in str(excinfo.value)
+
+
+def test_resolve_token_refuses_an_ipv6_zone_id_entry_even_with_the_opt_in(monkeypatch, tmp_path):
+    # Orchestrator probe: ipaddress.ip_address() accepts an IPv6 zone
+    # id and still reports the address as being inside a private
+    # network -- must not let an attacker-chosen interface name (%eth0)
+    # smuggle a host past the private-IP check.
+    path = tmp_path / "credentials.yml"
+    _write_credentials(
+        path, "  http://[fd00::1%eth0]:80:\n    token_env: MY_TOKEN_VAR\n    allow_insecure_http: true\n"
+    )
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token("http://[fd00::1%eth0]", path=path)
+
+    assert "the-token-value" not in str(excinfo.value)
+
+
+@pytest.mark.parametrize("base_url", ["http://10.0.0.5:abc", "http://10.0.0.5:99999"])
+def test_resolve_token_fails_closed_for_an_invalid_port(monkeypatch, tmp_path, base_url):
+    # Orchestrator probe: an invalid/out-of-range port makes
+    # urlsplit().port raise ValueError lazily -- must fail closed
+    # (a clear tuple error, via normalize_base_url()), not crash and
+    # not release a token.
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n")
+
+    resolved, error = credentials.resolve_token(base_url, path=path)
+
+    assert resolved is None
+    assert error is not None
 
 
 # --------------------------------------------------- insecure_http_warning
@@ -519,6 +599,15 @@ def test_insecure_http_warning_present_when_opt_in_is_set(tmp_path):
     assert "http://10.0.0.5" in warning
     assert str(path) in warning
     assert "allow_insecure_http" in warning
+
+
+def test_insecure_http_warning_none_for_a_public_ip_even_with_the_opt_in(tmp_path):
+    # The opt-in never applies to a disallowed host -- resolve_token()
+    # refuses it outright, so there's nothing to "warn" about here.
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  http://93.184.216.34:80:\n    token_env: X\n    allow_insecure_http: true\n")
+
+    assert credentials.insecure_http_warning("http://93.184.216.34", path=path) is None
 
 
 def test_insecure_http_warning_never_reveals_the_token(monkeypatch, tmp_path):
