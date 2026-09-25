@@ -130,6 +130,52 @@
         "project": {
           "type": "string",
           "description": "project key/id within the tracker"
+        },
+        "type_map": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state_map": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "priority_map": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "milestone_mode": {
+          "type": "string",
+          "enum": [
+            "engine",
+            "human"
+          ]
         }
       },
       "additionalProperties": false,
