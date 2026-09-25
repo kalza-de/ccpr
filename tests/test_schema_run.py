@@ -24,6 +24,22 @@ def test_valid_run_state_loads_without_issues():
     assert instance.status == "open"
 
 
+def test_milestone_defaults_to_none_when_omitted():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.milestone is None
+
+
+def test_milestone_accepts_a_given_name():
+    data = {**VALID, "milestone": "sprint-1"}
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.milestone == "sprint-1"
+
+
 def test_status_rejects_unknown_value():
     data = {**VALID, "status": "paused"}
 

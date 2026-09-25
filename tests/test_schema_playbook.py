@@ -140,3 +140,37 @@ def test_work_item_mode_rejects_unknown_value():
 
     assert instance is None
     assert any(i.field_path == "work_item.mode" for i in issues)
+
+
+def test_work_item_types_rejects_a_value_outside_the_work_item_type_enum():
+    data = {**VALID, "work_item": {"mode": "required", "types": ["fix"]}}
+
+    instance, issues = load_dataclass(data, Playbook)
+
+    assert instance is None
+    assert any("work_item.types" in i.field_path for i in issues)
+
+
+def test_milestone_defaults_to_mode_none_when_omitted():
+    instance, issues = load_dataclass(VALID, Playbook)
+
+    assert issues == []
+    assert instance.milestone.mode == "none"
+
+
+def test_milestone_mode_accepts_required():
+    data = {**VALID, "milestone": {"mode": "required"}}
+
+    instance, issues = load_dataclass(data, Playbook)
+
+    assert issues == []
+    assert instance.milestone.mode == "required"
+
+
+def test_milestone_mode_rejects_unknown_value():
+    data = {**VALID, "milestone": {"mode": "sometimes"}}
+
+    instance, issues = load_dataclass(data, Playbook)
+
+    assert instance is None
+    assert any(i.field_path == "milestone.mode" for i in issues)

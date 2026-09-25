@@ -74,6 +74,17 @@
       ],
       "description": "external work-item reference, if any"
     },
+    "milestone": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "external milestone reference, if any"
+    },
     "steps_done": {
       "type": "array",
       "items": {

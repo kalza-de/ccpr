@@ -28,6 +28,9 @@
       },
       "description": "ordered list of phases this playbook runs through"
     },
+    "milestone": {
+      "$ref": "#/$defs/MilestonePolicy"
+    },
     "dod": {
       "anyOf": [
         {
@@ -95,21 +98,27 @@
             {
               "type": "array",
               "items": {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "epic",
+                  "story",
+                  "bug",
+                  "task"
+                ]
               }
             },
             {
               "type": "null"
             }
           ],
-          "description": "allowed work-item types, e.g. [\"bug\", \"feature\"]"
+          "description": "allowed types; None = no restriction"
         }
       },
       "additionalProperties": false,
       "required": [
         "mode"
       ],
-      "description": "Whether and how this playbook ties to an external work item."
+      "description": "Whether and how this playbook ties to an external work item.\n\n    `types`, when given, is enforced by `ccpr.engine.runs.start()`\n    against the referenced item's actual type -- a run is refused if\n    it doesn't match. `None` means no restriction."
     },
     "PhaseEntry": {
       "type": "object",
@@ -180,6 +189,21 @@
         "use"
       ],
       "description": "One slot in a playbook's ordered phase list."
+    },
+    "MilestonePolicy": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "required",
+            "optional",
+            "none"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "Whether and how this playbook ties to an external milestone.\n\n    Declared the same shape as `WorkItemPolicy` for consistency, but\n    with no `types` equivalent -- a milestone has no sub-kind to\n    restrict. `mode` defaults to `\"none\"` so an existing playbook that\n    doesn't mention milestones at all keeps working unchanged."
     },
     "ArtifactCriterion": {
       "type": "object",
