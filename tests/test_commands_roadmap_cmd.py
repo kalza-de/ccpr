@@ -1,0 +1,208 @@
+"""Tests for `ccpr roadmap` (`ccpr.commands.roadmap_cmd`), IC-17: a
+computed, read-only view of every milestone plus a trailing section for
+open items that aren't assigned to one. Calls `roadmap_cmd.run()`
+in-process against `--project <tmp_path>`, mirroring
+`test_commands_workitem_cmd.py` -- no `.ccpr/` submodule layout needed,
+this command never touches a run.
+"""
+
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from ccpr.commands import roadmap_cmd, workitem_cmd
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def project(tmp_path):
+    (tmp_path / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n", encoding="utf-8"
+    )
+    return tmp_path
+
+
+def run_roadmap(project, *args, today=None, ccpr_root=REPO_ROOT):
+    return roadmap_cmd.run(["--project", str(project), *args], ccpr_root, today=today)
+
+
+def add_item_json(project, *, title, type, priority, state="open", milestone=None, capsys):
+    args = ["add", "--title", title, "--type", type, "--priority", priority, "--json", "--project", str(project)]
+    if milestone is not None:
+        args += ["--milestone", milestone]
+    workitem_cmd.run_item(args, REPO_ROOT)
+    item = json.loads(capsys.readouterr().out)
+    item_id = item["fields"]["id"]
+    if state != "open":
+        workitem_cmd.run_item(["set", item_id, "--state", state, "--project", str(project)], REPO_ROOT)
+        capsys.readouterr()  # discard the "set" command's own text output
+    return item_id
+
+
+def add_milestone(project, name, *, target=None, capsys):
+    args = ["add", name, "--project", str(project)]
+    if target is not None:
+        args += ["--target", target]
+    workitem_cmd.run_milestone(args, REPO_ROOT)
+    capsys.readouterr()  # discard -- callers that need the id use --json themselves
+
+
+# -- setup / provider resolution ---------------------------------------------
+
+
+def test_no_config_is_a_usage_error(tmp_path, capsys):
+    exit_code = roadmap_cmd.run(["--project", str(tmp_path)], REPO_ROOT)
+
+    assert exit_code == 2
+    assert "ccpr.config.yml" in capsys.readouterr().err
+
+
+def test_youtrack_provider_is_an_engine_error_not_implemented_yet(tmp_path, capsys):
+    (tmp_path / "ccpr.config.yml").write_text(
+        "version: 1\n"
+        "work_items:\n"
+        "  provider: youtrack\n"
+        "  youtrack:\n"
+        "    base_url: https://youtrack.invalid\n"
+        "    project: CCP\n"
+        "companion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    exit_code = roadmap_cmd.run(["--project", str(tmp_path)], REPO_ROOT)
+
+    assert exit_code == 1
+    assert "IC-58" in capsys.readouterr().err
+
+
+# -- empty state ---------------------------------------------------------------
+
+
+def test_roadmap_with_nothing_configured_is_still_ok(project, capsys):
+    exit_code = run_roadmap(project)
+
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "0 milestone(s)" in out
+    assert "0 open item(s) without a milestone" in out
+
+
+def test_roadmap_json_with_nothing_configured(project, capsys):
+    exit_code = run_roadmap(project, "--json")
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == {"milestones": [], "unassigned_open_items": []}
+
+
+# -- milestones + open items ---------------------------------------------------
+
+
+def test_roadmap_lists_an_open_item_under_its_milestone(project, capsys):
+    add_milestone(project, "sprint-1", target="2099-01-01", capsys=capsys)
+    add_item_json(project, title="Do the thing", type="task", priority="medium", milestone="sprint-1", capsys=capsys)
+
+    exit_code = run_roadmap(project, "--json")
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert len(payload["milestones"]) == 1
+    milestone_payload = payload["milestones"][0]
+    assert milestone_payload["name"] == "sprint-1"
+    assert milestone_payload["target"] == "2099-01-01"
+    assert milestone_payload["counts"] == {"open": 1, "done": 0, "wont_do": 0, "total": 1}
+    assert [i["title"] for i in milestone_payload["open_items"]] == ["Do the thing"]
+    assert payload["unassigned_open_items"] == []
+
+
+def test_roadmap_counts_done_and_wont_do_separately(project, capsys):
+    add_milestone(project, "sprint-1", capsys=capsys)
+    add_item_json(project, title="A", type="task", priority="low", state="done", milestone="sprint-1", capsys=capsys)
+    add_item_json(
+        project, title="B", type="task", priority="low", state="wont-do", milestone="sprint-1", capsys=capsys
+    )
+    add_item_json(project, title="C", type="task", priority="low", milestone="sprint-1", capsys=capsys)
+
+    exit_code = run_roadmap(project, "--json")
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["milestones"][0]["counts"] == {"open": 1, "done": 1, "wont_do": 1, "total": 3}
+
+
+def test_roadmap_flags_an_overdue_milestone_with_open_items(project, capsys):
+    add_milestone(project, "sprint-past", target="2020-01-01", capsys=capsys)
+    add_item_json(
+        project, title="Still open", type="task", priority="low", milestone="sprint-past", capsys=capsys
+    )
+
+    exit_code = run_roadmap(project, "--json", today=date(2026, 1, 1))
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["milestones"][0]["overdue"] is True
+
+
+def test_roadmap_does_not_flag_a_past_milestone_with_no_open_items(project, capsys):
+    add_milestone(project, "sprint-past", target="2020-01-01", capsys=capsys)
+    add_item_json(
+        project, title="Finished", type="task", priority="low", state="done", milestone="sprint-past", capsys=capsys
+    )
+
+    exit_code = run_roadmap(project, "--json", today=date(2026, 1, 1))
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["milestones"][0]["overdue"] is False
+
+
+def test_roadmap_does_not_flag_a_milestone_with_no_target(project, capsys):
+    add_milestone(project, "sprint-open-ended", capsys=capsys)
+    add_item_json(
+        project, title="X", type="task", priority="low", milestone="sprint-open-ended", capsys=capsys
+    )
+
+    exit_code = run_roadmap(project, "--json", today=date(2099, 1, 1))
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["milestones"][0]["overdue"] is False
+
+
+# -- items without a milestone -------------------------------------------------
+
+
+def test_roadmap_lists_open_items_without_a_milestone_in_the_trailing_section(project, capsys):
+    add_item_json(project, title="Orphan", type="task", priority="low", capsys=capsys)
+
+    exit_code = run_roadmap(project, "--json")
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["milestones"] == []
+    assert [i["title"] for i in payload["unassigned_open_items"]] == ["Orphan"]
+
+
+def test_roadmap_does_not_list_a_done_item_without_a_milestone(project, capsys):
+    add_item_json(project, title="Orphan done", type="task", priority="low", state="done", capsys=capsys)
+
+    exit_code = run_roadmap(project, "--json")
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["unassigned_open_items"] == []
+
+
+def test_roadmap_text_output_mentions_the_milestone_and_open_item(project, capsys):
+    add_milestone(project, "sprint-1", capsys=capsys)
+    add_item_json(project, title="Do the thing", type="task", priority="medium", milestone="sprint-1", capsys=capsys)
+
+    exit_code = run_roadmap(project)
+
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "sprint-1" in out
+    assert "Do the thing" in out
