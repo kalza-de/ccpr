@@ -513,6 +513,57 @@ def test_list_open_reports_a_symlinked_dot_ccpr_state_as_an_issue_without_raisin
     assert any("symlink" in issue.reason.lower() for issue in result.issues)
 
 
+# -- leaf-symlinked run file (IC-61) ----------------------------------------
+
+
+def test_load_run_refuses_a_leaf_symlinked_run_file(project):
+    """`.ccpr-state/runs/` itself is a real, non-symlinked directory (so
+    `verify_state_dir()` has nothing to object to) -- only the run file
+    *inside* it is a symlink, exactly the kind of thing a hostile merge
+    can deliver: a real file replaced by a symlink to some other path
+    on the same machine, e.g. another project's own run file.
+    """
+    other_project = project.parent / "other-project"
+    (other_project / ".ccpr-state" / "runs").mkdir(parents=True)
+    victim_run = other_project / ".ccpr-state" / "runs" / "secret-playbook-zzzz.md"
+    victim_run.write_text(
+        "---\nrun: secret-playbook-zzzz\nstatus: open\nplaybook: secret-playbook\n"
+        "playbook_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
+        "gate_attempts: 0\ndecisions: []\nconditions: []\n---\n"
+        "Confidential handover notes.\n",
+        encoding="utf-8",
+    )
+
+    runs_dir = project / ".ccpr-state" / "runs"
+    runs_dir.mkdir(parents=True)
+    (runs_dir / "bugfix-aaaa.md").symlink_to(victim_run)
+
+    with pytest.raises(runs.RunFileError, match="symlink"):
+        runs.load_run(project, "bugfix-aaaa")
+
+
+def test_list_open_reports_a_leaf_symlinked_run_file_as_an_issue_without_raising(project):
+    other_project = project.parent / "other-project"
+    (other_project / ".ccpr-state" / "runs").mkdir(parents=True)
+    victim_run = other_project / ".ccpr-state" / "runs" / "secret-playbook-zzzz.md"
+    victim_run.write_text(
+        "---\nrun: secret-playbook-zzzz\nstatus: open\nplaybook: secret-playbook\n"
+        "playbook_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
+        "gate_attempts: 0\ndecisions: []\nconditions: []\n---\n"
+        "Confidential handover notes.\n",
+        encoding="utf-8",
+    )
+
+    runs_dir = project / ".ccpr-state" / "runs"
+    runs_dir.mkdir(parents=True)
+    (runs_dir / "bugfix-aaaa.md").symlink_to(victim_run)
+
+    result = runs.list_open(project)
+
+    assert not any(r.run == "secret-playbook-zzzz" for r in result.runs)
+    assert any("symlink" in issue.reason.lower() for issue in result.issues)
+
+
 def test_runs_for_work_item_filters_by_work_item(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     match = runs.start(resolution, "bugfix", project, ccpr_root, work_item="BUG-1")
