@@ -212,6 +212,83 @@ def test_start_refuses_an_optional_work_item_omitted_when_the_dod_needs_an_epic(
     assert runs.list_open(project).runs == []
 
 
+def test_start_at_a_later_phase_ignores_an_epic_done_criterion_on_a_skipped_earlier_phase(
+    project, ccpr_root
+):
+    """Regression (IC-17 fix pass #2, item 4): the optional-mode guard
+    used to scan *every* phase's `exit` criteria regardless of where a
+    mid-flow `start(start_phase=...)` actually begins -- a criterion
+    sitting in a phase this run will never visit must not block
+    starting later in the flow without a work item.
+    """
+    resolution = make_resolution(
+        "bugfix",
+        ["triage", "fix"],
+        work_item_mode="optional",
+        exit_criteria={"triage": [WorkItemsCriterion(type="workitems", check="epic-done")]},
+    )
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root, start_phase="fix", reason="picking up mid-flow")
+
+    assert state.work_item is None
+    assert state.phase == "fix"
+
+
+def test_start_at_a_later_phase_still_enforces_an_epic_done_criterion_on_that_phase(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage", "fix"],
+        work_item_mode="optional",
+        exit_criteria={"fix": [WorkItemsCriterion(type="workitems", check="epic-done")]},
+    )
+
+    with pytest.raises(runs.WorkItemModeError):
+        runs.start(resolution, "bugfix", project, ccpr_root, start_phase="fix", reason="picking up mid-flow")
+
+    assert runs.list_open(project).runs == []
+
+
+def test_start_refuses_a_non_epic_work_item_when_a_reachable_criterion_needs_an_epic(project, ccpr_root):
+    """Regression (IC-17 fix pass #2, item 4): `work_item.types` may
+    allow a broader set of types than a `workitems` criterion actually
+    needs (`epic-done`/`epic-planned` always need the run's own item to
+    itself be an epic) -- a run started with a validly-typed-by-policy
+    but non-epic item would still sit on a gate that can never pass.
+    """
+    resolution = make_resolution(
+        "bugfix",
+        ["p5-implementation"],
+        work_item_mode="required",
+        work_item_types=["epic", "story"],
+        dod=[WorkItemsCriterion(type="workitems", check="epic-done")],
+    )
+    item_id = make_work_item(project, type="story")
+
+    with pytest.raises(runs.WorkItemNotAllowedError):
+        runs.start(
+            resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        )
+
+    assert runs.list_open(project).runs == []
+
+
+def test_start_accepts_an_epic_work_item_when_a_reachable_criterion_needs_an_epic(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["p5-implementation"],
+        work_item_mode="required",
+        work_item_types=["epic", "story"],
+        dod=[WorkItemsCriterion(type="workitems", check="epic-done")],
+    )
+    item_id = make_work_item(project, type="epic")
+
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    assert state.work_item == item_id
+
+
 # -- work-item validation against the configured provider (IC-17) ----------
 
 

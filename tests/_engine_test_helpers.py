@@ -36,7 +36,7 @@ def commit_all(root, message):
     git(root, "commit", "-q", "-m", message)
 
 
-def make_phase_manifest(phase_id):
+def make_phase_manifest(phase_id, *, exit=None):
     return PhaseManifest(
         id=phase_id,
         title=phase_id.title(),
@@ -45,7 +45,7 @@ def make_phase_manifest(phase_id):
         inputs=[],
         outputs=[],
         steps=[],
-        exit=[],
+        exit=exit or [],
     )
 
 
@@ -62,20 +62,23 @@ def make_resolved_playbook(
     outcomes=None,
     repeats=None,
     dod=None,
+    exit_criteria=None,
 ):
     """A `ResolvedPlaybook` built directly from dataclasses (not the
     file-based resolver) so engine tests don't need real playbook/phase
     files on disk.
 
-    `step_groups`, `outcomes` and `repeats` are optional `phase_id ->
-    ...` overrides for phases that need them (a parallel group, a
-    declared outcome map, a `repeat: per-sprint` entry); phases not
+    `step_groups`, `outcomes`, `repeats` and `exit_criteria` are
+    optional `phase_id -> ...` overrides for phases that need them (a
+    parallel group, a declared outcome map, a `repeat: per-sprint`
+    entry, a phase manifest's own `exit` criteria list); phases not
     mentioned keep the empty/`None` defaults.
     """
     source = source or Source("ccpr", "ccpr", "/dev/null")
     step_groups = step_groups or {}
     outcomes = outcomes or {}
     repeats = repeats or {}
+    exit_criteria = exit_criteria or {}
     playbook = Playbook(
         id=playbook_id,
         version=version,
@@ -92,7 +95,7 @@ def make_resolved_playbook(
     phases = [
         ResolvedPhaseEntry(
             use=phase_id,
-            manifest=make_phase_manifest(phase_id),
+            manifest=make_phase_manifest(phase_id, exit=exit_criteria.get(phase_id)),
             steps=[],
             step_groups=step_groups.get(phase_id, []),
             team=[],

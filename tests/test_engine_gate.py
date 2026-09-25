@@ -2027,15 +2027,26 @@ def test_evaluate_workitems_epic_done_fails_when_the_run_has_no_work_item(projec
 
 
 def test_evaluate_workitems_epic_done_fails_when_the_work_item_is_not_an_epic(project, ccpr_root):
+    # runs.start() itself now refuses a non-epic work item when its own
+    # resolution already declares an epic-done criterion (IC-17 fix
+    # pass #2, item 4) -- start under an *older* resolution that
+    # doesn't have the criterion yet, exercising the scenario the
+    # fallback below still guards: a playbook revised after the run
+    # started to add the criterion, on a run that predates it.
     provider = FilesWorkItemProvider(project)
     story = provider.create_item(title="Not an epic", type="story", priority="medium")
-    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
-    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    resolution_before = _resolution(
+        "pb", ["review"], {"review": _manifest("review")}, work_item_mode="optional"
+    )
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=story.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution_before, "pb", project, ccpr_root, work_item=story.fields.id,
+        work_items_config=FILES_WORK_ITEMS_CONFIG,
     )
 
-    report = gate.evaluate(resolution, project, state.run, _config())
+    manifest_after = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution_after = _resolution("pb", ["review"], {"review": manifest_after}, work_item_mode="optional")
+
+    report = gate.evaluate(resolution_after, project, state.run, _config())
 
     assert report.criteria[0].status == "fail"
     assert "not an epic" in report.criteria[0].detail
