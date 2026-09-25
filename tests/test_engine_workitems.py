@@ -213,6 +213,58 @@ def test_list_milestones_raises_loudly_on_a_symlinked_milestones_file(project, p
         provider.list_milestones()
 
 
+# -- symlinked .ccpr-state itself, write paths (IC-61) ----------------------
+
+
+def test_create_item_raises_loudly_on_a_preexisting_symlinked_dot_ccpr_state(project, provider):
+    real_dir = project / "elsewhere"
+    real_dir.mkdir()
+    (project / ".ccpr-state").symlink_to(real_dir)
+
+    with pytest.raises(workitems.WorkItemValidationError, match="symlink"):
+        provider.create_item(title="X", type="task", priority="low")
+
+    # Nothing was created inside the symlink target -- the write was
+    # refused before ever descending into it.
+    assert list(real_dir.iterdir()) == []
+
+
+def test_create_milestone_raises_loudly_on_a_preexisting_symlinked_dot_ccpr_state(project, provider):
+    real_dir = project / "elsewhere"
+    real_dir.mkdir()
+    (project / ".ccpr-state").symlink_to(real_dir)
+
+    with pytest.raises(workitems.WorkItemValidationError, match="symlink"):
+        provider.create_milestone("Sprint 24")
+
+    assert list(real_dir.iterdir()) == []
+
+
+def test_create_item_raises_loudly_on_a_preexisting_symlinked_workitems_dir(project, provider):
+    real_dir = project / "elsewhere"
+    real_dir.mkdir()
+    (project / ".ccpr-state").mkdir()
+    (project / ".ccpr-state" / "workitems").symlink_to(real_dir)
+
+    with pytest.raises(workitems.WorkItemValidationError, match="symlink"):
+        provider.create_item(title="X", type="task", priority="low")
+
+    assert list(real_dir.iterdir()) == []
+
+
+def test_create_item_still_bootstraps_a_brand_new_project(project, provider):
+    # No .ccpr-state at all yet -- create_item() must still create it
+    # (via the safe create-then-verify path), not treat "doesn't exist"
+    # as unsafe.
+    assert not (project / ".ccpr-state").exists()
+
+    item = provider.create_item(title="X", type="task", priority="low")
+
+    assert item.fields.id.startswith("wi-")
+    assert (project / ".ccpr-state" / "workitems" / f"{item.fields.id}.md").is_file()
+    assert not (project / ".ccpr-state").is_symlink()
+
+
 # -- list_items -------------------------------------------------------------
 
 

@@ -142,6 +142,29 @@ def test_verify_state_dir_create_with_no_parts_creates_just_the_state_dir(tmp_pa
     assert result.is_dir()
 
 
+def test_verify_state_dir_create_tolerates_a_concurrent_creator(tmp_path, monkeypatch):
+    # Two callers racing to create the same missing directory for the
+    # first time must not crash the loser with FileExistsError -- a
+    # concurrent creator winning the race is not itself unsafe, only a
+    # symlink or non-directory landing there would be.
+    import pathlib
+
+    real_mkdir = pathlib.Path.mkdir
+
+    def racy_mkdir(self, *args, **kwargs):
+        # Simulate another process having just created this exact
+        # directory between our lstat() and our own mkdir() call.
+        real_mkdir(self, *args, **kwargs)
+        raise FileExistsError(17, "File exists")
+
+    monkeypatch.setattr(pathlib.Path, "mkdir", racy_mkdir)
+
+    result = verify_state_dir(tmp_path, "workitems", create=True)
+
+    assert result.is_dir()
+    assert not result.is_symlink()
+
+
 def test_unsafe_state_path_error_carries_path_and_reason_separately(tmp_path):
     real = tmp_path / "elsewhere"
     real.mkdir()
