@@ -19,7 +19,7 @@ from ccpr.hooks.team import CORE_PACK, TeamGuardFailure, allowed_agents, decide
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Source
 from ccpr.schema.criteria import ManualCriterion, ReviewCriterion
 from ccpr.schema.phase import PhaseManifest
-from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItem
+from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItemPolicy
 from ccpr.schema.run import RunState
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -46,7 +46,7 @@ def _resolved_playbook(phase_id, *, team, gate_by=None, exit_criteria=None, dod=
         version=1,
         title="Fixture",
         summary="fixture playbook",
-        work_item=WorkItem(mode="none"),
+        work_item=WorkItemPolicy(mode="none"),
         phases=[PhaseEntry(use=phase_id)],
         dod=dod,
     )

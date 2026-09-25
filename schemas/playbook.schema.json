@@ -19,7 +19,7 @@
       "description": "one- to two-sentence description of what this playbook is for"
     },
     "work_item": {
-      "$ref": "#/$defs/WorkItem"
+      "$ref": "#/$defs/WorkItemPolicy"
     },
     "phases": {
       "type": "array",
@@ -78,7 +78,7 @@
   ],
   "description": "An ordered phase sequence plus its definition of done.",
   "$defs": {
-    "WorkItem": {
+    "WorkItemPolicy": {
       "type": "object",
       "properties": {
         "mode": {

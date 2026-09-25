@@ -6,7 +6,7 @@ import subprocess
 
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
 from ccpr.schema.phase import PhaseManifest
-from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItem
+from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItemPolicy
 
 
 def git(root, *args):
@@ -71,7 +71,7 @@ def make_resolved_playbook(
         version=version,
         title=playbook_id.title(),
         summary="test playbook",
-        work_item=WorkItem(mode=work_item_mode),
+        work_item=WorkItemPolicy(mode=work_item_mode),
         phases=[
             PhaseEntry(use=phase_id, outcomes=outcomes.get(phase_id), repeat=repeats.get(phase_id))
             for phase_id in phase_ids

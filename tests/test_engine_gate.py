@@ -20,7 +20,7 @@ from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Sour
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 from ccpr.schema.criteria import ArtifactCriterion, CommandCriterion, ManualCriterion, ReviewCriterion
 from ccpr.schema.phase import PhaseManifest
-from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItem
+from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItemPolicy
 from ccpr.schema.run import Condition, Decision
 
 from _engine_test_helpers import commit_all, git, init_repo
@@ -75,7 +75,7 @@ def _resolution(playbook_id, phase_ids, manifests, *, dod=None, source=None, wor
         version=1,
         title=playbook_id.title(),
         summary="test playbook",
-        work_item=WorkItem(mode=work_item_mode),
+        work_item=WorkItemPolicy(mode=work_item_mode),
         phases=[PhaseEntry(use=pid, outcomes=outcomes.get(pid)) for pid in phase_ids],
         dod=dod,
     )

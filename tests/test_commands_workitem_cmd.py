@@ -44,6 +44,19 @@ def test_no_config_is_a_usage_error(tmp_path, capsys):
     assert "ccpr.config.yml" in capsys.readouterr().err
 
 
+def test_item_set_setup_error_is_reported_before_the_nothing_to_update_check(tmp_path, capsys):
+    # _setup() must run in the same relative position as every sibling
+    # subcommand (right after argument parsing, before any field-flag
+    # validation) -- otherwise the more fundamental "no config" problem
+    # would be masked by the less useful "nothing to update" one.
+    exit_code = workitem_cmd.run_item(["set", "wi-a1b2c3", "--project", str(tmp_path)], REPO_ROOT)
+
+    assert exit_code == 2
+    err = capsys.readouterr().err
+    assert "ccpr.config.yml" in err
+    assert "nothing to update" not in err
+
+
 def test_youtrack_provider_is_an_engine_error_not_implemented_yet(tmp_path, capsys):
     (tmp_path / "ccpr.config.yml").write_text(
         "version: 1\n"

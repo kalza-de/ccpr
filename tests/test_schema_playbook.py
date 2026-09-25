@@ -1,7 +1,7 @@
 """Tests for the playbook schema and its cross-field rules."""
 
 from ccpr.schema.loader import load_dataclass
-from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItem
+from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItemPolicy
 
 VALID = {
     "id": "bugfix",

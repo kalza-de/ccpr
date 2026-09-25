@@ -53,8 +53,8 @@ def test_nested_dataclass_becomes_a_ref_in_defs():
 
     schema = generate_schema(Playbook)
 
-    assert schema["properties"]["work_item"]["$ref"] == "#/$defs/WorkItem"
-    assert "WorkItem" in schema["$defs"]
+    assert schema["properties"]["work_item"]["$ref"] == "#/$defs/WorkItemPolicy"
+    assert "WorkItemPolicy" in schema["$defs"]
 
 
 def test_list_of_dataclass_items_is_array_of_ref():
