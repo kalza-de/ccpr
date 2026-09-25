@@ -1777,11 +1777,19 @@ def test_evaluate_workitems_epic_done_fails_and_names_the_open_items(project, cc
 
 
 def test_evaluate_workitems_epic_done_fails_when_the_run_has_no_work_item(project, ccpr_root):
-    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
-    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    # runs.start() itself now refuses a run with no work item when its
+    # own resolution already declares an epic-done criterion (IC-17
+    # fix pass, M4) -- start under an *older* resolution that doesn't
+    # have the criterion yet, exercising the scenario the fallback
+    # below still guards: a playbook revised after the run started to
+    # add the criterion, on a run that predates it.
+    resolution_before = _resolution("pb", ["review"], {"review": _manifest("review")}, work_item_mode="optional")
+    state = runs.start(resolution_before, "pb", project, ccpr_root)
 
-    report = gate.evaluate(resolution, project, state.run, _config())
+    manifest_after = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution_after = _resolution("pb", ["review"], {"review": manifest_after}, work_item_mode="optional")
+
+    report = gate.evaluate(resolution_after, project, state.run, _config())
 
     assert report.criteria[0].status == "fail"
     assert "no work item" in report.criteria[0].detail
@@ -1932,11 +1940,16 @@ def test_evaluate_workitems_epic_planned_fails_and_names_the_unplanned_items(pro
 
 
 def test_evaluate_workitems_milestone_done_fails_when_the_run_has_no_milestone(project, ccpr_root):
-    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
-    resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    # Same rationale as the epic-done test above (IC-17 fix pass, M4):
+    # start under a resolution without the criterion yet, then evaluate
+    # under one that has since added it.
+    resolution_before = _resolution("pb", ["review"], {"review": _manifest("review")})
+    state = runs.start(resolution_before, "pb", project, ccpr_root)
 
-    report = gate.evaluate(resolution, project, state.run, _config())
+    manifest_after = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
+    resolution_after = _resolution("pb", ["review"], {"review": manifest_after})
+
+    report = gate.evaluate(resolution_after, project, state.run, _config())
 
     assert report.criteria[0].status == "fail"
     assert "no milestone" in report.criteria[0].detail

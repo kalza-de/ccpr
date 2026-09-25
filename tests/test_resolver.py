@@ -248,6 +248,21 @@ def test_unknown_handoff_target_is_an_error():
     assert any("missing-playbook" in e.reason for e in resolution.errors)
 
 
+def test_exit_workitems_criterion_needing_an_epic_against_a_none_work_item_mode_is_an_error():
+    """Regression (IC-17 fix pass, M4): a phase manifest's `exit`
+    criterion is checked against *each playbook that actually uses it*
+    (a manifest can be shared across playbooks with different
+    policies), unlike `ccpr.schema.playbook.Playbook.validate()`, which
+    only ever sees its own `dod`. Without this check, an `epic-done`/
+    `epic-planned`/`milestone-done` exit criterion could sit on a phase
+    a playbook resolves to `work_item.mode: none` (or a `milestone.
+    mode: none`) -- that phase's gate could then never pass.
+    """
+    resolution = resolve(FIXTURES / "exit_workitems_criterion_policy_mismatch")
+
+    assert any("epic-done" in e.reason and "work_item.mode" in e.reason for e in resolution.errors)
+
+
 def test_based_on_older_version_is_a_warning_not_an_error():
     resolution = resolve(FIXTURES / "based_on")
 

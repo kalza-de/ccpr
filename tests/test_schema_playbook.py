@@ -174,3 +174,72 @@ def test_milestone_mode_rejects_unknown_value():
 
     assert instance is None
     assert any(i.field_path == "milestone.mode" for i in issues)
+
+
+# --- dod workitems criteria vs work_item/milestone policy (IC-17, M4) -------
+
+
+def test_dod_epic_done_requires_a_work_item_mode_that_is_not_none():
+    data = {
+        **VALID,
+        "work_item": {"mode": "none"},
+        "dod": [{"type": "workitems", "check": "epic-done"}],
+    }
+
+    instance, issues = load_dataclass(data, Playbook)
+
+    assert instance is None
+    assert any("epic-done" in i.reason and "work_item.mode" in i.reason for i in issues)
+
+
+def test_dod_epic_planned_requires_work_item_types_to_allow_an_epic():
+    data = {
+        **VALID,
+        "work_item": {"mode": "required", "types": ["bug"]},
+        "dod": [{"type": "workitems", "check": "epic-planned"}],
+    }
+
+    instance, issues = load_dataclass(data, Playbook)
+
+    assert instance is None
+    assert any("epic-planned" in i.reason and "epic" in i.reason for i in issues)
+
+
+def test_dod_milestone_done_requires_a_milestone_mode_that_is_not_none():
+    data = {
+        **VALID,
+        "milestone": {"mode": "none"},
+        "dod": [{"type": "workitems", "check": "milestone-done"}],
+    }
+
+    instance, issues = load_dataclass(data, Playbook)
+
+    assert instance is None
+    assert any("milestone-done" in i.reason and "milestone.mode" in i.reason for i in issues)
+
+
+def test_dod_milestone_exists_needs_neither_a_work_item_nor_a_milestone():
+    data = {
+        **VALID,
+        "work_item": {"mode": "none"},
+        "milestone": {"mode": "none"},
+        "dod": [{"type": "workitems", "check": "milestone-exists"}],
+    }
+
+    instance, issues = load_dataclass(data, Playbook)
+
+    assert issues == []
+    assert instance.dod[0].check == "milestone-exists"
+
+
+def test_dod_epic_done_with_a_matching_work_item_policy_passes():
+    data = {
+        **VALID,
+        "work_item": {"mode": "required", "types": ["epic"]},
+        "dod": [{"type": "workitems", "check": "epic-done"}],
+    }
+
+    instance, issues = load_dataclass(data, Playbook)
+
+    assert issues == []
+    assert instance.dod[0].check == "epic-done"

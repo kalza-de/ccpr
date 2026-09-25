@@ -12,6 +12,7 @@ import shutil
 import pytest
 
 from ccpr.engine import gitops, runs, workitems
+from ccpr.schema.criteria import WorkItemsCriterion
 from ccpr.schema.run import Decision, EntryDeclaration, RunState
 
 from _engine_test_helpers import (
@@ -190,6 +191,27 @@ def test_start_allows_omitting_a_work_item_when_mode_is_optional(project, ccpr_r
     assert state.work_item is None
 
 
+def test_start_refuses_an_optional_work_item_omitted_when_the_dod_needs_an_epic(project, ccpr_root):
+    """Regression (IC-17 fix pass, M4): `work_item.mode: optional`
+    alone doesn't guarantee a DoD `workitems` criterion needing the
+    run's own epic (`epic-done`/`epic-planned`) can ever be satisfied
+    -- a run started without one would sit on a DoD that can never
+    pass. `runs.start()` refuses it up front instead of letting the
+    run get stuck at its very last gate.
+    """
+    resolution = make_resolution(
+        "bugfix",
+        ["p5-implementation"],
+        work_item_mode="optional",
+        dod=[WorkItemsCriterion(type="workitems", check="epic-done")],
+    )
+
+    with pytest.raises(runs.WorkItemModeError):
+        runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert runs.list_open(project).runs == []
+
+
 # -- work-item validation against the configured provider (IC-17) ----------
 
 
@@ -362,6 +384,23 @@ def test_start_allows_omitting_a_milestone_when_mode_is_optional(project, ccpr_r
     state = runs.start(resolution, "bugfix", project, ccpr_root)
 
     assert state.milestone is None
+
+
+def test_start_refuses_an_optional_milestone_omitted_when_the_dod_needs_one(project, ccpr_root):
+    """Regression (IC-17 fix pass, M4): the same guard as the work-item
+    one above, for `milestone-done`.
+    """
+    resolution = make_resolution(
+        "bugfix",
+        ["p5-implementation"],
+        milestone_mode="optional",
+        dod=[WorkItemsCriterion(type="workitems", check="milestone-done")],
+    )
+
+    with pytest.raises(runs.MilestoneModeError):
+        runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert runs.list_open(project).runs == []
 
 
 def test_start_raises_when_the_milestone_does_not_exist(project, ccpr_root):
