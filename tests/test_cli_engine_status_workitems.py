@@ -1,23 +1,20 @@
 """Tests for `ccpr status`'s work-item section (IC-17): the open items
 of the current run's epic, and any overdue milestone among them.
 
-Uses its own fixture ccpr root (`tests/fixtures/engine_cli_workitems/`,
-a copy of `tests/fixtures/engine_cli/` with `work_item.mode: optional`
-instead of `none`) rather than the shared one every other engine CLI
-test module uses -- that shared fixture's `bugfix` playbook forbids a
-`--work-item` outright (`mode: none`), and it's also actively edited by
-a parallel IC-17 slice, so a second, independent fixture avoids any
-overlap.
+Uses the same shared fixture ccpr root every other engine CLI test
+module uses (`tests/fixtures/engine_cli/`, via `make_project()`'s own
+default): its `bugfix` playbook's `work_item.mode` is `optional`, so a
+run started against it may (but need not) carry a `--work-item`. An
+earlier version of this module kept its own duplicate fixture tree
+while a parallel IC-17 slice was still editing this shared one; that
+slice has since landed, so the duplicate was folded back in here.
 """
 
 import json
-from pathlib import Path
 
 from _cli_engine_test_helpers import make_project, run_ccpr
 from ccpr.commands import status_cmd
 from ccpr.engine import workitems as workitems_mod
-
-FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures" / "engine_cli_workitems"
 
 
 class _ExplodingProvider:
@@ -32,7 +29,7 @@ class _ExplodingProvider:
 
 
 def _make_project(tmp_path):
-    return make_project(tmp_path, source_root=FIXTURE_ROOT)
+    return make_project(tmp_path)
 
 
 def _add_item(project_root, *args):

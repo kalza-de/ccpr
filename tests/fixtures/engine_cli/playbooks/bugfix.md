@@ -4,7 +4,7 @@ version: 1
 title: Bugfix
 summary: Fixture bugfix-like playbook for the engine CLI test suite (triage -> fix -> review -> postmortem).
 work_item:
-  mode: none
+  mode: optional
 phases:
   - use: triage
     outcomes:
