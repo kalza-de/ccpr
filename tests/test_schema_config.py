@@ -159,6 +159,43 @@ def test_youtrack_config_rejects_an_unknown_milestone_mode():
     assert "auto" in issue.reason
 
 
+def test_youtrack_project_rejects_a_path_traversal_shape():
+    # Pentest HIGH-001: `project` is interpolated into admin API URLs
+    # unencoded elsewhere in the provider -- a value like this would
+    # let a tampered ccpr.config.yml reach an arbitrary admin endpoint
+    # with the youtrack token attached. Rejected at the schema level so
+    # `ccpr check` catches it before the provider ever sends a request.
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": "https://example.invalid", "project": "PROJ/../../../admin/users"},
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert instance is None
+    assert any("PROJ/../../../admin/users" in i.reason for i in issues)
+
+
+@pytest.mark.parametrize("project", ["CCP", "0-6", "My_Project-1"])
+def test_youtrack_project_accepts_typical_shapes(project):
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": "https://example.invalid", "project": project},
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert issues == []
+
+
 def test_youtrack_base_url_must_be_https():
     data = {
         "version": 1,
