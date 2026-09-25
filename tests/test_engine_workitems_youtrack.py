@@ -207,3 +207,139 @@ def test_provider_rejects_a_type_map_with_duplicate_tracker_values():
         YouTrackWorkItemProvider(
             "/proj", make_config(type_map=bad_map), token="t", request_json=lambda *a, **k: None
         )
+
+
+# -- get_item -------------------------------------------------------------
+
+
+def test_get_item_maps_tracker_values_back_to_ccpr_values(provider, fake):
+    fake.seed_issue(
+        "TEST-1",
+        summary="Add login form",
+        description="Steps to reproduce.",
+        customFields=[
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": "Story"}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": "Open"}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
+            {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": []},
+        ],
+    )
+
+    item = provider.get_item("TEST-1")
+
+    assert item.fields.id == "TEST-1"
+    assert item.fields.title == "Add login form"
+    assert item.fields.type == "story"
+    assert item.fields.state == "open"
+    assert item.fields.priority == "medium"
+    assert item.fields.milestone is None
+    assert item.fields.parent is None
+    assert item.body == "Steps to reproduce."
+
+
+def test_get_item_raises_not_found_for_a_missing_issue(provider):
+    with pytest.raises(WorkItemNotFoundError):
+        provider.get_item("TEST-404")
+
+
+def test_get_item_raises_validation_error_for_an_unmapped_tracker_type_value(provider, fake):
+    fake.seed_issue(
+        "TEST-1",
+        customFields=[
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": "Sub-Bug"}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": "Open"}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
+            {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": []},
+        ],
+    )
+
+    with pytest.raises(WorkItemValidationError, match="Sub-Bug"):
+        provider.get_item("TEST-1")
+
+
+def test_get_item_raises_validation_error_for_more_than_one_fix_version(provider, fake):
+    fake.seed_issue(
+        "TEST-1",
+        customFields=[
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": "Story"}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": "Open"}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
+            {
+                "name": "Fix versions",
+                "$type": "MultiVersionIssueCustomField",
+                "value": [{"name": "Sprint 1"}, {"name": "Sprint 2"}],
+            },
+        ],
+    )
+
+    with pytest.raises(WorkItemValidationError, match="milestone"):
+        provider.get_item("TEST-1")
+
+
+def test_get_item_reads_the_milestone_from_a_single_fix_version(provider, fake):
+    fake.seed_issue(
+        "TEST-1",
+        customFields=[
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": "Story"}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": "Open"}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
+            {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": [{"name": "Sprint 1"}]},
+        ],
+    )
+
+    item = provider.get_item("TEST-1")
+
+    assert item.fields.milestone == "Sprint 1"
+
+
+def test_get_item_reads_the_parent_from_an_outward_subtask_link(provider, fake):
+    fake.seed_issue(
+        "TEST-2",
+        customFields=[
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": "Story"}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": "Open"}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
+            {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": []},
+        ],
+        links=[{"direction": "OUTWARD", "linkType": {"name": "Subtask"}, "issues": [{"idReadable": "TEST-1"}]}],
+    )
+
+    item = provider.get_item("TEST-2")
+
+    assert item.fields.parent == "TEST-1"
+
+
+def test_get_item_parses_the_source_footer_and_strips_it_from_the_body(provider, fake):
+    fake.seed_issue(
+        "TEST-1",
+        description="The real description.\n\n---\nccpr-source: wi-abc123",
+        customFields=[
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": "Story"}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": "Open"}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
+            {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": []},
+        ],
+    )
+
+    item = provider.get_item("TEST-1")
+
+    assert item.fields.source == "wi-abc123"
+    assert item.body == "The real description."
+
+
+def test_get_item_source_is_none_without_a_footer(provider, fake):
+    fake.seed_issue(
+        "TEST-1",
+        description="Just a plain description.",
+        customFields=[
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": "Story"}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": "Open"}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
+            {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": []},
+        ],
+    )
+
+    item = provider.get_item("TEST-1")
+
+    assert item.fields.source is None
+    assert item.body == "Just a plain description."
