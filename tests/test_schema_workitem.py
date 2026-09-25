@@ -4,7 +4,7 @@ provider ever loads or writes the document.
 """
 
 from ccpr.schema.loader import load_dataclass
-from ccpr.schema.workitem import Milestone, MilestonesFile, WorkItem
+from ccpr.schema.workitem import OPEN_STATES, TERMINAL_STATES, Milestone, MilestonesFile, WorkItem
 
 VALID_STORY = {
     "id": "wi-a1b2c3",
@@ -105,3 +105,16 @@ def test_milestones_file_loads_a_list_of_milestones():
 
     assert issues == []
     assert [m.name for m in instance.milestones] == ["Sprint 24", "Sprint 25"]
+
+
+# --- OPEN_STATES / TERMINAL_STATES (IC-17 fix pass, L1) ---------------------
+
+
+def test_open_and_terminal_states_partition_the_full_state_literal():
+    """The single source of truth for "open" vs "terminal": every other
+    module (`ccpr.engine.gate`, `ccpr.commands.workitem_view`,
+    `ccpr.engine.runs`, `ccpr.commands.workitem_cmd.STATE_CHOICES`)
+    imports these two instead of redeclaring the same four strings.
+    """
+    assert set(OPEN_STATES) | set(TERMINAL_STATES) == {"open", "in-progress", "done", "wont-do"}
+    assert set(OPEN_STATES).isdisjoint(TERMINAL_STATES)
