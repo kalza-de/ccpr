@@ -1749,3 +1749,107 @@ def test_record_verdict_on_a_workitems_provider_error_writes_nothing(project, cc
     after = runs.load_run(project, state.run)
     assert after.gate_attempts == 0
     assert after.last_gate is None
+
+
+# --- full CriterionResult equality, one per check (repo convention -- see
+# e.g. test_evaluate_manual_criterion_reports_the_full_criterion_result) ---
+
+
+def test_evaluate_workitems_epic_done_reports_the_full_criterion_result(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "workitems", "pass", detail=f"epic {epic.fields.id}: no open items"
+    )
+
+
+def test_evaluate_workitems_milestone_done_reports_the_full_criterion_result(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, milestone_mode="optional")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "workitems", "pass", detail="milestone 'release-1': no open items"
+    )
+
+
+def test_evaluate_workitems_milestone_exists_reports_the_full_criterion_result(project, ccpr_root):
+    FilesWorkItemProvider(project).create_milestone("release-1")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "workitems", "pass", detail="1 milestone(s) exist"
+    )
+
+
+def test_evaluate_workitems_epic_planned_reports_the_full_criterion_result(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    provider.create_item(
+        title="Story", type="story", priority="medium", parent=epic.fields.id, milestone="release-1"
+    )
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "workitems", "pass", detail=f"epic {epic.fields.id}: all 1 plannable item(s) have a milestone"
+    )
+
+
+# --- DoD scope, and the positive record_verdict() path ---
+
+
+def test_evaluate_workitems_criterion_in_dod_scope(project, ccpr_root):
+    FilesWorkItemProvider(project).create_milestone("release-1")
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, dod=[WorkItemsCriterion(type="workitems", check="milestone-exists")]
+    )
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    gate.record_verdict(resolution, project, state.run, None, judgements={})  # advance build -> dod due
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.scope == "dod"
+    assert report.criteria[0] == gate.CriterionResult(
+        "dod[0]", "workitems", "pass", detail="1 milestone(s) exist"
+    )
+
+
+def test_record_verdict_on_a_passing_workitems_criterion_advances_the_phase(project, ccpr_root):
+    FilesWorkItemProvider(project).create_milestone("release-1")
+    build = _manifest("build", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
+    review = _manifest("review")
+    resolution = _resolution("pb", ["build", "review"], {"build": build, "review": review})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.record_verdict(resolution, project, state.run, _config(), judgements={})
+
+    assert report.verdict == "passed"
+    assert report.closed is False
+    updated = runs.load_run(project, state.run)
+    assert updated.phase == "review"
