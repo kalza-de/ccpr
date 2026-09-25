@@ -1153,3 +1153,104 @@ def test_pass_with_conditions_tolerates_a_recorded_outcome_when_the_phase_has_no
 
     final = runs.load_run(project, state.run)
     assert final.last_gate.verdict == "passed_with_conditions"
+
+
+def test_regulatory_criteria_with_no_ccpr_source_is_a_clean_engine_error(project, ccpr_root):
+    """`_ccpr_root()` returns `None` when `resolution.sources` has no
+    `"ccpr"`-kind entry -- must not crash trying to read `.root` off a
+    source `next()` never found.
+    """
+    source = Source("shared", "shared", ccpr_root)
+    manifest = _manifest("build", tags=["data-handling"])
+    resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(regulatory=["gdpr"])
+
+    with pytest.raises(gate.UnknownRegulatoryPackError):
+        gate.evaluate(resolution, project, state.run, config)
+
+
+# ---------------------------------------------------------------------------
+# artifact criterion: fresh_head edge cases (non-mapping frontmatter,
+# blank reviewed_head), and the exact-size-cap boundary
+# ---------------------------------------------------------------------------
+
+
+def test_evaluate_artifact_criterion_fresh_head_fails_cleanly_when_frontmatter_is_not_a_mapping(project, ccpr_root):
+    """`reviewed_head = data.get("reviewed_head") if isinstance(data, dict)
+    else None` must not call `.get()` on frontmatter that parsed to a
+    non-mapping YAML value (e.g. a bare list) -- must degrade to the
+    "missing reviewed_head" message, not crash with AttributeError.
+    """
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    (project / "docs").mkdir()
+    (project / "docs" / "REVIEW.md").write_text("---\n- a\n- b\n---\nNo mapping here.\n")
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "fail"
+    assert "requires a 'reviewed_head' field" in report.criteria[0].detail
+
+
+def test_evaluate_artifact_criterion_fresh_head_fails_on_an_empty_reviewed_head_value(project, ccpr_root):
+    """`not isinstance(reviewed_head, str) or not reviewed_head` must
+    still catch a `reviewed_head: ""` value (a `str`, but blank) -- an
+    AND swap here would fall through to the SHA-format check instead
+    and report a different, less accurate message.
+    """
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    _write_report(project, "docs/REVIEW.md", reviewed_head='""')
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "fail"
+    assert "requires a 'reviewed_head' field" in report.criteria[0].detail
+
+
+def test_evaluate_artifact_criterion_accepts_a_file_at_exactly_the_size_cap(project, ccpr_root):
+    """`if st.st_size > max_size` must reject only files *larger* than
+    the cap -- a file at exactly `_MAX_ARTIFACT_READ_SIZE` bytes is
+    still legal.
+    """
+    (project / "docs").mkdir()
+    heading = "# Body\n"
+    padding = "x" * (gate._MAX_ARTIFACT_READ_SIZE - len(heading))
+    content = heading + padding
+    assert len(content.encode("utf-8")) == gate._MAX_ARTIFACT_READ_SIZE
+    (project / "docs" / "EXACT.md").write_text(content)
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/EXACT.md", sections=["Body"])]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_record_verdict_fails_when_a_criterion_errors_not_just_when_it_fails(project, ccpr_root):
+    """`_compute_verdict()`'s `any(c.status in ("fail", "error") ...)`
+    must treat an `"error"`-status criterion as a failed verdict too --
+    every existing verdict test only ever drives `"failed"` via a
+    `"fail"`-status criterion (a failing command), never via `"error"`
+    (an unresolvable command name).
+    """
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="unregistered")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.record_verdict(
+        resolution, project, state.run, _config(commands={"other": "true"}), judgements={}
+    )
+
+    assert report.criteria[0].status == "error"
+    assert report.verdict == "failed"
