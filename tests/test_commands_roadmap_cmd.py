@@ -68,7 +68,12 @@ def test_no_config_is_a_usage_error(tmp_path, capsys):
     assert "ccpr.config.yml" in capsys.readouterr().err
 
 
-def test_youtrack_provider_is_an_engine_error_not_implemented_yet(tmp_path, capsys):
+def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_path, capsys):
+    # IC-58: the youtrack provider is implemented, but a base_url +
+    # project alone isn't enough to construct it -- type/state/priority
+    # mapping is required (see YouTrackWorkItemProvider's own
+    # docstring), so this is still an engine-level "no usable provider"
+    # error, just for a different concrete reason than before IC-58.
     (tmp_path / "ccpr.config.yml").write_text(
         "version: 1\n"
         "work_items:\n"
@@ -83,7 +88,7 @@ def test_youtrack_provider_is_an_engine_error_not_implemented_yet(tmp_path, caps
     exit_code = roadmap_cmd.run(["--project", str(tmp_path)], REPO_ROOT)
 
     assert exit_code == 1
-    assert "IC-58" in capsys.readouterr().err
+    assert "type_map" in capsys.readouterr().err
 
 
 # -- empty state ---------------------------------------------------------------

@@ -14,7 +14,7 @@ import pytest
 from ccpr.engine import filelock, workitems
 from ccpr.engine.workitems import files as workitems_files
 from ccpr.engine.workitems.files import FilesWorkItemProvider, _allocate_item_id
-from ccpr.schema.config import WorkItemsConfig
+from ccpr.schema.config import WorkItemsConfig, YouTrackConfig
 
 _ROOT_BYPASSES_PERMISSION_BITS = hasattr(os, "geteuid") and os.geteuid() == 0
 skip_unless_permission_bits_apply = pytest.mark.skipif(
@@ -42,12 +42,32 @@ def test_get_provider_returns_a_files_provider_for_files_config(project):
     assert isinstance(provider, FilesWorkItemProvider)
 
 
-def test_get_provider_raises_not_implemented_for_youtrack(project):
+def test_get_provider_returns_a_youtrack_provider_for_youtrack_config(project):
+    config = WorkItemsConfig(
+        provider="youtrack",
+        youtrack=YouTrackConfig(
+            base_url="https://youtrack.invalid",
+            project="0-0",
+            type_map={"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"},
+            state_map={"open": "Open", "in-progress": "In Progress", "done": "Fixed", "wont-do": "Won't fix"},
+            priority_map={"critical": "Critical", "high": "High", "medium": "Normal", "low": "Low"},
+        ),
+    )
+
+    provider = workitems.get_provider(project, config)
+
+    assert isinstance(provider, workitems.YouTrackWorkItemProvider)
+
+
+def test_get_provider_rejects_a_youtrack_config_with_no_youtrack_block(project):
+    # WorkItemsConfig.validate() already requires a youtrack block when
+    # the provider is "youtrack" -- get_provider() never validates the
+    # config itself, only branches on .provider, so this only matters
+    # for a hand-built config like this test's (not a validated one a
+    # real caller would ever pass through).
     config = WorkItemsConfig(provider="youtrack", youtrack=None)
-    # WorkItemsConfig.validate() requires a youtrack block when the
-    # provider is "youtrack" -- irrelevant here, get_provider() never
-    # validates the config itself, only branches on .provider.
-    with pytest.raises(workitems.ProviderNotImplementedError, match="IC-58"):
+
+    with pytest.raises(workitems.WorkItemValidationError, match="youtrack"):
         workitems.get_provider(project, config)
 
 
