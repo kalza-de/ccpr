@@ -12,6 +12,7 @@ opens a gate decision after three consecutive failures.
 
 import dataclasses
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -1408,6 +1409,169 @@ def test_evaluate_workitems_milestone_exists_passes_when_a_milestone_exists(proj
 
     assert report.criteria[0].status == "pass"
     assert report.criteria[0].type == "workitems"
+
+
+def test_evaluate_workitems_epic_done_passes_when_the_epic_has_no_open_items(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    provider.create_item(title="Done story", type="story", priority="medium", parent=epic.fields.id, state="done")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item=epic.fields.id)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_workitems_epic_done_fails_and_names_the_open_items(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    story = provider.create_item(title="Fix bug", type="story", priority="medium", parent=epic.fields.id)
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item=epic.fields.id)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert story.fields.id in report.criteria[0].detail
+    assert "Fix bug" in report.criteria[0].detail
+
+
+def test_evaluate_workitems_epic_done_fails_when_the_run_has_no_work_item(project, ccpr_root):
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "no work item" in report.criteria[0].detail
+
+
+def test_evaluate_workitems_epic_done_fails_when_the_work_item_is_not_an_epic(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    story = provider.create_item(title="Not an epic", type="story", priority="medium")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item=story.fields.id)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "not an epic" in report.criteria[0].detail
+
+
+def test_evaluate_workitems_epic_done_fails_when_the_work_item_does_not_exist(project, ccpr_root):
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item="wi-000000")
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "wi-000000" in report.criteria[0].detail
+
+
+def test_evaluate_workitems_epic_done_ignores_items_moved_to_another_epic(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    other_epic = provider.create_item(title="Other epic", type="epic", priority="high")
+    provider.create_item(title="Moved away", type="story", priority="medium", parent=other_epic.fields.id)
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item=epic.fields.id)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_workitems_epic_planned_passes_when_every_item_has_a_milestone(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    provider.create_item(
+        title="Story", type="story", priority="medium", parent=epic.fields.id, milestone="release-1"
+    )
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item=epic.fields.id)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_workitems_epic_planned_passes_when_the_epic_has_no_items(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item=epic.fields.id)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_workitems_epic_planned_fails_and_names_the_unplanned_items(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    story = provider.create_item(title="No milestone yet", type="story", priority="medium", parent=epic.fields.id)
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item=epic.fields.id)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert story.fields.id in report.criteria[0].detail
+    assert "No milestone yet" in report.criteria[0].detail
+
+
+def test_evaluate_workitems_milestone_done_fails_when_the_run_has_no_milestone(project, ccpr_root):
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "no milestone" in report.criteria[0].detail
+
+
+# `RunState.milestone` is declared by IC-17's S1 slice, landing in
+# parallel with this one -- `runs.start()`/`runs.update()` can't set a
+# field the schema doesn't declare yet, so the two tests below call
+# `_check_milestone_done()` directly with a stand-in object that only
+# exposes the `milestone` attribute the check actually reads via
+# `getattr()`. Once S1 lands, the "no milestone" case above continues
+# to exercise the real field (a real RunState simply won't have it
+# set), and these two can be promoted to full `gate.evaluate()` runs.
+def test_check_milestone_done_passes_when_no_open_item_has_the_milestone(project):
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    provider.create_item(title="Done story", type="story", priority="medium", milestone="release-1", state="done")
+    run_state = SimpleNamespace(milestone="release-1")
+
+    result = gate._check_milestone_done("exit[0]", run_state, provider)
+
+    assert result.status == "pass"
+
+
+def test_check_milestone_done_fails_and_names_the_open_items(project):
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    story = provider.create_item(title="Still open", type="story", priority="medium", milestone="release-1")
+    run_state = SimpleNamespace(milestone="release-1")
+
+    result = gate._check_milestone_done("exit[0]", run_state, provider)
+
+    assert result.status == "fail"
+    assert story.fields.id in result.detail
+    assert "Still open" in result.detail
 
 
 def test_evaluate_workitems_milestone_exists_fails_when_none_exist(project, ccpr_root):
