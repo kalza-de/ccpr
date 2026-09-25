@@ -521,6 +521,56 @@ def test_upsert_credential_writes_the_file_and_its_directory_with_restrictive_pe
     assert (path.parent.stat().st_mode & 0o777) == 0o700
 
 
+def test_credential_entry_allow_insecure_http_defaults_to_false():
+    entry = CredentialEntry(token_env="X")
+
+    assert entry.allow_insecure_http is False
+
+
+def test_upsert_credential_round_trips_allow_insecure_http_true(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    credentials.upsert_credential(
+        "http://10.0.0.5", CredentialEntry(token_env="X", allow_insecure_http=True), path=path
+    )
+
+    reloaded, error = credentials.load_credentials_file(path)
+    assert error is None
+    entry = reloaded.credentials["http://10.0.0.5:80"]
+    assert entry.allow_insecure_http is True
+
+
+def test_upsert_credential_does_not_write_allow_insecure_http_when_false(tmp_path):
+    # Not a strict requirement of the round-trip guarantee, but keeps
+    # the common case (https, no opt-in) from growing a noisy
+    # `allow_insecure_http: false` line on every entry.
+    path = tmp_path / "credentials.yml"
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X"), path=path)
+
+    assert "allow_insecure_http" not in path.read_text(encoding="utf-8")
+
+
+def test_upsert_credential_preserves_a_hand_written_insecure_http_opt_in_on_another_entry(tmp_path):
+    # A user hand-edits credentials.yml to add the opt-in for one
+    # entry, then `ccpr config write` upserts a *different* base_url --
+    # the hand-written opt-in must survive untouched.
+    path = tmp_path / "credentials.yml"
+    _write_private_file(
+        path,
+        "credentials:\n"
+        "  http://10.0.0.5:80:\n"
+        "    token_env: PRIVATE_VAR\n"
+        "    allow_insecure_http: true\n",
+    )
+
+    credentials.upsert_credential("https://other.example", CredentialEntry(token_env="OTHER"), path=path)
+
+    reloaded, error = credentials.load_credentials_file(path)
+    assert error is None
+    assert reloaded.credentials["http://10.0.0.5:80"].allow_insecure_http is True
+
+
 @pytest.mark.skipif(credentials.sys.platform == "win32", reason="POSIX file mode bits, not meaningful on Windows")
 def test_upsert_credential_never_leaves_the_file_with_permissive_bits_even_briefly(tmp_path, monkeypatch):
     # The file must be created with 0600 from the very first byte on
