@@ -1209,6 +1209,53 @@ def test_abort_mirrors_the_work_item_back_to_open(project, ccpr_root):
     assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "open"
 
 
+def test_abort_leaves_the_decision_open_and_the_run_untouched_when_the_mirror_preflight_fails(project, ccpr_root):
+    """Regression (IC-17 fix pass, M1): the `abort` branch of
+    `decide_gate()` used to call `runs.update(decisions=new_decisions)`
+    -- a local, uncommitted rewrite marking the decision "decided:
+    abort" -- *before* `runs.close()`'s own provider preflight. A
+    preflight failure there left that "decided" state sitting
+    uncommitted on disk: since `_read()` loads the file as-is (not from
+    git), every subsequent call saw the decision as already resolved,
+    so `decide_gate()` could never be called again for it (`decision.
+    state != "open"`) even though the abort itself never actually
+    happened -- the run silently kept retrying its gate instead of
+    honouring the abort. Preflighting before the write means a failure
+    here leaves the decision `open`, ready for the same `abort` call to
+    be retried once the tracker is fixed.
+    """
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build}, work_item_mode="optional")
+    config = _config(commands={"checks": "false"})
+    item = FilesWorkItemProvider(project).create_item(title="in flight", type="task", priority="medium")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=config.work_items
+    )
+
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    updated = runs.load_run(project, state.run)
+    decision = next(d for d in updated.decisions if d.state == "open")
+
+    (project / ".ccpr-state" / "workitems" / "wi-badbad.md").write_text(
+        "---\nid: wi-badbad\ntitle: broken\n---\n", encoding="utf-8"
+    )
+    with pytest.raises(runs.WorkItemUnavailableError):
+        gate.decide_gate(resolution, project, state.run, decision.id, "abort", config=config)
+
+    reloaded = runs.load_run(project, state.run)
+    assert next(d for d in reloaded.decisions if d.id == decision.id).state == "open"
+    assert reloaded.status == "open"
+
+    (project / ".ccpr-state" / "workitems" / "wi-badbad.md").unlink()
+    gate.decide_gate(resolution, project, state.run, decision.id, "abort", config=config)
+
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+    assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "open"
+
+
 # ---------------------------------------------------------------------------
 # regulatory packs
 # ---------------------------------------------------------------------------
