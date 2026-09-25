@@ -230,3 +230,50 @@ def test_load_work_items_flags_a_symlinked_milestones_file(tmp_path):
     result = load_work_items(tmp_path)
 
     assert any("symlink" in i.reason.lower() for i in result.issues)
+
+
+# -- symlinked .ccpr-state itself (IC-61: ancestor-level pinning) ----------
+
+
+def test_discover_work_item_files_refuses_a_symlinked_dot_ccpr_state(tmp_path):
+    from ccpr.schema.check import discover_work_item_files
+
+    real_dir = tmp_path / "elsewhere"
+    _write_item(real_dir / "workitems", "wi-a1b2c3")
+    (tmp_path / ".ccpr-state").symlink_to(real_dir)
+
+    assert discover_work_item_files(tmp_path) == []
+
+
+def test_load_work_items_flags_a_symlinked_dot_ccpr_state(tmp_path):
+    real_dir = tmp_path / "elsewhere"
+    _write_item(real_dir / "workitems", "wi-a1b2c3")
+    (tmp_path / ".ccpr-state").symlink_to(real_dir)
+
+    result = load_work_items(tmp_path)
+
+    assert result.items == {}
+    assert any("symlink" in i.reason.lower() for i in result.issues)
+
+
+def test_load_work_items_flags_a_symlinked_dot_ccpr_state_for_milestones_too(tmp_path):
+    real_dir = tmp_path / "elsewhere"
+    real_dir.mkdir()
+    (real_dir / "milestones.yml").write_text("milestones:\n  - name: Sprint 24\n", encoding="utf-8")
+    (tmp_path / ".ccpr-state").symlink_to(real_dir)
+
+    result = load_work_items(tmp_path)
+
+    assert result.milestones == []
+    assert any("symlink" in i.reason.lower() for i in result.issues)
+
+
+def test_load_work_items_does_not_double_report_a_symlinked_dot_ccpr_state(tmp_path):
+    real_dir = tmp_path / "elsewhere"
+    _write_item(real_dir / "workitems", "wi-a1b2c3")
+    (real_dir / "milestones.yml").write_text("milestones:\n  - name: Sprint 24\n", encoding="utf-8")
+    (tmp_path / ".ccpr-state").symlink_to(real_dir)
+
+    result = load_work_items(tmp_path)
+
+    assert len(result.issues) == 1
