@@ -850,6 +850,30 @@ def test_close_raises_when_a_referenced_work_item_has_no_work_items_config(proje
     assert runs.load_run(project, state.run).status == "open"
 
 
+def test_close_reports_an_unimplemented_provider_the_same_way_as_an_unreachable_one(project, ccpr_root):
+    """Regression (IC-17 fix pass, L2): `runs._work_items_provider()`
+    used to let `workitems.ProviderNotImplementedError` through
+    unchanged instead of translating it, unlike `ccpr.engine.gate.
+    _workitems_provider()`, which already folded the same failure into
+    its own single "provider unavailable" vocabulary -- two call paths
+    hitting the identical `provider: youtrack` (not implemented yet)
+    misconfiguration reported it two different ways. Both now go
+    through one shared `ccpr.engine.workitems.get_checked_provider()`.
+    """
+    from ccpr.schema.config import WorkItemsConfig
+
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="open")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    with pytest.raises(runs.WorkItemUnavailableError):
+        runs.close(
+            project, state.run, "done", work_items_config=WorkItemsConfig(provider="youtrack"), mirror="done"
+        )
+
+
 def test_close_raises_a_loud_mirror_error_when_updating_the_work_item_fails(project, ccpr_root, monkeypatch):
     """Unlike the config-missing/unreachable-tracker cases above, this
     failure happens *after* the run is already closed (see close()'s
