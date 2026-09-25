@@ -260,6 +260,17 @@ def test_provider_rejects_a_type_map_with_duplicate_tracker_values():
         )
 
 
+def test_provider_rejects_a_malformed_project_shape_at_construction():
+    # Defense-in-depth alongside YouTrackConfig's own schema-level
+    # check (test_schema_config.py) -- this provider must refuse a bad
+    # project shape even when constructed from a hand-built config that
+    # never went through the generic schema loader (pentest HIGH-001).
+    with pytest.raises(WorkItemValidationError, match="project"):
+        YouTrackWorkItemProvider(
+            "/proj", make_config(project="PROJ/../../../admin/users"), token="t", request_json=lambda *a, **k: None
+        )
+
+
 # -- get_item -------------------------------------------------------------
 
 
@@ -291,6 +302,18 @@ def test_get_item_maps_tracker_values_back_to_ccpr_values(provider, fake):
 def test_get_item_raises_not_found_for_a_missing_issue(provider):
     with pytest.raises(WorkItemNotFoundError):
         provider.get_item("TEST-404")
+
+
+@pytest.mark.parametrize("bad_id", ["TEST-1?fields=x", "TEST-1&muteUpdateNotifications=true", "../admin", "a b"])
+def test_get_item_rejects_a_malformed_item_id_before_any_request(provider, fake, bad_id):
+    # Pentest HIGH-002: item_id is interpolated into /issues/{id} --
+    # reject an id shape that could smuggle extra query parameters or
+    # path segments before it's ever sent, rather than letting the
+    # tracker (mis)interpret it.
+    with pytest.raises(WorkItemValidationError, match="item_id"):
+        provider.get_item(bad_id)
+
+    assert fake.seen_urls == []
 
 
 def test_get_item_raises_validation_error_for_an_unmapped_tracker_type_value(provider, fake):
@@ -474,18 +497,16 @@ def test_list_items_filters_by_epic(provider, fake):
     assert [i.fields.id for i in items] == ["TEST-2"]
 
 
-def test_list_items_url_encodes_the_search_query(fake, tmp_path):
-    # A raw space/colon in a URL is invalid and some HTTP servers
-    # reject it outright -- the query must be percent-encoded even
-    # though the fake router itself doesn't care.
-    fake.project = "My Project"
-    provider_ = YouTrackWorkItemProvider(tmp_path, make_config(project="My Project"), token=fake.token, request_json=fake)
-
-    provider_.list_items()
-
-    issues_url = next(u for u in fake.seen_urls if "/issues?" in u)
-    assert " " not in issues_url
-    assert "My%20Project" in issues_url or "My+Project" in issues_url
+# test_list_items_url_encodes_the_search_query used to live here,
+# exercising a project id containing a space -- superseded by the
+# IC-58 review fix pass's project shape validation (a project id can
+# no longer contain a space at all) and by
+# test_list_items_url_encodes_a_short_name_with_special_characters
+# below, which exercises the same "the query value must be
+# percent-encoded" property against the *resolved short name* instead
+# (pentest finding #7: the search query needs the project's short name,
+# not its id, and a short name is server-returned content this module
+# doesn't shape-restrict).
 
 
 def test_list_items_paginates_past_the_page_size(provider, fake, monkeypatch):
@@ -664,6 +685,31 @@ def test_update_item_rejects_an_unknown_field(provider):
 def test_update_item_raises_not_found_for_a_missing_item(provider):
     with pytest.raises(WorkItemNotFoundError):
         provider.update_item("TEST-404", title="x")
+
+
+def test_update_item_rejects_a_malformed_item_id_before_any_request(provider, fake):
+    with pytest.raises(WorkItemValidationError, match="item_id"):
+        provider.update_item("TEST-1?fields=x", title="x")
+
+    assert fake.seen_urls == []
+
+
+def test_update_item_rejects_a_poisoned_parent_id_read_back_from_the_tracker(provider, fake):
+    # Pentest LOW-002: old_parent for the "remove subtask of" command
+    # comes from _read_parent(), i.e. from the tracker's own response
+    # -- validate it too before building the command string, not just
+    # ids a caller supplied directly, in case a compromised/malicious
+    # tracker response tries to smuggle extra command syntax there.
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    created = provider.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+    # Poison the stored link's target id directly in the fake store,
+    # bypassing the normal (validated) /api/commands write path.
+    fake.issues[created.fields.id]["links"] = [_inward_subtask_link("TEST-1 and Fixed")]
+
+    with pytest.raises(WorkItemValidationError, match="parent"):
+        provider.update_item(created.fields.id, parent=None)
+
+    assert fake.commands[-1]["query"] == "subtask of TEST-1"  # no new command was ever sent
 
 
 def test_update_item_changes_state_and_priority(provider, fake):
@@ -921,3 +967,14 @@ def test_propose_mappings_leaves_out_a_value_with_no_confident_match(fake):
     assert proposal["type_map"] == {}
     assert proposal["state_map"] == {}
     assert proposal["priority_map"] == {}
+
+
+def test_propose_mappings_rejects_a_malformed_project_shape_before_any_request(fake):
+    # Pentest HIGH-001: propose_mappings() takes project as a bare
+    # argument (called at setup time, before a YouTrackConfig exists),
+    # so it needs its own shape check independent of the schema-level
+    # one on YouTrackConfig.project.
+    with pytest.raises(WorkItemValidationError, match="project"):
+        propose_mappings("https://youtrack.invalid", fake.token, "PROJ/../../../admin/users", request_json=fake)
+
+    assert fake.seen_urls == []
