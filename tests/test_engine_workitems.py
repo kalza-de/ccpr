@@ -172,6 +172,47 @@ def test_get_item_raises_loudly_when_id_does_not_match_filename(project, provide
         provider.get_item("wi-a1b2c3")
 
 
+# -- symlink refusal (pentest M1) --------------------------------------
+
+
+def test_get_item_raises_loudly_on_a_symlinked_item_file(project, provider):
+    directory = project / ".ccpr-state" / "workitems"
+    directory.mkdir(parents=True)
+    real = directory / "real.md"
+    real.write_text(
+        "---\nid: wi-a1b2c3\ntitle: Demo\ntype: task\nstate: open\npriority: medium\n---\nBody.\n",
+        encoding="utf-8",
+    )
+    (directory / "wi-a1b2c3.md").symlink_to(real)
+
+    with pytest.raises(workitems.WorkItemValidationError, match="symlink"):
+        provider.get_item("wi-a1b2c3")
+
+
+def test_get_item_raises_loudly_on_a_symlinked_workitems_directory(project, provider):
+    real_dir = project / "elsewhere"
+    real_dir.mkdir()
+    (real_dir / "wi-a1b2c3.md").write_text(
+        "---\nid: wi-a1b2c3\ntitle: Demo\ntype: task\nstate: open\npriority: medium\n---\nBody.\n",
+        encoding="utf-8",
+    )
+    (project / ".ccpr-state").mkdir()
+    (project / ".ccpr-state" / "workitems").symlink_to(real_dir)
+
+    with pytest.raises(workitems.WorkItemValidationError, match="symlink"):
+        provider.get_item("wi-a1b2c3")
+
+
+def test_list_milestones_raises_loudly_on_a_symlinked_milestones_file(project, provider):
+    (project / ".ccpr-state").mkdir()
+    real = project / ".ccpr-state" / "real-milestones.yml"
+    real.write_text("milestones:\n  - name: Sprint 24\n", encoding="utf-8")
+    (project / ".ccpr-state" / "milestones.yml").symlink_to(real)
+
+    with pytest.raises(workitems.WorkItemValidationError, match="symlink"):
+        provider.list_milestones()
+
+
 # -- list_items -------------------------------------------------------------
 
 

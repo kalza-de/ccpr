@@ -155,3 +155,78 @@ def test_discover_work_item_files_on_a_project_with_no_state_yet_is_empty(tmp_pa
     from ccpr.schema.check import discover_work_item_files
 
     assert discover_work_item_files(tmp_path) == []
+
+
+# -- symlink refusal (pentest M1) ---------------------------------------
+
+
+def test_check_file_refuses_a_symlinked_work_item_file(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3")
+    real = _items_dir(tmp_path) / "wi-a1b2c3.md"
+    link = _items_dir(tmp_path) / "wi-b2c3d4.md"
+    link.symlink_to(real)
+
+    issues = check_file(link)
+
+    assert any("symlink" in i.reason.lower() for i in issues)
+
+
+def test_check_file_refuses_a_symlinked_milestones_file(tmp_path):
+    _write_milestones(tmp_path, [("Sprint 24", None)])
+    real = tmp_path / ".ccpr-state" / "milestones.yml"
+    renamed = tmp_path / ".ccpr-state" / "real-milestones.yml"
+    real.rename(renamed)
+    real.symlink_to(renamed)
+
+    issues = check_file(real)
+
+    assert any("symlink" in i.reason.lower() for i in issues)
+
+
+def test_discover_work_item_files_refuses_a_symlinked_workitems_directory(tmp_path):
+    from ccpr.schema.check import discover_work_item_files
+
+    real_dir = tmp_path / "elsewhere"
+    _write_item(real_dir, "wi-a1b2c3")
+    (tmp_path / ".ccpr-state").mkdir()
+    (tmp_path / ".ccpr-state" / "workitems").symlink_to(real_dir)
+
+    # Never traverses into the symlinked directory -- a reader must
+    # not silently accept whatever it points at as the real backlog.
+    assert discover_work_item_files(tmp_path) == []
+
+
+def test_load_work_items_flags_a_symlinked_workitems_directory(tmp_path):
+    real_dir = tmp_path / "elsewhere"
+    _write_item(real_dir, "wi-a1b2c3")
+    (tmp_path / ".ccpr-state").mkdir()
+    (tmp_path / ".ccpr-state" / "workitems").symlink_to(real_dir)
+
+    result = load_work_items(tmp_path)
+
+    assert result.items == {}
+    assert any("symlink" in i.reason.lower() for i in result.issues)
+
+
+def test_load_work_items_flags_a_symlinked_work_item_file(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3")
+    real = _items_dir(tmp_path) / "wi-a1b2c3.md"
+    renamed = _items_dir(tmp_path) / "real.md"
+    real.rename(renamed)
+    real.symlink_to(renamed)
+
+    result = load_work_items(tmp_path)
+
+    assert any("symlink" in i.reason.lower() for i in result.issues)
+
+
+def test_load_work_items_flags_a_symlinked_milestones_file(tmp_path):
+    _write_milestones(tmp_path, [("Sprint 24", None)])
+    real = tmp_path / ".ccpr-state" / "milestones.yml"
+    renamed = tmp_path / ".ccpr-state" / "real-milestones.yml"
+    real.rename(renamed)
+    real.symlink_to(renamed)
+
+    result = load_work_items(tmp_path)
+
+    assert any("symlink" in i.reason.lower() for i in result.issues)

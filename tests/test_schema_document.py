@@ -181,6 +181,59 @@ def test_work_item_id_matching_stem_passes(tmp_path):
     assert result.document.id == "wi-a1b2c3"
 
 
+def test_load_work_item_document_refuses_a_symlinked_file(tmp_path):
+    real = write(
+        tmp_path,
+        "real.md",
+        "---\nid: wi-a1b2c3\ntitle: Demo\ntype: task\nstate: open\npriority: medium\n---\nbody\n",
+    )
+    link = tmp_path / "wi-a1b2c3.md"
+    link.symlink_to(real)
+
+    result = load_work_item_document(link)
+
+    assert not result.ok
+    assert any("symlink" in i.reason.lower() for i in result.issues)
+
+
+def test_load_markdown_document_follows_a_symlink_by_default(tmp_path):
+    # Every other document kind (playbooks, agents, ...) keeps today's
+    # behaviour -- only load_work_item_document()/load_yaml_document()
+    # for the milestones file opt in to refusing a symlink.
+    real = write(
+        tmp_path,
+        "real.md",
+        "---\nname: code-reviewer\ndescription: Reviews diffs for quality.\n---\nBody prose.\n",
+    )
+    link = tmp_path / "code-reviewer.md"
+    link.symlink_to(real)
+
+    result = load_agent_document(link)
+
+    assert result.ok
+
+
+def test_load_yaml_document_refuses_a_symlinked_file_when_asked(tmp_path):
+    real = write(tmp_path, "real.yml", "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n")
+    link = tmp_path / "ccpr.config.yml"
+    link.symlink_to(real)
+
+    result = load_yaml_document(link, ProjectConfig, no_follow_symlink=True)
+
+    assert not result.ok
+    assert any("symlink" in i.reason.lower() for i in result.issues)
+
+
+def test_load_yaml_document_follows_a_symlink_by_default(tmp_path):
+    real = write(tmp_path, "real.yml", "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n")
+    link = tmp_path / "ccpr.config.yml"
+    link.symlink_to(real)
+
+    result = load_yaml_document(link, ProjectConfig)
+
+    assert result.ok
+
+
 def test_yaml_document_has_no_frontmatter_fences(tmp_path):
     path = write(
         tmp_path,
