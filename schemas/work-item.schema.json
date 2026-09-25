@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "provider-assigned id, e.g. `wi-a1b2c3` for the files provider"
+    },
+    "title": {
+      "type": "string",
+      "description": "short human-readable summary"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "epic",
+        "story",
+        "bug",
+        "task"
+      ]
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "open",
+        "in-progress",
+        "done",
+        "wont-do"
+      ]
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "parent": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "id of the epic this item belongs to, if any"
+    },
+    "milestone": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "milestone name (Milestone.name) this item is assigned to, if any"
+    },
+    "source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "free text provenance, e.g. a gate decision id or inbox entry id"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "type",
+    "state",
+    "priority"
+  ],
+  "description": "One item tracked by a work-item provider: an epic, story, bug or task."
+}

@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "milestones": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Milestone"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "description": "The full contents of `.ccpr-state/milestones.yml` -- a plain YAML\n    document (no frontmatter fence), like `ccpr.config.yml`.",
+  "$defs": {
+    "Milestone": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "unique -- the key milestones and work items reference each other by"
+        },
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "ISO date (YYYY-MM-DD), informational only"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "description": "A milestone work items can be grouped under."
+    }
+  }
+}

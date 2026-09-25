@@ -13,6 +13,7 @@ from ccpr.schema.document import (
     load_markdown_document,
     load_markdown_text,
     load_step_document,
+    load_work_item_document,
     load_yaml_document,
 )
 from ccpr.schema.step import Step
@@ -152,6 +153,32 @@ def test_step_with_prompt_body_passes(tmp_path):
     result = load_step_document(path)
 
     assert result.ok
+
+
+def test_work_item_id_must_equal_filename_stem(tmp_path):
+    path = write(
+        tmp_path,
+        "wi-a1b2c3.md",
+        "---\nid: wi-wrongid\ntitle: Demo\ntype: task\nstate: open\npriority: medium\n---\nbody\n",
+    )
+
+    result = load_work_item_document(path)
+
+    assert not result.ok
+    assert any("wi-a1b2c3" in i.reason for i in result.issues)
+
+
+def test_work_item_id_matching_stem_passes(tmp_path):
+    path = write(
+        tmp_path,
+        "wi-a1b2c3.md",
+        "---\nid: wi-a1b2c3\ntitle: Demo\ntype: task\nstate: open\npriority: medium\n---\nbody\n",
+    )
+
+    result = load_work_item_document(path)
+
+    assert result.ok
+    assert result.document.id == "wi-a1b2c3"
 
 
 def test_yaml_document_has_no_frontmatter_fences(tmp_path):
