@@ -696,6 +696,59 @@ def test_dod_with_multiple_criteria_evaluates_every_one_of_them(project, ccpr_ro
     assert [c.id for c in report.criteria] == ["dod[0]", "dod[1]"]
 
 
+def test_record_verdict_last_gate_write_does_not_strand_a_dod_close_that_fails_its_own_preflight(
+    project, ccpr_root
+):
+    """Regression (IC-17 fix pass, L4): `record_verdict()` writes
+    `last_gate` (verdict "passed") as a local, uncommitted rewrite
+    *before* `_advance()` ever attempts to close the run. For the DoD
+    scope, `_advance()` immediately calls `runs.close(..., mirror=
+    "done")`, whose own provider preflight can still fail -- before the
+    H1 fix moved a phase-scope ending outcome's *own* preflight ahead
+    of its boundary commit, the equivalent DoD-scope failure here would
+    have been the same "committed state, no close" shape; today
+    `close()`'s preflight already ran before any commit for the DoD
+    scope specifically, so this was already safe -- this test pins
+    that down as a regression guard: the local `last_gate` write must
+    never strand the run, even though it persists (uncommitted) across
+    a failed attempt.
+    """
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb",
+        ["build"],
+        {"build": build},
+        work_item_mode="optional",
+        dod=[CommandCriterion(type="command", run="checks")],
+    )
+    config = _config(commands={"checks": "true"})
+    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    # Pass the (criterion-less) phase gate first, reaching DodDue.
+    gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    (project / ".ccpr-state" / "workitems" / "wi-badbad.md").write_text(
+        "---\nid: wi-badbad\ntitle: broken\n---\n", encoding="utf-8"
+    )
+    with pytest.raises(runs.WorkItemUnavailableError):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    reloaded = runs.load_run(project, state.run)
+    assert reloaded.status == "open"
+    assert reloaded.last_gate.verdict == "passed"  # the local write did happen
+
+    (project / ".ccpr-state" / "workitems" / "wi-badbad.md").unlink()
+    report = gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    assert report.closed is True
+    assert report.result == "done"
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+    assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "done"
+
+
 def test_evaluate_reports_closed_as_false_before_any_verdict_is_recorded(project, ccpr_root):
     build = _manifest("build")
     resolution = _resolution("pb", ["build"], {"build": build})
