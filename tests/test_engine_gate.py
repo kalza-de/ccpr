@@ -1994,6 +1994,71 @@ def test_evaluate_workitems_milestone_done_fails_and_names_the_open_items(projec
     assert "Still open" in report.criteria[0].detail
 
 
+def test_evaluate_workitems_milestone_done_excludes_the_runs_own_work_item(project, ccpr_root):
+    """Regression (IC-17 fix pass, M3): a run's own `work_item` is
+    mirrored to `in-progress` the moment it `start()`s -- if that item
+    also carries the run's `milestone`, `milestone-done` must not count
+    it among the "still open" items, or the DoD it's meant to gate
+    could never pass at all: the item that finally closes it is closed
+    by *this same DoD's own mirror*, which only happens after the
+    criterion itself already passed.
+    """
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
+    resolution = _resolution(
+        "pb", ["review"], {"review": manifest}, work_item_mode="optional", milestone_mode="optional"
+    )
+    item = provider.create_item(
+        title="This run's own item", type="task", priority="medium", milestone="release-1"
+    )
+    state = runs.start(
+        resolution,
+        "pb",
+        project,
+        ccpr_root,
+        work_item=item.fields.id,
+        milestone="release-1",
+        work_items_config=FILES_WORK_ITEMS_CONFIG,
+    )
+    assert provider.get_item(item.fields.id).fields.state == "in-progress"
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "pass"
+
+
+def test_evaluate_workitems_milestone_done_still_fails_for_a_different_open_item(project, ccpr_root):
+    """The exclusion is scoped to the run's *own* work item only -- a
+    different item still open under the same milestone must still fail
+    the criterion.
+    """
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
+    resolution = _resolution(
+        "pb", ["review"], {"review": manifest}, work_item_mode="optional", milestone_mode="optional"
+    )
+    item = provider.create_item(
+        title="This run's own item", type="task", priority="medium", milestone="release-1"
+    )
+    other = provider.create_item(title="Someone else's item", type="task", priority="medium", milestone="release-1")
+    state = runs.start(
+        resolution,
+        "pb",
+        project,
+        ccpr_root,
+        work_item=item.fields.id,
+        milestone="release-1",
+        work_items_config=FILES_WORK_ITEMS_CONFIG,
+    )
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert other.fields.id in report.criteria[0].detail
+
+
 def test_evaluate_workitems_milestone_exists_fails_when_none_exist(project, ccpr_root):
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
