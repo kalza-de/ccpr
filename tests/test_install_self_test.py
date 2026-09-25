@@ -250,6 +250,26 @@ def test_valid_config_with_files_provider_and_missing_workitems_dir_is_a_warn(cc
     assert workitems_result.status == "warn"
 
 
+def test_valid_config_with_files_provider_and_symlinked_workitems_dir_is_a_fail(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(
+        project_root,
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n",
+    )
+    real_dir = tmp_path / "elsewhere"
+    real_dir.mkdir()
+    (project_root / ".ccpr-state").mkdir(parents=True)
+    (project_root / ".ccpr-state" / "workitems").symlink_to(real_dir)
+
+    results = self_test(project_root, ccpr_root)
+
+    workitems_result = _result(results, "workitems-files")
+    assert workitems_result.status == "fail"
+    assert "symlink" in workitems_result.message.lower()
+
+
 def _youtrack_config_text(base_url):
     # Since IC-45, ccpr.config.yml never carries a token source -- see
     # ccpr.credentials for where token_env/token_file now live.
