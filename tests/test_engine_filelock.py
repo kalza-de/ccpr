@@ -139,6 +139,12 @@ def test_exclusive_lock_refuses_a_symlink_to_an_existing_file(tmp_path):
 
 
 def test_exclusive_lock_refuses_a_directory(tmp_path):
+    """Regression insurance, not proof of the `S_ISREG` check: POSIX's
+    `open()` already raises `IsADirectoryError` for `O_RDWR` against a
+    directory, before this function's own `stat.S_ISREG` check ever
+    runs. This still guards against a future flag change (e.g. dropping
+    `O_RDWR`) silently losing that protection.
+    """
     path = tmp_path / "workitems.lock"
     path.mkdir()
 
