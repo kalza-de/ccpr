@@ -165,6 +165,25 @@ def test_unexpected_exception_in_a_step_exits_cleanly_not_a_crash(ccpr_root, git
     assert any("boom" in e for e in outcome.errors)
 
 
+def test_a_symlinked_ccpr_state_subdir_fails_init_with_a_clean_message(ccpr_root, git_project_root):
+    """A hostile clone/merge delivering `.ccpr-state/runs` as a symlink
+    (IC-61) must fail `ccpr init` with a specific, actionable error --
+    not the generic `run_init()` catch-all's "unexpected error: ..."
+    wording, which is reserved for a genuinely unanticipated bug.
+    """
+    outside_target = git_project_root.parent / "outside-target"
+    outside_target.mkdir()
+    (git_project_root / ".ccpr-state").mkdir()
+    (git_project_root / ".ccpr-state" / "runs").symlink_to(outside_target)
+
+    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert any("symlink" in e.lower() for e in outcome.errors)
+    assert not any("unexpected error" in e.lower() for e in outcome.errors)
+    assert list(outside_target.iterdir()) == []
+
+
 def test_json_summary_is_valid_json_and_reports_ok(ccpr_root, git_project_root):
     outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
 
