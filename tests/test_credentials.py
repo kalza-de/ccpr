@@ -559,6 +559,41 @@ def test_resolve_token_fails_closed_for_an_invalid_port(monkeypatch, tmp_path, b
     assert error is not None
 
 
+@pytest.mark.parametrize(
+    ("base_url", "credentials_key"),
+    [
+        ("//10.0.0.5/api", "://10.0.0.5/api"),  # protocol-relative -- empty scheme
+        ("10.0.0.5/api", "://10.0.0.5/api"),  # scheme-less entirely
+        ("ftp://10.0.0.5/api", "ftp://10.0.0.5/api"),  # a foreign scheme
+    ],
+)
+def test_resolve_token_denies_by_default_for_any_scheme_other_than_https_or_http(
+    monkeypatch, tmp_path, base_url, credentials_key
+):
+    # H2 (security review): the gate was an allow-match on
+    # `scheme == "http"` -- any *other* scheme (empty/protocol-relative,
+    # a foreign scheme) skipped it entirely and returned the token
+    # unconditionally, opt-in or not. Deny by default instead: only
+    # "https" is trusted as-is, "http" gets classified, anything else
+    # is refused outright, even with no opt-in ever having been asked
+    # for (there's nothing that would make it safe).
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, f"  {credentials_key}:\n    token_env: MY_TOKEN_VAR\n")
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token(base_url, path=path)
+
+    assert "the-token-value" not in str(excinfo.value)
+
+
+def test_insecure_http_warning_never_raises_for_a_foreign_scheme(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  ftp://10.0.0.5:80:\n    token_env: X\n    allow_insecure_http: true\n")
+
+    assert credentials.insecure_http_warning("ftp://10.0.0.5", path=path) is None
+
+
 # --------------------------------------------------- insecure_http_warning
 
 

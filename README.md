@@ -523,13 +523,19 @@ The fix is a split:
   private-IP `http://` host is only half the picture -- see the
   `allow_insecure_http` opt-in below for the part that actually
   controls whether a token is ever sent there.
-- A plain-http `base_url` never gets a token unless
-  `ccpr.credentials.resolve_token()` independently re-classifies its
-  host as eligible -- a hostname, a public IP, or anything ambiguous
-  is refused outright, **regardless of any opt-in**; only a literal
-  private IP additionally requires its **user-local** credentials
-  entry to set `allow_insecure_http: true`, and a loopback host never
-  needs it at all. The opt-in field only ever lives in
+- `ccpr.credentials.resolve_token()` is deny-by-default, not an
+  allow-match on `"https"`/`"http"`: it hands out a token for an
+  `https` `base_url` unconditionally, for a plain-http one only when
+  `resolve_token()` independently re-classifies its host as eligible
+  (a hostname, a public IP, or anything ambiguous is refused outright,
+  **regardless of any opt-in**; only a literal private IP additionally
+  requires its **user-local** credentials entry to set
+  `allow_insecure_http: true`, and a loopback host never needs it at
+  all) -- and refuses *every other scheme* outright too, including an
+  empty one (a protocol-relative `base_url` like `//10.0.0.5/...`), a
+  `base_url` with no scheme at all, or a foreign one (`ftp://...`):
+  nothing gets a token just because `resolve_token()` has never seen
+  its scheme before. The opt-in field only ever lives in
   `credentials.yml`, never in the versioned `ccpr.config.yml` (which
   could otherwise grant itself the exemption by tampering with a
   single line). `resolve_token()` enforces all of this for every
