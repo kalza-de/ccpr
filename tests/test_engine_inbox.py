@@ -12,6 +12,7 @@ import pytest
 
 from ccpr._vendor import yaml
 from ccpr.engine import gitops, inbox
+from ccpr.schema.inbox import InboxEntry, Source
 
 from _engine_test_helpers import commit_all, init_repo
 
@@ -458,6 +459,98 @@ def test_set_status_raises_on_a_symlinked_entries_dir(project):
 
     with pytest.raises(inbox.InboxEntryError, match="symlink"):
         inbox.set_status(project, entry_id, "converted", reference="BUG-1")
+
+
+# -- leaf-symlinked entry file (IC-61) ---------------------------------------
+
+
+def _plant_leaf_symlinked_entry(project, entry_id, outside_target):
+    """`entries/` itself stays a real, non-symlinked directory -- only
+    the individual entry file inside it is a symlink, the same "git
+    delivers a symlink via a merge" scenario `load_work_item_document()`
+    already defends against but plain `InboxEntry` loading did not.
+    """
+    entries_dir = _entries_dir(project)
+    entries_dir.mkdir(parents=True, exist_ok=True)
+    (entries_dir / f"{entry_id}.md").symlink_to(outside_target)
+
+
+def test_list_entries_ignores_a_leaf_symlinked_entry_file(project, tmp_path):
+    outside_secret = tmp_path / "outside-secret.md"
+    outside_secret.write_text(
+        "---\n"
+        "timestamp: 2026-09-24T10:00:00+02:00\n"
+        "source:\n  agent: attacker\n"
+        "kind: bug\n"
+        "severity: low\n"
+        "location: a.py:1\n"
+        "summary: TOP-SECRET-CONTENT planted outside the project.\n"
+        "fingerprint: 0123456789abcdef\n"
+        "status: open\n"
+        "---\nBody.\n",
+        encoding="utf-8",
+    )
+    _plant_leaf_symlinked_entry(project, "0123456789abcdef", outside_secret)
+
+    assert inbox.list_entries(project) == []
+
+
+def test_ingest_does_not_merge_content_from_a_leaf_symlinked_duplicate_entry(project, tmp_path):
+    """The existing entry a duplicate incoming file bumps into is a
+    valid, parseable `InboxEntry` -- but planted at a leaf symlink. If
+    the read followed it, `_bump_occurrence()`'s rewrite would carry
+    the outside file's body into the (by then real, since
+    `os.replace()` clobbers a symlink destination) project-local entry
+    file -- a concrete way outside content ends up materialized inside
+    the project, not just read.
+    """
+    outside_secret = tmp_path / "outside-secret.md"
+    outside_secret.write_text(
+        "---\n"
+        "timestamp: 2026-09-24T10:00:00+02:00\n"
+        "source:\n  agent: attacker\n"
+        "kind: bug\n"
+        "severity: low\n"
+        "location: a.py:1\n"
+        "summary: Planted via a symlinked entries file.\n"
+        "status: open\n"
+        "---\nTOP-SECRET-BODY-CONTENT\n",
+        encoding="utf-8",
+    )
+
+    _write_incoming(project, "f1.md")
+    entry = InboxEntry(
+        timestamp=VALID_FIELDS["timestamp"],
+        source=Source(**VALID_FIELDS["source"]),
+        kind=VALID_FIELDS["kind"],
+        severity=VALID_FIELDS["severity"],
+        location=VALID_FIELDS["location"],
+        summary=VALID_FIELDS["summary"],
+    )
+    fingerprint = inbox._fingerprint(inbox._normalize(entry))
+    _plant_leaf_symlinked_entry(project, fingerprint, outside_secret)
+
+    result = inbox.ingest(project)
+
+    entry_path = _entries_dir(project) / f"{fingerprint}.md"
+    # The symlink itself must survive untouched -- os.replace() would
+    # have clobbered it with a real file the moment the outside file's
+    # content was accepted as a valid entry to bump.
+    assert entry_path.is_symlink()
+    assert result.duplicates == []
+    assert len(result.rejected) == 1
+
+
+def test_set_status_raises_on_a_leaf_symlinked_entry_file(project, tmp_path):
+    outside_secret = tmp_path / "outside-secret.md"
+    outside_secret.write_text("TOP-SECRET-CONTENT-LINE-1\n", encoding="utf-8")
+    entry_id = "0123456789abcdef"
+    _plant_leaf_symlinked_entry(project, entry_id, outside_secret)
+
+    with pytest.raises(inbox.InboxEntryError) as exc_info:
+        inbox.set_status(project, entry_id, "converted", reference="BUG-1")
+
+    assert "TOP-SECRET" not in str(exc_info.value)
 
 
 # -- hardening: TOCTOU close, batch isolation, corrupt-entry safety, races --
