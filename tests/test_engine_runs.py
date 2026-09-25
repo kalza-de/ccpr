@@ -11,10 +11,17 @@ import shutil
 
 import pytest
 
-from ccpr.engine import gitops, runs
+from ccpr.engine import gitops, runs, workitems
 from ccpr.schema.run import Condition, Decision, EntryDeclaration, RunState
 
-from _engine_test_helpers import commit_all, git, init_repo, make_resolution
+from _engine_test_helpers import (
+    FILES_WORK_ITEMS_CONFIG,
+    commit_all,
+    git,
+    init_repo,
+    make_resolution,
+    make_work_item,
+)
 
 
 @pytest.fixture
@@ -159,10 +166,13 @@ def test_start_requires_a_work_item_when_playbook_mode_is_required(project, ccpr
 
 def test_start_accepts_a_work_item_when_mode_is_required(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="required")
+    item_id = make_work_item(project, type="bug")
 
-    state = runs.start(resolution, "bugfix", project, ccpr_root, work_item="BUG-1")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
 
-    assert state.work_item == "BUG-1"
+    assert state.work_item == item_id
 
 
 def test_start_rejects_a_work_item_when_playbook_mode_is_none(project, ccpr_root):
@@ -178,6 +188,210 @@ def test_start_allows_omitting_a_work_item_when_mode_is_optional(project, ccpr_r
     state = runs.start(resolution, "bugfix", project, ccpr_root)
 
     assert state.work_item is None
+
+
+# -- work-item validation against the configured provider (IC-17) ----------
+
+
+def test_start_raises_when_a_work_item_is_given_without_any_work_items_config(project, ccpr_root):
+    """No silent fallback: a run referencing a work item with no
+    provider configured at all must fail loudly, not just proceed as
+    if the item was never checked.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+
+    with pytest.raises(runs.WorkItemConfigMissingError):
+        runs.start(resolution, "bugfix", project, ccpr_root, work_item="wi-000000")
+
+    assert runs.list_open(project).runs == []
+
+
+def test_start_raises_when_the_work_item_does_not_exist(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+
+    with pytest.raises(workitems.WorkItemNotFoundError):
+        runs.start(
+            resolution,
+            "bugfix",
+            project,
+            ccpr_root,
+            work_item="wi-000000",
+            work_items_config=FILES_WORK_ITEMS_CONFIG,
+        )
+
+    assert runs.list_open(project).runs == []
+
+
+def test_start_rejects_a_work_item_whose_type_the_playbook_does_not_allow(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix", ["p5-implementation"], work_item_mode="optional", work_item_types=["bug"]
+    )
+    item_id = make_work_item(project, type="task")
+
+    with pytest.raises(runs.WorkItemNotAllowedError):
+        runs.start(
+            resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        )
+
+    assert runs.list_open(project).runs == []
+
+
+def test_start_accepts_any_work_item_type_when_the_playbook_declares_no_restriction(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional", work_item_types=None)
+    item_id = make_work_item(project, type="epic")
+
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    assert state.work_item == item_id
+
+
+@pytest.mark.parametrize("closed_state", ["done", "wont-do"])
+def test_start_rejects_a_work_item_that_is_already_closed(project, ccpr_root, closed_state):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state=closed_state)
+
+    with pytest.raises(runs.WorkItemClosedError):
+        runs.start(
+            resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        )
+
+    assert runs.list_open(project).runs == []
+
+
+def test_start_mirrors_an_open_work_item_to_in_progress(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="open")
+
+    runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "in-progress"
+
+
+def test_start_raises_a_loud_mirror_error_when_marking_the_work_item_in_progress_fails(
+    project, ccpr_root, monkeypatch
+):
+    """The run's own file/commit is the primary side effect and is
+    already done by the time the mirror runs (see runs.start()'s
+    docstring) -- a mirror failure must still surface loudly, not get
+    silently swallowed, even though the run itself now exists.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="open")
+
+    real_provider = workitems.FilesWorkItemProvider(project)
+
+    def _boom(item_id, state):
+        raise workitems.WorkItemError("simulated tracker failure")
+
+    monkeypatch.setattr(real_provider, "set_state", _boom)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: real_provider)
+
+    with pytest.raises(runs.WorkItemMirrorError):
+        runs.start(
+            resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        )
+
+    # The run itself was created despite the mirror failure -- see the
+    # docstring's rationale for why this is the accepted trade-off.
+    assert len(runs.list_open(project).runs) == 1
+
+
+def test_start_raises_when_the_work_items_tracker_is_unreachable(project, ccpr_root, monkeypatch):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+
+    class _UnreachableProvider:
+        def health_check(self):
+            return workitems.HealthStatus(ok=False, detail="simulated connection refused")
+
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: _UnreachableProvider())
+
+    with pytest.raises(runs.WorkItemUnavailableError):
+        runs.start(
+            resolution, "bugfix", project, ccpr_root, work_item="wi-000000", work_items_config=FILES_WORK_ITEMS_CONFIG
+        )
+
+    assert runs.list_open(project).runs == []
+
+
+# -- milestone validation (IC-17) -------------------------------------------
+
+
+def test_start_requires_a_milestone_when_playbook_milestone_mode_is_required(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], milestone_mode="required")
+
+    with pytest.raises(runs.MilestoneModeError):
+        runs.start(resolution, "bugfix", project, ccpr_root)
+
+
+def test_start_rejects_a_milestone_when_playbook_milestone_mode_is_none(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], milestone_mode="none")
+
+    with pytest.raises(runs.MilestoneModeError):
+        runs.start(
+            resolution,
+            "bugfix",
+            project,
+            ccpr_root,
+            milestone="sprint-1",
+            work_items_config=FILES_WORK_ITEMS_CONFIG,
+        )
+
+
+def test_start_allows_omitting_a_milestone_when_mode_is_optional(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], milestone_mode="optional")
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert state.milestone is None
+
+
+def test_start_raises_when_the_milestone_does_not_exist(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], milestone_mode="optional")
+
+    with pytest.raises(runs.MilestoneNotFoundError):
+        runs.start(
+            resolution,
+            "bugfix",
+            project,
+            ccpr_root,
+            milestone="no-such-milestone",
+            work_items_config=FILES_WORK_ITEMS_CONFIG,
+        )
+
+    assert runs.list_open(project).runs == []
+
+
+def test_start_accepts_an_existing_milestone(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], milestone_mode="required")
+    workitems.FilesWorkItemProvider(project).create_milestone("sprint-1")
+
+    state = runs.start(
+        resolution,
+        "bugfix",
+        project,
+        ccpr_root,
+        milestone="sprint-1",
+        work_items_config=FILES_WORK_ITEMS_CONFIG,
+    )
+
+    assert state.milestone == "sprint-1"
+
+
+def test_start_records_no_milestone_when_the_playbook_does_not_declare_one(project, ccpr_root):
+    """A playbook that never mentions `milestone:` resolves to
+    `MilestonePolicy(mode="none")` (the schema default) -- an ordinary
+    `start()` call for it must keep working exactly as before.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert state.milestone is None
 
 
 def test_start_raises_when_project_root_is_not_a_git_repo(tmp_path, ccpr_root):
@@ -566,11 +780,15 @@ def test_list_open_reports_a_leaf_symlinked_run_file_as_an_issue_without_raising
 
 def test_runs_for_work_item_filters_by_work_item(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
-    match = runs.start(resolution, "bugfix", project, ccpr_root, work_item="BUG-1")
-    runs.start(resolution, "bugfix", project, ccpr_root, work_item="BUG-2")
+    item_a = make_work_item(project)
+    item_b = make_work_item(project)
+    match = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_a, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    runs.start(resolution, "bugfix", project, ccpr_root, work_item=item_b, work_items_config=FILES_WORK_ITEMS_CONFIG)
     runs.start(resolution, "bugfix", project, ccpr_root)
 
-    result = runs.runs_for_work_item(project, "BUG-1")
+    result = runs.runs_for_work_item(project, item_a)
 
     assert [r.run for r in result.runs] == [match.run]
 

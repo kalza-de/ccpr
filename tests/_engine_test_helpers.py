@@ -4,9 +4,17 @@ pytest itself -- imported explicitly, hence the leading underscore).
 
 import subprocess
 
+from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
+from ccpr.schema.config import WorkItemsConfig
 from ccpr.schema.phase import PhaseManifest
-from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItemPolicy
+from ccpr.schema.playbook import MilestonePolicy, PhaseEntry, Playbook, WorkItemPolicy
+
+# A `work_items` config for the `files` provider -- the engine tests
+# that exercise `runs.start()`/`runs.close()`'s work-item validation and
+# mirroring need a real, resolvable provider, not just an arbitrary
+# string id.
+FILES_WORK_ITEMS_CONFIG = WorkItemsConfig(provider="files")
 
 
 def git(root, *args):
@@ -47,6 +55,8 @@ def make_resolved_playbook(
     *,
     version=1,
     work_item_mode="none",
+    work_item_types=None,
+    milestone_mode="none",
     source=None,
     step_groups=None,
     outcomes=None,
@@ -71,11 +81,12 @@ def make_resolved_playbook(
         version=version,
         title=playbook_id.title(),
         summary="test playbook",
-        work_item=WorkItemPolicy(mode=work_item_mode),
+        work_item=WorkItemPolicy(mode=work_item_mode, types=work_item_types),
         phases=[
             PhaseEntry(use=phase_id, outcomes=outcomes.get(phase_id), repeat=repeats.get(phase_id))
             for phase_id in phase_ids
         ],
+        milestone=MilestonePolicy(mode=milestone_mode),
         dod=dod,
     )
     phases = [
@@ -99,3 +110,15 @@ def make_resolution(playbook_id, phase_ids, *, version=1, work_item_mode="none",
         playbook_id, phase_ids, version=version, work_item_mode=work_item_mode, **kwargs
     )
     return Resolution(sources=[], playbooks={playbook_id: resolved}, errors=[], warnings=[])
+
+
+def make_work_item(project_root, *, type="task", state="open", priority="medium", title="test item"):
+    """Create a real item in the `files` work-item store under
+    `project_root` and return its id -- `runs.start()`/`runs.close()`
+    validate/mirror against a real provider now, so a test exercising
+    that needs an id the provider actually resolves, not an arbitrary
+    string.
+    """
+    provider = FilesWorkItemProvider(project_root)
+    item = provider.create_item(title=title, type=type, priority=priority, state=state)
+    return item.fields.id
