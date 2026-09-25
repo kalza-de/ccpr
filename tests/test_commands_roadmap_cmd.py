@@ -216,6 +216,19 @@ def test_roadmap_text_output_mentions_the_milestone_and_open_item(project, capsy
     assert "Do the thing" in out
 
 
+def test_roadmap_text_output_includes_the_milestone_description(project, capsys):
+    add_milestone(project, "sprint-1", capsys=capsys)
+    workitem_cmd.run_milestone(
+        ["add", "sprint-2", "--description", "Second sprint", "--project", str(project)], REPO_ROOT
+    )
+    capsys.readouterr()
+
+    exit_code = run_roadmap(project)
+
+    assert exit_code == 0
+    assert "Second sprint" in capsys.readouterr().out
+
+
 # -- unreachable store (IC-17 fix pass) --------------------------------------
 
 
