@@ -828,6 +828,31 @@ def test_health_check_reports_not_ok_when_no_token_can_be_resolved(tmp_path, mon
     assert "no credentials" in health.detail
 
 
+def test_health_check_reports_not_ok_instead_of_crashing_when_resolve_token_refuses_the_scheme(tmp_path, monkeypatch):
+    # IC-56 (merged after this provider was first written) made
+    # ccpr.credentials.resolve_token() *raise* CredentialsError for a
+    # base_url whose scheme it refuses to send a token over (plain http
+    # to a public host, here) instead of returning an error tuple --
+    # a semantic rebase conflict this fix pass closes: _resolve_token()
+    # must not let that raw CredentialsError escape as an unhandled
+    # exception, it must become the same "provider unusable"
+    # WorkItemError every other transport failure already does.
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    credentials_dir = tmp_path / "credentials"
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(credentials_dir))
+    upsert_credential("http://youtrack.example.invalid", CredentialEntry(token_env="CCPR_TEST_YT_HTTP_TOKEN"))
+    monkeypatch.setenv("CCPR_TEST_YT_HTTP_TOKEN", "super-secret-token-value")
+    provider_ = YouTrackWorkItemProvider(
+        project_root, make_config(base_url="http://youtrack.example.invalid")
+    )
+
+    health = provider_.health_check()
+
+    assert health.ok is False
+    assert "super-secret-token-value" not in health.detail
+
+
 class _YoutrackPingHandler(http.server.BaseHTTPRequestHandler):
     seen_authorization = []
 
