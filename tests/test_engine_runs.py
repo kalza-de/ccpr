@@ -628,6 +628,132 @@ def test_close_raises_run_not_found_for_a_missing_run(project):
         runs.close(project, "bugfix-0000", "done")
 
 
+# -- work-item mirroring on close (IC-17) -----------------------------------
+
+
+def test_close_with_result_done_mirrors_the_work_item_to_done(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="in-progress")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "done"
+
+
+def test_close_with_result_aborted_resets_the_work_item_to_open(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="in-progress")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    runs.close(project, state.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "open"
+
+
+def test_close_with_result_aborted_leaves_the_work_item_alone_when_another_run_is_still_open(
+    project, ccpr_root
+):
+    """PO decision: an abort resets the item to `open` only if no other
+    open run still references it -- two runs sharing a work item (e.g.
+    a bugfix run and a project run both referencing the same tracked
+    item) must not have one run's abort yank the item out from under
+    the other.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="in-progress")
+    first = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    provider = workitems.FilesWorkItemProvider(project)
+    second = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    assert first.run != second.run
+
+    runs.close(project, first.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    assert provider.get_item(item_id).fields.state == "in-progress"
+
+    runs.close(project, second.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    assert provider.get_item(item_id).fields.state == "open"
+
+
+def test_close_does_not_mirror_a_run_with_no_work_item(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    # No work_items_config given at all -- if close() tried to mirror
+    # here, this would raise WorkItemConfigMissingError.
+    runs.close(project, state.run, "done")
+
+
+def test_close_does_not_mirror_a_non_terminal_result(project, ccpr_root):
+    """`end:...`/`handoff:...` outcomes are out of this ticket's mirror
+    scope -- only `done` (DoD passed) and `aborted` are. No config is
+    required for those, and none is given here.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="open")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    runs.close(project, state.run, "rejected")
+
+    provider = workitems.FilesWorkItemProvider(project)
+    assert provider.get_item(item_id).fields.state == "in-progress"
+
+
+def test_close_raises_when_a_referenced_work_item_has_no_work_items_config(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="open")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    with pytest.raises(runs.WorkItemConfigMissingError):
+        runs.close(project, state.run, "done")
+
+    # The run itself is untouched by the refused close -- see close()'s
+    # docstring for why validation runs before the run file is touched.
+    assert runs.load_run(project, state.run).status == "open"
+
+
+def test_close_raises_a_loud_mirror_error_when_updating_the_work_item_fails(project, ccpr_root, monkeypatch):
+    """Unlike the config-missing/unreachable-tracker cases above, this
+    failure happens *after* the run is already closed (see close()'s
+    docstring for why) -- the run must actually be gone even though the
+    mirror itself raised.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="in-progress")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    real_provider = workitems.FilesWorkItemProvider(project)
+
+    def _boom(item_id, new_state):
+        raise workitems.WorkItemError("simulated tracker failure")
+
+    monkeypatch.setattr(real_provider, "set_state", _boom)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: real_provider)
+
+    with pytest.raises(runs.WorkItemMirrorError):
+        runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+
+
 def test_list_open_returns_only_open_runs(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     open_state = runs.start(resolution, "bugfix", project, ccpr_root)
