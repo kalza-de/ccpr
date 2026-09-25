@@ -7,6 +7,7 @@ path (see `ccpr.engine.gitops.commit_only`).
 """
 
 import re
+import shutil
 
 import pytest
 
@@ -444,6 +445,72 @@ def test_list_open_returns_empty_when_runs_dir_is_absent(project):
 
     assert result.runs == []
     assert result.issues == []
+
+
+# -- symlinked .ccpr-state ancestor (IC-61) ---------------------------------
+
+
+def test_start_raises_on_a_preexisting_symlinked_dot_ccpr_state(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    real_dir = project / "elsewhere"
+    real_dir.mkdir()
+    (project / ".ccpr-state").symlink_to(real_dir)
+
+    with pytest.raises(runs.RunFileError, match="symlink"):
+        runs.start(resolution, "bugfix", project, ccpr_root)
+
+    # Nothing was created inside the symlink target -- the write was
+    # refused before ever descending into it.
+    assert list(real_dir.iterdir()) == []
+
+
+def test_load_run_raises_on_a_preexisting_symlinked_dot_ccpr_state(project):
+    real_dir = project / "elsewhere"
+    (real_dir / "runs").mkdir(parents=True)
+    (real_dir / "runs" / "bugfix-aaaa.md").write_text(
+        "---\nrun: bugfix-aaaa\nstatus: open\nplaybook: bugfix\nplaybook_version: 1\n"
+        "ccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\ngate_attempts: 0\n"
+        "decisions: []\nconditions: []\n---\n",
+        encoding="utf-8",
+    )
+    (project / ".ccpr-state").symlink_to(real_dir)
+
+    with pytest.raises(runs.RunFileError, match="symlink"):
+        runs.load_run(project, "bugfix-aaaa")
+
+
+def test_update_raises_on_a_preexisting_symlinked_dot_ccpr_state(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    # Simulate a hostile merge landing after the run already started:
+    # .ccpr-state itself gets replaced by a symlink.
+    shutil.rmtree(project / ".ccpr-state")
+    real_dir = project / "elsewhere"
+    real_dir.mkdir()
+    (project / ".ccpr-state").symlink_to(real_dir)
+
+    with pytest.raises(runs.RunFileError, match="symlink"):
+        runs.update(project, state.run, step="x")
+
+    assert list(real_dir.iterdir()) == []
+
+
+def test_list_open_reports_a_symlinked_dot_ccpr_state_as_an_issue_without_raising(project):
+    real_dir = project / "elsewhere"
+    (real_dir / "runs").mkdir(parents=True)
+    (real_dir / "runs" / "bugfix-aaaa.md").write_text(
+        "---\nrun: bugfix-aaaa\nstatus: open\nplaybook: bugfix\nplaybook_version: 1\n"
+        "ccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\ngate_attempts: 0\n"
+        "decisions: []\nconditions: []\n---\n",
+        encoding="utf-8",
+    )
+    (project / ".ccpr-state").symlink_to(real_dir)
+
+    result = runs.list_open(project)
+
+    assert result.runs == []
+    assert any("symlink" in issue.reason.lower() for issue in result.issues)
 
 
 def test_runs_for_work_item_filters_by_work_item(project, ccpr_root):
