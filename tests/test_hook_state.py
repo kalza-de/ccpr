@@ -333,6 +333,121 @@ def test_bash_read_only_agent_may_still_run_a_read_only_command(tmp_path):
     assert result.allowed
 
 
+# --- ccpr item/milestone mutation restricted to planning agents (IC-17) -----
+
+
+def test_bash_item_add_by_a_non_planning_agent_is_denied(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr item add --title x --type task --priority low"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "konzeptor" in result.reason
+    assert "project-planner" in result.reason
+
+
+def test_bash_item_set_by_a_non_planning_agent_is_denied(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr item set wi-abc123 --state done"},
+        agent_type="debugger",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "konzeptor" in result.reason
+
+
+def test_bash_milestone_add_by_a_non_planning_agent_is_denied(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr milestone add sprint-1"},
+        agent_type="devops",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "project-planner" in result.reason
+
+
+def test_bash_item_add_by_konzeptor_is_allowed(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr item add --title x --type task --priority low"},
+        agent_type="konzeptor",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_milestone_add_by_project_planner_is_allowed(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr milestone add sprint-1"},
+        agent_type="project-planner",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_item_add_by_the_main_session_is_allowed():
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr item add --title x --type task --priority low"},
+    )
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": "/tmp"})
+
+    assert result.allowed
+
+
+def test_bash_item_list_by_a_non_planning_agent_stays_allowed(tmp_path):
+    # Read-only subcommands are never restricted by this check.
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr item list"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_milestone_list_by_a_non_planning_agent_stays_allowed(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr milestone list"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_item_show_by_a_non_planning_agent_stays_allowed(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": ".ccpr/bin/ccpr item show wi-abc123"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
 # --- .git/** (the git directory, incl. the tamper-check's own local hash store) ---
 
 
