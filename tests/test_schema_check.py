@@ -89,7 +89,6 @@ def test_check_file_on_a_valid_run_file_has_no_issues(tmp_path):
         "iteration: 0\n"
         "gate_attempts: 0\n"
         "decisions: []\n"
-        "conditions: []\n"
         "---\n",
         encoding="utf-8",
     )
@@ -125,7 +124,7 @@ def test_check_file_refuses_a_leaf_symlinked_run_file(tmp_path):
         "---\n"
         "run: secret-playbook-zzzz\nstatus: open\nplaybook: secret-playbook\n"
         "playbook_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
-        "gate_attempts: 0\ndecisions: []\nconditions: []\n---\n",
+        "gate_attempts: 0\ndecisions: []\n---\n",
         encoding="utf-8",
     )
     link = tmp_path / ".ccpr-state" / "runs" / "bugfix-a1b2.md"

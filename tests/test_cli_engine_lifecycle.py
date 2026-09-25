@@ -61,8 +61,8 @@ def test_full_run_via_dod_fail_three_times_then_pass_with_conditions(tmp_path):
         "decide",
         "gate-dod-postmortem-attempt-3",
         "pass-with-conditions",
-        "--condition",
-        "follow up on the flaky test command@postmortem",
+        "--defer",
+        "follow up on the flaky test command",
         "--json",
     )
 
@@ -71,3 +71,9 @@ def test_full_run_via_dod_fail_three_times_then_pass_with_conditions(tmp_path):
 
     runs_list = run_ccpr(project_root, "runs", "--json")
     assert json.loads(runs_list.stdout)["open"] == []
+
+    # The deferred item survives the run's own close -- it lives in the
+    # tracker, not in the (now-deleted) run file (IC-52).
+    items = run_ccpr(project_root, "item", "list", "--json")
+    titles = [item["fields"]["title"] for item in json.loads(items.stdout)]
+    assert "follow up on the flaky test command" in titles

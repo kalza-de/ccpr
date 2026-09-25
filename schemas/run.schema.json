@@ -45,13 +45,6 @@
       },
       "description": "open/decided questions for this run"
     },
-    "conditions": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/Condition"
-      },
-      "description": "conditions that must be met (or waived) for this run"
-    },
     "step": {
       "anyOf": [
         {
@@ -84,6 +77,12 @@
         }
       ],
       "description": "external milestone reference, if any"
+    },
+    "deferred_items": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     },
     "steps_done": {
       "type": "array",
@@ -171,8 +170,7 @@
     "phase",
     "iteration",
     "gate_attempts",
-    "decisions",
-    "conditions"
+    "decisions"
   ],
   "description": "Where a run currently stands within its playbook.",
   "$defs": {
@@ -221,35 +219,6 @@
         "state"
       ],
       "description": "An open question the engine or a human needs to resolve."
-    },
-    "Condition": {
-      "type": "object",
-      "properties": {
-        "text": {
-          "type": "string",
-          "description": "what must hold"
-        },
-        "due": {
-          "type": "string",
-          "description": "phase id or an ISO date this condition is due by"
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "open",
-            "met",
-            "waived"
-          ],
-          "description": "current state of this condition"
-        }
-      },
-      "additionalProperties": false,
-      "required": [
-        "text",
-        "due",
-        "status"
-      ],
-      "description": "A condition that must be met (or waived) by a given point."
     },
     "EntryDeclaration": {
       "type": "object",

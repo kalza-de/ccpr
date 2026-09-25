@@ -76,7 +76,6 @@ def _run_state(phase_id, *, gate_passed=False):
         iteration=0,
         gate_attempts=0,
         decisions=[],
-        conditions=[],
         gate_passed=gate_passed,
     )
 

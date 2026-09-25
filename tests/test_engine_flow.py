@@ -62,7 +62,6 @@ def test_next_action_is_pure_and_deterministic():
         iteration=0,
         gate_attempts=0,
         decisions=[],
-        conditions=[],
     )
 
     first = flow.next_action(resolved, run_state)
@@ -96,7 +95,6 @@ def test_next_action_offers_the_first_undone_group_only():
         iteration=0,
         gate_attempts=0,
         decisions=[],
-        conditions=[],
     )
 
     assert flow.next_action(resolved, run_state) == flow.RunSteps(phase="build", steps=["implement"])
@@ -125,7 +123,6 @@ def test_next_action_is_gate_due_once_all_steps_of_a_no_outcome_phase_are_done()
         iteration=0,
         gate_attempts=0,
         decisions=[],
-        conditions=[],
         steps_done=["implement"],
     )
 
@@ -150,7 +147,6 @@ def test_next_action_requires_an_outcome_before_gate_due_when_the_phase_declares
         iteration=0,
         gate_attempts=0,
         decisions=[],
-        conditions=[],
         steps_done=["investigate"],
     )
 
@@ -174,7 +170,6 @@ def test_next_action_is_dod_due_once_the_last_phase_gate_has_passed():
         iteration=0,
         gate_attempts=0,
         decisions=[],
-        conditions=[],
         gate_passed=True,
     )
 
@@ -198,7 +193,6 @@ def test_next_action_is_run_finished_for_an_end_outcome_once_the_gate_has_passed
         iteration=0,
         gate_attempts=0,
         decisions=[],
-        conditions=[],
         outcome="not_reproducible",
         gate_passed=True,
     )
@@ -223,7 +217,6 @@ def test_next_action_is_run_finished_with_a_handoff_for_a_handoff_outcome():
         iteration=0,
         gate_attempts=0,
         decisions=[],
-        conditions=[],
         outcome="needs_feature",
         gate_passed=True,
     )
@@ -250,7 +243,6 @@ def test_next_action_is_decision_pending_when_a_repeat_decision_is_open():
         iteration=0,
         gate_attempts=0,
         decisions=[decision],
-        conditions=[],
         gate_passed=True,
     )
 
@@ -270,7 +262,6 @@ def test_next_action_raises_for_a_phase_not_in_the_playbook():
         iteration=0,
         gate_attempts=0,
         decisions=[],
-        conditions=[],
     )
 
     with pytest.raises(flow.IllegalStateError):

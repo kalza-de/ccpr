@@ -42,7 +42,7 @@ def test_gate_while_a_gate_decision_is_open_is_rejected(tmp_path):
     assert result.returncode == 1
 
 
-def test_decide_pass_with_conditions_requires_a_condition(tmp_path):
+def test_decide_pass_with_conditions_requires_a_defer_or_item(tmp_path):
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)
 
@@ -53,7 +53,19 @@ def test_decide_pass_with_conditions_requires_a_condition(tmp_path):
     assert result.returncode == 2
 
 
-def test_decide_pass_with_conditions_advances_and_records_the_condition(tmp_path):
+def test_decide_rejects_defer_on_an_option_other_than_pass_with_conditions(tmp_path):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+
+    result = run_ccpr(
+        project_root, "decide", "gate-phase-triage-attempt-3", "retry", "--defer", "follow-up work"
+    )
+
+    assert result.returncode == 2
+    assert "--defer" in result.stderr
+
+
+def test_decide_pass_with_conditions_advances_and_records_the_deferred_item(tmp_path):
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)
 
@@ -62,8 +74,8 @@ def test_decide_pass_with_conditions_advances_and_records_the_condition(tmp_path
         "decide",
         "gate-phase-triage-attempt-3",
         "pass-with-conditions",
-        "--condition",
-        "add a regression test@postmortem",
+        "--defer",
+        "add a regression test",
         "--json",
     )
 
@@ -75,7 +87,10 @@ def test_decide_pass_with_conditions_advances_and_records_the_condition(tmp_path
     status = run_ccpr(project_root, "status", "--json")
     status_payload = json.loads(status.stdout)
     assert status_payload["phase"] == "fix"
-    assert status_payload["conditions_open"] == ["add a regression test"]
+    assert len(status_payload["deferred_items"]) == 1
+
+    item = run_ccpr(project_root, "item", "show", status_payload["deferred_items"][0], "--json")
+    assert json.loads(item.stdout)["fields"]["title"] == "add a regression test"
 
 
 def test_decide_retry_clears_the_decision_and_resets_attempts(tmp_path):

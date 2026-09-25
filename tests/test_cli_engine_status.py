@@ -55,7 +55,7 @@ def test_status_json_has_the_documented_keys(tmp_path):
         "team",
         "next_action",
         "decisions_open",
-        "conditions_open",
+        "deferred_items",
         "last_gate",
         "inbox",
     ):

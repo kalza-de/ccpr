@@ -266,8 +266,8 @@ every machine-checkable criterion (`artifact`: file/section existence,
 a required section matched only as an actual Markdown heading, never
 a substring; `command`: a `ccpr.config.yml`-configured command run
 with an argument list, never a shell) and reports every other one
-(`review`, `manual`, a path-less `artifact`, a due `condition`) as
-`pending` with its judge -- it never writes to the run file.
+(`review`, `manual`, a path-less `artifact`) as `pending` with its
+judge -- it never writes to the run file.
 `record_verdict(..., judgements={...})` re-runs those same checks (a
 supplied judgement can never override a machine result), requires a
 `(passed, note)` judgement for every criterion still pending, then
@@ -275,9 +275,12 @@ writes the verdict: a pass advances the run (`flow.gate_passed()`, or
 `runs.close(..., "done")` for a passed DoD); a failure is recorded and,
 on the third in a row, opens a structured decision (`retry`,
 `pass-with-conditions`, `adjust-playbook`, `abort`) that only
-`decide_gate()` can resolve. A `pass-with-conditions` decision attaches
-open `Condition`s to the run, re-checked as due criteria at whatever
-phase they name.
+`decide_gate()` can resolve. A `pass-with-conditions` decision creates
+a new work item per `--defer` and/or links an existing one per
+`--item` (an optional `--milestone` applies to the created ones), and
+records every id on the run's `deferred_items` (IC-17, IC-52) -- the
+item's own state in the work-item tracker is what "done" means from
+here on, tracked independently of this run.
 
 A passed phase gate whose recorded outcome targets `end:<reason>` or
 `handoff:<playbook>` closes the run right there, inside
@@ -358,7 +361,7 @@ plain text for every subcommand.
 
 | Subcommand | Purpose |
 | --- | --- |
-| `status` | Run, playbook@version, phase, iteration, iteration base commit, run base commit, next action, effective team, open decisions/conditions, last gate verdict, inbox counts. |
+| `status` | Run, playbook@version, phase, iteration, iteration base commit, run base commit, next action, effective team, open decisions, deferred work items, last gate verdict, inbox counts. |
 | `next` | Just the next action -- the same computation as `status`, concise. |
 | `runs` | List every open run (and any invalid run file as an issue). |
 | `runs start <playbook> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a new run; `--at-phase` begins it later than the playbook's first phase (only at a phase boundary, with a mandatory `--reason`). Binds the session when `CCPR_SESSION_ID` is present. |
@@ -367,7 +370,7 @@ plain text for every subcommand.
 | `outcome <name>` | Record the current phase's declared outcome. |
 | `gate` | Evaluate the current gate (a phase's exit criteria, or the playbook's DoD) and print the report; pending review/manual criteria are listed with their judge. Auto-records the verdict once nothing is left pending. Prints a `run closed: ...` line (and `--json`'s `closed`/`result`/`handoff` keys) when this verdict closed the run -- a passed DoD, or a phase gate that passed with an `end:...`/`handoff:...` outcome. |
 | `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement for a pending criterion (repeatable); once every pending criterion has one, records the verdict. A still-pending `manual` criterion is additionally offered as an interactive y/n prompt in a TTY, unless `--non-interactive`. A `review` criterion is never prompted interactively -- it needs an agent's actual judgement (the orchestrator or `claude -p` headless), not a bare confirmation. |
-| `decide <decision-id> <option> [--condition "text@phase" ...]` | Resolve an open decision -- routed to `flow.decide()` (a repeat-phase decision) or `gate.decide_gate()` (a decision opened after three consecutive gate failures: `retry`, `pass-with-conditions`, `adjust-playbook`, `abort`), by the decision id's shape. `--condition` is only valid with `pass-with-conditions`. |
+| `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision -- routed to `flow.decide()` (a repeat-phase decision) or `gate.decide_gate()` (a decision opened after three consecutive gate failures: `retry`, `pass-with-conditions`, `adjust-playbook`, `abort`), by the decision id's shape. `--defer`/`--item`/`--milestone` are only valid with `pass-with-conditions`: `--defer` creates a new work item per occurrence, `--item` links an existing one, `--milestone` applies to the created ones. |
 | `inbox [--all]` | Ingest `incoming/`, then show counts and open entries (`--all` for every status). |
 | `inbox mark-seen` | Record "now" as the inbox's last-seen marker (resets the `new` count). |
 
@@ -379,7 +382,7 @@ state-setter this CLI must not expose.
 
 Exit codes: `0` -- ok. `1` -- an engine/validation error, or a
 recorded gate verdict of `failed`. `2` -- usage error (bad flags, an
-ambiguous run selection, a malformed `--judge`/`--condition`). `3` --
+ambiguous run selection, a malformed `--judge`/`--defer`/`--item`). `3` --
 nothing to do (e.g. no open run for `status`/`next`).
 
 ## Project configuration: `ccpr config`

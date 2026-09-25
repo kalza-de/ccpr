@@ -1,7 +1,7 @@
 """Tests for the per-run state file schema."""
 
 from ccpr.schema.loader import load_dataclass
-from ccpr.schema.run import Condition, Decision, EntryDeclaration, LastGate, ReadOnlyBaseline, RunState
+from ccpr.schema.run import Decision, EntryDeclaration, LastGate, ReadOnlyBaseline, RunState
 
 VALID = {
     "run": "run-2026-01",
@@ -13,7 +13,6 @@ VALID = {
     "gate_attempts": 0,
     "ccpr_ref": "v1.0.0",
     "decisions": [],
-    "conditions": [],
 }
 
 
@@ -157,16 +156,36 @@ def test_decision_requires_at_least_two_options():
     assert any("options" in i.reason.lower() for i in issues)
 
 
-def test_condition_status_rejects_unknown_value():
+def test_conditions_field_is_rejected_as_removed():
+    """A run file predating IC-17/IC-52 can still carry the old
+    text/due `conditions` list -- there is no migration shim (pre-1.0):
+    it must fail loudly, not be silently ignored or half-loaded.
+    """
     data = {
         **VALID,
-        "conditions": [{"text": "PO sign-off", "due": "p7-launch", "status": "pending"}],
+        "conditions": [{"text": "PO sign-off", "due": "p7-launch", "status": "open"}],
     }
 
     instance, issues = load_dataclass(data, RunState)
 
     assert instance is None
-    assert any(i.field_path == "conditions[0].status" for i in issues)
+    assert any(i.field_path == "conditions" and "removed" in i.reason for i in issues)
+
+
+def test_deferred_items_defaults_to_an_empty_list():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.deferred_items == []
+
+
+def test_deferred_items_round_trips():
+    data = {**VALID, "deferred_items": ["wi-a1b2c3", "wi-d4e5f6"]}
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.deferred_items == ["wi-a1b2c3", "wi-d4e5f6"]
 
 
 def test_steps_done_outcome_and_gate_passed_default_to_untouched():

@@ -12,7 +12,7 @@ import shutil
 import pytest
 
 from ccpr.engine import gitops, runs, workitems
-from ccpr.schema.run import Condition, Decision, EntryDeclaration, RunState
+from ccpr.schema.run import Decision, EntryDeclaration, RunState
 
 from _engine_test_helpers import (
     FILES_WORK_ITEMS_CONFIG,
@@ -58,7 +58,7 @@ def test_start_writes_a_valid_run_file(project, ccpr_root):
     assert state.iteration == 0
     assert state.gate_attempts == 0
     assert state.decisions == []
-    assert state.conditions == []
+    assert state.deferred_items == []
     assert state.step is None
     assert state.work_item is None
 
@@ -469,14 +469,14 @@ def test_update_can_add_a_decision(project, ccpr_root):
     assert runs.load_run(project, state.run).decisions == [decision]
 
 
-def test_update_can_add_a_condition(project, ccpr_root):
+def test_update_can_add_deferred_items(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    condition = Condition(text="PO sign-off", due="p7-launch", status="open")
 
-    updated = runs.update(project, state.run, conditions=[condition])
+    updated = runs.update(project, state.run, deferred_items=["wi-a1b2c3"])
 
-    assert updated.conditions == [condition]
+    assert updated.deferred_items == ["wi-a1b2c3"]
+    assert runs.load_run(project, state.run).deferred_items == ["wi-a1b2c3"]
 
 
 def test_update_rejects_an_invalid_result_before_writing(project, ccpr_root):
@@ -831,7 +831,7 @@ def test_load_run_raises_on_a_preexisting_symlinked_dot_ccpr_state(project):
     (real_dir / "runs" / "bugfix-aaaa.md").write_text(
         "---\nrun: bugfix-aaaa\nstatus: open\nplaybook: bugfix\nplaybook_version: 1\n"
         "ccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\ngate_attempts: 0\n"
-        "decisions: []\nconditions: []\n---\n",
+        "decisions: []\n---\n",
         encoding="utf-8",
     )
     (project / ".ccpr-state").symlink_to(real_dir)
@@ -863,7 +863,7 @@ def test_list_open_reports_a_symlinked_dot_ccpr_state_as_an_issue_without_raisin
     (real_dir / "runs" / "bugfix-aaaa.md").write_text(
         "---\nrun: bugfix-aaaa\nstatus: open\nplaybook: bugfix\nplaybook_version: 1\n"
         "ccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\ngate_attempts: 0\n"
-        "decisions: []\nconditions: []\n---\n",
+        "decisions: []\n---\n",
         encoding="utf-8",
     )
     (project / ".ccpr-state").symlink_to(real_dir)
@@ -890,7 +890,7 @@ def test_load_run_refuses_a_leaf_symlinked_run_file(project):
     victim_run.write_text(
         "---\nrun: secret-playbook-zzzz\nstatus: open\nplaybook: secret-playbook\n"
         "playbook_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
-        "gate_attempts: 0\ndecisions: []\nconditions: []\n---\n"
+        "gate_attempts: 0\ndecisions: []\n---\n"
         "Confidential handover notes.\n",
         encoding="utf-8",
     )
@@ -910,7 +910,7 @@ def test_list_open_reports_a_leaf_symlinked_run_file_as_an_issue_without_raising
     victim_run.write_text(
         "---\nrun: secret-playbook-zzzz\nstatus: open\nplaybook: secret-playbook\n"
         "playbook_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
-        "gate_attempts: 0\ndecisions: []\nconditions: []\n---\n"
+        "gate_attempts: 0\ndecisions: []\n---\n"
         "Confidential handover notes.\n",
         encoding="utf-8",
     )
