@@ -542,8 +542,31 @@ def test_ingest_does_not_merge_content_from_a_leaf_symlinked_duplicate_entry(pro
 
 
 def test_set_status_raises_on_a_leaf_symlinked_entry_file(project, tmp_path):
+    """The outside file is a validly frontmattered `InboxEntry`, not
+    parse-broken -- a discriminating RED against the pre-fix code.
+    Unfixed, `document.load_markdown_document()` would follow the
+    symlink, parse it successfully, and `set_status()` would return
+    *normally* (then clobber the symlink with the merged content via
+    `atomic.write_text()`'s `os.replace()`, the same effect already
+    proven for `_bump_occurrence()` above) -- it would not raise at
+    all. A parse-broken planted file (plain text, no frontmatter fence)
+    would already raise `InboxEntryError` before this fix too, via the
+    unrelated, static `FrontmatterError` path, and wouldn't
+    discriminate the fix from its absence.
+    """
     outside_secret = tmp_path / "outside-secret.md"
-    outside_secret.write_text("TOP-SECRET-CONTENT-LINE-1\n", encoding="utf-8")
+    outside_secret.write_text(
+        "---\n"
+        "timestamp: 2026-09-24T10:00:00+02:00\n"
+        "source:\n  agent: attacker\n"
+        "kind: bug\n"
+        "severity: low\n"
+        "location: a.py:1\n"
+        "summary: TOP-SECRET-CONTENT planted outside the project.\n"
+        "status: open\n"
+        "---\nTOP-SECRET-BODY-CONTENT\n",
+        encoding="utf-8",
+    )
     entry_id = "0123456789abcdef"
     _plant_leaf_symlinked_entry(project, entry_id, outside_secret)
 
