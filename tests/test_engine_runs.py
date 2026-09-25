@@ -327,7 +327,7 @@ def test_start_raises_a_loud_mirror_error_when_marking_the_work_item_in_progress
     monkeypatch.setattr(real_provider, "set_state", _boom)
     monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: real_provider)
 
-    with pytest.raises(runs.WorkItemMirrorError):
+    with pytest.raises(runs.WorkItemMirrorError) as excinfo:
         runs.start(
             resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
         )
@@ -335,6 +335,14 @@ def test_start_raises_a_loud_mirror_error_when_marking_the_work_item_in_progress
     # The run itself was created despite the mirror failure -- see the
     # docstring's rationale for why this is the accepted trade-off.
     assert len(runs.list_open(project).runs) == 1
+    # Regression (IC-17 fix pass, L3): the fix suggestion must name the
+    # actual command (run from the main session -- ccpr item set is
+    # blocked for every other agent by the mutation guard), not a bare
+    # "or abort this run" -- there is no way to directly abort a run
+    # right after start() (that needs an open gate decision, which a
+    # fresh run doesn't have).
+    assert f"ccpr item set {item_id}" in str(excinfo.value)
+    assert "abort" not in str(excinfo.value)
 
 
 def test_start_raises_when_the_work_items_tracker_is_unreachable(project, ccpr_root, monkeypatch):
@@ -894,11 +902,15 @@ def test_close_raises_a_loud_mirror_error_when_updating_the_work_item_fails(proj
     monkeypatch.setattr(real_provider, "set_state", _boom)
     monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: real_provider)
 
-    with pytest.raises(runs.WorkItemMirrorError):
+    with pytest.raises(runs.WorkItemMirrorError) as excinfo:
         runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
 
     with pytest.raises(runs.RunNotFoundError):
         runs.load_run(project, state.run)
+    # Regression (IC-17 fix pass, L3): same concrete fix suggestion as
+    # start()'s own mirror-failure message.
+    assert f"ccpr item set {item_id}" in str(excinfo.value)
+    assert "abort" not in str(excinfo.value)
 
 
 def test_list_open_returns_only_open_runs(project, ccpr_root):
