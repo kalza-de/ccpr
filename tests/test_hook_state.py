@@ -580,6 +580,59 @@ def test_writing_elsewhere_under_ccpr_state_is_denied(tmp_path):
     assert "only be written by the engine itself" in result.reason
 
 
+# -- .ccpr-state/workitems/**, .ccpr-state/milestones.yml (IC-57) ----------
+#
+# No dedicated `_zone()` case exists for these -- they fall through to
+# the same catch-all "ccpr_state_other" rule the generic test above
+# already proves for a Write. These regression tests pin that the same
+# guard also covers an Edit and a Bash redirect, and a hand-edit of
+# the milestones file specifically -- the files provider
+# (`ccpr.engine.workitems.files`) is the only thing ever allowed to
+# write either.
+
+
+def test_editing_a_work_item_file_is_denied(tmp_path):
+    path = tmp_path / ".ccpr-state" / "workitems" / "wi-a1b2c3.md"
+    path.parent.mkdir(parents=True)
+    path.write_text("---\nid: wi-a1b2c3\n---\n", encoding="utf-8")
+    payload = _payload(
+        tool_name="Edit",
+        tool_input={"file_path": ".ccpr-state/workitems/wi-a1b2c3.md", "old_string": "x", "new_string": "y"},
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "only be written by the engine itself" in result.reason
+
+
+def test_bash_redirect_into_a_work_item_file_is_denied(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr-state/workitems/wi-a1b2c3.md"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
+def test_writing_the_milestones_file_is_denied(tmp_path):
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-state/milestones.yml", "content": "x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "only be written by the engine itself" in result.reason
+
+
+def test_bash_redirect_into_the_milestones_file_is_denied(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr-state/milestones.yml"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
 # --- .ccpr-local/** -------------------------------------------------------
 
 
