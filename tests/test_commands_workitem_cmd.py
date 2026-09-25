@@ -6,6 +6,7 @@ these commands never touch a run.
 """
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -107,6 +108,73 @@ def test_item_add_with_body_file(project, tmp_path, capsys):
 
     assert exit_code == 0
     assert "Steps to reproduce." in capsys.readouterr().out
+
+
+def test_item_add_body_file_missing_is_a_usage_error(project, tmp_path, capsys):
+    exit_code = run_item(
+        project,
+        "add",
+        "--title",
+        "X",
+        "--type",
+        "task",
+        "--priority",
+        "low",
+        "--body-file",
+        str(tmp_path / "does-not-exist.md"),
+    )
+
+    assert exit_code == 2
+    assert "--body-file" in capsys.readouterr().err
+
+
+def test_item_add_body_file_refuses_a_fifo(project, tmp_path, capsys):
+    fifo_path = tmp_path / "body.fifo"
+    os.mkfifo(fifo_path)
+
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--body-file", str(fifo_path)
+    )
+
+    assert exit_code == 2
+    assert "not a regular file" in capsys.readouterr().err
+
+
+def test_item_add_body_file_over_the_size_cap_is_a_usage_error(project, tmp_path, capsys):
+    body_file = tmp_path / "body.md"
+    body_file.write_bytes(b"x" * (workitem_cmd._MAX_BODY_FILE_SIZE + 1))
+
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--body-file", str(body_file)
+    )
+
+    assert exit_code == 2
+    assert "cap" in capsys.readouterr().err
+
+
+def test_item_add_body_file_at_exactly_the_size_cap_is_accepted(project, tmp_path, capsys):
+    body_file = tmp_path / "body.md"
+    body_file.write_bytes(b"x" * workitem_cmd._MAX_BODY_FILE_SIZE)
+
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--body-file", str(body_file)
+    )
+
+    assert exit_code == 0
+
+
+def test_item_add_body_file_refuses_a_symlink(project, tmp_path, capsys):
+    real = tmp_path / "real.md"
+    real.write_text("Steps to reproduce.\n", encoding="utf-8")
+    link = tmp_path / "body.md"
+    link.symlink_to(real)
+
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--body-file", str(link)
+    )
+
+    assert exit_code == 2
+    assert capsys.readouterr().err  # some clean usage-error message, no traceback
 
 
 def test_item_add_rejects_unknown_type_at_the_flag(project, capsys):
