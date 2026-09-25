@@ -1013,6 +1013,109 @@ def test_pass_with_conditions_milestone_applies_only_to_created_items(project, c
     assert provider.get_item(existing.fields.id).fields.milestone is None
 
 
+def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_twice(
+    project, ccpr_root, monkeypatch
+):
+    """Regression (IC-17 fix pass #2, item 1): `decide_gate()` already
+    resolves+health-checks the provider once (`provider = _workitems_provider(...)`)
+    before creating/linking any item; `_advance()`'s DoD-scope branch
+    used to ignore that and let `runs.close()` health-check it *again*
+    from scratch. Count `health_check()` calls to prove there is now
+    only one.
+    """
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, work_item_mode="optional",
+        dod=[CommandCriterion(type="command", run="checks")],
+    )
+    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    config_fail = _config(commands={"checks": "false"})
+    gate.record_verdict(resolution, project, state.run, config_fail, judgements={})  # -> DodDue, gate_attempts=0
+    decision = _fail_three_times(resolution, project, state.run, config_fail)
+    assert decision.id.startswith("gate-dod-")
+
+    calls = []
+    real_health_check = FilesWorkItemProvider.health_check
+
+    def _counting_health_check(self):
+        calls.append(1)
+        return real_health_check(self)
+
+    monkeypatch.setattr(FilesWorkItemProvider, "health_check", _counting_health_check)
+
+    gate.decide_gate(
+        resolution, project, state.run, decision.id, "pass-with-conditions",
+        defer=["fix the check before shipping"], config=config_fail,
+    )
+
+    assert len(calls) == 1
+
+
+def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_close_itself_fails(
+    project, ccpr_root, monkeypatch
+):
+    """Regression (IC-17 fix pass #2, item 1): a DoD-scope pass-with-
+    conditions commits its own "gate-decision" boundary (decision
+    decided, deferred items recorded) *before* `_advance()` attempts to
+    actually close the run. If that close then still fails for a
+    reason the earlier provider preflight can't catch (a git-level
+    failure deleting the run file: a hook rejection, a full disk),
+    the run is left open with the decision already "decided" and
+    `gate_attempts` never reset -- a bare follow-up `ccpr gate` call
+    can immediately reopen a *new* decision (the DoD's real criteria
+    are still genuinely failing, that's why this decision existed at
+    all) whose `--defer` a human unaware of this could re-run for the
+    same follow-up work, duplicating the item. The error raised here
+    must name the item(s) already created and say not to do that.
+    """
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, work_item_mode="optional",
+        dod=[CommandCriterion(type="command", run="checks")],
+    )
+    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    config_fail = _config(commands={"checks": "false"})
+    gate.record_verdict(resolution, project, state.run, config_fail, judgements={})
+    decision = _fail_three_times(resolution, project, state.run, config_fail)
+
+    def _boom(*args, **kwargs):
+        raise gitops.GitError("simulated git-hook rejection")
+
+    monkeypatch.setattr(runs.gitops, "commit_deletion", _boom)
+
+    with pytest.raises(gate.PassWithConditionsRunNotClosedError) as excinfo:
+        gate.decide_gate(
+            resolution, project, state.run, decision.id, "pass-with-conditions",
+            defer=["fix the check before shipping"], config=config_fail,
+        )
+
+    updated = runs.load_run(project, state.run)
+    assert updated.status == "open"
+    assert next(d for d in updated.decisions if d.id == decision.id).state == "decided"
+    assert len(updated.deferred_items) == 1
+    created_id = updated.deferred_items[0]
+    assert created_id in str(excinfo.value)
+    assert "--defer" in str(excinfo.value)
+
+    # Recover without duplicating the item: fix the underlying problem
+    # and the DoD criterion for real, then retry with an ordinary
+    # ccpr gate -- never another pass-with-conditions for this decision.
+    monkeypatch.undo()
+    config_pass = _config(commands={"checks": "true"})
+    report = gate.record_verdict(resolution, project, state.run, config_pass, judgements={})
+
+    assert report.closed is True
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+    assert FilesWorkItemProvider(project).get_item(created_id).fields.state == "open"
+
+
 def test_pass_with_conditions_rejects_a_milestone_given_without_any_defer(project, ccpr_root):
     """Regression (IC-17 fix pass, S3): `--milestone` only ever applies
     to `--defer`-created items (`_create_deferred_items()`'s own
