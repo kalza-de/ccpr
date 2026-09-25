@@ -1013,6 +1013,35 @@ def test_pass_with_conditions_milestone_applies_only_to_created_items(project, c
     assert provider.get_item(existing.fields.id).fields.milestone is None
 
 
+def test_pass_with_conditions_rejects_a_milestone_given_without_any_defer(project, ccpr_root):
+    """Regression (IC-17 fix pass, S3): `--milestone` only ever applies
+    to `--defer`-created items (`_create_deferred_items()`'s own
+    `milestone` param) -- given alongside only `--item` (an existing
+    item to link, never modified), it was validated (the milestone must
+    exist) and then silently discarded, doing nothing. Make it a usage
+    error instead of a silent no-op.
+    """
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("sprint-1")
+    existing = provider.create_item(title="already tracked", type="bug", priority="high", state="open")
+
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+    decision = _fail_three_times(resolution, project, state.run, config)
+
+    with pytest.raises(gate.PassWithConditionsRequiresConditionsError):
+        gate.decide_gate(
+            resolution, project, state.run, decision.id, "pass-with-conditions",
+            items=[existing.fields.id], milestone="sprint-1", config=config,
+        )
+
+    updated = runs.load_run(project, state.run)
+    assert next(d for d in updated.decisions if d.id == decision.id).state == "open"
+    assert updated.deferred_items == []
+
+
 def test_pass_with_conditions_rejects_an_unknown_milestone(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
