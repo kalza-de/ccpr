@@ -467,3 +467,83 @@ def test_create_milestone_in_human_mode_refuses_with_a_clear_message(fake, tmp_p
         human_provider.create_milestone("Sprint 1")
 
     assert fake.bundle_values["Fix versions"] == []
+
+
+# -- create_item ------------------------------------------------------
+
+
+def test_create_item_maps_fields_and_returns_the_created_item(provider, fake):
+    item = provider.create_item(title="Add login form", type="story", priority="high", body="Some description.")
+
+    assert item.fields.id.startswith("TEST-")
+    assert item.fields.title == "Add login form"
+    assert item.fields.type == "story"
+    assert item.fields.state == "open"
+    assert item.fields.priority == "high"
+    assert item.body == "Some description."
+
+    raw = fake.issues[item.fields.id]
+    by_name = {cf["name"]: cf for cf in raw["customFields"]}
+    assert by_name["Type"]["value"]["name"] == "Story"
+    assert by_name["State"]["value"]["name"] == "Open"
+    assert by_name["Priority"]["value"]["name"] == "High"
+
+
+def test_create_item_writes_the_source_footer(provider, fake):
+    item = provider.create_item(title="X", type="task", priority="low", source="wi-abc123", body="Body text.")
+
+    assert item.fields.source == "wi-abc123"
+    assert item.body == "Body text."
+    assert fake.issues[item.fields.id]["description"] == "Body text.\n\n---\nccpr-source: wi-abc123"
+
+
+def test_create_item_rejects_an_unknown_type(provider):
+    with pytest.raises(WorkItemValidationError):
+        provider.create_item(title="X", type="feature", priority="medium")
+
+
+def test_create_item_rejects_an_epic_with_a_parent(provider):
+    with pytest.raises(WorkItemValidationError, match="parent"):
+        provider.create_item(title="X", type="epic", priority="medium", parent="TEST-1")
+
+
+def test_create_item_rejects_a_type_with_no_mapping_entry(fake, tmp_path):
+    incomplete_config = make_config(type_map={"epic": "Epic", "story": "Story", "bug": "Bug"})
+    incomplete_provider = YouTrackWorkItemProvider(tmp_path, incomplete_config, token=fake.token, request_json=fake)
+
+    with pytest.raises(WorkItemValidationError, match="task"):
+        incomplete_provider.create_item(title="X", type="task", priority="medium")
+
+
+def test_create_item_rejects_an_unknown_parent(provider):
+    with pytest.raises(WorkItemValidationError, match="TEST-999"):
+        provider.create_item(title="X", type="story", priority="medium", parent="TEST-999")
+
+
+def test_create_item_rejects_a_parent_that_is_not_an_epic(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Story"))
+
+    with pytest.raises(WorkItemValidationError, match="epic"):
+        provider.create_item(title="X", type="task", priority="medium", parent="TEST-1")
+
+
+def test_create_item_links_to_its_parent_epic(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+
+    item = provider.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+
+    assert item.fields.parent == "TEST-1"
+    assert fake.commands[-1] == {"query": "subtask of TEST-1", "issues": [{"idReadable": item.fields.id}]}
+
+
+def test_create_item_rejects_an_unknown_milestone(provider):
+    with pytest.raises(WorkItemValidationError, match="Sprint 9"):
+        provider.create_item(title="X", type="story", priority="medium", milestone="Sprint 9")
+
+
+def test_create_item_sets_the_milestone_fix_version(provider, fake):
+    fake.bundle_values["Fix versions"] = [{"name": "Sprint 1"}]
+
+    item = provider.create_item(title="X", type="story", priority="medium", milestone="Sprint 1")
+
+    assert item.fields.milestone == "Sprint 1"
