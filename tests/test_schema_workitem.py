@@ -1,0 +1,107 @@
+"""Tests for the work-item/milestone dataclasses (`ccpr.schema.workitem`):
+intra-document rules (`validate()`), enforced independently of which
+provider ever loads or writes the document.
+"""
+
+from ccpr.schema.loader import load_dataclass
+from ccpr.schema.workitem import Milestone, MilestonesFile, WorkItem
+
+VALID_STORY = {
+    "id": "wi-a1b2c3",
+    "title": "Implement the login form",
+    "type": "story",
+    "state": "open",
+    "priority": "medium",
+}
+
+
+def test_a_minimal_story_loads_cleanly():
+    instance, issues = load_dataclass(VALID_STORY, WorkItem)
+
+    assert issues == []
+    assert instance == WorkItem(**VALID_STORY)
+
+
+def test_an_epic_may_not_have_a_parent():
+    instance, issues = load_dataclass({**VALID_STORY, "type": "epic", "parent": "wi-000000"}, WorkItem)
+
+    assert instance is None
+    assert any("epic must not have a parent" in i.reason for i in issues)
+
+
+def test_an_epic_with_no_parent_is_valid():
+    instance, issues = load_dataclass({**VALID_STORY, "type": "epic"}, WorkItem)
+
+    assert issues == []
+    assert instance.type == "epic"
+
+
+def test_a_story_may_have_a_parent():
+    instance, issues = load_dataclass({**VALID_STORY, "parent": "wi-000000"}, WorkItem)
+
+    assert issues == []
+    assert instance.parent == "wi-000000"
+
+
+def test_unknown_type_is_rejected():
+    _instance, issues = load_dataclass({**VALID_STORY, "type": "feature"}, WorkItem)
+
+    assert any(i.field_path == "type" for i in issues)
+
+
+def test_unknown_state_is_rejected():
+    _instance, issues = load_dataclass({**VALID_STORY, "state": "in_review"}, WorkItem)
+
+    assert any(i.field_path == "state" for i in issues)
+
+
+def test_unknown_field_is_rejected():
+    _instance, issues = load_dataclass({**VALID_STORY, "assignee": "olli"}, WorkItem)
+
+    assert any(i.field_path == "assignee" and i.reason == "unknown field" for i in issues)
+
+
+# -- Milestone --------------------------------------------------------
+
+
+def test_a_milestone_with_no_target_is_valid():
+    instance, issues = load_dataclass({"name": "Sprint 24"}, Milestone)
+
+    assert issues == []
+    assert instance.target is None
+
+
+def test_a_milestone_with_a_valid_iso_date_target_is_valid():
+    instance, issues = load_dataclass({"name": "Sprint 24", "target": "2026-09-30"}, Milestone)
+
+    assert issues == []
+    assert instance.target == "2026-09-30"
+
+
+def test_a_malformed_target_is_rejected():
+    _instance, issues = load_dataclass({"name": "Sprint 24", "target": "30.09.2026"}, Milestone)
+
+    assert any("ISO date" in i.reason for i in issues)
+
+
+def test_a_calendar_invalid_target_is_rejected():
+    _instance, issues = load_dataclass({"name": "Sprint 24", "target": "2026-02-30"}, Milestone)
+
+    assert any("not a valid calendar date" in i.reason for i in issues)
+
+
+def test_milestones_file_defaults_to_an_empty_list():
+    instance, issues = load_dataclass({}, MilestonesFile)
+
+    assert issues == []
+    assert instance.milestones == []
+
+
+def test_milestones_file_loads_a_list_of_milestones():
+    instance, issues = load_dataclass(
+        {"milestones": [{"name": "Sprint 24"}, {"name": "Sprint 25", "target": "2026-10-14"}]},
+        MilestonesFile,
+    )
+
+    assert issues == []
+    assert [m.name for m in instance.milestones] == ["Sprint 24", "Sprint 25"]
