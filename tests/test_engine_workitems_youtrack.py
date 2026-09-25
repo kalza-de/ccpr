@@ -96,7 +96,10 @@ class _FakeYouTrack:
             return self.issues[item_id]
 
         if method == "GET" and path == "/issues":
-            return list(self.issues.values())
+            params = dict(pair.split("=", 1) for pair in query.split("&") if "=" in pair)
+            skip = int(params.get("$skip", 0))
+            top = int(params.get("$top", len(self.issues)))
+            return list(self.issues.values())[skip : skip + top]
 
         if method == "POST" and path == "/issues":
             item_id = f"TEST-{self._next_id}"
@@ -343,3 +346,71 @@ def test_get_item_source_is_none_without_a_footer(provider, fake):
 
     assert item.fields.source is None
     assert item.body == "Just a plain description."
+
+
+# -- list_items -------------------------------------------------------
+
+
+def _basic_fields(type_name="Story", state_name="Open", priority_name="Normal", versions=None, links=None):
+    return {
+        "customFields": [
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": type_name}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": state_name}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": priority_name}},
+            {
+                "name": "Fix versions",
+                "$type": "MultiVersionIssueCustomField",
+                "value": [{"name": v} for v in (versions or [])],
+            },
+        ],
+        "links": links or [],
+    }
+
+
+def test_list_items_returns_every_item_with_no_filter(provider, fake):
+    fake.seed_issue("TEST-1", summary="A", **_basic_fields())
+    fake.seed_issue("TEST-2", summary="B", **_basic_fields())
+
+    items = provider.list_items()
+
+    assert {i.fields.id for i in items} == {"TEST-1", "TEST-2"}
+
+
+def test_list_items_filters_by_state(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(state_name="Open"))
+    fake.seed_issue("TEST-2", **_basic_fields(state_name="Fixed"))
+
+    items = provider.list_items(state="done")
+
+    assert [i.fields.id for i in items] == ["TEST-2"]
+
+
+def test_list_items_filters_by_milestone(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(versions=["Sprint 1"]))
+    fake.seed_issue("TEST-2", **_basic_fields(versions=["Sprint 2"]))
+
+    items = provider.list_items(milestone="Sprint 1")
+
+    assert [i.fields.id for i in items] == ["TEST-1"]
+
+
+def test_list_items_filters_by_epic(provider, fake):
+    fake.seed_issue(
+        "TEST-2",
+        **_basic_fields(links=[{"direction": "OUTWARD", "linkType": {"name": "Subtask"}, "issues": [{"idReadable": "TEST-1"}]}]),
+    )
+    fake.seed_issue("TEST-3", **_basic_fields())
+
+    items = provider.list_items(epic="TEST-1")
+
+    assert [i.fields.id for i in items] == ["TEST-2"]
+
+
+def test_list_items_paginates_past_the_page_size(provider, fake, monkeypatch):
+    monkeypatch.setattr("ccpr.engine.workitems.youtrack._LIST_PAGE_SIZE", 1)
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.seed_issue("TEST-2", **_basic_fields())
+
+    items = provider.list_items()
+
+    assert {i.fields.id for i in items} == {"TEST-1", "TEST-2"}
