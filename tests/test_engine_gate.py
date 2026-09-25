@@ -10,6 +10,7 @@ that writes `last_gate`, advances the phase (or closes the run), and
 opens a gate decision after three consecutive failures.
 """
 
+import dataclasses
 from pathlib import Path
 
 import pytest
@@ -546,6 +547,13 @@ def test_record_verdict_rejects_a_negative_judgement_and_does_not_advance(projec
     )
 
     assert report.verdict == "failed"
+    # `closed`/`result`/`handoff` all default to False/None/None and are
+    # only ever reassigned on the *passing* branch -- a failed verdict
+    # must never report a run as closed (see record_verdict()'s initial
+    # `closed, close_result, handoff = False, None, None`).
+    assert report.closed is False
+    assert report.result is None
+    assert report.handoff is None
     updated = runs.load_run(project, state.run)
     assert updated.phase == "build"
 
@@ -620,6 +628,33 @@ def test_dod_pass_closes_the_run(project, ccpr_root):
     assert final.handoff is None
     with pytest.raises(runs.RunNotFoundError):
         runs.load_run(project, state.run)
+
+
+def test_dod_with_multiple_criteria_evaluates_every_one_of_them(project, ccpr_root):
+    """`_run_criteria()`'s DoD loop iterates `resolved.playbook.dod or
+    []` -- with two-or-more DoD criteria, every one of them must show up
+    in the report. (`test_dod_pass_closes_the_run` alone can't catch a
+    "zero criteria evaluated" regression: `_compute_verdict([])` is
+    vacuously "passed", so that test's assertions all still hold even
+    if the DoD loop silently evaluated nothing.)
+    """
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb",
+        ["build"],
+        {"build": build},
+        dod=[
+            ManualCriterion(type="manual", check="ship it"),
+            ManualCriterion(type="manual", check="notify support"),
+        ],
+    )
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    gate.record_verdict(resolution, project, state.run, None, judgements={})
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    assert report.scope == "dod"
+    assert [c.id for c in report.criteria] == ["dod[0]", "dod[1]"]
 
 
 def test_evaluate_reports_closed_as_false_before_any_verdict_is_recorded(project, ccpr_root):
@@ -991,3 +1026,36 @@ def test_non_read_only_phase_has_no_read_only_criterion(project, ccpr_root):
     report = gate.evaluate(resolution, project, state.run, None)
 
     assert not any(c.id == "read-only" for c in report.criteria)
+
+
+def test_read_only_phase_gate_errors_when_no_baseline_is_recorded(project, ccpr_root):
+    """`_evaluate_read_only()`'s guard (`baseline is None or baseline.phase
+    != run_state.phase`) has never been exercised: every existing
+    read-only test relies on `start()`'s own baseline computation, which
+    always leaves a baseline for the current phase. Force the "no
+    baseline recorded" branch directly.
+    """
+    ro = _manifest("review", read_only=True)
+    resolution = _resolution("pb", ["review"], {"review": ro})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    runs.update(project, state.run, read_only_baseline=None)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    result = next(c for c in report.criteria if c.id == "read-only")
+    assert result.status == "error"
+    assert "no read-only baseline" in result.detail
+
+
+def test_read_only_phase_gate_errors_when_the_baseline_is_for_a_different_phase(project, ccpr_root):
+    ro = _manifest("review", read_only=True)
+    resolution = _resolution("pb", ["review"], {"review": ro})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    stale = dataclasses.replace(state.read_only_baseline, phase="some-other-phase")
+    runs.update(project, state.run, read_only_baseline=stale)
+
+    report = gate.evaluate(resolution, project, state.run, None)
+
+    result = next(c for c in report.criteria if c.id == "read-only")
+    assert result.status == "error"
+    assert "no read-only baseline" in result.detail
