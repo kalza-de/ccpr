@@ -680,3 +680,80 @@ def test_update_item_rejects_retyping_an_epic_with_dependents(provider, fake):
 
     with pytest.raises(WorkItemValidationError, match=epic.fields.id):
         provider.update_item(epic.fields.id, type="story")
+
+
+# -- health_check -------------------------------------------------------
+
+
+def test_health_check_ok_when_the_tracker_responds(provider):
+    health = provider.health_check()
+
+    assert health.ok is True
+    assert "test-user" in health.detail
+
+
+def test_health_check_reports_not_ok_on_an_auth_error(fake, tmp_path):
+    def failing_request(*args, **kwargs):
+        raise AuthError("nope")
+
+    failing_provider = YouTrackWorkItemProvider(tmp_path, make_config(), token="wrong", request_json=failing_request)
+
+    health = failing_provider.health_check()
+
+    assert health.ok is False
+    assert "not reachable" in health.detail
+
+
+def test_health_check_reports_not_ok_when_no_token_can_be_resolved(tmp_path, monkeypatch):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "empty-credentials-dir"))
+    provider_without_token = YouTrackWorkItemProvider(project_root, make_config())
+
+    health = provider_without_token.health_check()
+
+    assert health.ok is False
+    assert "no credentials" in health.detail
+
+
+class _YoutrackPingHandler(http.server.BaseHTTPRequestHandler):
+    seen_authorization = []
+
+    def do_GET(self):  # noqa: N802
+        type(self).seen_authorization.append(self.headers.get("Authorization"))
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps({"login": "real-http-user"}).encode("utf-8"))
+
+    def log_message(self, format, *args):  # noqa: A002
+        pass
+
+
+def test_health_check_uses_real_http_end_to_end(tmp_path, monkeypatch):
+    """The provider's *default* wiring -- no injected `request_json` --
+    must actually be able to talk to a tracker over a real socket, not
+    just satisfy the fake router's contract.
+    """
+    _YoutrackPingHandler.seen_authorization = []
+    server = http.server.HTTPServer(("127.0.0.1", 0), _YoutrackPingHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base_url = f"http://127.0.0.1:{server.server_address[1]}"
+        project_root = tmp_path / "project"
+        project_root.mkdir()
+        credentials_dir = tmp_path / "credentials"
+        monkeypatch.setenv("CCPR_CONFIG_DIR", str(credentials_dir))
+        upsert_credential(base_url, CredentialEntry(token_env="CCPR_TEST_YT_E2E_TOKEN"))
+        monkeypatch.setenv("CCPR_TEST_YT_E2E_TOKEN", "e2e-secret-token")
+
+        provider_ = YouTrackWorkItemProvider(project_root, make_config(base_url=base_url))
+
+        health = provider_.health_check()
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+
+    assert health.ok is True
+    assert _YoutrackPingHandler.seen_authorization == ["Bearer e2e-secret-token"]
