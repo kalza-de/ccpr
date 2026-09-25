@@ -38,11 +38,13 @@ def test_write_flag_generates_a_schema_file_per_kind(tmp_path):
         "agent.schema.json",
         "config.schema.json",
         "inbox-entry.schema.json",
+        "milestones.schema.json",
         "phase-manifest.schema.json",
         "playbook.schema.json",
         "regulatory-pack.schema.json",
         "run.schema.json",
         "step.schema.json",
+        "work-item.schema.json",
     ]
 
 

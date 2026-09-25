@@ -46,6 +46,19 @@ def test_inbox_incoming_file_is_derived_from_ccpr_state_inbox_incoming_directory
     assert derive_kind(Path(".ccpr-state/inbox/incoming/some-finding.md")) == "inbox-entry"
 
 
+def test_work_item_file_is_derived_from_ccpr_state_workitems_directory():
+    assert derive_kind(Path(".ccpr-state/workitems/wi-a1b2c3.md")) == "work-item"
+
+
+def test_milestones_file_is_derived_from_its_fixed_ccpr_state_path():
+    assert derive_kind(Path(".ccpr-state/milestones.yml")) == "milestones-file"
+
+
+def test_a_yml_file_named_milestones_elsewhere_is_not_recognised():
+    with pytest.raises(UnknownKindError):
+        derive_kind(Path("docs/milestones.yml"))
+
+
 def test_check_file_on_valid_fixture_has_no_issues():
     path = Path(__file__).parent / "fixtures" / "playbooks" / "valid-playbook.md"
 

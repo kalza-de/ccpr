@@ -1,0 +1,157 @@
+"""Tests for the work-item/milestone side of `ccpr.schema.check`:
+per-file structural validation (`check_file()`, reused by `ccpr check
+<path>`) and the cross-file rules only visible across the whole store
+(`load_work_items()`, backing both `ccpr check`'s default scan and the
+`files` work-item provider's "validate on every read").
+"""
+
+from pathlib import Path
+
+from ccpr.schema.check import check_file, load_work_items
+
+
+def _write_item(directory, item_id, *, type="task", parent=None, milestone=None, state="open"):
+    directory.mkdir(parents=True, exist_ok=True)
+    lines = [f"id: {item_id}", "title: Demo item", f"type: {type}", f"state: {state}", "priority: medium"]
+    if parent is not None:
+        lines.append(f"parent: {parent}")
+    if milestone is not None:
+        lines.append(f"milestone: {milestone}")
+    (directory / f"{item_id}.md").write_text("---\n" + "\n".join(lines) + "\n---\nBody.\n", encoding="utf-8")
+
+
+def _write_milestones(project_root, names_with_targets):
+    lines = ["milestones:"]
+    for name, target in names_with_targets:
+        lines.append(f"  - name: {name}")
+        if target is not None:
+            lines.append(f"    target: {target}")
+    (project_root / ".ccpr-state").mkdir(parents=True, exist_ok=True)
+    (project_root / ".ccpr-state" / "milestones.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _items_dir(project_root):
+    return project_root / ".ccpr-state" / "workitems"
+
+
+# -- check_file(): structural only -----------------------------------
+
+
+def test_check_file_on_a_valid_work_item_has_no_issues(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3")
+
+    path = _items_dir(tmp_path) / "wi-a1b2c3.md"
+    assert check_file(path) == []
+
+
+def test_check_file_on_a_work_item_with_unknown_field_reports_an_issue(tmp_path):
+    directory = _items_dir(tmp_path)
+    directory.mkdir(parents=True)
+    (directory / "wi-a1b2c3.md").write_text(
+        "---\nid: wi-a1b2c3\ntitle: Demo\ntype: task\nstate: open\npriority: medium\nassignee: olli\n---\nBody.\n",
+        encoding="utf-8",
+    )
+
+    issues = check_file(directory / "wi-a1b2c3.md")
+
+    assert any(i.field == "assignee" for i in issues)
+
+
+def test_check_file_does_not_see_a_dangling_parent_reference_on_its_own(tmp_path):
+    # A single file's own schema has no notion of "does this parent id
+    # exist" -- that's exactly what load_work_items() checks across the
+    # whole store, tested below.
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", parent="wi-000000")
+
+    path = _items_dir(tmp_path) / "wi-a1b2c3.md"
+    assert check_file(path) == []
+
+
+def test_check_file_on_a_valid_milestones_file_has_no_issues(tmp_path):
+    _write_milestones(tmp_path, [("Sprint 24", None), ("Sprint 25", "2026-10-14")])
+
+    assert check_file(tmp_path / ".ccpr-state" / "milestones.yml") == []
+
+
+# -- load_work_items(): cross-file rules -------------------------------
+
+
+def test_load_work_items_on_an_empty_store_is_empty(tmp_path):
+    result = load_work_items(tmp_path)
+
+    assert result.items == {}
+    assert result.milestones == []
+    assert result.issues == []
+
+
+def test_load_work_items_collects_every_valid_item(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", type="epic")
+    _write_item(_items_dir(tmp_path), "wi-b2c3d4", parent="wi-a1b2c3")
+
+    result = load_work_items(tmp_path)
+
+    assert result.issues == []
+    assert set(result.items) == {"wi-a1b2c3", "wi-b2c3d4"}
+    assert result.bodies["wi-b2c3d4"].strip() == "Body."
+
+
+def test_load_work_items_flags_a_dangling_parent_reference(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-b2c3d4", parent="wi-000000")
+
+    result = load_work_items(tmp_path)
+
+    assert any("wi-000000" in i.reason for i in result.issues)
+
+
+def test_load_work_items_flags_a_parent_that_is_not_an_epic(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", type="task")
+    _write_item(_items_dir(tmp_path), "wi-b2c3d4", parent="wi-a1b2c3")
+
+    result = load_work_items(tmp_path)
+
+    assert any("not an epic" in i.reason for i in result.issues)
+
+
+def test_load_work_items_flags_a_dangling_milestone_reference(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", milestone="Sprint 99")
+
+    result = load_work_items(tmp_path)
+
+    assert any("Sprint 99" in i.reason for i in result.issues)
+
+
+def test_load_work_items_accepts_a_milestone_that_exists(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", milestone="Sprint 24")
+    _write_milestones(tmp_path, [("Sprint 24", None)])
+
+    result = load_work_items(tmp_path)
+
+    assert result.issues == []
+
+
+def test_load_work_items_flags_a_duplicate_milestone_name(tmp_path):
+    _write_milestones(tmp_path, [("Sprint 24", None), ("Sprint 24", "2026-10-14")])
+
+    result = load_work_items(tmp_path)
+
+    assert any("duplicate" in i.reason.lower() for i in result.issues)
+
+
+def test_load_work_items_reports_an_id_not_matching_its_filename(tmp_path):
+    directory = _items_dir(tmp_path)
+    directory.mkdir(parents=True)
+    (directory / "wi-a1b2c3.md").write_text(
+        "---\nid: wi-wrongid\ntitle: Demo\ntype: task\nstate: open\npriority: medium\n---\nBody.\n",
+        encoding="utf-8",
+    )
+
+    result = load_work_items(tmp_path)
+
+    assert result.items == {}
+    assert any("wi-a1b2c3" in i.reason for i in result.issues)
+
+
+def test_discover_work_item_files_on_a_project_with_no_state_yet_is_empty(tmp_path):
+    from ccpr.schema.check import discover_work_item_files
+
+    assert discover_work_item_files(tmp_path) == []
