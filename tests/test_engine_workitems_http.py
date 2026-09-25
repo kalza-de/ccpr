@@ -143,3 +143,39 @@ def test_request_json_never_leaks_the_token_on_a_malformed_token_error(echo_serv
         workitems_http.request_json(_url(echo_server), token="has\nnewline")
 
     assert "has\nnewline" not in str(exc_info.value)
+
+
+def test_request_json_caps_the_response_size(echo_server, monkeypatch):
+    # Pentest MEDIUM-001: response.read() had no size limit -- an
+    # unbounded/malicious response body could exhaust memory before
+    # json.loads() ever runs.
+    monkeypatch.setattr(workitems_http, "MAX_RESPONSE_BYTES", 10)
+    _EchoHandler.response_body = b'{"x": "' + b"a" * 20 + b'"}'
+
+    with pytest.raises(workitems_http.TransportError, match="exceeded"):
+        workitems_http.request_json(_url(echo_server), token="s3cr3t")
+
+
+def test_request_json_reports_a_clean_error_for_invalid_json(echo_server):
+    # Pentest LOW-001: a JSON decode error is a ValueError subclass --
+    # it must never fall into the header-injection branch's misleading
+    # "token contains a character" message.
+    _EchoHandler.response_body = b"not valid json"
+
+    with pytest.raises(workitems_http.TransportError) as exc_info:
+        workitems_http.request_json(_url(echo_server), token="s3cr3t")
+
+    assert "token" not in str(exc_info.value)
+    assert "JSON" in str(exc_info.value)
+
+
+def test_request_json_reports_a_clean_error_for_deeply_nested_json(echo_server):
+    # Pentest LOW-001: deeply nested JSON must be a clean TransportError,
+    # not an uncaught RecursionError.
+    _EchoHandler.response_body = b"[" * 200_000 + b"]" * 200_000
+
+    with pytest.raises(workitems_http.TransportError) as exc_info:
+        workitems_http.request_json(_url(echo_server), token="s3cr3t")
+
+    assert "token" not in str(exc_info.value)
+    assert "JSON" in str(exc_info.value)
