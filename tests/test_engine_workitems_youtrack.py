@@ -14,6 +14,7 @@ talk to a real socket, using a local `http.server` exactly like
 import http.server
 import json
 import threading
+from urllib.parse import unquote
 
 import pytest
 
@@ -87,8 +88,9 @@ class _FakeYouTrack:
     which of them are unverified against a real instance).
     """
 
-    def __init__(self, *, project="0-0", token="test-token"):
+    def __init__(self, *, project="0-0", short_name="TESTPROJ", token="test-token"):
         self.project = project
+        self.short_name = short_name
         self.token = token
         self.issues = {}
         self._next_id = 1
@@ -103,7 +105,7 @@ class _FakeYouTrack:
         # and returns 200, but never touches the issue's links.
         self.ignore_commands = False
 
-    def seed_issue(self, idReadable, **fields):
+    def seed_issue(self, idReadable, *, project_short_name=None, **fields):
         issue = {
             "idReadable": idReadable,
             "summary": "untitled",
@@ -115,6 +117,13 @@ class _FakeYouTrack:
                 {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": []},
             ],
             "links": [],
+            # A test-only tag, never part of the real API shape -- used
+            # by the /issues GET route below to honour the search
+            # query's "project: <shortName>" filter (pentest finding
+            # #7: the fake used to ignore this entirely and return
+            # every issue regardless of project, which is how the
+            # short-name-vs-id mixup slipped through review).
+            "_project": project_short_name or self.short_name,
         }
         issue.update(fields)
         self.issues[idReadable] = issue
@@ -143,9 +152,21 @@ class _FakeYouTrack:
 
         if method == "GET" and path == "/issues":
             params = dict(pair.split("=", 1) for pair in query.split("&") if "=" in pair)
+            query_text = unquote(params.get("query", ""))
+            project_filter = (
+                query_text.removeprefix("project: ") if query_text.startswith("project: ") else None
+            )
+            matching = [
+                issue
+                for issue in self.issues.values()
+                if project_filter is None or issue.get("_project") == project_filter
+            ]
             skip = int(params.get("$skip", 0))
-            top = int(params.get("$top", len(self.issues)))
-            return list(self.issues.values())[skip : skip + top]
+            top = int(params.get("$top", len(matching)))
+            return matching[skip : skip + top]
+
+        if method == "GET" and path == f"/admin/projects/{self.project}":
+            return {"shortName": self.short_name}
 
         if method == "POST" and path == "/issues":
             item_id = f"TEST-{self._next_id}"
@@ -156,6 +177,7 @@ class _FakeYouTrack:
                 "description": body.get("description", ""),
                 "customFields": body.get("customFields", []),
                 "links": [],
+                "_project": self.short_name,
             }
             self.issues[item_id] = issue
             return issue
@@ -531,6 +553,47 @@ def test_list_items_paginates_past_the_page_size(provider, fake, monkeypatch):
     items = provider.list_items()
 
     assert {i.fields.id for i in items} == {"TEST-1", "TEST-2"}
+
+
+def test_list_items_scopes_the_search_query_to_the_configured_project(provider, fake):
+    # Pentest finding #7: the search query needs the project's short
+    # name (resolved via GET /admin/projects/{id}?fields=shortName),
+    # not its id -- and the fake must actually honour that filter
+    # (before this fix pass it ignored the query entirely and returned
+    # every issue regardless of project, which is how the short-name-
+    # vs-id mixup slipped through review in the first place).
+    fake.seed_issue("TEST-1", project_short_name=fake.short_name, **_basic_fields())
+    fake.seed_issue("OTHER-1", project_short_name="OTHERPROJ", **_basic_fields())
+
+    items = provider.list_items()
+
+    assert {i.fields.id for i in items} == {"TEST-1"}
+
+
+def test_list_items_resolves_and_caches_the_project_short_name(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+
+    provider.list_items()
+    provider.list_items()
+
+    shortname_requests = [u for u in fake.seen_urls if u.endswith("fields=shortName")]
+    assert len(shortname_requests) == 1  # resolved once, then cached
+
+
+def test_list_items_url_encodes_a_short_name_with_special_characters(provider, fake):
+    # Superseded property from the removed
+    # test_list_items_url_encodes_the_search_query (see the note above)
+    # -- now exercised against the *short name* the tracker returns,
+    # since that's no longer shape-restricted by this module the way a
+    # project id is.
+    fake.short_name = "My Project"
+    fake.seed_issue("TEST-1", **_basic_fields())
+
+    provider.list_items()
+
+    issues_url = next(u for u in fake.seen_urls if "/issues?" in u)
+    assert " " not in issues_url
+    assert "My%20Project" in issues_url or "My+Project" in issues_url
 
 
 # -- milestones -------------------------------------------------------
