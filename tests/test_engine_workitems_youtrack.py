@@ -79,6 +79,12 @@ class _FakeYouTrack:
         }
         issue.update(fields)
         self.issues[idReadable] = issue
+        # A hand-seeded id can collide with one create_item() would
+        # allocate next (both use the "TEST-<n>" pattern) -- bump the
+        # counter past it so create_item() in the same test never
+        # overwrites a fixture the test just set up.
+        if idReadable.startswith("TEST-") and idReadable.removeprefix("TEST-").isdigit():
+            self._next_id = max(self._next_id, int(idReadable.removeprefix("TEST-")) + 1)
         return issue
 
     def __call__(self, url, *, token, method="GET", body=None, timeout=10):
@@ -547,3 +553,130 @@ def test_create_item_sets_the_milestone_fix_version(provider, fake):
     item = provider.create_item(title="X", type="story", priority="medium", milestone="Sprint 1")
 
     assert item.fields.milestone == "Sprint 1"
+
+
+# -- update_item / set_state -------------------------------------------
+
+
+def test_update_item_changes_the_title_and_leaves_other_fields(provider, fake):
+    created = provider.create_item(title="Old title", type="story", priority="medium")
+
+    updated = provider.update_item(created.fields.id, title="New title")
+
+    assert updated.fields.title == "New title"
+    assert updated.fields.type == "story"
+    assert updated.fields.priority == "medium"
+
+
+def test_update_item_rejects_an_unknown_field(provider):
+    with pytest.raises(WorkItemValidationError, match="bogus"):
+        provider.update_item("TEST-1", bogus="x")
+
+
+def test_update_item_raises_not_found_for_a_missing_item(provider):
+    with pytest.raises(WorkItemNotFoundError):
+        provider.update_item("TEST-404", title="x")
+
+
+def test_update_item_changes_state_and_priority(provider, fake):
+    created = provider.create_item(title="X", type="story", priority="low")
+
+    updated = provider.update_item(created.fields.id, state="done", priority="critical")
+
+    assert updated.fields.state == "done"
+    assert updated.fields.priority == "critical"
+
+
+def test_set_state_is_shorthand_for_update_item_state(provider, fake):
+    created = provider.create_item(title="X", type="story", priority="low")
+
+    updated = provider.set_state(created.fields.id, "in-progress")
+
+    assert updated.fields.state == "in-progress"
+
+
+def test_update_item_sets_a_milestone(provider, fake):
+    fake.bundle_values["Fix versions"] = [{"name": "Sprint 1"}]
+    created = provider.create_item(title="X", type="story", priority="medium")
+
+    updated = provider.update_item(created.fields.id, milestone="Sprint 1")
+
+    assert updated.fields.milestone == "Sprint 1"
+
+
+def test_update_item_clears_a_milestone_when_given_none(provider, fake):
+    fake.bundle_values["Fix versions"] = [{"name": "Sprint 1"}]
+    created = provider.create_item(title="X", type="story", priority="medium", milestone="Sprint 1")
+
+    updated = provider.update_item(created.fields.id, milestone=None)
+
+    assert updated.fields.milestone is None
+
+
+def test_update_item_rejects_an_unknown_milestone(provider, fake):
+    created = provider.create_item(title="X", type="story", priority="medium")
+
+    with pytest.raises(WorkItemValidationError, match="Sprint 9"):
+        provider.update_item(created.fields.id, milestone="Sprint 9")
+
+
+def test_update_item_clears_the_source_footer_when_given_none(provider, fake):
+    created = provider.create_item(title="X", type="story", priority="medium", source="wi-abc", body="Body.")
+
+    updated = provider.update_item(created.fields.id, source=None)
+
+    assert updated.fields.source is None
+    assert updated.body == "Body."
+    assert fake.issues[created.fields.id]["description"] == "Body."
+
+
+def test_update_item_sets_a_new_parent(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    created = provider.create_item(title="X", type="story", priority="medium")
+
+    updated = provider.update_item(created.fields.id, parent="TEST-1")
+
+    assert updated.fields.parent == "TEST-1"
+    assert fake.commands[-1] == {"query": "subtask of TEST-1", "issues": [{"idReadable": created.fields.id}]}
+
+
+def test_update_item_clears_the_parent_when_given_none(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    created = provider.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+
+    updated = provider.update_item(created.fields.id, parent=None)
+
+    assert updated.fields.parent is None
+    assert fake.commands[-1] == {
+        "query": "remove subtask of TEST-1",
+        "issues": [{"idReadable": created.fields.id}],
+    }
+
+
+def test_update_item_changes_the_parent_to_a_different_epic(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    fake.seed_issue("TEST-2", **_basic_fields(type_name="Epic"))
+    created = provider.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+
+    updated = provider.update_item(created.fields.id, parent="TEST-2")
+
+    assert updated.fields.parent == "TEST-2"
+    queries = [c["query"] for c in fake.commands]
+    assert "remove subtask of TEST-1" in queries
+    assert "subtask of TEST-2" in queries
+
+
+def test_update_item_rejects_a_parent_that_is_not_an_epic(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Story"))
+    created = provider.create_item(title="X", type="task", priority="medium")
+
+    with pytest.raises(WorkItemValidationError, match="epic"):
+        provider.update_item(created.fields.id, parent="TEST-1")
+
+
+def test_update_item_rejects_retyping_an_epic_with_dependents(provider, fake):
+    epic = provider.create_item(title="Epic", type="epic", priority="medium")
+    provider.create_item(title="Child", type="story", priority="medium", parent=epic.fields.id)
+
+    with pytest.raises(WorkItemValidationError, match=epic.fields.id):
+        provider.update_item(epic.fields.id, type="story")
