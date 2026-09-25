@@ -467,6 +467,68 @@ def test_resolve_token_never_gates_an_https_entry_even_with_the_opt_in_set(monke
 # -------------------------------------------------------------- has_credential
 
 
+# --------------------------------------------------- insecure_http_warning
+
+
+def test_insecure_http_warning_none_for_an_https_base_url(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n    allow_insecure_http: true\n")
+
+    assert credentials.insecure_http_warning("https://example.com", path=path) is None
+
+
+def test_insecure_http_warning_none_for_a_loopback_base_url(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  http://127.0.0.1:8080:\n    token_env: X\n    allow_insecure_http: true\n")
+
+    assert credentials.insecure_http_warning("http://127.0.0.1:8080", path=path) is None
+
+
+def test_insecure_http_warning_none_when_opt_in_is_not_set(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  http://10.0.0.5:80:\n    token_env: X\n")
+
+    assert credentials.insecure_http_warning("http://10.0.0.5", path=path) is None
+
+
+def test_insecure_http_warning_none_when_no_credentials_entry_exists(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    assert credentials.insecure_http_warning("http://10.0.0.5", path=path) is None
+
+
+def test_insecure_http_warning_present_when_opt_in_is_set(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  http://10.0.0.5:80:\n    token_env: X\n    allow_insecure_http: true\n")
+
+    warning = credentials.insecure_http_warning("http://10.0.0.5", path=path)
+
+    assert warning is not None
+    assert "http://10.0.0.5" in warning
+    assert str(path) in warning
+    assert "allow_insecure_http" in warning
+
+
+def test_insecure_http_warning_never_reveals_the_token(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  http://10.0.0.5:80:\n    token_env: X\n    allow_insecure_http: true\n")
+    monkeypatch.setenv("X", "super-secret-token-value")
+
+    warning = credentials.insecure_http_warning("http://10.0.0.5", path=path)
+
+    assert "super-secret-token-value" not in warning
+
+
+def test_insecure_http_warning_degrades_to_none_on_a_broken_credentials_file(tmp_path):
+    # Never raises CredentialsError -- this is a status line, not the
+    # hard gate; resolve_token() is what actually blocks token release.
+    path = tmp_path / "credentials.yml"
+    path.write_text("credentials:\n  http://10.0.0.5:80: [unterminated\n", encoding="utf-8")
+    path.chmod(0o600)
+
+    assert credentials.insecure_http_warning("http://10.0.0.5", path=path) is None
+
+
 def test_has_credential_true_with_source_description(monkeypatch, tmp_path):
     path = tmp_path / "credentials.yml"
     _write_credentials(path, "  https://example.com:443:\n    token_env: X\n")
