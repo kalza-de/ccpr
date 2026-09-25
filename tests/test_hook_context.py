@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _engine_test_helpers import init_repo, make_resolution  # noqa: E402
 
+from ccpr import credentials  # noqa: E402
 from ccpr._vendor import yaml  # noqa: E402
 from ccpr.engine import flow, inbox, integrity, runs, session  # noqa: E402
 from ccpr.hooks import context  # noqa: E402
@@ -403,6 +404,93 @@ def test_config_status_line_offers_the_project_setup_playbook_when_missing(tmp_p
 
     assert line is not None
     assert "ccpr.config.yml" in line
+
+
+# ---------------------------------------------------------------------------
+# insecure_http_warning_line (IC-56)
+# ---------------------------------------------------------------------------
+
+
+def _write_youtrack_config(project, base_url):
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        f"    base_url: {base_url}\n    project: CCP\ncompanion_level: step\n",
+        encoding="utf-8",
+    )
+
+
+def test_insecure_http_warning_line_is_none_without_a_config(tmp_path):
+    project = tmp_path / "project"
+    init_repo(project)
+
+    assert context.insecure_http_warning_line(project, REPO_ROOT) is None
+
+
+def test_insecure_http_warning_line_is_none_for_a_files_provider(tmp_path):
+    project = tmp_path / "project"
+    init_repo(project)
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n", encoding="utf-8"
+    )
+
+    assert context.insecure_http_warning_line(project, REPO_ROOT) is None
+
+
+def test_insecure_http_warning_line_is_none_without_the_opt_in(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    init_repo(project)
+    _write_youtrack_config(project, "http://10.0.0.5:8080")
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))
+    credentials.upsert_credential("http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X"))
+
+    assert context.insecure_http_warning_line(project, REPO_ROOT) is None
+
+
+def test_insecure_http_warning_line_shown_with_the_opt_in(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    init_repo(project)
+    _write_youtrack_config(project, "http://10.0.0.5:8080")
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))
+    credentials.upsert_credential(
+        "http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X", allow_insecure_http=True)
+    )
+
+    line = context.insecure_http_warning_line(project, REPO_ROOT)
+
+    assert line is not None
+    assert "http://10.0.0.5:8080" in line
+
+
+def test_build_session_start_context_includes_the_insecure_http_warning_when_set(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+    _write_youtrack_config(project, "http://10.0.0.5:8080")
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))
+    credentials.upsert_credential(
+        "http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X", allow_insecure_http=True)
+    )
+
+    result = context.build_session_start_context(
+        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "unencrypted" in result.text.lower()
+
+
+def test_build_session_start_context_still_shows_the_brief_when_insecure_http_warning_raises(
+    tmp_path, monkeypatch
+):
+    project = _new_project(tmp_path)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "insecure_http_warning_line", _boom)
+
+    result = context.build_session_start_context(
+        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "orchestrator" in result.text.lower()
 
 
 # ---------------------------------------------------------------------------
