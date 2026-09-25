@@ -99,6 +99,7 @@ class _FakeYouTrack:
                                   "Fix versions": "pcf-fixversions"}
         self.commands = []
         self.seen_urls = []
+        self.issue_update_bodies = []
         # Simulates YouTrack's documented "a command can return success
         # without the mutation actually applying" quirk (IC-58 fix
         # pass, MEDIUM): when True, /commands still records the call
@@ -186,6 +187,7 @@ class _FakeYouTrack:
             item_id = path.removeprefix("/issues/")
             if item_id not in self.issues:
                 raise NotFoundError(f"no such issue {item_id}")
+            self.issue_update_bodies.append((item_id, body))
             issue = self.issues[item_id]
             if "summary" in body:
                 issue["summary"] = body["summary"]
@@ -752,6 +754,45 @@ def test_update_item_changes_the_title_and_leaves_other_fields(provider, fake):
     assert updated.fields.title == "New title"
     assert updated.fields.type == "story"
     assert updated.fields.priority == "medium"
+
+
+def test_update_item_sends_only_the_changed_fields(provider, fake):
+    # PO decision: sending every field every time (a stale snapshot,
+    # since it's whatever update_item() itself just re-derived from a
+    # get_item() at the start of the call) risks a concurrent writer's
+    # change to an unrelated field being silently reverted -- "last
+    # writer wins per field" is an accepted, documented limitation
+    # (see this module's docstring), but "last writer wins for every
+    # field regardless of which one it actually meant to touch" is not.
+    created = provider.create_item(title="Old title", type="story", priority="medium")
+    fake.issue_update_bodies.clear()
+
+    provider.update_item(created.fields.id, title="New title")
+
+    assert len(fake.issue_update_bodies) == 1
+    _, sent_body = fake.issue_update_bodies[0]
+    assert sent_body == {"summary": "New title"}
+
+
+def test_update_item_sends_only_the_changed_custom_field(provider, fake):
+    created = provider.create_item(title="X", type="story", priority="medium")
+    fake.issue_update_bodies.clear()
+
+    provider.update_item(created.fields.id, priority="high")
+
+    _, sent_body = fake.issue_update_bodies[0]
+    assert "summary" not in sent_body
+    assert "description" not in sent_body
+    assert [cf["name"] for cf in sent_body["customFields"]] == ["Priority"]
+
+
+def test_update_item_with_no_actual_change_sends_no_write_at_all(provider, fake):
+    created = provider.create_item(title="X", type="story", priority="medium")
+    fake.issue_update_bodies.clear()
+
+    provider.update_item(created.fields.id, title="X", type="story", priority="medium")
+
+    assert fake.issue_update_bodies == []
 
 
 def test_update_item_rejects_an_unknown_field(provider):
