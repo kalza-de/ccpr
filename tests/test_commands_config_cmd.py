@@ -788,3 +788,99 @@ def test_show_json_reports_a_broken_credentials_file_as_an_error(capsys, project
     payload = json.loads(out)
     assert payload["youtrack_credentials"]["exists"] is False
     assert "error" in payload["youtrack_credentials"]
+
+
+# ------------------------------------------ insecure-http warning (IC-56)
+
+
+def test_show_warns_when_a_private_ip_http_base_url_has_the_insecure_opt_in(capsys, project, credentials_dir):
+    credentials.upsert_credential(
+        "http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X", allow_insecure_http=True)
+    )
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: http://10.0.0.5:8080\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "unencrypted" in out.lower()
+    assert "http://10.0.0.5:8080" in out
+
+
+def test_show_json_reports_the_insecure_http_warning(capsys, project, credentials_dir):
+    credentials.upsert_credential(
+        "http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X", allow_insecure_http=True)
+    )
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: http://10.0.0.5:8080\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project), "--json")
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert "unencrypted" in payload["insecure_http_warning"].lower()
+
+
+def test_show_never_warns_without_the_opt_in(capsys, project, credentials_dir):
+    credentials.upsert_credential("http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X"))
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: http://10.0.0.5:8080\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "unencrypted" not in out.lower()
+
+
+def test_show_json_never_reports_the_warning_key_without_the_opt_in(capsys, project, credentials_dir):
+    credentials.upsert_credential("http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X"))
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: http://10.0.0.5:8080\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project), "--json")
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert "insecure_http_warning" not in payload
+
+
+def test_show_never_warns_for_an_https_base_url(capsys, project, credentials_dir):
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: https://youtrack.invalid\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "unencrypted" not in out.lower()
+
+
+def test_show_insecure_http_warning_never_reveals_the_token(capsys, project, credentials_dir, monkeypatch):
+    monkeypatch.setenv("X", "super-secret-token-value")
+    credentials.upsert_credential(
+        "http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X", allow_insecure_http=True)
+    )
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: http://10.0.0.5:8080\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "super-secret-token-value" not in out
