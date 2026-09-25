@@ -469,3 +469,35 @@ def test_a_write_op_raises_a_clean_work_item_error_when_the_lock_is_held(project
             provider.create_milestone("Sprint 24")
 
     assert not isinstance(exc_info.value, filelock.LockTimeoutError)
+
+
+def test_create_milestone_raises_a_clean_work_item_error_on_a_dangling_lock_symlink(project, provider):
+    lock_path = workitems_files._lock_path(project)
+    lock_path.parent.mkdir(parents=True)
+    lock_path.symlink_to(project / "does-not-exist")
+
+    with pytest.raises(workitems.WorkItemError) as exc_info:
+        provider.create_milestone("Sprint 24")
+
+    assert not isinstance(exc_info.value, OSError)
+    assert not (project / "does-not-exist").exists()
+
+
+def test_create_milestone_raises_a_clean_work_item_error_when_the_lock_path_is_a_directory(project, provider):
+    lock_path = workitems_files._lock_path(project)
+    lock_path.mkdir(parents=True)
+
+    with pytest.raises(workitems.WorkItemError) as exc_info:
+        provider.create_milestone("Sprint 24")
+
+    assert not isinstance(exc_info.value, OSError)
+
+
+def test_a_write_op_does_not_mislabel_an_oserror_from_its_own_body_as_a_lock_problem(project, provider, monkeypatch):
+    def _boom(*args, **kwargs):
+        raise OSError("disk full (simulated)")
+
+    monkeypatch.setattr(workitems_files.atomic, "write_text", _boom)
+
+    with pytest.raises(OSError, match="disk full"):
+        provider.create_milestone("Sprint 24")

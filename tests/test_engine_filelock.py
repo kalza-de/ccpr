@@ -110,3 +110,46 @@ def test_exclusive_lock_serializes_two_racing_processes(tmp_path):
     first, second = sorted(starts, key=lambda name: starts[name])
 
     assert ends[first] < starts[second]
+
+
+# -- hardened sentinel open (IC-57 pentest MEDIUM-1) ------------------------
+
+
+def test_exclusive_lock_refuses_a_dangling_symlink_without_creating_the_target(tmp_path):
+    path = tmp_path / "workitems.lock"
+    target = tmp_path / "does-not-exist"
+    path.symlink_to(target)
+
+    with pytest.raises(OSError):
+        with filelock.exclusive_lock(path):
+            pass
+
+    assert not target.exists()
+
+
+def test_exclusive_lock_refuses_a_symlink_to_an_existing_file(tmp_path):
+    path = tmp_path / "workitems.lock"
+    real = tmp_path / "real-lock"
+    real.write_bytes(b"0")
+    path.symlink_to(real)
+
+    with pytest.raises(OSError):
+        with filelock.exclusive_lock(path):
+            pass
+
+
+def test_exclusive_lock_refuses_a_directory(tmp_path):
+    path = tmp_path / "workitems.lock"
+    path.mkdir()
+
+    with pytest.raises(OSError):
+        with filelock.exclusive_lock(path):
+            pass
+
+
+def test_exclusive_lock_still_works_on_a_regular_file_that_already_has_content(tmp_path):
+    path = tmp_path / "workitems.lock"
+    path.write_bytes(b"0")
+
+    with filelock.exclusive_lock(path):
+        pass
