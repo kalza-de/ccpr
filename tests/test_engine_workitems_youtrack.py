@@ -41,6 +41,39 @@ def make_config(**overrides):
     return YouTrackConfig(**fields)
 
 
+def _inward_subtask_link(parent_id):
+    """The link shape a real YouTrack instance puts on a CHILD issue's
+    own `links` array to name its parent: `direction: "INWARD"` (the
+    child occupies the link type's "target" position, described via
+    `targetToSource: "subtask of"`) -- verified against a real instance
+    during the IC-58 fix pass; see this module's own top-of-file note
+    and `docs/youtrack-provider-manual-check.md`.
+    """
+    return {
+        "direction": "INWARD",
+        "linkType": {"name": "Subtask", "sourceToTarget": "parent for", "targetToSource": "subtask of", "directed": True},
+        "issues": [{"idReadable": parent_id}],
+    }
+
+
+def _outward_parent_for_link(child_id):
+    """The mirror-image link a real instance puts on the PARENT's own
+    `links` array for the same relationship -- `direction: "OUTWARD"`,
+    described via `sourceToTarget: "parent for"`. Never a source of
+    `parent` for the issue that carries it (it names a *child*, not a
+    parent) -- see `test_get_item_ignores_an_outward_parent_for_link`.
+    """
+    return {
+        "direction": "OUTWARD",
+        "linkType": {"name": "Subtask", "sourceToTarget": "parent for", "targetToSource": "subtask of", "directed": True},
+        "issues": [{"idReadable": child_id}],
+    }
+
+
+def _is_inward_subtask(link):
+    return link.get("linkType", {}).get("name") == "Subtask" and link.get("direction") == "INWARD"
+
+
 class _FakeYouTrack:
     """An in-memory stand-in for a YouTrack instance's REST API, driven
     by the exact same `request_json(url, *, token, method, body,
@@ -143,18 +176,18 @@ class _FakeYouTrack:
             query_text = body["query"]
             target_id = body["issues"][0]["idReadable"]
             issue = self.issues[target_id]
+            # A "subtask of"/"remove subtask of" command changes the
+            # target issue's own INWARD Subtask link (the one pointing
+            # at its parent) -- never an OUTWARD "parent for" link,
+            # which describes this same issue's own children, not its
+            # parent (see the real-instance shape this mirrors, IC-58
+            # fix pass).
             if query_text.startswith("subtask of "):
                 parent = query_text.removeprefix("subtask of ")
-                issue["links"] = [
-                    link for link in issue["links"] if link["linkType"]["name"] != "Subtask"
-                ]
-                issue["links"].append(
-                    {"direction": "OUTWARD", "linkType": {"name": "Subtask"}, "issues": [{"idReadable": parent}]}
-                )
+                issue["links"] = [link for link in issue["links"] if not _is_inward_subtask(link)]
+                issue["links"].append(_inward_subtask_link(parent))
             elif query_text.startswith("remove subtask of "):
-                issue["links"] = [
-                    link for link in issue["links"] if link["linkType"]["name"] != "Subtask"
-                ]
+                issue["links"] = [link for link in issue["links"] if not _is_inward_subtask(link)]
             return {}
 
         if method == "GET" and path == f"/admin/projects/{self.project}/customFields":
@@ -303,7 +336,7 @@ def test_get_item_reads_the_milestone_from_a_single_fix_version(provider, fake):
     assert item.fields.milestone == "Sprint 1"
 
 
-def test_get_item_reads_the_parent_from_an_outward_subtask_link(provider, fake):
+def test_get_item_reads_the_parent_from_an_inward_subtask_link(provider, fake):
     fake.seed_issue(
         "TEST-2",
         customFields=[
@@ -312,7 +345,30 @@ def test_get_item_reads_the_parent_from_an_outward_subtask_link(provider, fake):
             {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
             {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": []},
         ],
-        links=[{"direction": "OUTWARD", "linkType": {"name": "Subtask"}, "issues": [{"idReadable": "TEST-1"}]}],
+        links=[_inward_subtask_link("TEST-1")],
+    )
+
+    item = provider.get_item("TEST-2")
+
+    assert item.fields.parent == "TEST-1"
+
+
+def test_get_item_ignores_an_outward_parent_for_link_alongside_the_inward_one(provider, fake):
+    # A real instance's issue JSON can carry both directions of the
+    # same "Subtask" link type at once: an INWARD link naming this
+    # issue's own parent, and an OUTWARD "parent for" link naming one
+    # of ITS OWN children -- only the INWARD one may ever become
+    # `parent` (IC-58 fix pass, HIGH finding: the direction convention
+    # was inverted before this).
+    fake.seed_issue(
+        "TEST-2",
+        customFields=[
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": "Story"}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": "Open"}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
+            {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": []},
+        ],
+        links=[_inward_subtask_link("TEST-1"), _outward_parent_for_link("TEST-3")],
     )
 
     item = provider.get_item("TEST-2")
@@ -403,10 +459,7 @@ def test_list_items_filters_by_milestone(provider, fake):
 
 
 def test_list_items_filters_by_epic(provider, fake):
-    fake.seed_issue(
-        "TEST-2",
-        **_basic_fields(links=[{"direction": "OUTWARD", "linkType": {"name": "Subtask"}, "issues": [{"idReadable": "TEST-1"}]}]),
-    )
+    fake.seed_issue("TEST-2", **_basic_fields(links=[_inward_subtask_link("TEST-1")]))
     fake.seed_issue("TEST-3", **_basic_fields())
 
     items = provider.list_items(epic="TEST-1")
