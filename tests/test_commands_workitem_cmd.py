@@ -1,0 +1,242 @@
+"""Tests for `ccpr item add|show|list|set` and `ccpr milestone add|list`
+(`ccpr.commands.workitem_cmd`). Calls `run_item()`/`run_milestone()`
+in-process against `--project <tmp_path>`, mirroring
+`test_commands_config_cmd.py` -- no `.ccpr/` submodule layout needed,
+these commands never touch a run.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from ccpr.commands import workitem_cmd
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def project(tmp_path):
+    (tmp_path / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n", encoding="utf-8"
+    )
+    return tmp_path
+
+
+def run_item(project, subcommand, *args, ccpr_root=REPO_ROOT):
+    return workitem_cmd.run_item([subcommand, "--project", str(project), *args], ccpr_root)
+
+
+def run_milestone(project, subcommand, *args, ccpr_root=REPO_ROOT):
+    return workitem_cmd.run_milestone([subcommand, "--project", str(project), *args], ccpr_root)
+
+
+# -- setup / provider resolution -----------------------------------------
+
+
+def test_no_config_is_a_usage_error(tmp_path, capsys):
+    exit_code = workitem_cmd.run_item(
+        ["list", "--project", str(tmp_path)], REPO_ROOT
+    )
+
+    assert exit_code == 2
+    assert "ccpr.config.yml" in capsys.readouterr().err
+
+
+def test_youtrack_provider_is_an_engine_error_not_implemented_yet(tmp_path, capsys):
+    (tmp_path / "ccpr.config.yml").write_text(
+        "version: 1\n"
+        "work_items:\n"
+        "  provider: youtrack\n"
+        "  youtrack:\n"
+        "    base_url: https://youtrack.invalid\n"
+        "    project: CCP\n"
+        "companion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    exit_code = workitem_cmd.run_item(["list", "--project", str(tmp_path)], REPO_ROOT)
+
+    assert exit_code == 1
+    assert "IC-58" in capsys.readouterr().err
+
+
+def test_unknown_item_subcommand_is_a_usage_error(project, capsys):
+    exit_code = run_item(project, "bogus")
+
+    assert exit_code == 2
+    assert "add, show, list, set" in capsys.readouterr().err
+
+
+def test_unknown_milestone_subcommand_is_a_usage_error(project, capsys):
+    exit_code = run_milestone(project, "bogus")
+
+    assert exit_code == 2
+
+
+# -- item add ---------------------------------------------------------------
+
+
+def test_item_add_creates_and_prints_the_item(project, capsys):
+    exit_code = run_item(project, "add", "--title", "Add login form", "--type", "story", "--priority", "medium")
+
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "Add login form" in out
+    assert "wi-" in out
+
+
+def test_item_add_json_output_is_parseable(project, capsys):
+    exit_code = run_item(
+        project, "add", "--title", "Fix crash", "--type", "bug", "--priority", "high", "--json"
+    )
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["fields"]["title"] == "Fix crash"
+    assert payload["fields"]["type"] == "bug"
+
+
+def test_item_add_with_body_file(project, tmp_path, capsys):
+    body_file = tmp_path / "body.md"
+    body_file.write_text("Steps to reproduce.\n", encoding="utf-8")
+
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--body-file", str(body_file)
+    )
+
+    assert exit_code == 0
+    assert "Steps to reproduce." in capsys.readouterr().out
+
+
+def test_item_add_rejects_unknown_type_at_the_flag(project, capsys):
+    # argparse's own usage error (invalid choice) exits the process
+    # directly, the same way every other engine command's parse_args()
+    # does -- not caught/converted to a return value anywhere in this
+    # codebase (see e.g. ccpr.commands.inbox_cmd).
+    with pytest.raises(SystemExit) as exc_info:
+        run_item(project, "add", "--title", "X", "--type", "feature", "--priority", "low")
+
+    assert exc_info.value.code == 2
+
+
+def test_item_add_with_a_dangling_parent_is_an_engine_error(project, capsys):
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--parent", "wi-000000"
+    )
+
+    assert exit_code == 1
+    assert "wi-000000" in capsys.readouterr().err
+
+
+# -- item show ----------------------------------------------------------
+
+
+def test_item_show_unknown_id_is_an_engine_error(project, capsys):
+    exit_code = run_item(project, "show", "wi-missing")
+
+    assert exit_code == 1
+    assert "wi-missing" in capsys.readouterr().err
+
+
+def test_item_show_prints_the_created_item(project, capsys):
+    run_item(project, "add", "--title", "X", "--type", "task", "--priority", "low", "--json")
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    exit_code = run_item(project, "show", item_id)
+
+    assert exit_code == 0
+    assert item_id in capsys.readouterr().out
+
+
+# -- item list ------------------------------------------------------------
+
+
+def test_item_list_on_empty_store(project, capsys):
+    exit_code = run_item(project, "list")
+
+    assert exit_code == 0
+    assert "0 item(s)" in capsys.readouterr().out
+
+
+def test_item_list_filters_by_state(project, capsys):
+    run_item(project, "add", "--title", "A", "--type", "task", "--priority", "low")
+    capsys.readouterr()
+
+    run_item(project, "list", "--state", "done")
+
+    assert "0 item(s)" in capsys.readouterr().out
+
+
+# -- item set -------------------------------------------------------------
+
+
+def test_item_set_with_no_flags_is_a_usage_error(project, capsys):
+    run_item(project, "add", "--title", "A", "--type", "task", "--priority", "low", "--json")
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    exit_code = run_item(project, "set", item_id)
+
+    assert exit_code == 2
+    assert "nothing to update" in capsys.readouterr().err
+
+
+def test_item_set_updates_state(project, capsys):
+    run_item(project, "add", "--title", "A", "--type", "task", "--priority", "low", "--json")
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    exit_code = run_item(project, "set", item_id, "--state", "in-progress", "--json")
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["fields"]["state"] == "in-progress"
+
+
+def test_item_set_clear_parent(project, capsys):
+    run_item(project, "add", "--title", "Epic", "--type", "epic", "--priority", "medium", "--json")
+    epic_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+    run_item(project, "add", "--title", "Story", "--type", "story", "--priority", "medium", "--parent", epic_id, "--json")
+    story_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    exit_code = run_item(project, "set", story_id, "--clear-parent", "--json")
+
+    assert exit_code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["fields"]["parent"] is None
+
+
+def test_item_set_parent_and_clear_parent_together_is_a_usage_error(project, capsys):
+    exit_code = run_item(project, "set", "wi-anything", "--parent", "wi-000000", "--clear-parent")
+
+    assert exit_code == 2
+
+
+# -- milestone add / list ------------------------------------------------
+
+
+def test_milestone_add_and_list(project, capsys):
+    exit_code = run_milestone(project, "add", "Sprint 24", "--target", "2026-09-30")
+    assert exit_code == 0
+    capsys.readouterr()
+
+    exit_code = run_milestone(project, "list")
+
+    assert exit_code == 0
+    assert "Sprint 24" in capsys.readouterr().out
+
+
+def test_milestone_add_duplicate_is_an_engine_error(project, capsys):
+    run_milestone(project, "add", "Sprint 24")
+    capsys.readouterr()
+
+    exit_code = run_milestone(project, "add", "Sprint 24")
+
+    assert exit_code == 1
+    assert "Sprint 24" in capsys.readouterr().err
+
+
+def test_milestone_list_on_empty_store(project, capsys):
+    exit_code = run_milestone(project, "list")
+
+    assert exit_code == 0
+    assert "0 milestone(s)" in capsys.readouterr().out

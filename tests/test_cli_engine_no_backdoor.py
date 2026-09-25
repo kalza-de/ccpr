@@ -59,7 +59,9 @@ def test_documented_engine_subcommands_are_exactly_these():
     # A regression guard as much as a documentation check: adding a new
     # engine subcommand should be a deliberate, visible edit to this
     # set, not an accidental side effect of some other change.
-    assert set(ENGINE_COMMANDS) == {"status", "next", "runs", "step", "outcome", "gate", "decide", "inbox"}
+    assert set(ENGINE_COMMANDS) == {
+        "status", "next", "runs", "step", "outcome", "gate", "decide", "inbox", "item", "milestone",
+    }
 
 
 def test_no_command_module_writes_run_state_directly():
