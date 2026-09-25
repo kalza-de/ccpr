@@ -808,10 +808,18 @@ def test_close_with_mirror_open_treats_an_unreadable_same_store_run_as_conservat
     other_run_path = next(p for p in runs_dir.glob("*.md") if p.name != f"{first.run}.md")
     other_run_path.write_text("not a valid run file at all", encoding="utf-8")
 
-    runs.close(project, first.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
+    warnings = runs.close(project, first.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
 
     provider = workitems.FilesWorkItemProvider(project)
     assert provider.get_item(item_id).fields.state == "in-progress"
+    # Regression (IC-17 fix pass #2, item 3): the conservative skip
+    # above must not be silent -- close() surfaces it as a non-fatal
+    # warning naming the unreadable file and the item left untouched,
+    # the same "return the problem, don't fail the call" shape
+    # RunQueryResult.issues already uses elsewhere in this module.
+    [warning] = warnings
+    assert item_id in warning
+    assert other_run_path.name in warning
 
 
 def test_close_does_not_mirror_a_run_with_no_work_item(project, ccpr_root):

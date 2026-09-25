@@ -1394,6 +1394,52 @@ def test_abort_mirrors_the_work_item_back_to_open(project, ccpr_root):
     assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "open"
 
 
+def test_decide_gate_returns_a_decide_outcome_carrying_close_warnings(project, ccpr_root):
+    """Regression (IC-17 fix pass #2, item 3): `decide_gate()`'s `abort`
+    branch can trigger the same conservative open-mirror skip as an
+    ordinary `runs.close()` -- surface it via the returned
+    `DecideOutcome.warnings` (`decide_cmd.py` prints these), the same
+    "return the problem, don't fail" shape `RunQueryResult.issues`
+    already uses.
+    """
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build}, work_item_mode="optional")
+    config = _config(commands={"checks": "false"})
+    item_id = FilesWorkItemProvider(project).create_item(title="in flight", type="task", priority="medium").fields.id
+    first = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=item_id, work_items_config=config.work_items
+    )
+    runs.start(resolution, "pb", project, ccpr_root, work_item=item_id, work_items_config=config.work_items)
+    other_run_path = next(
+        p for p in (project / ".ccpr-state" / "runs").glob("*.md") if p.name != f"{first.run}.md"
+    )
+    other_run_path.write_text("not a valid run file at all", encoding="utf-8")
+
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, first.run, config, judgements={})
+    updated = runs.load_run(project, first.run)
+    decision = next(d for d in updated.decisions if d.state == "open")
+
+    outcome = gate.decide_gate(resolution, project, first.run, decision.id, "abort", config=config)
+
+    [warning] = outcome.warnings
+    assert item_id in warning
+    assert FilesWorkItemProvider(project).get_item(item_id).fields.state == "in-progress"
+
+
+def test_decide_gate_retry_returns_a_decide_outcome_wrapping_the_updated_run_state(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    config = _config(commands={"checks": "false"})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    decision = _fail_three_times(resolution, project, state.run, config)
+
+    outcome = gate.decide_gate(resolution, project, state.run, decision.id, "retry")
+
+    assert outcome.warnings == []
+    assert outcome.run_state.gate_attempts == 0
+
+
 def test_abort_leaves_the_decision_open_and_the_run_untouched_when_the_mirror_preflight_fails(project, ccpr_root):
     """Regression (IC-17 fix pass, M1): the `abort` branch of
     `decide_gate()` used to call `runs.update(decisions=new_decisions)`
