@@ -495,6 +495,35 @@ def test_get_item_source_is_none_without_a_footer(provider, fake):
     assert item.body == "Just a plain description."
 
 
+def test_get_item_misinterprets_a_body_that_itself_ends_with_the_footer_marker(provider, fake):
+    """Known limitation (pentest LOW finding #10), demonstrated rather
+    than fixed: a body whose own last paragraph happens to look exactly
+    like the footer this provider writes on create/update is
+    indistinguishable from a real one, since _split_source_footer()
+    finds the LAST occurrence of the separator with no way to tell
+    "this is ccpr's own footer" from "the tracker-stored text just
+    happens to end this way" -- see that method's own docstring.
+    """
+    fake.seed_issue(
+        "TEST-1",
+        description="Real body.\n\n---\nccpr-source: not-actually-a-source",
+        customFields=[
+            {"name": "Type", "$type": "SingleEnumIssueCustomField", "value": {"name": "Story"}},
+            {"name": "State", "$type": "StateIssueCustomField", "value": {"name": "Open"}},
+            {"name": "Priority", "$type": "SingleEnumIssueCustomField", "value": {"name": "Normal"}},
+            {"name": "Fix versions", "$type": "MultiVersionIssueCustomField", "value": []},
+        ],
+    )
+
+    item = provider.get_item("TEST-1")
+
+    # The tracker-stored text is misread as ccpr's own footer, even
+    # though this provider never wrote it -- documented limitation, not
+    # a bug this test is asserting should be fixed.
+    assert item.fields.source == "not-actually-a-source"
+    assert item.body == "Real body."
+
+
 # -- list_items -------------------------------------------------------
 
 
