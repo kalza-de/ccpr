@@ -342,6 +342,21 @@ def test_get_item_raises_not_found_for_a_missing_issue(provider):
         provider.get_item("TEST-404")
 
 
+def test_get_item_raises_a_clean_error_for_an_empty_response(tmp_path, fake):
+    # Pentest LOW finding #9: a raw None/empty response (a malformed or
+    # unexpected 2xx-with-no-body reply) used to blow up with a bare
+    # TypeError inside _parse_issue() ("raw['idReadable']" on None) --
+    # must be a clean WorkItemError instead, like every other transport
+    # oddity this module handles.
+    def empty_response(*args, **kwargs):
+        return None
+
+    provider_ = YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=empty_response)
+
+    with pytest.raises(WorkItemError):
+        provider_.get_item("TEST-1")
+
+
 @pytest.mark.parametrize("bad_id", ["TEST-1?fields=x", "TEST-1&muteUpdateNotifications=true", "../admin", "a b"])
 def test_get_item_rejects_a_malformed_item_id_before_any_request(provider, fake, bad_id):
     # Pentest HIGH-002: item_id is interpolated into /issues/{id} --
