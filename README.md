@@ -502,32 +502,54 @@ The fix is a split:
 - `base_url` itself must be `https`, except for a loopback host
   (`localhost`/`127.0.0.1`/`::1`) used by local test servers, or a
   **literal private IP** (`10.0.0.0/8`, `172.16.0.0/12`,
-  `192.168.0.0/16`, `100.64.0.0/10`, `fd00::/8`) -- enforced at schema
-  validation, so `ccpr check` catches a plain-http tracker outside
-  these ranges before it's ever used to send a token anywhere. A
+  `192.168.0.0/16`, `fd00::/8`) -- enforced at schema validation, so
+  `ccpr check` catches a plain-http tracker outside these ranges
+  before it's ever used to send a token anywhere. `100.64.0.0/10`
+  (CGNAT, RFC 6598) is deliberately excluded even though it's also
+  non-routable -- it's ISP-shared address space, not a network a
+  single operator actually controls, so an arbitrary other customer
+  behind the same carrier-grade NAT could hold the same address. A
   hostname is never eligible for the private-IP exception, even one
   that currently resolves to a private address -- no DNS resolution
   happens in this check, and a name that resolves privately now can
   resolve elsewhere at request time. Several known filter-bypass
-  tricks (an IPv4-mapped IPv6 literal, `user@host` userinfo, a
-  malformed bracketed IPv4 address) are rejected rather than unwrapped.
-  Allowing the *config* to name a private-IP `http://` host is only
-  half the picture -- see the `allow_insecure_http` opt-in below for
-  the part that actually controls whether a token is ever sent there.
-- A plain-http, non-loopback `base_url` (in practice: one of the
-  private-IP ranges above) never gets a token unless its **user-local**
-  credentials entry also sets `allow_insecure_http: true` -- a field
-  that only ever lives in `credentials.yml`, never in the versioned
-  `ccpr.config.yml` (which could otherwise grant itself the exemption
-  by tampering with a single line). `ccpr.credentials.resolve_token()`
-  enforces this for every current and future work-item provider that
-  calls it; a missing opt-in raises `CredentialsError` naming the
-  `base_url` and the exact line to add, rather than silently sending
-  the token or degrading to "no token". The opt-in is a no-op on an
-  `https` or loopback entry. `ccpr config show` and the session-start
-  brief both surface a plain-text warning (`token is sent unencrypted
-  to <base_url> (...)`) whenever the opt-in is actually in effect --
-  never the token value itself.
+  tricks (an IPv4-mapped IPv6 literal, `user@host` userinfo on either
+  a loopback or a private-IP host, an IPv6 zone/scope id like
+  `fd00::1%eth0`, an out-of-range port, a malformed bracketed IPv4
+  address) are rejected rather than unwrapped. Both this schema check
+  and the token gate below classify a `base_url`'s host through the
+  exact same function (`classify_plain_http_host()`), so they cannot
+  drift apart on what counts as safe. Allowing the *config* to name a
+  private-IP `http://` host is only half the picture -- see the
+  `allow_insecure_http` opt-in below for the part that actually
+  controls whether a token is ever sent there.
+- A plain-http `base_url` never gets a token unless
+  `ccpr.credentials.resolve_token()` independently re-classifies its
+  host as eligible -- a hostname, a public IP, or anything ambiguous
+  is refused outright, **regardless of any opt-in**; only a literal
+  private IP additionally requires its **user-local** credentials
+  entry to set `allow_insecure_http: true`, and a loopback host never
+  needs it at all. The opt-in field only ever lives in
+  `credentials.yml`, never in the versioned `ccpr.config.yml` (which
+  could otherwise grant itself the exemption by tampering with a
+  single line). `resolve_token()` enforces all of this for every
+  current and future work-item provider that calls it, independently
+  of whether `base_url` ever passed schema validation in the first
+  place; a refusal raises `CredentialsError` naming the `base_url` and
+  (for the private-IP case) the exact line to add, rather than
+  silently sending the token or degrading to "no token". The opt-in is
+  a no-op on an `https` or loopback entry. `ccpr config show` and the
+  session-start brief both surface a plain-text warning (`token is
+  sent unencrypted to <base_url> (...)`) whenever the opt-in is
+  actually in effect for a private-IP host -- never the token value
+  itself.
+- **Residual risk of the opt-in:** `allow_insecure_http` only makes
+  sense when the route to that private IP is itself encrypted end to
+  end (e.g. a VPN tunnel terminating at the tracker host) -- `ccpr` has
+  no way to verify that. If that tunnel is down and the local network
+  happens to reuse the same private address range for something else,
+  the token is sent in clear text to whoever holds that address on the
+  network actually in use at the time.
 - No match between a configured `base_url` and a credentials entry is
   a hard failure with no request sent -- never a silent fallback to
   "no token" or a fuzzy nearest-match guess.
