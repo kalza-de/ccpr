@@ -1,0 +1,67 @@
+"""Tests for `ccpr.commands.terminal_safe.sanitize_for_terminal()`
+(IC-58 pentest MEDIUM-002) -- the shared helper every human-readable
+print of tracker-sourced text is routed through.
+"""
+
+from ccpr.commands.terminal_safe import sanitize_for_terminal
+
+
+def test_none_passes_through_unchanged():
+    assert sanitize_for_terminal(None) is None
+
+
+def test_plain_text_is_unchanged():
+    assert sanitize_for_terminal("Add login form") == "Add login form"
+
+
+def test_esc_is_neutralised_by_default():
+    hostile = "pwned\x1b]0;pwned\x07"
+    result = sanitize_for_terminal(hostile)
+
+    assert "\x1b" not in result
+    assert "\x07" not in result
+    assert "\\x1b" in result
+    assert "\\x07" in result
+
+
+def test_csi_erase_line_is_neutralised():
+    hostile = "\x1b[2K spoofed title"
+    result = sanitize_for_terminal(hostile)
+
+    assert "\x1b" not in result
+    assert "\\x1b[2K" in result
+
+
+def test_del_and_c1_control_are_neutralised():
+    hostile = "a\x7fb\x9bc"
+    result = sanitize_for_terminal(hostile)
+
+    assert "\x7f" not in result
+    assert "\x9b" not in result
+    assert "\\x7f" in result
+    assert "\\x9b" in result
+
+
+def test_single_line_field_neutralises_embedded_newline_and_carriage_return():
+    # A title/name is always displayed on exactly one line -- an
+    # embedded "\n"/"\r" is a line-count-changing/overwrite primitive,
+    # not legitimate single-line content.
+    hostile = "spoofed\r\x1b[2Kfake next line\nreal next line"
+    result = sanitize_for_terminal(hostile)
+
+    assert "\n" not in result
+    assert "\r" not in result
+    assert "\\x0a" in result
+    assert "\\x0d" in result
+
+
+def test_multiline_body_keeps_newline_and_tab_but_still_strips_carriage_return():
+    body = "Steps:\n\t1. do a thing\r\x1b[2Kfake\n2. verify"
+    result = sanitize_for_terminal(body, multiline=True)
+
+    assert "\n" in result
+    assert "\t" in result
+    assert "\r" not in result
+    assert "\x1b" not in result
+    assert "\\x0d" in result
+    assert "\\x1b[2K" in result
