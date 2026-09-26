@@ -183,6 +183,15 @@ class _FakeYouTrack:
         # pass, MEDIUM): when True, /commands still records the call
         # and returns 200, but never touches the issue's links.
         self.ignore_commands = False
+        # Round 3 MEDIUM finding: the admin project-lookup response's
+        # own id/shortName fields are tracker-controlled content, not
+        # necessarily equal to whatever address (self.project/
+        # self.short_name) was actually used to reach this route --
+        # None means "report the real ones", overridable in a test to
+        # simulate a compromised/malicious tracker's response without
+        # also breaking every other route's own address matching.
+        self.reported_project_id = None
+        self.reported_short_name = None
 
     def _next_id_pair(self):
         internal_id = f"3-{self._next_internal_id}"
@@ -274,7 +283,13 @@ class _FakeYouTrack:
             return self._respond(matching[skip : skip + top], fields_param)
 
         if method == "GET" and path in self._admin_project_paths():
-            return self._respond({"id": self.project, "shortName": self.short_name}, fields_param)
+            return self._respond(
+                {
+                    "id": self.reported_project_id or self.project,
+                    "shortName": self.reported_short_name or self.short_name,
+                },
+                fields_param,
+            )
 
         if method == "POST" and path == "/issues":
             # Pentest finding F2: a real instance's `POST /issues`
@@ -761,13 +776,18 @@ def test_list_items_filters_by_epic(provider, fake):
 # test_list_items_url_encodes_the_search_query used to live here,
 # exercising a project id containing a space -- superseded by the
 # IC-58 review fix pass's project shape validation (a project id can
-# no longer contain a space at all) and by
-# test_list_items_url_encodes_a_short_name_with_special_characters
-# below, which exercises the same "the query value must be
-# percent-encoded" property against the *resolved short name* instead
-# (pentest finding #7: the search query needs the project's short name,
-# not its id, and a short name is server-returned content this module
-# doesn't shape-restrict).
+# no longer contain a space at all). A short name used to be exempt
+# from that same shape check (pentest finding #7's own fix pass treated
+# it as unrestricted server-returned content, only ever percent-encoded
+# as a whole via quote()) -- round 3's MEDIUM finding closed that gap:
+# quote() protects the URL transport layer, not the tracker's own
+# search-query parser once it decodes the value back, so an
+# unrestricted short name could smuggle YouTrack search-query syntax
+# (e.g. "TESTPROJ or project: OTHERPROJ") and widen a search past the
+# configured project -- exactly the isolation "Project scoping" (the
+# manual-check doc's step 9) exists to guarantee. See
+# test_resolve_project_ids_rejects_a_malformed_short_name below for the
+# current (rejecting) behaviour.
 
 
 def test_list_items_paginates_past_the_page_size(provider, fake, monkeypatch):
@@ -808,20 +828,46 @@ def test_list_items_resolves_and_caches_the_project_ids(provider, fake):
     assert len(project_lookup_requests) == 1  # resolved once, then cached
 
 
-def test_list_items_url_encodes_a_short_name_with_special_characters(provider, fake):
+# -- _resolve_project_ids() trusts the tracker's response (round 3 MEDIUM) -
+
+
+def test_resolve_project_ids_rejects_a_malformed_short_name(provider, fake):
+    # _resolve_project_ids() interpolates both id and shortName into a
+    # search query (project: <shortName>) and a POST payload (project:
+    # {id: <id>}) right after resolving them -- the module's own
+    # invariant (_ID_SHAPE_RE, see this file's docstring) is that every
+    # interpolated id is checked against that shape first, but this
+    # method skipped it and trusted the tracker's response directly.
+    fake.reported_short_name = "CT or project: KAL"
+
+    with pytest.raises(WorkItemValidationError, match="shortName"):
+        provider.list_items()
+
+    # Never cached: a malformed value must fail every call the same
+    # way, not succeed on a second attempt because __init__ already
+    # squirreled it away.
+    assert provider._project_ids_cache is None
+
+
+def test_resolve_project_ids_rejects_a_trailing_newline_internal_id(provider, fake):
+    fake.reported_project_id = "0-0\n"
+
+    with pytest.raises(WorkItemValidationError, match="id"):
+        provider.create_item(title="X", type="task", priority="low")
+
+
+def test_list_items_rejects_a_short_name_with_a_space_rather_than_encode_it(provider, fake):
     # Superseded property from the removed
     # test_list_items_url_encodes_the_search_query (see the note above)
-    # -- now exercised against the *short name* the tracker returns,
-    # since that's no longer shape-restricted by this module the way a
-    # project id is.
-    fake.short_name = "My Project"
+    # -- a short name containing a space used to be percent-encoded and
+    # sent through; round 3's MEDIUM finding means it's now rejected by
+    # the same id-shape check as every other id/name this module
+    # interpolates, before any request carrying it is ever sent.
+    fake.reported_short_name = "My Project"
     fake.seed_issue("TEST-1", **_basic_fields())
 
-    provider.list_items()
-
-    issues_url = next(u for u in fake.seen_urls if "/issues?" in u)
-    assert " " not in issues_url
-    assert "My%20Project" in issues_url or "My+Project" in issues_url
+    with pytest.raises(WorkItemValidationError, match="shortName"):
+        provider.list_items()
 
 
 # -- milestones -------------------------------------------------------
