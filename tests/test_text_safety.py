@@ -1,9 +1,10 @@
-"""Tests for `ccpr.commands.terminal_safe.sanitize_for_terminal()`
-(IC-58 pentest MEDIUM-002) -- the shared helper every human-readable
-print of tracker-sourced text is routed through.
+"""Tests for `ccpr.text_safety.sanitize_for_terminal()` (IC-58 pentest
+MEDIUM-002) -- the shared helper every human-readable print of
+tracker-sourced text (from both `ccpr.commands` and
+`ccpr.engine.workitems`) is routed through.
 """
 
-from ccpr.commands.terminal_safe import sanitize_for_terminal
+from ccpr.text_safety import sanitize_for_terminal
 
 
 def test_none_passes_through_unchanged():
