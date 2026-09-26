@@ -75,6 +75,83 @@ def _is_inward_subtask(link):
     return link.get("linkType", {}).get("name") == "Subtask" and link.get("direction") == "INWARD"
 
 
+def _parse_fields_spec(spec):
+    """A YouTrack `fields=` query value (already unquoted), parsed into
+    `{name: sub_spec_or_None}` -- `sub_spec_or_None` is the same
+    structure again for a parenthesised nested selection (e.g.
+    `"customFields(name,value(name))"` -> `{"customFields": {"name":
+    None, "value": {"name": None}}}`), or `None` for a plain field.
+
+    IC-58 manual-check finding F1: a real instance's REST responses
+    only ever contain the fields named here (plus `$type`/sometimes
+    `id`, see `_minimal_entity()`) -- the fake used to ignore `fields=`
+    entirely and return every field it happened to store, which is
+    more lenient than reality and is exactly how F1 (`create_item()`
+    not asking for `idReadable` on its own `POST /issues`) slipped
+    through review undetected.
+    """
+    pos = 0
+
+    def parse_group():
+        nonlocal pos
+        fields = {}
+        while True:
+            start = pos
+            while pos < len(spec) and spec[pos] not in ",()":
+                pos += 1
+            name = spec[start:pos]
+            sub = None
+            if pos < len(spec) and spec[pos] == "(":
+                pos += 1  # consume "("
+                sub = parse_group()
+                pos += 1  # consume ")"
+            fields[name] = sub
+            if pos < len(spec) and spec[pos] == ",":
+                pos += 1
+                continue
+            return fields
+
+    return parse_group()
+
+
+def _project_fields(value, spec):
+    """`value` (a dict, or a list of dicts) trimmed down to exactly the
+    fields named in `spec` (see `_parse_fields_spec()`), recursively
+    for a nested selection, plus `$type` if present -- what a real
+    instance's response to a `fields=`-bearing request actually
+    contains.
+    """
+    if isinstance(value, list):
+        return [_project_fields(item, spec) for item in value]
+    if not isinstance(value, dict):
+        return value
+    result = {}
+    if "$type" in value:
+        result["$type"] = value["$type"]
+    for name, sub in spec.items():
+        if name not in value:
+            continue
+        result[name] = _project_fields(value[name], sub) if sub is not None else value[name]
+    return result
+
+
+def _minimal_entity(value):
+    """What a real instance's response contains when a request carries
+    no `fields=` query parameter at all: just `id` (never `idReadable`
+    -- IC-58 manual-check finding F1) and `$type`.
+    """
+    if isinstance(value, list):
+        return [_minimal_entity(item) for item in value]
+    if not isinstance(value, dict):
+        return value
+    result = {}
+    if "$type" in value:
+        result["$type"] = value["$type"]
+    if "id" in value:
+        result["id"] = value["id"]
+    return result
+
+
 class _FakeYouTrack:
     """An in-memory stand-in for a YouTrack instance's REST API, driven
     by the exact same `request_json(url, *, token, method, body,
@@ -89,11 +166,12 @@ class _FakeYouTrack:
     """
 
     def __init__(self, *, project="0-0", short_name="TESTPROJ", token="test-token"):
-        self.project = project
+        self.project = project  # the internal id -- what "project: {id: ...}" on a write must hold
         self.short_name = short_name
         self.token = token
         self.issues = {}
         self._next_id = 1
+        self._next_internal_id = 1
         self.bundle_values = {"Fix versions": []}
         self.custom_field_ids = {"Type": "pcf-type", "State": "pcf-state", "Priority": "pcf-priority",
                                   "Fix versions": "pcf-fixversions"}
@@ -106,8 +184,15 @@ class _FakeYouTrack:
         # and returns 200, but never touches the issue's links.
         self.ignore_commands = False
 
+    def _next_id_pair(self):
+        internal_id = f"3-{self._next_internal_id}"
+        self._next_internal_id += 1
+        return internal_id
+
     def seed_issue(self, idReadable, *, project_short_name=None, **fields):
         issue = {
+            "id": self._next_id_pair(),
+            "$type": "Issue",
             "idReadable": idReadable,
             "summary": "untitled",
             "description": "",
@@ -136,23 +221,45 @@ class _FakeYouTrack:
             self._next_id = max(self._next_id, int(idReadable.removeprefix("TEST-")) + 1)
         return issue
 
+    def _admin_project_paths(self, suffix=""):
+        """Every `/admin/projects/{x}{suffix}` path this project might
+        legitimately be addressed by -- a real instance's admin
+        endpoints accept both the internal id and the short name as
+        `{x}` (IC-58 manual-check finding F2), unlike the `/issues`
+        search query (short name only) and a `POST /issues` write
+        (internal id only, checked explicitly below).
+        """
+        return [f"/admin/projects/{self.project}{suffix}", f"/admin/projects/{self.short_name}{suffix}"]
+
+    def _respond(self, raw, fields_param):
+        """Project `raw` (a dict or list of dicts, whatever this fake
+        actually stores) down to what a real instance would return for
+        this exact request -- only the fields named in `fields_param`
+        (plus `$type`), or just `id`/`$type` if no `fields=` was given
+        at all (IC-58 manual-check finding F1).
+        """
+        if fields_param is None:
+            return _minimal_entity(raw)
+        return _project_fields(raw, _parse_fields_spec(unquote(fields_param)))
+
     def __call__(self, url, *, token, method="GET", body=None, timeout=10):
         assert token == self.token, "wrong bearer token sent to the tracker"
         self.seen_urls.append(url)
         path = url.split("/api", 1)[1]
         path, _, query = path.partition("?")
+        params = dict(pair.split("=", 1) for pair in query.split("&") if "=" in pair)
+        fields_param = params.get("fields")
 
         if method == "GET" and path == "/users/me":
-            return {"login": "test-user"}
+            return self._respond({"login": "test-user"}, fields_param)
 
         if method == "GET" and path.startswith("/issues/"):
             item_id = path.removeprefix("/issues/")
             if item_id not in self.issues:
                 raise NotFoundError(f"no such issue {item_id}")
-            return self.issues[item_id]
+            return self._respond(self.issues[item_id], fields_param)
 
         if method == "GET" and path == "/issues":
-            params = dict(pair.split("=", 1) for pair in query.split("&") if "=" in pair)
             query_text = unquote(params.get("query", ""))
             project_filter = (
                 query_text.removeprefix("project: ") if query_text.startswith("project: ") else None
@@ -164,15 +271,27 @@ class _FakeYouTrack:
             ]
             skip = int(params.get("$skip", 0))
             top = int(params.get("$top", len(matching)))
-            return matching[skip : skip + top]
+            return self._respond(matching[skip : skip + top], fields_param)
 
-        if method == "GET" and path == f"/admin/projects/{self.project}":
-            return {"shortName": self.short_name}
+        if method == "GET" and path in self._admin_project_paths():
+            return self._respond({"id": self.project, "shortName": self.short_name}, fields_param)
 
         if method == "POST" and path == "/issues":
+            # Pentest finding F2: a real instance's `POST /issues`
+            # rejects anything but the project's internal id in
+            # `project.id` -- the short name (what
+            # `work_items.youtrack.project` normally holds) makes it
+            # respond HTTP 400 "Invalid structure of entity id: <x>".
+            given_project_id = (body.get("project") or {}).get("id")
+            if given_project_id != self.project:
+                raise TransportError(
+                    f"POST {url}: HTTP 400 -- Invalid structure of entity id: {given_project_id}"
+                )
             item_id = f"TEST-{self._next_id}"
             self._next_id += 1
             issue = {
+                "id": self._next_id_pair(),
+                "$type": "Issue",
                 "idReadable": item_id,
                 "summary": body["summary"],
                 "description": body.get("description", ""),
@@ -181,7 +300,7 @@ class _FakeYouTrack:
                 "_project": self.short_name,
             }
             self.issues[item_id] = issue
-            return issue
+            return self._respond(issue, fields_param)
 
         if method == "POST" and path.startswith("/issues/"):
             item_id = path.removeprefix("/issues/")
@@ -198,7 +317,7 @@ class _FakeYouTrack:
                 for cf in body["customFields"]:
                     by_name[cf["name"]] = cf
                 issue["customFields"] = list(by_name.values())
-            return issue
+            return self._respond(issue, fields_param)
 
         if method == "POST" and path == "/commands":
             self.commands.append(body)
@@ -221,27 +340,24 @@ class _FakeYouTrack:
                 issue["links"] = [link for link in issue["links"] if not _is_inward_subtask(link)]
             return {}
 
-        if method == "GET" and path == f"/admin/projects/{self.project}/customFields":
-            return [{"id": pcf_id, "field": {"name": name}} for name, pcf_id in self.custom_field_ids.items()]
+        if method == "GET" and path in self._admin_project_paths("/customFields"):
+            entries = [{"id": pcf_id, "field": {"name": name}} for name, pcf_id in self.custom_field_ids.items()]
+            return self._respond(entries, fields_param)
 
-        if method == "GET" and path.startswith(f"/admin/projects/{self.project}/customFields/") and path.endswith(
-            "/bundle/values"
+        if method == "GET" and path.endswith("/bundle/values") and any(
+            path.startswith(p + "/customFields/") for p in self._admin_project_paths()
         ):
-            pcf_id = path.removeprefix(f"/admin/projects/{self.project}/customFields/").removesuffix(
-                "/bundle/values"
-            )
+            pcf_id = path.rsplit("/customFields/", 1)[1].removesuffix("/bundle/values")
             field_name = next(name for name, id_ in self.custom_field_ids.items() if id_ == pcf_id)
-            return self.bundle_values.get(field_name, [])
+            return self._respond(self.bundle_values.get(field_name, []), fields_param)
 
-        if method == "POST" and path.startswith(f"/admin/projects/{self.project}/customFields/") and path.endswith(
-            "/bundle/values"
+        if method == "POST" and path.endswith("/bundle/values") and any(
+            path.startswith(p + "/customFields/") for p in self._admin_project_paths()
         ):
-            pcf_id = path.removeprefix(f"/admin/projects/{self.project}/customFields/").removesuffix(
-                "/bundle/values"
-            )
+            pcf_id = path.rsplit("/customFields/", 1)[1].removesuffix("/bundle/values")
             field_name = next(name for name, id_ in self.custom_field_ids.items() if id_ == pcf_id)
             self.bundle_values.setdefault(field_name, []).append(body)
-            return body
+            return self._respond(body, fields_param)
 
         raise AssertionError(f"unhandled fake request: {method} {path}")
 
@@ -707,6 +823,23 @@ def test_create_milestone_in_human_mode_refuses_with_a_clear_message(fake, tmp_p
 
 
 # -- create_item ------------------------------------------------------
+
+
+def test_create_item_requests_idreadable_explicitly_on_its_own_post(provider, fake):
+    # Manual-check finding F1 (HIGH): a real instance's `POST
+    # /issues`, unlike every other request this provider makes,
+    # returned no `fields=` at all -- so the tracker created the issue
+    # (the fake's stricter, field-accurate response model reflects
+    # this: with no `fields=`, only `id`/`$type` come back, never
+    # `idReadable`) while create_item() raised "youtrack did not
+    # return an idReadable", making a caller believe the create had
+    # failed. A caller retrying on that false failure would create a
+    # duplicate issue on the tracker.
+    item = provider.create_item(title="X", type="task", priority="low")
+
+    assert item.fields.id.startswith("TEST-")
+    issues_post_urls = [u for u in fake.seen_urls if u.split("?", 1)[0].endswith("/issues")]
+    assert any("fields=" in u and "idReadable" in u.split("?", 1)[1] for u in issues_post_urls)
 
 
 def test_create_item_maps_fields_and_returns_the_created_item(provider, fake):
