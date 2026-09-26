@@ -304,6 +304,79 @@ def test_item_set_parent_and_clear_parent_together_is_a_usage_error(project, cap
     assert exit_code == 2
 
 
+# -- terminal safety (pentest MEDIUM-002) ---------------------------------
+#
+# A work item's fields are free text controlled by whoever can create
+# it on the tracker, not by this CLI's operator -- a hostile title/
+# body containing a raw OSC/CSI escape sequence must never reach
+# stdout verbatim when it's displayed. `\x1b]0;pwned\x07` (an OSC
+# terminal-title spoof) and `\x1b[2K` (a CSI erase-current-line) are
+# representative of both escape families (OSC terminated by BEL, CSI
+# terminated by a letter).
+
+_HOSTILE_TITLE = "Fix login\x1b]0;pwned\x07 bug\x1b[2K"
+
+
+def test_item_add_neutralises_a_hostile_title(project, capsys):
+    exit_code = run_item(project, "add", "--title", _HOSTILE_TITLE, "--type", "bug", "--priority", "high")
+
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert "\x07" not in out
+    assert "\\x1b" in out
+
+
+def test_item_show_neutralises_a_hostile_title(project, capsys):
+    run_item(project, "add", "--title", _HOSTILE_TITLE, "--type", "bug", "--priority", "high", "--json")
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    exit_code = run_item(project, "show", item_id)
+
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert "\x07" not in out
+
+
+def test_item_list_summary_line_neutralises_a_hostile_title(project, capsys):
+    run_item(project, "add", "--title", _HOSTILE_TITLE, "--type", "bug", "--priority", "high")
+    capsys.readouterr()
+
+    exit_code = run_item(project, "list")
+
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert "\x07" not in out
+
+
+def test_item_add_neutralises_a_hostile_source(project, capsys):
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--source", "\x1b[2Kfaked"
+    )
+
+    assert exit_code == 0
+    assert "\x1b" not in capsys.readouterr().out
+
+
+def test_item_add_body_keeps_newlines_but_neutralises_escape_sequences(project, tmp_path, capsys):
+    body_file = tmp_path / "body.md"
+    body_file.write_text("Line one\n\x1b]0;pwned\x07Line two\n", encoding="utf-8")
+
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--body-file", str(body_file)
+    )
+
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert "\x07" not in out
+    assert "Line one" in out
+    assert "Line two" in out
+    assert out.count("\n") > 1  # the body's own line breaks survive
+
+
 # -- milestone add / list ------------------------------------------------
 
 
