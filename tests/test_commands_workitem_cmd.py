@@ -377,6 +377,55 @@ def test_item_add_body_keeps_newlines_but_neutralises_escape_sequences(project, 
     assert out.count("\n") > 1  # the body's own line breaks survive
 
 
+def test_item_show_sanitizes_hostile_fix_version_names_in_the_error(project, capsys, monkeypatch):
+    # Round 3 HIGH finding, concrete trigger: ccpr.engine.workitems.
+    # youtrack._read_milestone() joins raw Fix-version names into a
+    # WorkItemValidationError with no !r when an issue has more than
+    # one -- a hostile Fix-version name reached "ccpr item show"'s
+    # stderr unescaped via the plain print(f"...: error: {exc}") this
+    # command used before every error print went through
+    # context.print_error().
+    from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
+    from ccpr.schema.config import YouTrackConfig
+
+    def stub_request(url, *, token, method="GET", body=None, timeout=10):
+        return {
+            "idReadable": "TEST-1",
+            "summary": "X",
+            "description": "",
+            "customFields": [
+                {"name": "Type", "value": {"name": "Story"}},
+                {"name": "State", "value": {"name": "Open"}},
+                {"name": "Priority", "value": {"name": "Normal"}},
+                {
+                    "name": "Fix versions",
+                    "value": [
+                        {"name": "Sprint 1\x1b]0;pwned\x07"},
+                        {"name": "Sprint 2\x1b[2K"},
+                    ],
+                },
+            ],
+            "links": [],
+        }
+
+    config = YouTrackConfig(
+        base_url="https://example.invalid",
+        project="0-0",
+        type_map={"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"},
+        state_map={"open": "Open", "in-progress": "In Progress", "done": "Fixed", "wont-do": "Won't fix"},
+        priority_map={"critical": "Critical", "high": "High", "medium": "Normal", "low": "Low"},
+    )
+    provider = YouTrackWorkItemProvider(project, config, token="t", request_json=stub_request)
+    monkeypatch.setattr(workitem_cmd.workitems, "get_provider", lambda *a, **k: provider)
+
+    exit_code = run_item(project, "show", "TEST-1")
+
+    assert exit_code != 0
+    err = capsys.readouterr().err
+    assert "\x1b" not in err
+    assert "\x07" not in err
+
+
 # -- milestone add / list ------------------------------------------------
 
 
