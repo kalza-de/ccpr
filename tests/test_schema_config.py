@@ -180,6 +180,26 @@ def test_youtrack_project_rejects_a_path_traversal_shape():
     assert any("PROJ/../../../admin/users" in i.reason for i in issues)
 
 
+def test_youtrack_project_rejects_a_trailing_newline_shape():
+    # Pentest LOW-003: Python's `$` matches just before a single
+    # trailing newline at the end of the string, so a naive `^...$`
+    # shape check lets "PROJ\n" through even though it isn't the exact
+    # shape the error message claims to enforce.
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": "https://example.invalid", "project": "PROJ\n"},
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert instance is None
+    assert any("PROJ" in i.reason and "must match" in i.reason for i in issues)
+
+
 @pytest.mark.parametrize("project", ["CCP", "0-6", "My_Project-1"])
 def test_youtrack_project_accepts_typical_shapes(project):
     data = {

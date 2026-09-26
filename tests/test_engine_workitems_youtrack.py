@@ -357,12 +357,23 @@ def test_get_item_raises_a_clean_error_for_an_empty_response(tmp_path, fake):
         provider_.get_item("TEST-1")
 
 
-@pytest.mark.parametrize("bad_id", ["TEST-1?fields=x", "TEST-1&muteUpdateNotifications=true", "../admin", "a b"])
+@pytest.mark.parametrize(
+    "bad_id",
+    [
+        "TEST-1?fields=x",
+        "TEST-1&muteUpdateNotifications=true",
+        "../admin",
+        "a b",
+        "TEST-1\n",
+    ],
+)
 def test_get_item_rejects_a_malformed_item_id_before_any_request(provider, fake, bad_id):
     # Pentest HIGH-002: item_id is interpolated into /issues/{id} --
     # reject an id shape that could smuggle extra query parameters or
     # path segments before it's ever sent, rather than letting the
-    # tracker (mis)interpret it.
+    # tracker (mis)interpret it. The trailing "\n" case is pentest
+    # LOW-003: Python's `$` matches just before a single trailing
+    # newline, so a naive `^...$` shape check lets "TEST-1\n" through.
     with pytest.raises(WorkItemValidationError, match="item_id"):
         provider.get_item(bad_id)
 
