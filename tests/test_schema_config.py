@@ -122,6 +122,37 @@ def test_youtrack_config_accepts_type_state_priority_maps_and_milestone_mode():
     assert youtrack.milestone_mode == "human"
 
 
+def test_youtrack_config_accepts_a_list_valued_map_entry():
+    # Manual-check finding F3 (MEDIUM, PO decision: option a): YouTrack's
+    # default Priority bundle has 5 values (Show-stopper, Critical,
+    # Major, Normal, Minor) vs ccpr's 4 -- a ccpr key may map to a
+    # non-empty list of tracker values instead of a single string, so
+    # both "Critical" and "Show-stopper" can read back as ccpr's
+    # "critical" without either being silently dropped.
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {
+                "base_url": "https://example.invalid",
+                "project": "CCP",
+                "priority_map": {
+                    "critical": ["Critical", "Show-stopper"],
+                    "high": "Major",
+                    "medium": "Normal",
+                    "low": "Minor",
+                },
+            },
+        },
+        "companion_level": "phase",
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert issues == []
+    assert instance.work_items.youtrack.priority_map["critical"] == ["Critical", "Show-stopper"]
+
+
 def test_youtrack_config_maps_and_milestone_mode_default_when_omitted():
     data = {
         "version": 1,

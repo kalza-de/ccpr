@@ -400,6 +400,58 @@ def test_provider_rejects_a_type_map_with_duplicate_tracker_values():
         )
 
 
+# -- list-valued map entries (manual-check finding F3) --------------------
+
+
+def test_provider_rejects_a_list_entry_that_duplicates_another_keys_tracker_value():
+    bad_map = {**PRIORITY_MAP, "critical": ["Critical", "High"]}  # "High" also maps from "high" below
+    with pytest.raises(WorkItemValidationError, match="priority_map"):
+        YouTrackWorkItemProvider(
+            "/proj", make_config(priority_map=bad_map), token="t", request_json=lambda *a, **k: None
+        )
+
+
+def test_provider_rejects_an_empty_list_entry():
+    bad_map = {**PRIORITY_MAP, "critical": []}
+    with pytest.raises(WorkItemValidationError, match="critical"):
+        YouTrackWorkItemProvider(
+            "/proj", make_config(priority_map=bad_map), token="t", request_json=lambda *a, **k: None
+        )
+
+
+def test_provider_rejects_an_empty_string_inside_a_list_entry():
+    bad_map = {**PRIORITY_MAP, "critical": ["Critical", ""]}
+    with pytest.raises(WorkItemValidationError, match="critical"):
+        YouTrackWorkItemProvider(
+            "/proj", make_config(priority_map=bad_map), token="t", request_json=lambda *a, **k: None
+        )
+
+
+def test_get_item_reads_either_listed_tracker_value_back_to_the_same_ccpr_value(fake, tmp_path):
+    # YouTrack's default Priority bundle has 5 values (Show-stopper,
+    # Critical, Major, Normal, Minor) vs ccpr's 4 -- both "Critical" and
+    # "Show-stopper" must read back as ccpr's "critical", not just
+    # whichever one happens to be listed first.
+    config = make_config(priority_map={**PRIORITY_MAP, "critical": ["Critical", "Show-stopper"]})
+    provider_ = YouTrackWorkItemProvider(tmp_path, config, token=fake.token, request_json=fake)
+    fake.seed_issue("TEST-1", **_basic_fields(priority_name="Critical"))
+    fake.seed_issue("TEST-2", **_basic_fields(priority_name="Show-stopper"))
+
+    assert provider_.get_item("TEST-1").fields.priority == "critical"
+    assert provider_.get_item("TEST-2").fields.priority == "critical"
+
+
+def test_create_item_writes_the_first_listed_tracker_value(fake, tmp_path):
+    config = make_config(priority_map={**PRIORITY_MAP, "critical": ["Critical", "Show-stopper"]})
+    provider_ = YouTrackWorkItemProvider(tmp_path, config, token=fake.token, request_json=fake)
+
+    item = provider_.create_item(title="X", type="task", priority="critical")
+
+    raw = fake.issues[item.fields.id]
+    by_name = {cf["name"]: cf for cf in raw["customFields"]}
+    assert by_name["Priority"]["value"]["name"] == "Critical"
+
+
 def test_provider_rejects_a_malformed_project_shape_at_construction():
     # Defense-in-depth alongside YouTrackConfig's own schema-level
     # check (test_schema_config.py) -- this provider must refuse a bad
