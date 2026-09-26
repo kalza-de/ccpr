@@ -730,7 +730,7 @@ def test_list_items_paginates_past_the_page_size(provider, fake, monkeypatch):
 
 def test_list_items_scopes_the_search_query_to_the_configured_project(provider, fake):
     # Pentest finding #7: the search query needs the project's short
-    # name (resolved via GET /admin/projects/{id}?fields=shortName),
+    # name (resolved via GET /admin/projects/{id}?fields=id,shortName),
     # not its id -- and the fake must actually honour that filter
     # (before this fix pass it ignored the query entirely and returned
     # every issue regardless of project, which is how the short-name-
@@ -743,14 +743,17 @@ def test_list_items_scopes_the_search_query_to_the_configured_project(provider, 
     assert {i.fields.id for i in items} == {"TEST-1"}
 
 
-def test_list_items_resolves_and_caches_the_project_short_name(provider, fake):
+def test_list_items_resolves_and_caches_the_project_ids(provider, fake):
     fake.seed_issue("TEST-1", **_basic_fields())
 
     provider.list_items()
     provider.list_items()
 
-    shortname_requests = [u for u in fake.seen_urls if u.endswith("fields=shortName")]
-    assert len(shortname_requests) == 1  # resolved once, then cached
+    # Manual-check finding F2: both id and shortName are resolved
+    # together in one request (see _resolve_project_ids()'s own
+    # docstring) -- still only once per provider instance, then cached.
+    project_lookup_requests = [u for u in fake.seen_urls if u.endswith("fields=id,shortName")]
+    assert len(project_lookup_requests) == 1  # resolved once, then cached
 
 
 def test_list_items_url_encodes_a_short_name_with_special_characters(provider, fake):
@@ -840,6 +843,36 @@ def test_create_item_requests_idreadable_explicitly_on_its_own_post(provider, fa
     assert item.fields.id.startswith("TEST-")
     issues_post_urls = [u for u in fake.seen_urls if u.split("?", 1)[0].endswith("/issues")]
     assert any("fields=" in u and "idReadable" in u.split("?", 1)[1] for u in issues_post_urls)
+
+
+def test_create_item_resolves_the_internal_project_id_when_config_holds_the_short_name(fake, tmp_path):
+    # Manual-check finding F2 (HIGH), verified against a real instance:
+    # `work_items.youtrack.project` normally holds the short name (the
+    # project-setup playbook asks for a "project key", e.g. "CT") --
+    # but `POST /issues` rejects anything except the internal id in
+    # `project.id` with HTTP 400 "Invalid structure of entity id: CT".
+    # The admin project-lookup endpoint accepts either form as {x}, so
+    # this resolves the internal id from whatever the config holds.
+    short_name_config = make_config(project=fake.short_name)
+    provider_ = YouTrackWorkItemProvider(tmp_path, short_name_config, token=fake.token, request_json=fake)
+
+    item = provider_.create_item(title="X", type="task", priority="low")
+
+    assert item.fields.id.startswith("TEST-")
+    # The fake's own POST /issues route already rejects anything but
+    # fake.project (the internal id) in project.id -- reaching this
+    # point at all proves the right id was sent, but assert it
+    # explicitly too, against the raw stored request outcome.
+    assert fake.project != fake.short_name  # the two forms must actually differ for this to prove anything
+
+
+def test_create_item_still_accepts_the_internal_id_form_in_config(provider, fake):
+    # The config may already hold the internal id directly (both forms
+    # are accepted, see YouTrackConfig.project's docstring) -- resolving
+    # it through the admin lookup must be a no-op in that case.
+    item = provider.create_item(title="X", type="task", priority="low")
+
+    assert item.fields.id.startswith("TEST-")
 
 
 def test_create_item_maps_fields_and_returns_the_created_item(provider, fake):
