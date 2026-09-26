@@ -237,3 +237,40 @@ def test_hook_command_rejects_a_script_name_it_did_not_generate_itself(tmp_path)
     # command-string builder re-checks its own input.
     with pytest.raises(ValueError):
         hook_command('evil.py"; rm -rf ~ #')
+
+
+def test_hook_command_rejects_a_trailing_newline_script_name():
+    # Pentest LOW-003 (IC-58): Python's `$` matches just before a
+    # single trailing "\n" at the end of a string, so a naive
+    # `^...$` shape check (SAFE_SCRIPT_PATTERN) let "fixture_guard.py\n"
+    # through even though it isn't the exact filename shape claimed.
+    with pytest.raises(ValueError):
+        hook_command("fixture_guard.py\n")
+
+
+def test_a_command_with_a_trailing_newline_is_not_treated_as_ccprs_own(tmp_path):
+    # Same LOW-003 bypass, one layer up: _HOOK_COMMAND_RE (built from
+    # SAFE_SCRIPT_PATTERN) is also anchored with `^...$` and matched
+    # via `.match()` -- a command string that differs from the exact
+    # ccpr-generated shape by only a trailing newline must not be
+    # mistaken for ccpr's own (see the module docstring's "exact
+    # match" merge-identity contract, mirroring
+    # test_foreign_hook_command_merely_containing_the_marker_substring_survives
+    # above for the substring case).
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    almost_own_command = hook_command("fixture_guard.py") + "\n"
+    original = {
+        "hooks": {
+            "PreToolUse": [
+                {"matcher": "Bash", "hooks": [{"type": "command", "command": almost_own_command, "timeout": 5}]}
+            ]
+        }
+    }
+    settings_path.write_text(json.dumps(original) + "\n", encoding="utf-8")
+
+    merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    data = _read_settings(tmp_path)
+    commands = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
+    assert almost_own_command in commands

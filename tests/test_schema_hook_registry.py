@@ -102,6 +102,11 @@ def test_unknown_event_is_rejected():
         "foo.py\nrm -rf /",
         "no_extension",
         "",
+        # Pentest LOW-003 (IC-58): `$` matches just before a single
+        # trailing "\n" at the end of the string, not only at the true
+        # end -- "foo.py\n" isn't the exact plain-filename shape this
+        # pattern claims to enforce.
+        "foo.py\n",
     ],
 )
 def test_unsafe_or_malformed_script_name_is_rejected(script):

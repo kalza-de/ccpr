@@ -208,6 +208,31 @@ def test_env_updates_reject_an_unsafe_variable_name_but_still_print_text(tmp_pat
     assert not env_file.exists() or "rm -rf" not in env_file.read_text(encoding="utf-8")
 
 
+def test_env_updates_reject_a_trailing_newline_variable_name(tmp_path):
+    """Pentest LOW-003 (IC-58): Python's `$` matches just before a
+    single trailing "\\n" at the end of a string, so a naive
+    `^[A-Za-z_][A-Za-z0-9_]*$` shape check let "CCPR_SESSION_ID\\n"
+    through even though it isn't the exact identifier shape the check
+    claims to enforce -- the embedded newline would otherwise land
+    mid-line in the exported `export NAME=value` text. Same
+    fail-closed contract as an unsafe name: the whole write is
+    skipped, never partially applied.
+    """
+    env_file = tmp_path / "env.sh"
+    stdout = io.StringIO()
+
+    def build(payload):
+        return ContextResult(text="[ccpr] ok", env_updates={"CCPR_SESSION_ID\n": "x"})
+
+    exit_code = run_context_hook(
+        build, name="fixture", stdin=_stdin({"session_id": "sess-123"}), stdout=stdout, env={"CLAUDE_ENV_FILE": str(env_file)}
+    )
+
+    assert exit_code == 0
+    assert "[ccpr] ok" in stdout.getvalue()
+    assert not env_file.exists()
+
+
 def test_env_updates_never_follow_a_symlinked_claude_env_file(tmp_path):
     real_target = tmp_path / "real-target.sh"
     real_target.write_text("# should stay untouched\n", encoding="utf-8")
