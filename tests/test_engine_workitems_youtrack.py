@@ -850,6 +850,23 @@ def test_list_milestones_empty_bundle_is_an_empty_list(provider, fake):
     assert provider.list_milestones() == []
 
 
+def test_list_milestones_reports_a_missing_custom_field_as_the_projects_own_gap(provider, fake):
+    # Manual-check finding F4 (LOW): the old message ("check
+    # work_items.youtrack.project in ccpr.config.yml") was actively
+    # misleading when the project *is* the right one -- what's actually
+    # missing is the custom field itself, on this project, in the
+    # tracker. A configurable field name is a separate follow-up, not
+    # implemented here.
+    del fake.custom_field_ids["Fix versions"]
+
+    with pytest.raises(WorkItemError, match="Fix versions") as exc_info:
+        provider.list_milestones()
+
+    error_text = str(exc_info.value)
+    assert "check work_items.youtrack.project" not in error_text
+    assert "add" in error_text.lower()
+
+
 def test_create_milestone_in_engine_mode_creates_a_bundle_value(provider, fake):
     milestone = provider.create_milestone("Sprint 3", target="2025-06-01", description="mid-year")
 
