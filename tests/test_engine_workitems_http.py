@@ -124,6 +124,80 @@ def test_request_json_maps_500_to_transport_error(echo_server):
         workitems_http.request_json(_url(echo_server), token="s3cr3t")
 
 
+# -- error_description enrichment (manual-check finding F4/LOW) -----------
+
+
+def test_request_json_includes_the_trackers_error_description_on_a_400(echo_server):
+    # Verified against a real instance: POST /api/issues with a short
+    # name (not the internal id) in project.id responds HTTP 400
+    # {"error": "bad_request", "error_description": "Invalid structure
+    # of entity id: CT"} -- dropping that text left a caller with just
+    # "HTTP 400" and no idea why.
+    _EchoHandler.response_code = 400
+    _EchoHandler.response_body = json.dumps(
+        {"error": "bad_request", "error_description": "Invalid structure of entity id: CT"}
+    ).encode("utf-8")
+
+    with pytest.raises(workitems_http.TransportError, match="Invalid structure of entity id: CT"):
+        workitems_http.request_json(_url(echo_server), token="s3cr3t")
+
+
+def test_request_json_includes_the_error_description_on_a_404_and_401(echo_server):
+    for code in (404, 401):
+        _EchoHandler.response_code = code
+        _EchoHandler.response_body = json.dumps({"error_description": f"detail for {code}"}).encode("utf-8")
+
+        exc_type = workitems_http.NotFoundError if code == 404 else workitems_http.AuthError
+        with pytest.raises(exc_type, match=f"detail for {code}"):
+            workitems_http.request_json(_url(echo_server), token="s3cr3t")
+
+
+def test_request_json_caps_the_error_description_length(echo_server):
+    _EchoHandler.response_code = 400
+    _EchoHandler.response_body = json.dumps({"error_description": "x" * 5000}).encode("utf-8")
+
+    with pytest.raises(workitems_http.TransportError) as exc_info:
+        workitems_http.request_json(_url(echo_server), token="s3cr3t")
+
+    assert "x" * 400 not in str(exc_info.value)
+    assert "x" * 100 in str(exc_info.value)
+
+
+def test_request_json_sanitizes_control_characters_in_the_error_description(echo_server):
+    _EchoHandler.response_code = 400
+    _EchoHandler.response_body = json.dumps({"error_description": "pwned\x1b]0;pwned\x07"}).encode("utf-8")
+
+    with pytest.raises(workitems_http.TransportError) as exc_info:
+        workitems_http.request_json(_url(echo_server), token="s3cr3t")
+
+    message = str(exc_info.value)
+    assert "\x1b" not in message
+    assert "\x07" not in message
+    assert "\\x1b" in message
+
+
+def test_request_json_never_leaks_the_token_via_the_error_description(echo_server):
+    _EchoHandler.response_code = 400
+    _EchoHandler.response_body = json.dumps({"error_description": "token was Bearer s3cr3t, rejected"}).encode(
+        "utf-8"
+    )
+
+    with pytest.raises(workitems_http.TransportError) as exc_info:
+        workitems_http.request_json(_url(echo_server), token="s3cr3t")
+
+    assert "s3cr3t" not in str(exc_info.value)
+
+
+def test_request_json_falls_back_cleanly_when_the_error_body_has_no_description(echo_server):
+    _EchoHandler.response_code = 400
+    _EchoHandler.response_body = b"not json at all"
+
+    with pytest.raises(workitems_http.TransportError) as exc_info:
+        workitems_http.request_json(_url(echo_server), token="s3cr3t")
+
+    assert str(exc_info.value).endswith("HTTP 400")
+
+
 def test_request_json_never_follows_a_redirect(echo_server):
     _EchoHandler.redirect_target = "/elsewhere"
 
