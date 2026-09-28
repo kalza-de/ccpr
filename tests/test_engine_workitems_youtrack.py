@@ -442,6 +442,32 @@ def test_provider_rejects_an_empty_string_inside_a_list_entry():
         )
 
 
+def test_provider_rejects_a_non_string_entry():
+    # NIT (round 3): only reachable via direct YouTrackConfig
+    # construction (the schema loader itself already rejects a
+    # non-string dict[str, str | list[str]] entry, see
+    # test_schema_config.py) -- but this module re-checks
+    # independently of the schema by design (same stance as
+    # _validate_id_shape()'s own docstring). An int used to slip
+    # through silently (truthy, hashable) instead of being rejected.
+    bad_map = {**PRIORITY_MAP, "critical": 5}
+    with pytest.raises(WorkItemValidationError, match="critical"):
+        YouTrackWorkItemProvider(
+            "/proj", make_config(priority_map=bad_map), token="t", request_json=lambda *a, **k: None
+        )
+
+
+def test_provider_rejects_a_nested_list_entry():
+    # A nested list used to raise a bare TypeError ("unhashable type:
+    # 'list'") from the `in seen` membership check instead of a clean
+    # WorkItemValidationError.
+    bad_map = {**PRIORITY_MAP, "critical": ["Critical", ["nested"]]}
+    with pytest.raises(WorkItemValidationError, match="critical"):
+        YouTrackWorkItemProvider(
+            "/proj", make_config(priority_map=bad_map), token="t", request_json=lambda *a, **k: None
+        )
+
+
 def test_get_item_reads_either_listed_tracker_value_back_to_the_same_ccpr_value(fake, tmp_path):
     # YouTrack's default Priority bundle has 5 values (Show-stopper,
     # Critical, Major, Normal, Minor) vs ccpr's 4 -- both "Critical" and
