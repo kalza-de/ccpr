@@ -14,14 +14,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _engine_test_helpers import init_repo, make_resolution  # noqa: E402
+from _engine_test_helpers import init_repo, make_resolution, make_resolved_playbook  # noqa: E402
 
 from ccpr import credentials  # noqa: E402
 from ccpr._vendor import yaml  # noqa: E402
 from ccpr.engine import flow, inbox, integrity, runs, session  # noqa: E402
 from ccpr.hooks import context  # noqa: E402
 from ccpr.hooks.context_harness import ContextResult  # noqa: E402
-from ccpr.resolver import resolve  # noqa: E402
+from ccpr.resolver import Resolution, resolve  # noqa: E402
 from ccpr.schema.run import Decision  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -182,6 +182,68 @@ def test_open_runs_overview_caps_the_list_with_an_overflow_note(tmp_path):
     lines = context.open_runs_overview(resolution, project)
 
     assert len(lines) == context.MAX_OPEN_RUNS_SHOWN + 1
+    assert "3 more" in lines[-1]
+
+
+# ---------------------------------------------------------------------------
+# available_playbooks_overview
+# ---------------------------------------------------------------------------
+
+
+def _resolution_with_playbooks(summaries_by_id):
+    """A `Resolution` carrying one `ResolvedPlaybook` per `id -> summary`
+    entry -- `make_resolution()` only ever builds a single-playbook
+    resolution, which is too little to exercise sorting/capping here.
+    """
+    playbooks = {
+        playbook_id: make_resolved_playbook(playbook_id, ["impl"], summary=summary)
+        for playbook_id, summary in summaries_by_id.items()
+    }
+    return Resolution(sources=[], playbooks=playbooks, errors=[], warnings=[])
+
+
+def test_available_playbooks_overview_is_empty_when_no_playbooks():
+    resolution = _resolution_with_playbooks({})
+
+    assert context.available_playbooks_overview(resolution) == []
+
+
+def test_available_playbooks_overview_lists_id_and_summary():
+    resolution = _resolution_with_playbooks({"bugfix": "Fix a single bug, test-first."})
+
+    lines = context.available_playbooks_overview(resolution)
+
+    assert len(lines) == 1
+    assert "bugfix" in lines[0]
+    assert "Fix a single bug, test-first." in lines[0]
+
+
+def test_available_playbooks_overview_is_sorted_by_id():
+    resolution = _resolution_with_playbooks({"tutor": "explain", "bugfix": "fix", "zzz-playbook": "last"})
+
+    lines = context.available_playbooks_overview(resolution)
+
+    ids_in_order = [line.split(" -- ")[0].removeprefix("- ") for line in lines]
+    assert ids_in_order == ["bugfix", "tutor", "zzz-playbook"]
+
+
+def test_available_playbooks_overview_sanitizes_control_characters_in_summary():
+    resolution = _resolution_with_playbooks({"bugfix": "evil\x1b[31msummary\x07 with\ncontrol chars"})
+
+    lines = context.available_playbooks_overview(resolution)
+
+    assert "\x1b" not in lines[0]
+    assert "\x07" not in lines[0]
+    assert "\n" not in lines[0]
+
+
+def test_available_playbooks_overview_caps_the_list_with_an_overflow_note():
+    summaries_by_id = {f"playbook-{i:02d}": f"summary {i}" for i in range(context.MAX_PLAYBOOKS_SHOWN + 3)}
+    resolution = _resolution_with_playbooks(summaries_by_id)
+
+    lines = context.available_playbooks_overview(resolution)
+
+    assert len(lines) == context.MAX_PLAYBOOKS_SHOWN + 1
     assert "3 more" in lines[-1]
 
 
@@ -625,6 +687,38 @@ def test_build_session_start_context_shows_the_bound_run_after_starting_one(tmp_
 
     assert run_state.run in result.text
     assert "impl-phase" in result.text
+
+
+def test_build_session_start_context_lists_available_playbooks(tmp_path):
+    project = _new_project(tmp_path)
+
+    result = context.build_session_start_context(
+        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "Available playbooks:" in result.text
+    # The fixture playbook from .ccpr-local, plus ccpr's own shipped ones.
+    assert "guard-test -- fixture playbook for the context hooks' integration tests." in result.text
+    assert "bugfix" in result.text
+    assert "tutor" in result.text
+
+
+def test_build_session_start_context_still_shows_the_brief_when_available_playbooks_overview_raises(
+    tmp_path, monkeypatch
+):
+    project = _new_project(tmp_path)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "available_playbooks_overview", _boom)
+
+    result = context.build_session_start_context(
+        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "orchestrator" in result.text.lower()
+    assert "available playbooks unavailable" in result.text
 
 
 def test_build_session_start_context_is_resilient_to_an_unsafe_session_id(tmp_path):

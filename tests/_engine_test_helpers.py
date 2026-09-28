@@ -63,6 +63,7 @@ def make_resolved_playbook(
     repeats=None,
     dod=None,
     exit_criteria=None,
+    summary="test playbook",
 ):
     """A `ResolvedPlaybook` built directly from dataclasses (not the
     file-based resolver) so engine tests don't need real playbook/phase
@@ -83,7 +84,7 @@ def make_resolved_playbook(
         id=playbook_id,
         version=version,
         title=playbook_id.title(),
-        summary="test playbook",
+        summary=summary,
         work_item=WorkItemPolicy(mode=work_item_mode, types=work_item_types),
         phases=[
             PhaseEntry(use=phase_id, outcomes=outcomes.get(phase_id), repeat=repeats.get(phase_id))
