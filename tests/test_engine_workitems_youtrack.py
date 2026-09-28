@@ -841,6 +841,10 @@ def test_list_items_scopes_the_search_query_to_the_configured_project(provider, 
     assert {i.fields.id for i in items} == {"TEST-1"}
 
 
+def _listing_requests(fake):
+    return [u for u in fake.seen_urls if u.split("?", 1)[0].endswith("/issues") and "query=" in u]
+
+
 def test_list_items_resolves_and_caches_the_project_ids(provider, fake):
     fake.seed_issue("TEST-1", **_basic_fields())
 
@@ -852,6 +856,86 @@ def test_list_items_resolves_and_caches_the_project_ids(provider, fake):
     # docstring) -- still only once per provider instance, then cached.
     project_lookup_requests = [u for u in fake.seen_urls if u.endswith("fields=id,shortName")]
     assert len(project_lookup_requests) == 1  # resolved once, then cached
+
+    # IC-71: this test used to also demonstrate two list_items() calls
+    # hitting the tracker's issue search twice -- the full listing
+    # itself is now cached per provider instance too (see
+    # _fetch_all_issues()'s own docstring), so that's deliberately no
+    # longer true; see the dedicated caching tests below for why.
+    assert len(_listing_requests(fake)) == 1
+
+
+# -- per-instance caching of the full listing (IC-71) ----------------------
+
+
+def test_list_items_fetches_the_full_listing_at_most_once_per_provider_instance(provider, fake):
+    """Mirrors one gate evaluation (`ccpr.engine.gate._check_epic_done`/
+    `_check_milestone_done`/`_check_epic_planned` each call
+    `provider.list_items()` with a different filter against the same
+    provider instance): several `list_items()` calls with different
+    filters must trigger the underlying full-listing fetch (`GET
+    /issues?query=...`) at most once, not once per call -- a provider
+    instance never outlives one CLI command (`workitems.get_provider()`
+    builds a fresh one per invocation), so caching the raw listing for
+    the instance's whole lifetime is safe.
+    """
+    fake.seed_issue("EPIC-1", **_basic_fields(type_name="Epic"))
+    fake.seed_issue("TEST-1", **_basic_fields(links=[_inward_subtask_link("EPIC-1")], versions=["Sprint 1"]))
+    fake.seed_issue("TEST-2", **_basic_fields(state_name="Fixed"))
+
+    provider.list_items(epic="EPIC-1")
+    provider.list_items(milestone="Sprint 1")
+    provider.list_items(state="done")
+    provider.list_items()
+
+    assert len(_listing_requests(fake)) == 1
+
+
+def test_list_items_sees_a_change_made_through_this_same_provider_instance(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(state_name="Open"))
+
+    before = provider.list_items()
+    assert [i.fields.state for i in before] == ["open"]
+
+    provider.set_state("TEST-1", "done")
+
+    after = provider.list_items()
+    assert [i.fields.state for i in after] == ["done"]
+    # The write forced a second full listing -- the cache is dropped
+    # before every non-GET request is sent (see _request()'s own
+    # docstring), not served stale after a write in the same command.
+    assert len(_listing_requests(fake)) == 2
+
+
+def test_list_items_refetches_after_a_write_request_that_raises(provider, fake):
+    """A write that never actually reaches the tracker (rejected before
+    the response comes back) must still drop the cache -- IC-71's own
+    requirement is "before every write request is sent (not after
+    success)", precisely so a partially failed write never leaves a
+    stale listing cached behind it.
+    """
+    fake.seed_issue("TEST-1", **_basic_fields(state_name="Open"))
+    real_request_json = provider._request_json
+
+    def _failing_request_json(url, *, method="GET", **kwargs):
+        if method != "GET":
+            raise TransportError("simulated: the tracker rejected this write")
+        return real_request_json(url, method=method, **kwargs)
+
+    provider.list_items()  # warms the cache
+
+    provider._request_json = _failing_request_json
+    with pytest.raises(WorkItemError):
+        provider.set_state("TEST-1", "done")
+    provider._request_json = real_request_json
+
+    # Seeded directly in the fake -- not through this provider, so a
+    # still-cached listing would never see it.
+    fake.seed_issue("TEST-2", **_basic_fields(state_name="Open"))
+    items = provider.list_items()
+
+    assert {i.fields.id for i in items} == {"TEST-1", "TEST-2"}
+    assert len(_listing_requests(fake)) == 2
 
 
 # -- _resolve_project_ids() trusts the tracker's response (round 3 MEDIUM) -
