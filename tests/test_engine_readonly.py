@@ -2,7 +2,6 @@
 phase's gate compares against to detect whether anything changed.
 """
 
-import hashlib
 import subprocess
 from pathlib import Path
 
@@ -10,7 +9,7 @@ import pytest
 
 from ccpr.engine import gitops, readonly
 
-from _engine_test_helpers import commit_all, init_repo
+from _engine_test_helpers import commit_all, git, init_repo
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -24,11 +23,11 @@ def project(tmp_path):
     return root
 
 
-def test_compute_baseline_returns_head_and_a_status_hash(project):
-    baseline = readonly.compute_baseline(project)
+def test_compute_baseline_returns_a_phase_and_a_tree_hash(project):
+    baseline = readonly.compute_baseline(project, phase="review")
 
-    assert len(baseline.head) == 40
-    assert isinstance(baseline.status_hash, str) and baseline.status_hash
+    assert baseline.phase == "review"
+    assert len(baseline.tree) == 40
 
 
 def test_baseline_unchanged_when_nothing_changes(project):
@@ -54,7 +53,24 @@ def test_baseline_unchanged_by_a_file_inside_ccpr_state(project):
     assert readonly.baseline_changed(project, baseline) is False
 
 
-def test_baseline_changed_by_a_new_commit(project):
+def test_baseline_unchanged_by_a_tracked_change_inside_ccpr_state(project):
+    """A tracked `.ccpr-state/` file (already committed once, e.g. an
+    earlier run's boundary commit) edited further during the read-only
+    phase must not trip the check either -- not just a brand new
+    untracked one.
+    """
+    state_dir = project / ".ccpr-state" / "runs"
+    state_dir.mkdir(parents=True)
+    (state_dir / "some-run.md").write_text("---\nrun: x\n---\n")
+    commit_all(project, "a run boundary commit")
+    baseline = readonly.compute_baseline(project)
+
+    (state_dir / "some-run.md").write_text("---\nrun: x\nphase: p2\n---\n")
+
+    assert readonly.baseline_changed(project, baseline) is False
+
+
+def test_baseline_changed_by_a_new_commit_touching_a_project_file(project):
     baseline = readonly.compute_baseline(project)
     (project / "README.md").write_text("project, updated\n")
     commit_all(project, "a commit made during a read-only phase")
@@ -62,33 +78,101 @@ def test_baseline_changed_by_a_new_commit(project):
     assert readonly.baseline_changed(project, baseline) is True
 
 
-def test_compute_baseline_raises_when_git_status_fails(project, monkeypatch):
+def test_baseline_unchanged_by_a_commit_touching_only_ccpr_state(project):
+    """Regression (IC-75): a failed gate verdict commits the run file
+    (`gitops.commit_only()`, touching only `.ccpr-state/`) -- that must
+    never trip the read-only check on its own, even though it moves
+    `HEAD`. The bug this guards against: comparing `HEAD` identity
+    instead of content meant every retry after one legitimate failure
+    was rejected, on an otherwise clean tree.
+    """
+    baseline = readonly.compute_baseline(project)
+
+    state_dir = project / ".ccpr-state" / "runs"
+    state_dir.mkdir(parents=True)
+    run_file = state_dir / "some-run.md"
+    run_file.write_text("---\nrun: x\n---\n")
+    gitops.commit_only(project, ".ccpr-state/runs/some-run.md", "chore(ccpr): gate-fail boundary")
+
+    assert readonly.baseline_changed(project, baseline) is False
+
+
+def test_regression_gate_retry_passes_after_a_gate_fail_commit_and_a_revert(project):
+    """Full regression scenario (IC-75): a read-only phase's gate fails
+    on a real change; the change is reverted; the *next* gate call must
+    pass, even though the engine's own gate-fail commit (touching only
+    `.ccpr-state/`) already moved `HEAD` in between.
+    """
+    baseline = readonly.compute_baseline(project)
+
+    (project / "orchestrator-edit.md").write_text("oops\n")
+    assert readonly.baseline_changed(project, baseline) is True
+
+    (project / "orchestrator-edit.md").unlink()
+    state_dir = project / ".ccpr-state" / "runs"
+    state_dir.mkdir(parents=True)
+    run_file = state_dir / "some-run.md"
+    run_file.write_text("---\nrun: x\nlast_gate: failed\n---\n")
+    gitops.commit_only(project, ".ccpr-state/runs/some-run.md", "chore(ccpr): gate-fail boundary")
+
+    assert readonly.baseline_changed(project, baseline) is False
+
+
+def test_baseline_changed_by_a_new_untracked_file(project):
+    baseline = readonly.compute_baseline(project)
+    (project / "new-untracked.txt").write_text("surprise\n")
+
+    assert readonly.baseline_changed(project, baseline) is True
+
+
+def test_baseline_unchanged_by_a_new_ignored_file(project):
+    (project / ".gitignore").write_text("*.log\n")
+    commit_all(project, "add gitignore")
+    baseline = readonly.compute_baseline(project)
+
+    (project / "noisy.log").write_text("ignored\n")
+
+    assert readonly.baseline_changed(project, baseline) is False
+
+
+def test_baseline_changed_by_further_edits_to_a_file_already_modified_at_phase_start(project):
+    """Regression (IC-75, second pre-existing gap): the old
+    `git status` porcelain-based hash only captured *that* a file was
+    modified (` M foo`), not its content -- a file already dirty when
+    the phase began stayed ` M foo` however much it was edited further
+    during the phase, so those edits went undetected. Comparing tree
+    content instead of status codes must catch this.
+    """
+    (project / "README.md").write_text("already dirty before the phase begins\n")
+    baseline = readonly.compute_baseline(project)
+
+    (project / "README.md").write_text("edited further during the read-only phase\n")
+
+    assert readonly.baseline_changed(project, baseline) is True
+
+
+def test_compute_baseline_does_not_modify_the_real_index(project):
+    (project / "staged.txt").write_text("staged content\n")
+    git(project, "add", "staged.txt")
+    before = git(project, "ls-files", "--stage")
+
+    readonly.compute_baseline(project)
+
+    after = git(project, "ls-files", "--stage")
+    assert after == before
+    # the staged addition itself must still be staged afterwards
+    assert "staged.txt" in after
+
+
+def test_compute_baseline_raises_when_git_add_fails(project, monkeypatch):
     real_run = subprocess.run
 
     def _fake_run(args, **kwargs):
-        if "status" in args:
-            return subprocess.CompletedProcess(args, returncode=128, stdout=b"", stderr=b"fatal: boom")
+        if "add" in args:
+            return subprocess.CompletedProcess(args, returncode=128, stderr="fatal: boom")
         return real_run(args, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", _fake_run)
 
     with pytest.raises(gitops.GitError):
         readonly.compute_baseline(project)
-
-
-def test_status_hash_does_not_let_a_newline_in_a_filename_forge_a_record_boundary(project, tmp_path):
-    # Two renames (a -> b, c -> d) must hash differently from one crafted
-    # rename whose origin path contains an embedded newline shaped to
-    # look like a second record under the old newline-joined encoding.
-    real_entries = [
-        readonly._StatusEntry(code="R ", path="a", orig_path="b"),
-        readonly._StatusEntry(code="R ", path="c", orig_path="d"),
-    ]
-    crafted_entries = [
-        readonly._StatusEntry(code="R ", path="a", orig_path="b\nR  c d"),
-    ]
-
-    def _hash(entries):
-        return hashlib.sha256(readonly._canonical_bytes(entries)).hexdigest()
-
-    assert _hash(real_entries) != _hash(crafted_entries)

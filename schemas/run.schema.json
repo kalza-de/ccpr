@@ -294,22 +294,17 @@
           "type": "string",
           "description": "phase id this baseline was recorded for"
         },
-        "head": {
+        "tree": {
           "type": "string",
-          "description": "HEAD commit SHA of the project at phase start"
-        },
-        "status_hash": {
-          "type": "string",
-          "description": "hash of `git status --porcelain=v1 -z`, .ccpr-state/ paths excluded"
+          "description": "git tree hash of the project outside .ccpr-state/ at phase start"
         }
       },
       "additionalProperties": false,
       "required": [
         "phase",
-        "head",
-        "status_hash"
+        "tree"
       ],
-      "description": "Git state recorded when a `read_only` phase begins, so its gate\n    can detect whether anything changed during the phase."
+      "description": "Git state recorded when a `read_only` phase begins, so its gate\n    can detect whether anything changed during the phase.\n\n    Compares content, not commit identity (IC-75): `tree` is a git\n    tree object hash of the project's working tree outside\n    `.ccpr-state/` (tracked + untracked files, ignored files\n    excluded), not `HEAD`. A `HEAD`-based comparison broke on its own\n    gate-fail path -- a failed gate verdict commits the run file\n    (touching only `.ccpr-state/`), which moves `HEAD` without the\n    working tree actually changing, so every retry after one\n    legitimate failure was rejected even on a clean tree. Comparing\n    tree content sidesteps that entirely: a commit that touches only\n    `.ccpr-state/` never changes this hash, no matter how many times\n    `HEAD` moves."
     }
   }
 }

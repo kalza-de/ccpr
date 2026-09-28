@@ -301,15 +301,34 @@ def test_read_only_baseline_defaults_to_none():
 def test_read_only_baseline_round_trips():
     data = {
         **VALID,
-        "read_only_baseline": {"phase": "p5-implementation", "head": "deadbeef", "status_hash": "abc123"},
+        "read_only_baseline": {"phase": "p5-implementation", "tree": "deadbeef"},
     }
 
     instance, issues = load_dataclass(data, RunState)
 
     assert issues == []
-    assert instance.read_only_baseline == ReadOnlyBaseline(
-        phase="p5-implementation", head="deadbeef", status_hash="abc123"
-    )
+    assert instance.read_only_baseline == ReadOnlyBaseline(phase="p5-implementation", tree="deadbeef")
+
+
+def test_read_only_baseline_rejects_the_pre_ic_75_head_and_status_hash_shape():
+    """A run file predating IC-75 can still carry the old `head`/
+    `status_hash` baseline shape -- there is no migration shim
+    (pre-1.0): it must fail loudly with a message pointing at the
+    replacement field, not be silently ignored or half-loaded as a
+    baseline missing its now-required `tree`.
+    """
+    data = {
+        **VALID,
+        "read_only_baseline": {"phase": "p5-implementation", "head": "deadbeef", "status_hash": "abc123"},
+    }
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert instance is None
+    issue_paths = {i.field_path: i.reason for i in issues}
+    assert "removed" in issue_paths["read_only_baseline.head"]
+    assert "removed" in issue_paths["read_only_baseline.status_hash"]
+    assert any(i.field_path == "read_only_baseline.tree" and "missing" in i.reason for i in issues)
 
 
 def test_iteration_base_defaults_to_none():
