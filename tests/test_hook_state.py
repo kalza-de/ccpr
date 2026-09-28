@@ -372,6 +372,103 @@ def test_bash_fd_dup_glued_to_a_command_word_ending_in_a_digit_does_not_eat_the_
     assert ".ccpr-state" in _fragments_mentioned(result.reason)
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat-2>&1 .ccpr-state/runs/evil.md",
+        ".ccpr/bin/ccpr status foo-2>&1 .ccpr-state/runs/evil.md",
+        "x.2>&1 .ccpr-state/runs/evil.md",
+        "a/2>&1 .ccpr-state/runs/evil.md",
+        "foo-2>/dev/null .ccpr-state/runs/evil.md",
+        ".ccpr/bin/ccpr status foo-2>/dev/null .ccpr-state/runs/evil.md",
+    ],
+)
+def test_bash_redirect_glued_onto_a_word_ending_in_a_non_word_boundary_character_stays_denied(tmp_path, command):
+    """`-`/`.`/`/` are not `\\w`, but bash's own word lexing still keeps
+    a digit glued onto them as part of the same word: `foo-2>&1` is the
+    word `foo-2` followed by a bare, sourceless `>&1`, not fd 2
+    duplicated to fd 1 (confirmed with `bash -x -c`). A source-digit
+    guard that only excludes `\\w` (letters/digits/underscore) misses
+    this and wrongly neutralises the trailing digit anyway, which a
+    pentest reproduced against the first fix pass as a MEDIUM
+    regression: both `cat-2>&1 <protected-path>` and a
+    `.ccpr/bin/ccpr ... foo-2>&1 <protected-path>` wrapper call came
+    back allowed. `_FD_SOURCE_BOUNDARY` requires the character right
+    before the match to be whitespace, a shell operator, or the start
+    of the command instead.
+    """
+    payload = _payload(tool_input={"command": command}, tool_name="Bash")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat f 2>&1",
+        "cmd;2>&1",
+        "2>/dev/null cat f",
+    ],
+)
+def test_bash_redirect_after_a_genuine_word_boundary_still_neutralises(tmp_path, command):
+    """The stricter `_FD_SOURCE_BOUNDARY` guard must not regress the
+    ordinary case -- a digit preceded by whitespace, a `;`, or the very
+    start of the command is still an unambiguous fd-dup/dev-null source
+    and gets neutralised exactly as before.
+    """
+    payload = _payload(tool_input={"command": command}, tool_name="Bash")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_wrapper_call_piped_with_stderr_via_pipe_ampersand_is_still_checked(tmp_path):
+    """`|&` is bash shorthand for `2>&1 |` (pipe both stdout and stderr)
+    -- two of this splitter's own separator characters glued together,
+    not a redirect token this guard neutralises. It must still split
+    into two segments, each judged on its own merits: the wrapper call
+    is fine, but `tee`-ing into a protected path is not.
+    """
+    payload = _payload(
+        tool_input={"command": ".ccpr/bin/ccpr status |& tee .ccpr-state/runs/evil.md"}, tool_name="Bash"
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
+def test_bash_neutralised_fd_dup_followed_by_a_real_write_via_and_and_is_still_denied(tmp_path):
+    """Neutralising the harmless `2>&1` in the first half of a `&&`
+    chain must not swallow the `&&` separator itself -- the second,
+    genuinely write-shaped command chained after it is still its own
+    segment and still denied.
+    """
+    payload = _payload(
+        tool_input={"command": ".ccpr/bin/ccpr status 2>&1 && tee .ccpr-state/runs/evil.md"}, tool_name="Bash"
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
+def test_bash_neutralised_fd_dup_followed_by_another_wrapper_call_via_and_and_is_allowed(tmp_path):
+    payload = _payload(
+        tool_input={"command": ".ccpr/bin/ccpr status 2>&1 && .ccpr/bin/ccpr status"}, tool_name="Bash"
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
 def test_bash_subagent_writing_ccpr_local_is_denied(tmp_path):
     payload = _payload(
         tool_name="Bash",
