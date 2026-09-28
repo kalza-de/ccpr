@@ -11,10 +11,67 @@ slice has since landed, so the duplicate was folded back in here.
 """
 
 import json
+from datetime import date
 
 from _cli_engine_test_helpers import make_project, run_ccpr
 from ccpr.commands import status_cmd
 from ccpr.engine import workitems as workitems_mod
+from ccpr.engine.workitems.provider import Item
+from ccpr.schema.workitem import Milestone, WorkItem
+
+
+class _CountingListItemsProvider:
+    """A stub `WorkItemProvider` recording every `list_items()` call --
+    used to prove `_overdue_milestones()` (IC-71) no longer calls
+    `list_items(milestone=name)` once per distinct milestone among the
+    epic's open items. `list_milestones()`/`list_items()` themselves
+    filter project-wide over `items`, exactly like a real provider.
+    """
+
+    def __init__(self, *, milestones, items):
+        self._milestones = milestones
+        self._items = items
+        self.list_items_calls = []
+
+    def list_milestones(self):
+        return self._milestones
+
+    def list_items(self, *, epic=None, milestone=None, state=None):
+        self.list_items_calls.append({"epic": epic, "milestone": milestone, "state": state})
+        items = self._items
+        if epic is not None:
+            items = [i for i in items if i.fields.parent == epic]
+        if milestone is not None:
+            items = [i for i in items if i.fields.milestone == milestone]
+        if state is not None:
+            items = [i for i in items if i.fields.state == state]
+        return items
+
+
+def _item(item_id, *, milestone, state="open"):
+    return Item(
+        fields=WorkItem(id=item_id, title=item_id, type="task", state=state, priority="medium", milestone=milestone),
+        body="",
+    )
+
+
+def test_overdue_milestones_calls_list_items_at_most_once_regardless_of_milestone_count():
+    # Three distinct milestones among the epic's open items used to
+    # mean three separate provider.list_items(milestone=name) calls --
+    # _overdue_milestones() must now stay at (at most) one list_items()
+    # call no matter how many distinct milestones are involved.
+    milestones = [
+        Milestone(name="m1", target="2000-01-01"),  # overdue: past + still open
+        Milestone(name="m2", target="2000-01-01"),  # overdue: past + still open
+        Milestone(name="m3", target="2099-01-01"),  # not overdue: future target
+    ]
+    all_items = [_item("wi-1", milestone="m1"), _item("wi-2", milestone="m2"), _item("wi-3", milestone="m3")]
+    provider = _CountingListItemsProvider(milestones=milestones, items=all_items)
+
+    overdue = status_cmd._overdue_milestones(provider, all_items, today=date(2026, 1, 1))
+
+    assert {m["name"] for m in overdue} == {"m1", "m2"}
+    assert len(provider.list_items_calls) <= 1
 
 
 class _ExplodingProvider:
