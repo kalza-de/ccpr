@@ -278,6 +278,100 @@ def test_bash_write_via_git_update_index_is_denied(tmp_path):
     assert ".ccpr-state" in _fragments_mentioned(result.reason)
 
 
+# --- Bash: fd-dup/close and /dev/null redirects are not writes (IC-76) --
+
+
+def test_bash_wrapper_call_with_stderr_duplicated_to_stdout_is_allowed(tmp_path):
+    """`2>&1` duplicates an already-open file descriptor -- it never
+    touches the filesystem. The segment splitter used to treat the lone
+    `&` inside it as bash's own background operator, breaking
+    `.ccpr/bin/ccpr ... 2>&1` into a segment ending in the now
+    write-shaped-looking `2>` (real-world trigger for this bug: a
+    `--help`/diagnostic invocation piping stderr into stdout).
+    """
+    payload = _payload(tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr runs start --help 2>&1"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_wrapper_call_with_stderr_redirected_to_stdout_then_piped_is_allowed(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr status --json 2>&1 | head"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+@pytest.mark.parametrize(
+    "redirect",
+    ["2>&1", ">&2", ">&-", "2>&-", "12>&1"],
+)
+def test_bash_fd_dup_or_close_redirect_on_a_protected_path_mention_is_allowed(tmp_path, redirect):
+    payload = _payload(tool_name="Bash", tool_input={"command": f".ccpr/bin/ccpr status {redirect}"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+@pytest.mark.parametrize(
+    "redirect",
+    [">/dev/null", "2>/dev/null", "> /dev/null", "&>/dev/null"],
+)
+def test_bash_redirect_to_dev_null_on_a_protected_path_mention_is_allowed(tmp_path, redirect):
+    payload = _payload(tool_name="Bash", tool_input={"command": f".ccpr/bin/ccpr status {redirect}"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+@pytest.mark.parametrize(
+    "redirect",
+    [
+        ">&file",  # csh-style "redirect both streams to a file" -- a real write, not an fd dup
+        "&>file",
+        "&>>file",
+        ">|file",  # noclobber override -- still a write
+        "1>file",
+        ">>file",
+        ">/dev/null.x",  # not the exact /dev/null path
+        ">/dev/nullx",
+        ">/dev/null/../..",
+        '>"/dev/null"',  # quoted -- this guard never parses quotes, stays write-shaped
+        ">& 1",  # whitespace inside the token -- ambiguous, stays denied
+        ">&$FD",  # variable target -- ambiguous, stays denied
+        '>&"1"',  # quoted target -- ambiguous, stays denied
+    ],
+)
+def test_bash_redirect_that_still_writes_on_a_protected_path_is_denied(tmp_path, redirect):
+    payload = _payload(tool_name="Bash", tool_input={"command": f"echo x {redirect} .ccpr-state/runs/evil.md"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
+def test_bash_fd_dup_glued_to_a_command_word_ending_in_a_digit_does_not_eat_the_digit(tmp_path):
+    """`cat2>&1` is the word `cat2` (bash only treats a purely-digit
+    token immediately before `>` as a duplication *source*, and "cat2"
+    isn't one) followed by a bare, harmless `>&1` -- not the read-only
+    `cat` command. Neutralising the fd-dup token must not consume the
+    trailing digit that's actually part of the preceding word: doing so
+    would turn `cat2>&1 ...` into `cat ...`, making the read-only-shaped
+    check wrongly match a command it was never given.
+    """
+    payload = _payload(tool_input={"command": "cat2>&1 .ccpr-state/runs/a.md"}, tool_name="Bash")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
 def test_bash_subagent_writing_ccpr_local_is_denied(tmp_path):
     payload = _payload(
         tool_name="Bash",
