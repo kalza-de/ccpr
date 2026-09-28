@@ -113,6 +113,44 @@ def test_field_comment_strips_a_leading_noqa_lint_directive():
     assert "noqa" not in schema["properties"]["mode"]["description"]
 
 
+def test_annotated_list_gets_min_items():
+    # NIT (round 3): the generator had no way at all to express a JSON
+    # Schema constraint beyond what a plain type hint already carries
+    # -- typing.Annotated[list[X], MinItems(n)] is the minimal way to
+    # add one without touching the runtime YAML loader at all (it
+    # calls typing.get_type_hints() without include_extras=True, which
+    # strips Annotated metadata transparently -- see jsonschema_gen's
+    # own module docstring on why this is safe).
+    from typing import Annotated
+
+    from ccpr.schema.jsonschema_gen import MinItems
+
+    @dataclass
+    class WithMinItems:
+        values: Annotated[list[str], MinItems(1)]
+
+    schema = generate_schema(WithMinItems)
+
+    values_schema = schema["properties"]["values"]
+    assert values_schema["type"] == "array"
+    assert values_schema["items"] == {"type": "string"}
+    assert values_schema["minItems"] == 1
+
+
+def test_youtrack_map_fields_require_a_non_empty_list():
+    from ccpr.schema.config import YouTrackConfig
+
+    schema = generate_schema(YouTrackConfig)
+
+    for field_name in ("type_map", "state_map", "priority_map"):
+        array_branch = next(
+            member
+            for member in schema["properties"][field_name]["anyOf"][0]["additionalProperties"]["anyOf"]
+            if member.get("type") == "array"
+        )
+        assert array_branch["minItems"] == 1
+
+
 def test_registry_covers_all_ten_file_kinds():
     assert set(SCHEMA_REGISTRY) == {
         "playbook",
