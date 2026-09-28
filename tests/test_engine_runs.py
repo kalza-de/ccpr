@@ -11,8 +11,10 @@ import shutil
 
 import pytest
 
-from ccpr.engine import gitops, runs, workitems
+from ccpr._vendor import yaml
+from ccpr.engine import gitops, integrity, runs, workitems
 from ccpr.schema.criteria import WorkItemsCriterion
+from ccpr.schema.frontmatter import extract_frontmatter
 from ccpr.schema.run import Decision, EntryDeclaration, RunState
 
 from _engine_test_helpers import (
@@ -633,6 +635,33 @@ def test_load_run_raises_run_file_error_for_non_utf8_content(project, ccpr_root)
     run_file.write_bytes(b"\xff\xfe not valid utf-8 at all")
 
     with pytest.raises(runs.RunFileError):
+        runs.load_run(project, state.run)
+
+
+def test_load_run_raises_run_file_error_for_a_pre_ic_75_read_only_baseline_shape(project, ccpr_root):
+    """A run file predating IC-75 can still carry the old `head`/
+    `status_hash` read-only baseline shape on disk -- there is no
+    migration shim (pre-1.0). `load_run()` must reject it loudly with a
+    clear detail, not silently treat it as "no baseline recorded" (a
+    gate would misread that as nothing to compare against, i.e. a
+    silent pass) and not crash with an unhandled exception either.
+    """
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+
+    raw = run_file.read_text(encoding="utf-8")
+    frontmatter = yaml.safe_load(extract_frontmatter(raw).text)
+    frontmatter["read_only_baseline"] = {"phase": state.phase, "head": "deadbeef", "status_hash": "abc123"}
+    frontmatter_text = yaml.safe_dump(frontmatter, sort_keys=False, default_flow_style=False)
+    # Register this exact content as the engine's own last write so the
+    # tamper-check layer (`ccpr.engine.integrity`) trusts it as read --
+    # this test targets schema validation specifically, not tamper
+    # detection.
+    integrity.record_write(project, state.run, frontmatter_text)
+    run_file.write_text(f"---\n{frontmatter_text}---\n", encoding="utf-8")
+
+    with pytest.raises(runs.RunFileError, match="read_only_baseline"):
         runs.load_run(project, state.run)
 
 

@@ -15,7 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.engine import flow, gate, gitops, runs, workitems
+from ccpr._vendor import yaml
+from ccpr.engine import flow, gate, gitops, integrity, runs, workitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
@@ -26,6 +27,7 @@ from ccpr.schema.criteria import (
     ReviewCriterion,
     WorkItemsCriterion,
 )
+from ccpr.schema.frontmatter import extract_frontmatter
 from ccpr.schema.phase import PhaseManifest
 from ccpr.schema.playbook import MilestonePolicy, PhaseEntry, Playbook, WorkItemPolicy
 from ccpr.schema.run import Decision
@@ -1813,6 +1815,30 @@ def test_read_only_phase_gate_errors_when_the_baseline_is_for_a_different_phase(
     result = next(c for c in report.criteria if c.id == "read-only")
     assert result.status == "error"
     assert "no read-only baseline" in result.detail
+
+
+def test_gate_evaluate_rejects_a_run_file_with_a_pre_ic_75_read_only_baseline_shape(project, ccpr_root):
+    """A run file predating IC-75 can still carry the old `head`/
+    `status_hash` baseline shape on disk (no migration shim, pre-1.0).
+    `gate.evaluate()` must never report the read-only criterion as
+    `pass` (or even reach a criterion result at all) for it -- it
+    fails to even load the run, the same clean `RunFileError` every
+    other schema-invalid run file produces.
+    """
+    ro = _manifest("review", read_only=True)
+    resolution = _resolution("pb", ["review"], {"review": ro})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+
+    raw = run_file.read_text(encoding="utf-8")
+    frontmatter = yaml.safe_load(extract_frontmatter(raw).text)
+    frontmatter["read_only_baseline"] = {"phase": state.phase, "head": "deadbeef", "status_hash": "abc123"}
+    frontmatter_text = yaml.safe_dump(frontmatter, sort_keys=False, default_flow_style=False)
+    integrity.record_write(project, state.run, frontmatter_text)
+    run_file.write_text(f"---\n{frontmatter_text}---\n", encoding="utf-8")
+
+    with pytest.raises(runs.RunFileError, match="read_only_baseline"):
+        gate.evaluate(resolution, project, state.run, None)
 
 
 # ---------------------------------------------------------------------------
