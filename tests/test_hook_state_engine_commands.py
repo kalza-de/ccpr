@@ -3,13 +3,19 @@ transition; the main session does, but a human-only action asks the human.
 Rationale: docs/adr/0001-write-protection-layers.md.
 """
 
+import json
+import sys
 from pathlib import Path
 
 import pytest
 
-from ccpr.cli import ENGINE_COMMANDS
-from ccpr.hooks import engine_commands
-from ccpr.hooks.state import decide
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _cli_engine_test_helpers import make_project, run_ccpr  # noqa: E402
+
+from ccpr.cli import ENGINE_COMMANDS  # noqa: E402
+from ccpr.engine import session as session_mod  # noqa: E402
+from ccpr.hooks import engine_commands  # noqa: E402
+from ccpr.hooks.state import decide  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -27,9 +33,11 @@ def _bash(command, *, agent_type=None):
     return body
 
 
-def _decide(command, *, agent_type=None, project_root="/nonexistent-project"):
+def _decide(command, *, agent_type=None, project_root="/nonexistent-project", ccpr_root_override=None):
     return decide(
-        _bash(command, agent_type=agent_type), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project_root)}
+        _bash(command, agent_type=agent_type),
+        ccpr_root=ccpr_root_override or REPO_ROOT,
+        env={"CLAUDE_PROJECT_DIR": str(project_root)},
     )
 
 
@@ -124,3 +132,147 @@ def test_every_engine_command_is_classified():
 
     assert set().union(*groups) == set(ENGINE_COMMANDS)
     assert sum(len(g) for g in groups) == len(ENGINE_COMMANDS)
+
+
+# --- main session: human-only actions ask --------------------------------
+
+REVIEW_EXIT = "  - type: review\n    by: reviewer\n    check: the fix was reviewed\n"
+
+
+def _project_at_triage_gate(tmp_path, *, bind=True):
+    """A project whose run sits at the triage gate: `exit[0]` is manual,
+    `exit[1]` a review criterion. The run is bound to session `sess-1`.
+    """
+    project_root = make_project(tmp_path)
+    manifest = project_root / ".ccpr" / "phases" / "triage" / "manifest.md"
+    text = manifest.read_text(encoding="utf-8")
+    manifest.write_text(text.replace('    check: "the outcome is clear"\n', f'    check: "the outcome is clear"\n{REVIEW_EXIT}'))
+    run_id = _start_bugfix(project_root)
+    run_ccpr(project_root, "step", "done", "investigate")
+    run_ccpr(project_root, "outcome", "bug")
+    if bind:
+        session_mod.bind(project_root, "sess-1", run_id)
+    return project_root
+
+
+def _start_bugfix(project_root):
+    started = run_ccpr(project_root, "runs", "start", "bugfix", "--json")
+    return json.loads(started.stdout)["run"]
+
+
+def _main_decide(command, project_root):
+    return _decide(command, project_root=project_root, ccpr_root_override=project_root / ".ccpr")
+
+
+def test_the_main_session_is_asked_before_judging_a_manual_criterion(tmp_path):
+    project_root = _project_at_triage_gate(tmp_path)
+
+    result = _main_decide("ccpr gate --judge 'exit[0]=pass:looks fine to me'", project_root)
+
+    assert result.asks_human
+    assert "exit[0]" in result.reason
+    assert "manual" in result.reason
+
+
+def test_the_main_session_may_judge_a_review_criterion_without_asking(tmp_path):
+    project_root = _project_at_triage_gate(tmp_path)
+
+    result = _main_decide("ccpr gate --judge 'exit[1]=pass:reviewer approved'", project_root)
+
+    assert result.allowed, result.reason
+
+
+def test_judging_a_manual_and_a_review_criterion_together_asks(tmp_path):
+    project_root = _project_at_triage_gate(tmp_path)
+
+    result = _main_decide("ccpr gate --judge 'exit[1]=pass' --judge 'exit[0]=pass'", project_root)
+
+    assert result.asks_human
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ".ccpr/bin/ccpr gate --judge exit[0]=pass",
+        'cd x && ccpr gate --judge "exit[0]=pass:ok"',
+        "ccpr gate --judge=exit[0]=pass",
+        "ccpr gate --judg 'exit[0]=pass'",
+        "CCPR GATE --JUDGE 'exit[0]=pass'",
+        "ccpr gate --run RUN --judge 'exit[0]=pass'",
+        "ccpr gate --json --judge 'exit[0]=fail:no'",
+    ],
+)
+def test_manual_judge_forms_ask(tmp_path, command):
+    project_root = _project_at_triage_gate(tmp_path)
+    run_id = json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"][0]["run"]
+
+    assert _main_decide(command.replace("RUN", run_id), project_root).asks_human
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ccpr gate --judge 'exit[7]=pass'",  # no such criterion
+        "ccpr gate --judge \"$VERDICT\"",  # id not readable from the text
+        "ccpr gate --judge",  # malformed
+        "ccpr gate --project /elsewhere --judge 'exit[1]=pass'",  # another project: unknown
+        "ccpr gate --run other-9999 --judge 'exit[1]=pass'",  # run that does not exist
+    ],
+)
+def test_a_judgement_whose_criterion_type_cannot_be_determined_asks(tmp_path, command):
+    project_root = _project_at_triage_gate(tmp_path)
+
+    result = _main_decide(command, project_root)
+
+    assert result.asks_human
+    assert "could not" in result.reason
+
+
+def test_a_judgement_with_no_bound_run_asks(tmp_path):
+    project_root = _project_at_triage_gate(tmp_path, bind=False)
+
+    result = _main_decide("ccpr gate --judge 'exit[1]=pass'", project_root)
+
+    assert result.asks_human
+
+
+def test_a_judgement_when_no_gate_is_due_asks(tmp_path):
+    project_root = make_project(tmp_path)
+    session_mod.bind(project_root, "sess-1", _start_bugfix(project_root))
+
+    result = _main_decide("ccpr gate --judge 'exit[0]=pass'", project_root)
+
+    assert result.asks_human
+
+
+def test_a_judgement_without_a_project_root_asks():
+    result = decide(_bash("ccpr gate --judge 'exit[0]=pass'"), ccpr_root=REPO_ROOT, env={})
+
+    assert result.asks_human
+
+
+def test_a_plain_gate_evaluation_needs_no_human(tmp_path):
+    project_root = _project_at_triage_gate(tmp_path)
+
+    assert _main_decide("ccpr gate", project_root).allowed
+    assert _main_decide("ccpr gate --json", project_root).allowed
+
+
+@pytest.mark.parametrize("command", ["ccpr decide gate-1 retry", ".ccpr/bin/ccpr decide gate-1 abort", "ls; ccpr DECIDE d x"])
+def test_the_main_session_is_asked_before_every_decision(command):
+    result = _decide(command)
+
+    assert result.asks_human
+    assert "human" in result.reason
+
+
+@pytest.mark.parametrize("command", ["ccpr status", "ccpr step done investigate", "ccpr outcome bug", "ccpr runs start bugfix"])
+def test_other_transitions_run_without_asking_in_the_main_session(command):
+    assert _decide(command).allowed
+
+
+def test_a_protected_path_block_wins_over_an_ask():
+    result = _decide("cat .ccpr-state/runs/a.md; ccpr decide d retry")
+
+    assert not result.allowed
+    assert not result.asks_human

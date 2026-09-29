@@ -161,3 +161,36 @@ def _tree_snapshot(root):
             rel = str(path.relative_to(root))
             snapshot[rel] = (stat.st_size, stat.st_mtime_ns, hashlib.sha256(data).hexdigest())
     return snapshot
+
+
+def test_main_session_decide_asks_the_human_with_exit_zero_and_json(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr decide gate-1 retry"})
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["hookEventName"] == "PreToolUse"
+    assert output["permissionDecision"] == "ask"
+    assert "human" in output["permissionDecisionReason"]
+
+
+def test_main_session_judging_with_no_bound_run_asks_the_human(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "ccpr gate --judge 'exit[0]=pass'"})
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"] == "ask"
+
+
+def test_subagent_engine_transition_is_denied_with_exit_two(tmp_path):
+    payload = _payload(
+        tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr gate --judge 'dod[1]=pass:ok'"}, agent_type="debugger"
+    )
+
+    result = _run(payload, project_dir=tmp_path)
+
+    assert result.returncode == 2
+    assert "main session" in result.stderr
+    assert result.stdout == ""
