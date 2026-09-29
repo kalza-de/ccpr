@@ -139,6 +139,12 @@ criteria and only judges the result.
   (`detect`, `write --dry-run`, `write`, `show` plus an `init`
   self-test); never hand-written YAML. Re-running it reconfigures. See
   `recipes/project-setup.md`.
+- **`software-project`**: from discovery to a finished epic. Under
+  construction: only P0 exists so far. `p0-discovery` (`konzeptor` +
+  `system-architekt`, judged by `business-analyst`) interviews the human,
+  reviews existing code and tickets, and writes
+  `docs/project/discovery.md`; outcome `go` continues, `no_go` ends the run
+  as rejected. See `recipes/software-project.md`.
 
 Reusable phases in `phases/*/manifest.md`, usable by any recipe:
 
