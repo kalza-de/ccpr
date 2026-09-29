@@ -72,7 +72,7 @@ Resolution rules, the same for every subcommand:
 | `step done <step-id>` | Mark a step of the current phase done. |
 | `outcome <name>` | Record the phase's declared outcome. |
 | `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. Reports when the run closed. |
-| `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. Inside Claude Code, judging a `manual` criterion (and `decide`) triggers a permission prompt for the human. |
+| `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). All pending criteria of the gate must be judged in one call (one `--judge` each); a partial or non-pending judgement records nothing and exits `2`. A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. Inside Claude Code, judging a `manual` criterion (and `decide`) triggers a permission prompt for the human. |
 | `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision (repeat-phase choice, or after three gate failures: `retry`, `pass-with-conditions`, `adjust-recipe`, `abort`). `--defer`/`--item`/`--milestone` only with `pass-with-conditions`. |
 | `inbox [--all]`, `inbox mark-seen` | Ingest and show findings; reset the "new" count. |
 | `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone, sprint. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --sprint --state`; `--sprint <name>` assigns an existing sprint, `set --clear-sprint` removes it. |
@@ -85,7 +85,7 @@ passes a definition of done or a phase with an `end:...`/`handoff:...`
 outcome, or via `decide ... abort`.
 
 Exit codes: `0` ok, `1` engine/validation error or a recorded `failed`
-verdict, `2` usage error, `3` nothing to do (e.g. no open run).
+verdict, `2` usage error (incl. a partial or misdirected `gate --judge`), `3` nothing to do (e.g. no open run).
 
 Work-item mutation (`item add|set`, `milestone add`) is restricted to
 the planning agents and the main session. Design: ADR 0002.
