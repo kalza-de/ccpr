@@ -141,7 +141,7 @@ criteria and only judges the result.
   self-test); never hand-written YAML. Re-running it reconfigures. See
   `recipes/project-setup.md`.
 - **`software-project`**: from discovery to a finished epic. Under
-  construction: P0 to P2 exist so far. `p0-discovery` (`konzeptor` +
+  construction: P0 to P3 exist so far. `p0-discovery` (`konzeptor` +
   `system-architekt`, reviewed by `business-analyst`) interviews the human,
   reviews existing code and tickets, and writes
   `docs/project/discovery.md`; outcome `go` continues, `no_go` ends the run
@@ -153,8 +153,13 @@ criteria and only judges the result.
   `senior-developer`, reviewed by `konzeptor`) lists the risky assumptions,
   tests the technical ones with throwaway spikes, collects sourced evidence
   for the rest and writes `docs/project/validation.md`; outcome `proceed`
-  continues, `stop` ends the run as rejected. See
-  `recipes/software-project.md`.
+  continues, `stop` ends the run as rejected. `p3-architecture`
+  (`system-architekt` + `devops`, reviewed by `senior-developer`) writes
+  `docs/project/architecture.md`; `p3-ux` (`ux-designer`, reviewed by
+  `konzeptor`) writes `docs/project/ux.md` and is optional by design (a
+  project without a UI passes in minutes); `p3-security`
+  (`security-master`, reviewed by `system-architekt`) writes
+  `docs/project/security.md`. See `recipes/software-project.md`.
 
 Reusable phases in `phases/*/manifest.md`, usable by any recipe:
 

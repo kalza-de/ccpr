@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `software-project`
-recipe (its `p0-discovery`, `p1-concept` and `p2-validation` phases) through the real
+recipe (its `p0-discovery` to `p3-security` phases) through the real
 `bin/ccpr` entry point as a subprocess.
 
 Like `test_cli_engine_bugfix_recipe.py`, the `.ccpr/` layout copies this
@@ -304,7 +304,7 @@ def test_software_project_started_at_p1_with_an_epic_needs_no_bind(tmp_path):
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
 
-def test_software_project_full_flow_through_p2_then_dod_closes_the_run(tmp_path):
+def test_software_project_full_flow_through_p3_then_dod_closes_the_run(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_p0_into_p1(project_root)
     _write_concept(project_root)
@@ -313,6 +313,7 @@ def test_software_project_full_flow_through_p2_then_dod_closes_the_run(tmp_path)
     _p1_steps_done(project_root)
     assert _judge_p1(project_root).returncode == 0
     _walk_p2_to_proceed(project_root)
+    _walk_p3_from_architecture(project_root)
 
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["next_action"]["type"] == "dod_due"
@@ -332,6 +333,7 @@ def test_software_project_dod_fails_when_the_concept_document_is_gone(tmp_path):
     _p1_steps_done(project_root)
     assert _judge_p1(project_root).returncode == 0
     _walk_p2_to_proceed(project_root)
+    _walk_p3_from_architecture(project_root)
     (project_root / CONCEPT).unlink()
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
@@ -390,7 +392,7 @@ def test_software_project_p2_proceed_outcome_continues_to_the_definition_of_done
     _walk_p2_to_proceed(project_root)
 
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    assert status["next_action"]["type"] == "dod_due"
+    assert status["phase"] == "p3-architecture"
 
 
 def test_software_project_p2_stop_outcome_ends_the_run_as_rejected(tmp_path):
@@ -452,3 +454,192 @@ def test_software_project_p2_unjudged_gate_names_konzeptor_and_leaves_manual_to_
     assert by_type["review"]["status"] == "pending"
     assert by_type["manual"]["judge"] is None
     assert by_type["manual"]["status"] == "pending"
+
+
+# --- P3: architecture, ux, security -------------------------------------
+
+ARCHITECTURE = "docs/project/architecture.md"
+ARCHITECTURE_SECTIONS = [
+    "Stack", "Components", "Data Model", "Interfaces", "Non-Functional Requirements",
+    "Decisions", "Test Strategy", "Infrastructure", "Open Questions",
+]
+P3_ARCHITECTURE_STEPS = ["architecture", "infrastructure"]
+UX = "docs/project/ux.md"
+UX_SECTIONS = ["Decision", "User Flows", "Screens", "Accessibility", "Dark Mode"]
+P3_UX_STEPS = ["need", "design"]
+SECURITY = "docs/project/security.md"
+SECURITY_SECTIONS = [
+    "Assets", "Threat Model", "Authentication", "Authorization", "Data Protection",
+    "API Security", "Accepted Risks", "Open Questions",
+]
+P3_SECURITY_STEPS = ["threats", "controls"]
+
+
+def _write_document(project_root, relative_path, title, sections, body="content."):
+    path = project_root / relative_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = "\n\n".join(f"## {section}\n\n{body}" for section in sections)
+    path.write_text(f"# {title}\n\n{text}\n", encoding="utf-8")
+
+
+def _write_architecture(project_root, sections=ARCHITECTURE_SECTIONS):
+    _write_document(project_root, ARCHITECTURE, "Architecture", sections)
+
+
+def _write_ux(project_root, sections=UX_SECTIONS, body="content."):
+    _write_document(project_root, UX, "UX", sections, body)
+
+
+def _write_no_ux(project_root):
+    _write_ux(project_root, body="not applicable -- no user interface (see Decision)")
+
+
+def _write_security(project_root, sections=SECURITY_SECTIONS):
+    _write_document(project_root, SECURITY, "Security", sections)
+
+
+def _steps_done(project_root, steps):
+    for step in steps:
+        assert run_ccpr(project_root, "step", "done", step).returncode == 0
+
+
+def _phase_of(project_root):
+    return json.loads(run_ccpr(project_root, "status", "--json").stdout)["phase"]
+
+
+def _walk_into_p3_architecture(project_root):
+    _walk_into_p2(project_root)
+    _walk_p2_to_proceed(project_root)
+    assert _phase_of(project_root) == "p3-architecture"
+
+
+def _finish_p3_architecture(project_root):
+    _write_architecture(project_root)
+    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
+    assert _judge_p2(project_root).returncode == 0
+    assert _phase_of(project_root) == "p3-ux"
+
+
+def _finish_p3_ux(project_root, write=_write_ux):
+    write(project_root)
+    _steps_done(project_root, P3_UX_STEPS)
+    assert _judge_p2(project_root).returncode == 0
+    assert _phase_of(project_root) == "p3-security"
+
+
+def _finish_p3_security(project_root):
+    _write_security(project_root)
+    _steps_done(project_root, P3_SECURITY_STEPS)
+    assert _judge_p2(project_root).returncode == 0
+
+
+def _walk_into_p3_ux(project_root):
+    _walk_into_p3_architecture(project_root)
+    _finish_p3_architecture(project_root)
+
+
+def _walk_into_p3_security(project_root):
+    _walk_into_p3_ux(project_root)
+    _finish_p3_ux(project_root)
+
+
+def _walk_p3_from_architecture(project_root):
+    _finish_p3_architecture(project_root)
+    _finish_p3_ux(project_root)
+    _finish_p3_security(project_root)
+
+
+def _assert_gate_fails_on_missing_section(project_root, section):
+    gate = _judge_p2(project_root)
+    assert gate.returncode == 1
+    report = json.loads(gate.stdout)
+    assert report["verdict"] == "failed"
+    artifact = [c for c in report["criteria"] if c["type"] == "artifact"][0]
+    assert artifact["status"] == "fail"
+    assert section in artifact["detail"]
+
+
+def _assert_pending_judges(project_root, review_judge):
+    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
+    by_type = {c["type"]: c for c in report["criteria"]}
+    assert by_type["artifact"]["status"] == "pass"
+    assert by_type["review"]["judge"] == review_judge
+    assert by_type["review"]["status"] == "pending"
+    assert by_type["manual"]["judge"] is None
+    assert by_type["manual"]["status"] == "pending"
+
+
+def test_software_project_p3_full_flow_with_a_ui_reaches_the_definition_of_done(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_architecture(project_root)
+
+    _walk_p3_from_architecture(project_root)
+
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
+    closed = run_ccpr(project_root, "gate", "--non-interactive", "--json")
+    assert closed.returncode == 0, closed.stdout
+    assert json.loads(closed.stdout)["verdict"] == "passed"
+
+
+def test_software_project_p3_no_ui_project_passes_ux_with_not_applicable_sections(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_ux(project_root)
+
+    _finish_p3_ux(project_root, _write_no_ux)
+    _finish_p3_security(project_root)
+
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
+
+
+def test_software_project_p3_architecture_gate_fails_when_a_section_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_architecture(project_root)
+    _write_architecture(project_root, [s for s in ARCHITECTURE_SECTIONS if s != "Test Strategy"])
+    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
+
+    _assert_gate_fails_on_missing_section(project_root, "Test Strategy")
+
+
+def test_software_project_p3_ux_gate_fails_when_a_section_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_ux(project_root)
+    _write_ux(project_root, [s for s in UX_SECTIONS if s != "Dark Mode"])
+    _steps_done(project_root, P3_UX_STEPS)
+
+    _assert_gate_fails_on_missing_section(project_root, "Dark Mode")
+
+
+def test_software_project_p3_security_gate_fails_when_a_section_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_security(project_root)
+    _write_security(project_root, [s for s in SECURITY_SECTIONS if s != "Accepted Risks"])
+    _steps_done(project_root, P3_SECURITY_STEPS)
+
+    _assert_gate_fails_on_missing_section(project_root, "Accepted Risks")
+
+
+def test_software_project_p3_architecture_review_is_by_senior_developer(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_architecture(project_root)
+    _write_architecture(project_root)
+    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
+
+    _assert_pending_judges(project_root, "senior-developer")
+
+
+def test_software_project_p3_ux_review_is_by_konzeptor(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_ux(project_root)
+    _write_ux(project_root)
+    _steps_done(project_root, P3_UX_STEPS)
+
+    _assert_pending_judges(project_root, "konzeptor")
+
+
+def test_software_project_p3_security_review_is_by_system_architekt(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_security(project_root)
+    _write_security(project_root)
+    _steps_done(project_root, P3_SECURITY_STEPS)
+
+    _assert_pending_judges(project_root, "system-architekt")
