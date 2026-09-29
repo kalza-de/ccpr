@@ -2897,7 +2897,7 @@ def _story(provider, epic_id, title, *, sprint=SPRINT, state="open"):
     )
 
 
-def test_sprint_planned_passes_when_an_open_item_of_the_epic_carries_the_sprint(project, ccpr_root):
+def test_sprint_planned_passes_when_an_item_of_the_epic_carries_the_sprint(project, ccpr_root):
     provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned")
     _story(provider, epic_id, "Planned story")
 
@@ -2940,11 +2940,30 @@ def test_sprint_planned_fails_when_no_item_carries_the_sprint(project, ccpr_root
     assert SPRINT in result.detail
 
 
-def test_sprint_planned_does_not_count_items_that_are_already_finished(project, ccpr_root):
+def test_sprint_planned_still_passes_at_the_end_of_the_sprint_when_every_item_is_finished(project, ccpr_root):
     provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned")
-    _story(provider, epic_id, "Finished story", state="done")
+    _story(provider, epic_id, "Shipped story", state="done")
+    _story(provider, epic_id, "Dropped story", state="wont-do")
+
+    result = evaluate()
+
+    assert result.status == "pass"
+    assert "2 item(s)" in result.detail
+
+
+def test_sprint_planned_fails_once_every_item_has_left_the_sprint(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned")
+    story = _story(provider, epic_id, "Shipped story", state="done")
+    provider.update_item(story.fields.id, sprint=None)
 
     assert evaluate().status == "fail"
+
+
+def test_sprint_done_passes_in_the_same_end_of_sprint_state_sprint_planned_passes_in(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    _story(provider, epic_id, "Shipped story", state="done")
+
+    assert evaluate().status == "pass"
 
 
 def test_sprint_planned_does_not_count_items_of_another_epic(project, ccpr_root):

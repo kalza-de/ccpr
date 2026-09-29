@@ -98,7 +98,7 @@ default `Sprints`; its version bundle lists the sprints, and the key is the
 tracker project's short name); it does not use the tracker's agile board, and an
 issue holding more than one value in that field is refused. Two `workitems`
 gate checks read the sprint of the current iteration: `sprint-planned` (at
-least one open item of the run's epic carries it) and `sprint-done` (every such
+least one item of the run's epic carries it) and `sprint-done` (every such
 item is `done` or `wont-do`; the report lists each with its state).
 
 ## Validating files: `ccpr check`
