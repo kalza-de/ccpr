@@ -373,3 +373,16 @@ def test_resolver_resolves_the_real_bugfix_recipe_from_the_repo_root():
     recipe = resolution.recipe("bugfix")
     assert recipe is not None
     assert [entry.use for entry in recipe.phases] == ["triage", "fix", "review", "postmortem"]
+
+
+def test_old_playbooks_directory_in_a_source_is_an_error_naming_the_new_directory(tmp_path):
+    old_dir = tmp_path / ".ccpr-local" / "playbooks"
+    old_dir.mkdir(parents=True)
+    (old_dir / "custom.md").write_text("---\nid: custom\n---\n")
+
+    resolution = resolve(FIXTURES / "happy", project_root=tmp_path)
+
+    matching = [e for e in resolution.errors if "playbooks" in e.reason]
+    assert len(matching) == 1
+    assert matching[0].file == str(old_dir)
+    assert "recipes" in matching[0].reason
