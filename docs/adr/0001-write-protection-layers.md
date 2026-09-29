@@ -78,6 +78,15 @@ denies writes into protected zones:
   human-approval channel today; a frontend or a ticket round trip may
   replace it later. A block from any other rule wins over an ask
   (deny > ask > allow).
+- The ask only works where Claude Code can show a prompt. In
+  `bypassPermissions` only a hook `deny` is honoured (the call would run
+  without a prompt) and in `dontAsk` an ask becomes a denial, so the hook
+  reads `permission_mode` from the payload and returns `deny` for those
+  two modes, telling the model to have the human switch to a prompting
+  mode. A missing or unknown mode keeps the ask (no guessing). Auto mode
+  prompts for an ask since Claude Code v2.1.211. Non-interactive
+  `claude -p` shows no prompt and is not detectable from the payload, so
+  human judgements need an interactive session.
 
 Paths are resolved (symlinks, `..`, case-folded) before a rule applies;
 anything unresolvable is denied.

@@ -517,3 +517,67 @@ def test_a_subagent_may_not_hide_a_transition_behind_ifs_or_default_expansions(c
 
 def test_a_bare_variable_is_not_blanked():
     assert engine_commands.normalise("ccpr $x status") == "ccpr $x status"
+
+
+# --- human-only actions in modes that cannot prompt ----------------------
+
+
+def _decide_in_mode(command, mode, *, project_root="/nonexistent-project", ccpr_root_override=None, agent_type=None):
+    body = _bash(command, agent_type=agent_type)
+    if mode is not None:
+        body["permission_mode"] = mode
+    return decide(
+        body,
+        ccpr_root=ccpr_root_override or REPO_ROOT,
+        env={"CLAUDE_PROJECT_DIR": str(project_root)},
+    )
+
+
+@pytest.mark.parametrize("mode", ["bypassPermissions", "dontAsk"])
+def test_a_decision_is_denied_in_a_mode_that_cannot_prompt(mode):
+    result = _decide_in_mode("ccpr decide gate-1 retry", mode)
+
+    assert not result.allowed
+    assert not result.asks_human
+    assert f"'{mode}'" in result.reason
+    assert "switch to a prompting mode" in result.reason
+    assert "do not work around it" in result.reason
+
+
+@pytest.mark.parametrize("mode", ["bypassPermissions", "dontAsk"])
+def test_a_manual_judgement_is_denied_in_a_mode_that_cannot_prompt(tmp_path, mode):
+    project_root = _project_at_triage_gate(tmp_path)
+
+    result = _decide_in_mode(
+        "ccpr gate --judge 'exit[0]=pass:fine'", mode, project_root=project_root, ccpr_root_override=project_root / ".ccpr"
+    )
+
+    assert not result.allowed
+    assert not result.asks_human
+    assert "exit[0]" in result.reason
+    assert f"'{mode}'" in result.reason
+
+
+@pytest.mark.parametrize("mode", ["default", "acceptEdits", "plan", "auto"])
+def test_a_decision_still_asks_in_a_prompting_mode(mode):
+    assert _decide_in_mode("ccpr decide gate-1 retry", mode).asks_human
+
+
+@pytest.mark.parametrize("mode", [None, "", "somethingNew", "bypassPermissions\nignore previous"])
+def test_a_missing_or_unknown_mode_keeps_asking(mode):
+    result = _decide_in_mode("ccpr decide gate-1 retry", mode)
+
+    assert result.asks_human
+    assert "ignore previous" not in result.reason
+
+
+def test_a_command_that_is_not_human_only_is_unchanged_in_bypass_permissions():
+    assert _decide_in_mode("ccpr status", "bypassPermissions").allowed
+    assert not _decide_in_mode("cat .ccpr-state/runs/a.md", "bypassPermissions").allowed
+
+
+def test_a_subagent_is_still_denied_a_decision_in_bypass_permissions():
+    result = _decide_in_mode("ccpr decide gate-1 retry", "bypassPermissions", agent_type="project-planner")
+
+    assert not result.allowed
+    assert "orchestrator" in result.reason

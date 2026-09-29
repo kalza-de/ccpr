@@ -282,7 +282,11 @@ input blocks rather than allows) and context hooks (they never block):
   `inbox mark-seen`) with the main session: a subagent's attempt is denied.
   In the main session, `ccpr decide` and `ccpr gate --judge` on a `manual`
   criterion (or one whose type cannot be determined) raise a permission
-  prompt for the human instead of running,
+  prompt for the human instead of running. The confirmation needs a
+  permission prompt: `bypassPermissions` and `dontAsk` cannot show one and
+  are denied, and `claude -p` shows none (the hook cannot detect it), so
+  human judgements need an interactive session. Prompting in auto mode
+  needs Claude Code v2.1.211 or newer,
 - MCP tool guard: limits MCP tools per phase (`mcp_tools`),
 - SessionStart and UserPromptSubmit context hooks: inject the
   orchestrator brief, open runs and a one-line status,
