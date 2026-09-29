@@ -154,6 +154,15 @@ def test_step_with_prompt_body_passes(tmp_path):
     assert result.ok
 
 
+def test_step_id_must_equal_filename_stem(tmp_path):
+    path = write(tmp_path, "implement.md", "---\nid: other\nagent: senior-developer\n---\nImplement.\n")
+
+    result = load_step_document(path)
+
+    assert not result.ok
+    assert any(i.field == "id" and "filename stem 'implement'" in i.reason for i in result.issues)
+
+
 def test_work_item_id_must_equal_filename_stem(tmp_path):
     path = write(
         tmp_path,

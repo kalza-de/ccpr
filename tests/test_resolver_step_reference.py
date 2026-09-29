@@ -202,3 +202,22 @@ def test_a_referenced_step_file_that_fails_to_load_is_reported_as_not_found_or_i
     (root / "phases" / "audit" / "check.md").write_text("---\nid: check\n---\nCheck.\n", encoding="utf-8")
 
     assert any("'audit/check'" in r and "not found or invalid" in r for r in _reasons(resolve(root)))
+
+
+def test_a_local_step_whose_id_differs_from_its_file_stem_is_an_error(tmp_path):
+    root = _copy(tmp_path)
+    (root / "phases" / "build" / "implement.md").write_text(
+        "---\nid: other\nagent: dev\n---\nImplement.\n", encoding="utf-8"
+    )
+
+    assert any("filename stem 'implement'" in r for r in _reasons(resolve(root)))
+
+
+def test_a_referenced_step_whose_id_differs_from_its_file_stem_is_an_error(tmp_path):
+    root = _copy(tmp_path)
+    (root / "phases" / "audit" / "check.md").write_text(
+        "---\nid: other\nagent: reviewer\n---\nCheck.\n", encoding="utf-8"
+    )
+
+    reasons = _reasons(resolve(root))
+    assert any("filename stem 'check'" in r for r in reasons), reasons
