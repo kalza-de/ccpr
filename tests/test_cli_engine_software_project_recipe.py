@@ -358,7 +358,7 @@ def _write_validation(project_root, sections=VALIDATION_SECTIONS):
     path.write_text(f"# Validation\n\n{body}\n", encoding="utf-8")
 
 
-def _judge_p2(project_root):
+def _judge_review_and_manual(project_root):
     return run_ccpr(project_root, "gate", "--judge", "exit[1]=pass", "--judge", "exit[2]=pass", "--non-interactive", "--json")
 
 
@@ -382,7 +382,7 @@ def _walk_p2_to_proceed(project_root):
     _write_validation(project_root)
     _p2_steps_done(project_root)
     assert run_ccpr(project_root, "outcome", "proceed").returncode == 0
-    assert _judge_p2(project_root).returncode == 0
+    assert _judge_review_and_manual(project_root).returncode == 0
 
 
 def test_software_project_p2_proceed_outcome_continues_to_the_definition_of_done(tmp_path):
@@ -402,7 +402,7 @@ def test_software_project_p2_stop_outcome_ends_the_run_as_rejected(tmp_path):
     _p2_steps_done(project_root)
     assert run_ccpr(project_root, "outcome", "stop").returncode == 0
 
-    gate = _judge_p2(project_root)
+    gate = _judge_review_and_manual(project_root)
 
     assert gate.returncode == 0, gate.stdout
     report = json.loads(gate.stdout)
@@ -429,7 +429,7 @@ def test_software_project_p2_gate_fails_when_the_evidence_section_is_missing(tmp
     _p2_steps_done(project_root)
     assert run_ccpr(project_root, "outcome", "proceed").returncode == 0
 
-    gate = _judge_p2(project_root)
+    gate = _judge_review_and_manual(project_root)
 
     assert gate.returncode == 1
     report = json.loads(gate.stdout)
@@ -470,7 +470,7 @@ P3_UX_STEPS = ["need", "design"]
 SECURITY = "docs/project/security.md"
 SECURITY_SECTIONS = [
     "Assets", "Threat Model", "Authentication", "Authorization", "Data Protection",
-    "API Security", "Accepted Risks", "Open Questions",
+    "API Security", "Threat Coverage", "Accepted Risks", "Open Questions",
 ]
 P3_SECURITY_STEPS = ["threats", "controls"]
 
@@ -516,21 +516,21 @@ def _walk_into_p3_architecture(project_root):
 def _finish_p3_architecture(project_root):
     _write_architecture(project_root)
     _steps_done(project_root, P3_ARCHITECTURE_STEPS)
-    assert _judge_p2(project_root).returncode == 0
+    assert _judge_review_and_manual(project_root).returncode == 0
     assert _phase_of(project_root) == "p3-ux"
 
 
 def _finish_p3_ux(project_root, write=_write_ux):
     write(project_root)
     _steps_done(project_root, P3_UX_STEPS)
-    assert _judge_p2(project_root).returncode == 0
+    assert _judge_review_and_manual(project_root).returncode == 0
     assert _phase_of(project_root) == "p3-security"
 
 
 def _finish_p3_security(project_root):
     _write_security(project_root)
     _steps_done(project_root, P3_SECURITY_STEPS)
-    assert _judge_p2(project_root).returncode == 0
+    assert _judge_review_and_manual(project_root).returncode == 0
 
 
 def _walk_into_p3_ux(project_root):
@@ -550,7 +550,7 @@ def _walk_p3_from_architecture(project_root):
 
 
 def _assert_gate_fails_on_missing_section(project_root, section):
-    gate = _judge_p2(project_root)
+    gate = _judge_review_and_manual(project_root)
     assert gate.returncode == 1
     report = json.loads(gate.stdout)
     assert report["verdict"] == "failed"
@@ -582,6 +582,8 @@ def test_software_project_p3_full_flow_with_a_ui_reaches_the_definition_of_done(
 
 
 def test_software_project_p3_no_ui_project_passes_ux_with_not_applicable_sections(tmp_path):
+    # The gate only checks headings: this proves the no-ui path passes, not that a wrong
+    # no-ui decision is caught -- that is the konzeptor review's job.
     project_root = _make_real_project(tmp_path)
     _walk_into_p3_ux(project_root)
 
@@ -634,6 +636,15 @@ def test_software_project_p3_ux_review_is_by_konzeptor(tmp_path):
     _steps_done(project_root, P3_UX_STEPS)
 
     _assert_pending_judges(project_root, "konzeptor")
+
+
+def test_software_project_p3_security_gate_fails_when_threat_coverage_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_security(project_root)
+    _write_security(project_root, [s for s in SECURITY_SECTIONS if s != "Threat Coverage"])
+    _steps_done(project_root, P3_SECURITY_STEPS)
+
+    _assert_gate_fails_on_missing_section(project_root, "Threat Coverage")
 
 
 def test_software_project_p3_security_review_is_by_system_architekt(tmp_path):
