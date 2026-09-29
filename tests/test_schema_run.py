@@ -1,7 +1,7 @@
 """Tests for the per-run state file schema."""
 
 from ccpr.schema.loader import load_dataclass
-from ccpr.schema.run import Decision, EntryDeclaration, LastGate, ReadOnlyBaseline, RunState
+from ccpr.schema.run import EntryDeclaration, LastGate, ReadOnlyBaseline, RunState
 
 VALID = {
     "run": "run-2026-01",

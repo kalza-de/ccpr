@@ -10,8 +10,6 @@ definitions: `code-reviewer`/`wingman`/`project-guide` carry no
 Write/Edit tool (read-only); `senior-developer`/`debugger` do.
 """
 
-import json
-import os
 import re
 from pathlib import Path
 

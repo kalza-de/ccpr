@@ -656,7 +656,7 @@ def _payload(session_id, *, source=None):
 
 
 def test_build_session_start_context_includes_brief_open_runs_and_config_hint(tmp_path):
-    project = _new_project(tmp_path)
+    _new_project(tmp_path)
 
     result = context.build_session_start_context(_payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={})
 

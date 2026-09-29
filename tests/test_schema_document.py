@@ -16,7 +16,6 @@ from ccpr.schema.document import (
     load_work_item_document,
     load_yaml_document,
 )
-from ccpr.schema.step import Step
 
 
 def write(tmp_path, name, content):

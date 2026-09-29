@@ -5,7 +5,6 @@ per-file structural validation (`check_file()`, reused by `ccpr check
 `files` work-item provider's "validate on every read").
 """
 
-from pathlib import Path
 
 from ccpr.schema.check import check_file, load_work_items
 

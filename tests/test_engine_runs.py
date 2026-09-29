@@ -15,7 +15,7 @@ from ccpr._vendor import yaml
 from ccpr.engine import gitops, integrity, runs, workitems
 from ccpr.schema.criteria import WorkItemsCriterion
 from ccpr.schema.frontmatter import extract_frontmatter
-from ccpr.schema.run import Decision, EntryDeclaration, RunState
+from ccpr.schema.run import Decision, EntryDeclaration
 
 from _engine_test_helpers import (
     FILES_WORK_ITEMS_CONFIG,

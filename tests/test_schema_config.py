@@ -2,7 +2,7 @@
 
 import pytest
 
-from ccpr.schema.config import ProjectConfig, SetupAnswers, WorkItemsConfig, YouTrackConfig
+from ccpr.schema.config import ProjectConfig, SetupAnswers
 from ccpr.schema.loader import load_dataclass
 
 VALID_FILES = {
