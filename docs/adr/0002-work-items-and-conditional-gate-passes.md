@@ -1,0 +1,78 @@
+# 0002 Work items, milestones, and conditional gate passes
+
+- Status: Accepted
+- Date: 29.09.2026
+
+## Context
+
+A run needs a backlog to draw from and a place for follow-up work that
+must not be forgotten. Gates sometimes fail three times in a row for
+reasons a human decides can be handled later. If the run recorded those
+"later" items itself and re-checked them, ccpr would grow a second
+tracker with its own state.
+
+## Decision
+
+**Work items** (epic, story, bug, task; states `open`, `in-progress`,
+`done`, `wont-do`) live behind a tracker-agnostic interface,
+`WorkItemProvider` (`scripts/ccpr/engine/workitems/provider.py`). No
+method or exception names a tracker-specific concept. The provider is
+selected by `work_items.provider` in `ccpr.config.yml`:
+
+- `files`: one Markdown file per item in `.ccpr-state/workitems/`, all
+  milestones in `.ccpr-state/milestones.yml`. Hand-editable; every read
+  validates the whole store and fails on any inconsistency (dangling
+  parent or milestone, non-epic parent, duplicate name).
+- `youtrack`: items are issues, milestones are Fix-versions; type, state
+  and priority map through tables in the config, not guesses.
+
+**Milestones** are project-wide (not per run) and group items, for
+example under a release version. `ccpr item add|show|list|set`,
+`ccpr milestone add|list` and the read-only `ccpr roadmap` work across
+runs; the roadmap is computed fresh from the provider on every call.
+Mutating verbs are restricted to planning agents and the main session
+(see ADR 0001).
+
+**Conditional passes.** After three consecutive gate failures the
+engine opens a decision (`retry`, `pass-with-conditions`,
+`adjust-playbook`, `abort`). `pass-with-conditions` needs at least one
+condition, and each becomes a work item:
+
+- `--defer "<text>"` creates one new `task`/`medium`/`open` item per
+  occurrence; `--item <id>` links an existing open item (never modified);
+  `--milestone` applies to the created ones.
+- Everything is validated before anything is written (tracker reachable,
+  milestone exists, linked items open). A tracker outage leaves the
+  decision open.
+- Phase scope: created items are parented to the run's epic if it has
+  one. Definition-of-done scope: the run closes in the same call and its
+  epic goes to `done`, so items are created unparented and name the epic
+  in their body instead, which yields standalone backlog items and no
+  open child under a done epic.
+- Phase scope with an `end:`/`handoff:` outcome is refused, since the run
+  would close; use `abort`.
+- The ids are recorded on the run's `deferred_items`.
+
+The tracker is the single source of truth from then on. The gate does
+not re-check the conditions, and the run does not track their progress.
+`ccpr status` lists the ids.
+
+## Consequences
+
+- One tracker, one truth; conditions survive the run that created them.
+- A condition can be silently dropped by closing its item in the
+  tracker; that is a tracker workflow decision, not a gate concern.
+- The provider seam keeps engine and CLI free of tracker branches, at
+  the cost of a lowest-common-denominator item model.
+
+## Accepted risks
+
+- If creating items fails partway, the ones already created stay; ccpr
+  does not roll back or retry. The error names them so a rerun does not
+  duplicate them.
+- The `youtrack` provider updates read-then-write without a remote
+  lock: concurrent edits to the same field are last-writer-wins.
+- The `files` provider has no tamper check by design (hand-editing is a
+  feature); validation on read is its guard.
+- Some YouTrack command syntax was unverified against a live instance;
+  see `docs/youtrack-provider-manual-check.md`.

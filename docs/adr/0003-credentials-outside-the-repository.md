@@ -1,0 +1,82 @@
+# 0003 Credentials live outside the repository
+
+- Status: Accepted
+- Date: 29.09.2026
+
+## Context
+
+`ccpr.config.yml` is committed and reviewed like code, so whoever can
+change it can also influence what runs from `.ccpr/`. In an earlier
+design the config named an environment variable or file as the token
+source and the host to send it to: one tampered line controlled both
+which secret was read and where it went.
+
+ccpr otherwise installs nothing into the user's home directory.
+
+## Decision
+
+**Split which tracker from which secret.**
+
+- `ccpr.config.yml` names only the provider and, for YouTrack,
+  `base_url` and `project`. A `token_env`/`token_file` there is
+  rejected by the schema loader (no compatibility shim).
+- Tokens live in a user-local credentials file
+  (`scripts/ccpr/credentials.py`): `~/.config/ccpr/credentials.yml`,
+  `%APPDATA%\ccpr\credentials.yml` on Windows, or the directory named by
+  `CCPR_CONFIG_DIR` (for tests and containers).
+- Entries are keyed by `base_url` after normalisation (scheme,
+  lowercased host, explicit or default port, no trailing slash; IPv6
+  keeps its brackets). A token goes only to the exact host it was filed
+  under. No match is a hard failure, never a fuzzy match or a silent
+  "no token".
+
+This is a **deliberate exception** to the rule that ccpr installs
+nothing into the home directory: secrets must not be versioned, so the
+one file outside the repo is the point.
+
+**Transport rule.**
+
+- `base_url` must be `https`.
+- Plain `http` is allowed only for a loopback host (`localhost`,
+  `127.0.0.1`, `::1`) or a literal private IP (`10.0.0.0/8`,
+  `172.16.0.0/12`, `192.168.0.0/16`, `fd00::/8`). Never a hostname (no DNS
+  resolution happens), a public IP, or CGNAT `100.64.0.0/10` (shared ISP
+  space). Userinfo, IPv4-mapped IPv6, zone ids and malformed brackets
+  are rejected, not unwrapped.
+- For a private IP, the token is sent only if the user-local credentials
+  entry sets `allow_insecure_http: true`. That field is never valid in
+  the versioned config, which could otherwise grant itself the
+  exemption. Loopback needs no opt-in; https ignores it.
+- `classify_plain_http_host()` (`scripts/ccpr/schema/config.py`) is the
+  single classifier. The schema check and `resolve_token()` both call it,
+  so they cannot drift. `resolve_token()` is deny-by-default: any scheme
+  it does not know, including none or protocol-relative, is refused.
+- `ccpr config show` and the session-start brief warn whenever the
+  opt-in is active. Token values are never printed, only their source.
+- `ccpr config write` states the exact source-to-host binding before
+  touching a token, in dry-run and real mode, so a tampered answers file
+  cannot bind a secret to another host unseen.
+
+**File safety.** Directory and file are created `0700`/`0600` from the
+first byte. A symlinked, foreign-owned or group/world-writable
+directory or file is refused (Windows checks symlinks only). A
+credentials directory inside the project is refused, so a project-level
+`.envrc` cannot point `CCPR_CONFIG_DIR` back into the checkout.
+
+## Consequences
+
+- A reviewed config change cannot exfiltrate a secret by itself.
+- Each user configures a token once per machine; CI must provide the
+  credentials file or `CCPR_CONFIG_DIR`.
+- Every current and future provider must resolve tokens through this
+  module.
+
+## Accepted risks
+
+- `allow_insecure_http` is sound only if the route to that private IP is
+  encrypted end to end (a VPN, say). ccpr cannot verify that. With the
+  tunnel down and the address reused on the local network, the token
+  goes in clear text to whoever holds it.
+- Whoever can edit `ccpr.config.yml` can still point at a different,
+  already-configured tracker, add `playbook_sources`, or change the
+  `commands` a gate runs. Review it like code.
