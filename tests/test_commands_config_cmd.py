@@ -383,6 +383,44 @@ def test_write_answers_can_explicitly_clear_a_previously_set_list_field(capsys, 
     assert "regulatory" not in text  # an empty list is dropped entirely when rendering, like any other None
 
 
+def test_write_answers_built_from_show_json_keep_regulatory_and_recipe_sources(capsys, project, tmp_path):
+    # The P4 `create-items` step builds its answers file from `show --json`: the
+    # config's work_items and companion_level (null fields included) plus the new
+    # commands, nothing else.
+    ccpr_root = project.parent / "ccpr-root"
+    (ccpr_root / "regulatory").mkdir(parents=True)
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\nid: gdpr\ntitle: GDPR\ncriteria: []\n---\n# GDPR\n", encoding="utf-8"
+    )
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
+        "regulatory:\n  - gdpr\nrecipe_sources:\n  - ../shared-recipes\n"
+        "commands:\n  tests: old-runner\n",
+        encoding="utf-8",
+    )
+    code, out, err = _run(capsys, "show", "--project", str(project), "--json", ccpr_root=ccpr_root)
+    assert code == 0, err
+    shown = json.loads(out)["config"]
+    answers = {
+        "work_items": shown["work_items"],
+        "companion_level": shown["companion_level"],
+        "commands": {"tests": "make test", "lint": "make lint"},
+    }
+    answers_file = tmp_path / "answers-from-show.yml"
+    answers_file.write_text(json.dumps(answers), encoding="utf-8")
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers_file), ccpr_root=ccpr_root
+    )
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "tests: make test" in text
+    assert "old-runner" not in text
+    assert "- gdpr" in text
+    assert "../shared-recipes" in text
+
+
 def test_write_invalid_answers_exit_1_and_nothing_written(capsys, project):
     answers = _write_answers(project, "companion_level: not-a-real-level\n")
 

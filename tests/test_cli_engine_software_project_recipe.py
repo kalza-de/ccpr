@@ -744,6 +744,7 @@ def test_software_project_p4_gate_fails_when_the_tests_command_fails(tmp_path):
     _steps_done(project_root, P4_STEPS)
     config = project_root / "ccpr.config.yml"
     config.write_text(config.read_text().replace('tests: "true"', 'tests: "false"'), encoding="utf-8")
+    assert 'tests: "false"' in config.read_text()
 
     gate = _judge_p4(project_root)
 
@@ -784,3 +785,40 @@ def test_software_project_p4_review_is_by_system_architekt_and_manual_has_no_age
     assert by_type["review"]["status"] == "pending"
     assert by_type["manual"]["judge"] is None
     assert by_type["manual"]["status"] == "pending"
+
+
+def test_software_project_p4_gate_reports_a_config_without_a_tests_command_clearly(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p4(project_root)
+    _write_plan(project_root)
+    _add_story(project_root, "Login")
+    _steps_done(project_root, P4_STEPS)
+    config = project_root / "ccpr.config.yml"
+    config.write_text(config.read_text().replace('commands:\n  tests: "true"\n', ""), encoding="utf-8")
+    assert "commands" not in config.read_text()
+
+    gate = _judge_p4(project_root)
+
+    assert gate.returncode != 0
+    report = json.loads(gate.stdout)
+    assert report["verdict"] != "passed"
+    command = [c for c in report["criteria"] if c["type"] == "command"][0]
+    assert command["status"] in ("fail", "error")
+    assert "tests" in command["detail"]
+
+
+def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
+    # Prose rules with no mechanical check: the gate runs commands without a shell,
+    # devops must not sweep unrelated files into its commit, and the config answers
+    # are built from `ccpr config show --json`, not retyped.
+    setup = (REPO_ROOT / "phases/p4-planning/setup.md").read_text(encoding="utf-8")
+    create_items = (REPO_ROOT / "phases/p4-planning/create-items.md").read_text(encoding="utf-8")
+
+    assert "without a shell" in setup
+    assert "git add <paths>" in setup
+    assert "never `git add -A`" in setup
+    assert "exits 5" in setup
+    assert "without a shell" in create_items
+    assert "exists: false" in create_items
+    assert "config show --json" in create_items
+    assert "ccpr item set" in create_items
