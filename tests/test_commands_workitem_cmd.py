@@ -473,3 +473,98 @@ def test_item_list_on_a_permission_denied_store_fails_cleanly(project, capsys):
     err = capsys.readouterr().err
     assert exit_code == 1
     assert "Traceback" not in err
+
+
+# -- sprints ---------------------------------------------------------------
+
+
+def _add_task(project, *extra):
+    exit_code = run_item(project, "add", "--title", "T", "--type", "task", "--priority", "low", "--json", *extra)
+    return exit_code
+
+
+def _new_sprint(project, name):
+    from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+    FilesWorkItemProvider(project).create_sprint(name)
+
+
+def test_item_add_with_a_known_sprint_stores_it(project, capsys):
+    _new_sprint(project, "APP Sprint 1")
+
+    exit_code = _add_task(project, "--sprint", "APP Sprint 1")
+
+    assert exit_code == 0
+    assert json.loads(capsys.readouterr().out)["fields"]["sprint"] == "APP Sprint 1"
+
+
+def test_item_add_with_an_unknown_sprint_is_an_engine_error(project, capsys):
+    exit_code = _add_task(project, "--sprint", "APP Sprint 9")
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "unknown sprint" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_item_set_sprint_assigns_and_clear_sprint_removes_it(project, capsys):
+    _new_sprint(project, "APP Sprint 1")
+    _add_task(project)
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    assigned = run_item(project, "set", item_id, "--sprint", "APP Sprint 1", "--json")
+    assigned_fields = json.loads(capsys.readouterr().out)["fields"]
+    cleared = run_item(project, "set", item_id, "--clear-sprint", "--json")
+    cleared_fields = json.loads(capsys.readouterr().out)["fields"]
+
+    assert (assigned, cleared) == (0, 0)
+    assert assigned_fields["sprint"] == "APP Sprint 1"
+    assert cleared_fields["sprint"] is None
+
+
+def test_item_set_with_an_unknown_sprint_is_an_engine_error(project, capsys):
+    _add_task(project)
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    exit_code = run_item(project, "set", item_id, "--sprint", "APP Sprint 9")
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "unknown sprint" in captured.err
+
+
+def test_item_set_sprint_and_clear_sprint_are_mutually_exclusive(project, capsys):
+    exit_code = run_item(project, "set", "wi-a1b2c3", "--sprint", "APP Sprint 1", "--clear-sprint")
+
+    assert exit_code == 2
+    assert "mutually exclusive" in capsys.readouterr().err
+
+
+def test_item_list_filters_by_sprint(project, capsys):
+    _new_sprint(project, "APP Sprint 1")
+    _new_sprint(project, "APP Sprint 2")
+    _add_task(project, "--sprint", "APP Sprint 1")
+    in_one = json.loads(capsys.readouterr().out)["fields"]["id"]
+    _add_task(project, "--sprint", "APP Sprint 2")
+    capsys.readouterr()
+    _add_task(project)
+    capsys.readouterr()
+
+    exit_code = run_item(project, "list", "--sprint", "APP Sprint 1", "--json")
+
+    assert exit_code == 0
+    assert [i["fields"]["id"] for i in json.loads(capsys.readouterr().out)] == [in_one]
+
+
+def test_item_show_and_list_print_the_sprint(project, capsys):
+    _new_sprint(project, "APP Sprint 1")
+    _add_task(project, "--sprint", "APP Sprint 1")
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    run_item(project, "show", item_id)
+    shown = capsys.readouterr().out
+    run_item(project, "list")
+    listed = capsys.readouterr().out
+
+    assert "sprint: APP Sprint 1" in shown
+    assert "sprint=APP Sprint 1" in listed
