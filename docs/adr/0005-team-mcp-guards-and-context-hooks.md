@@ -12,7 +12,7 @@ injecting context must never block a prompt.
 
 ## Decision
 
-`ccpr init` registers five hooks (`hooks/registry.yml`). Guard
+`ccpr init` registers six hooks (`hooks/registry.yml`). Guard
 mechanics are in ADR 0001.
 
 **Team guard** (`hooks/team_guard.py`, logic `scripts/ccpr/hooks/team.py`).
@@ -37,7 +37,7 @@ since there is no phase to restrict by; every other inconsistency fails
 closed.
 
 **Context hooks are not guards** (`hooks/context/session_start.py`,
-`prompt_status.py`, logic `scripts/ccpr/hooks/context.py`, run by
+`prompt_status.py`, `subagent_start.py`, logic `scripts/ccpr/hooks/context.py`, run by
 `context_harness.py`). They never block. Exit 2 blocks a
 `UserPromptSubmit` outright, and on `SessionStart` shows a noisy error,
 so any internal failure degrades to one line
@@ -57,6 +57,28 @@ Claude Code hooks documentation (24.09.2026).
   `[ccpr] <recipe> · <phase> iter <n> · next: <action> · team: <agents>`
   Roughly 110 characters (~28 tokens) and under 150 ms; the session
   brief is ~2.5-3 KB once per session.
+
+- `SubagentStart` points a new subagent at the current step document.
+  A live run showed the orchestrator briefing a debugger from habit while
+  the step document said the triage note was the only output; every rule
+  that only lived in prose wobbled, every hook-enforced one held. Context
+  returned from this event
+  (`{"hookSpecificOutput": {"hookEventName": "SubagentStart",
+  "additionalContext": ...}}`) reaches the subagent before its first
+  prompt, so it does not depend on the briefing. The payload's
+  `session_id` is the main session's (Claude Code hooks documentation),
+  so the run is found through the same session binding as above. Output:
+  run, phase, the step's document path relative to the project, its
+  declared outputs and constraints, and "read it before anything else;
+  its constraints override your briefing". With several current steps
+  (a parallel group) only those assigned to the spawned `agent_type` are
+  listed, or all when none matches. No bound run, closed run, no current
+  step or any failure: nothing on stdout (the failure line goes to
+  stderr, since stdout must be valid JSON or empty). Limits: the event
+  cannot block a subagent, and a subagent can still ignore the context;
+  it raises the odds, it does not enforce. `ccpr next --json` carries the
+  same `documents`/`constraints`, and the orchestrator brief asks for the
+  path at the start of every briefing as a second layer.
 
 Coverage meta-tests: guards need allowed/forbidden/broken-input tests
 (`tests/test_hook_guard_coverage.py`); context hooks need

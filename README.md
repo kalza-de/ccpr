@@ -212,7 +212,9 @@ input blocks rather than allows) and context hooks (they never block):
   `ccpr status`); invoking `.ccpr/bin/ccpr` is exempt,
 - MCP tool guard: limits MCP tools per phase (`mcp_tools`),
 - SessionStart and UserPromptSubmit context hooks: inject the
-  orchestrator brief, open runs and a one-line status.
+  orchestrator brief, open runs and a one-line status,
+- SubagentStart context hook: tells each new subagent which step document of
+  the bound run to read first.
 
 `hooks/registry.yml` lists what `init` registers. Each guard needs a
 test module under `tests/hooks/` (allowed/forbidden/broken input;
