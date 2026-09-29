@@ -45,7 +45,13 @@ runs every machine-checkable criterion and never writes:
 - `artifact`: file or heading exists (a heading, never a substring).
   `path` supports `{run}`, `{phase}`, `{iteration}` by plain string
   replacement; `fresh_head: true` requires frontmatter `reviewed_head` to
-  equal the full 40-character current `HEAD`.
+  be a full 40-character sha that equals the current `HEAD`, or is an
+  ancestor of it with every path changed in `reviewed_head..HEAD` under
+  `.ccpr-state/` or the report file itself (a failed gate attempt commits
+  engine state; the report may be committed after its review). Paths come
+  from `git diff --name-only -z --no-renames`, so a rename counts as its
+  old and new path. Any other changed path, a non-ancestor or an unknown
+  commit makes the report stale.
 - `command`: a command named in `ccpr.config.yml`, run as an argument
   list, never through a shell.
 - `read-only`, from a phase's `read_only: true`: the git tree hash of the

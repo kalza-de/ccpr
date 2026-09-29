@@ -314,6 +314,90 @@ def test_evaluate_artifact_criterion_fresh_head_fails_when_head_moved_on_since_t
     assert "stale" in report.criteria[0].detail.lower() or "re-review" in report.criteria[0].detail.lower()
 
 
+def _fresh_head_case(project, ccpr_root):
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    reviewed = gitops.rev_parse_head(project)
+    _write_report(project, "docs/REVIEW.md", reviewed_head=reviewed)
+    return resolution, state, reviewed
+
+
+def _fresh_head_status(resolution, project, state):
+    return gate.evaluate(resolution, project, state.run, None).criteria[0].status
+
+
+def test_fresh_head_stays_fresh_when_only_engine_state_was_committed_since(project, ccpr_root):
+    resolution, state, _ = _fresh_head_case(project, ccpr_root)
+    (project / ".ccpr-state").mkdir(exist_ok=True)
+    (project / ".ccpr-state" / "note.yml").write_text("a: 1\n")
+    commit_all(project, "engine state")
+
+    assert _fresh_head_status(resolution, project, state) == "pass"
+
+
+def test_fresh_head_stays_fresh_when_the_report_itself_was_committed(project, ccpr_root):
+    resolution, state, _ = _fresh_head_case(project, ccpr_root)
+    commit_all(project, "the report")
+
+    assert _fresh_head_status(resolution, project, state) == "pass"
+
+
+@pytest.mark.parametrize(
+    "stray",
+    [".ccpr-statex/f", "sub/.ccpr-state/f", "docs/REVIEW.md.bak", "docs/other.md", "-n", "a b/$(x).md"],
+)
+def test_fresh_head_is_stale_when_any_other_path_changed(project, ccpr_root, stray):
+    resolution, state, _ = _fresh_head_case(project, ccpr_root)
+    target = project / stray
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("x\n")
+    commit_all(project, "other change")
+
+    assert _fresh_head_status(resolution, project, state) == "fail"
+
+
+def test_fresh_head_is_stale_when_another_file_was_deleted_since(project, ccpr_root):
+    (project / "old.md").write_text("x\n")
+    commit_all(project, "add old")
+    resolution, state, _ = _fresh_head_case(project, ccpr_root)
+    git(project, "rm", "-q", "old.md")
+    git(project, "commit", "-q", "-m", "delete old")
+
+    assert _fresh_head_status(resolution, project, state) == "fail"
+
+
+def test_fresh_head_is_stale_when_a_file_was_renamed_out_of_engine_state(project, ccpr_root):
+    (project / ".ccpr-state").mkdir(exist_ok=True)
+    (project / ".ccpr-state" / "n.yml").write_text("a: 1\n")
+    commit_all(project, "state file")
+    resolution, state, _ = _fresh_head_case(project, ccpr_root)
+    git(project, "mv", ".ccpr-state/n.yml", "n.yml")
+    git(project, "commit", "-q", "-m", "move out")
+
+    assert _fresh_head_status(resolution, project, state) == "fail"
+
+
+def test_fresh_head_is_stale_when_reviewed_head_is_not_an_ancestor_of_head(project, ccpr_root):
+    resolution, state, reviewed = _fresh_head_case(project, ccpr_root)
+    git(project, "checkout", "-q", "--orphan", "other")
+    git(project, "commit", "-q", "--allow-empty", "-m", "unrelated")
+    side = gitops.rev_parse_head(project)
+    git(project, "checkout", "-q", "-f", reviewed)
+    _write_report(project, "docs/REVIEW.md", reviewed_head=side)
+
+    assert _fresh_head_status(resolution, project, state) == "fail"
+
+
+def test_fresh_head_is_stale_when_reviewed_head_is_an_unknown_commit(project, ccpr_root):
+    resolution, state, _ = _fresh_head_case(project, ccpr_root)
+    _write_report(project, "docs/REVIEW.md", reviewed_head="0" * 40)
+
+    assert _fresh_head_status(resolution, project, state) == "fail"
+
+
 def test_evaluate_artifact_criterion_fresh_head_fails_when_the_field_is_missing(project, ccpr_root):
     manifest = _manifest(
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
