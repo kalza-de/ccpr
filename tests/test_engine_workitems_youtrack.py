@@ -175,6 +175,10 @@ class _FakeYouTrack:
         self.bundle_values = {"Fix versions": [], "Sprints": []}
         self.custom_field_ids = {"Type": "pcf-type", "State": "pcf-state", "Priority": "pcf-priority",
                                   "Fix versions": "pcf-fixversions", "Sprints": "pcf-sprints"}
+        # A real instance answers HTTP 400 "Element name should be unique" for
+        # a bundle value that already exists (verified live); set True to
+        # simulate a tracker that accepts duplicates.
+        self.accept_duplicate_bundle_values = False
         self.commands = []
         self.seen_urls = []
         self.issue_update_bodies = []
@@ -371,7 +375,10 @@ class _FakeYouTrack:
         ):
             pcf_id = path.rsplit("/customFields/", 1)[1].removesuffix("/bundle/values")
             field_name = next(name for name, id_ in self.custom_field_ids.items() if id_ == pcf_id)
-            self.bundle_values.setdefault(field_name, []).append(body)
+            existing = self.bundle_values.setdefault(field_name, [])
+            if not self.accept_duplicate_bundle_values and any(v["name"] == body["name"] for v in existing):
+                raise TransportError(f"POST {url}: HTTP 400 -- Element name should be unique")
+            existing.append(body)
             return self._respond(body, fields_param)
 
         raise AssertionError(f"unhandled fake request: {method} {path}")
@@ -1695,3 +1702,82 @@ def test_update_item_rejects_an_unknown_sprint(provider):
 
     with pytest.raises(WorkItemValidationError, match="unknown sprint"):
         provider.update_item(created.fields.id, sprint="TESTPROJ Sprint 9")
+
+
+# -- create_next_sprint ---------------------------------------------------------
+
+
+def _stale_once(provider, monkeypatch):
+    """Make the provider's first `list_sprints()` return an empty (stale) list."""
+    real = provider.list_sprints
+    calls = []
+
+    def stale_first():
+        calls.append(1)
+        return [] if len(calls) == 1 else real()
+
+    monkeypatch.setattr(provider, "list_sprints", stale_first)
+
+
+def test_create_next_sprint_names_it_after_the_projects_short_name(provider, fake):
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 2"}]
+
+    sprint = provider.create_next_sprint()
+
+    assert sprint.name == "TESTPROJ Sprint 3"
+    assert [v["name"] for v in fake.bundle_values["Sprints"]] == ["TESTPROJ Sprint 2", "TESTPROJ Sprint 3"]
+
+
+def test_create_next_sprint_recomputes_once_when_the_tracker_rejects_a_duplicate_name(provider, fake, monkeypatch):
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}]
+    _stale_once(provider, monkeypatch)
+
+    sprint = provider.create_next_sprint()
+
+    assert sprint.name == "TESTPROJ Sprint 2"
+    assert [v["name"] for v in fake.bundle_values["Sprints"]] == ["TESTPROJ Sprint 1", "TESTPROJ Sprint 2"]
+
+
+def test_create_next_sprint_fails_loudly_when_a_tracker_accepts_a_duplicate(provider, fake, monkeypatch):
+    fake.accept_duplicate_bundle_values = True
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}]
+    _stale_once(provider, monkeypatch)
+
+    with pytest.raises(WorkItemError, match="duplicate"):
+        provider.create_next_sprint()
+
+
+def test_create_next_sprint_does_not_retry_a_failure_that_is_not_a_name_clash(provider, fake, monkeypatch):
+    posts = []
+
+    def failing_request(url, *, token, method="GET", body=None, timeout=10):
+        if method == "POST":
+            posts.append(body)
+            raise TransportError("POST: HTTP 500")
+        return fake(url, token=token, method=method, body=body, timeout=timeout)
+
+    failing = YouTrackWorkItemProvider(provider._project_root, make_config(), token=fake.token,
+                                       request_json=failing_request)
+
+    with pytest.raises(WorkItemError, match="500"):
+        failing.create_next_sprint()
+
+    assert len(posts) == 1
+
+
+def test_list_items_reflects_a_sprint_change_made_through_the_same_provider(provider, fake):
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}]
+    created = provider.create_item(title="X", type="story", priority="medium")
+    assert provider.list_items(sprint="TESTPROJ Sprint 1") == []
+
+    provider.update_item(created.fields.id, sprint="TESTPROJ Sprint 1")
+
+    assert [i.fields.id for i in provider.list_items(sprint="TESTPROJ Sprint 1")] == [created.fields.id]
+
+
+def test_list_sprints_reflects_a_sprint_created_through_the_same_provider(provider, fake):
+    assert provider.list_sprints() == []
+
+    provider.create_sprint("TESTPROJ Sprint 1")
+
+    assert [s.name for s in provider.list_sprints()] == ["TESTPROJ Sprint 1"]

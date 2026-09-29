@@ -2,9 +2,10 @@
 `<KEY> Sprint <N>` with a project-wide counter.
 """
 
-from ccpr.engine import workitems
+import threading
+
 from ccpr.engine.workitems.files import FilesWorkItemProvider
-from ccpr.engine.workitems.sprints import create_next_sprint, next_sprint_name
+from ccpr.engine.workitems.sprints import next_sprint_name
 
 
 def test_the_first_sprint_is_number_one():
@@ -39,7 +40,7 @@ def test_create_next_sprint_creates_the_name_in_the_provider(tmp_path):
     provider = FilesWorkItemProvider(tmp_path, project_key="APP")
     provider.create_sprint("APP Sprint 1")
 
-    created = create_next_sprint(provider)
+    created = provider.create_next_sprint()
 
     assert created.name == "APP Sprint 2"
     assert [s.name for s in provider.list_sprints()] == ["APP Sprint 1", "APP Sprint 2"]
@@ -49,10 +50,37 @@ def test_create_next_sprint_uses_the_folder_name_without_a_configured_key(tmp_pa
     project = tmp_path / "myproj"
     project.mkdir()
 
-    created = create_next_sprint(FilesWorkItemProvider(project))
+    created = FilesWorkItemProvider(project).create_next_sprint()
 
     assert created.name == "myproj Sprint 1"
 
 
-def test_create_next_sprint_is_reexported_from_the_package():
-    assert workitems.create_next_sprint is create_next_sprint
+def test_create_next_sprint_does_not_depend_on_a_stale_public_listing(tmp_path, monkeypatch):
+    provider = FilesWorkItemProvider(tmp_path, project_key="APP")
+    provider.create_sprint("APP Sprint 1")
+    monkeypatch.setattr(FilesWorkItemProvider, "list_sprints", lambda self: [])
+
+    created = provider.create_next_sprint()
+
+    assert created.name == "APP Sprint 2"
+
+
+def test_two_concurrent_create_next_sprint_calls_get_distinct_numbers(tmp_path):
+    names = []
+    errors = []
+
+    def create():
+        try:
+            names.append(FilesWorkItemProvider(tmp_path, project_key="APP").create_next_sprint().name)
+        except Exception as exc:  # noqa: BLE001 -- surfaced through the assertion below
+            errors.append(exc)
+
+    threads = [threading.Thread(target=create) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert errors == []
+    assert sorted(names) == ["APP Sprint 1", "APP Sprint 2", "APP Sprint 3", "APP Sprint 4"]
+    assert [s.name for s in FilesWorkItemProvider(tmp_path, project_key="APP").list_sprints()] == sorted(names)
