@@ -27,3 +27,41 @@ def test_criterion_line_neutralises_a_hostile_detail():
     assert "\x1b" not in line
     assert "\x07" not in line
     assert "\\x1b" in line
+
+
+def test_criterion_line_prints_a_multiline_workitems_detail_one_line_per_row():
+    criterion = CriterionResult(
+        id="exit[0]",
+        type="workitems",
+        status="pass",
+        detail="sprint APP Sprint 1: all 2 item(s) finished\n- wi-a [done] First\n- wi-b [wont-do] Second",
+    )
+
+    lines = render.criterion_line(criterion).splitlines()
+
+    assert lines[0] == "[pass] exit[0] (workitems): sprint APP Sprint 1: all 2 item(s) finished"
+    assert lines[1:] == ["    - wi-a [done] First", "    - wi-b [wont-do] Second"]
+
+
+def test_criterion_line_still_escapes_control_characters_in_every_row_of_a_workitems_detail():
+    criterion = CriterionResult(
+        id="exit[0]",
+        type="workitems",
+        status="fail",
+        detail="header\n- wi-a [open] Fix\x1b]0;pwned\x07 bug",
+    )
+
+    line = render.criterion_line(criterion)
+
+    assert "\x1b" not in line
+    assert "\x07" not in line
+    assert len(line.splitlines()) == 2
+
+
+def test_criterion_line_keeps_other_criterion_types_on_one_line():
+    criterion = CriterionResult(id="exit[0]", type="command", status="fail", detail="line one\nline two")
+
+    line = render.criterion_line(criterion)
+
+    assert len(line.splitlines()) == 1
+    assert "\\x0a" in line

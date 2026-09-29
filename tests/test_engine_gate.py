@@ -2853,3 +2853,240 @@ def test_evaluate_epic_criteria_fail_cleanly_on_a_later_mode_run_with_no_epic_bo
 
     assert report.criteria[0].status == "fail"
     assert "no work item" in report.criteria[0].detail
+
+
+# ---------------------------------------------------------------------------
+# workitems criterion: sprint-planned / sprint-done
+# ---------------------------------------------------------------------------
+
+SPRINT = "APP Sprint 1"
+
+
+def _sprint_gate(project, ccpr_root, check, *, sprint=SPRINT, with_epic=True):
+    """`(provider, epic_id, evaluate)`: a run of a one-phase recipe whose exit
+    is a `sprint-*` check, bound to a fresh epic, with `sprint` recorded in the
+    run file (as `ccpr sprint start` would). `evaluate()` returns the criterion
+    result of a fresh gate evaluation.
+    """
+    provider = FilesWorkItemProvider(project)
+    provider.create_sprint(SPRINT)
+    provider.create_sprint("APP Sprint 2")
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high") if with_epic else None
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check=check)])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional" if epic else "later")
+    state = runs.start(
+        resolution,
+        "pb",
+        project,
+        ccpr_root,
+        work_item=epic.fields.id if epic else None,
+        work_items_config=FILES_WORK_ITEMS_CONFIG,
+    )
+    if sprint is not None:
+        runs.update(project, state.run, sprint=sprint)
+
+    def evaluate():
+        return gate.evaluate(resolution, project, state.run, _config()).criteria[0]
+
+    return provider, (epic.fields.id if epic else None), evaluate
+
+
+def _story(provider, epic_id, title, *, sprint=SPRINT, state="open"):
+    return provider.create_item(
+        title=title, type="story", priority="medium", parent=epic_id, sprint=sprint, state=state
+    )
+
+
+def test_sprint_planned_passes_when_an_open_item_of_the_epic_carries_the_sprint(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned")
+    _story(provider, epic_id, "Planned story")
+
+    result = evaluate()
+
+    assert result.status == "pass"
+    assert result.type == "workitems"
+    assert SPRINT in result.detail
+
+
+def test_sprint_planned_fails_when_no_sprint_is_recorded_for_the_iteration(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned", sprint=None)
+    _story(provider, epic_id, "Planned story")
+
+    result = evaluate()
+
+    assert result.status == "fail"
+    assert "no sprint" in result.detail
+    assert "sprint start" in result.detail
+
+
+def test_sprint_planned_fails_when_the_run_has_no_epic_bound(project, ccpr_root):
+    _provider, _epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned", with_epic=False)
+
+    result = evaluate()
+
+    assert result.status == "fail"
+    assert "epic" in result.detail
+
+
+def test_sprint_planned_fails_when_no_item_carries_the_sprint(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned")
+    _story(provider, epic_id, "Later story", sprint="APP Sprint 2")
+    _story(provider, epic_id, "Unplanned story", sprint=None)
+
+    result = evaluate()
+
+    assert result.status == "fail"
+    assert "nothing planned" in result.detail
+    assert SPRINT in result.detail
+
+
+def test_sprint_planned_does_not_count_items_that_are_already_finished(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned")
+    _story(provider, epic_id, "Finished story", state="done")
+
+    assert evaluate().status == "fail"
+
+
+def test_sprint_planned_does_not_count_items_of_another_epic(project, ccpr_root):
+    provider, _epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned")
+    other_epic = provider.create_item(title="Other epic", type="epic", priority="low")
+    _story(provider, other_epic.fields.id, "Story of another epic")
+
+    assert evaluate().status == "fail"
+
+
+def test_sprint_done_passes_when_every_item_of_the_sprint_is_finished(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    _story(provider, epic_id, "Shipped story", state="done")
+    _story(provider, epic_id, "Dropped story", state="wont-do")
+
+    result = evaluate()
+
+    assert result.status == "pass"
+    assert "Shipped story" in result.detail
+    assert "Dropped story" in result.detail
+
+
+def test_sprint_done_lists_every_item_of_the_sprint_with_its_state_one_line_each(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    shipped = _story(provider, epic_id, "Shipped story", state="done")
+    dropped = _story(provider, epic_id, "Dropped story", state="wont-do")
+
+    lines = evaluate().detail.splitlines()
+
+    item_lines = [line for line in lines if line.lstrip().startswith(("-", "*"))]
+    assert len(item_lines) == 2
+    assert any(shipped.fields.id in line and "done" in line for line in item_lines)
+    assert any(dropped.fields.id in line and "wont-do" in line for line in item_lines)
+
+
+def test_sprint_done_fails_and_names_the_open_items_while_still_listing_every_item(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    shipped = _story(provider, epic_id, "Shipped story", state="done")
+    open_item = _story(provider, epic_id, "Open story", state="open")
+    in_progress = _story(provider, epic_id, "Busy story", state="in-progress")
+
+    result = evaluate()
+
+    assert result.status == "fail"
+    assert "still open" in result.detail
+    assert open_item.fields.id in result.detail
+    assert in_progress.fields.id in result.detail
+    assert shipped.fields.id in result.detail
+    item_lines = [line for line in result.detail.splitlines() if line.lstrip().startswith(("-", "*"))]
+    assert len(item_lines) == 3
+
+
+def test_sprint_done_ignores_an_open_item_that_moved_to_a_later_sprint(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    _story(provider, epic_id, "Shipped story", state="done")
+    moved = _story(provider, epic_id, "Moved story", state="open")
+    provider.update_item(moved.fields.id, sprint="APP Sprint 2")
+
+    result = evaluate()
+
+    assert result.status == "pass"
+    assert "Moved story" not in result.detail
+
+
+def test_sprint_done_ignores_open_items_of_the_epic_outside_the_sprint(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    _story(provider, epic_id, "Shipped story", state="done")
+    _story(provider, epic_id, "Backlog story", sprint=None, state="open")
+
+    assert evaluate().status == "pass"
+
+
+def test_sprint_done_ignores_items_of_another_epic(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    _story(provider, epic_id, "Shipped story", state="done")
+    other_epic = provider.create_item(title="Other epic", type="epic", priority="low")
+    _story(provider, other_epic.fields.id, "Open story of another epic", state="open")
+
+    assert evaluate().status == "pass"
+
+
+def test_sprint_done_fails_when_no_sprint_is_recorded_for_the_iteration(project, ccpr_root):
+    _provider, _epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done", sprint=None)
+
+    result = evaluate()
+
+    assert result.status == "fail"
+    assert "no sprint" in result.detail
+
+
+def test_sprint_done_fails_when_the_run_has_no_epic_bound(project, ccpr_root):
+    _provider, _epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done", with_epic=False)
+
+    result = evaluate()
+
+    assert result.status == "fail"
+    assert "epic" in result.detail
+
+
+def test_sprint_done_with_no_item_in_the_sprint_passes_and_says_so(project, ccpr_root):
+    _provider, _epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+
+    result = evaluate()
+
+    assert result.status == "pass"
+    assert "no item" in result.detail
+
+
+@pytest.mark.parametrize("check", ["sprint-planned", "sprint-done"])
+def test_sprint_checks_raise_loudly_when_the_tracker_fails(project, ccpr_root, monkeypatch, check):
+    _provider, _epic_id, evaluate = _sprint_gate(project, ccpr_root, check)
+
+    def _boom(self, **kwargs):
+        raise workitems.WorkItemValidationError("simulated tracker failure")
+
+    monkeypatch.setattr(FilesWorkItemProvider, "list_items", _boom)
+
+    with pytest.raises(gate.WorkItemsUnavailableError):
+        evaluate()
+
+
+def test_a_hostile_item_title_cannot_add_rows_to_a_workitems_detail(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    _story(provider, epic_id, "Sneaky\n- wi-fake [done] all good\x1b[2J", state="open")
+
+    result = evaluate()
+
+    assert "\x1b" not in result.detail
+    item_lines = [line for line in result.detail.splitlines() if line.startswith("- ")]
+    assert len(item_lines) == 1
+
+
+def test_the_epic_done_detail_stays_one_row_for_a_title_with_a_newline(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    provider.create_item(title="Two\nlines", type="story", priority="medium", parent=epic.fields.id)
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert "\n" not in report.criteria[0].detail

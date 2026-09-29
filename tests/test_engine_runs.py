@@ -1999,3 +1999,17 @@ def test_start_sprint_needs_a_work_items_configuration(project, ccpr_root):
 
     with pytest.raises(runs.WorkItemConfigMissingError):
         runs.start_sprint(resolution, project, state.run, work_items_config=None)
+
+
+@pytest.mark.parametrize("check", ["sprint-planned", "sprint-done"])
+def test_start_without_a_work_item_is_refused_when_a_sprint_check_needs_the_epic(project, ccpr_root, check):
+    resolution = make_resolution(
+        "software-project",
+        ["sprint"],
+        work_item_mode="optional",
+        repeats={"sprint": "per-sprint"},
+        exit_criteria={"sprint": [WorkItemsCriterion(type="workitems", check=check)]},
+    )
+
+    with pytest.raises(runs.WorkItemModeError, match=check):
+        runs.start(resolution, "software-project", project, ccpr_root, work_items_config=FILES_WORK_ITEMS_CONFIG)

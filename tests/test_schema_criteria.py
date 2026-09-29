@@ -159,3 +159,25 @@ def test_criterion_union_dispatches_on_type_field():
         "ManualCriterion",
         "WorkItemsCriterion",
     ]
+
+
+import pytest  # noqa: E402
+
+from ccpr.schema.criteria import (  # noqa: E402
+    workitems_check_requires_epic_work_item,
+    workitems_check_requires_milestone,
+)
+
+
+@pytest.mark.parametrize("check", ["sprint-planned", "sprint-done"])
+def test_workitems_criterion_loads_the_sprint_checks(check):
+    instance, issues = load_dataclass({"type": "workitems", "check": check}, WorkItemsCriterion)
+
+    assert issues == []
+    assert instance == WorkItemsCriterion(type="workitems", check=check)
+
+
+@pytest.mark.parametrize("check", ["sprint-planned", "sprint-done"])
+def test_the_sprint_checks_need_an_epic_work_item_but_no_milestone(check):
+    assert workitems_check_requires_epic_work_item(check)
+    assert not workitems_check_requires_milestone(check)
