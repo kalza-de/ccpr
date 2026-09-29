@@ -304,7 +304,7 @@
         "phase",
         "tree"
       ],
-      "description": "Git state recorded when a `read_only` phase begins, so its gate\n    can detect whether anything changed during the phase.\n\n    Compares content, not commit identity (IC-75): `tree` is a git\n    tree object hash of the project's working tree outside\n    `.ccpr-state/` (tracked + untracked files, ignored files\n    excluded), not `HEAD`. A `HEAD`-based comparison broke on its own\n    gate-fail path -- a failed gate verdict commits the run file\n    (touching only `.ccpr-state/`), which moves `HEAD` without the\n    working tree actually changing, so every retry after one\n    legitimate failure was rejected even on a clean tree. Comparing\n    tree content sidesteps that entirely: a commit that touches only\n    `.ccpr-state/` never changes this hash, no matter how many times\n    `HEAD` moves."
+      "description": "Git state recorded when a `read_only` phase begins, so its gate\n    can detect whether anything changed during the phase.\n\n    Compares content, not commit identity: `tree` is a git tree object\n    hash of the project's working tree outside `.ccpr-state/` (tracked\n    + untracked files, ignored files excluded), not `HEAD`. A failed\n    gate verdict commits the run file (touching only `.ccpr-state/`),\n    which moves `HEAD` without the working tree changing; such a\n    commit never changes this hash, so a retry after a legitimate\n    failure is not rejected on a clean tree."
     }
   }
 }

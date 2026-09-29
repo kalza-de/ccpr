@@ -216,7 +216,7 @@
         "base_url",
         "project"
       ],
-      "description": "Connection details for the youtrack work-item provider.\n\n    Deliberately carries no credential fields. Before IC-45,\n    `token_env`/`token_file` lived here -- but `ccpr.config.yml` is\n    versioned and reviewed like any other repo file, so a tampered\n    config could name an arbitrary environment variable or file path\n    and have its contents sent as a bearer token to whatever\n    `base_url` the same tampered config named. A token source now\n    lives in a user-local credentials file instead (see\n    `ccpr.credentials`), bound to this exact `base_url` after\n    normalisation -- `token_env`/`token_file` are rejected hard here,\n    with no compatibility shim, via `_removed_fields` below."
+      "description": "Connection details for the youtrack work-item provider.\n\n    Deliberately carries no credential fields. `ccpr.config.yml` is\n    versioned and reviewed like any other repo file, so a config that\n    could name an environment variable or file path as a token source\n    would let a tampered config send that content as a bearer token to\n    whatever `base_url` it named. The token source lives in a\n    user-local credentials file instead (see `ccpr.credentials`),\n    bound to this exact `base_url` after normalisation;\n    `token_env`/`token_file` are rejected hard here, with no\n    compatibility shim, via `_removed_fields` below."
     },
     "ProjectMeta": {
       "type": "object",
