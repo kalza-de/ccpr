@@ -53,7 +53,7 @@ fragment (`.ccpr-state`, `.ccpr/`, `run-hashes`, `ccpr/sessions`, `.git`)
 is denied, whatever the command does. The text is case-folded, line
 continuations are joined and `\` is read as `/`. `.git` counts only as a
 whole path word (preceded by start, whitespace, `/`, a quote, `=` or a
-shell operator; followed by end, whitespace, `/` or a quote), so
+shell operator; followed by end, whitespace, `/`, a quote or a shell operator), so
 `.gitignore`, `.github/` and `repo.git` URLs pass while `cd .git` and
 `echo x > .git` are denied. Subagents are also denied `.ccpr-local`
 (the main session may write it) and another agent's memory directory.
@@ -96,8 +96,10 @@ Every engine read accepts the file only if it matches that hash or the
 frontmatter committed at `HEAD`; otherwise `RunTamperedError`. When the
 `HEAD` content is accepted and the last commit touching the run file does
 not have the engine's subject `chore(ccpr): <run id> <event>`, an
-`UnverifiedRunCommitWarning` is emitted (once; acceptance then heals the
-local record). It is a warning, not an error: a human `git commit -am`
+`UnverifiedRunCommitWarning` is emitted on every read, without healing the
+local record, until the engine next writes the file (a hook usually
+reads first and its stderr is unseen); the emission never raises, even
+under `-W error`. It is a warning, not an error: a human `git commit -am`
 can sweep an engine-modified, uncommitted run file into its own commit,
 and a teammate's fresh clone could not tell that from a hand edit, so
 failing would reject legitimate state. Fast-forwards keep the engine

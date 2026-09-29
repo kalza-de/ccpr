@@ -171,11 +171,26 @@ def test_verify_warns_when_the_engine_subject_belongs_to_another_run(project):
     assert len(_verify_collecting_warnings(project)) == 1
 
 
-def test_verify_warns_once_because_acceptance_self_heals_the_local_record(project):
+def test_verify_keeps_warning_on_every_read_until_the_engine_writes_the_file(project):
+    """A hook usually reads first and its stderr is not seen; the warning must
+    survive until a CLI command can show it, so acceptance does not heal the record.
+    """
     _write_and_commit_run_file(project, RUN_PATH, "phase: p5\n", "wip")
-    _verify_collecting_warnings(project)
+
+    assert len(_verify_collecting_warnings(project)) == 1
+    assert len(_verify_collecting_warnings(project)) == 1
+
+    integrity.record_write(project, "run-abcd", "phase: p5\n")
 
     assert _verify_collecting_warnings(project) == []
+
+
+def test_verify_never_raises_when_warnings_are_errors(project):
+    _write_and_commit_run_file(project, RUN_PATH, "phase: p5\n", "wip")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        integrity.verify(project, "run-abcd", RUN_PATH, "phase: p5\n")
 
 
 def test_verify_does_not_warn_for_an_engine_close_subject_with_a_body(project):
