@@ -12,9 +12,11 @@ import json
 from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr
 
 DISCOVERY = "docs/project/discovery.md"
-DISCOVERY_SECTIONS = ["Starting Point", "Problem", "Target Audience", "Goals", "Alternatives", "Open Questions"]
-STEPS = ["inventory", "analyse-code", "interview", "frame"]
+DISCOVERY_SECTIONS = ["Starting Point", "Problem", "Target Audience", "Goals", "Alternatives", "Open Questions", "Decision"]
+STEPS = ["inventory", "analyse-code", "interview", "frame", "decide"]
 
+# These tests call ccpr directly, so hooks (e.g. the permission prompt for judging a
+# manual criterion) never run.
 _CONFIG = """\
 version: 1
 work_items:
@@ -114,6 +116,38 @@ def test_software_project_gate_fails_when_a_discovery_section_is_missing(tmp_pat
     artifact = [c for c in report["criteria"] if c["id"] == "exit[0]"][0]
     assert artifact["status"] == "fail"
     assert "Alternatives" in artifact["detail"]
+
+
+def test_software_project_gate_fails_when_the_decision_section_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _start(project_root)
+
+    _write_discovery(project_root, [s for s in DISCOVERY_SECTIONS if s != "Decision"])
+    _do_all_steps(project_root)
+    assert run_ccpr(project_root, "outcome", "go").returncode == 0
+
+    report = json.loads(_judge_p0(project_root).stdout)
+    assert report["verdict"] == "failed"
+    assert "Decision" in [c for c in report["criteria"] if c["id"] == "exit[0]"][0]["detail"]
+
+
+def test_software_project_unjudged_gate_is_pending_with_the_right_judges(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _start(project_root)
+    _write_discovery(project_root)
+    _do_all_steps(project_root)
+    assert run_ccpr(project_root, "outcome", "go").returncode == 0
+
+    gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
+
+    report = json.loads(gate.stdout)
+    assert report["verdict"] is None
+    by_type = {c["type"]: c for c in report["criteria"]}
+    assert by_type["artifact"]["status"] == "pass"
+    assert by_type["review"]["status"] == "pending"
+    assert by_type["review"]["judge"] == "business-analyst"
+    assert by_type["manual"]["status"] == "pending"
+    assert by_type["manual"]["judge"] is None
 
 
 def test_software_project_requires_an_outcome_before_the_gate(tmp_path):
