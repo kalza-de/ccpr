@@ -1442,3 +1442,176 @@ def test_start_without_a_work_item_ignores_epic_criteria_when_mode_is_later(proj
     state = runs.start(resolution, "planning", project, ccpr_root)
 
     assert state.work_item is None
+
+
+# -- bind_work_item: attach the work item to a running `later` run ----------
+
+
+def _start_later_run(project, ccpr_root, **resolution_kwargs):
+    resolution = make_resolution("planning", ["p0", "p1"], work_item_mode="later", **resolution_kwargs)
+    state = runs.start(resolution, "planning", project, ccpr_root)
+    return resolution, state
+
+
+def _bind(resolution, project, run_id, item_id):
+    return runs.bind_work_item(
+        resolution, project, run_id, item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+
+def test_bind_records_the_work_item_in_the_run_file_and_commits_the_boundary(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+
+    bound = _bind(resolution, project, state.run, item_id)
+
+    assert bound.work_item == item_id
+    assert runs.load_run(project, state.run).work_item == item_id
+    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} bind"
+    assert git(project, "status", "--porcelain", "--", f".ccpr-state/runs/{state.run}.md").strip() == ""
+
+
+def test_bind_mirrors_the_work_item_to_in_progress(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic", state="open")
+
+    _bind(resolution, project, state.run, item_id)
+
+    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "in-progress"
+
+
+def test_a_bound_run_mirrors_its_work_item_on_close_as_usual(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+    _bind(resolution, project, state.run, item_id)
+
+    runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
+
+    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "done"
+
+
+@pytest.mark.parametrize("mode", ["required", "optional", "none"])
+def test_bind_is_refused_when_the_recipe_mode_is_not_later(project, ccpr_root, mode):
+    resolution = make_resolution("planning", ["p0"], work_item_mode=mode)
+    item_id = make_work_item(project, type="epic")
+    state = runs.start(
+        resolution, "planning", project, ccpr_root,
+        work_item=item_id if mode == "required" else None, work_items_config=FILES_WORK_ITEMS_CONFIG,
+    )
+    other_id = make_work_item(project, type="epic")
+
+    with pytest.raises(runs.WorkItemModeError, match="later"):
+        _bind(resolution, project, state.run, other_id)
+
+    assert runs.load_run(project, state.run).work_item == state.work_item
+
+
+def test_bind_is_refused_when_the_run_already_has_a_work_item(project, ccpr_root):
+    resolution = make_resolution("planning", ["p0"], work_item_mode="later")
+    first_id = make_work_item(project, type="epic")
+    state = runs.start(
+        resolution, "planning", project, ccpr_root, work_item=first_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    second_id = make_work_item(project, type="epic")
+
+    with pytest.raises(runs.WorkItemModeError, match="already"):
+        _bind(resolution, project, state.run, second_id)
+
+    assert runs.load_run(project, state.run).work_item == first_id
+
+
+def test_bind_is_one_time(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    first_id = make_work_item(project, type="epic")
+    _bind(resolution, project, state.run, first_id)
+
+    with pytest.raises(runs.WorkItemModeError, match="already"):
+        _bind(resolution, project, state.run, make_work_item(project, type="epic"))
+
+    assert runs.load_run(project, state.run).work_item == first_id
+
+
+def test_bind_is_refused_for_a_type_the_recipe_does_not_allow(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root, work_item_types=["epic"])
+    story_id = make_work_item(project, type="story")
+
+    with pytest.raises(runs.WorkItemNotAllowedError):
+        _bind(resolution, project, state.run, story_id)
+
+    assert runs.load_run(project, state.run).work_item is None
+
+
+def test_bind_is_refused_for_a_non_epic_when_a_remaining_criterion_needs_an_epic(project, ccpr_root):
+    resolution, state = _start_later_run(
+        project, ccpr_root, dod=[WorkItemsCriterion(type="workitems", check="epic-done")]
+    )
+    story_id = make_work_item(project, type="story")
+
+    with pytest.raises(runs.WorkItemNotAllowedError, match="epic"):
+        _bind(resolution, project, state.run, story_id)
+
+    assert runs.load_run(project, state.run).work_item is None
+
+
+@pytest.mark.parametrize("closed_state", ["done", "wont-do"])
+def test_bind_is_refused_for_a_closed_work_item(project, ccpr_root, closed_state):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic", state=closed_state)
+
+    with pytest.raises(runs.WorkItemClosedError):
+        _bind(resolution, project, state.run, item_id)
+
+    assert runs.load_run(project, state.run).work_item is None
+
+
+def test_bind_is_refused_for_an_unknown_work_item(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+
+    with pytest.raises(workitems.WorkItemNotFoundError):
+        _bind(resolution, project, state.run, "NOPE-1")
+
+    assert runs.load_run(project, state.run).work_item is None
+
+
+def test_bind_without_a_work_items_config_fails_loudly(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+
+    with pytest.raises(runs.WorkItemConfigMissingError):
+        runs.bind_work_item(resolution, project, state.run, "EPIC-1")
+
+
+def test_bind_for_an_unknown_run_raises_run_not_found(project, ccpr_root):
+    resolution, _state = _start_later_run(project, ccpr_root)
+
+    with pytest.raises(runs.RunNotFoundError):
+        _bind(resolution, project, "planning-ffff", "EPIC-1")
+
+
+def test_bind_keeps_the_tamper_check_intact(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    run_file.write_text(run_file.read_text().replace("iteration: 0", "iteration: 7"))
+    item_id = make_work_item(project, type="epic")
+
+    with pytest.raises(runs.RunTamperedError):
+        _bind(resolution, project, state.run, item_id)
+
+
+def test_bind_raises_a_loud_mirror_error_but_keeps_the_binding_when_the_tracker_fails(
+    project, ccpr_root, monkeypatch
+):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+    real_provider = workitems.FilesWorkItemProvider(project)
+
+    def _boom(item_id, state):
+        raise workitems.WorkItemError("simulated tracker failure")
+
+    monkeypatch.setattr(real_provider, "set_state", _boom)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: real_provider)
+
+    with pytest.raises(runs.WorkItemMirrorError) as excinfo:
+        _bind(resolution, project, state.run, item_id)
+
+    assert runs.load_run(project, state.run).work_item == item_id
+    assert f"ccpr item set {item_id}" in str(excinfo.value)
