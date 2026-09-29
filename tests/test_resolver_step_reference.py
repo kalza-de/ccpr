@@ -90,7 +90,7 @@ def test_a_duplicate_qualified_step_is_an_error(tmp_path):
 
 @pytest.mark.parametrize(
     "ref",
-    ["../audit/check", "audit/../check", "/audit/check", "audit//check", "audit/", "/check", "a/b/c", "audit/check/"],
+    ["../audit/check", "audit/../check", "/audit/check", "audit//check", "audit/", "/check", "a/b/c", "audit/check/", "Audit/check", "audit/Check", "audit/check.md"],
 )
 def test_traversal_shaped_references_are_rejected(tmp_path, ref):
     root = _copy(tmp_path)
