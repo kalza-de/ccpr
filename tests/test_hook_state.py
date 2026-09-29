@@ -1286,3 +1286,34 @@ def test_bash_any_command_is_allowed_for_a_read_only_agent_when_it_names_no_frag
     result = _decide(payload, project_root=tmp_path)
 
     assert result.allowed
+
+
+DISGUISED_WORK_ITEM_MUTATIONS = [
+    "ccpr 'item' set wi-1 --clear-sprint",
+    "ccpr item 'set' wi-1 --clear-sprint",
+    "ccpr item s\\et wi-1 --clear-sprint",
+    'ccpr i""tem set wi-1 --clear-sprint',
+    "ccpr item ${x:-set} wi-1 --clear-sprint",
+    "ccpr item${IFS}set wi-1 --clear-sprint",
+    "ccpr item $'set' wi-1 --clear-sprint",
+    "ccpr 'milestone' add v1",
+    "ccpr milestone ad''d v1",
+]
+
+
+@pytest.mark.parametrize("command", DISGUISED_WORK_ITEM_MUTATIONS)
+def test_a_disguised_work_item_mutation_is_denied_for_a_non_planning_agent(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="senior-developer")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+@pytest.mark.parametrize("command", DISGUISED_WORK_ITEM_MUTATIONS)
+def test_a_disguised_work_item_mutation_stays_allowed_for_a_planning_agent(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="project-planner")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed, result.reason

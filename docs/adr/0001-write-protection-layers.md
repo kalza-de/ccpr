@@ -46,7 +46,9 @@ denies writes into protected zones:
 - `.git/**`, including the run-hash store below, and the resolved git
   common dir (a linked worktree's common dir lies outside its root).
 - `ccpr item add|set` and `ccpr milestone add`: planning agents and the
-  main session only.
+  main session only. Matched on the raw command and on its shell-normalised
+  form (quotes, backslashes and `${...}` expansions removed), like the
+  transitions below.
 - Engine run transitions (`ccpr gate`, `step`, `outcome`, `decide`,
   `runs start|select|bind`, `sprint start`, `inbox mark-seen`): the main session only. A
   subagent could otherwise judge its own gate or advance a run; the
