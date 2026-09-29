@@ -200,6 +200,8 @@ def test_judging_a_manual_and_a_review_criterion_together_asks(tmp_path):
         "CCPR GATE --JUDGE 'exit[0]=pass'",
         "ccpr gate --run RUN --judge 'exit[0]=pass'",
         "ccpr gate --json --judge 'exit[0]=fail:no'",
+        "python -m ccpr.cli gate --judge 'exit[0]=pass'",
+        "ccpr 'gate' --judge 'exit[0]=pass'",
     ],
 )
 def test_manual_judge_forms_ask(tmp_path, command):
@@ -217,6 +219,8 @@ def test_manual_judge_forms_ask(tmp_path, command):
         "ccpr gate --judge",  # malformed
         "ccpr gate --project /elsewhere --judge 'exit[1]=pass'",  # another project: unknown
         "ccpr gate --run other-9999 --judge 'exit[1]=pass'",  # run that does not exist
+        "ccpr gate --r other-9999 --judge 'exit[1]=pass'",  # argparse prefix of --run
+        "ccpr gate --p /elsewhere --judge 'exit[1]=pass'",  # argparse prefix of --project
     ],
 )
 def test_a_judgement_whose_criterion_type_cannot_be_determined_asks(tmp_path, command):
@@ -276,3 +280,98 @@ def test_a_protected_path_block_wins_over_an_ask():
 
     assert not result.allowed
     assert not result.asks_human
+
+
+# --- who is a subagent: agent_id, not agent_type --------------------------
+
+
+def _agent_type_only(command, agent_type="senior-developer"):
+    """A main session started with `claude --agent <name>`: `agent_type` but no
+    `agent_id`.
+    """
+    body = _bash(command)
+    body["agent_type"] = agent_type
+    return body
+
+
+def _decide_payload(body, project_root="/nonexistent-project"):
+    return decide(body, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project_root)})
+
+
+def test_a_main_session_with_an_agent_type_but_no_agent_id_may_run_transitions():
+    result = _decide_payload(_agent_type_only("ccpr step done s1"))
+
+    assert result.allowed, result.reason
+
+
+def test_a_main_session_with_an_agent_type_but_no_agent_id_is_asked_before_deciding():
+    result = _decide_payload(_agent_type_only("ccpr decide d1 retry"))
+
+    assert result.asks_human
+
+
+def test_a_main_session_with_an_agent_type_may_write_ccpr_local_and_mutate_work_items(tmp_path):
+    write = {
+        "session_id": "s",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Write",
+        "tool_input": {"file_path": ".ccpr-local/x.md", "content": "x"},
+        "agent_type": "senior-developer",
+    }
+
+    assert _decide_payload(write, tmp_path).allowed
+    assert _decide_payload(_agent_type_only("ccpr item add --title x --type task --priority low")).allowed
+
+
+def test_a_caller_with_an_agent_id_is_a_subagent_even_without_an_agent_type():
+    body = _bash("ccpr gate")
+    body["agent_id"] = "agent-1"
+
+    result = _decide_payload(body)
+
+    assert not result.allowed
+    assert not result.asks_human
+
+
+# --- command shapes -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ccpr gate-check",
+        "ccpr step-by-step",
+        "ccpr gates",
+        "ccpr decided x",
+        "ccpr runs started",
+    ],
+)
+def test_a_longer_subcommand_name_is_not_a_transition(command):
+    assert _decide(command, agent_type="debugger").allowed
+    assert _decide(command).allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "python -m ccpr.cli gate",
+        "python3 .ccpr/scripts/ccpr/cli.py gate --json",
+        "python3 scripts/ccpr/cli.py step done s1",
+        "ccpr 'gate'",
+        'ccpr "decide" d1 retry',
+        "ccpr 'runs' 'start' bugfix",
+        "ccpr gate;true",
+        "(ccpr gate)",
+    ],
+)
+def test_other_invocation_forms_are_transitions_for_a_subagent(command):
+    result = _decide(command, agent_type="debugger")
+
+    assert not result.allowed
+
+
+@pytest.mark.parametrize(
+    "command", ["python -m ccpr.cli decide d1 retry", "python3 scripts/ccpr/cli.py decide d1 retry", "ccpr 'decide' d1 x"]
+)
+def test_other_invocation_forms_ask_in_the_main_session(command):
+    assert _decide(command).asks_human

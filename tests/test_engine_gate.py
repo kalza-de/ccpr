@@ -2763,3 +2763,37 @@ def test_criterion_types_raises_for_a_run_that_no_longer_exists(project, ccpr_ro
 
     with pytest.raises(runs.RunNotFoundError):
         gate.criterion_types(resolution, project, state.run, None)
+
+
+def test_criterion_types_keeps_the_evaluation_order_exit_then_regulatory_then_read_only(project, ccpr_root):
+    (ccpr_root / "regulatory").mkdir()
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\n"
+        "id: gdpr\n"
+        "title: GDPR\n"
+        "criteria:\n"
+        "  - tags: [data-handling]\n"
+        "    criterion:\n"
+        "      type: manual\n"
+        "      check: personal data processing is documented\n"
+        "---\n"
+        "# GDPR\n"
+    )
+    source = Source("ccpr", "ccpr", ccpr_root)
+    manifest = _manifest(
+        "tagged",
+        tags=["data-handling"],
+        exit=[ManualCriterion(type="manual", check="human ok"), ReviewCriterion(type="review", by="qa", check="ok")],
+        read_only=True,
+    )
+    resolution = _resolution("pb", ["tagged"], {"tagged": manifest}, source=source)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(regulatory=["gdpr"])
+
+    types = gate.criterion_types(resolution, project, state.run, config)
+    report = gate.evaluate(resolution, project, state.run, config)
+
+    expected = ["exit[0]", "exit[1]", "regulatory:gdpr[0]", "read-only"]
+    assert list(types) == expected
+    assert [c.id for c in report.criteria] == expected
+    assert [c.type for c in report.criteria] == list(types.values())

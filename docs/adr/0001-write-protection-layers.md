@@ -163,3 +163,14 @@ Stated plainly, so nobody reads more into these layers than they give:
 - The coarse `Bash` rule over-blocks: any command that merely names a
   fragment is denied, including harmless ones such as reading
   `.ccpr-state/` or a bare `run-hashes` in a file name.
+- **Engine-command rules are text matches too.** A quoted mention inside
+  another command (`git commit -m "fix ccpr gate output"`) is a known false
+  positive: a subagent is denied, the main session asked. Recognised
+  invocations are `ccpr`, `.ccpr/bin/ccpr`, `python -m ccpr.cli` and
+  `.../scripts/ccpr/cli.py`, with the subcommand optionally quoted and any
+  argparse prefix of `--judge`, `--run` and `--project`. Indirections such as
+  `$(which ccpr)`, an alias, or piping through `xargs` are not seen.
+- **Main session versus subagent** is decided by the payload's `agent_id`,
+  present only inside a subagent. `agent_type` alone (a session started with
+  `claude --agent <name>`) is a main session, so that orchestrator keeps the
+  transitions and gets the human prompts.
