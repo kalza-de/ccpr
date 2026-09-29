@@ -259,11 +259,9 @@ def test_context_is_empty_when_the_payload_has_no_agent_type(tmp_path):
 
 
 def test_a_long_path_is_passed_whole_not_truncated(tmp_path):
-    project = _new_project(tmp_path)
-    _start_bound_run(project)
-    deep = project / ".ccpr-local" / "phases" / "impl-phase"
     long_name = "x" * 240
-    (deep / "draft.md").rename(deep / f"{long_name}.md")
+    project = _new_project(tmp_path, steps=((long_name, "debugger"),))
+    _start_bound_run(project)
 
     additional = _additional_context(_build(project))
 
@@ -301,19 +299,20 @@ def test_constraints_beyond_the_cap_are_summarised_as_a_count(tmp_path):
 
 
 def test_invisible_and_direction_control_characters_in_the_document_path_are_removed(tmp_path):
-    """The document loader already rejects them inside a step file; a file
-    name is the remaining way for such characters to reach the output.
+    """The document loader already rejects them inside a step file, and a
+    step file name must equal its id; the phase directory name is the
+    remaining way for such characters to reach the output.
     """
     project = _new_project(tmp_path)
+    phases = project / ".ccpr-local" / "phases"
+    (phases / "impl-phase").rename(phases / "a\u009bb\u202ec\U000e0041d")
     _start_bound_run(project)
-    phase_dir = project / ".ccpr-local" / "phases" / "impl-phase"
-    (phase_dir / "draft.md").rename(phase_dir / "a\u009bb\u202ec\U000e0041d.md")
 
     additional = _additional_context(_build(project))
 
     for bad in ("\u009b", "\u202e", "\U000e0041"):
         assert bad not in additional
-    assert "abcd.md" in additional
+    assert "abcd/draft.md" in additional
 
 
 def test_text_from_step_files_is_sanitized(tmp_path):
