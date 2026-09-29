@@ -5,7 +5,7 @@
 
 ## Context
 
-A playbook run must survive session restarts, `/compact` and a
+A recipe run must survive session restarts, `/compact` and a
 teammate's `git pull`, and the model must not be able to talk its way
 past a phase. Letting the model decide "what is next" or "is this done"
 gives no guarantee.
@@ -15,7 +15,7 @@ gives no guarantee.
 **One run file is the source of truth.** `.ccpr-state/runs/<run>.md`:
 YAML frontmatter for structured state, free Markdown for handover
 prose. `ccpr.engine.runs` creates and rewrites it and pins
-`playbook_version` and `ccpr_ref`. Boundaries are committed with
+`recipe_version` and `ccpr_ref`. Boundaries are committed with
 `gitops.commit_only()`, which restricts the commit to that one path so
 unrelated staged or modified files are never swept in. Session-to-run
 bindings live under the git common dir, never in the tree, so they are
@@ -30,12 +30,12 @@ Two recorded commit facts avoid re-deriving bases from git log:
   scope is everything the run changed (the `bugfix` review phase).
 
 **The flow engine computes, it does not judge.** `flow.next_action()` is
-a pure function from a resolved playbook and run state to one of:
+a pure function from a resolved recipe and run state to one of:
 `RunSteps`, `RecordOutcome`, `GateDue`, `DecisionPending`, `DodDue`,
 `RunFinished`. Only four transitions change what comes next:
 `step_done()` and `record_outcome()` accumulate facts;
 `gate_passed()` and `decide()` cross a boundary and commit exactly one.
-Phase order comes from the playbook, so skipping or going back is
+Phase order comes from the recipe, so skipping or going back is
 structurally unreachable. A run may start at a later phase, only at a
 boundary and with a recorded reason.
 
@@ -62,7 +62,7 @@ and records the verdict. A pass advances the run; a failure is counted,
 and the third in a row opens a decision (see ADR 0002).
 
 **A run closes only through the gate.** A passed DoD, a passed phase
-whose recorded outcome targets `end:<reason>` or `handoff:<playbook>`,
+whose recorded outcome targets `end:<reason>` or `handoff:<recipe>`,
 or `decide ... abort`. There is deliberately no `ccpr runs close`; a
 direct close would be the raw state setter the CLI must not expose
 (`tests/test_cli_engine_no_backdoor.py` checks this statically).

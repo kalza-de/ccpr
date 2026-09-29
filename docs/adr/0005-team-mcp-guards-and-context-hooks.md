@@ -5,7 +5,7 @@
 
 ## Context
 
-Playbooks name which subagents work in a phase, and phases may limit
+Recipes name which subagents work in a phase, and phases may limit
 which MCP tools are usable. Prose instructions are not enforcement. The
 session also needs to know its run without the user repeating it, but
 injecting context must never block a prompt.
@@ -21,8 +21,8 @@ core pack, the run's effective team, or its judges (the phase's `gate_by`
 and review-criterion reviewers; DoD judges once the DoD is due). Core
 pack: `project-guide`, `wingman`, and Claude Code's read-only built-ins
 `Explore` and `claude-code-guide`. Other built-ins (`general-purpose`,
-`Plan`, ...) need an explicit playbook listing. No bound run: core pack
-only. Any inconsistency (unresolvable playbook, invalid run file, unsafe
+`Plan`, ...) need an explicit recipe listing. No bound run: core pack
+only. Any inconsistency (unresolvable recipe, invalid run file, unsafe
 session id) fails closed. Agents load only from ccpr's own `agents/`.
 `SendMessage` is denied via `.claude/settings.json`, so a subagent cannot
 be continued outside this check.
@@ -30,7 +30,7 @@ be continued outside this check.
 **MCP tool guard** (`hooks/mcp_guard.py`, logic `scripts/ccpr/hooks/mcp.py`).
 `PreToolUse` on `mcp__.*`. A phase manifest's optional `mcp_tools` is a
 list of globs over `mcp__<server>__<tool>`, matched case-sensitively; a
-playbook phase entry can override it. Undeclared: unrestricted. Declared,
+recipe phase entry can override it. Undeclared: unrestricted. Declared,
 even empty: only matches are allowed (empty denies all MCP). Applies to
 main session and subagents alike. No bound run is the one open case,
 since there is no phase to restrict by; every other inconsistency fails
@@ -54,7 +54,7 @@ Claude Code hooks documentation (24.09.2026).
 - `UserPromptSubmit` injects one line, recomputed from the run file on
   every prompt (never cached, so a phase change or `/compact` shows up
   at once):
-  `[ccpr] <playbook> · <phase> iter <n> · next: <action> · team: <agents>`
+  `[ccpr] <recipe> · <phase> iter <n> · next: <action> · team: <agents>`
   Roughly 110 characters (~28 tokens) and under 150 ms; the session
   brief is ~2.5-3 KB once per session.
 

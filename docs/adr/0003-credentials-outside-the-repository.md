@@ -78,5 +78,5 @@ credentials directory inside the project is refused, so a project-level
   tunnel down and the address reused on the local network, the token
   goes in clear text to whoever holds it.
 - Whoever can edit `ccpr.config.yml` can still point at a different,
-  already-configured tracker, add `playbook_sources`, or change the
+  already-configured tracker, add `recipe_sources`, or change the
   `commands` a gate runs. Review it like code.

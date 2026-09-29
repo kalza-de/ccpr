@@ -35,7 +35,7 @@ Mutating verbs are restricted to planning agents and the main session
 
 **Conditional passes.** After three consecutive gate failures the
 engine opens a decision (`retry`, `pass-with-conditions`,
-`adjust-playbook`, `abort`). `pass-with-conditions` needs at least one
+`adjust-recipe`, `abort`). `pass-with-conditions` needs at least one
 condition, and each becomes a work item:
 
 - `--defer "<text>"` creates one new `task`/`medium`/`open` item per

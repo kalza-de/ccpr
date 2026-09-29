@@ -1,6 +1,6 @@
 # ccpr
 
-ccpr is a process framework for Claude Code. Playbooks (a bugfix, a
+ccpr is a process framework for Claude Code. Recipes (a bugfix, a
 tutor session, a full software project) define phases, teams of
 subagents, exit criteria and a definition of done. A deterministic
 engine computes the next step from a per-run state file, and hooks
@@ -21,7 +21,7 @@ git submodule add <url> .ccpr && .ccpr/bin/ccpr init
   symlinks, tracked in a managed `.gitignore` block; a project's own
   agents stay untouched, and a file that isn't a previous `init` copy
   is reported as a conflict, not overwritten),
-- creates `.ccpr-local/playbooks/` and `.ccpr-state/{runs,inbox/incoming}/`,
+- creates `.ccpr-local/recipes/` and `.ccpr-state/{runs,inbox/incoming}/`,
 - merges its hook registrations plus a `SendMessage` deny rule into
   `.claude/settings.json`, never touching a project's own hooks, deny
   rules, `permissions.defaultMode` or any other entry,
@@ -36,7 +36,7 @@ A second run is idempotent. Without a git repository, `init` offers
 `git init` on a TTY; `--non-interactive` fails instead. `--project <dir>`
 overrides root detection (default: the parent of `.ccpr/`); `--json`
 prints a machine-readable summary with every check result. Interactive
-configuration is a separate playbook (`project-setup`), not part of `init`.
+configuration is a separate recipe (`project-setup`), not part of `init`.
 
 Exit codes: `0` ok, `1` a setup step or the self-test failed, `2` usage
 error (project root not found).
@@ -60,17 +60,17 @@ Resolution rules, the same for every subcommand:
 | Subcommand | Purpose |
 | --- | --- |
 | `init` | Install (see above). |
-| `check [PATH...]` | Validate playbooks, phases, steps, agents and `ccpr.config.yml` (below). |
-| `status` | Run, playbook@version, phase, iteration, base commits, next action, effective team, open decisions, deferred work items, last verdict, inbox counts. |
+| `check [PATH...]` | Validate recipes, phases, steps, agents and `ccpr.config.yml` (below). |
+| `status` | Run, recipe@version, phase, iteration, base commits, next action, effective team, open decisions, deferred work items, last verdict, inbox counts. |
 | `next` | Just the next action. |
 | `runs` | List open runs (invalid run files as issues). |
-| `runs start <playbook> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a run; `--at-phase` starts later, only at a phase boundary, with a mandatory reason. Binds the session if `CCPR_SESSION_ID` is set. |
+| `runs start <recipe> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a run; `--at-phase` starts later, only at a phase boundary, with a mandatory reason. Binds the session if `CCPR_SESSION_ID` is set. |
 | `runs select <run-id>` | Bind the session to an open run. |
 | `step done <step-id>` | Mark a step of the current phase done. |
 | `outcome <name>` | Record the phase's declared outcome. |
 | `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. Reports when the run closed. |
 | `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. |
-| `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision (repeat-phase choice, or after three gate failures: `retry`, `pass-with-conditions`, `adjust-playbook`, `abort`). `--defer`/`--item`/`--milestone` only with `pass-with-conditions`. |
+| `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision (repeat-phase choice, or after three gate failures: `retry`, `pass-with-conditions`, `adjust-recipe`, `abort`). `--defer`/`--item`/`--milestone` only with `pass-with-conditions`. |
 | `inbox [--all]`, `inbox mark-seen` | Ingest and show findings; reset the "new" count. |
 | `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --state`. |
 | `milestone add\|list` | Project-wide milestones (`add <name> [--target YYYY-MM-DD] [--description ...]`). |
@@ -89,11 +89,11 @@ the planning agents and the main session. Design: ADR 0002.
 
 ## Validating files: `ccpr check`
 
-`ccpr check [PATH...]` validates playbooks, phase manifests, step files,
+`ccpr check [PATH...]` validates recipes, phase manifests, step files,
 agent definitions and `ccpr.config.yml` against their schemas (unknown
 or missing fields, wrong types, cross-field rules such as "a phase's
 `gate_by` agent can't be a member of its own `team`"). With no paths it
-scans `playbooks/`, `phases/` and `agents/` and also runs the cross-file
+scans `recipes/`, `phases/` and `agents/` and also runs the cross-file
 resolver; with paths it checks exactly those files (or every `.md` under
 a directory) and skips the resolver. Output is one
 `path:line: field: reason` line per problem plus a summary. The line
@@ -104,18 +104,18 @@ Exit codes: `0` valid, `1` errors found, `2` usage error (path missing),
 `3` nothing to check (zero files; deliberately not `0`).
 
 **Cross-file checks.** The resolver (`ccpr.resolver`) loads every
-playbook and phase from all sources and reports unknown `use`/`handoff`/
-agent references, duplicate playbook or phase ids across sources,
+recipe and phase from all sources and reports unknown `use`/`handoff`/
+agent references, duplicate recipe or phase ids across sources,
 missing or orphaned step files, and stale `based_on` copies (a warning).
-Sources are tried in order: ccpr's own root, each `playbook_sources`
+Sources are tried in order: ccpr's own root, each `recipe_sources`
 entry in `ccpr.config.yml`, then the project's `.ccpr-local/`
-(`playbooks/`, `phases/<id>/...`). A project may add new ids but never
+(`recipes/`, `phases/<id>/...`). A project may add new ids but never
 redefine an existing one. Agents load only from ccpr's own `agents/`.
 
 ## Subagents
 
 `agents/*.md` ships 15 subagent definitions (e.g. `senior-developer`,
-`code-reviewer`, `security-master`, `project-guide`). A playbook phase
+`code-reviewer`, `security-master`, `project-guide`). A recipe phase
 names the team allowed to work in it; the hooks enforce that team, so
 an agent's `description` is not used for routing and stays short (all
 agents are always installed and load into every session). Only
@@ -123,7 +123,7 @@ agents are always installed and load into every session). Only
 every other role relies on the engine to run checks as `command`
 criteria and only judges the result.
 
-## Shipped playbooks and phases
+## Shipped recipes and phases
 
 - **`tutor`**: explain code or concepts; nothing is shipped. One
   read-only phase, no subagents; the orchestrator explains directly
@@ -138,9 +138,9 @@ criteria and only judges the result.
   `setup` phase of four orchestrator steps that drive `ccpr config`
   (`detect`, `write --dry-run`, `write`, `show` plus an `init`
   self-test); never hand-written YAML. Re-running it reconfigures. See
-  `playbooks/project-setup.md`.
+  `recipes/project-setup.md`.
 
-Reusable phases in `phases/*/manifest.md`, usable by any playbook:
+Reusable phases in `phases/*/manifest.md`, usable by any recipe:
 
 - **`holistic-review`**: reviews everything a phase/iteration changed as
   one range (`iteration_base..HEAD`) with `code-reviewer` on `opus`,
@@ -198,7 +198,7 @@ plain `http` only to loopback, or to a literal private IP with
 config). This is the one place ccpr writes outside the project. Full
 rules, limits and residual risks: [ADR 0003](docs/adr/0003-credentials-outside-the-repository.md).
 Whoever can edit `ccpr.config.yml` still influences the tracker, the
-`playbook_sources` and the `commands` a gate runs: review it like code.
+`recipe_sources` and the `commands` a gate runs: review it like code.
 
 ## Hooks
 
@@ -226,14 +226,14 @@ adversarial agent.
 
 | Path | Content |
 | --- | --- |
-| `agents/`, `playbooks/`, `phases/`, `regulatory/` | Shipped subagents, playbooks, reusable phases, regulatory packs |
+| `agents/`, `recipes/`, `phases/`, `regulatory/` | Shipped subagents, recipes, reusable phases, regulatory packs |
 | `orchestrator/BRIEF.md` | Brief injected at session start |
 | `hooks/` | Hook entry scripts and `registry.yml` |
 | `scripts/ccpr/` | The engine, CLI, schemas and hook logic |
 | `schemas/*.schema.json` | JSON Schemas per file kind |
 | `docs/adr/` | Design decisions, see the [index](docs/adr/README.md) |
 | `.ccpr-state/` (in the project) | `runs/`, `inbox/`, `workitems/`, `milestones.yml` (git-tracked) |
-| `.ccpr-local/` (in the project) | The project's own playbooks and phases |
+| `.ccpr-local/` (in the project) | The project's own recipes and phases |
 
 Design decisions:
 
