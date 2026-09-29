@@ -1221,6 +1221,12 @@ def test_bash_ccpr_fragment_does_not_match_the_state_and_local_directories(tmp_p
         "cat './.git'",
         "true;.git/config",
         "git --git-dir=.git status",
+        "cd .git;rm -rf hooks",
+        "ls .git|head",
+        "cd .git&&x",
+        "cat .git>x",
+        "(cd .git)",
+        "cd `echo .git`",
     ],
 )
 def test_bash_dot_git_at_a_word_boundary_is_denied_with_or_without_a_slash(tmp_path, command):
