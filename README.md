@@ -66,6 +66,7 @@ Resolution rules, the same for every subcommand:
 | `runs` | List open runs (invalid run files as issues). |
 | `runs start <recipe> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a run; `--at-phase` starts later, only at a phase boundary, with a mandatory reason. Binds the session if `CCPR_SESSION_ID` is set. |
 | `runs select <run-id>` | Bind the session to an open run. |
+| `runs bind <item-id>` | Give a run of a `work_item.mode: later` recipe its work item (typically the epic) once it exists; one-time, then mirrored like a work item given at start. |
 | `step done <step-id>` | Mark a step of the current phase done. |
 | `outcome <name>` | Record the phase's declared outcome. |
 | `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. Reports when the run closed. |
@@ -216,7 +217,7 @@ input blocks rather than allows) and context hooks (they never block):
   agent memory from writes; a Bash command naming `.ccpr-state`, `.ccpr/`, `.git`
   and the like is denied outright, reads included (use Read/Grep or
   `ccpr status`); invoking `.ccpr/bin/ccpr` is exempt. It also keeps engine
-  transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select`,
+  transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind`,
   `inbox mark-seen`) with the main session: a subagent's attempt is denied.
   In the main session, `ccpr decide` and `ccpr gate --judge` on a `manual`
   criterion (or one whose type cannot be determined) raise a permission

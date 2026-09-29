@@ -124,3 +124,83 @@ def test_runs_start_mid_flow_with_reason_starts_at_the_given_phase(tmp_path):
 
     assert result.returncode == 0
     assert json.loads(result.stdout)["phase"] == "fix"
+
+
+def _add_item(project_root, item_type):
+    result = run_ccpr(
+        project_root, "item", "add", "--title", f"a {item_type}", "--type", item_type, "--priority", "medium", "--json"
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["fields"]["id"]
+
+
+def test_runs_bind_attaches_the_item_to_the_single_open_run(tmp_path):
+    project_root = make_project(tmp_path)
+    started = run_ccpr(project_root, "runs", "start", "planning-later", "--json")
+    assert started.returncode == 0, started.stderr
+    run_id = json.loads(started.stdout)["run"]
+    epic_id = _add_item(project_root, "epic")
+
+    result = run_ccpr(project_root, "runs", "bind", epic_id, "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["work_item"] == epic_id
+    listed = json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"]
+    assert [(r["run"], r["work_item"]) for r in listed] == [(run_id, epic_id)]
+    shown = json.loads(run_ccpr(project_root, "item", "show", epic_id, "--json").stdout)
+    assert shown["fields"]["state"] == "in-progress"
+
+
+def test_runs_bind_accepts_an_explicit_run(tmp_path):
+    project_root = make_project(tmp_path)
+    first = json.loads(run_ccpr(project_root, "runs", "start", "planning-later", "--json").stdout)["run"]
+    run_ccpr(project_root, "runs", "start", "planning-later")
+    epic_id = _add_item(project_root, "epic")
+
+    result = run_ccpr(project_root, "runs", "bind", epic_id, "--run", first, "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["run"] == first
+
+
+def test_runs_bind_is_refused_for_a_recipe_without_mode_later(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    item_id = _add_item(project_root, "bug")
+
+    result = run_ccpr(project_root, "runs", "bind", item_id)
+
+    assert result.returncode == 1
+    assert "later" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_runs_bind_twice_is_a_clean_engine_error(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "planning-later")
+    run_ccpr(project_root, "runs", "bind", _add_item(project_root, "epic"))
+
+    result = run_ccpr(project_root, "runs", "bind", _add_item(project_root, "epic"))
+
+    assert result.returncode == 1
+    assert "already" in result.stderr
+
+
+def test_runs_bind_with_an_unknown_item_is_a_clean_engine_error(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "planning-later")
+
+    result = run_ccpr(project_root, "runs", "bind", "NOPE-1")
+
+    assert result.returncode == 1
+    assert "Traceback" not in result.stderr
+
+
+def test_runs_bind_without_an_open_run_is_a_clean_error(tmp_path):
+    project_root = make_project(tmp_path)
+
+    result = run_ccpr(project_root, "runs", "bind", "EPIC-1")
+
+    assert result.returncode != 0
+    assert "no open run" in result.stderr
+    assert "Traceback" not in result.stderr

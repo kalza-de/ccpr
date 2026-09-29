@@ -50,6 +50,7 @@ TRANSITIONS = [
     "ccpr decide gate-1 retry",
     "ccpr runs start bugfix",
     "ccpr runs select run-1",
+    "ccpr runs bind EPIC-1",
     "ccpr inbox mark-seen",
 ]
 
