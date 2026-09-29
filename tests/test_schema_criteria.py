@@ -4,6 +4,8 @@ Criteria are shared by recipes (`dod`) and phase manifests (`exit`),
 each a document check of one of four kinds.
 """
 
+import pytest
+
 from ccpr.schema.criteria import (
     ArtifactCriterion,
     CommandCriterion,
@@ -11,6 +13,8 @@ from ccpr.schema.criteria import (
     ManualCriterion,
     ReviewCriterion,
     WorkItemsCriterion,
+    workitems_check_requires_epic_work_item,
+    workitems_check_requires_milestone,
 )
 from ccpr.schema.loader import load_dataclass
 
@@ -159,14 +163,6 @@ def test_criterion_union_dispatches_on_type_field():
         "ManualCriterion",
         "WorkItemsCriterion",
     ]
-
-
-import pytest  # noqa: E402
-
-from ccpr.schema.criteria import (  # noqa: E402
-    workitems_check_requires_epic_work_item,
-    workitems_check_requires_milestone,
-)
 
 
 @pytest.mark.parametrize("check", ["sprint-planned", "sprint-done"])

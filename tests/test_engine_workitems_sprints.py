@@ -2,8 +2,6 @@
 `<KEY> Sprint <N>` with a project-wide counter.
 """
 
-import pytest
-
 from ccpr.engine import workitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.engine.workitems.sprints import create_next_sprint, next_sprint_name
