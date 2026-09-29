@@ -243,3 +243,29 @@ def test_dod_epic_done_with_a_matching_work_item_policy_passes():
 
     assert issues == []
     assert instance.dod[0].check == "epic-done"
+
+
+def test_dod_epic_bound_requires_a_work_item_mode_that_is_not_none():
+    data = {
+        **VALID,
+        "work_item": {"mode": "none"},
+        "dod": [{"type": "workitems", "check": "epic-bound"}],
+    }
+
+    instance, issues = load_dataclass(data, Recipe)
+
+    assert instance is None
+    assert any("epic-bound" in i.reason and "work_item.mode" in i.reason for i in issues)
+
+
+def test_dod_epic_bound_is_valid_for_a_later_mode_recipe():
+    data = {
+        **VALID,
+        "work_item": {"mode": "later"},
+        "dod": [{"type": "workitems", "check": "epic-bound"}],
+    }
+
+    instance, issues = load_dataclass(data, Recipe)
+
+    assert issues == []
+    assert instance.dod[0].check == "epic-bound"

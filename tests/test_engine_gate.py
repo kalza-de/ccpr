@@ -2797,3 +2797,59 @@ def test_criterion_types_keeps_the_evaluation_order_exit_then_regulatory_then_re
     assert list(types) == expected
     assert [c.id for c in report.criteria] == expected
     assert [c.type for c in report.criteria] == list(types.values())
+
+
+# -- workitems: epic-bound / mode later ---------------------------------------
+
+
+def test_evaluate_workitems_epic_bound_passes_when_the_run_has_an_epic_bound(project, ccpr_root):
+    epic = FilesWorkItemProvider(project).create_item(title="Ship v2", type="epic", priority="high")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-bound")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="later")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "pass"
+    assert epic.fields.id in report.criteria[0].detail
+
+
+def test_evaluate_workitems_epic_bound_fails_while_no_work_item_is_bound(project, ccpr_root):
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-bound")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="later")
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "no work item" in report.criteria[0].detail
+
+
+def test_evaluate_workitems_epic_bound_fails_when_the_bound_item_is_not_an_epic(project, ccpr_root):
+    story = FilesWorkItemProvider(project).create_item(title="Not an epic", type="story", priority="medium")
+    resolution_before = _resolution("pb", ["review"], {"review": _manifest("review")}, work_item_mode="later")
+    state = runs.start(
+        resolution_before, "pb", project, ccpr_root, work_item=story.fields.id,
+        work_items_config=FILES_WORK_ITEMS_CONFIG,
+    )
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-bound")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="later")
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "not an epic" in report.criteria[0].detail
+
+
+@pytest.mark.parametrize("check", ["epic-done", "epic-planned"])
+def test_evaluate_epic_criteria_fail_cleanly_on_a_later_mode_run_with_no_epic_bound(project, ccpr_root, check):
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check=check)])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="later")
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    report = gate.evaluate(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "no work item" in report.criteria[0].detail
