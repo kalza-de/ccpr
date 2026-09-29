@@ -392,3 +392,65 @@ def test_a_subcommand_followed_by_a_redirect_brace_or_backslash_is_a_transition(
 @pytest.mark.parametrize("command", ["ccpr decide>x", "ccpr decide</dev/null", "{ ccpr decide;}", "ccpr decide\\"])
 def test_a_decide_followed_by_a_redirect_brace_or_backslash_asks_in_the_main_session(command):
     assert _decide(command).asks_human
+
+
+# --- shell quoting must not hide a command from the guard -------------------
+
+QUOTING_BYPASSES = [
+    r"ccpr runs \bind E-1",
+    r"ccpr \runs bind E-1",
+    r"ccpr r\uns bind E-1",
+    "ccpr runs ''bind E-1",
+    'ccpr runs ""bind E-1',
+    "ccpr ''runs bind E-1",
+    "ccpr runs b''ind E-1",
+    'ccpr runs bin"d" E-1',
+    "ccpr runs $'bind' E-1",
+    "ccpr $'runs' bind E-1",
+    "ccpr runs ${x}bind E-1",
+    '"ccpr" runs bind E-1',
+    "'ccpr' runs bind E-1",
+    'ccpr "runs" "bind" E-1',
+]
+
+
+@pytest.mark.parametrize("command", QUOTING_BYPASSES)
+def test_a_subagent_may_not_hide_a_transition_behind_shell_quoting(command):
+    result = _decide(command, agent_type="senior-developer")
+
+    assert not result.allowed
+
+
+@pytest.mark.parametrize("command", QUOTING_BYPASSES)
+def test_find_transition_sees_through_shell_quoting(command):
+    assert engine_commands.find_transition(command) == "runs bind"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        '"ccpr" decide d1 retry',
+        "ccpr d\\ecide d1 retry",
+        "ccpr 'dec'ide d1 retry",
+        "ccpr $'decide' d1 retry",
+        'ccpr ${x}decide d1 retry',
+    ],
+)
+def test_the_main_session_is_still_asked_before_deciding_when_the_command_is_quoted(command):
+    result = _decide(command)
+
+    assert result.asks_human
+
+
+def test_the_main_session_is_still_asked_about_a_quoted_gate_judge_with_an_unreadable_project():
+    result = _decide("\"ccpr\" 'gate' --judge 'exit[0]=pass:ok'")
+
+    assert result.asks_human
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["ccpr status", "ccpr 'status'", "ccpr item list", "ccpr next --json", 'echo "hello world"', "git commit -m 'fix it'"],
+)
+def test_normalising_quotes_does_not_deny_legitimate_read_only_commands(command):
+    assert _decide(command, agent_type="senior-developer").allowed
