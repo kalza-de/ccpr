@@ -7,10 +7,10 @@ import os
 
 import pytest
 
-from ccpr.engine import gitops, runs, session
+from ccpr.engine import gitops, runs, session, workitems
 from ccpr.hooks.payload import UnsafeSessionId
 
-from _engine_test_helpers import commit_all, git, init_repo, make_resolution
+from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution, make_work_item
 
 
 @pytest.fixture
@@ -154,16 +154,16 @@ def test_close_unbinds_every_session_bound_to_the_run(project, ccpr_root, open_r
     assert session.bound_run(project, "session-3") == other_run.run
 
 
-def test_bound_run_treats_a_binding_to_a_missing_run_file_as_unbound_and_drops_it(project, open_run):
+def test_bound_run_is_read_only_and_returns_the_id_even_when_the_run_file_is_absent(project, open_run):
     session.bind(project, "session-1", open_run.run)
     (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").unlink()
 
-    assert session.bound_run(project, "session-1") is None
+    assert session.bound_run(project, "session-1") == open_run.run
     sessions_dir = gitops.common_dir(project) / "ccpr" / "sessions"
-    assert not (sessions_dir / "session-1").exists()
+    assert (sessions_dir / "session-1").exists()
 
 
-def test_bound_run_keeps_a_binding_to_a_corrupt_run_file_so_the_load_error_stays_loud(project, open_run):
+def test_bound_run_keeps_a_binding_to_a_corrupt_run_file(project, open_run):
     session.bind(project, "session-1", open_run.run)
     (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").write_text("garbage\n")
 
@@ -182,3 +182,21 @@ def test_unbind_run_leaves_symlinked_binding_files_alone(project, open_run, tmp_
     session.unbind_run(project, open_run.run)
 
     assert target.read_text() == open_run.run
+    assert (sessions_dir / "linked").is_symlink()
+
+
+def test_close_still_mirrors_when_a_binding_file_is_not_utf8(project, ccpr_root):
+
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="in-progress")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    session.bind(project, "good", state.run)
+    sessions_dir = gitops.common_dir(project) / "ccpr" / "sessions"
+    (sessions_dir / "broken").write_bytes(b"\xff")
+
+    runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
+
+    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "done"
+    assert not (sessions_dir / "good").exists()

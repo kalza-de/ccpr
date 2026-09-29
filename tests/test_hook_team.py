@@ -14,7 +14,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _engine_test_helpers import init_repo  # noqa: E402
 
-from ccpr.engine import flow
+from ccpr.engine import flow, gitops
 from ccpr.hooks.team import CORE_PACK, TeamGuardFailure, allowed_agents, decide
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Source
 from ccpr.schema.criteria import ManualCriterion, ReviewCriterion
@@ -225,3 +225,23 @@ def test_decide_denies_when_neither_claude_project_dir_nor_cwd_is_available():
 
     assert not result.allowed
     assert "could not determine the project root" in result.reason
+
+
+def test_decide_blocks_a_non_core_agent_when_the_bound_run_file_is_absent(tmp_path):
+    """A binding whose run file is gone must fail closed, not read as unbound."""
+    project_root = init_repo(tmp_path / "project")
+    sessions_dir = gitops.common_dir(project_root) / "ccpr" / "sessions"
+    sessions_dir.mkdir(parents=True)
+    (sessions_dir / "sess-stale").write_text("bugfix-abcd")
+    payload = {
+        "session_id": "sess-stale",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Task",
+        "tool_input": {"subagent_type": "senior-developer"},
+        "cwd": str(project_root),
+    }
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+
+    assert not result.allowed
+    assert "missing or invalid" in result.reason

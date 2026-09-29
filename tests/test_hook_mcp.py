@@ -12,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _engine_test_helpers import init_repo  # noqa: E402
 
+from ccpr.engine import gitops
 from ccpr.hooks.mcp import decide, matches_mcp_tool
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -100,3 +101,23 @@ def test_decide_denies_when_neither_claude_project_dir_nor_cwd_is_available():
 
     assert not result.allowed
     assert "could not determine the project root" in result.reason
+
+
+def test_decide_blocks_when_the_bound_run_file_is_absent(tmp_path):
+    """A binding whose run file is gone must fail closed, not read as unbound."""
+    project_root = init_repo(Path(str(tmp_path)) / "project")
+    sessions_dir = gitops.common_dir(project_root) / "ccpr" / "sessions"
+    sessions_dir.mkdir(parents=True)
+    (sessions_dir / "sess-stale").write_text("bugfix-abcd")
+    payload = {
+        "session_id": "sess-stale",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "mcp__github__create_issue",
+        "cwd": str(project_root),
+    }
+
+    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+
+    assert not result.allowed
+    assert "missing or invalid" in result.reason
+    assert (sessions_dir / "sess-stale").exists()
