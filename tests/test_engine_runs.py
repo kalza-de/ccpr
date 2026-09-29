@@ -404,7 +404,7 @@ def test_start_raises_a_loud_mirror_error_when_marking_the_work_item_in_progress
         raise workitems.WorkItemError("simulated tracker failure")
 
     monkeypatch.setattr(real_provider, "set_state", _boom)
-    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: real_provider)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: real_provider)
 
     with pytest.raises(runs.WorkItemMirrorError) as excinfo:
         runs.start(
@@ -431,7 +431,7 @@ def test_start_raises_when_the_work_items_tracker_is_unreachable(project, ccpr_r
         def health_check(self):
             return workitems.HealthStatus(ok=False, detail="simulated connection refused")
 
-    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: _UnreachableProvider())
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: _UnreachableProvider())
 
     with pytest.raises(runs.WorkItemUnavailableError):
         runs.start(
@@ -1021,7 +1021,7 @@ def test_close_raises_a_loud_mirror_error_when_updating_the_work_item_fails(proj
         raise workitems.WorkItemError("simulated tracker failure")
 
     monkeypatch.setattr(real_provider, "set_state", _boom)
-    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: real_provider)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: real_provider)
 
     with pytest.raises(runs.WorkItemMirrorError) as excinfo:
         runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
@@ -1608,7 +1608,7 @@ def test_bind_raises_a_loud_mirror_error_but_keeps_the_binding_when_the_tracker_
         raise workitems.WorkItemError("simulated tracker failure")
 
     monkeypatch.setattr(real_provider, "set_state", _boom)
-    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: real_provider)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: real_provider)
 
     with pytest.raises(runs.WorkItemMirrorError) as excinfo:
         _bind(resolution, project, state.run, item_id)
@@ -1685,7 +1685,7 @@ def test_bind_of_the_same_item_after_a_failed_mirror_finishes_the_mirror(project
         raise workitems.WorkItemError("simulated tracker failure")
 
     monkeypatch.setattr(provider, "set_state", _boom)
-    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: provider)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: provider)
     with pytest.raises(runs.WorkItemMirrorError):
         _bind(resolution, project, state.run, item_id)
     monkeypatch.setattr(provider, "set_state", real_set_state)
@@ -1786,7 +1786,7 @@ def test_rebinding_the_same_item_leaves_an_in_progress_item_alone(project, ccpr_
         raise AssertionError("an item that is already in-progress must not be written again")
 
     monkeypatch.setattr(provider, "set_state", _unexpected)
-    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: provider)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: provider)
 
     _bind(resolution, project, state.run, item_id)
 
@@ -1881,3 +1881,121 @@ def test_close_still_mirrors_and_closes_when_the_lock_file_cannot_be_removed(pro
 
     assert runs.list_open(project).runs == []
     assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "done"
+
+
+# -- start_sprint: one sprint per iteration of a per-sprint phase ---------------
+
+
+def _start_sprint_run(project, ccpr_root, **resolution_kwargs):
+    resolution = make_resolution("software-project", ["sprint"], repeats={"sprint": "per-sprint"}, **resolution_kwargs)
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    return resolution, state
+
+
+def _start_sprint(resolution, project, run_id, **kwargs):
+    return runs.start_sprint(resolution, project, run_id, work_items_config=FILES_WORK_ITEMS_CONFIG, **kwargs)
+
+
+def test_start_sprint_creates_the_next_sprint_and_records_it_in_the_run_file(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+
+    started = _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert started.sprint == "APP Sprint 1"
+    assert runs.load_run(project, state.run).sprint == "APP Sprint 1"
+    assert [s.name for s in workitems.FilesWorkItemProvider(project).list_sprints()] == ["APP Sprint 1"]
+
+
+def test_start_sprint_commits_the_run_file_as_a_sprint_boundary(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+
+    _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} sprint"
+    assert git(project, "status", "--porcelain", "--", f".ccpr-state/runs/{state.run}.md").strip() == ""
+
+
+def test_start_sprint_without_a_project_key_uses_the_project_folder_name(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+
+    started = _start_sprint(resolution, project, state.run)
+
+    assert started.sprint == f"{project.name} Sprint 1"
+
+
+def test_start_sprint_continues_the_project_wide_counter(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    provider = workitems.FilesWorkItemProvider(project)
+    provider.create_sprint("APP Sprint 4")
+    provider.create_sprint("OTHER Sprint 9")
+
+    started = _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert started.sprint == "APP Sprint 5"
+
+
+def test_a_second_start_sprint_in_the_same_iteration_returns_the_recorded_sprint(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    first = _start_sprint(resolution, project, state.run, project_key="APP")
+    commits_before = git(project, "rev-list", "--count", "HEAD").strip()
+
+    second = _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert second.sprint == first.sprint == "APP Sprint 1"
+    assert [s.name for s in workitems.FilesWorkItemProvider(project).list_sprints()] == ["APP Sprint 1"]
+    assert git(project, "rev-list", "--count", "HEAD").strip() == commits_before
+
+
+def test_start_sprint_after_a_failed_commit_commits_the_recorded_sprint_without_a_second_one(
+    project, ccpr_root, monkeypatch
+):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    real_commit = runs.commit_boundary
+
+    def failing_commit(*args, **kwargs):
+        raise gitops.GitError("boom")
+
+    monkeypatch.setattr(runs, "commit_boundary", failing_commit)
+    with pytest.raises(gitops.GitError):
+        _start_sprint(resolution, project, state.run, project_key="APP")
+    monkeypatch.setattr(runs, "commit_boundary", real_commit)
+
+    retried = _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert retried.sprint == "APP Sprint 1"
+    assert [s.name for s in workitems.FilesWorkItemProvider(project).list_sprints()] == ["APP Sprint 1"]
+    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} sprint"
+
+
+def test_start_sprint_is_refused_in_a_phase_that_does_not_repeat(project, ccpr_root):
+    resolution = make_resolution("software-project", ["plain"])
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+
+    with pytest.raises(runs.SprintNotAllowedError, match="per-sprint"):
+        _start_sprint(resolution, project, state.run)
+
+    assert workitems.FilesWorkItemProvider(project).list_sprints() == []
+    assert runs.load_run(project, state.run).sprint is None
+
+
+def test_start_sprint_is_refused_for_a_closed_run(project, ccpr_root):
+    # Closing deletes the run file, so a closed run is simply not found.
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    runs.close(project, state.run, "done")
+
+    with pytest.raises(runs.RunNotFoundError):
+        _start_sprint(resolution, project, state.run)
+
+
+def test_start_sprint_for_an_unknown_run_is_refused(project, ccpr_root):
+    resolution, _state = _start_sprint_run(project, ccpr_root)
+
+    with pytest.raises(runs.RunNotFoundError):
+        _start_sprint(resolution, project, "software-project-ffff")
+
+
+def test_start_sprint_needs_a_work_items_configuration(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+
+    with pytest.raises(runs.WorkItemConfigMissingError):
+        runs.start_sprint(resolution, project, state.run, work_items_config=None)

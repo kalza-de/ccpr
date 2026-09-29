@@ -78,6 +78,16 @@
       ],
       "description": "external milestone reference, if any"
     },
+    "sprint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "deferred_items": {
       "type": "array",
       "items": {

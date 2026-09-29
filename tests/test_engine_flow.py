@@ -1190,3 +1190,50 @@ def test_software_project_mid_flow_entry_without_a_reason_is_rejected(project):
 
     with pytest.raises(runs.MidFlowEntryError):
         runs.start(resolution, "software-project", project, FIXTURES, start_phase="p-final")
+
+
+# ---------------------------------------------------------------------------
+# the sprint of an iteration
+# ---------------------------------------------------------------------------
+
+
+def _sprint_run_with_a_started_sprint(project, ccpr_root, phase_ids=("sprint",)):
+    resolution = make_resolution(
+        "software-project",
+        list(phase_ids),
+        step_groups={"sprint": [["iterate"]]},
+        repeats={"sprint": "per-sprint"},
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    runs.start_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+    return resolution, state.run, decision_id
+
+
+def test_a_passed_gate_keeps_the_sprint_until_the_human_decides(project, ccpr_root):
+    _resolution, run_id, _decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+
+    assert runs.load_run(project, run_id).sprint == "APP Sprint 1"
+
+
+def test_next_iteration_clears_the_sprint_so_the_next_iteration_gets_a_new_one(project, ccpr_root):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+
+    updated = flow.decide(resolution, project, run_id, decision_id, "next-iteration")
+    second = runs.start_sprint(
+        resolution, project, run_id, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP"
+    )
+
+    assert updated.sprint is None
+    assert second.sprint == "APP Sprint 2"
+
+
+def test_phase_complete_clears_the_sprint(project, ccpr_root):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root, ("sprint", "p-final"))
+
+    updated = flow.decide(resolution, project, run_id, decision_id, "phase-complete")
+
+    assert updated.phase == "p-final"
+    assert updated.sprint is None
