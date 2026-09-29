@@ -625,3 +625,20 @@ def test_setup_answers_youtrack_credentials_rejects_both_sources_given():
 
     assert instance is None
     assert any("exactly one of" in i.reason for i in issues)
+
+
+def test_playbook_config_keys_are_rejected_as_renamed_to_recipe():
+    data = {
+        "version": 1,
+        "work_items": {"provider": "files"},
+        "companion_level": "phase",
+        "default_playbook": "bugfix",
+        "playbook_sources": ["shared"],
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert instance is None
+    reasons = {i.field_path: i.reason for i in issues}
+    assert "renamed to 'default_recipe'" in reasons["default_playbook"]
+    assert "renamed to 'recipe_sources'" in reasons["playbook_sources"]

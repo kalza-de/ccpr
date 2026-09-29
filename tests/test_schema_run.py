@@ -377,3 +377,19 @@ def test_work_item_round_trips():
 
     assert issues == []
     assert instance.work_item == "IC-51"
+
+
+def test_playbook_fields_are_rejected_as_renamed_to_recipe():
+    """A run file written before the playbook -> recipe rename must fail
+    loudly (pre-1.0: no alias), naming the new field, not be ignored.
+    """
+    data = {k: v for k, v in VALID.items() if k not in ("recipe", "recipe_version")}
+    data["playbook"] = "bugfix"
+    data["playbook_version"] = 1
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert instance is None
+    reasons = {i.field_path: i.reason for i in issues}
+    assert "renamed to 'recipe'" in reasons["playbook"]
+    assert "renamed to 'recipe_version'" in reasons["playbook_version"]
