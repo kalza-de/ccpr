@@ -60,7 +60,8 @@ denies writes into protected zones:
   and not an adversary: variable indirection (`a=ccpr; $a gate`), `eval`,
   `python -c`, command substitution (`$(...)`, backticks), brace
   expansion, globs, feeding a command through `$(cat f)` or `xargs`,
-  escape sequences inside `$'...'` and a renamed copy of the wrapper. The
+  nested default expansions (`${x:-${y:-runs}}`), escape sequences inside
+  `$'...'` and a renamed copy of the wrapper. The
   match is on text, so merely mentioning an engine command (a commit
   message, a grep pattern) can be denied to a subagent; that fails closed
   by design.

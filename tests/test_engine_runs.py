@@ -1862,3 +1862,22 @@ def test_an_unreadable_run_file_during_the_retry_check_becomes_a_run_file_error(
 
     with pytest.raises(runs.RunFileError):
         runs._run_file_is_committed(project, state.run)
+
+
+def test_close_still_mirrors_and_closes_when_the_lock_file_cannot_be_removed(project, ccpr_root, monkeypatch):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+    _bind(resolution, project, state.run, item_id)
+    real_unlink = runs.Path.unlink
+
+    def _unlink(self, *args, **kwargs):
+        if self.suffix == ".lock":
+            raise PermissionError("read-only directory")
+        return real_unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(runs.Path, "unlink", _unlink)
+
+    runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
+
+    assert runs.list_open(project).runs == []
+    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "done"
