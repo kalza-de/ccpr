@@ -221,3 +221,68 @@ def test_a_referenced_step_whose_id_differs_from_its_file_stem_is_an_error(tmp_p
 
     reasons = _reasons(resolve(root))
     assert any("filename stem 'check'" in r for r in reasons), reasons
+
+
+def test_a_core_agent_that_may_be_spawned_still_needs_team_membership_to_own_a_step(tmp_path):
+    """The static rule is stricter than the runtime guard on purpose: agents
+    like `wingman` may be spawned at run time but may not own a step unless
+    they are in the phase's effective team."""
+    root = _copy(tmp_path)
+    (root / "agents" / "wingman.md").write_text(
+        "---\nname: wingman\ndescription: Fixture wingman agent.\n---\nFixture agent.\n", encoding="utf-8"
+    )
+    (root / "phases" / "build" / "implement.md").write_text(
+        "---\nid: implement\nagent: wingman\n---\nImplement.\n", encoding="utf-8"
+    )
+
+    reasons = _reasons(resolve(root))
+
+    assert any("step 'implement'" in r and "agent 'wingman'" in r and "team" in r for r in reasons), reasons
+
+
+def test_the_same_phase_id_in_two_sources_is_a_duplicate_id_error(tmp_path):
+    root = _copy(tmp_path)
+    local = tmp_path / ".ccpr-local"
+    shutil.copytree(root / "phases" / "audit", local / "phases" / "audit")
+
+    resolution = resolve(root, project_root=tmp_path)
+
+    assert any("audit" in i.reason and "duplicate" in i.reason.lower() for i in resolution.errors), resolution.errors
+
+
+@pytest.mark.parametrize(
+    "ref",
+    ["аudit/check", ".audit/check", "audit/check "],
+    ids=["cyrillic-look-alike", "leading-dot", "trailing-whitespace"],
+)
+def test_look_alike_and_padded_references_are_rejected(tmp_path, ref):
+    root = _copy(tmp_path)
+    _set_build_steps(root, f'  - implement\n  - "{ref}"\n')
+
+    resolution = resolve(root)
+
+    assert any("invalid step reference" in i.reason for i in resolution.errors), resolution.errors
+
+
+def test_an_invalid_reference_inside_a_parallel_group_is_rejected(tmp_path):
+    root = _copy(tmp_path)
+    _set_build_steps(root, '  - implement\n  - parallel:\n      - audit/check\n      - "../audit/second"\n')
+
+    resolution = resolve(root)
+
+    assert any("invalid step reference" in i.reason and "../audit/second" in i.reason for i in resolution.errors), (
+        resolution.errors
+    )
+
+
+def test_a_local_step_and_a_referenced_step_of_the_same_name_coexist(tmp_path):
+    root = _copy(tmp_path)
+    (root / "phases" / "build" / "check.md").write_text("---\nid: check\nagent: dev\n---\nLocal check.\n", encoding="utf-8")
+    _set_build_steps(root, "  - implement\n  - check\n  - audit/check\n")
+
+    resolution = resolve(root)
+
+    assert resolution.errors == [], resolution.errors
+    entry = resolution.recipe("sample").phases[0]
+    assert [s.id for s in entry.steps] == ["implement", "check", "audit/check"]
+    assert [s.agent for s in entry.steps] == ["dev", "dev", "reviewer"]

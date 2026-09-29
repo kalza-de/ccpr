@@ -120,11 +120,18 @@ taken over, not the other phase's manifest, so its exit criteria stay the
 referencing phase's business. One level only: the referenced step is a plain
 step file, and its agent must exist like a local step's agent. A missing
 phase or step, a self-reference and anything but exactly one `/` between two
-ids is an error.
+ids is an error. A step file's frontmatter `id` must equal its file name
+without `.md`. A local step `review` and a referenced `holistic-review/review`
+in the same phase are two independent steps, each needing its own
+`ccpr step done`.
 
 Every step's agent, local or reused, must be `orchestrator` or a member of the
 phase's effective team (the recipe entry's `team` override, else the
 manifest's `team`); otherwise `ccpr check` reports the phase, step and agent.
+This static rule is deliberately stricter than the run-time team guard: core
+agents such as `wingman` or `project-guide`, the `gate_by` agent and review
+judges may be spawned at run time, but they may not own a step unless they are
+in the effective team.
 Sources are tried in order: ccpr's own root, each `recipe_sources`
 entry in `ccpr.config.yml`, then the project's `.ccpr-local/`
 (`recipes/`, `phases/<id>/...`). A project may add new ids but never
