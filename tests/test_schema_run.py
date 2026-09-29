@@ -393,3 +393,12 @@ def test_playbook_fields_are_rejected_as_renamed_to_recipe():
     reasons = {i.field_path: i.reason for i in issues}
     assert "renamed to 'recipe'" in reasons["playbook"]
     assert "renamed to 'recipe_version'" in reasons["playbook_version"]
+
+
+def test_sprint_defaults_to_none_and_accepts_a_given_name():
+    default, default_issues = load_dataclass(VALID, RunState)
+    given, given_issues = load_dataclass({**VALID, "sprint": "APP Sprint 2"}, RunState)
+
+    assert default_issues == [] and given_issues == []
+    assert default.sprint is None
+    assert given.sprint == "APP Sprint 2"

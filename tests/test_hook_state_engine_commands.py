@@ -51,6 +51,8 @@ TRANSITIONS = [
     "ccpr runs start bugfix",
     "ccpr runs select run-1",
     "ccpr runs bind EPIC-1",
+    "ccpr sprint start",
+    "ccpr sprint start --json --run run-1",
     "ccpr inbox mark-seen",
 ]
 
@@ -66,6 +68,9 @@ READ_ONLY = [
     "ccpr check",
     "ccpr config show",
     "ccpr item list",
+    "ccpr item list --sprint 'APP Sprint 1'",
+    "ccpr sprint list",
+    "ccpr sprint list --json",
     "ccpr --version",
     "echo gate is a word",
     "git status && ls",
@@ -121,6 +126,19 @@ def test_a_planning_agent_may_still_mutate_work_items():
     result = _decide("ccpr item add --title x --type task --priority low", agent_type="project-planner")
 
     assert result.allowed
+
+
+def test_a_planning_agent_may_assign_a_sprint_but_not_start_one():
+    assigned = _decide("ccpr item set wi-1 --sprint 'APP Sprint 1'", agent_type="project-planner")
+    started = _decide("ccpr sprint start", agent_type="project-planner")
+
+    assert assigned.allowed
+    assert not started.allowed
+    assert "main session" in started.reason
+
+
+def test_the_main_session_may_start_a_sprint():
+    assert _decide("ccpr sprint start").allowed
 
 
 def test_every_engine_command_is_classified():

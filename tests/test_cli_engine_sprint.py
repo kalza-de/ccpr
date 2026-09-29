@@ -1,0 +1,141 @@
+"""`ccpr sprint start|list` through the real entry point: the sprint of a
+per-sprint iteration is created and recorded by `start`, `list` is read-only.
+"""
+
+import json
+
+from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project, run_ccpr
+
+KEYED_CONFIG = DEFAULT_CONFIG + "project:\n  type: cli\n  git_host: unknown\n  key: APP\n"
+
+
+def _start_sprint_run(tmp_path, config=DEFAULT_CONFIG):
+    project_root = make_project(tmp_path, config=config)
+    started = run_ccpr(project_root, "runs", "start", "sprint-loop", "--json")
+    assert started.returncode == 0, started.stderr
+    return project_root, json.loads(started.stdout)["run"]
+
+
+def test_sprint_start_creates_the_first_sprint_and_records_it_in_the_run(tmp_path):
+    project_root, run_id = _start_sprint_run(tmp_path)
+
+    result = run_ccpr(project_root, "sprint", "start", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["run"] == run_id
+    assert payload["sprint"] == "project Sprint 1"
+    listed = json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"]
+    assert listed[0]["sprint"] == "project Sprint 1"
+
+
+def test_sprint_start_names_the_sprint_after_the_configured_project_key(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path, config=KEYED_CONFIG)
+
+    result = run_ccpr(project_root, "sprint", "start", "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["sprint"] == "APP Sprint 1"
+
+
+def test_sprint_start_prints_the_sprint_name_in_plain_text(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path, config=KEYED_CONFIG)
+
+    result = run_ccpr(project_root, "sprint", "start")
+
+    assert result.returncode == 0, result.stderr
+    assert "APP Sprint 1" in result.stdout
+
+
+def test_a_second_sprint_start_returns_the_same_sprint(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path, config=KEYED_CONFIG)
+    run_ccpr(project_root, "sprint", "start")
+
+    result = run_ccpr(project_root, "sprint", "start", "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["sprint"] == "APP Sprint 1"
+    sprints = json.loads(run_ccpr(project_root, "sprint", "list", "--json").stdout)
+    assert [s["name"] for s in sprints] == ["APP Sprint 1"]
+
+
+def test_sprint_start_accepts_an_explicit_run(tmp_path):
+    project_root, run_id = _start_sprint_run(tmp_path, config=KEYED_CONFIG)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    result = run_ccpr(project_root, "sprint", "start", "--run", run_id, "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["run"] == run_id
+
+
+def test_sprint_start_is_refused_in_a_phase_that_does_not_repeat_per_sprint(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    result = run_ccpr(project_root, "sprint", "start")
+
+    assert result.returncode == 1
+    assert "per-sprint" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert json.loads(run_ccpr(project_root, "sprint", "list", "--json").stdout) == []
+
+
+def test_sprint_start_without_an_open_run_is_a_clean_error(tmp_path):
+    project_root = make_project(tmp_path)
+
+    result = run_ccpr(project_root, "sprint", "start")
+
+    assert result.returncode != 0
+    assert "no open run" in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_sprint_start_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_path, monkeypatch, capsys):
+    from ccpr.commands import sprint_cmd
+    from ccpr.engine import runs as runs_mod
+
+    project_root, _run_id = _start_sprint_run(tmp_path)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("simulated crash under a race")
+
+    monkeypatch.setattr(runs_mod, "start_sprint", _boom)
+
+    code = sprint_cmd.run(["start", "--project", str(project_root)], project_root / ".ccpr")
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "simulated crash under a race" in err
+    assert "Traceback" not in err
+
+
+def test_sprint_list_on_a_fresh_project_is_empty(tmp_path):
+    project_root = make_project(tmp_path)
+
+    plain = run_ccpr(project_root, "sprint", "list")
+    as_json = run_ccpr(project_root, "sprint", "list", "--json")
+
+    assert plain.returncode == 0, plain.stderr
+    assert "0 sprint(s)" in plain.stdout
+    assert json.loads(as_json.stdout) == []
+
+
+def test_sprint_list_shows_every_sprint_without_needing_a_run(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path, config=KEYED_CONFIG)
+    run_ccpr(project_root, "sprint", "start")
+
+    result = run_ccpr(project_root, "sprint", "list")
+
+    assert result.returncode == 0, result.stderr
+    assert "1 sprint(s)" in result.stdout
+    assert "APP Sprint 1" in result.stdout
+
+
+def test_sprint_without_a_subcommand_is_a_usage_error(tmp_path):
+    project_root = make_project(tmp_path)
+
+    result = run_ccpr(project_root, "sprint")
+
+    assert result.returncode == 2
+    assert "expected a subcommand" in result.stderr
