@@ -186,6 +186,18 @@ def test_runs_bind_twice_is_a_clean_engine_error(tmp_path):
     assert "already" in result.stderr
 
 
+def test_runs_bind_of_the_same_item_again_succeeds(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "planning-later")
+    epic_id = _add_item(project_root, "epic")
+    assert run_ccpr(project_root, "runs", "bind", epic_id).returncode == 0
+
+    result = run_ccpr(project_root, "runs", "bind", epic_id, "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["work_item"] == epic_id
+
+
 def test_runs_bind_with_an_unknown_item_is_a_clean_engine_error(tmp_path):
     project_root = make_project(tmp_path)
     run_ccpr(project_root, "runs", "start", "planning-later")

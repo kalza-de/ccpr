@@ -203,10 +203,6 @@ def _judge_p1(project_root):
     return run_ccpr(project_root, "gate", "--judge", "exit[3]=pass", "--judge", "exit[4]=pass", "--non-interactive", "--json")
 
 
-def _criterion(report, check_or_type):
-    return [c for c in report["criteria"] if c["type"] == check_or_type or c.get("check") == check_or_type]
-
-
 def test_software_project_p1_full_flow_binds_the_epic_and_passes_the_gate(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_p0_into_p1(project_root)
@@ -324,3 +320,21 @@ def test_software_project_p1_then_dod_closes_the_run(tmp_path):
     assert closed.returncode == 0
     assert json.loads(closed.stdout)["verdict"] == "passed"
     assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
+
+
+def test_software_project_dod_fails_when_the_concept_document_is_gone(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_p0_into_p1(project_root)
+    _write_concept(project_root)
+    _add_milestone(project_root)
+    run_ccpr(project_root, "runs", "bind", _add_epic(project_root))
+    _p1_steps_done(project_root)
+    assert _judge_p1(project_root).returncode == 0
+    (project_root / CONCEPT).unlink()
+
+    gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
+
+    assert gate.returncode == 1
+    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
+    assert len(failing) == 1
+    assert "concept.md" in failing[0]["detail"]
