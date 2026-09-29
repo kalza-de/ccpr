@@ -43,6 +43,7 @@ def test_write_flag_generates_a_schema_file_per_kind(tmp_path):
         "recipe.schema.json",
         "regulatory-pack.schema.json",
         "run.schema.json",
+        "sprints.schema.json",
         "step.schema.json",
         "work-item.schema.json",
     ]

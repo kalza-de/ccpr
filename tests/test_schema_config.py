@@ -642,3 +642,37 @@ def test_playbook_config_keys_are_rejected_as_renamed_to_recipe():
     reasons = {i.field_path: i.reason for i in issues}
     assert "renamed to 'default_recipe'" in reasons["default_playbook"]
     assert "renamed to 'recipe_sources'" in reasons["playbook_sources"]
+
+
+def test_youtrack_config_sprint_field_defaults_to_sprints_and_is_configurable():
+    base = {"base_url": "https://example.invalid", "project": "CCP"}
+
+    def load(youtrack):
+        data = {
+            "version": 1,
+            "work_items": {"provider": "youtrack", "youtrack": youtrack},
+            "companion_level": "phase",
+        }
+        return load_dataclass(data, ProjectConfig)
+
+    default, issues = load(base)
+    assert issues == []
+    assert default.work_items.youtrack.sprint_field == "Sprints"
+
+    custom, issues = load({**base, "sprint_field": "Iterations"})
+    assert issues == []
+    assert custom.work_items.youtrack.sprint_field == "Iterations"
+
+
+def test_project_meta_accepts_an_optional_key():
+    data = {
+        "version": 1,
+        "work_items": {"provider": "files"},
+        "companion_level": "phase",
+        "project": {"type": "cli", "git_host": "unknown", "key": "APP"},
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert issues == []
+    assert instance.project.key == "APP"

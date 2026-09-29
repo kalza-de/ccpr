@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sprints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Sprint"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "description": "The full contents of `.ccpr-state/sprints.yml` -- a plain YAML\n    document like `milestones.yml`.",
+  "$defs": {
+    "Sprint": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "unique -- the key sprints and work items reference each other by"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "description": "A sprint work items can be assigned to. Named `<KEY> Sprint <N>`."
+    }
+  }
+}

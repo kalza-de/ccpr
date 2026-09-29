@@ -163,4 +163,5 @@ def test_registry_covers_all_ten_file_kinds():
         "regulatory-pack",
         "work-item",
         "milestones",
+        "sprints",
     }

@@ -209,6 +209,9 @@
             "engine",
             "human"
           ]
+        },
+        "sprint_field": {
+          "type": "string"
         }
       },
       "additionalProperties": false,
@@ -240,6 +243,16 @@
             "forgejo-gitea",
             "other",
             "unknown"
+          ]
+        },
+        "key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
           ]
         }
       },

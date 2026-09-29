@@ -6,7 +6,15 @@ provider ever loads or writes the document.
 import typing
 
 from ccpr.schema.loader import load_dataclass
-from ccpr.schema.workitem import OPEN_STATES, TERMINAL_STATES, Milestone, MilestonesFile, WorkItem, WorkItemState
+from ccpr.schema.workitem import (
+    OPEN_STATES,
+    TERMINAL_STATES,
+    Milestone,
+    MilestonesFile,
+    SprintsFile,
+    WorkItem,
+    WorkItemState,
+)
 
 VALID_STORY = {
     "id": "wi-a1b2c3",
@@ -125,3 +133,39 @@ def test_open_and_terminal_states_partition_the_full_state_literal():
     """
     assert set(OPEN_STATES) | set(TERMINAL_STATES) == set(typing.get_args(WorkItemState))
     assert set(OPEN_STATES).isdisjoint(TERMINAL_STATES)
+
+
+# --- sprints ------------------------------------------------------------------
+
+
+def test_a_work_item_has_no_sprint_by_default():
+    instance, issues = load_dataclass(
+        {"id": "wi-1", "title": "T", "type": "task", "state": "open", "priority": "low"}, WorkItem
+    )
+
+    assert issues == []
+    assert instance.sprint is None
+
+
+def test_a_work_item_loads_a_single_sprint_name():
+    instance, issues = load_dataclass(
+        {"id": "wi-1", "title": "T", "type": "task", "state": "open", "priority": "low", "sprint": "APP Sprint 3"},
+        WorkItem,
+    )
+
+    assert issues == []
+    assert instance.sprint == "APP Sprint 3"
+
+
+def test_sprints_file_defaults_to_an_empty_list():
+    instance, issues = load_dataclass({}, SprintsFile)
+
+    assert issues == []
+    assert instance.sprints == []
+
+
+def test_sprints_file_loads_a_list_of_sprints():
+    instance, issues = load_dataclass({"sprints": [{"name": "APP Sprint 1"}, {"name": "APP Sprint 2"}]}, SprintsFile)
+
+    assert issues == []
+    assert [s.name for s in instance.sprints] == ["APP Sprint 1", "APP Sprint 2"]

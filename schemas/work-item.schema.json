@@ -59,6 +59,17 @@
       ],
       "description": "milestone name (Milestone.name) this item is assigned to, if any"
     },
+    "sprint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "sprint name (Sprint.name) this item is assigned to, if any -- at most one"
+    },
     "source": {
       "anyOf": [
         {

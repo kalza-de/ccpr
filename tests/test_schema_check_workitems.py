@@ -9,13 +9,15 @@ per-file structural validation (`check_file()`, reused by `ccpr check
 from ccpr.schema.check import check_file, load_work_items
 
 
-def _write_item(directory, item_id, *, type="task", parent=None, milestone=None, state="open"):
+def _write_item(directory, item_id, *, type="task", parent=None, milestone=None, state="open", sprint=None):
     directory.mkdir(parents=True, exist_ok=True)
     lines = [f"id: {item_id}", "title: Demo item", f"type: {type}", f"state: {state}", "priority: medium"]
     if parent is not None:
         lines.append(f"parent: {parent}")
     if milestone is not None:
         lines.append(f"milestone: {milestone}")
+    if sprint is not None:
+        lines.append(f"sprint: {sprint}")
     (directory / f"{item_id}.md").write_text("---\n" + "\n".join(lines) + "\n---\nBody.\n", encoding="utf-8")
 
 
@@ -27,6 +29,12 @@ def _write_milestones(project_root, names_with_targets):
             lines.append(f"    target: {target}")
     (project_root / ".ccpr-state").mkdir(parents=True, exist_ok=True)
     (project_root / ".ccpr-state" / "milestones.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def _write_sprints(project_root, names):
+    lines = ["sprints:", *[f"  - name: {name}" for name in names]]
+    (project_root / ".ccpr-state").mkdir(parents=True, exist_ok=True)
+    (project_root / ".ccpr-state" / "sprints.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _items_dir(project_root):
@@ -276,3 +284,51 @@ def test_load_work_items_does_not_double_report_a_symlinked_dot_ccpr_state(tmp_p
     result = load_work_items(tmp_path)
 
     assert len(result.issues) == 1
+
+
+# -- sprints ---------------------------------------------------------------
+
+
+def test_check_file_on_a_valid_sprints_file_has_no_issues(tmp_path):
+    _write_sprints(tmp_path, ["APP Sprint 1", "APP Sprint 2"])
+
+    assert check_file(tmp_path / ".ccpr-state" / "sprints.yml") == []
+
+
+def test_load_work_items_flags_a_dangling_sprint_reference(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", sprint="APP Sprint 9")
+
+    result = load_work_items(tmp_path)
+
+    assert any("APP Sprint 9" in i.reason for i in result.issues)
+
+
+def test_load_work_items_accepts_a_sprint_that_exists(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", sprint="APP Sprint 1")
+    _write_sprints(tmp_path, ["APP Sprint 1"])
+
+    result = load_work_items(tmp_path)
+
+    assert result.issues == []
+    assert [s.name for s in result.sprints] == ["APP Sprint 1"]
+
+
+def test_load_work_items_flags_a_duplicate_sprint_name(tmp_path):
+    _write_sprints(tmp_path, ["APP Sprint 1", "APP Sprint 1"])
+
+    result = load_work_items(tmp_path)
+
+    assert any("duplicate" in i.reason.lower() for i in result.issues)
+
+
+def test_load_work_items_flags_a_symlinked_sprints_file(tmp_path):
+    _write_sprints(tmp_path, ["APP Sprint 1"])
+    real = tmp_path / ".ccpr-state" / "sprints.yml"
+    renamed = tmp_path / ".ccpr-state" / "real-sprints.yml"
+    real.rename(renamed)
+    real.symlink_to(renamed)
+
+    result = load_work_items(tmp_path)
+
+    assert result.issues
+    assert result.sprints == []
