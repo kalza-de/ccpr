@@ -375,14 +375,45 @@ def test_resolver_resolves_the_real_bugfix_recipe_from_the_repo_root():
     assert [entry.use for entry in recipe.phases] == ["triage", "fix", "review", "postmortem"]
 
 
-def test_old_playbooks_directory_in_a_source_is_an_error_naming_the_new_directory(tmp_path):
+OLD_LOCAL_DIR = ".ccpr-local/playbooks"
+
+
+def _old_layout_errors(resolution):
+    return [e for e in resolution.errors if e.field == OLD_LOCAL_DIR]
+
+
+def test_old_playbooks_directory_in_ccpr_local_is_an_error_naming_the_path(tmp_path):
     old_dir = tmp_path / ".ccpr-local" / "playbooks"
     old_dir.mkdir(parents=True)
     (old_dir / "custom.md").write_text("---\nid: custom\n---\n")
 
     resolution = resolve(FIXTURES / "happy", project_root=tmp_path)
 
-    matching = [e for e in resolution.errors if "playbooks" in e.reason]
-    assert len(matching) == 1
-    assert matching[0].file == str(old_dir)
-    assert "recipes" in matching[0].reason
+    errors = _old_layout_errors(resolution)
+    assert [e.file for e in errors] == [str(old_dir)]
+    assert "recipes/" in errors[0].reason
+
+
+def test_old_playbooks_directory_is_refused_even_next_to_a_recipes_directory(tmp_path):
+    (tmp_path / ".ccpr-local" / "playbooks").mkdir(parents=True)
+    (tmp_path / ".ccpr-local" / "recipes").mkdir()
+
+    resolution = resolve(FIXTURES / "happy", project_root=tmp_path)
+
+    assert len(_old_layout_errors(resolution)) == 1
+
+
+def test_playbooks_directory_in_a_recipe_source_is_not_an_error(tmp_path):
+    (tmp_path / "infra" / "playbooks").mkdir(parents=True)
+
+    resolution = resolve(FIXTURES / "happy", project_root=tmp_path, config=_config(recipe_sources=["infra", "."]))
+
+    assert not any("playbooks" in e.file for e in resolution.errors)
+
+
+def test_no_old_layout_error_without_a_playbooks_directory(tmp_path):
+    (tmp_path / ".ccpr-local" / "recipes").mkdir(parents=True)
+
+    resolution = resolve(FIXTURES / "happy", project_root=tmp_path)
+
+    assert _old_layout_errors(resolution) == []
