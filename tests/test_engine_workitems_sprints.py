@@ -84,3 +84,23 @@ def test_two_concurrent_create_next_sprint_calls_get_distinct_numbers(tmp_path):
     assert errors == []
     assert sorted(names) == ["APP Sprint 1", "APP Sprint 2", "APP Sprint 3", "APP Sprint 4"]
     assert [s.name for s in FilesWorkItemProvider(tmp_path, project_key="APP").list_sprints()] == sorted(names)
+
+
+def test_a_number_with_more_than_nine_digits_is_ignored_not_counted():
+    assert next_sprint_name("X", ["X Sprint 9999999999"]) == "X Sprint 1"
+
+
+def test_a_number_with_nine_digits_is_counted():
+    assert next_sprint_name("X", ["X Sprint 999999999"]) == "X Sprint 1000000000"
+
+
+def test_a_5000_digit_name_is_ignored_and_cheap():
+    assert next_sprint_name("X", ["X Sprint " + "9" * 5000, "X Sprint 2"]) == "X Sprint 3"
+
+
+def test_a_leading_zero_number_counts_by_its_value():
+    assert next_sprint_name("X", ["X Sprint 07"]) == "X Sprint 8"
+
+
+def test_a_name_with_a_trailing_space_is_ignored():
+    assert next_sprint_name("X", ["X Sprint 30 ", "X Sprint 2"]) == "X Sprint 3"

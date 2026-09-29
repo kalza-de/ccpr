@@ -4,6 +4,8 @@ tracker-sourced text (from both `ccpr.commands` and
 `ccpr.engine.workitems`) is routed through.
 """
 
+import pytest
+
 from ccpr.text_safety import sanitize_for_terminal
 
 
@@ -66,3 +68,18 @@ def test_multiline_body_keeps_newline_and_tab_but_still_strips_carriage_return()
     assert "\x1b" not in result
     assert "\\x0d" in result
     assert "\\x1b[2K" in result
+
+
+@pytest.mark.parametrize(
+    "char",
+    ["\u200b", "\u200f", "\u2028", "\u2029", "\u202a", "\u202e", "\u2066", "\u2069", "\ufeff", "\U000e0041"],
+)
+def test_invisible_and_bidi_format_characters_are_neutralised(char):
+    result = sanitize_for_terminal(f"a{char}b")
+
+    assert char not in result
+    assert result.startswith("a\\") and result.endswith("b")
+
+
+def test_ordinary_non_ascii_text_is_unchanged():
+    assert sanitize_for_terminal("Ünïcode ✓ 日本語") == "Ünïcode ✓ 日本語"

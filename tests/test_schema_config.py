@@ -676,3 +676,33 @@ def test_project_meta_accepts_an_optional_key():
 
     assert issues == []
     assert instance.project.key == "APP"
+
+
+@pytest.mark.parametrize("key", ["", "bad key", "a/b", "APP\n", "x;y", "Ä"])
+def test_project_meta_rejects_a_key_outside_the_safe_shape(key):
+    data = {
+        "version": 1,
+        "work_items": {"provider": "files"},
+        "companion_level": "phase",
+        "project": {"type": "cli", "git_host": "unknown", "key": key},
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert instance is None
+    assert any(i.field_path == "project" and "key" in i.reason for i in issues)
+
+
+@pytest.mark.parametrize("key", ["APP", "my-app_2", "a"])
+def test_project_meta_accepts_a_safe_key(key):
+    data = {
+        "version": 1,
+        "work_items": {"provider": "files"},
+        "companion_level": "phase",
+        "project": {"type": "cli", "git_host": "unknown", "key": key},
+    }
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert issues == []
+    assert instance.project.key == key

@@ -1781,3 +1781,18 @@ def test_list_sprints_reflects_a_sprint_created_through_the_same_provider(provid
     provider.create_sprint("TESTPROJ Sprint 1")
 
     assert [s.name for s in provider.list_sprints()] == ["TESTPROJ Sprint 1"]
+
+
+# -- sprint field shape ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", [{"name": "TESTPROJ Sprint 1"}, "TESTPROJ Sprint 1"])
+def test_get_item_refuses_a_sprint_field_that_is_not_a_multi_version_list(provider, fake, value):
+    fields = _basic_fields()
+    fields["customFields"].append({"name": "Sprints", "$type": "SingleVersionIssueCustomField", "value": value})
+    fake.seed_issue("TEST-1", **fields)
+
+    with pytest.raises(WorkItemValidationError, match="Sprints") as exc_info:
+        provider.get_item("TEST-1")
+
+    assert "multi-version" in str(exc_info.value)

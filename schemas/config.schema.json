@@ -253,7 +253,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "letters, digits, underscore and hyphen only"
         }
       },
       "additionalProperties": false,
