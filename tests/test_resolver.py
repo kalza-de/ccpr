@@ -52,6 +52,15 @@ def test_resolved_phase_entry_exposes_parallel_group_boundaries():
     assert entry.step_groups == [["implement"], ["review-a", "review-b"]]
 
 
+def test_resolved_phase_entry_exposes_each_steps_document_path():
+    resolution = resolve(FIXTURES / "happy")
+
+    entry = resolution.recipe("sample").phases[0]
+
+    assert set(entry.step_paths) == {"implement", "review-a", "review-b"}
+    assert entry.step_paths["implement"] == FIXTURES / "happy" / "phases" / "build" / "implement.md"
+
+
 def test_resolved_phase_entry_exposes_the_manifests_mcp_tools_when_not_overridden():
     resolution = resolve(FIXTURES / "mcp_tools")
 
