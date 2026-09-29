@@ -67,7 +67,7 @@ Resolution rules, the same for every subcommand:
 | `runs start <recipe> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a run; `--at-phase` starts later, only at a phase boundary, with a mandatory reason. Binds the session if `CCPR_SESSION_ID` is set. |
 | `runs select <run-id>` | Bind the session to an open run. |
 | `runs bind <item-id>` | Give a run of a `work_item.mode: later` recipe its work item (typically the epic) once it exists; one-time, then mirrored like a work item given at start. |
-| `sprint start` | In a phase with `repeat: per-sprint`: create the next sprint (`<KEY> Sprint <N>`, N one above the highest existing number for that key) and record it for the current iteration. Idempotent within an iteration; a new iteration or phase resets it. Main session only. |
+| `sprint start` | In a phase with `repeat: per-sprint`: create the next sprint (`<KEY> Sprint <N>`, N one above the highest existing number for that key) and record it for the current iteration. Idempotent within an iteration (also after its gate passed); a new iteration or phase resets it. Refused, when none is recorded yet, after the gate passed or while a decision is open. Main session only. |
 | `sprint list` | Read-only: the project's sprints. |
 | `step done <step-id>` | Mark a step of the current phase done. |
 | `outcome <name>` | Record the phase's declared outcome. |

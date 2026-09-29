@@ -2033,13 +2033,30 @@ def test_start_sprint_works_in_a_run_started_mid_flow_at_a_per_sprint_phase(proj
     assert started.sprint == "APP Sprint 1"
 
 
-def test_start_sprint_is_refused_once_the_iterations_gate_has_passed(project, ccpr_root):
+def test_start_sprint_is_refused_once_the_gate_has_passed_when_no_sprint_is_recorded(project, ccpr_root):
     resolution, state = _start_sprint_run(project, ccpr_root)
-    _start_sprint(resolution, project, state.run, project_key="APP")
     runs.update(project, state.run, gate_passed=True)
 
     with pytest.raises(runs.SprintNotAllowedError, match="gate"):
         _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert workitems.FilesWorkItemProvider(project).list_sprints() == []
+
+
+def test_start_sprint_returns_the_recorded_sprint_even_after_the_gate_has_passed(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    _start_sprint(resolution, project, state.run, project_key="APP")
+    runs.update(
+        project,
+        state.run,
+        gate_passed=True,
+        decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open")],
+    )
+
+    again = _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert again.sprint == "APP Sprint 1"
+    assert [s.name for s in workitems.FilesWorkItemProvider(project).list_sprints()] == ["APP Sprint 1"]
 
 
 def test_start_sprint_is_refused_while_a_decision_is_open(project, ccpr_root):
