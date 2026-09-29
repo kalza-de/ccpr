@@ -108,6 +108,15 @@ def test_summarize_run_steps_sanitizes_step_ids_and_phase():
     assert "impl" in summary
 
 
+def test_summarize_run_steps_keeps_a_long_qualified_step_id_whole():
+    qualified = "holistic-review-with-a-long-phase-name/second-independent-review"
+    assert 40 < len(qualified) <= 64
+
+    summary = context.summarize_action(flow.RunSteps(phase="impl", steps=[qualified]))
+
+    assert qualified in summary
+
+
 def test_summarize_record_outcome_sanitizes_outcome_names():
     action = flow.RecordOutcome(phase="impl", options=["continue\x07", "needs\nwork"])
 
