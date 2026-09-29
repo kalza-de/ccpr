@@ -269,3 +269,5 @@ Dev dependencies: `pytest` (test runner) and `ruff` (lint check, run as part of 
 python3 -m venv .venv && .venv/bin/pip install pytest ruff
 .venv/bin/python -m pytest
 ```
+
+Contribution rules (TDD, commits, docstring conventions): see [CONTRIBUTING.md](CONTRIBUTING.md).
