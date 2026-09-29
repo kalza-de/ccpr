@@ -304,7 +304,7 @@ def test_software_project_started_at_p1_with_an_epic_needs_no_bind(tmp_path):
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
 
-def test_software_project_p1_then_dod_closes_the_run(tmp_path):
+def test_software_project_full_flow_through_p2_then_dod_closes_the_run(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_p0_into_p1(project_root)
     _write_concept(project_root)
