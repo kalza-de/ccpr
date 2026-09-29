@@ -806,7 +806,9 @@ the rest needs a real Claude Code session):
 
 ## Tests
 
+Dev dependencies: `pytest` (test runner) and `ruff` (lint check, run as part of the suite).
+
 ```sh
-python3 -m venv .venv && .venv/bin/pip install pytest
+python3 -m venv .venv && .venv/bin/pip install pytest ruff
 .venv/bin/python -m pytest
 ```
