@@ -69,7 +69,7 @@ Resolution rules, the same for every subcommand:
 | `step done <step-id>` | Mark a step of the current phase done. |
 | `outcome <name>` | Record the phase's declared outcome. |
 | `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. Reports when the run closed. |
-| `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. |
+| `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. Inside Claude Code, judging a `manual` criterion (and `decide`) triggers a permission prompt for the human. |
 | `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision (repeat-phase choice, or after three gate failures: `retry`, `pass-with-conditions`, `adjust-recipe`, `abort`). `--defer`/`--item`/`--milestone` only with `pass-with-conditions`. |
 | `inbox [--all]`, `inbox mark-seen` | Ingest and show findings; reset the "new" count. |
 | `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --state`. |
@@ -209,7 +209,12 @@ input blocks rather than allows) and context hooks (they never block):
 - state guard: protects `.ccpr-state/`, `.ccpr-local/`, `.ccpr/`, `.git/` and
   agent memory from writes; a Bash command naming `.ccpr-state`, `.ccpr/`, `.git`
   and the like is denied outright, reads included (use Read/Grep or
-  `ccpr status`); invoking `.ccpr/bin/ccpr` is exempt,
+  `ccpr status`); invoking `.ccpr/bin/ccpr` is exempt. It also keeps engine
+  transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select`,
+  `inbox mark-seen`) with the main session: a subagent's attempt is denied.
+  In the main session, `ccpr decide` and `ccpr gate --judge` on a `manual`
+  criterion (or one whose type cannot be determined) raise a permission
+  prompt for the human instead of running,
 - MCP tool guard: limits MCP tools per phase (`mcp_tools`),
 - SessionStart and UserPromptSubmit context hooks: inject the
   orchestrator brief, open runs and a one-line status,

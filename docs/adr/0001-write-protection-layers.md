@@ -29,6 +29,9 @@ non-`Decision` return value, a missing field, and exceeding its own
 wall-clock deadline (a daemon timer, much tighter than Claude Code's
 600 s default). Each guard needs a test module covering allowed,
 forbidden and broken input; a meta-test fails the suite otherwise.
+A guard may also return `ask` (exit 0 plus a `permissionDecision: "ask"`
+JSON) for actions only a human may take; block stays exit 2 and any error,
+including a failed delivery of the ask, still exits 2.
 
 **2. State guard at the tool-call layer**
 (`hooks/state_guard.py`, logic in `scripts/ccpr/hooks/state.py`). A
@@ -44,6 +47,24 @@ denies writes into protected zones:
   common dir (a linked worktree's common dir lies outside its root).
 - `ccpr item add|set` and `ccpr milestone add`: planning agents and the
   main session only.
+- Engine run transitions (`ccpr gate`, `step`, `outcome`, `decide`,
+  `runs start|select`, `inbox mark-seen`): the main session only. A
+  subagent could otherwise judge its own gate or advance a run; the
+  orchestrator is the single caller. Read-only commands (`status`, `next`,
+  `roadmap`, `runs`, `inbox` listings, `check`) stay open to subagents,
+  and work items keep the per-agent rule above (planning is not a run
+  transition).
+- Human-only actions in the main session return `ask` instead of allow:
+  `ccpr decide`, and `ccpr gate --judge` on a `manual` criterion. Claude
+  Code then prompts the human (also in auto mode) and shows the reason to
+  them, not to the model. The criterion type is read from the bound run's
+  due gate without evaluating it; an unbound run, unknown criterion id,
+  `--project` or an unreadable command asks too, so doubt falls toward the
+  human. Non-manual judgements (e.g. a `review` criterion recorded from a
+  reviewer's verdict) are unaffected. The `ask` prompt is the
+  human-approval channel today; a frontend or a ticket round trip may
+  replace it later. A block from any other rule wins over an ask
+  (deny > ask > allow).
 
 Paths are resolved (symlinks, `..`, case-folded) before a rule applies;
 anything unresolvable is denied.
