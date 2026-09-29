@@ -2013,3 +2013,42 @@ def test_start_without_a_work_item_is_refused_when_a_sprint_check_needs_the_epic
 
     with pytest.raises(runs.WorkItemModeError, match=check):
         runs.start(resolution, "software-project", project, ccpr_root, work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+
+def test_start_sprint_works_in_a_run_started_mid_flow_at_a_per_sprint_phase(project, ccpr_root):
+    resolution = make_resolution("software-project", ["p0", "sprint"], repeats={"sprint": "per-sprint"})
+    state = runs.start(
+        resolution,
+        "software-project",
+        project,
+        ccpr_root,
+        start_phase="sprint",
+        start_iteration=2,
+        reason="joining at the third sprint",
+    )
+
+    started = _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert started.iteration == 2
+    assert started.sprint == "APP Sprint 1"
+
+
+def test_start_sprint_is_refused_once_the_iterations_gate_has_passed(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    _start_sprint(resolution, project, state.run, project_key="APP")
+    runs.update(project, state.run, gate_passed=True)
+
+    with pytest.raises(runs.SprintNotAllowedError, match="gate"):
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+
+def test_start_sprint_is_refused_while_a_decision_is_open(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    runs.update(
+        project, state.run, decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open")]
+    )
+
+    with pytest.raises(runs.SprintNotAllowedError, match="decision"):
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert workitems.FilesWorkItemProvider(project).list_sprints() == []

@@ -3109,3 +3109,24 @@ def test_the_epic_done_detail_stays_one_row_for_a_title_with_a_newline(project, 
     report = gate.evaluate(resolution, project, state.run, _config())
 
     assert "\n" not in report.criteria[0].detail
+
+
+def test_sprint_done_rows_escape_control_characters_in_id_and_state():
+    from types import SimpleNamespace
+
+    epic = SimpleNamespace(fields=SimpleNamespace(id="E-1", type="epic", title="Epic"))
+    hostile = SimpleNamespace(fields=SimpleNamespace(id="wi-1\x1b[2J", state="done\x1b]0;x\x07", title="T"))
+
+    class _Provider:
+        def get_item(self, item_id):
+            return epic
+
+        def list_items(self, **kwargs):
+            return [hostile]
+
+    run_state = SimpleNamespace(work_item="E-1", sprint="S 1")
+
+    result = gate._check_sprint_done("exit[0]", run_state, _Provider(), "phase")
+
+    assert "\x1b" not in result.detail
+    assert "\x07" not in result.detail
