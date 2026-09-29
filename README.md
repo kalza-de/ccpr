@@ -141,7 +141,7 @@ criteria and only judges the result.
   self-test); never hand-written YAML. Re-running it reconfigures. See
   `recipes/project-setup.md`.
 - **`software-project`**: from discovery to a finished epic. Under
-  construction: P0 to P3 exist so far. `p0-discovery` (`konzeptor` +
+  construction: P0 to P4 exist so far. `p0-discovery` (`konzeptor` +
   `system-architekt`, reviewed by `business-analyst`) interviews the human,
   reviews existing code and tickets, and writes
   `docs/project/discovery.md`; outcome `go` continues, `no_go` ends the run
@@ -159,7 +159,11 @@ criteria and only judges the result.
   `konzeptor`) writes `docs/project/ux.md` and is optional by design (a
   project without a UI passes in minutes); `p3-security`
   (`security-master`, reviewed by `system-architekt`) writes
-  `docs/project/security.md`. See `recipes/software-project.md`.
+  `docs/project/security.md`. `p4-planning` (`project-planner` +
+  `devops`, reviewed by `system-architekt`) proposes the backlog, sets up
+  build, CI and tests, and with the human's confirmation creates the items
+  under the epic and the commands in `ccpr.config.yml`; result
+  `docs/project/plan.md`. See `recipes/software-project.md`.
 
 Reusable phases in `phases/*/manifest.md`, usable by any recipe:
 

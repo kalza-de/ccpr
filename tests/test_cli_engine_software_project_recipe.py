@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `software-project`
-recipe (its `p0-discovery` to `p3-security` phases) through the real
+recipe (its `p0-discovery` to `p4-planning` phases) through the real
 `bin/ccpr` entry point as a subprocess.
 
 Like `test_cli_engine_bugfix_recipe.py`, the `.ccpr/` layout copies this
@@ -22,6 +22,8 @@ version: 1
 work_items:
   provider: files
 companion_level: step
+commands:
+  tests: "true"
 """
 
 
@@ -314,6 +316,7 @@ def test_software_project_full_flow_through_p3_then_dod_closes_the_run(tmp_path)
     assert _judge_p1(project_root).returncode == 0
     _walk_p2_to_proceed(project_root)
     _walk_p3_from_architecture(project_root)
+    _finish_p4_planning(project_root)
 
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["next_action"]["type"] == "dod_due"
@@ -334,6 +337,7 @@ def test_software_project_dod_fails_when_the_concept_document_is_gone(tmp_path):
     assert _judge_p1(project_root).returncode == 0
     _walk_p2_to_proceed(project_root)
     _walk_p3_from_architecture(project_root)
+    _finish_p4_planning(project_root)
     (project_root / CONCEPT).unlink()
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
@@ -531,6 +535,7 @@ def _finish_p3_security(project_root):
     _write_security(project_root)
     _steps_done(project_root, P3_SECURITY_STEPS)
     assert _judge_review_and_manual(project_root).returncode == 0
+    assert _phase_of(project_root) == "p4-planning"
 
 
 def _walk_into_p3_ux(project_root):
@@ -547,6 +552,7 @@ def _walk_p3_from_architecture(project_root):
     _finish_p3_architecture(project_root)
     _finish_p3_ux(project_root)
     _finish_p3_security(project_root)
+    assert _phase_of(project_root) == "p4-planning"
 
 
 def _assert_gate_fails_on_missing_section(project_root, section):
@@ -574,6 +580,7 @@ def test_software_project_p3_full_flow_with_a_ui_reaches_the_definition_of_done(
     _walk_into_p3_architecture(project_root)
 
     _walk_p3_from_architecture(project_root)
+    _finish_p4_planning(project_root)
 
     assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
     closed = run_ccpr(project_root, "gate", "--non-interactive", "--json")
@@ -589,6 +596,7 @@ def test_software_project_p3_no_ui_project_passes_ux_with_not_applicable_section
 
     _finish_p3_ux(project_root, _write_no_ux)
     _finish_p3_security(project_root)
+    _finish_p4_planning(project_root)
 
     assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
 
@@ -654,3 +662,125 @@ def test_software_project_p3_security_review_is_by_system_architekt(tmp_path):
     _steps_done(project_root, P3_SECURITY_STEPS)
 
     _assert_pending_judges(project_root, "system-architekt")
+
+
+# --- P4: planning ---------------------------------------------------------
+
+PLAN = "docs/project/plan.md"
+PLAN_SECTIONS = ["Backlog", "Order", "Setup", "Plan Decision", "Open Questions"]
+P4_STEPS = ["backlog", "setup", "create-items"]
+
+
+def _write_plan(project_root, sections=PLAN_SECTIONS):
+    _write_document(project_root, PLAN, "Plan", sections)
+
+
+def _bound_epic(project_root):
+    return json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"][0]["work_item"]
+
+
+def _add_story(project_root, title, milestone="v1.0 MVP"):
+    milestone_args = ["--milestone", milestone] if milestone else []
+    result = run_ccpr(
+        project_root, "item", "add", "--type", "story", "--title", title, "--priority", "high",
+        "--parent", _bound_epic(project_root), *milestone_args, "--json",
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def _judge_p4(project_root):
+    return run_ccpr(project_root, "gate", "--judge", "exit[3]=pass", "--judge", "exit[4]=pass", "--non-interactive", "--json")
+
+
+def _walk_into_p4(project_root):
+    _walk_into_p3_architecture(project_root)
+    _walk_p3_from_architecture(project_root)
+
+
+def _finish_p4_planning(project_root):
+    _write_plan(project_root)
+    _add_story(project_root, "Login")
+    _steps_done(project_root, P4_STEPS)
+    assert _judge_p4(project_root).returncode == 0
+
+
+def test_software_project_p4_full_flow_reaches_the_definition_of_done(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p4(project_root)
+
+    _write_plan(project_root)
+    _add_story(project_root, "Login")
+    _add_story(project_root, "Logout")
+    _steps_done(project_root, P4_STEPS)
+    gate = _judge_p4(project_root)
+
+    assert gate.returncode == 0, gate.stdout
+    assert json.loads(gate.stdout)["verdict"] == "passed"
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
+
+
+def test_software_project_p4_gate_fails_when_an_epic_item_has_no_milestone(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p4(project_root)
+    _write_plan(project_root)
+    _add_story(project_root, "Login")
+    _add_story(project_root, "Logout", milestone=None)
+    _steps_done(project_root, P4_STEPS)
+
+    gate = _judge_p4(project_root)
+
+    assert gate.returncode == 1
+    report = json.loads(gate.stdout)
+    failing = [c for c in report["criteria"] if c["status"] == "fail"]
+    assert [c["type"] for c in failing] == ["workitems"]
+    assert "milestone" in failing[0]["detail"].lower()
+
+
+def test_software_project_p4_gate_fails_when_the_tests_command_fails(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p4(project_root)
+    _write_plan(project_root)
+    _add_story(project_root, "Login")
+    _steps_done(project_root, P4_STEPS)
+    config = project_root / "ccpr.config.yml"
+    config.write_text(config.read_text().replace('tests: "true"', 'tests: "false"'), encoding="utf-8")
+
+    gate = _judge_p4(project_root)
+
+    assert gate.returncode == 1
+    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
+    assert [c["type"] for c in failing] == ["command"]
+
+
+def test_software_project_p4_gate_fails_when_a_plan_section_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p4(project_root)
+    _write_plan(project_root, [s for s in PLAN_SECTIONS if s != "Plan Decision"])
+    _add_story(project_root, "Login")
+    _steps_done(project_root, P4_STEPS)
+
+    gate = _judge_p4(project_root)
+
+    assert gate.returncode == 1
+    artifact = [c for c in json.loads(gate.stdout)["criteria"] if c["type"] == "artifact"][0]
+    assert artifact["status"] == "fail"
+    assert "Plan Decision" in artifact["detail"]
+
+
+def test_software_project_p4_review_is_by_system_architekt_and_manual_has_no_agent_judge(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p4(project_root)
+    _write_plan(project_root)
+    _add_story(project_root, "Login")
+    _steps_done(project_root, P4_STEPS)
+
+    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
+
+    by_type = {c["type"]: c for c in report["criteria"]}
+    assert by_type["artifact"]["status"] == "pass"
+    assert by_type["workitems"]["status"] == "pass"
+    assert by_type["command"]["status"] == "pass"
+    assert by_type["review"]["judge"] == "system-architekt"
+    assert by_type["review"]["status"] == "pending"
+    assert by_type["manual"]["judge"] is None
+    assert by_type["manual"]["status"] == "pending"
