@@ -2693,3 +2693,73 @@ def test_record_verdict_on_a_passing_workitems_criterion_advances_the_phase(proj
     assert report.closed is False
     updated = runs.load_run(project, state.run)
     assert updated.phase == "review"
+
+
+# ---------------------------------------------------------------------------
+# criterion_types: which type each criterion id of the due gate has
+# ---------------------------------------------------------------------------
+
+
+def test_criterion_types_maps_the_phase_exit_ids_to_their_types_without_evaluating(project, ccpr_root):
+    manifest = _manifest(
+        "build",
+        exit=[
+            CommandCriterion(type="command", run="never-run"),
+            ManualCriterion(type="manual", check="human ok"),
+            ReviewCriterion(type="review", by="qa", check="looks good"),
+        ],
+        read_only=True,
+    )
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    types = gate.criterion_types(resolution, project, state.run, None)
+
+    assert types == {"exit[0]": "command", "exit[1]": "manual", "exit[2]": "review", "read-only": "read-only"}
+
+
+def test_criterion_types_maps_the_dod_ids_once_the_dod_is_due(project, ccpr_root):
+    build = _manifest("build")
+    dod = [ReviewCriterion(type="review", by="qa", check="ok"), ManualCriterion(type="manual", check="ship it")]
+    resolution = _resolution("pb", ["build"], {"build": build}, dod=dod)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    gate.record_verdict(resolution, project, state.run, None, judgements={})
+
+    types = gate.criterion_types(resolution, project, state.run, None)
+
+    assert types == {"dod[0]": "review", "dod[1]": "manual"}
+
+
+def test_criterion_types_includes_regulatory_pack_criteria(project, ccpr_root):
+    (ccpr_root / "regulatory").mkdir()
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\n"
+        "id: gdpr\n"
+        "title: GDPR\n"
+        "criteria:\n"
+        "  - tags: [data-handling]\n"
+        "    criterion:\n"
+        "      type: manual\n"
+        "      check: personal data processing is documented\n"
+        "---\n"
+        "# GDPR\n"
+    )
+    source = Source("ccpr", "ccpr", ccpr_root)
+    tagged = _manifest("tagged", tags=["data-handling"])
+    resolution = _resolution("pb", ["tagged"], {"tagged": tagged}, source=source)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    types = gate.criterion_types(resolution, project, state.run, _config(regulatory=["gdpr"]))
+
+    assert types == {"regulatory:gdpr[0]": "manual"}
+
+
+def test_criterion_types_raises_for_a_run_that_no_longer_exists(project, ccpr_root):
+    build = _manifest("build")
+    two = _manifest("two")
+    resolution = _resolution("pb", ["build", "two"], {"build": build, "two": two})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    runs.close(project, state.run, "done")
+
+    with pytest.raises(runs.RunNotFoundError):
+        gate.criterion_types(resolution, project, state.run, None)
