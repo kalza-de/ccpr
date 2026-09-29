@@ -30,6 +30,8 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "phase": "setup",
         "steps": ["detect"],
         "agents": {"detect": "orchestrator"},
+        "documents": {"detect": ".ccpr/phases/setup/detect.md"},
+        "constraints": {},
     }
 
     for step_id in ("detect", "ask", "write", "check"):

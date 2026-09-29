@@ -39,6 +39,8 @@ def test_tutor_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "phase": "explain",
         "steps": ["explain"],
         "agents": {"explain": "orchestrator"},
+        "documents": {"explain": ".ccpr/phases/explain/explain.md"},
+        "constraints": {},
     }
 
     status = run_ccpr(project_root, "status")
