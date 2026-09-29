@@ -207,7 +207,8 @@ input blocks rather than allows) and context hooks (they never block):
 
 - team guard: only the run's team, judges and a small core pack may start,
 - state guard: protects `.ccpr-state/`, `.ccpr-local/`, `.ccpr/`, `.git/` and
-  agent memory from writes,
+  agent memory from writes; a Bash command naming `.ccpr-state`, `.git/` and
+  the like is denied outright (read those with Read/Grep or `ccpr status`),
 - MCP tool guard: limits MCP tools per phase (`mcp_tools`),
 - SessionStart and UserPromptSubmit context hooks: inject the
   orchestrator brief, open runs and a one-line status.

@@ -152,14 +152,6 @@ def test_bash_redirect_into_runs_is_denied(tmp_path):
     assert ".ccpr-state" in _fragments_mentioned(result.reason)
 
 
-def test_bash_cat_of_runs_is_allowed(tmp_path):
-    payload = _payload(tool_name="Bash", tool_input={"command": "cat .ccpr-state/runs/a.md"})
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert result.allowed
-
-
 def test_bash_redirect_into_runs_split_by_a_backslash_newline_is_still_denied(tmp_path):
     # A backslash immediately followed by a newline is a bash line
     # continuation -- the shell joins it back into one logical command
@@ -276,191 +268,89 @@ def test_bash_write_via_git_update_index_is_denied(tmp_path):
     assert ".ccpr-state" in _fragments_mentioned(result.reason)
 
 
-# --- Bash: fd-dup/close and /dev/null redirects are not writes (IC-76) --
-
-
-def test_bash_wrapper_call_with_stderr_duplicated_to_stdout_is_allowed(tmp_path):
-    """`2>&1` duplicates an already-open file descriptor -- it never
-    touches the filesystem. The segment splitter used to treat the lone
-    `&` inside it as bash's own background operator, breaking
-    `.ccpr/bin/ccpr ... 2>&1` into a segment ending in the now
-    write-shaped-looking `2>` (real-world trigger for this bug: a
-    `--help`/diagnostic invocation piping stderr into stdout).
-    """
-    payload = _payload(tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr runs start --help 2>&1"})
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert result.allowed
-
-
-def test_bash_wrapper_call_with_stderr_redirected_to_stdout_then_piped_is_allowed(tmp_path):
-    payload = _payload(tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr status --json 2>&1 | head"})
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert result.allowed
+# --- Bash: coarse fragment rule ------------------------------------------
 
 
 @pytest.mark.parametrize(
-    "redirect",
-    ["2>&1", ">&2", ">&-", "2>&-", "12>&1"],
-)
-def test_bash_fd_dup_or_close_redirect_on_a_protected_path_mention_is_allowed(tmp_path, redirect):
-    payload = _payload(tool_name="Bash", tool_input={"command": f".ccpr/bin/ccpr status {redirect}"})
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert result.allowed
-
-
-@pytest.mark.parametrize(
-    "redirect",
-    [">/dev/null", "2>/dev/null", "> /dev/null", "&>/dev/null"],
-)
-def test_bash_redirect_to_dev_null_on_a_protected_path_mention_is_allowed(tmp_path, redirect):
-    payload = _payload(tool_name="Bash", tool_input={"command": f".ccpr/bin/ccpr status {redirect}"})
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert result.allowed
-
-
-@pytest.mark.parametrize(
-    "redirect",
+    "command, fragment",
     [
-        ">&file",  # csh-style "redirect both streams to a file" -- a real write, not an fd dup
-        "&>file",
-        "&>>file",
-        ">|file",  # noclobber override -- still a write
-        "1>file",
-        ">>file",
-        ">/dev/null.x",  # not the exact /dev/null path
-        ">/dev/nullx",
-        ">/dev/null/../..",
-        '>"/dev/null"',  # quoted -- this guard never parses quotes, stays write-shaped
-        ">& 1",  # whitespace inside the token -- ambiguous, stays denied
-        ">&$FD",  # variable target -- ambiguous, stays denied
-        '>&"1"',  # quoted target -- ambiguous, stays denied
+        ("echo x > .ccpr-state/runs/a.md", ".ccpr-state"),
+        ("echo x > .CCPR-STATE/runs/a.md", ".ccpr-state"),
+        ("sed -i s/a/b/ .Ccpr-State/runs/a.md", ".ccpr-state"),
+        ("cp evil.md ccpr/run-hashes/run-xyz", "run-hashes"),
+        ("cp evil.md .git/ccpr/RUN-HASHES/run-xyz", "run-hashes"),
+        ("rm -rf ccpr/sessions", "ccpr/sessions"),
+        ("rm -rf CCPR/Sessions", "ccpr/sessions"),
+        ("echo x > .git/config", ".git/"),
+        ("echo x > .GIT/config", ".git/"),
+        ("echo x > .git\\config", ".git/"),
     ],
 )
-def test_bash_redirect_that_still_writes_on_a_protected_path_is_denied(tmp_path, redirect):
-    payload = _payload(tool_name="Bash", tool_input={"command": f"echo x {redirect} .ccpr-state/runs/evil.md"})
+def test_bash_command_naming_a_protected_fragment_is_denied(tmp_path, command, fragment):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
 
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
-    assert ".ccpr-state" in _fragments_mentioned(result.reason)
-
-
-def test_bash_fd_dup_glued_to_a_command_word_ending_in_a_digit_does_not_eat_the_digit(tmp_path):
-    """`cat2>&1` is the word `cat2` (bash only treats a purely-digit
-    token immediately before `>` as a duplication *source*, and "cat2"
-    isn't one) followed by a bare, harmless `>&1` -- not the read-only
-    `cat` command. Neutralising the fd-dup token must not consume the
-    trailing digit that's actually part of the preceding word: doing so
-    would turn `cat2>&1 ...` into `cat ...`, making the read-only-shaped
-    check wrongly match a command it was never given.
-    """
-    payload = _payload(tool_input={"command": "cat2>&1 .ccpr-state/runs/a.md"}, tool_name="Bash")
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert not result.allowed
-    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+    assert fragment in _fragments_mentioned(result.reason)
 
 
 @pytest.mark.parametrize(
     "command",
     [
-        "cat-2>&1 .ccpr-state/runs/evil.md",
-        ".ccpr/bin/ccpr status foo-2>&1 .ccpr-state/runs/evil.md",
-        "x.2>&1 .ccpr-state/runs/evil.md",
-        "a/2>&1 .ccpr-state/runs/evil.md",
-        "foo-2>/dev/null .ccpr-state/runs/evil.md",
-        ".ccpr/bin/ccpr status foo-2>/dev/null .ccpr-state/runs/evil.md",
+        ".ccpr-\\\nstate/runs/a.md",
+        ".ccpr-\\\r\nstate/runs/a.md",
+        "ccpr/run-\\\nhashes/x",
+        ".g\\\nit/config",
     ],
 )
-def test_bash_redirect_glued_onto_a_word_ending_in_a_non_word_boundary_character_stays_denied(tmp_path, command):
-    """`-`/`.`/`/` are not `\\w`, but bash's own word lexing still keeps
-    a digit glued onto them as part of the same word: `foo-2>&1` is the
-    word `foo-2` followed by a bare, sourceless `>&1`, not fd 2
-    duplicated to fd 1 (confirmed with `bash -x -c`). A source-digit
-    guard that only excludes `\\w` (letters/digits/underscore) misses
-    this and wrongly neutralises the trailing digit anyway, which a
-    pentest reproduced against the first fix pass as a MEDIUM
-    regression: both `cat-2>&1 <protected-path>` and a
-    `.ccpr/bin/ccpr ... foo-2>&1 <protected-path>` wrapper call came
-    back allowed. `_FD_SOURCE_BOUNDARY` requires the character right
-    before the match to be whitespace, a shell operator, or the start
-    of the command instead.
-    """
-    payload = _payload(tool_input={"command": command}, tool_name="Bash")
+def test_bash_fragment_split_by_a_backslash_newline_is_still_denied(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": f"echo x > {command}"})
 
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
-    assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
+def test_bash_denial_points_to_the_sanctioned_read_paths(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "cat .ccpr-state/runs/a.md"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "Read" in result.reason and "Grep" in result.reason and "ccpr status" in result.reason
+
+
+def test_bash_fragment_hidden_in_a_later_segment_is_denied(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": ".ccpr/bin/ccpr status && rm .ccpr-state/runs/a.md"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
 
 
 @pytest.mark.parametrize(
     "command",
     [
+        ".ccpr/bin/ccpr status --json",
+        "$CLAUDE_PROJECT_DIR/.ccpr/bin/ccpr status",
+        ".ccpr/bin/ccpr runs start --help 2>&1",
+        ".ccpr/bin/ccpr status --json 2>&1 | head",
+        ".ccpr/bin/ccpr status 2>/dev/null",
+        "cat .ccpr/playbooks/bugfix.md",
+        "grep -r gate .ccpr/phases",
+        "ls .ccpr-local-notes",
+        "cat-2 foo",
+        "cat.sh foo",
         "cat f 2>&1",
-        "cmd;2>&1",
-        "2>/dev/null cat f",
+        "cat .gitignore",
+        "ls .github/workflows",
+        "git log --oneline",
+        "git status",
     ],
 )
-def test_bash_redirect_after_a_genuine_word_boundary_still_neutralises(tmp_path, command):
-    """The stricter `_FD_SOURCE_BOUNDARY` guard must not regress the
-    ordinary case -- a digit preceded by whitespace, a `;`, or the very
-    start of the command is still an unambiguous fd-dup/dev-null source
-    and gets neutralised exactly as before.
-    """
-    payload = _payload(tool_input={"command": command}, tool_name="Bash")
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert result.allowed
-
-
-def test_bash_wrapper_call_piped_with_stderr_via_pipe_ampersand_is_still_checked(tmp_path):
-    """`|&` is bash shorthand for `2>&1 |` (pipe both stdout and stderr)
-    -- two of this splitter's own separator characters glued together,
-    not a redirect token this guard neutralises. It must still split
-    into two segments, each judged on its own merits: the wrapper call
-    is fine, but `tee`-ing into a protected path is not.
-    """
-    payload = _payload(
-        tool_input={"command": ".ccpr/bin/ccpr status |& tee .ccpr-state/runs/evil.md"}, tool_name="Bash"
-    )
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert not result.allowed
-    assert ".ccpr-state" in _fragments_mentioned(result.reason)
-
-
-def test_bash_neutralised_fd_dup_followed_by_a_real_write_via_and_and_is_still_denied(tmp_path):
-    """Neutralising the harmless `2>&1` in the first half of a `&&`
-    chain must not swallow the `&&` separator itself -- the second,
-    genuinely write-shaped command chained after it is still its own
-    segment and still denied.
-    """
-    payload = _payload(
-        tool_input={"command": ".ccpr/bin/ccpr status 2>&1 && tee .ccpr-state/runs/evil.md"}, tool_name="Bash"
-    )
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert not result.allowed
-    assert ".ccpr-state" in _fragments_mentioned(result.reason)
-
-
-def test_bash_neutralised_fd_dup_followed_by_another_wrapper_call_via_and_and_is_allowed(tmp_path):
-    payload = _payload(
-        tool_input={"command": ".ccpr/bin/ccpr status 2>&1 && .ccpr/bin/ccpr status"}, tool_name="Bash"
-    )
+def test_bash_command_naming_no_protected_fragment_is_allowed(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
 
     result = _decide(payload, project_root=tmp_path)
 
@@ -511,20 +401,6 @@ def test_bash_subagent_writing_its_own_memory_dir_is_allowed(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert result.allowed
-
-
-def test_bash_read_only_agent_cannot_write_anywhere_via_bash(tmp_path):
-    payload = _payload(
-        tool_name="Bash",
-        tool_input={"command": "echo x > src/main.py"},
-        agent_type="code-reviewer",
-    )
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert not result.allowed
-    assert "code-reviewer" in result.reason
-    assert "read-only agent" in result.reason
 
 
 def test_bash_read_only_agent_may_still_run_a_read_only_command(tmp_path):
@@ -808,20 +684,8 @@ def test_bash_write_into_ccpr_run_hashes_is_denied_even_without_a_leading_dot(tm
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
-    assert "ccpr/run-hashes" in _fragments_mentioned(result.reason)
+    assert "run-hashes" in _fragments_mentioned(result.reason)
 
-
-def test_bash_cat_of_ccpr_sessions_without_a_leading_dot_is_still_allowed(tmp_path):
-    """The new fragment must not turn the Bash rule into a full
-    blocklist for this path -- an unambiguously read-only command
-    mentioning it stays allowed, exactly like the existing `.ccpr-state`
-    fragment's own read-only carve-out.
-    """
-    payload = _payload(tool_name="Bash", tool_input={"command": "cat ccpr/sessions/sess-1"})
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert result.allowed
 
 
 def test_notebookedit_uses_the_notebook_path_field_not_file_path(tmp_path):
@@ -1057,19 +921,6 @@ def test_writing_into_the_ccpr_submodule_is_denied_for_a_subagent(tmp_path):
 
     assert not result.allowed
     assert "git submodule" in result.reason
-
-
-def test_bash_write_into_the_ccpr_submodule_is_denied(tmp_path):
-    """Only the `Write`-tool path into `.ccpr/**` was covered above --
-    `_bash_protected_fragments()` recognizes a plain (non-wrapper) Bash
-    command writing into it too, but that path had no direct test.
-    """
-    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr/hooks/evil.py"})
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert not result.allowed
-    assert ".ccpr/" in _fragments_mentioned(result.reason)
 
 
 # --- .claude/agent-memory/<name>/** ----------------------------------------

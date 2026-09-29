@@ -46,18 +46,45 @@ denies writes into protected zones:
   main session only.
 
 Paths are resolved (symlinks, `..`, case-folded) before a rule applies;
-anything unresolvable is denied. The `Bash` rule is an allowlist of
-provably read-only commands, not a blocklist of write commands: a
-blocklist was shown in review to miss whole classes (`git apply`,
-`git update-index`, `patch`, `rsync`, `curl -o`).
+anything unresolvable is denied.
+
+The `Bash` rule is deliberately coarse: a command that names a protected
+fragment (`.ccpr-state`, `run-hashes`, `ccpr/sessions`, `.git/`) is denied,
+whatever the command does. The text is case-folded, line continuations
+are joined and `\` is read as `/`. `.ccpr/` is not a fragment, because
+agents read recipes there (Write/Edit still deny writing it). Subagents
+are also denied `.ccpr-local` and another agent's memory directory.
+The engine CLI (`.ccpr/bin/ccpr ...`) passes like any command that names
+no fragment.
+
+Why coarse: the guard serves a drifting or over-eager agent (a naive
+`sed -i`, `echo >`, `cp` onto a protected path), not a deliberately
+adversarial one, which a PreToolUse hook cannot stop. Earlier versions
+tried to prove commands read-only (an allowlist, redirect handling,
+segment splitting); that was a growing pile of parsing whose false
+positives and bypasses kept needing new rules, and it still could not
+see through `python -c` or variable expansion. A blocklist of write
+commands was rejected earlier for missing whole classes (`git apply`,
+`git update-index`, `patch`, `rsync`, `curl -o`); a fragment rule does
+not depend on the command.
+
+Trade-off: **reading protected state through Bash is denied too**
+(`cat .ccpr-state/runs/x.md`). Reads go through the Read/Grep tools or
+`ccpr status`; the denial message says so.
 
 **3. Run-file tamper check in the engine**
 (`scripts/ccpr/engine/integrity.py`). Every engine write records a hash
 of the run file's frontmatter under `<git-common-dir>/ccpr/run-hashes/`.
 Every engine read accepts the file only if it matches that hash or the
-frontmatter committed at `HEAD`; otherwise `RunTamperedError`. The
-Markdown body is not covered. It fails closed and does not try to tell
-malice from accident; recovery is a fresh run or re-committing the
+frontmatter committed at `HEAD`; otherwise `RunTamperedError`. Accepting
+the `HEAD` content additionally requires that the last commit touching
+the run file has the engine's subject `chore(ccpr): <run id> <event>`,
+so a hand edit followed by `git commit -am wip` is refused. A
+fast-forward keeps the teammate's engine commit and passes; a merge
+commit that resolved a conflict on the run file, a squash merge and a
+shallow clone whose boundary commit is not the engine's fail closed.
+The Markdown body is not covered. It fails closed and does not try to
+tell malice from accident; recovery is a fresh run or re-committing the
 boundary.
 
 ## Consequences
@@ -76,7 +103,9 @@ Stated plainly, so nobody reads more into these layers than they give:
 - **The tamper check is tamper-evidence, not authenticity.** Its hash
   store is unkeyed and writable by any process running as the user, and
   content committed at `HEAD` is accepted. Someone who can write both
-  the run file and the store, or commit the edit, is not stopped.
+  the run file and the store, or commit the edit under an engine-looking
+  subject, is not stopped. The subject check catches drift (a hand edit
+  committed as `wip`), not forgery.
 - **PreToolUse hooks cannot stop a deliberately adversarial agent.**
   A `Bash` command hidden behind `python -c`, command substitution,
   variable expansion (`$IFS`, base64) is not seen. More text patterns
@@ -89,5 +118,6 @@ Stated plainly, so nobody reads more into these layers than they give:
 - The tamper check's `runs.list_open()` and `runs_for_work_item()`
   listings are deliberately unverified; they are display, not trust.
 - `MultiEdit` is mapped defensively but is not a live Claude Code tool.
-
-A re-scope of the Bash rule is under review.
+- The coarse `Bash` rule over-blocks: any command that merely names a
+  fragment is denied, including harmless ones such as a `.git/` inside
+  a remote URL.

@@ -95,13 +95,13 @@ def test_broken_input_fails_closed_with_exit_two():
         assert "failed closed" in result.stderr
 
 
-def test_bash_read_only_command_on_a_protected_path_is_allowed(tmp_path):
+def test_bash_read_of_a_protected_path_is_denied_with_a_pointer_to_the_read_tools(tmp_path):
     payload = _payload(tool_name="Bash", tool_input={"command": "cat .ccpr-state/runs/a.md"})
 
     result = _run(payload, project_dir=tmp_path)
 
-    assert result.returncode == 0, result.stderr
-    assert "without being unambiguously read-only" in result.stdout
+    assert result.returncode == 2
+    assert "ccpr status" in result.stderr
 
 
 def test_bash_redirect_into_a_protected_path_is_denied(tmp_path):
