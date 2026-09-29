@@ -1615,3 +1615,143 @@ def test_bind_raises_a_loud_mirror_error_but_keeps_the_binding_when_the_tracker_
 
     assert runs.load_run(project, state.run).work_item == item_id
     assert f"ccpr item set {item_id}" in str(excinfo.value)
+
+
+# -- bind_work_item: concurrency, retry, wording, criteria scope ----------------
+
+
+def test_concurrent_binds_on_one_run_let_exactly_one_win_and_leave_the_run_readable(project, ccpr_root):
+    import threading
+
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_ids = [make_work_item(project, type="epic") for _ in range(4)]
+    outcomes = []
+    barrier = threading.Barrier(len(item_ids))
+
+    def _worker(item_id):
+        barrier.wait()
+        try:
+            _bind(resolution, project, state.run, item_id)
+            outcomes.append(("ok", item_id))
+        except Exception as exc:  # noqa: BLE001 -- the test inspects every outcome
+            outcomes.append((type(exc).__name__, item_id))
+
+    threads = [threading.Thread(target=_worker, args=(i,)) for i in item_ids]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    winners = [item for kind, item in outcomes if kind == "ok"]
+    assert len(winners) == 1
+    assert [kind for kind, _ in outcomes if kind != "ok"] == ["WorkItemModeError"] * (len(item_ids) - 1)
+    assert runs.load_run(project, state.run).work_item == winners[0]
+    provider = workitems.FilesWorkItemProvider(project)
+    in_progress = [i for i in item_ids if provider.get_item(i).fields.state == "in-progress"]
+    assert in_progress == winners
+
+
+def test_bind_of_the_same_item_is_an_idempotent_retry_after_a_failed_commit(project, ccpr_root, monkeypatch):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+    real_commit = runs.commit_boundary
+
+    def _failing_commit(*args, **kwargs):
+        raise gitops.GitError("simulated commit failure")
+
+    monkeypatch.setattr(runs, "commit_boundary", _failing_commit)
+    with pytest.raises(gitops.GitError):
+        _bind(resolution, project, state.run, item_id)
+    monkeypatch.setattr(runs, "commit_boundary", real_commit)
+    assert runs.load_run(project, state.run).work_item == item_id
+
+    retried = _bind(resolution, project, state.run, item_id)
+
+    assert retried.work_item == item_id
+    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} bind"
+    assert git(project, "status", "--porcelain", "--", f".ccpr-state/runs/{state.run}.md").strip() == ""
+    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "in-progress"
+
+
+def test_bind_of_the_same_item_after_a_failed_mirror_finishes_the_mirror(project, ccpr_root, monkeypatch):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+    provider = workitems.FilesWorkItemProvider(project)
+    real_set_state = provider.set_state
+
+    def _boom(item_id, state):
+        raise workitems.WorkItemError("simulated tracker failure")
+
+    monkeypatch.setattr(provider, "set_state", _boom)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: provider)
+    with pytest.raises(runs.WorkItemMirrorError):
+        _bind(resolution, project, state.run, item_id)
+    monkeypatch.setattr(provider, "set_state", real_set_state)
+
+    _bind(resolution, project, state.run, item_id)
+
+    assert provider.get_item(item_id).fields.state == "in-progress"
+
+
+def test_bind_of_a_different_item_stays_refused_after_a_failed_commit(project, ccpr_root, monkeypatch):
+    resolution, state = _start_later_run(project, ccpr_root)
+    first_id = make_work_item(project, type="epic")
+    monkeypatch.setattr(
+        runs, "commit_boundary", lambda *a, **k: (_ for _ in ()).throw(gitops.GitError("simulated"))
+    )
+    with pytest.raises(gitops.GitError):
+        _bind(resolution, project, state.run, first_id)
+
+    with pytest.raises(runs.WorkItemModeError, match="already"):
+        _bind(resolution, project, state.run, make_work_item(project, type="epic"))
+
+    assert runs.load_run(project, state.run).work_item == first_id
+
+
+def test_bind_of_a_closed_item_does_not_talk_about_starting(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic", state="done")
+
+    with pytest.raises(runs.WorkItemClosedError) as excinfo:
+        _bind(resolution, project, state.run, item_id)
+
+    assert "start" not in str(excinfo.value)
+
+
+def test_close_with_mirror_open_resets_a_bound_work_item_to_open(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+    _bind(resolution, project, state.run, item_id)
+
+    runs.close(project, state.run, "end:abort", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
+
+    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "open"
+
+
+def test_bind_ignores_an_epic_criterion_of_an_already_passed_phase(project, ccpr_root):
+    resolution = make_resolution(
+        "planning",
+        ["p0", "p1"],
+        work_item_mode="later",
+        exit_criteria={"p0": [WorkItemsCriterion(type="workitems", check="epic-done")]},
+    )
+    state = runs.start(resolution, "planning", project, ccpr_root, start_phase="p1", reason="entering mid-flow")
+    story_id = make_work_item(project, type="story")
+
+    bound = _bind(resolution, project, state.run, story_id)
+
+    assert bound.work_item == story_id
+
+
+def test_bind_enforces_an_epic_criterion_of_a_later_phase(project, ccpr_root):
+    resolution = make_resolution(
+        "planning",
+        ["p0", "p1"],
+        work_item_mode="later",
+        exit_criteria={"p1": [WorkItemsCriterion(type="workitems", check="epic-done")]},
+    )
+    state = runs.start(resolution, "planning", project, ccpr_root)
+    story_id = make_work_item(project, type="story")
+
+    with pytest.raises(runs.WorkItemNotAllowedError):
+        _bind(resolution, project, state.run, story_id)

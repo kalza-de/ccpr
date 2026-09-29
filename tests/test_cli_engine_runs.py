@@ -204,3 +204,44 @@ def test_runs_bind_without_an_open_run_is_a_clean_error(tmp_path):
     assert result.returncode != 0
     assert "no open run" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+def test_runs_bind_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_path, monkeypatch, capsys):
+    from ccpr.commands import runs_cmd
+    from ccpr.engine import runs as runs_mod
+
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "planning-later")
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("simulated crash under a race")
+
+    monkeypatch.setattr(runs_mod, "bind_work_item", _boom)
+
+    code = runs_cmd.run(["bind", "EPIC-1", "--project", str(project_root)], project_root / ".ccpr")
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "simulated crash under a race" in err
+    assert "Traceback" not in err
+
+
+def test_parallel_runs_bind_processes_leave_one_winner_and_a_readable_run(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "planning-later")
+    epic_ids = [_add_item(project_root, "epic") for _ in range(3)]
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(lambda i: run_ccpr(project_root, "runs", "bind", i), epic_ids))
+
+    assert sorted(r.returncode for r in results) == [0, 1, 1]
+    assert all("Traceback" not in r.stderr for r in results)
+    listed = json.loads(run_ccpr(project_root, "runs", "--json").stdout)
+    assert listed["issues"] == []
+    winner = listed["open"][0]["work_item"]
+    assert winner in epic_ids
+    states = {i: json.loads(run_ccpr(project_root, "item", "show", i, "--json").stdout)["fields"]["state"] for i in epic_ids}
+    assert [i for i, s in states.items() if s == "in-progress"] == [winner]
+    assert run_ccpr(project_root, "status").returncode == 0
