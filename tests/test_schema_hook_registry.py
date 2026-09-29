@@ -131,7 +131,7 @@ def test_safe_plain_filename_script_is_accepted(script):
     assert instance.hooks[0].script == script
 
 
-@pytest.mark.parametrize("script", ["context/session_start.py", "context/prompt_status.py", "context/a-b_2.py"])
+@pytest.mark.parametrize("script", ["context/session_start.py", "context/prompt_status.py", "context/subagent_start.py", "context/a-b_2.py"])
 def test_context_subdirectory_script_is_accepted(script):
     """`context/` is the one, deliberately narrow exception to the
     plain-filename rule (IC-23): context hooks (SessionStart,
@@ -182,6 +182,7 @@ def test_shipped_registry_yml_loads_without_issues():
         "state_guard.py",
         "context/session_start.py",
         "context/prompt_status.py",
+        "context/subagent_start.py",
         "mcp_guard.py",
     }
 
@@ -204,6 +205,11 @@ def test_shipped_registry_yml_loads_without_issues():
     assert prompt_status.event == "UserPromptSubmit"
     assert prompt_status.matcher is None
     assert prompt_status.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
+
+    subagent_start = by_script["context/subagent_start.py"]
+    assert subagent_start.event == "SubagentStart"
+    assert subagent_start.matcher is None
+    assert subagent_start.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
 
     mcp_guard = by_script["mcp_guard.py"]
     assert mcp_guard.event == "PreToolUse"

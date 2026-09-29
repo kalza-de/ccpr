@@ -121,6 +121,22 @@ def test_mcp_guard_hook_registration_passes_the_init_self_test(tmp_path):
     assert hook_check["status"] == "ok"
 
 
+def test_subagent_start_hook_is_registered_without_a_matcher_and_passes_the_self_test(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:SubagentStart/context/subagent_start.py")
+    assert hook_check["status"] == "ok"
+    settings = json.loads((project / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    (group,) = settings["hooks"]["SubagentStart"]
+    assert "matcher" not in group
+
+
 def test_second_run_is_byte_identical(tmp_path):
     project = tmp_path / "project"
     project.mkdir()

@@ -74,6 +74,21 @@ def test_build_exception_degrades_to_a_warning_line_and_exit_zero():
     assert stdout.getvalue().strip() == "[ccpr] fixture unavailable: unhandled RuntimeError: boom"
 
 
+def test_degrade_to_stderr_keeps_stdout_empty_on_failure():
+    stdout, stderr = io.StringIO(), io.StringIO()
+
+    def build(payload):
+        raise RuntimeError("boom")
+
+    exit_code = run_context_hook(
+        build, name="fixture", stdin=_stdin({"session_id": "abc"}), stdout=stdout, stderr=stderr, degrade_to_stderr=True
+    )
+
+    assert exit_code == 0
+    assert stdout.getvalue() == ""
+    assert stderr.getvalue().strip() == "[ccpr] fixture unavailable: unhandled RuntimeError: boom"
+
+
 def test_broken_json_stdin_degrades_to_a_warning_line_and_exit_zero():
     stdout = io.StringIO()
 
