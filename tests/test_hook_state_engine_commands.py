@@ -375,3 +375,19 @@ def test_other_invocation_forms_are_transitions_for_a_subagent(command):
 )
 def test_other_invocation_forms_ask_in_the_main_session(command):
     assert _decide(command).asks_human
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["ccpr gate>out.txt", "ccpr gate</dev/null", "{ ccpr gate;}", "{ ccpr gate}", "ccpr gate\\", "ccpr step>x done"],
+)
+def test_a_subcommand_followed_by_a_redirect_brace_or_backslash_is_a_transition(command):
+    result = _decide(command, agent_type="debugger")
+
+    assert not result.allowed
+    assert "main session" in result.reason
+
+
+@pytest.mark.parametrize("command", ["ccpr decide>x", "ccpr decide</dev/null", "{ ccpr decide;}", "ccpr decide\\"])
+def test_a_decide_followed_by_a_redirect_brace_or_backslash_asks_in_the_main_session(command):
+    assert _decide(command).asks_human
