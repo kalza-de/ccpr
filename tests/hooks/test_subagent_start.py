@@ -356,3 +356,38 @@ def test_an_unresolvable_project_degrades_to_no_context(tmp_path):
 
     assert result.returncode == 0
     assert result.stdout == ""
+
+
+def _project_with_referenced_step(tmp_path, *, agent="debugger"):
+    """impl-phase's only step is a reference to `audit-phase/check`."""
+    project = _new_project(tmp_path)
+    local = project / ".ccpr-local" / "phases"
+    (local / "impl-phase" / "draft.md").unlink()
+    (local / "impl-phase" / "manifest.md").write_text(
+        PHASE_MANIFEST_MD.replace("{steps}\n", "  - audit-phase/check\n"), encoding="utf-8"
+    )
+    (local / "audit-phase").mkdir()
+    (local / "audit-phase" / "manifest.md").write_text(
+        PHASE_MANIFEST_MD.replace("id: impl-phase", "id: audit-phase").replace("{steps}\n", "  - check\n"),
+        encoding="utf-8",
+    )
+    (local / "audit-phase" / "check.md").write_text(STEP_MD.format(id="check", agent=agent), encoding="utf-8")
+    return project
+
+
+def test_context_hands_a_referenced_step_document_to_the_matching_agent(tmp_path):
+    project = _project_with_referenced_step(tmp_path)
+    _start_bound_run(project)
+
+    additional = _additional_context(_build(project))
+
+    assert (
+        "Project recipe step audit-phase/check (debugger), from .ccpr-local/phases/audit-phase/check.md:"
+    ) in additional
+
+
+def test_context_skips_a_referenced_step_of_another_agent(tmp_path):
+    project = _project_with_referenced_step(tmp_path, agent="senior-developer")
+    _start_bound_run(project)
+
+    assert _build(project) == ""
