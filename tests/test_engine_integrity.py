@@ -10,6 +10,8 @@ recorded write, or the last git-committed version), and for why only
 the YAML frontmatter text is in scope, never the free-form body.
 """
 
+import subprocess
+
 import pytest
 
 from ccpr.engine import integrity
@@ -62,7 +64,7 @@ def test_verify_accepts_frontmatter_matching_the_committed_head_even_without_a_l
     `record_write()` for it locally, but the committed frontmatter is
     authoritative too.
     """
-    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "teammate commit")
+    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "chore(ccpr): run-abcd start")
 
     integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\n")
 
@@ -74,10 +76,10 @@ def test_verify_self_heals_the_local_record_after_accepting_a_committed_version(
     accepted (only possible if it's now trusted via the local record,
     since the committed HEAD content no longer matches it).
     """
-    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "v1")
+    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "chore(ccpr): run-abcd start")
     integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\n")
 
-    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p6\n", "v2")
+    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p6\n", "chore(ccpr): run-abcd boundary")
 
     # "phase: p5\n" no longer matches HEAD ("phase: p6\n" does) -- still
     # accepted because verify() self-healed a local record for it on
@@ -86,7 +88,7 @@ def test_verify_self_heals_the_local_record_after_accepting_a_committed_version(
 
 
 def test_verify_raises_for_a_hand_edit_of_a_previously_committed_run_file(project):
-    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "legit")
+    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "chore(ccpr): run-abcd start")
     integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\n")
 
     with pytest.raises(integrity.RunTamperedError):
@@ -104,10 +106,10 @@ def test_verify_ignores_a_body_only_edit_of_the_committed_run_file(project):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(_run_file_text("phase: p5\n", body="Original notes.\n"))
     git(project, "add", "--", "state/runs/run-abcd.md")
-    git(project, "commit", "-q", "-m", "v1")
+    git(project, "commit", "-q", "-m", "chore(ccpr): run-abcd start")
     path.write_text(_run_file_text("phase: p5\n", body="Original notes.\n\nMore notes.\n"))
     git(project, "add", "--", "state/runs/run-abcd.md")
-    git(project, "commit", "-q", "-m", "body edit")
+    git(project, "commit", "-q", "-m", "chore(ccpr): run-abcd boundary")
 
     integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\n")
 
@@ -138,3 +140,55 @@ def test_record_write_is_scoped_per_run_id(project):
     with pytest.raises(integrity.RunTamperedError):
         # run-two's frontmatter was never recorded/committed for run-one's id.
         integrity.verify(project, "run-one", "state/runs/run-one.md", "phase: p2\n")
+
+
+def test_verify_raises_for_committed_forgery_whose_commit_subject_is_not_the_engines(project):
+    """Someone hand-edits the run file and `git commit -am wip`: the content
+    matches HEAD, but the commit was not made by the engine.
+    """
+    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\ngate_passed: true\n", "wip")
+
+    with pytest.raises(integrity.RunTamperedError, match="wip"):
+        integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\ngate_passed: true\n")
+
+
+def test_verify_raises_when_the_engine_subject_belongs_to_another_run(project):
+    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "chore(ccpr): run-other start")
+
+    with pytest.raises(integrity.RunTamperedError):
+        integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\n")
+
+
+def test_verify_accepts_a_close_commit_subject_with_a_body(project):
+    _write_and_commit_run_file(
+        project, "state/runs/run-abcd.md", "phase: p5\n", "chore(ccpr): run-abcd close\n\nresult: done"
+    )
+
+    integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\n")
+
+
+def test_verify_raises_for_a_hand_merged_conflict_on_the_run_file(project):
+    """A merge commit that resolves a conflict on the run file is not an engine commit."""
+    path = "state/runs/run-abcd.md"
+    _write_and_commit_run_file(project, path, "phase: p1\n", "chore(ccpr): run-abcd start")
+    git(project, "checkout", "-q", "-b", "side")
+    _write_and_commit_run_file(project, path, "phase: p2\n", "chore(ccpr): run-abcd boundary")
+    git(project, "checkout", "-q", "-")
+    _write_and_commit_run_file(project, path, "phase: p3\n", "chore(ccpr): run-abcd boundary")
+    subprocess.run(["git", "-C", str(project), "merge", "side"], capture_output=True)  # conflicts
+    (project / path).write_text(_run_file_text("phase: p9\n"))
+    git(project, "add", "--", path)
+    git(project, "commit", "-q", "-m", "Merge branch 'side'")
+
+    with pytest.raises(integrity.RunTamperedError, match="Merge branch"):
+        integrity.verify(project, "run-abcd", path, "phase: p9\n")
+
+
+def test_verify_accepts_a_fast_forwarded_teammate_commit(project):
+    path = "state/runs/run-abcd.md"
+    git(project, "checkout", "-q", "-b", "teammate")
+    _write_and_commit_run_file(project, path, "phase: p5\n", "chore(ccpr): run-abcd start")
+    git(project, "checkout", "-q", "-")
+    git(project, "merge", "-q", "--ff-only", "teammate")
+
+    integrity.verify(project, "run-abcd", path, "phase: p5\n")
