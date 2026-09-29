@@ -121,6 +121,10 @@ referencing phase's business. One level only: the referenced step is a plain
 step file, and its agent must exist like a local step's agent. A missing
 phase or step, a self-reference and anything but exactly one `/` between two
 ids is an error.
+
+Every step's agent, local or reused, must be `orchestrator` or a member of the
+phase's effective team (the recipe entry's `team` override, else the
+manifest's `team`); otherwise `ccpr check` reports the phase, step and agent.
 Sources are tried in order: ccpr's own root, each `recipe_sources`
 entry in `ccpr.config.yml`, then the project's `.ccpr-local/`
 (`recipes/`, `phases/<id>/...`). A project may add new ids but never

@@ -122,5 +122,83 @@ def test_a_referenced_step_may_use_the_orchestrator_sentinel(tmp_path):
 def test_the_referenced_phases_manifest_is_not_pulled_in():
     entry = resolve(FIXTURE).recipe("sample").phases[0]
 
-    assert entry.team == ["dev"]
+    assert entry.team == ["dev", "reviewer"]
     assert entry.manifest.exit[0].check == "build phase is done"
+
+
+def _set_build_team(root, members):
+    manifest = root / "phases" / "build" / "manifest.md"
+    text = manifest.read_text(encoding="utf-8")
+    start = text.index("team:\n")
+    end = text.index("gate_by:")
+    manifest.write_text(text[:start] + "team:\n" + "".join(f"  - {m}\n" for m in members) + text[end:], encoding="utf-8")
+
+
+def _set_recipe_team(root, members):
+    recipe = root / "recipes" / "sample.md"
+    text = recipe.read_text(encoding="utf-8")
+    team = "".join(f"      - {m}\n" for m in members)
+    recipe.write_text(text.replace("  - use: build\n", f"  - use: build\n    team:\n{team}"), encoding="utf-8")
+
+
+def test_a_local_step_agent_outside_the_team_is_an_error_naming_phase_step_and_agent(tmp_path):
+    root = _copy(tmp_path)
+    _set_build_team(root, ["reviewer"])
+
+    reasons = _reasons(resolve(root))
+
+    assert any("phase 'build'" in r and "step 'implement'" in r and "agent 'dev'" in r for r in reasons), reasons
+
+
+def test_a_referenced_step_agent_outside_the_team_is_an_error(tmp_path):
+    root = _copy(tmp_path)
+    _set_build_team(root, ["dev"])
+
+    reasons = _reasons(resolve(root))
+
+    assert any("phase 'build'" in r and "step 'audit/check'" in r and "agent 'reviewer'" in r for r in reasons), reasons
+
+
+def test_a_recipe_team_override_that_adds_the_agent_makes_the_phase_valid(tmp_path):
+    root = _copy(tmp_path)
+    _set_build_team(root, ["dev"])
+    _set_recipe_team(root, ["dev", "reviewer"])
+
+    assert resolve(root).errors == []
+
+
+def test_a_recipe_team_override_that_drops_the_agent_is_an_error(tmp_path):
+    root = _copy(tmp_path)
+    _set_recipe_team(root, ["dev"])
+
+    reasons = _reasons(resolve(root))
+
+    assert any("step 'audit/check'" in r and "agent 'reviewer'" in r and "team" in r for r in reasons), reasons
+
+
+def test_the_orchestrator_agent_needs_no_team_membership(tmp_path):
+    root = _copy(tmp_path)
+    (root / "phases" / "build" / "implement.md").write_text(
+        "---\nid: implement\nagent: orchestrator\n---\nDo it.\n", encoding="utf-8"
+    )
+    _set_build_team(root, ["reviewer"])
+
+    assert resolve(root).errors == []
+
+
+def test_a_phase_no_recipe_uses_is_checked_against_its_manifest_team(tmp_path):
+    root = _copy(tmp_path)
+    (root / "recipes" / "sample.md").write_text(
+        (root / "recipes" / "sample.md").read_text(encoding="utf-8").replace("  - use: build\n", ""),
+        encoding="utf-8",
+    )
+    _set_build_team(root, ["dev"])
+
+    assert any("phase 'build'" in r and "agent 'reviewer'" in r for r in _reasons(resolve(root)))
+
+
+def test_a_referenced_step_file_that_fails_to_load_is_reported_as_not_found_or_invalid(tmp_path):
+    root = _copy(tmp_path)
+    (root / "phases" / "audit" / "check.md").write_text("---\nid: check\n---\nCheck.\n", encoding="utf-8")
+
+    assert any("'audit/check'" in r and "not found or invalid" in r for r in _reasons(resolve(root)))

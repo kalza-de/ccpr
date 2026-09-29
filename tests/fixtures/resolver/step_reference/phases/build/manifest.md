@@ -5,6 +5,7 @@ tags:
   - build
 team:
   - dev
+  - reviewer
 gate_by: qa
 inputs: []
 outputs: []
