@@ -1668,6 +1668,8 @@ def test_bind_of_the_same_item_is_an_idempotent_retry_after_a_failed_commit(proj
     retried = _bind(resolution, project, state.run, item_id)
 
     assert retried.work_item == item_id
+    subjects = git(project, "log", "--format=%s").splitlines()
+    assert subjects.count(f"chore(ccpr): {state.run} bind") == 1
     assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} bind"
     assert git(project, "status", "--porcelain", "--", f".ccpr-state/runs/{state.run}.md").strip() == ""
     assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "in-progress"
@@ -1755,3 +1757,108 @@ def test_bind_enforces_an_epic_criterion_of_a_later_phase(project, ccpr_root):
 
     with pytest.raises(runs.WorkItemNotAllowedError):
         _bind(resolution, project, state.run, story_id)
+
+
+# -- bind_work_item: second fix pass -------------------------------------------
+
+
+def test_rebinding_the_same_item_after_it_was_marked_done_is_refused_and_keeps_it_done(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+    _bind(resolution, project, state.run, item_id)
+    provider = workitems.FilesWorkItemProvider(project)
+    provider.set_state(item_id, "done")
+
+    with pytest.raises(runs.WorkItemClosedError) as excinfo:
+        _bind(resolution, project, state.run, item_id)
+
+    assert "start" not in str(excinfo.value)
+    assert provider.get_item(item_id).fields.state == "done"
+
+
+def test_rebinding_the_same_item_leaves_an_in_progress_item_alone(project, ccpr_root, monkeypatch):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+    _bind(resolution, project, state.run, item_id)
+    provider = workitems.FilesWorkItemProvider(project)
+
+    def _unexpected(item_id, state):
+        raise AssertionError("an item that is already in-progress must not be written again")
+
+    monkeypatch.setattr(provider, "set_state", _unexpected)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config: provider)
+
+    _bind(resolution, project, state.run, item_id)
+
+
+def test_an_os_error_inside_the_locked_bind_keeps_its_own_type(project, ccpr_root, monkeypatch):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+
+    def _boom(*args, **kwargs):
+        raise FileNotFoundError("git is missing")
+
+    monkeypatch.setattr(runs, "commit_boundary", _boom)
+
+    with pytest.raises(FileNotFoundError, match="git is missing"):
+        _bind(resolution, project, state.run, item_id)
+
+
+def test_a_lock_timeout_becomes_a_run_file_error(project, ccpr_root, monkeypatch):
+    resolution, state = _start_later_run(project, ccpr_root)
+    monkeypatch.setattr(runs.filelock, "DEFAULT_TIMEOUT", 0.1)
+
+    with runs.filelock.exclusive_lock(project / ".ccpr-state" / "runs" / f"{state.run}.lock"):
+        with pytest.raises(runs.RunFileError, match="lock or file error"):
+            _bind(resolution, project, state.run, "EPIC-1")
+
+
+def test_bind_on_a_missing_run_creates_neither_the_runs_dir_nor_a_lock_file(project, ccpr_root):
+    resolution = make_resolution("planning", ["p0"], work_item_mode="later")
+
+    with pytest.raises(runs.RunNotFoundError):
+        _bind(resolution, project, "planning-ffff", "EPIC-1")
+
+    assert not (project / ".ccpr-state" / "runs").exists()
+
+
+def test_bind_on_a_missing_run_leaves_no_stray_lock_next_to_other_runs(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+
+    with pytest.raises(runs.RunNotFoundError):
+        _bind(resolution, project, "planning-ffff", "EPIC-1")
+
+    assert not (project / ".ccpr-state" / "runs" / "planning-ffff.lock").exists()
+
+
+def test_close_removes_the_runs_lock_file(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    _bind(resolution, project, state.run, make_work_item(project, type="epic"))
+    lock = project / ".ccpr-state" / "runs" / f"{state.run}.lock"
+    assert lock.exists()
+
+    runs.close(project, state.run, "done")
+
+    assert not lock.exists()
+
+
+def test_close_without_a_lock_file_still_works(project, ccpr_root):
+    _resolution, state = _start_later_run(project, ccpr_root)
+
+    runs.close(project, state.run, "done")
+
+    assert runs.list_open(project).runs == []
+
+
+def test_an_unreadable_run_file_during_the_retry_check_becomes_a_run_file_error(project, ccpr_root, monkeypatch):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic")
+    _bind(resolution, project, state.run, item_id)
+
+    def _unreadable(path):
+        raise runs.document.DocumentReadError("simulated unreadable file")
+
+    monkeypatch.setattr(runs.document, "read_text_no_follow", _unreadable)
+
+    with pytest.raises(runs.RunFileError):
+        runs._run_file_is_committed(project, state.run)
