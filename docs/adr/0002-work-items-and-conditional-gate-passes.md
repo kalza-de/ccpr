@@ -33,6 +33,16 @@ runs; the roadmap is computed fresh from the provider on every call.
 Mutating verbs are restricted to planning agents and the main session
 (see ADR 0001).
 
+**Sprints** follow the milestone pattern: an item carries at most one
+`sprint`, the known sprints are listed and created through the provider
+(`files`: `.ccpr-state/sprints.yml`; `youtrack`: the version bundle of a
+multi-version custom field named by `sprint_field`, default `Sprints`, whose
+value ccpr writes and reads as exactly one entry; the tracker's agile board is
+not used). Names are `<KEY> Sprint <N>` with a project-wide counter.
+`ccpr sprint start` (main session only, an engine transition) records the
+sprint of the current iteration in the run file; the `sprint-planned` and
+`sprint-done` gate checks evaluate against it.
+
 **Conditional passes.** After three consecutive gate failures the
 engine opens a decision (`retry`, `pass-with-conditions`,
 `adjust-recipe`, `abort`). `pass-with-conditions` needs at least one

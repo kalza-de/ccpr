@@ -67,13 +67,15 @@ Resolution rules, the same for every subcommand:
 | `runs start <recipe> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a run; `--at-phase` starts later, only at a phase boundary, with a mandatory reason. Binds the session if `CCPR_SESSION_ID` is set. |
 | `runs select <run-id>` | Bind the session to an open run. |
 | `runs bind <item-id>` | Give a run of a `work_item.mode: later` recipe its work item (typically the epic) once it exists; one-time, then mirrored like a work item given at start. |
+| `sprint start` | In a phase with `repeat: per-sprint`: create the next sprint (`<KEY> Sprint <N>`, N one above the highest existing number for that key) and record it for the current iteration. Idempotent within an iteration; a new iteration or phase resets it. Main session only. |
+| `sprint list` | Read-only: the project's sprints. |
 | `step done <step-id>` | Mark a step of the current phase done. |
 | `outcome <name>` | Record the phase's declared outcome. |
 | `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. Reports when the run closed. |
 | `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. Inside Claude Code, judging a `manual` criterion (and `decide`) triggers a permission prompt for the human. |
 | `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision (repeat-phase choice, or after three gate failures: `retry`, `pass-with-conditions`, `adjust-recipe`, `abort`). `--defer`/`--item`/`--milestone` only with `pass-with-conditions`. |
 | `inbox [--all]`, `inbox mark-seen` | Ingest and show findings; reset the "new" count. |
-| `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --state`. |
+| `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone, sprint. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --sprint --state`; `--sprint <name>` assigns an existing sprint, `set --clear-sprint` removes it. |
 | `milestone add\|list` | Project-wide milestones (`add <name> [--target YYYY-MM-DD] [--description ...]`). |
 | `roadmap` | Read-only view: per milestone, target date, counts, overdue flag, open items; plus open items without a milestone. |
 | `config detect\|write\|show` | Project configuration (below). |
@@ -87,6 +89,17 @@ verdict, `2` usage error, `3` nothing to do (e.g. no open run).
 
 Work-item mutation (`item add|set`, `milestone add`) is restricted to
 the planning agents and the main session. Design: ADR 0002.
+
+Sprints: an item carries at most one sprint. The `files` provider keeps the
+known sprints in `.ccpr-state/sprints.yml`; the sprint key is `project.key` of
+`ccpr.config.yml` if set, else the project folder name. The `youtrack`
+provider syncs one multi-version custom field (`work_items.youtrack.sprint_field`,
+default `Sprints`; its version bundle lists the sprints, and the key is the
+tracker project's short name); it does not use the tracker's agile board, and an
+issue holding more than one value in that field is refused. Two `workitems`
+gate checks read the sprint of the current iteration: `sprint-planned` (at
+least one open item of the run's epic carries it) and `sprint-done` (every such
+item is `done` or `wont-do`; the report lists each with its state).
 
 ## Validating files: `ccpr check`
 
@@ -288,7 +301,7 @@ adversarial agent.
 | `scripts/ccpr/` | The engine, CLI, schemas and hook logic |
 | `schemas/*.schema.json` | JSON Schemas per file kind |
 | `docs/adr/` | Design decisions, see the [index](docs/adr/README.md) |
-| `.ccpr-state/` (in the project) | `runs/`, `inbox/`, `workitems/`, `milestones.yml` (git-tracked) |
+| `.ccpr-state/` (in the project) | `runs/`, `inbox/`, `workitems/`, `milestones.yml`, `sprints.yml` (tracked in the project repository) |
 | `.ccpr-local/` (in the project) | The project's own recipes and phases |
 
 Design decisions:

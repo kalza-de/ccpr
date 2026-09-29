@@ -48,7 +48,7 @@ denies writes into protected zones:
 - `ccpr item add|set` and `ccpr milestone add`: planning agents and the
   main session only.
 - Engine run transitions (`ccpr gate`, `step`, `outcome`, `decide`,
-  `runs start|select|bind`, `inbox mark-seen`): the main session only. A
+  `runs start|select|bind`, `sprint start`, `inbox mark-seen`): the main session only. A
   subagent could otherwise judge its own gate or advance a run; the
   orchestrator is the single caller. Read-only commands (`status`, `next`,
   `roadmap`, `runs`, `inbox` listings, `check`) stay open to subagents,
