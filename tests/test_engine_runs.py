@@ -565,6 +565,13 @@ def test_start_retries_the_run_id_on_collision(project, ccpr_root, monkeypatch):
     assert second.run == "bugfix-bbbb"
 
 
+def test_load_run_refuses_a_run_id_that_walks_out_of_the_runs_directory(project):
+    (project / "outside.md").write_text("---\nnot: a run\n---\n", encoding="utf-8")
+
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, "../../outside")
+
+
 def test_load_run_raises_run_not_found_for_a_missing_run(project):
     with pytest.raises(runs.RunNotFoundError):
         runs.load_run(project, "bugfix-0000")
