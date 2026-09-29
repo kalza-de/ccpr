@@ -108,6 +108,19 @@ Exit codes: `0` valid, `1` errors found, `2` usage error (path missing),
 recipe and phase from all sources and reports unknown `use`/`handoff`/
 agent references, duplicate recipe or phase ids across sources,
 missing or orphaned step files, and stale `based_on` copies (a warning).
+
+**Reusing a step of another phase.** An entry in a phase manifest's
+`steps` list (also inside a `parallel` group) may be written
+`<phase-id>/<step-id>`, e.g. `holistic-review/review`. It refers to the
+step file `<step-id>.md` of that library phase, looked up in the same
+sources as phases (ccpr, shared sources, `.ccpr-local`). The qualified
+string is the step's id inside the referencing phase (`ccpr step done
+holistic-review/review`, `steps_done`, `ccpr next`). Only the step file is
+taken over, not the other phase's manifest, so its exit criteria stay the
+referencing phase's business. One level only: the referenced step is a plain
+step file, and its agent must exist like a local step's agent. A missing
+phase or step, a self-reference and anything but exactly one `/` between two
+ids is an error.
 Sources are tried in order: ccpr's own root, each `recipe_sources`
 entry in `ccpr.config.yml`, then the project's `.ccpr-local/`
 (`recipes/`, `phases/<id>/...`). A project may add new ids but never

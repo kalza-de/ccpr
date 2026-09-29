@@ -1,0 +1,126 @@
+"""A phase manifest may reuse a step of another phase as `<phase-id>/<step-id>`;
+the resolver checks the reference and hands out the other phase's step file
+under the qualified id."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from ccpr.resolver import resolve
+
+FIXTURE = Path(__file__).parent / "fixtures" / "resolver" / "step_reference"
+
+
+def _copy(tmp_path):
+    root = tmp_path / "src"
+    shutil.copytree(FIXTURE, root)
+    return root
+
+
+def _set_build_steps(root, steps_yaml):
+    manifest = root / "phases" / "build" / "manifest.md"
+    text = manifest.read_text(encoding="utf-8")
+    start = text.index("steps:\n")
+    end = text.index("exit:\n")
+    manifest.write_text(text[:start] + "steps:\n" + steps_yaml + text[end:], encoding="utf-8")
+
+
+def _reasons(resolution):
+    return [f"{i.field}: {i.reason}" for i in resolution.errors]
+
+
+def test_a_qualified_step_resolves_to_the_other_phases_step_file():
+    resolution = resolve(FIXTURE)
+
+    assert resolution.errors == []
+    entry = resolution.recipe("sample").phases[0]
+    assert [s.id for s in entry.steps] == ["implement", "audit/check", "audit/second"]
+    assert entry.step_groups == [["implement"], ["audit/check", "audit/second"]]
+    assert entry.step_paths["audit/check"] == FIXTURE / "phases" / "audit" / "check.md"
+    assert [s.agent for s in entry.steps] == ["dev", "reviewer", "reviewer"]
+
+
+def test_the_referenced_phases_own_steps_stay_unchanged():
+    entry = resolve(FIXTURE).recipe("sample").phases[1]
+
+    assert [s.id for s in entry.steps] == ["check", "second"]
+
+
+def test_a_qualified_step_is_found_in_a_later_source(tmp_path):
+    root = _copy(tmp_path)
+    local = tmp_path / ".ccpr-local"
+    (local / "phases").mkdir(parents=True)
+    shutil.move(str(root / "phases" / "audit"), str(local / "phases" / "audit"))
+    # the recipe still lists the audit phase, which now lives in the local source
+    resolution = resolve(root, project_root=tmp_path)
+
+    assert resolution.errors == [], resolution.errors
+    entry = resolution.recipe("sample").phases[0]
+    assert entry.step_paths["audit/check"] == local / "phases" / "audit" / "check.md"
+
+
+def test_an_unknown_referenced_phase_is_an_error_naming_the_reference(tmp_path):
+    root = _copy(tmp_path)
+    _set_build_steps(root, "  - implement\n  - nowhere/check\n")
+
+    assert any("'nowhere/check'" in r and "phase 'nowhere' not found" in r for r in _reasons(resolve(root)))
+
+
+def test_an_unknown_referenced_step_is_an_error_naming_the_reference(tmp_path):
+    root = _copy(tmp_path)
+    _set_build_steps(root, "  - implement\n  - audit/missing\n")
+
+    assert any("'audit/missing'" in r and "no step file 'missing.md'" in r for r in _reasons(resolve(root)))
+
+
+def test_a_phase_referencing_its_own_step_in_qualified_form_is_an_error(tmp_path):
+    root = _copy(tmp_path)
+    _set_build_steps(root, "  - implement\n  - build/implement\n")
+
+    assert any("'build/implement'" in r and "its own steps" in r for r in _reasons(resolve(root)))
+
+
+def test_a_duplicate_qualified_step_is_an_error(tmp_path):
+    root = _copy(tmp_path)
+    _set_build_steps(root, "  - implement\n  - audit/check\n  - audit/check\n")
+
+    assert any("duplicate step id 'audit/check'" in r for r in _reasons(resolve(root)))
+
+
+@pytest.mark.parametrize(
+    "ref",
+    ["../audit/check", "audit/../check", "/audit/check", "audit//check", "audit/", "/check", "a/b/c", "audit/check/"],
+)
+def test_traversal_shaped_references_are_rejected(tmp_path, ref):
+    root = _copy(tmp_path)
+    _set_build_steps(root, f'  - implement\n  - "{ref}"\n')
+
+    resolution = resolve(root)
+
+    assert any("invalid step reference" in i.reason and repr(ref) in i.reason for i in resolution.errors), (
+        resolution.errors
+    )
+
+
+def test_a_referenced_step_with_an_unknown_agent_is_an_error(tmp_path):
+    root = _copy(tmp_path)
+    (root / "phases" / "audit" / "check.md").write_text("---\nid: check\nagent: ghost\n---\nCheck.\n", encoding="utf-8")
+
+    assert any("unknown agent 'ghost'" in r for r in _reasons(resolve(root)))
+
+
+def test_a_referenced_step_may_use_the_orchestrator_sentinel(tmp_path):
+    root = _copy(tmp_path)
+    (root / "phases" / "audit" / "check.md").write_text(
+        "---\nid: check\nagent: orchestrator\n---\nCheck.\n", encoding="utf-8"
+    )
+
+    assert resolve(root).errors == []
+
+
+def test_the_referenced_phases_manifest_is_not_pulled_in():
+    entry = resolve(FIXTURE).recipe("sample").phases[0]
+
+    assert entry.team == ["dev"]
+    assert entry.manifest.exit[0].check == "build phase is done"

@@ -50,7 +50,7 @@
           }
         ]
       },
-      "description": "ordered step ids, with optional parallel groups"
+      "description": "ordered step ids, with optional parallel groups; '<phase-id>/<step-id>' reuses a step file of another phase"
     },
     "exit": {
       "type": "array",
