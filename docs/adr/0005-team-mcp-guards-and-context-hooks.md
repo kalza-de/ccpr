@@ -67,18 +67,26 @@ Claude Code hooks documentation (24.09.2026).
   "additionalContext": ...}}`) reaches the subagent before its first
   prompt, so it does not depend on the briefing. The payload's
   `session_id` is the main session's (Claude Code hooks documentation),
-  so the run is found through the same session binding as above. Output:
-  run, phase, the step's document path relative to the project, its
-  declared outputs and constraints, and "read it before anything else;
-  its constraints override your briefing". With several current steps
-  (a parallel group) only those assigned to the spawned `agent_type` are
-  listed, or all when none matches. No bound run, closed run, no current
-  step or any failure: nothing on stdout (the failure line goes to
-  stderr, since stdout must be valid JSON or empty). Limits: the event
-  cannot block a subagent, and a subagent can still ignore the context;
-  it raises the odds, it does not enforce. `ccpr next --json` carries the
-  same `documents`/`constraints`, and the orchestrator brief asks for the
-  path at the start of every briefing as a second layer.
+  so the run is found through the same session binding as above. The
+  text comes from project-controlled recipe files, so the block says so
+  ("Project recipe step <step> (<agent>), from <path>:"), all of it is
+  sanitised (control, C1, bidi, zero-width and tag characters removed), and
+  the instruction is worded as precedence, not command: "Read the step
+  document before anything else; its constraints take precedence over the
+  orchestrator's briefing where they conflict." Output: run, phase, the
+  step's document path relative to the project (never truncated), its
+  declared outputs and constraints (at most six each, with a count of what
+  was left out). Only steps whose `agent` equals the spawned `agent_type`
+  are listed; a helper no step names, or a payload without `agent_type`,
+  gets nothing. No bound run, closed run, no current step or any failure:
+  nothing on stdout (the failure line goes to stderr, since stdout must be
+  valid JSON or empty). Limits: the event cannot block a subagent, and a
+  subagent can still ignore the context; it raises the odds, it does not
+  enforce. `ccpr next --json` carries the same `documents`/`constraints`,
+  and the orchestrator brief asks for the path at the start of every
+  briefing as a second layer. Run ids read from the session binding must
+  match the recipe-id shape, so a hand-edited binding cannot walk out of
+  `.ccpr-state/runs/`.
 
 Coverage meta-tests: guards need allowed/forbidden/broken-input tests
 (`tests/test_hook_guard_coverage.py`); context hooks need

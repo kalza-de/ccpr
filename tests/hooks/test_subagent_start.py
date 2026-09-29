@@ -109,7 +109,13 @@ def _start_bound_run(project, session_id="sess-1"):
 
 
 def _payload(session_id="sess-1", **extra):
-    return {"session_id": session_id, "hook_event_name": "SubagentStart", "agent_id": "a1", **extra}
+    return {
+        "session_id": session_id,
+        "hook_event_name": "SubagentStart",
+        "agent_id": "a1",
+        "agent_type": "debugger",
+        **extra,
+    }
 
 
 def _build(project, payload=None):
@@ -133,7 +139,7 @@ def test_normal_payload_prints_the_hook_envelope_with_the_step_document(tmp_path
     project = _new_project(tmp_path)
     run_state = _start_bound_run(project)
 
-    result = _run_entry_script(project, json.dumps(_payload(agent_type="debugger")))
+    result = _run_entry_script(project, json.dumps(_payload()))
 
     assert result.returncode == 0, result.stderr
     additional = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
@@ -149,7 +155,20 @@ def test_context_tells_the_subagent_to_read_the_document_first_and_that_it_overr
 
     additional = _additional_context(_build(project))
 
-    assert "Read it before anything else; its constraints override your briefing where they conflict." in additional
+    assert (
+        "Read the step document before anything else; its constraints take precedence over "
+        "the orchestrator's briefing where they conflict."
+    ) in additional
+
+
+def test_context_labels_the_text_as_coming_from_the_project_recipe(tmp_path):
+    project = _new_project(tmp_path)
+    run_state = _start_bound_run(project)
+
+    additional = _additional_context(_build(project))
+
+    assert additional.splitlines()[0] == f"[ccpr] run {run_state.run}, phase impl-phase."
+    assert "Project recipe step draft (debugger), from .ccpr-local/phases/impl-phase/draft.md:" in additional
 
 
 def test_context_lists_outputs_and_constraints_the_step_declares(tmp_path):
@@ -223,14 +242,78 @@ def test_parallel_steps_are_narrowed_to_the_spawned_agents_type(tmp_path):
     assert "impl-phase/write.md" not in additional
 
 
-def test_all_current_steps_are_listed_when_no_step_names_the_agent_type(tmp_path):
+def test_context_is_empty_when_no_current_step_names_the_agent_type(tmp_path):
     project = _new_project(tmp_path, steps=(("write", "senior-developer"), ("triage", "debugger")), parallel=True)
     _start_bound_run(project)
 
-    additional = _additional_context(_build(project, _payload(agent_type="Explore")))
+    assert _build(project, _payload(agent_type="Explore")) == ""
 
-    assert "impl-phase/triage.md" in additional
-    assert "impl-phase/write.md" in additional
+
+def test_context_is_empty_when_the_payload_has_no_agent_type(tmp_path):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+    payload = _payload()
+    del payload["agent_type"]
+
+    assert _build(project, payload) == ""
+
+
+def test_a_long_path_is_passed_whole_not_truncated(tmp_path):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+    deep = project / ".ccpr-local" / "phases" / "impl-phase"
+    long_name = "x" * 240
+    (deep / "draft.md").rename(deep / f"{long_name}.md")
+
+    additional = _additional_context(_build(project))
+
+    assert f"{long_name}.md" in additional
+
+
+def test_outputs_beyond_the_cap_are_summarised_as_a_count(tmp_path):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+    outputs = "".join(f"  - docs/o{i}.md\n" for i in range(9))
+    (project / ".ccpr-local" / "phases" / "impl-phase" / "draft.md").write_text(
+        f"---\nid: draft\nagent: debugger\noutputs:\n{outputs}---\nbody\n", encoding="utf-8"
+    )
+
+    additional = _additional_context(_build(project))
+
+    assert "docs/o5.md" in additional
+    assert "docs/o6.md" not in additional
+    assert "(3 more -- see the step document)" in additional
+
+
+def test_constraints_beyond_the_cap_are_summarised_as_a_count(tmp_path):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+    constraints = "".join(f"  - rule {i}\n" for i in range(8))
+    (project / ".ccpr-local" / "phases" / "impl-phase" / "draft.md").write_text(
+        f"---\nid: draft\nagent: debugger\nconstraints:\n{constraints}---\nbody\n", encoding="utf-8"
+    )
+
+    additional = _additional_context(_build(project))
+
+    assert "rule 5" in additional
+    assert "rule 6" not in additional
+    assert "(2 more -- see the step document)" in additional
+
+
+def test_invisible_and_direction_control_characters_in_the_document_path_are_removed(tmp_path):
+    """The document loader already rejects them inside a step file; a file
+    name is the remaining way for such characters to reach the output.
+    """
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+    phase_dir = project / ".ccpr-local" / "phases" / "impl-phase"
+    (phase_dir / "draft.md").rename(phase_dir / "a\u009bb\u202ec\U000e0041d.md")
+
+    additional = _additional_context(_build(project))
+
+    for bad in ("\u009b", "\u202e", "\U000e0041"):
+        assert bad not in additional
+    assert "abcd.md" in additional
 
 
 def test_text_from_step_files_is_sanitized(tmp_path):

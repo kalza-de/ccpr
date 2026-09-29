@@ -119,6 +119,12 @@ def test_summarize_record_outcome_sanitizes_outcome_names():
     assert "needs" in summary
 
 
+def test_sanitize_removes_c1_bidi_and_tag_characters():
+    hostile = "a\u009bb\u202ec\u2067d\U000e0041e\u200bf"
+
+    assert context._sanitize(hostile) == "abcdef"
+
+
 # ---------------------------------------------------------------------------
 # open_runs_overview
 # ---------------------------------------------------------------------------
