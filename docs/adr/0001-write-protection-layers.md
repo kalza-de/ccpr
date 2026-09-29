@@ -53,12 +53,17 @@ denies writes into protected zones:
   orchestrator is the single caller. Read-only commands (`status`, `next`,
   `roadmap`, `runs`, `inbox` listings, `check`) stay open to subagents,
   and work items keep the per-agent rule above (planning is not a run
-  transition). The command text is matched after removing backslashes,
-  quotes and `${...}` expansions, so shell quoting does not hide a
+  transition). The command text is matched both as written and after
+  removing backslashes, quotes and `${...}` expansions (`$IFS` read as a
+  space, `${x:-word}` as `word`), so shell quoting does not hide a
   command. Residuals, accepted because the guard targets a drifting agent
   and not an adversary: variable indirection (`a=ccpr; $a gate`), `eval`,
-  `python -c`, escape sequences inside `$'...'` and a renamed copy of the
-  wrapper.
+  `python -c`, command substitution (`$(...)`, backticks), brace
+  expansion, globs, feeding a command through `$(cat f)` or `xargs`,
+  escape sequences inside `$'...'` and a renamed copy of the wrapper. The
+  match is on text, so merely mentioning an engine command (a commit
+  message, a grep pattern) can be denied to a subagent; that fails closed
+  by design.
 - Human-only actions in the main session return `ask` instead of allow:
   `ccpr decide`, and `ccpr gate --judge` on a `manual` criterion. Claude
   Code then prompts the human (also in auto mode) and shows the reason to

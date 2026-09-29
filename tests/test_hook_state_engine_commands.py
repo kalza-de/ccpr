@@ -454,3 +454,48 @@ def test_the_main_session_is_still_asked_about_a_quoted_gate_judge_with_an_unrea
 )
 def test_normalising_quotes_does_not_deny_legitimate_read_only_commands(command):
     assert _decide(command, agent_type="senior-developer").allowed
+
+
+# --- quotes as a word boundary (raw and normalised text are both matched) ----
+
+QUOTE_BOUNDARY_FORMS = [
+    ("--exec='ccpr gate'", "gate"),
+    ("sh -c'ccpr gate --json'", "gate"),
+    ('FOO="x"ccpr gate', "gate"),
+]
+
+
+@pytest.mark.parametrize(("command", "transition"), QUOTE_BOUNDARY_FORMS)
+def test_a_quote_before_ccpr_still_counts_as_a_word_boundary(command, transition):
+    assert engine_commands.find_transition(command) == transition
+    assert not _decide(command, agent_type="senior-developer").allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["--exec='ccpr decide d1 retry'", "sh -c'ccpr decide d1 retry'", 'FOO="x"ccpr decide d1 retry'],
+)
+def test_the_main_session_is_asked_about_decide_after_a_quote_boundary(command):
+    assert _decide(command).asks_human
+
+
+# --- expansion tricks ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ccpr${IFS}runs${IFS}bind E-1",
+        "ccpr$IFSruns$IFSbind E-1",
+        "ccpr ${x:-runs} ${y:-bind} E-1",
+        "ccpr ${x-runs} ${y-bind} E-1",
+        "ccpr ${x:=runs} ${y=bind} E-1",
+    ],
+)
+def test_a_subagent_may_not_hide_a_transition_behind_ifs_or_default_expansions(command):
+    assert engine_commands.find_transition(command) == "runs bind"
+    assert not _decide(command, agent_type="senior-developer").allowed
+
+
+def test_a_bare_variable_is_not_blanked():
+    assert engine_commands.normalise("ccpr $x status") == "ccpr $x status"
