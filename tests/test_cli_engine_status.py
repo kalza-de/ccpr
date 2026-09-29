@@ -113,3 +113,41 @@ def test_status_with_a_corrupted_last_seen_marker_is_a_clean_engine_error(tmp_pa
 
     assert result.returncode == 1
     assert "Traceback" not in result.stderr
+
+
+def test_next_json_names_the_step_document_and_its_constraints(tmp_path):
+    import json
+
+    from _cli_engine_test_helpers import REPO_ROOT
+
+    project_root = make_project(tmp_path, source_root=REPO_ROOT)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    result = run_ccpr(project_root, "next", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["type"] == "run_steps"
+    assert payload["documents"] == {"reproduce": ".ccpr/phases/triage/reproduce.md"}
+    assert any("only output" in c for c in payload["constraints"]["reproduce"])
+
+
+def test_next_json_omits_constraints_for_a_step_that_has_none(tmp_path):
+    import json
+
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    payload = json.loads(run_ccpr(project_root, "next", "--json").stdout)
+
+    assert payload["documents"] == {"investigate": ".ccpr/phases/triage/investigate.md"}
+    assert payload["constraints"] == {}
+
+
+def test_next_text_shows_the_step_document_path(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+
+    result = run_ccpr(project_root, "next")
+
+    assert ".ccpr/phases/triage/investigate.md" in result.stdout
