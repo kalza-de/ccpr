@@ -476,11 +476,11 @@ def test_commands_mapping_allows_free_keys():
     assert instance.commands["tests"] == "pytest -q"
 
 
-def test_playbook_sources_defaults_to_none():
+def test_recipe_sources_defaults_to_none():
     instance, issues = load_dataclass(VALID_FILES, ProjectConfig)
 
     assert issues == []
-    assert instance.playbook_sources is None
+    assert instance.recipe_sources is None
 
 
 def test_project_field_defaults_to_none_for_backward_compatibility():
@@ -580,7 +580,7 @@ def test_setup_answers_commands_and_regulatory_are_optional():
     assert issues == []
     assert instance.commands is None
     assert instance.regulatory is None
-    assert instance.playbook_sources is None
+    assert instance.recipe_sources is None
     assert instance.youtrack_credentials is None
 
 

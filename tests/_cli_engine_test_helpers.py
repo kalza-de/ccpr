@@ -3,7 +3,7 @@ pytest itself -- imported explicitly, hence the leading underscore).
 
 Builds a real `.ccpr/` submodule layout under a fresh project root: the
 project root is one git repo, `.ccpr/` (this repo's own `bin/` +
-`scripts/`, plus a fixture `playbooks/`/`phases/`/`agents/` tree) is a
+`scripts/`, plus a fixture `recipes/`/`phases/`/`agents/` tree) is a
 second, separate git repo nested inside it -- mirroring how ccpr is
 actually deployed (see `ccpr.paths.detect_project_root`) and matching
 what `ccpr.engine.runs.start()` requires: both the project root and
@@ -52,13 +52,13 @@ def commit_all(root, message):
 def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_ROOT):
     """A fresh `<tmp_path>/project` with a `.ccpr/` submodule layout:
     this repo's own `bin/` + `scripts/` (the engine) plus `source_root`'s
-    `playbooks/`/`phases/`/`agents/` tree, both the project root and
+    `recipes/`/`phases/`/`agents/` tree, both the project root and
     `.ccpr/` committed as their own git repos.
 
     `source_root` defaults to `FIXTURE_CCPR_ROOT` (the fixture set every
     other engine CLI test module uses); pass `REPO_ROOT` to walk this
-    repo's own *real* shipped playbooks/phases/agents instead, e.g. for
-    an end-to-end test of a real shipped playbook.
+    repo's own *real* shipped recipes/phases/agents instead, e.g. for
+    an end-to-end test of a real shipped recipe.
 
     Returns the project root `Path`.
     """
@@ -72,7 +72,7 @@ def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_RO
     init_repo(ccpr_root)
     shutil.copytree(REPO_ROOT / "bin", ccpr_root / "bin", dirs_exist_ok=True)
     shutil.copytree(REPO_ROOT / "scripts", ccpr_root / "scripts", dirs_exist_ok=True)
-    for name in ("agents", "playbooks", "phases"):
+    for name in ("agents", "recipes", "phases"):
         shutil.copytree(source_root / name, ccpr_root / name, dirs_exist_ok=True)
     commit_all(ccpr_root, "ccpr base")
 

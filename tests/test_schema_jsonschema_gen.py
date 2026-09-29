@@ -49,18 +49,18 @@ def test_literal_field_becomes_string_enum():
 
 
 def test_nested_dataclass_becomes_a_ref_in_defs():
-    from ccpr.schema.playbook import Playbook
+    from ccpr.schema.recipe import Recipe
 
-    schema = generate_schema(Playbook)
+    schema = generate_schema(Recipe)
 
     assert schema["properties"]["work_item"]["$ref"] == "#/$defs/WorkItemPolicy"
     assert "WorkItemPolicy" in schema["$defs"]
 
 
 def test_list_of_dataclass_items_is_array_of_ref():
-    from ccpr.schema.playbook import Playbook
+    from ccpr.schema.recipe import Recipe
 
-    schema = generate_schema(Playbook)
+    schema = generate_schema(Recipe)
 
     assert schema["properties"]["phases"]["type"] == "array"
     assert schema["properties"]["phases"]["items"]["$ref"] == "#/$defs/PhaseEntry"
@@ -153,7 +153,7 @@ def test_youtrack_map_fields_require_a_non_empty_list():
 
 def test_registry_covers_all_ten_file_kinds():
     assert set(SCHEMA_REGISTRY) == {
-        "playbook",
+        "recipe",
         "phase-manifest",
         "step",
         "agent",

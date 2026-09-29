@@ -1,0 +1,370 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "kebab-case recipe id"
+    },
+    "version": {
+      "type": "integer",
+      "description": "monotonically increasing revision of this recipe"
+    },
+    "title": {
+      "type": "string",
+      "description": "short human-readable name"
+    },
+    "summary": {
+      "type": "string",
+      "description": "one- to two-sentence description of what this recipe is for"
+    },
+    "work_item": {
+      "$ref": "#/$defs/WorkItemPolicy"
+    },
+    "phases": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/PhaseEntry"
+      },
+      "description": "ordered list of phases this recipe runs through"
+    },
+    "milestone": {
+      "$ref": "#/$defs/MilestonePolicy"
+    },
+    "dod": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ArtifactCriterion"
+              },
+              {
+                "$ref": "#/$defs/CommandCriterion"
+              },
+              {
+                "$ref": "#/$defs/ReviewCriterion"
+              },
+              {
+                "$ref": "#/$defs/ManualCriterion"
+              },
+              {
+                "$ref": "#/$defs/WorkItemsCriterion"
+              }
+            ]
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "definition of done for the whole recipe"
+    },
+    "based_on": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "\"<recipe-id>@<version>\" this recipe derives from"
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "version",
+    "title",
+    "summary",
+    "work_item",
+    "phases"
+  ],
+  "description": "An ordered phase sequence plus its definition of done.",
+  "$defs": {
+    "WorkItemPolicy": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "required",
+            "optional",
+            "none"
+          ],
+          "description": "whether a work item is required to run this recipe"
+        },
+        "types": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "epic",
+                  "story",
+                  "bug",
+                  "task"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "allowed types; None = no restriction"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "mode"
+      ],
+      "description": "Whether and how this recipe ties to an external work item.\n\n    `types`, when given, is enforced by `ccpr.engine.runs.start()`\n    against the referenced item's actual type -- a run is refused if\n    it doesn't match. `None` means no restriction."
+    },
+    "PhaseEntry": {
+      "type": "object",
+      "properties": {
+        "use": {
+          "type": "string",
+          "description": "phase id, referencing a phase manifest"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "overrides the phase's default team; [] = orchestrator only"
+        },
+        "mcp_tools": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "overrides the phase manifest's mcp_tools; None = no override"
+        },
+        "outcomes": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "outcome name -> target (continue/end:.../handoff:...)"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "per-sprint"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "repeat this entry, e.g. once per sprint"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "use"
+      ],
+      "description": "One slot in a recipe's ordered phase list."
+    },
+    "MilestonePolicy": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "required",
+            "optional",
+            "none"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "description": "Whether and how this recipe ties to an external milestone.\n\n    Declared the same shape as `WorkItemPolicy` for consistency, but\n    with no `types` equivalent -- a milestone has no sub-kind to\n    restrict. `mode` defaults to `\"none\"` so an existing recipe that\n    doesn't mention milestones at all keeps working unchanged."
+    },
+    "ArtifactCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "artifact"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "path to the expected artifact; see placeholders above"
+        },
+        "sections": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "required section headings inside it"
+        },
+        "check": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "free-form description of what \"satisfied\" means"
+        },
+        "fresh_head": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "description": "Checks that an expected artifact (file/section) exists.\n\n    `path` may reference the current run via the placeholders `{run}`,\n    `{phase}` and `{iteration}` -- e.g. `docs/reviews/{run}-{phase}-{iteration}.md`\n    for an artifact produced fresh each time a phase/iteration runs.\n    `ccpr.engine.gate` substitutes them with the run's actual values\n    before resolving the path; nothing else in ccpr expands them, so a\n    literal `{run}` in a path checked outside a gate (e.g. `ccpr check`)\n    is not an error, just not a real file."
+    },
+    "CommandCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "command"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "run": {
+          "type": "string",
+          "description": "command name, must exist in ccpr.config.yml's `commands` mapping"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "run"
+      ],
+      "description": "Checks that a named project command succeeds."
+    },
+    "ReviewCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "review"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "by": {
+          "type": "string",
+          "description": "agent name that must perform the review"
+        },
+        "check": {
+          "type": "string",
+          "description": "what the reviewer must confirm"
+        },
+        "fresh": {
+          "type": "boolean",
+          "description": "if true, an earlier review does not satisfy this criterion"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "by",
+        "check"
+      ],
+      "description": "Checks that a named agent reviewed and confirmed something."
+    },
+    "ManualCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "manual"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "check": {
+          "type": "string",
+          "description": "what the human must confirm"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "check"
+      ],
+      "description": "Checks that a human manually confirmed something."
+    },
+    "WorkItemsCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "workitems"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "check": {
+          "type": "string",
+          "enum": [
+            "epic-done",
+            "milestone-done",
+            "milestone-exists",
+            "epic-planned"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "check"
+      ],
+      "description": "Checks the state of the run's work items via the configured\n    work-item provider (see `ccpr.engine.workitems`) -- deterministic\n    and machine-checkable, like `artifact`/`command`, never `pending`.\n\n    `check` is a fixed enum, not a free-form command/path, because each\n    one needs run-specific context (the run's `work_item`/`milestone`)\n    that only `ccpr.engine.gate` has at evaluation time:\n\n    - `epic-done`: no open item remains in the run's epic (the run's\n      `work_item`, which must itself be of type `epic`).\n    - `milestone-done`: no open item remains with the run's milestone.\n    - `milestone-exists`: at least one milestone exists.\n    - `epic-planned`: every item in the run's epic has a milestone.\n\n    A run with no matching work item/milestone, or one that doesn't\n    have the expected type, fails this criterion with a clear detail\n    (a recipe/run configuration problem) rather than crashing; a\n    tracker that is unreachable or misconfigured raises loudly instead\n    -- see `ccpr.engine.gate.WorkItemsUnavailableError`."
+    }
+  }
+}

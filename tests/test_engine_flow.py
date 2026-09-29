@@ -1,6 +1,6 @@
 """Tests for `ccpr.engine.flow`: the next-step computation.
 
-`next_action()` is a pure function -- it takes a `ResolvedPlaybook` and a
+`next_action()` is a pure function -- it takes a `ResolvedRecipe` and a
 `RunState` and returns one of a closed set of `Action`s, never touching
 disk. The transition functions (`step_done`, `record_outcome`,
 `gate_passed`, `decide`) are the only things allowed to change what
@@ -51,12 +51,12 @@ def _log(root):
 
 def test_next_action_is_pure_and_deterministic():
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
-    resolved = resolution.playbook("bugfix")
+    resolved = resolution.recipe("bugfix")
     run_state = runs.RunState(
         run="bugfix-0000",
         status="open",
-        playbook="bugfix",
-        playbook_version=1,
+        recipe="bugfix",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase="fix",
         iteration=0,
@@ -84,12 +84,12 @@ def test_next_action_offers_the_first_undone_group_only():
         ["build"],
         step_groups={"build": [["implement"], ["review-a", "review-b"]]},
     )
-    resolved = resolution.playbook("build")
+    resolved = resolution.recipe("build")
     run_state = runs.RunState(
         run="build-0000",
         status="open",
-        playbook="build",
-        playbook_version=1,
+        recipe="build",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase="build",
         iteration=0,
@@ -112,12 +112,12 @@ def test_next_action_offers_the_first_undone_group_only():
 
 def test_next_action_is_gate_due_once_all_steps_of_a_no_outcome_phase_are_done():
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
-    resolved = resolution.playbook("bugfix")
+    resolved = resolution.recipe("bugfix")
     run_state = runs.RunState(
         run="bugfix-0000",
         status="open",
-        playbook="bugfix",
-        playbook_version=1,
+        recipe="bugfix",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase="fix",
         iteration=0,
@@ -136,12 +136,12 @@ def test_next_action_requires_an_outcome_before_gate_due_when_the_phase_declares
         step_groups={"triage": [["investigate"]]},
         outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
     )
-    resolved = resolution.playbook("bugfix")
+    resolved = resolution.recipe("bugfix")
     run_state = runs.RunState(
         run="bugfix-0000",
         status="open",
-        playbook="bugfix",
-        playbook_version=1,
+        recipe="bugfix",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase="triage",
         iteration=0,
@@ -159,12 +159,12 @@ def test_next_action_requires_an_outcome_before_gate_due_when_the_phase_declares
 
 def test_next_action_is_dod_due_once_the_last_phase_gate_has_passed():
     resolution = make_resolution("tutor", ["explain"])
-    resolved = resolution.playbook("tutor")
+    resolved = resolution.recipe("tutor")
     run_state = runs.RunState(
         run="tutor-0000",
         status="open",
-        playbook="tutor",
-        playbook_version=1,
+        recipe="tutor",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase="explain",
         iteration=0,
@@ -173,7 +173,7 @@ def test_next_action_is_dod_due_once_the_last_phase_gate_has_passed():
         gate_passed=True,
     )
 
-    assert flow.next_action(resolved, run_state) == flow.DodDue(playbook="tutor")
+    assert flow.next_action(resolved, run_state) == flow.DodDue(recipe="tutor")
 
 
 def test_next_action_is_run_finished_for_an_end_outcome_once_the_gate_has_passed():
@@ -182,12 +182,12 @@ def test_next_action_is_run_finished_for_an_end_outcome_once_the_gate_has_passed
         ["triage"],
         outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
     )
-    resolved = resolution.playbook("bugfix")
+    resolved = resolution.recipe("bugfix")
     run_state = runs.RunState(
         run="bugfix-0000",
         status="open",
-        playbook="bugfix",
-        playbook_version=1,
+        recipe="bugfix",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase="triage",
         iteration=0,
@@ -206,12 +206,12 @@ def test_next_action_is_run_finished_with_a_handoff_for_a_handoff_outcome():
         ["triage"],
         outcomes={"triage": {"bug": "continue", "needs_feature": "handoff:feature-request"}},
     )
-    resolved = resolution.playbook("bugfix")
+    resolved = resolution.recipe("bugfix")
     run_state = runs.RunState(
         run="bugfix-0000",
         status="open",
-        playbook="bugfix",
-        playbook_version=1,
+        recipe="bugfix",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase="triage",
         iteration=0,
@@ -226,7 +226,7 @@ def test_next_action_is_run_finished_with_a_handoff_for_a_handoff_outcome():
 
 def test_next_action_is_decision_pending_when_a_repeat_decision_is_open():
     resolution = make_resolution("software-project", ["sprint"], repeats={"sprint": "per-sprint"})
-    resolved = resolution.playbook("software-project")
+    resolved = resolution.recipe("software-project")
     decision = Decision(
         id="sprint-iteration-0-repeat",
         question="another iteration?",
@@ -236,8 +236,8 @@ def test_next_action_is_decision_pending_when_a_repeat_decision_is_open():
     run_state = runs.RunState(
         run="software-project-0000",
         status="open",
-        playbook="software-project",
-        playbook_version=1,
+        recipe="software-project",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase="sprint",
         iteration=0,
@@ -249,14 +249,14 @@ def test_next_action_is_decision_pending_when_a_repeat_decision_is_open():
     assert flow.next_action(resolved, run_state) == flow.DecisionPending(decision=decision)
 
 
-def test_next_action_raises_for_a_phase_not_in_the_playbook():
+def test_next_action_raises_for_a_phase_not_in_the_recipe():
     resolution = make_resolution("bugfix", ["fix"])
-    resolved = resolution.playbook("bugfix")
+    resolved = resolution.recipe("bugfix")
     run_state = runs.RunState(
         run="bugfix-0000",
         status="open",
-        playbook="bugfix",
-        playbook_version=1,
+        recipe="bugfix",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase="no-such-phase",
         iteration=0,
@@ -533,7 +533,7 @@ def test_gate_passed_on_the_last_phase_marks_it_terminal_for_dod(project, ccpr_r
 
     assert updated.phase == "explain"
     assert updated.gate_passed is True
-    assert flow.next_action(resolution.playbook("tutor"), updated) == flow.DodDue(playbook="tutor")
+    assert flow.next_action(resolution.recipe("tutor"), updated) == flow.DodDue(recipe="tutor")
 
 
 def test_gate_passed_with_an_end_outcome_closes_the_run(project, ccpr_root):
@@ -614,7 +614,7 @@ def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_targe
 def test_gate_passed_with_an_end_outcome_named_done_still_mirrors_to_open_not_done(project, ccpr_root):
     """Regression: `runs.close()`'s mirror decision must come from an
     explicit request the caller makes, never be inferred from the
-    literal `result` text. A playbook outcome target `end:done`
+    literal `result` text. A recipe outcome target `end:done`
     produces `result="done"` -- textually identical to a passed DoD's
     own `result="done"` -- even though this is an *end* outcome, which
     mirrors to "open" (the same rule as abort), not "done". Before this
@@ -1025,14 +1025,14 @@ def test_decide_rejects_deciding_an_already_decided_decision(project, ccpr_root)
 
 
 # ---------------------------------------------------------------------------
-# Full walks through fixture playbooks shaped like the real v1 playbooks
+# Full walks through fixture recipes shaped like the real v1 recipes
 # ---------------------------------------------------------------------------
 
 
 def test_tutor_walk_to_dod_due(project):
     resolution = resolve(FIXTURES, project_root=project)
     assert resolution.errors == []
-    resolved = resolution.playbook("tutor")
+    resolved = resolution.recipe("tutor")
 
     state = runs.start(resolution, "tutor", project, FIXTURES)
     assert flow.next_action(resolved, state) == flow.RunSteps(phase="explain", steps=["explain-step"])
@@ -1041,13 +1041,13 @@ def test_tutor_walk_to_dod_due(project):
     assert flow.next_action(resolved, state) == flow.GateDue(phase="explain")
 
     state = flow.gate_passed(resolution, project, state.run)
-    assert flow.next_action(resolved, state) == flow.DodDue(playbook="tutor")
+    assert flow.next_action(resolved, state) == flow.DodDue(recipe="tutor")
 
 
 def test_bugfix_walk_happy_path_through_every_phase(project):
     resolution = resolve(FIXTURES, project_root=project)
     assert resolution.errors == []
-    resolved = resolution.playbook("bugfix")
+    resolved = resolution.recipe("bugfix")
 
     state = runs.start(resolution, "bugfix", project, FIXTURES)
 
@@ -1069,7 +1069,7 @@ def test_bugfix_walk_happy_path_through_every_phase(project):
 
     state = flow.step_done(resolution, project, state.run, "write-postmortem")
     state = flow.gate_passed(resolution, project, state.run)
-    assert flow.next_action(resolved, state) == flow.DodDue(playbook="bugfix")
+    assert flow.next_action(resolved, state) == flow.DodDue(recipe="bugfix")
 
 
 def test_bugfix_walk_change_request_outcome_ends_the_run(project):
@@ -1098,7 +1098,7 @@ def test_bugfix_walk_not_reproducible_outcome_ends_the_run(project):
 
 def test_bugfix_walk_needs_feature_outcome_recommends_a_handoff(project):
     resolution = resolve(FIXTURES, project_root=project)
-    assert resolution.playbook("feature-request") is not None  # handoff target exists
+    assert resolution.recipe("feature-request") is not None  # handoff target exists
 
     state = runs.start(resolution, "bugfix", project, FIXTURES)
     state = flow.step_done(resolution, project, state.run, "investigate")
@@ -1111,7 +1111,7 @@ def test_bugfix_walk_needs_feature_outcome_recommends_a_handoff(project):
 def test_software_project_walk_two_sprints_then_phase_complete(project):
     resolution = resolve(FIXTURES, project_root=project)
     assert resolution.errors == []
-    resolved = resolution.playbook("software-project")
+    resolved = resolution.recipe("software-project")
 
     state = runs.start(resolution, "software-project", project, FIXTURES)
     assert state.phase == "p0"
@@ -1149,7 +1149,7 @@ def test_software_project_walk_two_sprints_then_phase_complete(project):
 
     state = flow.step_done(resolution, project, state.run, "wrap-up")
     state = flow.gate_passed(resolution, project, state.run)
-    assert flow.next_action(resolved, state) == flow.DodDue(playbook="software-project")
+    assert flow.next_action(resolved, state) == flow.DodDue(recipe="software-project")
 
 
 def test_software_project_mid_flow_entry_into_the_repeating_phase_continues_the_counter(project):

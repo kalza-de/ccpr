@@ -99,11 +99,11 @@ def test_a_symlinked_ccpr_local_raises_instead_of_creating_outside(tmp_path):
     assert list(outside_target.iterdir()) == []
 
 
-def test_a_symlinked_ccpr_local_playbooks_raises_instead_of_creating_outside(tmp_path):
+def test_a_symlinked_ccpr_local_recipes_raises_instead_of_creating_outside(tmp_path):
     outside_target = tmp_path.parent / f"{tmp_path.name}-outside"
     outside_target.mkdir()
     (tmp_path / ".ccpr-local").mkdir()
-    (tmp_path / ".ccpr-local" / "playbooks").symlink_to(outside_target)
+    (tmp_path / ".ccpr-local" / "recipes").symlink_to(outside_target)
 
     with pytest.raises(UnsafeStatePathError, match="symlink"):
         ensure_layout(tmp_path)

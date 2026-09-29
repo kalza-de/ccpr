@@ -1073,7 +1073,7 @@ def test_create_item_requests_idreadable_explicitly_on_its_own_post(provider, fa
 def test_create_item_resolves_the_internal_project_id_when_config_holds_the_short_name(fake, tmp_path):
     # Manual-check finding F2 (HIGH), verified against a real instance:
     # `work_items.youtrack.project` normally holds the short name (the
-    # project-setup playbook asks for a "project key", e.g. "CT") --
+    # project-setup recipe asks for a "project key", e.g. "CT") --
     # but `POST /issues` rejects anything except the internal id in
     # `project.id` with HTTP 400 "Invalid structure of entity id: CT".
     # The admin project-lookup endpoint accepts either form as {x}, so

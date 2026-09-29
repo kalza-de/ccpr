@@ -2,7 +2,7 @@
 
 Runs the real entry script as a subprocess (see tests/hooks/helpers.py)
 against real temp git projects, wired the same way `ccpr init` wires a
-consuming project: `.ccpr-local/playbooks/` + `.ccpr-local/phases/`
+consuming project: `.ccpr-local/recipes/` + `.ccpr-local/phases/`
 fixture files, a run started via `ccpr.engine.runs.start()`, and a
 session bound to it via `ccpr.engine.session.bind()`. `ccpr_root` (the
 directory containing `hooks/`) is always this repo's own checkout,
@@ -36,11 +36,11 @@ GUARD_COVERAGE = {
     "cases": {"allowed", "forbidden", "broken_input"},
 }
 
-PLAYBOOK_MD = """---
+RECIPE_MD = """---
 id: mcp-guard-test
 version: 1
 title: Mcp Guard Test
-summary: fixture playbook for the mcp guard's entry-script tests.
+summary: fixture recipe for the mcp guard's entry-script tests.
 work_item:
   mode: none
 phases:
@@ -51,7 +51,7 @@ phases:
     mcp_tools:
       - "mcp__slack__*"
 ---
-Fixture playbook.
+Fixture recipe.
 """
 
 RESTRICTED_PHASE_MANIFEST_MD = """---
@@ -120,19 +120,19 @@ exit:
 mcp_tools:
   - "mcp__github__*"
 ---
-Fixture phase whose manifest declares mcp_tools, overridden by the playbook.
+Fixture phase whose manifest declares mcp_tools, overridden by the recipe.
 """
 
 
-def _write_fixture_playbooks(project_root):
+def _write_fixture_recipes(project_root):
     local = project_root / ".ccpr-local"
-    (local / "playbooks").mkdir(parents=True, exist_ok=True)
+    (local / "recipes").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "restricted-phase").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "unrestricted-phase").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "no-mcp-tools-phase").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "override-phase").mkdir(parents=True, exist_ok=True)
 
-    (local / "playbooks" / "mcp-guard-test.md").write_text(PLAYBOOK_MD, encoding="utf-8")
+    (local / "recipes" / "mcp-guard-test.md").write_text(RECIPE_MD, encoding="utf-8")
     (local / "phases" / "restricted-phase" / "manifest.md").write_text(
         RESTRICTED_PHASE_MANIFEST_MD, encoding="utf-8"
     )
@@ -150,12 +150,12 @@ def _write_fixture_playbooks(project_root):
 def _new_project(tmp_path, name="project"):
     project = tmp_path / name
     init_repo(project)
-    _write_fixture_playbooks(project)
+    _write_fixture_recipes(project)
     return project
 
 
 def _bare_project(tmp_path, name="project"):
-    """A real git project with no fixture playbooks -- for cases that
+    """A real git project with no fixture recipes -- for cases that
     never get as far as resolving one (no bound run, broken input,
     unsafe session id, ...).
     """
@@ -264,10 +264,10 @@ def test_empty_mcp_tools_list_denies_every_mcp_tool(tmp_path):
     assert "is not allowed" in result.stderr
 
 
-def test_playbook_override_beats_the_manifests_mcp_tools(tmp_path):
+def test_recipe_override_beats_the_manifests_mcp_tools(tmp_path):
     """override-phase's manifest declares mcp_tools: [mcp__github__*],
-    but the playbook's phase entry overrides it to [mcp__slack__*] --
-    see PLAYBOOK_MD. The guard must enforce the effective (overridden)
+    but the recipe's phase entry overrides it to [mcp__slack__*] --
+    see RECIPE_MD. The guard must enforce the effective (overridden)
     value, not the manifest's own.
     """
     project = _new_project(tmp_path)

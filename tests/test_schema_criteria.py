@@ -1,6 +1,6 @@
 """Tests for the criterion schema (tagged union on `type`).
 
-Criteria are shared by playbooks (`dod`) and phase manifests (`exit`),
+Criteria are shared by recipes (`dod`) and phase manifests (`exit`),
 each a document check of one of four kinds.
 """
 

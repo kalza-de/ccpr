@@ -5,10 +5,10 @@ pytest itself -- imported explicitly, hence the leading underscore).
 import subprocess
 
 from ccpr.engine.workitems.files import FilesWorkItemProvider
-from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
+from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Resolution, Source
 from ccpr.schema.config import WorkItemsConfig
 from ccpr.schema.phase import PhaseManifest
-from ccpr.schema.playbook import MilestonePolicy, PhaseEntry, Playbook, WorkItemPolicy
+from ccpr.schema.recipe import MilestonePolicy, PhaseEntry, Recipe, WorkItemPolicy
 
 # A `work_items` config for the `files` provider -- the engine tests
 # that exercise `runs.start()`/`runs.close()`'s work-item validation and
@@ -49,8 +49,8 @@ def make_phase_manifest(phase_id, *, exit=None):
     )
 
 
-def make_resolved_playbook(
-    playbook_id,
+def make_resolved_recipe(
+    recipe_id,
     phase_ids,
     *,
     version=1,
@@ -63,10 +63,10 @@ def make_resolved_playbook(
     repeats=None,
     dod=None,
     exit_criteria=None,
-    summary="test playbook",
+    summary="test recipe",
 ):
-    """A `ResolvedPlaybook` built directly from dataclasses (not the
-    file-based resolver) so engine tests don't need real playbook/phase
+    """A `ResolvedRecipe` built directly from dataclasses (not the
+    file-based resolver) so engine tests don't need real recipe/phase
     files on disk.
 
     `step_groups`, `outcomes`, `repeats` and `exit_criteria` are
@@ -80,10 +80,10 @@ def make_resolved_playbook(
     outcomes = outcomes or {}
     repeats = repeats or {}
     exit_criteria = exit_criteria or {}
-    playbook = Playbook(
-        id=playbook_id,
+    recipe = Recipe(
+        id=recipe_id,
         version=version,
-        title=playbook_id.title(),
+        title=recipe_id.title(),
         summary=summary,
         work_item=WorkItemPolicy(mode=work_item_mode, types=work_item_types),
         phases=[
@@ -106,14 +106,14 @@ def make_resolved_playbook(
         )
         for phase_id in phase_ids
     ]
-    return ResolvedPlaybook(playbook=playbook, source=source, path="/dev/null", phases=phases)
+    return ResolvedRecipe(recipe=recipe, source=source, path="/dev/null", phases=phases)
 
 
-def make_resolution(playbook_id, phase_ids, *, version=1, work_item_mode="none", **kwargs):
-    resolved = make_resolved_playbook(
-        playbook_id, phase_ids, version=version, work_item_mode=work_item_mode, **kwargs
+def make_resolution(recipe_id, phase_ids, *, version=1, work_item_mode="none", **kwargs):
+    resolved = make_resolved_recipe(
+        recipe_id, phase_ids, version=version, work_item_mode=work_item_mode, **kwargs
     )
-    return Resolution(sources=[], playbooks={playbook_id: resolved}, errors=[], warnings=[])
+    return Resolution(sources=[], recipes={recipe_id: resolved}, errors=[], warnings=[])
 
 
 def make_work_item(project_root, *, type="task", state="open", priority="medium", title="test item"):

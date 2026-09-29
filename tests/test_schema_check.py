@@ -9,8 +9,8 @@ import pytest
 from ccpr.schema.check import UnknownKindError, check_file, derive_kind, discover_default_files
 
 
-def test_playbook_file_is_derived_from_playbooks_directory():
-    assert derive_kind(Path("playbooks/bugfix.md")) == "playbook"
+def test_recipe_file_is_derived_from_recipes_directory():
+    assert derive_kind(Path("recipes/bugfix.md")) == "recipe"
 
 
 def test_agent_file_is_derived_from_agents_directory():
@@ -60,7 +60,7 @@ def test_a_yml_file_named_milestones_elsewhere_is_not_recognised():
 
 
 def test_check_file_on_valid_fixture_has_no_issues():
-    path = Path(__file__).parent / "fixtures" / "playbooks" / "valid-playbook.md"
+    path = Path(__file__).parent / "fixtures" / "recipes" / "valid-recipe.md"
 
     issues = check_file(path)
 
@@ -68,7 +68,7 @@ def test_check_file_on_valid_fixture_has_no_issues():
 
 
 def test_check_file_on_invalid_fixture_reports_issues():
-    path = Path(__file__).parent / "fixtures" / "playbooks" / "invalid-playbook.md"
+    path = Path(__file__).parent / "fixtures" / "recipes" / "invalid-recipe.md"
 
     issues = check_file(path)
 
@@ -82,8 +82,8 @@ def test_check_file_on_a_valid_run_file_has_no_issues(tmp_path):
         "---\n"
         "run: bugfix-a1b2\n"
         "status: open\n"
-        "playbook: bugfix\n"
-        "playbook_version: 1\n"
+        "recipe: bugfix\n"
+        "recipe_version: 1\n"
         "ccpr_ref: deadbeef\n"
         "phase: p5-implementation\n"
         "iteration: 0\n"
@@ -122,8 +122,8 @@ def test_check_file_refuses_a_leaf_symlinked_run_file(tmp_path):
     real.parent.mkdir(parents=True)
     real.write_text(
         "---\n"
-        "run: secret-playbook-zzzz\nstatus: open\nplaybook: secret-playbook\n"
-        "playbook_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
+        "run: secret-recipe-zzzz\nstatus: open\nrecipe: secret-recipe\n"
+        "recipe_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
         "gate_attempts: 0\ndecisions: []\n---\n",
         encoding="utf-8",
     )
@@ -157,8 +157,8 @@ def test_check_file_refuses_a_leaf_symlinked_inbox_entry(tmp_path):
 
 
 def test_discover_default_files_only_looks_under_the_three_known_dirs(tmp_path):
-    (tmp_path / "playbooks").mkdir()
-    (tmp_path / "playbooks" / "bugfix.md").write_text("x", encoding="utf-8")
+    (tmp_path / "recipes").mkdir()
+    (tmp_path / "recipes" / "bugfix.md").write_text("x", encoding="utf-8")
     (tmp_path / "agents").mkdir()
     (tmp_path / "agents" / "dev.md").write_text("x", encoding="utf-8")
     (tmp_path / "docs").mkdir()
@@ -170,7 +170,7 @@ def test_discover_default_files_only_looks_under_the_three_known_dirs(tmp_path):
 
 
 def test_discover_default_files_on_a_repo_with_no_content_yet_is_empty(tmp_path):
-    (tmp_path / "playbooks").mkdir()
+    (tmp_path / "recipes").mkdir()
     (tmp_path / "phases").mkdir()
     (tmp_path / "agents").mkdir()
 

@@ -212,7 +212,7 @@ def test_bash_engine_wrapper_cannot_smuggle_a_write_via_a_glued_on_redirect(tmp_
 def test_bash_engine_wrapper_cannot_smuggle_a_write_into_ccpr_local_for_a_subagent(tmp_path):
     payload = _payload(
         tool_name="Bash",
-        tool_input={"command": ".ccpr/bin/ccpr status > .ccpr-local/playbooks/evil.md"},
+        tool_input={"command": ".ccpr/bin/ccpr status > .ccpr-local/recipes/evil.md"},
         agent_type="senior-developer",
     )
 
@@ -357,7 +357,7 @@ def test_bash_command_naming_no_protected_fragment_is_allowed(tmp_path, command)
 def test_bash_subagent_writing_ccpr_local_is_denied(tmp_path):
     payload = _payload(
         tool_name="Bash",
-        tool_input={"command": "echo x > .ccpr-local/playbooks/evil.md"},
+        tool_input={"command": "echo x > .ccpr-local/recipes/evil.md"},
         agent_type="senior-developer",
     )
 
@@ -368,7 +368,7 @@ def test_bash_subagent_writing_ccpr_local_is_denied(tmp_path):
 
 
 def test_bash_main_session_writing_ccpr_local_is_allowed(tmp_path):
-    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr-local/playbooks/evil.md"})
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .ccpr-local/recipes/evil.md"})
 
     result = _decide(payload, project_root=tmp_path)
 
@@ -860,8 +860,8 @@ def test_bash_redirect_into_the_milestones_file_is_denied(tmp_path):
 
 
 def test_main_session_may_edit_ccpr_local(tmp_path):
-    (tmp_path / ".ccpr-local" / "playbooks").mkdir(parents=True)
-    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-local/playbooks/custom.md", "content": "x"})
+    (tmp_path / ".ccpr-local" / "recipes").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-local/recipes/custom.md", "content": "x"})
 
     result = _decide(payload, project_root=tmp_path)
 
@@ -869,10 +869,10 @@ def test_main_session_may_edit_ccpr_local(tmp_path):
 
 
 def test_subagent_may_not_edit_ccpr_local(tmp_path):
-    (tmp_path / ".ccpr-local" / "playbooks").mkdir(parents=True)
+    (tmp_path / ".ccpr-local" / "recipes").mkdir(parents=True)
     payload = _payload(
         tool_name="Write",
-        tool_input={"file_path": ".ccpr-local/playbooks/custom.md", "content": "x"},
+        tool_input={"file_path": ".ccpr-local/recipes/custom.md", "content": "x"},
         agent_type="senior-developer",
     )
 
@@ -1167,7 +1167,7 @@ def test_bash_other_work_item_mutations_after_a_separator_are_denied(tmp_path, v
     [
         "echo x > .ccpr/hooks/evil.py",
         "sed -i s/a/b/ .ccpr/hooks/x.py",
-        "cat .ccpr/playbooks/x.md",
+        "cat .ccpr/recipes/x.md",
         "grep -r gate .ccpr/phases",
         ".ccpr/bin/ccpr status && echo x > .ccpr/hooks/evil.py",
         "rm -rf $CLAUDE_PROJECT_DIR/.ccpr/hooks",

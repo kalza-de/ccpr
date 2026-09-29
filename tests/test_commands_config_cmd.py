@@ -275,7 +275,7 @@ def test_write_reconfigure_preserves_existing_commands_when_answers_omit_them(ca
     assert "my-custom-test-runner" in text
 
 
-def test_write_reconfigure_preserves_regulatory_and_default_playbook_when_omitted(capsys, project):
+def test_write_reconfigure_preserves_regulatory_and_default_recipe_when_omitted(capsys, project):
     ccpr_root = project.parent / "ccpr-root"
     (ccpr_root / "regulatory").mkdir(parents=True)
     (ccpr_root / "regulatory" / "gdpr.md").write_text(
@@ -283,7 +283,7 @@ def test_write_reconfigure_preserves_regulatory_and_default_playbook_when_omitte
     )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
-        "default_playbook: bugfix\nregulatory:\n  - gdpr\n",
+        "default_recipe: bugfix\nregulatory:\n  - gdpr\n",
         encoding="utf-8",
     )
     answers = _write_answers(project, MINIMAL_ANSWERS)
@@ -294,7 +294,7 @@ def test_write_reconfigure_preserves_regulatory_and_default_playbook_when_omitte
 
     assert code == 0, err
     text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
-    assert "default_playbook: bugfix" in text
+    assert "default_recipe: bugfix" in text
     assert "- gdpr" in text
 
 
@@ -305,7 +305,7 @@ def test_write_reconfigure_with_legacy_youtrack_token_fields_still_preserves_oth
     # ccpr.config.yml can still have youtrack.token_env in it -- now
     # hard-rejected, so the existing file no longer parses under the
     # current schema. A routine reconfigure must still carry over its
-    # other settings (default_playbook, commands, regulatory) rather
+    # other settings (default_recipe, commands, regulatory) rather
     # than silently dropping them just because the youtrack block
     # itself needs migrating away from the legacy token field.
     ccpr_root = tmp_path / "ccpr-root"
@@ -318,7 +318,7 @@ def test_write_reconfigure_with_legacy_youtrack_token_fields_still_preserves_oth
         "    base_url: https://youtrack.invalid\n    project: CCP\n"
         "    token_env: OLD_LEGACY_TOKEN\n"
         "companion_level: phase\n"
-        "default_playbook: bugfix\n"
+        "default_recipe: bugfix\n"
         "commands:\n  tests: my-custom-test-runner\n"
         "regulatory:\n  - gdpr\n",
         encoding="utf-8",
@@ -331,7 +331,7 @@ def test_write_reconfigure_with_legacy_youtrack_token_fields_still_preserves_oth
 
     assert code == 0, err
     text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
-    assert "default_playbook: bugfix" in text
+    assert "default_recipe: bugfix" in text
     assert "my-custom-test-runner" in text
     assert "gdpr" in text
     assert "token_env" not in text

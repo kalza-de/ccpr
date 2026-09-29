@@ -72,22 +72,22 @@ FIXTURES = REPO_ROOT / "tests" / "fixtures"
 
 
 def test_check_valid_file_exits_zero_with_a_positive_summary():
-    result = run_ccpr("check", str(FIXTURES / "playbooks" / "valid-playbook.md"))
+    result = run_ccpr("check", str(FIXTURES / "recipes" / "valid-recipe.md"))
 
     assert result.returncode == 0
     assert "1 file(s) checked, 0 error(s)" in result.stdout
 
 
 def test_check_invalid_file_exits_one_with_a_path_line():
-    result = run_ccpr("check", str(FIXTURES / "playbooks" / "invalid-playbook.md"))
+    result = run_ccpr("check", str(FIXTURES / "recipes" / "invalid-recipe.md"))
 
     assert result.returncode == 1
-    assert str(FIXTURES / "playbooks" / "invalid-playbook.md") in result.stdout
+    assert str(FIXTURES / "recipes" / "invalid-recipe.md") in result.stdout
 
 
-def test_check_on_repo_discovers_the_shipped_agents_playbooks_and_phases():
-    # agents/ ships 15 subagent definitions (IC-25); playbooks/ ships
-    # the tutor playbook (IC-27); phases/ ships tutor's explain phase
+def test_check_on_repo_discovers_the_shipped_agents_recipes_and_phases():
+    # agents/ ships 15 subagent definitions (IC-25); recipes/ ships
+    # the tutor recipe (IC-27); phases/ ships tutor's explain phase
     # (IC-27) plus the holistic-review and postmortem library phases
     # (IC-26). The exact count is derived from the same directories
     # `ccpr check` itself scans (DEFAULT_SCAN_DIRS) rather than
@@ -125,7 +125,7 @@ def test_check_nonexistent_path_is_a_usage_error():
 def test_check_multiple_valid_files_are_all_reported():
     result = run_ccpr(
         "check",
-        str(FIXTURES / "playbooks" / "valid-playbook.md"),
+        str(FIXTURES / "recipes" / "valid-recipe.md"),
         str(FIXTURES / "agents" / "valid-agent.md"),
         str(FIXTURES / "phases" / "p5-implementation" / "manifest.md"),
         str(FIXTURES / "phases" / "p5-implementation" / "implement.md"),
@@ -141,11 +141,11 @@ def test_check_same_file_reached_twice_is_only_counted_once():
     # resolve to the same file; it must not be double-counted/printed.
     result = run_ccpr(
         "check",
-        str(FIXTURES / "playbooks"),
-        str(FIXTURES / "playbooks" / "valid-playbook.md"),
+        str(FIXTURES / "recipes"),
+        str(FIXTURES / "recipes" / "valid-recipe.md"),
     )
 
-    assert result.returncode == 1  # invalid-playbook.md in that dir still has issues
+    assert result.returncode == 1  # invalid-recipe.md in that dir still has issues
     assert "2 file(s) checked" in result.stdout
 
 

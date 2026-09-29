@@ -3,7 +3,7 @@ of the current run's epic, and any overdue milestone among them.
 
 Uses the same shared fixture ccpr root every other engine CLI test
 module uses (`tests/fixtures/engine_cli/`, via `make_project()`'s own
-default): its `bugfix` playbook's `work_item.mode` is `optional`, so a
+default): its `bugfix` recipe's `work_item.mode` is `optional`, so a
 run started against it may (but need not) carry a `--work-item`. An
 earlier version of this module kept its own duplicate fixture tree
 while a parallel IC-17 slice was still editing this shared one; that

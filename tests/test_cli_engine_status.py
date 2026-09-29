@@ -46,8 +46,8 @@ def test_status_json_has_the_documented_keys(tmp_path):
     payload = json.loads(result.stdout)
     for key in (
         "run",
-        "playbook",
-        "playbook_version",
+        "recipe",
+        "recipe_version",
         "phase",
         "iteration",
         "iteration_base",
@@ -60,7 +60,7 @@ def test_status_json_has_the_documented_keys(tmp_path):
         "inbox",
     ):
         assert key in payload, f"missing key {key!r} in {payload!r}"
-    assert payload["playbook"] == "bugfix"
+    assert payload["recipe"] == "bugfix"
     assert payload["phase"] == "triage"
 
 

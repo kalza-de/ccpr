@@ -5,7 +5,7 @@ The real `bin/ccpr` entry point derives its own root from its file
 location (see `bin/ccpr` and `scripts/ccpr/cli.py`), so exercising it
 against a *different* ccpr root than this repo's own means giving it
 its own copy of the engine (`bin/` + `scripts/`) alongside a fixture
-`playbooks/`, `phases/` and `agents/` tree -- a real subprocess run of
+`recipes/`, `phases/` and `agents/` tree -- a real subprocess run of
 `ccpr check` from that copied root, not a mock.
 """
 
@@ -19,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 def _make_ccpr_root(tmp_path):
     """A tmp_path laid out as a standalone ccpr checkout: this repo's
-    own bin/ + scripts/ (the engine), ready for fixture playbooks/
+    own bin/ + scripts/ (the engine), ready for fixture recipes/
     phases/agents to be added alongside.
     """
     shutil.copytree(REPO_ROOT / "bin", tmp_path / "bin")
@@ -105,12 +105,12 @@ exit: []
 """,
         )
         _write(
-            root / "playbooks" / "pb.md",
+            root / "recipes" / "pb.md",
             """---
 id: pb
 version: 1
 title: PB
-summary: Fixture playbook with no cross-file errors.
+summary: Fixture recipe with no cross-file errors.
 work_item:
   mode: none
 phases:
@@ -132,17 +132,17 @@ def test_check_with_explicit_path_does_not_run_the_resolver():
     with tempfile.TemporaryDirectory() as tmp:
         root = _make_ccpr_root(Path(tmp))
 
-        # A playbook referencing a phase that doesn't exist anywhere --
+        # A recipe referencing a phase that doesn't exist anywhere --
         # a resolver-level error -- but the file is individually valid
         # per-schema, so checking it explicitly must stay exit 0.
-        playbook_path = root / "playbooks" / "pb.md"
+        recipe_path = root / "recipes" / "pb.md"
         _write(
-            playbook_path,
+            recipe_path,
             """---
 id: pb
 version: 1
 title: PB
-summary: Fixture playbook referencing a phase that doesn't exist.
+summary: Fixture recipe referencing a phase that doesn't exist.
 work_item:
   mode: none
 phases:
@@ -152,14 +152,14 @@ phases:
 """,
         )
 
-        result = _run_ccpr_check(root, str(playbook_path))
+        result = _run_ccpr_check(root, str(recipe_path))
 
         assert result.returncode == 0
         assert "1 file(s) checked, 0 error(s)" in result.stdout
 
 
 def test_check_with_no_paths_does_not_double_report_a_per_file_schema_error():
-    # The resolver re-loads ccpr's own playbooks/phases/agents as part
+    # The resolver re-loads ccpr's own recipes/phases/agents as part
     # of building its cross-source view -- a schema issue the per-file
     # loop already found and printed must not be printed/counted again
     # just because the resolver's own loading pass finds it too.
@@ -169,7 +169,7 @@ def test_check_with_no_paths_does_not_double_report_a_per_file_schema_error():
         root = _make_ccpr_root(Path(tmp))
 
         _write(
-            root / "playbooks" / "broken.md",
+            root / "recipes" / "broken.md",
             """---
 id: broken
 version: 1
@@ -197,7 +197,7 @@ def test_check_detects_project_root_from_a_dot_ccpr_submodule_layout():
     # with .ccpr-local/ living next to it at the project root, not
     # inside .ccpr/ itself. Project-root detection and the resulting
     # .ccpr-local lookup are both project-root-relative -- proven here
-    # by an error that only surfaces if a playbook from that
+    # by an error that only surfaces if a recipe from that
     # project-root-relative .ccpr-local/ was actually loaded and
     # cross-checked.
     import tempfile
@@ -223,14 +223,14 @@ exit: []
 """,
         )
 
-        local_playbook = project_root / ".ccpr-local" / "playbooks" / "local-pb.md"
+        local_recipe = project_root / ".ccpr-local" / "recipes" / "local-pb.md"
         _write(
-            local_playbook,
+            local_recipe,
             """---
 id: local-pb
 version: 1
 title: Local PB
-summary: Fixture playbook added via the project's .ccpr-local override.
+summary: Fixture recipe added via the project's .ccpr-local override.
 work_item:
   mode: none
 phases:
@@ -244,4 +244,4 @@ phases:
 
         assert result.returncode == 1
         assert "nonexistent-phase" in result.stdout
-        assert str(local_playbook) in result.stdout
+        assert str(local_recipe) in result.stdout

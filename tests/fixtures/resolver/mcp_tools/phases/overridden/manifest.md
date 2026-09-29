@@ -15,4 +15,4 @@ mcp_tools:
 ---
 # Overridden phase
 
-Fixture phase whose manifest declares mcp_tools, overridden by the playbook's phase entry.
+Fixture phase whose manifest declares mcp_tools, overridden by the recipe's phase entry.

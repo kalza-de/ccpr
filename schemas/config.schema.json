@@ -18,7 +18,7 @@
       ],
       "description": "how often the companion checks in"
     },
-    "default_playbook": {
+    "default_recipe": {
       "anyOf": [
         {
           "type": "string"
@@ -27,7 +27,7 @@
           "type": "null"
         }
       ],
-      "description": "playbook id used when none is specified"
+      "description": "recipe id used when none is specified"
     },
     "regulatory": {
       "anyOf": [
@@ -57,7 +57,7 @@
       ],
       "description": "command name -> shell command string"
     },
-    "playbook_sources": {
+    "recipe_sources": {
       "anyOf": [
         {
           "type": "array",
@@ -69,7 +69,7 @@
           "type": "null"
         }
       ],
-      "description": "extra locations to load playbooks from"
+      "description": "extra locations to load recipes from"
     },
     "project": {
       "anyOf": [
@@ -248,7 +248,7 @@
         "type",
         "git_host"
       ],
-      "description": "Facts about the project `ccpr.setup.detect` can't derive on its\n    own and that don't change at runtime -- gathered once by the\n    project-setup playbook's `ask` step, not re-detected on every run."
+      "description": "Facts about the project `ccpr.setup.detect` can't derive on its\n    own and that don't change at runtime -- gathered once by the\n    project-setup recipe's `ask` step, not re-detected on every run."
     }
   }
 }

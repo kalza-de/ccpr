@@ -14,13 +14,13 @@
       ],
       "description": "whether this run is still active"
     },
-    "playbook": {
+    "recipe": {
       "type": "string",
-      "description": "playbook id this run follows"
+      "description": "recipe id this run follows"
     },
-    "playbook_version": {
+    "recipe_version": {
       "type": "integer",
-      "description": "playbook version this run was started under"
+      "description": "recipe version this run was started under"
     },
     "ccpr_ref": {
       "type": "string",
@@ -164,15 +164,15 @@
   "required": [
     "run",
     "status",
-    "playbook",
-    "playbook_version",
+    "recipe",
+    "recipe_version",
     "ccpr_ref",
     "phase",
     "iteration",
     "gate_attempts",
     "decisions"
   ],
-  "description": "Where a run currently stands within its playbook.",
+  "description": "Where a run currently stands within its recipe.",
   "$defs": {
     "Decision": {
       "type": "object",
@@ -225,11 +225,11 @@
       "properties": {
         "phase": {
           "type": "string",
-          "description": "phase id this run starts at; must be a phase boundary in the playbook"
+          "description": "phase id this run starts at; must be a phase boundary in the recipe"
         },
         "reason": {
           "type": "string",
-          "description": "why this run does not start at the playbook's first phase/iteration"
+          "description": "why this run does not start at the recipe's first phase/iteration"
         },
         "declared_done": {
           "type": "array",
@@ -249,7 +249,7 @@
         "reason",
         "declared_done"
       ],
-      "description": "A `start()` that begins later than the playbook's first phase.\n\n    Always paired with a human-supplied reason -- the engine never\n    infers *why* a run skips its earlier phases, it only records the\n    declaration so the fact is visible in the run's history."
+      "description": "A `start()` that begins later than the recipe's first phase.\n\n    Always paired with a human-supplied reason -- the engine never\n    infers *why* a run skips its earlier phases, it only records the\n    declaration so the fact is visible in the run's history."
     },
     "LastGate": {
       "type": "object",

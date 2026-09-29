@@ -1,4 +1,4 @@
-"""Tests for the playbook resolver: multi-source loading plus the
+"""Tests for the recipe resolver: multi-source loading plus the
 cross-file reference checks the per-file schema pipeline can't do on
 its own (unknown phase/agent/handoff references, duplicate ids,
 orphan/missing step files, based_on staleness, ...).
@@ -29,13 +29,13 @@ def test_happy_path_resolves_with_no_errors_and_correct_effective_team():
     assert resolution.errors == []
     assert resolution.warnings == []
 
-    playbook = resolution.playbook("sample")
-    assert playbook is not None
-    assert len(playbook.phases) == 1
+    recipe = resolution.recipe("sample")
+    assert recipe is not None
+    assert len(recipe.phases) == 1
 
-    entry = playbook.phases[0]
+    entry = recipe.phases[0]
     assert entry.use == "build"
-    # Playbook-level team override replaces the phase manifest's default team.
+    # Recipe-level team override replaces the phase manifest's default team.
     assert entry.team == ["dev", "reviewer"]
     # Steps are resolved in declared order, with the parallel group flattened.
     assert [step.id for step in entry.steps] == ["implement", "review-a", "review-b"]
@@ -44,7 +44,7 @@ def test_happy_path_resolves_with_no_errors_and_correct_effective_team():
 def test_resolved_phase_entry_exposes_parallel_group_boundaries():
     resolution = resolve(FIXTURES / "happy")
 
-    entry = resolution.playbook("sample").phases[0]
+    entry = resolution.recipe("sample").phases[0]
 
     # `steps` flattens groups for callers that only need step order; a
     # step-runner deciding what may run concurrently needs the group
@@ -57,7 +57,7 @@ def test_resolved_phase_entry_exposes_the_manifests_mcp_tools_when_not_overridde
 
     assert resolution.errors == [], resolution.errors
 
-    entry = resolution.playbook("sample").phases[0]
+    entry = resolution.recipe("sample").phases[0]
     assert entry.use == "declared"
     assert entry.mcp_tools == ["mcp__github__*"]
 
@@ -65,15 +65,15 @@ def test_resolved_phase_entry_exposes_the_manifests_mcp_tools_when_not_overridde
 def test_resolved_phase_entry_mcp_tools_defaults_to_none_when_the_manifest_never_declares_it():
     resolution = resolve(FIXTURES / "mcp_tools")
 
-    entry = resolution.playbook("sample").phases[1]
+    entry = resolution.recipe("sample").phases[1]
     assert entry.use == "unset"
     assert entry.mcp_tools is None
 
 
-def test_playbook_phase_entry_mcp_tools_override_replaces_the_manifests_value():
+def test_recipe_phase_entry_mcp_tools_override_replaces_the_manifests_value():
     resolution = resolve(FIXTURES / "mcp_tools")
 
-    entry = resolution.playbook("sample").phases[2]
+    entry = resolution.recipe("sample").phases[2]
     assert entry.use == "overridden"
     assert entry.mcp_tools == ["mcp__slack__*"]
 
@@ -85,9 +85,9 @@ def test_source_order_is_ccpr_root_only_when_no_other_sources_are_configured():
     assert resolution.sources[0].root == FIXTURES / "happy"
 
 
-def test_source_order_is_ccpr_root_then_playbook_sources_then_local():
+def test_source_order_is_ccpr_root_then_recipe_sources_then_local():
     root = FIXTURES / "multi_source"
-    config = _config(playbook_sources=["shared"])
+    config = _config(recipe_sources=["shared"])
 
     resolution = resolve(root, project_root=root, config=config)
 
@@ -96,29 +96,29 @@ def test_source_order_is_ccpr_root_then_playbook_sources_then_local():
     assert resolution.sources[2].root == root / ".ccpr-local"
 
 
-def test_playbooks_from_every_source_are_loaded_and_resolve_cleanly():
+def test_recipes_from_every_source_are_loaded_and_resolve_cleanly():
     root = FIXTURES / "multi_source"
-    config = _config(playbook_sources=["shared"])
+    config = _config(recipe_sources=["shared"])
 
     resolution = resolve(root, project_root=root, config=config)
 
     assert resolution.errors == []
-    assert resolution.playbook("from-ccpr") is not None
-    assert resolution.playbook("from-shared") is not None
-    assert resolution.playbook("from-local") is not None
+    assert resolution.recipe("from-ccpr") is not None
+    assert resolution.recipe("from-shared") is not None
+    assert resolution.recipe("from-local") is not None
 
 
-def test_duplicate_playbook_id_across_sources_is_an_error_naming_both_paths():
-    root = FIXTURES / "duplicate_playbook"
+def test_duplicate_recipe_id_across_sources_is_an_error_naming_both_paths():
+    root = FIXTURES / "duplicate_recipe"
 
     resolution = resolve(root)
 
-    duplicate_errors = [e for e in resolution.errors if "duplicate playbook id" in e.reason]
+    duplicate_errors = [e for e in resolution.errors if "duplicate recipe id" in e.reason]
     assert len(duplicate_errors) == 1
 
     error = duplicate_errors[0]
-    ccpr_copy = str(root / "playbooks" / "foo.md")
-    local_copy = str(root / ".ccpr-local" / "playbooks" / "foo.md")
+    ccpr_copy = str(root / "recipes" / "foo.md")
+    local_copy = str(root / ".ccpr-local" / "recipes" / "foo.md")
     # One location is the error's own file, the other is named in the reason.
     assert {error.file} <= {ccpr_copy, local_copy}
     assert ccpr_copy in error.reason or local_copy in error.reason
@@ -141,8 +141,8 @@ def test_unknown_phase_in_use_is_an_error():
     )
 
 
-def test_duplicate_phase_use_within_one_playbook_is_an_error():
-    """A playbook referencing the same phase id twice in its `phases`
+def test_duplicate_phase_use_within_one_recipe_is_an_error():
+    """A recipe referencing the same phase id twice in its `phases`
     list would make `flow.next_action()`'s phase lookup ambiguous --
     `_find_entry()`/`_next_entry()` both resolve the *first* matching
     entry, so a run actually on the second occurrence would silently
@@ -150,7 +150,7 @@ def test_duplicate_phase_use_within_one_playbook_is_an_error():
     to whatever follows the *first* occurrence, a real phase skip/repeat.
     Reject it here instead, at resolve time.
     """
-    resolution = resolve(FIXTURES / "duplicate_phase_use_in_playbook")
+    resolution = resolve(FIXTURES / "duplicate_phase_use_in_recipe")
 
     assert any(
         e.field == "phases[1].use" and "p1" in e.reason and "already used" in e.reason
@@ -199,7 +199,7 @@ def test_orchestrator_reserved_step_agent_resolves_with_no_agent_file():
     # "orchestrator" is a reserved step `agent` value for a step the
     # main Claude Code session performs itself (no subagent launch, so
     # no `agents/orchestrator.md` file exists or should ever be
-    # required) -- see the `tutor` playbook's `explain` step. This
+    # required) -- see the `tutor` recipe's `explain` step. This
     # fixture has no `agents/` directory at all, so any non-reserved
     # `agent` value would fail here exactly like `unknown_agent_step`
     # above.
@@ -222,7 +222,7 @@ def test_agents_directory_may_not_define_a_real_orchestrator_agent():
     )
 
 
-def test_playbook_team_override_reintroducing_gate_by_is_an_error():
+def test_recipe_team_override_reintroducing_gate_by_is_an_error():
     resolution = resolve(FIXTURES / "team_override_gate_by_conflict")
 
     assert any("gate_by" in e.reason and "qa" in e.reason for e in resolution.errors)
@@ -245,17 +245,17 @@ def test_review_judge_in_team_with_fresh_is_not_an_error():
 def test_unknown_handoff_target_is_an_error():
     resolution = resolve(FIXTURES / "unknown_handoff")
 
-    assert any("missing-playbook" in e.reason for e in resolution.errors)
+    assert any("missing-recipe" in e.reason for e in resolution.errors)
 
 
 def test_exit_workitems_criterion_needing_an_epic_against_a_none_work_item_mode_is_an_error():
     """Regression (IC-17 fix pass, M4): a phase manifest's `exit`
-    criterion is checked against *each playbook that actually uses it*
-    (a manifest can be shared across playbooks with different
-    policies), unlike `ccpr.schema.playbook.Playbook.validate()`, which
+    criterion is checked against *each recipe that actually uses it*
+    (a manifest can be shared across recipes with different
+    policies), unlike `ccpr.schema.recipe.Recipe.validate()`, which
     only ever sees its own `dod`. Without this check, an `epic-done`/
     `epic-planned`/`milestone-done` exit criterion could sit on a phase
-    a playbook resolves to `work_item.mode: none` (or a `milestone.
+    a recipe resolves to `work_item.mode: none` (or a `milestone.
     mode: none`) -- that phase's gate could then never pass.
     """
     resolution = resolve(FIXTURES / "exit_workitems_criterion_policy_mismatch")
@@ -266,7 +266,7 @@ def test_exit_workitems_criterion_needing_an_epic_against_a_none_work_item_mode_
 def test_based_on_older_version_is_a_warning_not_an_error():
     resolution = resolve(FIXTURES / "based_on")
 
-    stale_path = str(FIXTURES / "based_on" / "playbooks" / "copy-stale.md")
+    stale_path = str(FIXTURES / "based_on" / "recipes" / "copy-stale.md")
     assert any(w.file == stale_path for w in resolution.warnings)
     assert not any(e.file == stale_path for e in resolution.errors)
 
@@ -274,8 +274,8 @@ def test_based_on_older_version_is_a_warning_not_an_error():
 def test_based_on_current_or_newer_version_has_no_warning():
     resolution = resolve(FIXTURES / "based_on")
 
-    current_path = str(FIXTURES / "based_on" / "playbooks" / "copy-current.md")
-    newer_path = str(FIXTURES / "based_on" / "playbooks" / "copy-newer.md")
+    current_path = str(FIXTURES / "based_on" / "recipes" / "copy-current.md")
+    newer_path = str(FIXTURES / "based_on" / "recipes" / "copy-newer.md")
     assert not any(w.file in (current_path, newer_path) for w in resolution.warnings)
     assert not any(e.file in (current_path, newer_path) for e in resolution.errors)
 
@@ -293,9 +293,9 @@ def test_command_criterion_without_config_is_skipped_and_noted():
     assert any("command" in w.field or "command" in w.reason for w in resolution.warnings)
 
 
-def test_nonexistent_playbook_sources_path_is_an_error():
-    root = FIXTURES / "missing_playbook_sources_path"
-    config = _config(playbook_sources=["does-not-exist"])
+def test_nonexistent_recipe_sources_path_is_an_error():
+    root = FIXTURES / "missing_recipe_sources_path"
+    config = _config(recipe_sources=["does-not-exist"])
 
     resolution = resolve(root, project_root=root, config=config)
 
@@ -326,20 +326,20 @@ def test_duplicate_step_id_within_one_phase_dir_is_an_error_not_a_silent_overwri
 
 # ---------------------------------------------------------------------------
 # ccpr's own shipped library phases (holistic-review, postmortem), resolved
-# through a project playbook that uses both -- IC-26
+# through a project recipe that uses both -- IC-26
 # ---------------------------------------------------------------------------
 
 
-def test_resolver_resolves_a_fixture_playbook_using_both_library_phases(tmp_path):
+def test_resolver_resolves_a_fixture_recipe_using_both_library_phases(tmp_path):
     project_root = tmp_path / "project"
-    local_playbooks = project_root / ".ccpr-local" / "playbooks"
-    local_playbooks.mkdir(parents=True)
-    (local_playbooks / "release-check.md").write_text(
+    local_recipes = project_root / ".ccpr-local" / "recipes"
+    local_recipes.mkdir(parents=True)
+    (local_recipes / "release-check.md").write_text(
         """---
 id: release-check
 version: 1
 title: Release Check
-summary: Fixture playbook exercising both of ccpr's shipped library phases end to end.
+summary: Fixture recipe exercising both of ccpr's shipped library phases end to end.
 work_item:
   mode: none
 phases:
@@ -351,25 +351,25 @@ dod:
 ---
 # Release check
 
-Fixture playbook used by the resolver test suite (IC-26).
+Fixture recipe used by the resolver test suite (IC-26).
 """
     )
 
     resolution = resolve(REPO_ROOT, project_root=project_root)
 
     assert resolution.errors == []
-    playbook = resolution.playbook("release-check")
-    assert playbook is not None
-    assert [entry.use for entry in playbook.phases] == ["holistic-review", "postmortem"]
+    recipe = resolution.recipe("release-check")
+    assert recipe is not None
+    assert [entry.use for entry in recipe.phases] == ["holistic-review", "postmortem"]
 
 
-def test_resolver_resolves_the_real_bugfix_playbook_from_the_repo_root():
+def test_resolver_resolves_the_real_bugfix_recipe_from_the_repo_root():
     # Unlike the fixture-based tests above, this resolves ccpr's own
-    # shipped `bugfix` playbook (IC-28) -- a regression in the actual
+    # shipped `bugfix` recipe (IC-28) -- a regression in the actual
     # shipped files, not just in resolver behaviour, fails this test.
     resolution = resolve(REPO_ROOT)
 
     assert resolution.errors == []
-    playbook = resolution.playbook("bugfix")
-    assert playbook is not None
-    assert [entry.use for entry in playbook.phases] == ["triage", "fix", "review", "postmortem"]
+    recipe = resolution.recipe("bugfix")
+    assert recipe is not None
+    assert [entry.use for entry in recipe.phases] == ["triage", "fix", "review", "postmortem"]

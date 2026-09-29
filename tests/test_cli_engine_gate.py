@@ -1,5 +1,5 @@
 """Tests for `ccpr gate` (evaluate/record-verdict on the current phase's
-exit criteria or the playbook's definition of done).
+exit criteria or the recipe's definition of done).
 """
 
 import json
@@ -191,8 +191,8 @@ def test_gate_reports_a_clean_error_when_the_workitems_provider_is_unavailable(t
     # gate_cmd.py must map WorkItemsUnavailableError to a clean exit 1
     # + message, the same way it already does for the other engine
     # errors evaluate() can raise -- exercised via a monkeypatched
-    # evaluate() rather than a real fixture playbook, since no shipped
-    # or fixture playbook declares a workitems criterion yet (IC-17's
+    # evaluate() rather than a real fixture recipe, since no shipped
+    # or fixture recipe declares a workitems criterion yet (IC-17's
     # S2 slice only wires the criterion type into the engine).
     project_root = make_project(tmp_path)
     ccpr_root = project_root / ".ccpr"

@@ -14,7 +14,7 @@ def test_runs_with_no_open_runs_prints_a_friendly_message(tmp_path):
     assert "no open runs" in result.stdout.lower()
 
 
-def test_runs_start_unknown_playbook_exits_one(tmp_path):
+def test_runs_start_unknown_recipe_exits_one(tmp_path):
     project_root = make_project(tmp_path)
 
     result = run_ccpr(project_root, "runs", "start", "does-not-exist")

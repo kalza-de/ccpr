@@ -15,5 +15,5 @@ exit:
 ---
 # Sprint phase
 
-Fixture phase used by the flow engine test suite -- the playbook entry
+Fixture phase used by the flow engine test suite -- the recipe entry
 using it declares `repeat: per-sprint`.

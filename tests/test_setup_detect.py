@@ -1,6 +1,6 @@
 """Tests for `ccpr.setup.detect` (IC-29): deterministic, local,
 network-free project detection backing `ccpr config detect` and the
-`project-setup` playbook's `detect` step.
+`project-setup` recipe's `detect` step.
 """
 
 import dataclasses

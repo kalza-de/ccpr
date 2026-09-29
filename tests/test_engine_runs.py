@@ -1,6 +1,6 @@
 """Tests for the run-file lifecycle: `ccpr.engine.runs`.
 
-Every run of a playbook has exactly one file,
+Every run of a recipe has exactly one file,
 `.ccpr-state/runs/<run>.md`; the engine is the only writer, and every
 boundary (start, gate, close) is committed to git as exactly that one
 path (see `ccpr.engine.gitops.commit_only`).
@@ -54,8 +54,8 @@ def test_start_writes_a_valid_run_file(project, ccpr_root):
     assert run_file.is_file()
     assert re.match(r"\Abugfix-[0-9a-f]{4}\Z", state.run)
     assert state.status == "open"
-    assert state.playbook == "bugfix"
-    assert state.playbook_version == 1
+    assert state.recipe == "bugfix"
+    assert state.recipe_version == 1
     assert state.ccpr_ref == gitops.rev_parse_head(ccpr_root)
     assert state.phase == "p5-implementation"
     assert state.iteration == 0
@@ -153,14 +153,14 @@ def test_start_leaves_unrelated_staged_change_staged(project, ccpr_root):
     assert "A  unrelated.txt" in status
 
 
-def test_start_raises_when_playbook_is_unknown(project, ccpr_root):
+def test_start_raises_when_recipe_is_unknown(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
 
-    with pytest.raises(runs.PlaybookNotFoundError):
-        runs.start(resolution, "no-such-playbook", project, ccpr_root)
+    with pytest.raises(runs.RecipeNotFoundError):
+        runs.start(resolution, "no-such-recipe", project, ccpr_root)
 
 
-def test_start_requires_a_work_item_when_playbook_mode_is_required(project, ccpr_root):
+def test_start_requires_a_work_item_when_recipe_mode_is_required(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="required")
 
     with pytest.raises(runs.WorkItemModeError):
@@ -178,7 +178,7 @@ def test_start_accepts_a_work_item_when_mode_is_required(project, ccpr_root):
     assert state.work_item == item_id
 
 
-def test_start_rejects_a_work_item_when_playbook_mode_is_none(project, ccpr_root):
+def test_start_rejects_a_work_item_when_recipe_mode_is_none(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="none")
 
     with pytest.raises(runs.WorkItemModeError):
@@ -337,7 +337,7 @@ def test_start_raises_when_the_work_item_does_not_exist(project, ccpr_root):
     assert runs.list_open(project).runs == []
 
 
-def test_start_rejects_a_work_item_whose_type_the_playbook_does_not_allow(project, ccpr_root):
+def test_start_rejects_a_work_item_whose_type_the_recipe_does_not_allow(project, ccpr_root):
     resolution = make_resolution(
         "bugfix", ["p5-implementation"], work_item_mode="optional", work_item_types=["bug"]
     )
@@ -351,7 +351,7 @@ def test_start_rejects_a_work_item_whose_type_the_playbook_does_not_allow(projec
     assert runs.list_open(project).runs == []
 
 
-def test_start_accepts_any_work_item_type_when_the_playbook_declares_no_restriction(project, ccpr_root):
+def test_start_accepts_any_work_item_type_when_the_recipe_declares_no_restriction(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional", work_item_types=None)
     item_id = make_work_item(project, type="epic")
 
@@ -444,14 +444,14 @@ def test_start_raises_when_the_work_items_tracker_is_unreachable(project, ccpr_r
 # -- milestone validation (IC-17) -------------------------------------------
 
 
-def test_start_requires_a_milestone_when_playbook_milestone_mode_is_required(project, ccpr_root):
+def test_start_requires_a_milestone_when_recipe_milestone_mode_is_required(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], milestone_mode="required")
 
     with pytest.raises(runs.MilestoneModeError):
         runs.start(resolution, "bugfix", project, ccpr_root)
 
 
-def test_start_rejects_a_milestone_when_playbook_milestone_mode_is_none(project, ccpr_root):
+def test_start_rejects_a_milestone_when_recipe_milestone_mode_is_none(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], milestone_mode="none")
 
     with pytest.raises(runs.MilestoneModeError):
@@ -522,8 +522,8 @@ def test_start_accepts_an_existing_milestone(project, ccpr_root):
     assert state.milestone == "sprint-1"
 
 
-def test_start_records_no_milestone_when_the_playbook_does_not_declare_one(project, ccpr_root):
-    """A playbook that never mentions `milestone:` resolves to
+def test_start_records_no_milestone_when_the_recipe_does_not_declare_one(project, ccpr_root):
+    """A recipe that never mentions `milestone:` resolves to
     `MilestonePolicy(mode="none")` (the schema default) -- an ordinary
     `start()` call for it must keep working exactly as before.
     """
@@ -745,7 +745,7 @@ def test_close_commits_the_deletion(project, ccpr_root):
     assert status.strip() == ""
 
 
-def test_close_commit_message_includes_run_id_playbook_and_result(project, ccpr_root):
+def test_close_commit_message_includes_run_id_recipe_and_result(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
 
@@ -761,11 +761,11 @@ def test_close_commit_message_includes_the_handoff_target_when_given(project, cc
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
 
-    runs.close(project, state.run, "handoff", handoff="follow-up-playbook")
+    runs.close(project, state.run, "handoff", handoff="follow-up-recipe")
 
     message = git(project, "log", "-1", "--format=%B")
     assert "handoff" in message
-    assert "follow-up-playbook" in message
+    assert "follow-up-recipe" in message
 
 
 def test_close_commit_message_omits_a_handoff_line_when_none_given(project, ccpr_root):
@@ -1081,7 +1081,7 @@ def test_load_run_raises_on_a_preexisting_symlinked_dot_ccpr_state(project):
     real_dir = project / "elsewhere"
     (real_dir / "runs").mkdir(parents=True)
     (real_dir / "runs" / "bugfix-aaaa.md").write_text(
-        "---\nrun: bugfix-aaaa\nstatus: open\nplaybook: bugfix\nplaybook_version: 1\n"
+        "---\nrun: bugfix-aaaa\nstatus: open\nrecipe: bugfix\nrecipe_version: 1\n"
         "ccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\ngate_attempts: 0\n"
         "decisions: []\n---\n",
         encoding="utf-8",
@@ -1113,7 +1113,7 @@ def test_list_open_reports_a_symlinked_dot_ccpr_state_as_an_issue_without_raisin
     real_dir = project / "elsewhere"
     (real_dir / "runs").mkdir(parents=True)
     (real_dir / "runs" / "bugfix-aaaa.md").write_text(
-        "---\nrun: bugfix-aaaa\nstatus: open\nplaybook: bugfix\nplaybook_version: 1\n"
+        "---\nrun: bugfix-aaaa\nstatus: open\nrecipe: bugfix\nrecipe_version: 1\n"
         "ccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\ngate_attempts: 0\n"
         "decisions: []\n---\n",
         encoding="utf-8",
@@ -1138,10 +1138,10 @@ def test_load_run_refuses_a_leaf_symlinked_run_file(project):
     """
     other_project = project.parent / "other-project"
     (other_project / ".ccpr-state" / "runs").mkdir(parents=True)
-    victim_run = other_project / ".ccpr-state" / "runs" / "secret-playbook-zzzz.md"
+    victim_run = other_project / ".ccpr-state" / "runs" / "secret-recipe-zzzz.md"
     victim_run.write_text(
-        "---\nrun: secret-playbook-zzzz\nstatus: open\nplaybook: secret-playbook\n"
-        "playbook_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
+        "---\nrun: secret-recipe-zzzz\nstatus: open\nrecipe: secret-recipe\n"
+        "recipe_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
         "gate_attempts: 0\ndecisions: []\n---\n"
         "Confidential handover notes.\n",
         encoding="utf-8",
@@ -1158,10 +1158,10 @@ def test_load_run_refuses_a_leaf_symlinked_run_file(project):
 def test_list_open_reports_a_leaf_symlinked_run_file_as_an_issue_without_raising(project):
     other_project = project.parent / "other-project"
     (other_project / ".ccpr-state" / "runs").mkdir(parents=True)
-    victim_run = other_project / ".ccpr-state" / "runs" / "secret-playbook-zzzz.md"
+    victim_run = other_project / ".ccpr-state" / "runs" / "secret-recipe-zzzz.md"
     victim_run.write_text(
-        "---\nrun: secret-playbook-zzzz\nstatus: open\nplaybook: secret-playbook\n"
-        "playbook_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
+        "---\nrun: secret-recipe-zzzz\nstatus: open\nrecipe: secret-recipe\n"
+        "recipe_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
         "gate_attempts: 0\ndecisions: []\n---\n"
         "Confidential handover notes.\n",
         encoding="utf-8",
@@ -1173,7 +1173,7 @@ def test_list_open_reports_a_leaf_symlinked_run_file_as_an_issue_without_raising
 
     result = runs.list_open(project)
 
-    assert not any(r.run == "secret-playbook-zzzz" for r in result.runs)
+    assert not any(r.run == "secret-recipe-zzzz" for r in result.runs)
     assert any("symlink" in issue.reason.lower() for issue in result.issues)
 
 

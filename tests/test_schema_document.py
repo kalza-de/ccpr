@@ -196,7 +196,7 @@ def test_load_work_item_document_refuses_a_symlinked_file(tmp_path):
 
 
 def test_load_markdown_document_follows_a_symlink_by_default(tmp_path):
-    # Every other document kind (playbooks, agents, ...) keeps today's
+    # Every other document kind (recipes, agents, ...) keeps today's
     # behaviour -- only load_work_item_document()/load_yaml_document()
     # for the milestones file opt in to refusing a symlink.
     real = write(

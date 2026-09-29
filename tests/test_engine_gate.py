@@ -1,5 +1,5 @@
 """Tests for `ccpr.engine.gate`: judging a phase's exit criteria (or a
-playbook's definition of done) and recording the resulting verdict.
+recipe's definition of done) and recording the resulting verdict.
 
 `evaluate()` only ever runs the machine-checkable criteria (artifact,
 command) and reports every other criterion (review, manual, a no-path
@@ -18,7 +18,7 @@ import pytest
 from ccpr._vendor import yaml
 from ccpr.engine import flow, gate, gitops, integrity, runs, workitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
-from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Resolution, Source
+from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Resolution, Source
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 from ccpr.schema.criteria import (
     ArtifactCriterion,
@@ -29,7 +29,7 @@ from ccpr.schema.criteria import (
 )
 from ccpr.schema.frontmatter import extract_frontmatter
 from ccpr.schema.phase import PhaseManifest
-from ccpr.schema.playbook import MilestonePolicy, PhaseEntry, Playbook, WorkItemPolicy
+from ccpr.schema.recipe import MilestonePolicy, PhaseEntry, Recipe, WorkItemPolicy
 from ccpr.schema.run import Decision
 
 from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo
@@ -77,7 +77,7 @@ def _manifest(phase_id, *, exit=None, gate_by=None, read_only=False, tags=None, 
 
 
 def _resolution(
-    playbook_id,
+    recipe_id,
     phase_ids,
     manifests,
     *,
@@ -89,11 +89,11 @@ def _resolution(
 ):
     source = source or Source("ccpr", "ccpr", Path("/dev/null"))
     outcomes = outcomes or {}
-    playbook = Playbook(
-        id=playbook_id,
+    recipe = Recipe(
+        id=recipe_id,
         version=1,
-        title=playbook_id.title(),
-        summary="test playbook",
+        title=recipe_id.title(),
+        summary="test recipe",
         work_item=WorkItemPolicy(mode=work_item_mode),
         milestone=MilestonePolicy(mode=milestone_mode),
         phases=[PhaseEntry(use=pid, outcomes=outcomes.get(pid)) for pid in phase_ids],
@@ -112,8 +112,8 @@ def _resolution(
         )
         for pid in phase_ids
     ]
-    resolved = ResolvedPlaybook(playbook=playbook, source=source, path=Path("/dev/null"), phases=phases)
-    return Resolution(sources=[source], playbooks={playbook_id: resolved}, errors=[], warnings=[])
+    resolved = ResolvedRecipe(recipe=recipe, source=source, path=Path("/dev/null"), phases=phases)
+    return Resolution(sources=[source], recipes={recipe_id: resolved}, errors=[], warnings=[])
 
 
 # ---------------------------------------------------------------------------
@@ -672,7 +672,7 @@ def test_dod_pass_mirrors_the_work_item_to_done(project, ccpr_root):
 
 
 def test_dod_with_multiple_criteria_evaluates_every_one_of_them(project, ccpr_root):
-    """`_run_criteria()`'s DoD loop iterates `resolved.playbook.dod or
+    """`_run_criteria()`'s DoD loop iterates `resolved.recipe.dod or
     []` -- with two-or-more DoD criteria, every one of them must show up
     in the report. (`test_dod_pass_closes_the_run` alone can't catch a
     "zero criteria evaluated" regression: `_compute_verdict([])` is
@@ -1905,7 +1905,7 @@ def test_pass_with_conditions_tolerates_a_recorded_outcome_when_the_phase_has_no
     """`decide_gate()`'s `entry is not None and entry.outcomes and
     run_state.outcome is not None` guard must short-circuit on
     `entry.outcomes` before ever indexing `entry.outcomes[run_state.outcome]`.
-    A phase can have a `run_state.outcome` set from before the playbook
+    A phase can have a `run_state.outcome` set from before the recipe
     was revised to drop its `outcomes:` map entirely -- this must still
     proceed like an ordinary pass, not crash.
     """
@@ -2179,7 +2179,7 @@ def test_evaluate_workitems_epic_done_fails_when_the_run_has_no_work_item(projec
     # own resolution already declares an epic-done criterion (IC-17
     # fix pass, M4) -- start under an *older* resolution that doesn't
     # have the criterion yet, exercising the scenario the fallback
-    # below still guards: a playbook revised after the run started to
+    # below still guards: a recipe revised after the run started to
     # add the criterion, on a run that predates it.
     resolution_before = _resolution("pb", ["review"], {"review": _manifest("review")}, work_item_mode="optional")
     state = runs.start(resolution_before, "pb", project, ccpr_root)
@@ -2198,7 +2198,7 @@ def test_evaluate_workitems_epic_done_fails_when_the_work_item_is_not_an_epic(pr
     # resolution already declares an epic-done criterion (IC-17 fix
     # pass #2, item 4) -- start under an *older* resolution that
     # doesn't have the criterion yet, exercising the scenario the
-    # fallback below still guards: a playbook revised after the run
+    # fallback below still guards: a recipe revised after the run
     # started to add the criterion, on a run that predates it.
     provider = FilesWorkItemProvider(project)
     story = provider.create_item(title="Not an epic", type="story", priority="medium")

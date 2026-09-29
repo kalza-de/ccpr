@@ -6,8 +6,8 @@ from ccpr.schema.run import EntryDeclaration, LastGate, ReadOnlyBaseline, RunSta
 VALID = {
     "run": "run-2026-01",
     "status": "open",
-    "playbook": "bugfix",
-    "playbook_version": 1,
+    "recipe": "bugfix",
+    "recipe_version": 1,
     "phase": "p5-implementation",
     "iteration": 0,
     "gate_attempts": 0,

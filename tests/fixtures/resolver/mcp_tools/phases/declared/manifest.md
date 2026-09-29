@@ -15,4 +15,4 @@ mcp_tools:
 ---
 # Declared phase
 
-Fixture phase whose manifest declares mcp_tools, not overridden by the playbook.
+Fixture phase whose manifest declares mcp_tools, not overridden by the recipe.

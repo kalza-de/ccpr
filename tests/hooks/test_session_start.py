@@ -32,17 +32,17 @@ CONTEXT_COVERAGE = {
     "cases": {"normal", "degrades_gracefully"},
 }
 
-PLAYBOOK_MD = """---
+RECIPE_MD = """---
 id: guard-test
 version: 1
 title: Guard Test
-summary: fixture playbook for the session-start hook's entry-script tests.
+summary: fixture recipe for the session-start hook's entry-script tests.
 work_item:
   mode: none
 phases:
   - use: impl-phase
 ---
-Fixture playbook.
+Fixture recipe.
 """
 
 PHASE_MANIFEST_MD = """---
@@ -67,9 +67,9 @@ def _new_project(tmp_path, name="project"):
     project = tmp_path / name
     init_repo(project)
     local = project / ".ccpr-local"
-    (local / "playbooks").mkdir(parents=True, exist_ok=True)
+    (local / "recipes").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "impl-phase").mkdir(parents=True, exist_ok=True)
-    (local / "playbooks" / "guard-test.md").write_text(PLAYBOOK_MD, encoding="utf-8")
+    (local / "recipes" / "guard-test.md").write_text(RECIPE_MD, encoding="utf-8")
     (local / "phases" / "impl-phase" / "manifest.md").write_text(PHASE_MANIFEST_MD, encoding="utf-8")
     return project
 

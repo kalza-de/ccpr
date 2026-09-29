@@ -3,7 +3,7 @@
 
 Content tests, not schema tests: `ccpr check` (see test_cli.py) and
 `tests/test_resolver.py`'s
-`test_resolver_resolves_a_fixture_playbook_using_both_library_phases`
+`test_resolver_resolves_a_fixture_recipe_using_both_library_phases`
 already validate these against their schemas and cross-file
 references. This file checks the *content* ccpr ships as reusable
 building blocks -- guards that a schema/resolver pass can't express,

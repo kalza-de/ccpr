@@ -16,10 +16,10 @@ from _engine_test_helpers import init_repo  # noqa: E402
 
 from ccpr.engine import flow
 from ccpr.hooks.team import CORE_PACK, TeamGuardFailure, allowed_agents, decide
-from ccpr.resolver import ResolvedPhaseEntry, ResolvedPlaybook, Source
+from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Source
 from ccpr.schema.criteria import ManualCriterion, ReviewCriterion
 from ccpr.schema.phase import PhaseManifest
-from ccpr.schema.playbook import PhaseEntry, Playbook, WorkItemPolicy
+from ccpr.schema.recipe import PhaseEntry, Recipe, WorkItemPolicy
 from ccpr.schema.run import RunState
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -39,13 +39,13 @@ def _phase_manifest(phase_id, *, team, gate_by=None, exit_criteria=None):
     )
 
 
-def _resolved_playbook(phase_id, *, team, gate_by=None, exit_criteria=None, dod=None):
+def _resolved_recipe(phase_id, *, team, gate_by=None, exit_criteria=None, dod=None):
     manifest = _phase_manifest(phase_id, team=team, gate_by=gate_by, exit_criteria=exit_criteria)
-    playbook = Playbook(
-        id="fixture-playbook",
+    recipe = Recipe(
+        id="fixture-recipe",
         version=1,
         title="Fixture",
-        summary="fixture playbook",
+        summary="fixture recipe",
         work_item=WorkItemPolicy(mode="none"),
         phases=[PhaseEntry(use=phase_id)],
         dod=dod,
@@ -60,17 +60,17 @@ def _resolved_playbook(phase_id, *, team, gate_by=None, exit_criteria=None, dod=
         outcomes=None,
         repeat=None,
     )
-    return ResolvedPlaybook(
-        playbook=playbook, source=Source("ccpr", "ccpr", Path("/dev/null")), path=Path("/dev/null"), phases=[entry]
+    return ResolvedRecipe(
+        recipe=recipe, source=Source("ccpr", "ccpr", Path("/dev/null")), path=Path("/dev/null"), phases=[entry]
     )
 
 
 def _run_state(phase_id, *, gate_passed=False):
     return RunState(
-        run="fixture-playbook-0001",
+        run="fixture-recipe-0001",
         status="open",
-        playbook="fixture-playbook",
-        playbook_version=1,
+        recipe="fixture-recipe",
+        recipe_version=1,
         ccpr_ref="deadbeef",
         phase=phase_id,
         iteration=0,
@@ -81,7 +81,7 @@ def _run_state(phase_id, *, gate_passed=False):
 
 
 def test_core_pack_is_always_allowed_even_with_an_empty_team():
-    resolved = _resolved_playbook("impl", team=[])
+    resolved = _resolved_recipe("impl", team=[])
     run_state = _run_state("impl")
 
     allowed = allowed_agents(resolved, run_state, dod_due=False)
@@ -100,7 +100,7 @@ def test_core_pack_includes_the_builtin_read_only_agents():
 
 
 def test_effective_team_members_are_allowed():
-    resolved = _resolved_playbook("impl", team=["debugger", "senior-developer"])
+    resolved = _resolved_recipe("impl", team=["debugger", "senior-developer"])
     run_state = _run_state("impl")
 
     allowed = allowed_agents(resolved, run_state, dod_due=False)
@@ -110,7 +110,7 @@ def test_effective_team_members_are_allowed():
 
 
 def test_agent_outside_team_core_pack_and_judges_is_not_allowed():
-    resolved = _resolved_playbook("impl", team=["debugger"])
+    resolved = _resolved_recipe("impl", team=["debugger"])
     run_state = _run_state("impl")
 
     allowed = allowed_agents(resolved, run_state, dod_due=False)
@@ -119,7 +119,7 @@ def test_agent_outside_team_core_pack_and_judges_is_not_allowed():
 
 
 def test_phase_gate_by_judge_is_allowed_even_when_not_on_the_team():
-    resolved = _resolved_playbook("impl", team=["debugger"], gate_by="code-reviewer")
+    resolved = _resolved_recipe("impl", team=["debugger"], gate_by="code-reviewer")
     run_state = _run_state("impl")
 
     allowed = allowed_agents(resolved, run_state, dod_due=False)
@@ -128,7 +128,7 @@ def test_phase_gate_by_judge_is_allowed_even_when_not_on_the_team():
 
 
 def test_phase_review_exit_criterion_judge_is_allowed_even_when_not_on_the_team():
-    resolved = _resolved_playbook(
+    resolved = _resolved_recipe(
         "impl",
         team=["debugger"],
         exit_criteria=[ReviewCriterion(type="review", by="qa-tester", check="looks good")],
@@ -141,7 +141,7 @@ def test_phase_review_exit_criterion_judge_is_allowed_even_when_not_on_the_team(
 
 
 def test_dod_judges_are_excluded_when_dod_is_not_due():
-    resolved = _resolved_playbook(
+    resolved = _resolved_recipe(
         "impl",
         team=["debugger"],
         dod=[ReviewCriterion(type="review", by="security-master", check="dod check")],
@@ -154,7 +154,7 @@ def test_dod_judges_are_excluded_when_dod_is_not_due():
 
 
 def test_dod_judges_are_included_when_dod_is_due():
-    resolved = _resolved_playbook(
+    resolved = _resolved_recipe(
         "impl",
         team=["debugger"],
         dod=[ReviewCriterion(type="review", by="security-master", check="dod check")],
@@ -167,7 +167,7 @@ def test_dod_judges_are_included_when_dod_is_due():
 
 
 def test_unknown_phase_raises_team_guard_failure():
-    resolved = _resolved_playbook("impl", team=["debugger"])
+    resolved = _resolved_recipe("impl", team=["debugger"])
     run_state = _run_state("does-not-exist")
 
     with pytest.raises(TeamGuardFailure):
@@ -179,7 +179,7 @@ def test_dod_due_matches_flow_next_action_classification():
     reimplemented here): a gate-passed, last-phase, no-outcome run
     state is exactly what flow.next_action() reports as DodDue.
     """
-    resolved = _resolved_playbook("impl", team=["debugger"])
+    resolved = _resolved_recipe("impl", team=["debugger"])
     run_state = _run_state("impl", gate_passed=True)
 
     assert isinstance(flow.next_action(resolved, run_state), flow.DodDue)

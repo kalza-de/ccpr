@@ -1,7 +1,7 @@
 """Tests for the inbox ingest engine (`ccpr.engine.inbox`): turns
 free-form findings an agent drops into `.ccpr-state/inbox/incoming/`
 into validated, deduplicated `.ccpr-state/inbox/entries/<id>.md`
-files, per playbook.
+files, per recipe.
 """
 
 import os

@@ -2,13 +2,13 @@
 
 Runs the real entry script as a subprocess (see tests/hooks/helpers.py)
 against real temp git projects, wired the same way `ccpr init` wires a
-consuming project: `.ccpr-local/playbooks/` + `.ccpr-local/phases/`
+consuming project: `.ccpr-local/recipes/` + `.ccpr-local/phases/`
 fixture files, a run started via `ccpr.engine.runs.start()`, and a
 session bound to it via `ccpr.engine.session.bind()`. `ccpr_root` (the
 directory containing `hooks/`) is always this repo's own checkout --
 that's what `hooks/team_guard.py`'s own on-disk location resolves to,
 the same way `hooks/example_guard.py` does -- so every fixture
-playbook/phase below references real shipped agent names
+recipe/phase below references real shipped agent names
 (`agents/*.md`), not fixture-only ones.
 
 See tests/test_hook_team.py for the pure `allowed_agents()`/`decide()`
@@ -43,17 +43,17 @@ GUARD_COVERAGE = {
     "cases": {"allowed", "forbidden", "broken_input"},
 }
 
-PLAYBOOK_MD = """---
+RECIPE_MD = """---
 id: guard-test
 version: 1
 title: Guard Test
-summary: fixture playbook for the team guard's entry-script tests.
+summary: fixture recipe for the team guard's entry-script tests.
 work_item:
   mode: none
 phases:
   - use: impl-phase
 ---
-Fixture playbook.
+Fixture recipe.
 """
 
 PHASE_MANIFEST_MD = """---
@@ -75,11 +75,11 @@ exit:
 Fixture phase.
 """
 
-DOD_PLAYBOOK_MD = """---
+DOD_RECIPE_MD = """---
 id: guard-test-dod
 version: 1
 title: Guard Test Dod
-summary: fixture playbook with a definition-of-done review criterion.
+summary: fixture recipe with a definition-of-done review criterion.
 work_item:
   mode: none
 phases:
@@ -89,30 +89,30 @@ dod:
     by: security-master
     check: "dod review"
 ---
-Fixture playbook with a DoD judge.
+Fixture recipe with a DoD judge.
 """
 
 
-def _write_fixture_playbooks(project_root, *, include_dod=False):
+def _write_fixture_recipes(project_root, *, include_dod=False):
     local = project_root / ".ccpr-local"
-    (local / "playbooks").mkdir(parents=True, exist_ok=True)
+    (local / "recipes").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "impl-phase").mkdir(parents=True, exist_ok=True)
 
-    (local / "playbooks" / "guard-test.md").write_text(PLAYBOOK_MD, encoding="utf-8")
+    (local / "recipes" / "guard-test.md").write_text(RECIPE_MD, encoding="utf-8")
     (local / "phases" / "impl-phase" / "manifest.md").write_text(PHASE_MANIFEST_MD, encoding="utf-8")
     if include_dod:
-        (local / "playbooks" / "guard-test-dod.md").write_text(DOD_PLAYBOOK_MD, encoding="utf-8")
+        (local / "recipes" / "guard-test-dod.md").write_text(DOD_RECIPE_MD, encoding="utf-8")
 
 
 def _new_project(tmp_path, name="project", *, include_dod=False):
     project = tmp_path / name
     init_repo(project)
-    _write_fixture_playbooks(project, include_dod=include_dod)
+    _write_fixture_recipes(project, include_dod=include_dod)
     return project
 
 
 def _bare_project(tmp_path, name="project"):
-    """A real git project with no fixture playbooks -- for cases that
+    """A real git project with no fixture recipes -- for cases that
     never get as far as resolving one (no bound run, broken input,
     unsafe session id, ...).
     """
@@ -121,10 +121,10 @@ def _bare_project(tmp_path, name="project"):
     return project
 
 
-def _start_run(project_root, playbook_id="guard-test", *, gate_passed=False):
+def _start_run(project_root, recipe_id="guard-test", *, gate_passed=False):
     resolution = resolve(REPO_ROOT, project_root=project_root, config=None)
     assert resolution.errors == [], resolution.errors
-    run_state = runs.start(resolution, playbook_id, project_root, REPO_ROOT)
+    run_state = runs.start(resolution, recipe_id, project_root, REPO_ROOT)
     if gate_passed:
         run_state = runs.update(project_root, run_state.run, gate_passed=True)
     return run_state
@@ -275,7 +275,7 @@ def test_review_exit_criterion_judge_is_allowed_even_when_not_on_the_team(tmp_pa
 
 def test_dod_judge_is_blocked_before_the_dod_is_due(tmp_path):
     project = _new_project(tmp_path, include_dod=True)
-    run_state = _start_run(project, playbook_id="guard-test-dod", gate_passed=False)
+    run_state = _start_run(project, recipe_id="guard-test-dod", gate_passed=False)
     session.bind(project, "sess-dod-not-due", run_state.run)
 
     result = _run(_payload("sess-dod-not-due", subagent_type="security-master"), project_dir=project)
@@ -286,7 +286,7 @@ def test_dod_judge_is_blocked_before_the_dod_is_due(tmp_path):
 
 def test_dod_judge_is_allowed_once_the_dod_is_due(tmp_path):
     project = _new_project(tmp_path, include_dod=True)
-    run_state = _start_run(project, playbook_id="guard-test-dod", gate_passed=True)
+    run_state = _start_run(project, recipe_id="guard-test-dod", gate_passed=True)
     session.bind(project, "sess-dod-due", run_state.run)
 
     result = _run(_payload("sess-dod-due", subagent_type="security-master"), project_dir=project)
@@ -446,8 +446,8 @@ def test_guard_call_is_well_within_the_harness_deadline(tmp_path):
 
     assert result.returncode == 0, result.stderr
     # DEFAULT_DEADLINE_SECONDS is 10s; a guard that resolves the whole
-    # playbook tree on every call should stay far below that against a
-    # realistic (single-playbook) fixture. No hard assertion beyond
+    # recipe tree on every call should stay far below that against a
+    # realistic (single-recipe) fixture. No hard assertion beyond
     # "comfortably inside the deadline" -- the real number is reported
     # back, not pinned, since CI/dev-box noise makes a tight bound
     # flaky.
