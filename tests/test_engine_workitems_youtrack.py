@@ -172,9 +172,9 @@ class _FakeYouTrack:
         self.issues = {}
         self._next_id = 1
         self._next_internal_id = 1
-        self.bundle_values = {"Fix versions": []}
+        self.bundle_values = {"Fix versions": [], "Sprints": []}
         self.custom_field_ids = {"Type": "pcf-type", "State": "pcf-state", "Priority": "pcf-priority",
-                                  "Fix versions": "pcf-fixversions"}
+                                  "Fix versions": "pcf-fixversions", "Sprints": "pcf-sprints"}
         self.commands = []
         self.seen_urls = []
         self.issue_update_bodies = []
@@ -1542,3 +1542,156 @@ def test_propose_mappings_rejects_a_malformed_project_shape_before_any_request(f
         propose_mappings("https://youtrack.invalid", fake.token, "PROJ/../../../admin/users", request_json=fake)
 
     assert fake.seen_urls == []
+
+
+# -- sprints -----------------------------------------------------------------
+
+
+def _sprint_field(*names, field_name="Sprints"):
+    return {
+        "name": field_name,
+        "$type": "MultiVersionIssueCustomField",
+        "value": [{"name": n} for n in names],
+    }
+
+
+def _fields_with_sprints(*names, field_name="Sprints"):
+    fields = _basic_fields()
+    fields["customFields"].append(_sprint_field(*names, field_name=field_name))
+    return fields
+
+
+def test_get_item_reads_the_sprint_from_a_single_sprints_value(provider, fake):
+    fake.seed_issue("TEST-1", **_fields_with_sprints("TESTPROJ Sprint 1"))
+
+    assert provider.get_item("TEST-1").fields.sprint == "TESTPROJ Sprint 1"
+
+
+def test_get_item_without_a_sprints_field_has_no_sprint(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+
+    assert provider.get_item("TEST-1").fields.sprint is None
+
+
+def test_get_item_with_an_empty_sprints_field_has_no_sprint(provider, fake):
+    fake.seed_issue("TEST-1", **_fields_with_sprints())
+
+    assert provider.get_item("TEST-1").fields.sprint is None
+
+
+def test_get_item_refuses_more_than_one_sprints_value_loudly(provider, fake):
+    fake.seed_issue("TEST-1", **_fields_with_sprints("TESTPROJ Sprint 1", "TESTPROJ Sprint 2"))
+
+    with pytest.raises(WorkItemValidationError, match="sprint") as exc_info:
+        provider.get_item("TEST-1")
+
+    assert "TEST-1" in str(exc_info.value)
+    assert "TESTPROJ Sprint 2" in str(exc_info.value)
+
+
+def test_the_sprint_field_name_comes_from_the_config(fake, tmp_path):
+    fake.custom_field_ids["Iterations"] = "pcf-iterations"
+    fake.bundle_values["Iterations"] = [{"name": "TESTPROJ Sprint 1"}]
+    custom = YouTrackWorkItemProvider(
+        tmp_path, make_config(sprint_field="Iterations"), token=fake.token, request_json=fake
+    )
+    fake.seed_issue("TEST-1", **_fields_with_sprints("TESTPROJ Sprint 1", field_name="Iterations"))
+    fake.seed_issue("TEST-2", **_fields_with_sprints("TESTPROJ Sprint 1", "TESTPROJ Sprint 2"))  # default field: ignored
+
+    assert custom.get_item("TEST-1").fields.sprint == "TESTPROJ Sprint 1"
+    assert custom.get_item("TEST-2").fields.sprint is None
+    assert [s.name for s in custom.list_sprints()] == ["TESTPROJ Sprint 1"]
+
+
+def test_list_items_filters_by_sprint(provider, fake):
+    fake.seed_issue("TEST-1", **_fields_with_sprints("TESTPROJ Sprint 1"))
+    fake.seed_issue("TEST-2", **_fields_with_sprints("TESTPROJ Sprint 2"))
+    fake.seed_issue("TEST-3", **_basic_fields())
+
+    items = provider.list_items(sprint="TESTPROJ Sprint 1")
+
+    assert [i.fields.id for i in items] == ["TEST-1"]
+
+
+def test_list_sprints_reads_the_sprints_bundle(provider, fake):
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}, {"name": "TESTPROJ Sprint 2"}]
+
+    assert [s.name for s in provider.list_sprints()] == ["TESTPROJ Sprint 1", "TESTPROJ Sprint 2"]
+
+
+def test_list_sprints_reports_a_missing_sprint_field_as_the_projects_own_gap(provider, fake):
+    del fake.custom_field_ids["Sprints"]
+
+    with pytest.raises(WorkItemError, match="Sprints"):
+        provider.list_sprints()
+
+
+def test_create_sprint_adds_a_bundle_value(provider, fake):
+    sprint = provider.create_sprint("TESTPROJ Sprint 1")
+
+    assert sprint.name == "TESTPROJ Sprint 1"
+    assert fake.bundle_values["Sprints"] == [{"name": "TESTPROJ Sprint 1"}]
+    assert fake.bundle_values["Fix versions"] == []
+
+
+def test_create_sprint_rejects_a_duplicate_name(provider, fake):
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}]
+
+    with pytest.raises(WorkItemValidationError, match="already exists"):
+        provider.create_sprint("TESTPROJ Sprint 1")
+
+
+def test_sprint_key_is_the_projects_short_name(provider):
+    assert provider.sprint_key() == "TESTPROJ"
+
+
+def test_create_item_writes_the_sprint_into_the_sprints_field(provider, fake):
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}]
+
+    item = provider.create_item(title="X", type="story", priority="medium", sprint="TESTPROJ Sprint 1")
+
+    assert item.fields.sprint == "TESTPROJ Sprint 1"
+
+
+def test_create_item_rejects_an_unknown_sprint(provider):
+    with pytest.raises(WorkItemValidationError, match="unknown sprint"):
+        provider.create_item(title="X", type="story", priority="medium", sprint="TESTPROJ Sprint 9")
+
+
+def test_update_item_sets_and_clears_the_sprint(provider, fake):
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}]
+    created = provider.create_item(title="X", type="story", priority="medium")
+
+    assigned = provider.update_item(created.fields.id, sprint="TESTPROJ Sprint 1")
+    cleared = provider.update_item(created.fields.id, sprint=None)
+
+    assert assigned.fields.sprint == "TESTPROJ Sprint 1"
+    assert cleared.fields.sprint is None
+
+
+def test_update_item_sends_only_the_sprints_field_for_a_sprint_change(provider, fake):
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}]
+    created = provider.create_item(title="X", type="story", priority="medium")
+    fake.issue_update_bodies.clear()
+
+    provider.update_item(created.fields.id, sprint="TESTPROJ Sprint 1")
+
+    _, sent_body = fake.issue_update_bodies[0]
+    assert [cf["name"] for cf in sent_body["customFields"]] == ["Sprints"]
+
+
+def test_update_item_replaces_the_sprint_instead_of_adding_a_second_one(provider, fake):
+    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}, {"name": "TESTPROJ Sprint 2"}]
+    created = provider.create_item(title="X", type="story", priority="medium", sprint="TESTPROJ Sprint 1")
+
+    provider.update_item(created.fields.id, sprint="TESTPROJ Sprint 2")
+
+    sprint_field = next(cf for cf in fake.issues[created.fields.id]["customFields"] if cf["name"] == "Sprints")
+    assert sprint_field["value"] == [{"name": "TESTPROJ Sprint 2"}]
+
+
+def test_update_item_rejects_an_unknown_sprint(provider):
+    created = provider.create_item(title="X", type="story", priority="medium")
+
+    with pytest.raises(WorkItemValidationError, match="unknown sprint"):
+        provider.update_item(created.fields.id, sprint="TESTPROJ Sprint 9")

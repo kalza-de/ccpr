@@ -581,3 +581,101 @@ def test_a_write_op_does_not_mislabel_an_oserror_from_its_own_body_as_a_lock_pro
 
     with pytest.raises(OSError, match="disk full"):
         provider.create_milestone("Sprint 24")
+
+
+# -- sprints ----------------------------------------------------------------
+
+
+def test_list_sprints_on_an_empty_store_is_empty(provider):
+    assert provider.list_sprints() == []
+
+
+def test_create_sprint_and_list_sprints_round_trip_through_the_sprints_file(project, provider):
+    created = provider.create_sprint("APP Sprint 1")
+    provider.create_sprint("APP Sprint 2")
+
+    assert created.name == "APP Sprint 1"
+    assert [s.name for s in provider.list_sprints()] == ["APP Sprint 1", "APP Sprint 2"]
+    assert (project / ".ccpr-state" / "sprints.yml").is_file()
+
+
+def test_create_sprint_rejects_a_duplicate_name(provider):
+    provider.create_sprint("APP Sprint 1")
+
+    with pytest.raises(workitems.WorkItemValidationError, match="already exists"):
+        provider.create_sprint("APP Sprint 1")
+
+
+def test_create_sprint_rejects_an_empty_name(provider):
+    with pytest.raises(workitems.WorkItemValidationError):
+        provider.create_sprint("  ")
+
+
+def test_an_item_can_be_created_with_a_known_sprint(provider):
+    provider.create_sprint("APP Sprint 1")
+
+    item = provider.create_item(title="X", type="task", priority="low", sprint="APP Sprint 1")
+
+    assert item.fields.sprint == "APP Sprint 1"
+    assert provider.get_item(item.fields.id).fields.sprint == "APP Sprint 1"
+
+
+def test_create_item_with_an_unknown_sprint_is_rejected(provider):
+    with pytest.raises(workitems.WorkItemValidationError, match="unknown sprint"):
+        provider.create_item(title="X", type="task", priority="low", sprint="APP Sprint 9")
+
+
+def test_update_item_sets_and_clears_the_sprint(provider):
+    provider.create_sprint("APP Sprint 1")
+    item = provider.create_item(title="X", type="task", priority="low")
+
+    assigned = provider.update_item(item.fields.id, sprint="APP Sprint 1")
+    cleared = provider.update_item(item.fields.id, sprint=None)
+
+    assert assigned.fields.sprint == "APP Sprint 1"
+    assert cleared.fields.sprint is None
+    assert provider.get_item(item.fields.id).fields.sprint is None
+
+
+def test_update_item_with_an_unknown_sprint_is_rejected_and_changes_nothing(provider):
+    item = provider.create_item(title="X", type="task", priority="low")
+
+    with pytest.raises(workitems.WorkItemValidationError, match="unknown sprint"):
+        provider.update_item(item.fields.id, sprint="APP Sprint 9")
+
+    assert provider.get_item(item.fields.id).fields.sprint is None
+
+
+def test_update_item_without_a_sprint_argument_leaves_the_sprint_alone(provider):
+    provider.create_sprint("APP Sprint 1")
+    item = provider.create_item(title="X", type="task", priority="low", sprint="APP Sprint 1")
+
+    updated = provider.update_item(item.fields.id, title="Renamed")
+
+    assert updated.fields.sprint == "APP Sprint 1"
+
+
+def test_list_items_filters_by_sprint(provider):
+    provider.create_sprint("APP Sprint 1")
+    provider.create_sprint("APP Sprint 2")
+    in_one = provider.create_item(title="One", type="task", priority="low", sprint="APP Sprint 1")
+    provider.create_item(title="Two", type="task", priority="low", sprint="APP Sprint 2")
+    provider.create_item(title="None", type="task", priority="low")
+
+    items = provider.list_items(sprint="APP Sprint 1")
+
+    assert [i.fields.id for i in items] == [in_one.fields.id]
+
+
+def test_sprint_key_defaults_to_the_project_folder_name(project):
+    assert FilesWorkItemProvider(project).sprint_key() == project.name
+
+
+def test_sprint_key_prefers_the_configured_project_key(project):
+    assert FilesWorkItemProvider(project, project_key="APP").sprint_key() == "APP"
+
+
+def test_get_provider_hands_the_project_key_to_a_files_provider(project):
+    provider = workitems.get_provider(project, WorkItemsConfig(provider="files"), project_key="APP")
+
+    assert provider.sprint_key() == "APP"
