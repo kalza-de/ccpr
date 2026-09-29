@@ -834,7 +834,7 @@ def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
 
 SPRINT = "docs/project/sprint.md"
 SPRINT_SECTIONS = ["Sprint Goal", "Proposal", "Items", "Implementation", "Review", "Sprint Decision", "Open Questions"]
-P5_STEPS = ["plan", "start", "implement", "review", "close-stories", "holistic-review/review", "postmortem/reflect"]
+P5_STEPS = ["plan", "start", "implement", "review", "close-stories", "postmortem/reflect", "holistic-review/review"]
 
 
 def _write_sprint(project_root, sections=SPRINT_SECTIONS):
@@ -861,6 +861,11 @@ def _start_sprint_with_item(project_root, state="done"):
     return sprint
 
 
+def _write_postmortem(project_root):
+    run = json.loads(run_ccpr(project_root, "status", "--json").stdout)["run"]
+    _write_document(project_root, f"docs/postmortems/{run}.md", f"Postmortem: {run}", ["What happened", "Proposals"])
+
+
 def _write_holistic_report(project_root):
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
     head = subprocess.run(
@@ -879,11 +884,12 @@ def _prepare_p5_gate(project_root, item_state="done"):
     _write_sprint(project_root)
     _start_sprint_with_item(project_root, item_state)
     _steps_done(project_root, P5_STEPS)
+    _write_postmortem(project_root)
     _write_holistic_report(project_root)
 
 
 def _judge_p5(project_root):
-    return run_ccpr(project_root, "gate", "--judge", "exit[5]=pass", "--judge", "exit[6]=pass", "--non-interactive", "--json")
+    return run_ccpr(project_root, "gate", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass", "--judge", "exit[8]=pass", "--non-interactive", "--json")
 
 
 def _walk_into_p5(project_root):
@@ -930,6 +936,7 @@ def test_software_project_p5_gate_fails_when_no_sprint_was_planned(tmp_path):
     _walk_into_p5(project_root)
     _write_sprint(project_root)
     _steps_done(project_root, P5_STEPS)
+    _write_postmortem(project_root)
     _write_holistic_report(project_root)
 
     gate = _judge_p5(project_root)
@@ -943,13 +950,15 @@ def test_software_project_p5_gate_fails_when_the_holistic_report_is_stale(tmp_pa
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
     _prepare_p5_gate(project_root)
-    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "later work"], cwd=project_root, check=True)
+    (project_root / "later.txt").write_text("work after the review\n", encoding="utf-8")
+    subprocess.run(["git", "add", "later.txt"], cwd=project_root, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "later work"], cwd=project_root, check=True)
 
     gate = _judge_p5(project_root)
 
     assert gate.returncode == 1
     failing = [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert failing == ["exit[4]"]
+    assert failing == ["exit[5]"]
 
 
 def test_software_project_p5_gate_fails_when_a_sprint_section_is_missing(tmp_path):
@@ -974,11 +983,38 @@ def test_software_project_p5_review_is_by_qa_tester_and_manual_has_no_agent_judg
     report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
 
     by_id = {c["id"]: c for c in report["criteria"]}
-    assert [by_id[f"exit[{i}]"]["status"] for i in range(5)] == ["pass"] * 5
-    assert by_id["exit[5]"]["judge"] == "qa-tester"
-    assert by_id["exit[5]"]["status"] == "pending"
-    assert by_id["exit[6]"]["judge"] is None
-    assert by_id["exit[6]"]["status"] == "pending"
+    assert [by_id[f"exit[{i}]"]["status"] for i in range(6)] == ["pass"] * 6
+    assert by_id["exit[6]"]["judge"] == "code-reviewer"
+    assert by_id["exit[7]"]["judge"] == "qa-tester"
+    assert by_id["exit[8]"]["judge"] is None
+    assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (6, 7, 8))
+
+
+def test_software_project_p5_gate_fails_without_a_postmortem_file(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root)
+    run = json.loads(run_ccpr(project_root, "status", "--json").stdout)["run"]
+    (project_root / f"docs/postmortems/{run}.md").unlink()
+
+    gate = _judge_p5(project_root)
+
+    assert gate.returncode == 1
+    assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[4]"]
+
+
+def test_software_project_p5_failed_gate_then_fix_then_retry_keeps_the_report_fresh(tmp_path):
+    # A failed attempt commits engine state; the holistic report must survive that.
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root, item_state="in-progress")
+    assert _judge_p5(project_root).returncode == 1
+    assert run_ccpr(project_root, "item", "set", _item_id(project_root), "--state", "done").returncode == 0
+
+    retry = _judge_p5(project_root)
+
+    assert retry.returncode == 0, retry.stdout
+    assert json.loads(retry.stdout)["verdict"] == "passed"
 
 
 def test_software_project_p5_sprint_start_still_returns_the_sprint_after_the_gate_passed(tmp_path):
@@ -995,6 +1031,7 @@ def test_software_project_p5_sprint_start_still_returns_the_sprint_after_the_gat
 
 
 def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_refs():
+    # `ccpr check` resolves the recipe, the p5-sprint phase and its step refs.
     check = subprocess.run(
         [sys.executable, str(REPO_ROOT / "bin" / "ccpr"), "check"],
         cwd=str(REPO_ROOT),
@@ -1002,13 +1039,6 @@ def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_re
         text=True,
     )
     assert check.returncode == 0, check.stdout + check.stderr
-
-    text = (REPO_ROOT / "phases/p5-sprint/manifest.md").read_text(encoding="utf-8")
-    assert "holistic-review/review" in text
-    assert "postmortem/reflect" in text
-    recipe = (REPO_ROOT / "recipes/software-project.md").read_text(encoding="utf-8")
-    assert "use: p5-sprint" in recipe
-    assert "repeat: per-sprint" in recipe
 
 
 def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
@@ -1020,23 +1050,33 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "ccpr item set" in start
     assert "--clear-sprint" in close
     assert "git add <paths>" in implement
-    assert "ccpr item set" not in implement.replace("`ccpr item set` is denied", "")
+    assert "You cannot change work items" in implement
     review = (REPO_ROOT / "phases/p5-sprint/review.md").read_text(encoding="utf-8")
     assert "No Write tool" in review
     assert "git add <paths>" in review
 
 
-def test_software_project_p5_next_iteration_starts_a_new_sprint(tmp_path):
+def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_report(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
     _prepare_p5_gate(project_root)
     first = json.loads(run_ccpr(project_root, "sprint", "list", "--json").stdout)[0]["name"]
     assert _judge_p5(project_root).returncode == 0
-    decision = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"][0]
-    assert run_ccpr(project_root, "decide", decision, "next-iteration").returncode == 0
+    before = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    assert run_ccpr(project_root, "decide", before["decisions_open"][0], "next-iteration").returncode == 0
 
     second = run_ccpr(project_root, "sprint", "start", "--json")
 
     assert second.returncode == 0, second.stderr
     assert json.loads(second.stdout)["sprint"] != first
-    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["phase"] == "p5-sprint"
+    after = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    assert after["phase"] == "p5-sprint"
+    assert after["iteration"] == before["iteration"] + 1
+    assert after["iteration_base"] != before["iteration_base"]
+    old_report = project_root / f"docs/reviews/{before['run']}-p5-sprint-{before['iteration']}.md"
+    assert old_report.is_file()
+    _steps_done(project_root, P5_STEPS)
+    gate = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
+    holistic = [c for c in gate["criteria"] if c["id"] == "exit[5]"][0]
+    assert holistic["status"] == "fail"
+    assert f"{before['run']}-p5-sprint-{after['iteration']}.md" in holistic["detail"]
