@@ -281,9 +281,9 @@ def test_bash_write_via_git_update_index_is_denied(tmp_path):
         ("cp evil.md .git/ccpr/RUN-HASHES/run-xyz", "run-hashes"),
         ("rm -rf ccpr/sessions", "ccpr/sessions"),
         ("rm -rf CCPR/Sessions", "ccpr/sessions"),
-        ("echo x > .git/config", ".git/"),
-        ("echo x > .GIT/config", ".git/"),
-        ("echo x > .git\\config", ".git/"),
+        ("echo x > .git/config", ".git"),
+        ("echo x > .GIT/config", ".git"),
+        ("echo x > .git\\config", ".git"),
     ],
 )
 def test_bash_command_naming_a_protected_fragment_is_denied(tmp_path, command, fragment):
@@ -337,9 +337,6 @@ def test_bash_fragment_hidden_in_a_later_segment_is_denied(tmp_path):
         ".ccpr/bin/ccpr runs start --help 2>&1",
         ".ccpr/bin/ccpr status --json 2>&1 | head",
         ".ccpr/bin/ccpr status 2>/dev/null",
-        "cat .ccpr/playbooks/bugfix.md",
-        "grep -r gate .ccpr/phases",
-        "ls .ccpr-local-notes",
         "cat-2 foo",
         "cat.sh foo",
         "cat f 2>&1",
@@ -402,17 +399,6 @@ def test_bash_subagent_writing_its_own_memory_dir_is_allowed(tmp_path):
 
     assert result.allowed
 
-
-def test_bash_read_only_agent_may_still_run_a_read_only_command(tmp_path):
-    payload = _payload(
-        tool_name="Bash",
-        tool_input={"command": "cat src/main.py"},
-        agent_type="code-reviewer",
-    )
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert result.allowed
 
 
 # --- ccpr item/milestone mutation restricted to planning agents (IC-17) -----
@@ -601,7 +587,7 @@ def test_bash_write_into_dot_git_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
-    assert ".git/" in _fragments_mentioned(result.reason)
+    assert ".git" in _fragments_mentioned(result.reason)
 
 
 def test_write_into_the_git_common_dir_outside_the_project_root_is_denied(tmp_path):
@@ -1144,3 +1130,153 @@ def test_no_project_root_resolvable_is_denied():
 
     assert not result.allowed
     assert "could not determine the project root" in result.reason
+
+
+# --- Bash: fix pass (separators, .ccpr/ wrapper exemption, .git boundary) ---
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    ["true;", "true ;", "x&&", "x||", "x|", "x&", "(", "{ ", "$(", "x\n", "`"],
+)
+def test_bash_work_item_mutation_after_any_shell_separator_is_denied_for_a_non_planning_agent(tmp_path, prefix):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": f"{prefix}ccpr item add --title x --type task --priority low"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+@pytest.mark.parametrize("verb", ["item set y", "milestone add z"])
+def test_bash_other_work_item_mutations_after_a_separator_are_denied(tmp_path, verb):
+    payload = _payload(
+        tool_name="Bash", tool_input={"command": f"true;ccpr {verb}"}, agent_type="senior-developer"
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo x > .ccpr/hooks/evil.py",
+        "sed -i s/a/b/ .ccpr/hooks/x.py",
+        "cat .ccpr/playbooks/x.md",
+        "grep -r gate .ccpr/phases",
+        ".ccpr/bin/ccpr status && echo x > .ccpr/hooks/evil.py",
+        "rm -rf $CLAUDE_PROJECT_DIR/.ccpr/hooks",
+    ],
+)
+def test_bash_command_naming_the_ccpr_submodule_is_denied(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr/" in _fragments_mentioned(result.reason)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ".ccpr/bin/ccpr status",
+        ".ccpr/bin/ccpr gate x",
+        "$CLAUDE_PROJECT_DIR/.ccpr/bin/ccpr status --json",
+        "${CLAUDE_PROJECT_DIR}/.ccpr/bin/ccpr status",
+        ".ccpr/bin/ccpr",
+        ".ccpr/bin/ccpr status && .ccpr/bin/ccpr runs --json",
+    ],
+)
+def test_bash_engine_wrapper_invocation_is_exempt_from_the_ccpr_fragment(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_ccpr_fragment_does_not_match_the_state_and_local_directories(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "cat .ccpr-state/runs/a.md"})
+
+    fragments = _fragments_mentioned(_decide(payload, project_root=tmp_path).reason)
+
+    assert fragments == ".ccpr-state"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd .git",
+        "ls .git",
+        "git -C .git config x y",
+        "echo x > .git",
+        "echo x >.git",
+        "cp a $PWD/.git",
+        "cat './.git'",
+        "true;.git/config",
+        "git --git-dir=.git status",
+    ],
+)
+def test_bash_dot_git_at_a_word_boundary_is_denied_with_or_without_a_slash(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".git" in _fragments_mentioned(result.reason)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cat .gitignore",
+        "cat .gitattributes",
+        "ls .github/workflows",
+        "git clone https://example.com/repo.git",
+        "git remote add o https://example.com/repo.git",
+        "cat foo.gitx",
+        "cat my.git.txt",
+    ],
+)
+def test_bash_names_that_merely_contain_dot_git_stay_allowed(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_ccpr_local_is_denied_for_a_subagent_even_when_reading(tmp_path):
+    payload = _payload(
+        tool_name="Bash", tool_input={"command": "cat .ccpr-local/x"}, agent_type="senior-developer"
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-local" in _fragments_mentioned(result.reason)
+
+
+def test_bash_ccpr_local_is_allowed_for_the_main_session(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "cat .ccpr-local/x"})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
+
+
+def test_bash_any_command_is_allowed_for_a_read_only_agent_when_it_names_no_fragment(tmp_path):
+    """Bash for a read-only agent is not restricted beyond the fragments (its
+    shipped definitions carry no Bash tool at all).
+    """
+    payload = _payload(tool_name="Bash", tool_input={"command": "cat src/main.py"}, agent_type="code-reviewer")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
