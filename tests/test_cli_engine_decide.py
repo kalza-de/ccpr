@@ -168,3 +168,21 @@ def test_decide_correctly_routes_a_phase_named_like_the_gate_decision_prefix(tmp
     assert _is_gate_decision("gate-dod-postmortem-attempt-1") is True
     assert _is_gate_decision("gate-phase-iteration-0-repeat") is False
     assert _is_gate_decision("triage-iteration-0-repeat") is False
+
+
+def test_status_in_the_bound_session_after_abort_says_no_open_run(tmp_path):
+    import os
+
+    project_root = make_project(tmp_path)
+    env = dict(os.environ, CCPR_SESSION_ID="abort-session")
+    run_ccpr(project_root, "runs", "start", "bugfix", env=env)
+    run_ccpr(project_root, "step", "done", "investigate", env=env)
+    run_ccpr(project_root, "outcome", "bug", env=env)
+    for _ in range(3):
+        run_ccpr(project_root, "gate", "--judge", "exit[0]=fail:not ready", env=env)
+    run_ccpr(project_root, "decide", "gate-phase-triage-attempt-3", "abort", env=env)
+
+    status = run_ccpr(project_root, "status", env=env)
+
+    assert status.returncode == 3
+    assert "no open run" in status.stderr + status.stdout

@@ -139,3 +139,46 @@ def test_bind_failure_does_not_corrupt_an_existing_binding(project, ccpr_root, o
 
     monkeypatch.undo()
     assert session.bound_run(project, "session-1") == open_run.run
+
+
+def test_close_unbinds_every_session_bound_to_the_run(project, ccpr_root, open_run):
+    other_run = runs.start(make_resolution("bugfix", ["p5-implementation"]), "bugfix", project, ccpr_root)
+    session.bind(project, "session-1", open_run.run)
+    session.bind(project, "session-2", open_run.run)
+    session.bind(project, "session-3", other_run.run)
+
+    runs.close(project, open_run.run, "end:done")
+
+    assert session.bound_run(project, "session-1") is None
+    assert session.bound_run(project, "session-2") is None
+    assert session.bound_run(project, "session-3") == other_run.run
+
+
+def test_bound_run_treats_a_binding_to_a_missing_run_file_as_unbound_and_drops_it(project, open_run):
+    session.bind(project, "session-1", open_run.run)
+    (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").unlink()
+
+    assert session.bound_run(project, "session-1") is None
+    sessions_dir = gitops.common_dir(project) / "ccpr" / "sessions"
+    assert not (sessions_dir / "session-1").exists()
+
+
+def test_bound_run_keeps_a_binding_to_a_corrupt_run_file_so_the_load_error_stays_loud(project, open_run):
+    session.bind(project, "session-1", open_run.run)
+    (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").write_text("garbage\n")
+
+    assert session.bound_run(project, "session-1") == open_run.run
+    with pytest.raises(runs.RunFileError):
+        runs.load_run(project, open_run.run)
+
+
+def test_unbind_run_leaves_symlinked_binding_files_alone(project, open_run, tmp_path):
+    sessions_dir = gitops.common_dir(project) / "ccpr" / "sessions"
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    target = tmp_path / "target"
+    target.write_text(open_run.run)
+    (sessions_dir / "linked").symlink_to(target)
+
+    session.unbind_run(project, open_run.run)
+
+    assert target.read_text() == open_run.run
