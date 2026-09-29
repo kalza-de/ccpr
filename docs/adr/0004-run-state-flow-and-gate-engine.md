@@ -48,9 +48,10 @@ runs every machine-checkable criterion and never writes:
   equal the full 40-character current `HEAD`.
 - `command`: a command named in `ccpr.config.yml`, run as an argument
   list, never through a shell.
-- `read-only`, from a phase's `read_only: true`: `HEAD` and a hash of
-  `git status --porcelain=v1 -z` (excluding `.ccpr-state/`) must be
-  unchanged since phase entry.
+- `read-only`, from a phase's `read_only: true`: the git tree hash of the
+  working tree (excluding `.ccpr-state/`) must be unchanged since phase
+  entry. Content, not commit identity: a failed gate verdict commits the
+  run file and moves `HEAD` without changing the tree.
 - `review`/`manual`: reported `pending` with their judge.
 - Regulatory packs (`regulatory/<name>.md`) add criteria to phases whose
   `tags` match.
