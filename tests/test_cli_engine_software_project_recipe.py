@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `software-project`
-recipe (currently only its `p0-discovery` phase) through the real
+recipe (its `p0-discovery` and `p1-concept` phases) through the real
 `bin/ccpr` entry point as a subprocess.
 
 Like `test_cli_engine_bugfix_recipe.py`, the `.ccpr/` layout copies this
@@ -63,7 +63,7 @@ def _judge_p0(project_root):
     )
 
 
-def test_software_project_go_outcome_reaches_the_dod_and_closes(tmp_path):
+def test_software_project_go_outcome_continues_into_p1(tmp_path):
     project_root = _make_real_project(tmp_path)
     _start(project_root)
 
@@ -75,13 +75,8 @@ def test_software_project_go_outcome_reaches_the_dod_and_closes(tmp_path):
     assert gate.returncode == 0
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
-    status = run_ccpr(project_root, "status", "--json")
-    assert json.loads(status.stdout)["next_action"]["type"] == "dod_due"
-
-    closed = run_ccpr(project_root, "gate", "--non-interactive", "--json")
-    assert closed.returncode == 0
-    assert json.loads(closed.stdout)["verdict"] == "passed"
-    assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    assert status["phase"] == "p1-concept"
 
 
 def test_software_project_no_go_outcome_ends_the_run_as_rejected(tmp_path):
@@ -159,3 +154,173 @@ def test_software_project_requires_an_outcome_before_the_gate(tmp_path):
     action = json.loads(status.stdout)["next_action"]
     assert action["type"] == "record_outcome"
     assert action["options"] == ["go", "no_go"]
+
+
+# --- P1: concept ---------------------------------------------------------
+
+CONCEPT = "docs/project/concept.md"
+CONCEPT_SECTIONS = ["Features", "User Journeys", "Out of Scope", "Business Case", "Open Questions", "Scope Decision"]
+P1_STEPS = ["features", "business-case", "scope"]
+
+
+def _write_concept(project_root, sections=CONCEPT_SECTIONS):
+    path = project_root / CONCEPT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = "\n\n".join(f"## {section}\n\ncontent." for section in sections)
+    path.write_text(f"# Concept\n\n{body}\n", encoding="utf-8")
+
+
+def _walk_p0_into_p1(project_root):
+    _start(project_root)
+    _write_discovery(project_root)
+    _do_all_steps(project_root)
+    assert run_ccpr(project_root, "outcome", "go").returncode == 0
+    assert _judge_p0(project_root).returncode == 0
+    state = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    assert state["phase"] == "p1-concept"
+
+
+def _add_milestone(project_root, name="v1.0 MVP"):
+    result = run_ccpr(project_root, "milestone", "add", name)
+    assert result.returncode == 0, result.stderr
+
+
+def _add_epic(project_root, milestone="v1.0 MVP"):
+    milestone_args = ["--milestone", milestone] if milestone else []
+    result = run_ccpr(
+        project_root, "item", "add", "--type", "epic", "--title", "MVP", "--priority", "high", *milestone_args, "--json"
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["fields"]["id"]
+
+
+def _p1_steps_done(project_root):
+    for step in P1_STEPS:
+        assert run_ccpr(project_root, "step", "done", step).returncode == 0
+
+
+def _judge_p1(project_root):
+    return run_ccpr(project_root, "gate", "--judge", "exit[3]=pass", "--judge", "exit[4]=pass", "--non-interactive", "--json")
+
+
+def _criterion(report, check_or_type):
+    return [c for c in report["criteria"] if c["type"] == check_or_type or c.get("check") == check_or_type]
+
+
+def test_software_project_p1_full_flow_binds_the_epic_and_passes_the_gate(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_p0_into_p1(project_root)
+
+    _write_concept(project_root)
+    _add_milestone(project_root)
+    epic_id = _add_epic(project_root)
+    bound = run_ccpr(project_root, "runs", "bind", epic_id, "--json")
+    assert bound.returncode == 0, bound.stderr
+    _p1_steps_done(project_root)
+
+    gate = _judge_p1(project_root)
+
+    assert gate.returncode == 0, gate.stdout
+    assert json.loads(gate.stdout)["verdict"] == "passed"
+
+
+def test_software_project_p1_unjudged_gate_names_the_right_judges(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_p0_into_p1(project_root)
+    _write_concept(project_root)
+    _add_milestone(project_root)
+    run_ccpr(project_root, "runs", "bind", _add_epic(project_root))
+    _p1_steps_done(project_root)
+
+    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
+
+    by_type = {c["type"]: c for c in report["criteria"]}
+    assert by_type["artifact"]["status"] == "pass"
+    assert by_type["review"]["judge"] == "system-architekt"
+    assert by_type["review"]["status"] == "pending"
+    assert by_type["manual"]["judge"] is None
+    assert by_type["manual"]["status"] == "pending"
+
+
+def test_software_project_p1_gate_fails_without_a_bound_epic(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_p0_into_p1(project_root)
+    _write_concept(project_root)
+    _add_milestone(project_root)
+    _p1_steps_done(project_root)
+
+    gate = _judge_p1(project_root)
+
+    assert gate.returncode == 1
+    report = json.loads(gate.stdout)
+    assert report["verdict"] == "failed"
+    failing = [c for c in report["criteria"] if c["status"] == "fail"]
+    assert len(failing) == 1
+    assert "epic" in failing[0]["detail"].lower()
+
+
+def test_software_project_p1_gate_fails_without_a_milestone(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_p0_into_p1(project_root)
+    _write_concept(project_root)
+    run_ccpr(project_root, "runs", "bind", _add_epic(project_root, milestone=None))
+    _p1_steps_done(project_root)
+
+    gate = _judge_p1(project_root)
+
+    assert gate.returncode == 1
+    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
+    assert len(failing) == 1
+    assert "milestone" in failing[0]["detail"].lower()
+
+
+def test_software_project_p1_gate_fails_when_a_concept_section_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_p0_into_p1(project_root)
+    _write_concept(project_root, [s for s in CONCEPT_SECTIONS if s != "Scope Decision"])
+    _add_milestone(project_root)
+    run_ccpr(project_root, "runs", "bind", _add_epic(project_root))
+    _p1_steps_done(project_root)
+
+    report = json.loads(_judge_p1(project_root).stdout)
+
+    assert report["verdict"] == "failed"
+    artifact = [c for c in report["criteria"] if c["type"] == "artifact"][0]
+    assert artifact["status"] == "fail"
+    assert "Scope Decision" in artifact["detail"]
+
+
+def test_software_project_started_at_p1_with_an_epic_needs_no_bind(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _add_milestone(project_root)
+    epic_id = _add_epic(project_root)
+    started = run_ccpr(
+        project_root, "runs", "start", "software-project", "--at-phase", "p1-concept", "--work-item", epic_id,
+        "--reason", "concept redo", "--json"
+    )
+    assert started.returncode == 0, started.stderr
+    _write_concept(project_root)
+    _p1_steps_done(project_root)
+
+    gate = _judge_p1(project_root)
+
+    assert gate.returncode == 0, gate.stdout
+    assert json.loads(gate.stdout)["verdict"] == "passed"
+
+
+def test_software_project_p1_then_dod_closes_the_run(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_p0_into_p1(project_root)
+    _write_concept(project_root)
+    _add_milestone(project_root)
+    run_ccpr(project_root, "runs", "bind", _add_epic(project_root))
+    _p1_steps_done(project_root)
+    assert _judge_p1(project_root).returncode == 0
+
+    status = run_ccpr(project_root, "status", "--json")
+    assert json.loads(status.stdout)["next_action"]["type"] == "dod_due"
+
+    closed = run_ccpr(project_root, "gate", "--non-interactive", "--json")
+    assert closed.returncode == 0
+    assert json.loads(closed.stdout)["verdict"] == "passed"
+    assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
