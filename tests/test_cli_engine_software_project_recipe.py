@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `software-project`
-recipe (its `p0-discovery` to `p4-planning` phases) through the real
+recipe (its `p0-discovery` to `p5-sprint` phases) through the real
 `bin/ccpr` entry point as a subprocess.
 
 Like `test_cli_engine_bugfix_recipe.py`, the `.ccpr/` layout copies this
@@ -8,6 +8,8 @@ regression in the shipped files themselves fails these tests.
 """
 
 import json
+import subprocess
+import sys
 
 from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr
 
@@ -317,6 +319,7 @@ def test_software_project_full_flow_through_p3_then_dod_closes_the_run(tmp_path)
     _walk_p2_to_proceed(project_root)
     _walk_p3_from_architecture(project_root)
     _finish_p4_planning(project_root)
+    _finish_p5_sprint(project_root)
 
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["next_action"]["type"] == "dod_due"
@@ -338,6 +341,7 @@ def test_software_project_dod_fails_when_the_concept_document_is_gone(tmp_path):
     _walk_p2_to_proceed(project_root)
     _walk_p3_from_architecture(project_root)
     _finish_p4_planning(project_root)
+    _finish_p5_sprint(project_root)
     (project_root / CONCEPT).unlink()
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
@@ -581,6 +585,7 @@ def test_software_project_p3_full_flow_with_a_ui_reaches_the_definition_of_done(
 
     _walk_p3_from_architecture(project_root)
     _finish_p4_planning(project_root)
+    _finish_p5_sprint(project_root)
 
     assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
     closed = run_ccpr(project_root, "gate", "--non-interactive", "--json")
@@ -597,6 +602,7 @@ def test_software_project_p3_no_ui_project_passes_ux_with_not_applicable_section
     _finish_p3_ux(project_root, _write_no_ux)
     _finish_p3_security(project_root)
     _finish_p4_planning(project_root)
+    _finish_p5_sprint(project_root)
 
     assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
 
@@ -716,7 +722,7 @@ def test_software_project_p4_full_flow_reaches_the_definition_of_done(tmp_path):
 
     assert gate.returncode == 0, gate.stdout
     assert json.loads(gate.stdout)["verdict"] == "passed"
-    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
+    assert _phase_of(project_root) == "p5-sprint"
 
 
 def test_software_project_p4_gate_fails_when_an_epic_item_has_no_milestone(tmp_path):
@@ -822,3 +828,215 @@ def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "exists: false" in create_items
     assert "config show --json" in create_items
     assert "ccpr item set" in create_items
+
+
+# --- P5: sprint -----------------------------------------------------------
+
+SPRINT = "docs/project/sprint.md"
+SPRINT_SECTIONS = ["Sprint Goal", "Proposal", "Items", "Implementation", "Review", "Sprint Decision", "Open Questions"]
+P5_STEPS = ["plan", "start", "implement", "review", "close-stories", "holistic-review/review", "postmortem/reflect"]
+
+
+def _write_sprint(project_root, sections=SPRINT_SECTIONS):
+    _write_document(project_root, SPRINT, "Sprint", sections)
+
+
+def _epic_items(project_root):
+    listed = run_ccpr(project_root, "item", "list", "--json", "--epic", _bound_epic(project_root))
+    assert listed.returncode == 0, listed.stderr
+    return json.loads(listed.stdout)
+
+
+def _item_id(project_root):
+    return _epic_items(project_root)[0]["fields"]["id"]
+
+
+def _start_sprint_with_item(project_root, state="done"):
+    started = run_ccpr(project_root, "sprint", "start", "--json")
+    assert started.returncode == 0, started.stderr
+    sprint = json.loads(started.stdout)["sprint"]
+    item = _item_id(project_root)
+    assert run_ccpr(project_root, "item", "set", item, "--sprint", sprint).returncode == 0
+    assert run_ccpr(project_root, "item", "set", item, "--state", state).returncode == 0
+    return sprint
+
+
+def _write_holistic_report(project_root):
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    head = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=project_root, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    path = project_root / f"docs/reviews/{status['run']}-{status['phase']}-{status['iteration']}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    sections = "\n\n".join(f"### {s}\n\ncontent." for s in ("Critical", "Important", "Notes", "Verdict"))
+    path.write_text(
+        f"---\nbase_commit: {status['iteration_base']}\nreviewed_head: {head}\nverdict: passed\n---\n{sections}\n",
+        encoding="utf-8",
+    )
+
+
+def _prepare_p5_gate(project_root, item_state="done"):
+    _write_sprint(project_root)
+    _start_sprint_with_item(project_root, item_state)
+    _steps_done(project_root, P5_STEPS)
+    _write_holistic_report(project_root)
+
+
+def _judge_p5(project_root):
+    return run_ccpr(project_root, "gate", "--judge", "exit[5]=pass", "--judge", "exit[6]=pass", "--non-interactive", "--json")
+
+
+def _walk_into_p5(project_root):
+    _walk_into_p4(project_root)
+    _finish_p4_planning(project_root)
+    assert _phase_of(project_root) == "p5-sprint"
+
+
+def _finish_p5_sprint(project_root):
+    _prepare_p5_gate(project_root)
+    assert _judge_p5(project_root).returncode == 0
+    decision = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"][0]
+    assert run_ccpr(project_root, "decide", decision, "phase-complete").returncode == 0
+
+
+def test_software_project_p5_sprint_full_flow_reaches_the_definition_of_done(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+
+    _prepare_p5_gate(project_root)
+    gate = _judge_p5(project_root)
+
+    assert gate.returncode == 0, gate.stdout
+    assert json.loads(gate.stdout)["verdict"] == "passed"
+    decision = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"][0]
+    assert run_ccpr(project_root, "decide", decision, "phase-complete").returncode == 0
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
+
+
+def test_software_project_p5_gate_fails_when_a_sprint_item_is_still_open(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root, item_state="in-progress")
+
+    gate = _judge_p5(project_root)
+
+    assert gate.returncode == 1
+    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
+    assert [c["id"] for c in failing] == ["exit[2]"]
+
+
+def test_software_project_p5_gate_fails_when_no_sprint_was_planned(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _write_sprint(project_root)
+    _steps_done(project_root, P5_STEPS)
+    _write_holistic_report(project_root)
+
+    gate = _judge_p5(project_root)
+
+    assert gate.returncode == 1
+    failing = [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
+    assert "exit[1]" in failing
+
+
+def test_software_project_p5_gate_fails_when_the_holistic_report_is_stale(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root)
+    subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "later work"], cwd=project_root, check=True)
+
+    gate = _judge_p5(project_root)
+
+    assert gate.returncode == 1
+    failing = [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
+    assert failing == ["exit[4]"]
+
+
+def test_software_project_p5_gate_fails_when_a_sprint_section_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root)
+    _write_sprint(project_root, [s for s in SPRINT_SECTIONS if s != "Sprint Decision"])
+
+    gate = _judge_p5(project_root)
+
+    assert gate.returncode == 1
+    artifact = [c for c in json.loads(gate.stdout)["criteria"] if c["id"] == "exit[0]"][0]
+    assert artifact["status"] == "fail"
+    assert "Sprint Decision" in artifact["detail"]
+
+
+def test_software_project_p5_review_is_by_qa_tester_and_manual_has_no_agent_judge(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root)
+
+    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
+
+    by_id = {c["id"]: c for c in report["criteria"]}
+    assert [by_id[f"exit[{i}]"]["status"] for i in range(5)] == ["pass"] * 5
+    assert by_id["exit[5]"]["judge"] == "qa-tester"
+    assert by_id["exit[5]"]["status"] == "pending"
+    assert by_id["exit[6]"]["judge"] is None
+    assert by_id["exit[6]"]["status"] == "pending"
+
+
+def test_software_project_p5_sprint_start_still_returns_the_sprint_after_the_gate_passed(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root)
+    sprint = json.loads(run_ccpr(project_root, "sprint", "list", "--json").stdout)[0]["name"]
+    assert _judge_p5(project_root).returncode == 0
+
+    again = run_ccpr(project_root, "sprint", "start", "--json")
+
+    assert again.returncode == 0, again.stderr
+    assert json.loads(again.stdout)["sprint"] == sprint
+
+
+def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_refs():
+    check = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "bin" / "ccpr"), "check"],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert check.returncode == 0, check.stdout + check.stderr
+
+    text = (REPO_ROOT / "phases/p5-sprint/manifest.md").read_text(encoding="utf-8")
+    assert "holistic-review/review" in text
+    assert "postmortem/reflect" in text
+    recipe = (REPO_ROOT / "recipes/software-project.md").read_text(encoding="utf-8")
+    assert "use: p5-sprint" in recipe
+    assert "repeat: per-sprint" in recipe
+
+
+def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
+    start = (REPO_ROOT / "phases/p5-sprint/start.md").read_text(encoding="utf-8")
+    close = (REPO_ROOT / "phases/p5-sprint/close-stories.md").read_text(encoding="utf-8")
+    implement = (REPO_ROOT / "phases/p5-sprint/implement.md").read_text(encoding="utf-8")
+
+    assert "ccpr sprint start" in start
+    assert "ccpr item set" in start
+    assert "--clear-sprint" in close
+    assert "git add <paths>" in implement
+    assert "ccpr item set" not in implement.replace("`ccpr item set` is denied", "")
+    review = (REPO_ROOT / "phases/p5-sprint/review.md").read_text(encoding="utf-8")
+    assert "No Write tool" in review
+    assert "git add <paths>" in review
+
+
+def test_software_project_p5_next_iteration_starts_a_new_sprint(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root)
+    first = json.loads(run_ccpr(project_root, "sprint", "list", "--json").stdout)[0]["name"]
+    assert _judge_p5(project_root).returncode == 0
+    decision = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"][0]
+    assert run_ccpr(project_root, "decide", decision, "next-iteration").returncode == 0
+
+    second = run_ccpr(project_root, "sprint", "start", "--json")
+
+    assert second.returncode == 0, second.stderr
+    assert json.loads(second.stdout)["sprint"] != first
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["phase"] == "p5-sprint"
