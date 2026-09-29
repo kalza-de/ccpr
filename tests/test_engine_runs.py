@@ -1404,3 +1404,41 @@ def test_allocate_run_id_retries_when_the_reservation_collides(tmp_path, monkeyp
 
     assert first_id == "bugfix-aaaa"
     assert second_id == "bugfix-bbbb"
+
+
+# -- work_item.mode: later ---------------------------------------------------
+
+
+def test_start_allows_omitting_the_work_item_when_mode_is_later(project, ccpr_root):
+    resolution = make_resolution("planning", ["p0"], work_item_mode="later")
+
+    state = runs.start(resolution, "planning", project, ccpr_root)
+
+    assert state.work_item is None
+
+
+def test_start_accepts_a_work_item_when_mode_is_later(project, ccpr_root):
+    resolution = make_resolution("planning", ["p0"], work_item_mode="later")
+    item_id = make_work_item(project, type="epic")
+
+    state = runs.start(
+        resolution, "planning", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    assert state.work_item == item_id
+
+
+def test_start_without_a_work_item_ignores_epic_criteria_when_mode_is_later(project, ccpr_root):
+    """The epic emerges during the run and is bound later, so a
+    criterion needing it must not block the start.
+    """
+    resolution = make_resolution(
+        "planning",
+        ["p0"],
+        work_item_mode="later",
+        dod=[WorkItemsCriterion(type="workitems", check="epic-done")],
+    )
+
+    state = runs.start(resolution, "planning", project, ccpr_root)
+
+    assert state.work_item is None

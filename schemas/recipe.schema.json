@@ -92,9 +92,10 @@
           "enum": [
             "required",
             "optional",
+            "later",
             "none"
           ],
-          "description": "whether a work item is required to run this recipe"
+          "description": "whether a work item is required (`later`: may be bound after the start)"
         },
         "types": {
           "anyOf": [
