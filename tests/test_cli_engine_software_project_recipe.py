@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `software-project`
-recipe (its `p0-discovery` and `p1-concept` phases) through the real
+recipe (its `p0-discovery`, `p1-concept` and `p2-validation` phases) through the real
 `bin/ccpr` entry point as a subprocess.
 
 Like `test_cli_engine_bugfix_recipe.py`, the `.ccpr/` layout copies this
@@ -312,6 +312,7 @@ def test_software_project_p1_then_dod_closes_the_run(tmp_path):
     run_ccpr(project_root, "runs", "bind", _add_epic(project_root))
     _p1_steps_done(project_root)
     assert _judge_p1(project_root).returncode == 0
+    _walk_p2_to_proceed(project_root)
 
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["next_action"]["type"] == "dod_due"
@@ -330,6 +331,7 @@ def test_software_project_dod_fails_when_the_concept_document_is_gone(tmp_path):
     run_ccpr(project_root, "runs", "bind", _add_epic(project_root))
     _p1_steps_done(project_root)
     assert _judge_p1(project_root).returncode == 0
+    _walk_p2_to_proceed(project_root)
     (project_root / CONCEPT).unlink()
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
@@ -338,3 +340,115 @@ def test_software_project_dod_fails_when_the_concept_document_is_gone(tmp_path):
     failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
     assert len(failing) == 1
     assert "concept.md" in failing[0]["detail"]
+
+
+# --- P2: validation ------------------------------------------------------
+
+VALIDATION = "docs/project/validation.md"
+VALIDATION_SECTIONS = ["Assumptions", "Technical Checks", "Evidence", "Verdict", "Decision"]
+P2_STEPS = ["assumptions", "technical-check", "evidence", "verdict"]
+
+
+def _write_validation(project_root, sections=VALIDATION_SECTIONS):
+    path = project_root / VALIDATION
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = "\n\n".join(f"## {section}\n\ncontent." for section in sections)
+    path.write_text(f"# Validation\n\n{body}\n", encoding="utf-8")
+
+
+def _judge_p2(project_root):
+    return run_ccpr(project_root, "gate", "--judge", "exit[1]=pass", "--judge", "exit[2]=pass", "--non-interactive", "--json")
+
+
+def _walk_into_p2(project_root):
+    _walk_p0_into_p1(project_root)
+    _write_concept(project_root)
+    _add_milestone(project_root)
+    assert run_ccpr(project_root, "runs", "bind", _add_epic(project_root)).returncode == 0
+    _p1_steps_done(project_root)
+    assert _judge_p1(project_root).returncode == 0
+    state = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    assert state["phase"] == "p2-validation"
+
+
+def _p2_steps_done(project_root):
+    for step in P2_STEPS:
+        assert run_ccpr(project_root, "step", "done", step).returncode == 0
+
+
+def _walk_p2_to_proceed(project_root):
+    _write_validation(project_root)
+    _p2_steps_done(project_root)
+    assert run_ccpr(project_root, "outcome", "proceed").returncode == 0
+    assert _judge_p2(project_root).returncode == 0
+
+
+def test_software_project_p2_proceed_outcome_continues_to_the_definition_of_done(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p2(project_root)
+
+    _walk_p2_to_proceed(project_root)
+
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    assert status["next_action"]["type"] == "dod_due"
+
+
+def test_software_project_p2_stop_outcome_ends_the_run_as_rejected(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p2(project_root)
+    _write_validation(project_root)
+    _p2_steps_done(project_root)
+    assert run_ccpr(project_root, "outcome", "stop").returncode == 0
+
+    gate = _judge_p2(project_root)
+
+    assert gate.returncode == 0, gate.stdout
+    report = json.loads(gate.stdout)
+    assert report["verdict"] == "passed"
+    assert report["closed"] is True
+    assert report["result"] == "rejected"
+
+
+def test_software_project_p2_requires_an_outcome_before_the_gate(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p2(project_root)
+    _p2_steps_done(project_root)
+
+    action = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
+
+    assert action["type"] == "record_outcome"
+    assert action["options"] == ["proceed", "stop"]
+
+
+def test_software_project_p2_gate_fails_when_the_evidence_section_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p2(project_root)
+    _write_validation(project_root, [s for s in VALIDATION_SECTIONS if s != "Evidence"])
+    _p2_steps_done(project_root)
+    assert run_ccpr(project_root, "outcome", "proceed").returncode == 0
+
+    gate = _judge_p2(project_root)
+
+    assert gate.returncode == 1
+    report = json.loads(gate.stdout)
+    assert report["verdict"] == "failed"
+    artifact = [c for c in report["criteria"] if c["type"] == "artifact"][0]
+    assert artifact["status"] == "fail"
+    assert "Evidence" in artifact["detail"]
+
+
+def test_software_project_p2_unjudged_gate_names_konzeptor_and_leaves_manual_to_the_human(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p2(project_root)
+    _write_validation(project_root)
+    _p2_steps_done(project_root)
+    assert run_ccpr(project_root, "outcome", "proceed").returncode == 0
+
+    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
+
+    by_type = {c["type"]: c for c in report["criteria"]}
+    assert by_type["artifact"]["status"] == "pass"
+    assert by_type["review"]["judge"] == "konzeptor"
+    assert by_type["review"]["status"] == "pending"
+    assert by_type["manual"]["judge"] is None
+    assert by_type["manual"]["status"] == "pending"
