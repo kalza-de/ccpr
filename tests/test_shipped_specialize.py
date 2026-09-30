@@ -91,6 +91,42 @@ def test_apply_commits_by_explicit_path_and_never_names_the_state_dir():
     assert ".ccpr-state" not in text
 
 
+def _flat(*parts):
+    return " ".join(_text(*parts).split())
+
+
+def test_facts_never_replaces_an_existing_fact_sheet_with_the_greenfield_stub():
+    text = _flat("phases", "specialize", "facts.md")
+
+    assert "already has `## Facts`" in text
+    assert "not replaced" in text
+    assert "no architecture document" in text
+
+
+def test_apply_stops_and_asks_unless_the_file_has_exactly_one_begin_and_one_end_marker_in_order():
+    text = _flat("phases", "specialize", "apply.md")
+
+    assert "exactly one begin marker followed by one end marker" in text
+    assert "stop and ask" in text
+
+
+def test_apply_reads_the_file_first_leaves_a_declined_block_alone_and_keeps_the_block_in_place():
+    text = _flat("phases", "specialize", "apply.md")
+
+    assert "Read the file before writing" in text
+    assert "existing block is left untouched" in text
+    assert "an agent added text above it" in text
+
+
+def test_apply_in_the_architecture_phase_confirms_the_stack_before_writing_anything():
+    apply = _flat("phases", "specialize", "apply.md")
+    manifest = _flat("phases", "p3-architecture", "manifest.md")
+
+    assert "confirm the stack in `docs/project/architecture.md`" in apply
+    assert "before it writes" in apply
+    assert "repeated" in manifest and "failed gate" in manifest
+
+
 def test_every_target_agent_loads_its_project_memory():
     for agent in TARGET_AGENTS:
         assert _frontmatter("agents", f"{agent}.md")["memory"] == "project"
