@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `software-project`
-recipe (its `p0-discovery` to `p5-sprint` phases) through the real
+recipe (its `p0-discovery` to `p6-qa` phases) through the real
 `bin/ccpr` entry point as a subprocess.
 
 Like `test_cli_engine_bugfix_recipe.py`, the `.ccpr/` layout copies this
@@ -320,6 +320,7 @@ def test_software_project_full_flow_through_p3_then_dod_closes_the_run(tmp_path)
     _walk_p3_from_architecture(project_root)
     _finish_p4_planning(project_root)
     _finish_p5_sprint(project_root)
+    _finish_p6_qa(project_root)
 
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["next_action"]["type"] == "dod_due"
@@ -342,6 +343,7 @@ def test_software_project_dod_fails_when_the_concept_document_is_gone(tmp_path):
     _walk_p3_from_architecture(project_root)
     _finish_p4_planning(project_root)
     _finish_p5_sprint(project_root)
+    _finish_p6_qa(project_root)
     (project_root / CONCEPT).unlink()
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
@@ -586,6 +588,7 @@ def test_software_project_p3_full_flow_with_a_ui_reaches_the_definition_of_done(
     _walk_p3_from_architecture(project_root)
     _finish_p4_planning(project_root)
     _finish_p5_sprint(project_root)
+    _finish_p6_qa(project_root)
 
     assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
     closed = run_ccpr(project_root, "gate", "--non-interactive", "--json")
@@ -603,6 +606,7 @@ def test_software_project_p3_no_ui_project_passes_ux_with_not_applicable_section
     _finish_p3_security(project_root)
     _finish_p4_planning(project_root)
     _finish_p5_sprint(project_root)
+    _finish_p6_qa(project_root)
 
     assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
 
@@ -916,7 +920,7 @@ def test_software_project_p5_sprint_full_flow_reaches_the_definition_of_done(tmp
     assert json.loads(gate.stdout)["verdict"] == "passed"
     decision = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"][0]
     assert run_ccpr(project_root, "decide", decision, "phase-complete").returncode == 0
-    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
+    assert _phase_of(project_root) == "p6-qa"
 
 
 def test_software_project_p5_gate_fails_when_a_sprint_item_is_still_open(tmp_path):
@@ -1080,3 +1084,141 @@ def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_rep
     holistic = [c for c in gate["criteria"] if c["id"] == "exit[5]"][0]
     assert holistic["status"] == "fail"
     assert f"{before['run']}-p5-sprint-{after['iteration']}.md" in holistic["detail"]
+
+
+# --- P6: quality assurance -----------------------------------------------
+
+QA = "docs/project/qa.md"
+QA_SECTIONS = ["Test Plan", "Results", "Findings", "Fixes", "QA Decision", "Open Questions"]
+P6_STEPS = ["plan", "test", "triage", "fix", "holistic-review/review"]
+
+
+def _write_qa(project_root, sections=QA_SECTIONS):
+    _write_document(project_root, QA, "QA", sections)
+
+
+def _judge_p6(project_root):
+    return run_ccpr(
+        project_root, "gate", "--judge", "exit[4]=pass", "--judge", "exit[5]=pass", "--judge", "exit[6]=pass",
+        "--non-interactive", "--json",
+    )
+
+
+def _prepare_p6_gate(project_root):
+    _write_qa(project_root)
+    _steps_done(project_root, P6_STEPS)
+    _write_holistic_report(project_root)
+
+
+def _walk_into_p6(project_root):
+    _walk_into_p5(project_root)
+    _finish_p5_sprint(project_root)
+    assert _phase_of(project_root) == "p6-qa"
+
+
+def _finish_p6_qa(project_root):
+    _prepare_p6_gate(project_root)
+    assert _judge_p6(project_root).returncode == 0
+
+
+def test_software_project_p6_full_flow_reaches_the_definition_of_done(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p6(project_root)
+
+    _prepare_p6_gate(project_root)
+    gate = _judge_p6(project_root)
+
+    assert gate.returncode == 0, gate.stdout
+    assert json.loads(gate.stdout)["verdict"] == "passed"
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
+
+
+def test_software_project_p6_gate_fails_while_an_epic_item_is_still_open(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p6(project_root)
+    _prepare_p6_gate(project_root)
+    bug = run_ccpr(
+        project_root, "item", "add", "--type", "bug", "--title", "Crash on login", "--priority", "high",
+        "--parent", _bound_epic(project_root), "--json",
+    )
+    assert bug.returncode == 0, bug.stderr
+
+    gate = _judge_p6(project_root)
+
+    assert gate.returncode == 1
+    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
+    assert [c["id"] for c in failing] == ["exit[2]"]
+    assert "Crash on login" in failing[0]["detail"]
+
+
+def test_software_project_p6_a_bug_moved_out_of_the_epic_no_longer_blocks(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p6(project_root)
+    _prepare_p6_gate(project_root)
+    bug = json.loads(
+        run_ccpr(
+            project_root, "item", "add", "--type", "bug", "--title", "Typo in footer", "--priority", "low",
+            "--parent", _bound_epic(project_root), "--json",
+        ).stdout
+    )
+    bug_id = bug["fields"]["id"]
+    assert run_ccpr(project_root, "item", "set", bug_id, "--clear-parent").returncode == 0
+
+    gate = _judge_p6(project_root)
+
+    assert gate.returncode == 0, gate.stdout
+
+
+def test_software_project_p6_gate_fails_when_a_qa_section_is_missing(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p6(project_root)
+    _prepare_p6_gate(project_root)
+    _write_qa(project_root, [s for s in QA_SECTIONS if s != "QA Decision"])
+
+    gate = _judge_p6(project_root)
+
+    assert gate.returncode == 1
+    artifact = [c for c in json.loads(gate.stdout)["criteria"] if c["id"] == "exit[0]"][0]
+    assert artifact["status"] == "fail"
+    assert "QA Decision" in artifact["detail"]
+
+
+def test_software_project_p6_gate_fails_when_the_holistic_report_is_stale(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p6(project_root)
+    _prepare_p6_gate(project_root)
+    (project_root / "later.txt").write_text("work after the review\n", encoding="utf-8")
+    subprocess.run(["git", "add", "later.txt"], cwd=project_root, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "later work"], cwd=project_root, check=True)
+
+    gate = _judge_p6(project_root)
+
+    assert gate.returncode == 1
+    assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[3]"]
+
+
+def test_software_project_p6_judges_are_fresh_code_reviewer_and_qa_tester_and_the_human(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p6(project_root)
+    _prepare_p6_gate(project_root)
+
+    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
+
+    by_id = {c["id"]: c for c in report["criteria"]}
+    assert [by_id[f"exit[{i}]"]["status"] for i in range(4)] == ["pass"] * 4
+    assert by_id["exit[4]"]["judge"] == "code-reviewer"
+    assert by_id["exit[5]"]["judge"] == "qa-tester"
+    assert by_id["exit[6]"]["judge"] is None
+    assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (4, 5, 6))
+
+
+def test_p6_step_prompts_carry_the_rules_the_engine_cannot_check():
+    plan = (REPO_ROOT / "phases/p6-qa/plan.md").read_text(encoding="utf-8")
+    triage = (REPO_ROOT / "phases/p6-qa/triage.md").read_text(encoding="utf-8")
+    fix = (REPO_ROOT / "phases/p6-qa/fix.md").read_text(encoding="utf-8")
+
+    assert "every control" in plan
+    assert "--type bug" in triage
+    assert "--clear-parent" in triage
+    assert "git add <paths>" in fix
+    assert "You cannot change work items" in fix
