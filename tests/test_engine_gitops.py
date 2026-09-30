@@ -302,3 +302,75 @@ def test_is_ancestor_ignores_a_replace_ref_forging_history(tmp_path):
     _git(repo, "replace", "-f", tip, decoy)
 
     assert gitops.is_ancestor(repo, foreign, tip) is False
+
+
+def test_uncommitted_paths_lists_modified_staged_deleted_and_untracked_files_one_by_one(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "s").mkdir()
+    for name in ("mod", "del", "staged"):
+        (repo / "s" / name).write_text("a\n")
+    (repo / "outside").write_text("a\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "base")
+    (repo / "s" / "mod").write_text("b\n")
+    (repo / "s" / "del").unlink()
+    (repo / "s" / "staged").write_text("b\n")
+    _git(repo, "add", "s/staged")
+    (repo / "s" / "deep").mkdir()
+    (repo / "s" / "deep" / "new").write_text("n\n")
+    (repo / "outside").write_text("b\n")
+
+    paths = gitops.uncommitted_paths(repo, "s")
+
+    assert sorted(paths) == ["s/deep/new", "s/del", "s/mod", "s/staged"]
+
+
+def test_uncommitted_paths_are_relative_to_a_project_below_the_git_top_level(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    project = repo / "sub"
+    (project / "s").mkdir(parents=True)
+    (project / "s" / "new").write_text("n\n")
+
+    assert gitops.uncommitted_paths(project, "s") == ["s/new"]
+
+
+def test_commit_only_also_commits_the_extra_paths_and_nothing_else(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "seed").write_text("x\n")
+    _git(repo, "add", "seed")
+    _git(repo, "commit", "-q", "-m", "base")
+    (repo / "main.txt").write_text("m\n")
+    (repo / "[extra].txt").write_text("e\n")
+    (repo / "bystander.txt").write_text("b\n")
+    (repo / "staged.txt").write_text("s\n")
+    _git(repo, "add", "staged.txt")
+
+    gitops.commit_only(repo, "main.txt", "msg", also=["[extra].txt"])
+
+    assert _git(repo, "show", "--name-only", "--format=", "HEAD").split() == ["[extra].txt", "main.txt"]
+    assert _git(repo, "status", "--porcelain").splitlines() == ["A  staged.txt", "?? bystander.txt"]
+
+
+def test_commit_only_commits_no_extra_path_when_the_main_path_has_no_change(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "main.txt").write_text("m\n")
+    _git(repo, "add", "main.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    (repo / "extra.txt").write_text("e\n")
+
+    with pytest.raises(gitops.GitError):
+        gitops.commit_only(repo, "main.txt", "msg", also=["extra.txt"])
+
+    assert _git(repo, "status", "--porcelain").splitlines() == ["?? extra.txt"]
+
+
+def test_commit_deletion_also_commits_the_extra_paths(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "main.txt").write_text("m\n")
+    _git(repo, "add", "main.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    (repo / "extra.txt").write_text("e\n")
+
+    gitops.commit_deletion(repo, "main.txt", "msg", also=["extra.txt"])
+
+    assert _git(repo, "show", "--name-status", "--format=", "HEAD").split() == ["A", "extra.txt", "D", "main.txt"]
