@@ -264,3 +264,41 @@ def test_show_head_content_reflects_the_last_committed_version_not_the_working_t
     target.write_text("v2 uncommitted\n")
 
     assert gitops.show_head_content(repo, "state/run.md") == "v1\n"
+
+
+# ---------------------------------------------------------------------------
+# replace refs must never influence an engine git call
+# ---------------------------------------------------------------------------
+
+
+def _commit_file(repo, name, content, message):
+    (repo / name).parent.mkdir(parents=True, exist_ok=True)
+    (repo / name).write_text(content)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", message)
+    return _git(repo, "rev-parse", "HEAD").strip()
+
+
+def test_changed_paths_ignores_a_replace_ref_hiding_a_change(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    reviewed = _commit_file(repo, "app.py", "v1\n", "reviewed")
+    unreviewed = _commit_file(repo, "app.py", "v2\n", "unreviewed change")
+    _git(repo, "checkout", "-q", "-b", "decoy", reviewed)
+    decoy = _commit_file(repo, ".ccpr-state/note.yml", "a: 1\n", "state only")
+    _git(repo, "replace", "-f", unreviewed, decoy)
+
+    assert gitops.changed_paths(repo, reviewed, unreviewed) == ["app.py"]
+
+
+def test_is_ancestor_ignores_a_replace_ref_forging_history(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    _commit_file(repo, "app.py", "v1\n", "root")
+    tip = _commit_file(repo, "app.py", "v2\n", "tip")
+    _git(repo, "checkout", "-q", "--orphan", "other")
+    _git(repo, "rm", "-rfq", ".")
+    foreign = _commit_file(repo, "other.txt", "x\n", "foreign root")
+    _git(repo, "checkout", "-q", "-b", "decoy", foreign)
+    decoy = _commit_file(repo, "decoy.txt", "y\n", "child of the foreign commit")
+    _git(repo, "replace", "-f", tip, decoy)
+
+    assert gitops.is_ancestor(repo, foreign, tip) is False

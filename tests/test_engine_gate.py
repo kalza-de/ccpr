@@ -3214,3 +3214,20 @@ def test_sprint_done_rows_escape_control_characters_in_id_and_state():
 
     assert "\x1b" not in result.detail
     assert "\x07" not in result.detail
+
+
+def test_fresh_head_is_not_fooled_by_a_replace_ref_hiding_an_unreviewed_change(project, ccpr_root):
+    resolution, state, reviewed = _fresh_head_case(project, ccpr_root)
+    commit_all(project, "the report")
+    with_report = gitops.rev_parse_head(project)
+    (project / "app.py").write_text("unreviewed change\n")
+    commit_all(project, "unreviewed change")
+    unreviewed = gitops.rev_parse_head(project)
+    git(project, "checkout", "-q", "-b", "decoy", with_report)
+    (project / ".ccpr-state").mkdir(exist_ok=True)
+    (project / ".ccpr-state" / "note.yml").write_text("a: 1\n")
+    commit_all(project, "state only")
+    git(project, "replace", "-f", unreviewed, gitops.rev_parse_head(project))
+    git(project, "checkout", "-q", "-")
+
+    assert _fresh_head_status(resolution, project, state) == "fail"
