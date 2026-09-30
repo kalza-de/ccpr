@@ -450,8 +450,10 @@ def test_uncommitted_paths_never_lists_a_conflicted_path(tmp_path):
 
 
 def _fail_commits_with_a_hook(repo):
-    hook = repo / ".git" / "hooks" / "pre-commit"
-    hook.write_text("#!/bin/sh\necho no >&2\nexit 1\n")
+    hooks = repo / ".git" / "hooks"
+    _git(repo, "config", "core.hooksPath", str(hooks))
+    hook = hooks / "pre-commit"
+    hook.write_text("#!/bin/sh\necho hookrejected >&2\nexit 1\n")
     hook.chmod(0o755)
 
 
@@ -463,7 +465,7 @@ def test_a_failed_commit_leaves_the_extra_paths_unstaged_as_before(tmp_path):
     before = _git(repo, "status", "--porcelain").splitlines()
     _fail_commits_with_a_hook(repo)
 
-    with pytest.raises(gitops.GitError, match="no"):
+    with pytest.raises(gitops.GitError, match="hookrejected"):
         gitops.commit_only(repo, "main.txt", "msg", also=["modified.txt", "new.txt"])
 
     extra_status = [line for line in _git(repo, "status", "--porcelain").splitlines() if "main.txt" not in line]
@@ -475,7 +477,7 @@ def test_a_failed_commit_deletion_leaves_the_extra_paths_unstaged_as_before(tmp_
     (repo / "new.txt").write_text("n\n")
     _fail_commits_with_a_hook(repo)
 
-    with pytest.raises(gitops.GitError, match="no"):
+    with pytest.raises(gitops.GitError, match="hookrejected"):
         gitops.commit_deletion(repo, "main.txt", "msg", also=["new.txt"])
 
     assert "?? new.txt" in _git(repo, "status", "--porcelain").splitlines()
