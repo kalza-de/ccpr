@@ -813,7 +813,7 @@ def test_close_raises_run_not_found_for_a_missing_run(project):
 
 def test_close_with_mirror_done_sets_the_work_item_to_done(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
-    item_id = make_work_item(project, state="in-progress")
+    item_id = make_work_item(project, state="open")
     state = runs.start(
         resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
@@ -826,7 +826,7 @@ def test_close_with_mirror_done_sets_the_work_item_to_done(project, ccpr_root):
 
 def test_close_with_mirror_open_resets_the_work_item_to_open(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
-    item_id = make_work_item(project, state="in-progress")
+    item_id = make_work_item(project, state="open")
     state = runs.start(
         resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
@@ -845,7 +845,7 @@ def test_close_with_mirror_open_leaves_the_work_item_alone_when_another_run_is_s
     the other.
     """
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
-    item_id = make_work_item(project, state="in-progress")
+    item_id = make_work_item(project, state="open")
     first = runs.start(
         resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
@@ -1010,7 +1010,7 @@ def test_close_raises_a_loud_mirror_error_when_updating_the_work_item_fails(proj
     mirror itself raised.
     """
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
-    item_id = make_work_item(project, state="in-progress")
+    item_id = make_work_item(project, state="open")
     state = runs.start(
         resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
