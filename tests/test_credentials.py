@@ -932,3 +932,43 @@ def test_resolve_login_raises_on_a_broken_credentials_file(tmp_path):
 
     with pytest.raises(credentials.CredentialsError):
         credentials.resolve_login("https://example.com", path=path)
+
+
+@pytest.mark.parametrize("login", [" jdoe", "jdoe ", "jdoe\n"])
+def test_upsert_credential_rejects_a_login_with_surrounding_whitespace(tmp_path, login):
+    path = tmp_path / "credentials.yml"
+
+    with pytest.raises(credentials.CredentialsError, match="whitespace"):
+        credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X", login=login), path=path)
+
+    assert not path.exists()
+
+
+def test_a_non_string_login_in_the_credentials_file_is_rejected(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n    login: [a, b]\n")
+
+    loaded, error = credentials.load_credentials_file(path)
+
+    assert loaded is None
+    assert "login" in error
+
+
+def test_upsert_credential_keeps_an_existing_login_when_the_new_entry_has_none(tmp_path):
+    path = tmp_path / "credentials.yml"
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X", login="jdoe"), path=path)
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="Y"), path=path)
+
+    assert credentials.resolve_login("https://example.com", path=path) == "jdoe"
+    reloaded, _ = credentials.load_credentials_file(path)
+    assert reloaded.credentials["https://example.com:443"].token_env == "Y"
+
+
+def test_upsert_credential_replaces_an_existing_login_with_a_new_one(tmp_path):
+    path = tmp_path / "credentials.yml"
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X", login="jdoe"), path=path)
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X", login="other"), path=path)
+
+    assert credentials.resolve_login("https://example.com", path=path) == "other"

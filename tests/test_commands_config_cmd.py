@@ -937,3 +937,46 @@ def test_show_insecure_http_warning_never_reveals_the_token(capsys, project, cre
 
     assert code == 0, err
     assert "super-secret-token-value" not in out
+
+
+def test_write_binding_line_and_json_show_the_login_that_is_written(capsys, project, credentials_dir):
+    answers = _write_answers(
+        project,
+        YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n  login: jdoe\n",
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run")
+    assert code == 0, err
+    assert "(login jdoe)" in out
+
+    code, out, err = _run(
+        capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run", "--json"
+    )
+    assert json.loads(out)["credentials_login"] == "jdoe"
+
+
+def test_rewriting_credentials_keeps_the_login_and_the_binding_line_shows_it(capsys, project, credentials_dir):
+    with_login = _write_answers(
+        project,
+        YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n  login: jdoe\n",
+    )
+    _run(capsys, "write", "--project", str(project), "--answers", str(with_login))
+    without_login = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: OTHER_TOKEN\n"
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(without_login))
+
+    assert code == 0, err
+    assert "(login jdoe)" in out
+    assert credentials.resolve_login("https://youtrack.invalid") == "jdoe"
+
+
+def test_write_binding_line_has_no_login_part_without_a_login(capsys, project, credentials_dir):
+    answers = _write_answers(
+        project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json", "--dry-run")
+
+    assert json.loads(out)["credentials_login"] is None

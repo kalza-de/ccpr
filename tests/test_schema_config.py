@@ -706,3 +706,22 @@ def test_project_meta_accepts_a_safe_key(key):
 
     assert issues == []
     assert instance.project.key == key
+
+
+@pytest.mark.parametrize("where", ["top", "work_items", "youtrack"])
+def test_a_login_in_the_repo_config_is_rejected(where):
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"base_url": "https://example.invalid", "project": "CCP"},
+        },
+        "companion_level": "phase",
+    }
+    target = {"top": data, "work_items": data["work_items"], "youtrack": data["work_items"]["youtrack"]}[where]
+    target["login"] = "jdoe"
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert instance is None
+    assert any(i.field_path.endswith("login") for i in issues)
