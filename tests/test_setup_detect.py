@@ -382,3 +382,18 @@ def test_a_noxfile_without_pytest_is_no_evidence_for_pytest(tmp_path):
     _touch(tmp_path, "main.py")
 
     assert detect(tmp_path).suggested_commands["tests"] == "python3 -m unittest"
+
+
+def test_pytest_evidence_is_only_read_from_the_first_64_kb_of_a_file(tmp_path):
+    _touch(tmp_path, "requirements.txt", "requests\n" * 10000 + "pytest\n")
+    _touch(tmp_path, "main.py")
+
+    assert detect(tmp_path).suggested_commands["tests"] == "python3 -m unittest"
+
+
+def test_a_directory_named_like_a_requirements_file_is_no_evidence_for_pytest(tmp_path):
+    (tmp_path / "requirements-x.txt").mkdir()
+    (tmp_path / "requirements-x.txt" / "pytest").write_text("pytest\n", encoding="utf-8")
+    _touch(tmp_path, "main.py")
+
+    assert detect(tmp_path).suggested_commands["tests"] == "python3 -m unittest"
