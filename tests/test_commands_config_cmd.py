@@ -186,7 +186,7 @@ def test_write_refuses_to_follow_a_symlinked_config_path_and_writes_nothing(caps
 
 
 def test_write_writes_a_new_config_from_detection_plus_answers(capsys, project):
-    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
     answers = _write_answers(project, MINIMAL_ANSWERS)
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))

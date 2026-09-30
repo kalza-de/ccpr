@@ -31,7 +31,7 @@ def _commit(root, message="initial"):
 
 def test_detects_python_project_via_pyproject_toml(tmp_path):
     _init_repo(tmp_path)
-    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
     _commit(tmp_path)
 
     result = detect(tmp_path)
@@ -89,7 +89,7 @@ def test_detects_go_project_via_go_mod(tmp_path):
 
 def test_detects_mixed_language_project_and_prefers_first_marker_table_language(tmp_path):
     _init_repo(tmp_path)
-    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
     (tmp_path / "go.mod").write_text("module example.com/x\n\ngo 1.21\n", encoding="utf-8")
     _commit(tmp_path)
 
@@ -263,3 +263,110 @@ def test_detection_result_is_json_serialisable(tmp_path):
 
     # Must not raise -- every field is a JSON-safe plain value.
     json.dumps(dataclasses.asdict(result))
+
+
+# ------------------------------------------------- extension fallback
+
+
+def _touch(root, relative, text="x = 1\n"):
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def test_python_files_without_a_manifest_are_detected_and_get_unittest(tmp_path):
+    _init_repo(tmp_path)
+    _touch(tmp_path, "app/main.py")
+    _touch(tmp_path, "tests/test_main.py", "import unittest\n")
+    _commit(tmp_path)
+
+    result = detect(tmp_path)
+
+    assert result.languages == ["python"]
+    assert result.suggested_commands["tests"] == "python3 -m unittest"
+    assert result.is_greenfield is False
+
+
+def test_source_files_in_a_directory_that_is_not_a_repo_are_detected(tmp_path):
+    _touch(tmp_path, "src/main.go", "package main\n")
+
+    assert detect(tmp_path).languages == ["go"]
+
+
+def test_untracked_source_files_in_a_repo_without_commits_count_as_existing_code(tmp_path):
+    _init_repo(tmp_path)
+    _touch(tmp_path, "main.py")
+
+    result = detect(tmp_path)
+
+    assert result.languages == ["python"]
+    assert result.is_greenfield is False
+
+
+def test_a_manifest_marker_wins_over_the_extension_scan_for_that_language(tmp_path):
+    _init_repo(tmp_path)
+    (tmp_path / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
+    _touch(tmp_path, "main.py")
+    _touch(tmp_path, "lib/Thing.java", "class Thing {}\n")
+    _commit(tmp_path)
+
+    result = detect(tmp_path)
+
+    assert result.languages == ["python", "java"]
+    assert result.suggested_commands["tests"] == "pytest -q"
+
+
+def test_vendored_and_hidden_directories_are_not_scanned(tmp_path):
+    _touch(tmp_path, "node_modules/dep/index.js")
+    _touch(tmp_path, ".venv/lib/site.py")
+    _touch(tmp_path, ".ccpr/tool.py")
+    _touch(tmp_path, ".git-like/a.py")
+
+    result = detect(tmp_path)
+
+    assert result.languages == []
+    assert result.is_greenfield is True
+
+
+def test_tracked_vendored_files_are_skipped_in_a_repo_too(tmp_path):
+    _init_repo(tmp_path)
+    _touch(tmp_path, "node_modules/dep/index.js")
+    _commit(tmp_path)
+
+    assert detect(tmp_path).languages == []
+
+
+def test_the_extension_scan_looks_at_a_bounded_number_of_files(tmp_path, monkeypatch):
+    from ccpr.setup import detect as detect_module
+
+    monkeypatch.setattr(detect_module, "MAX_FILES_SCANNED", 3)
+    for index in range(3):
+        _touch(tmp_path, f"a{index}.txt")
+    _touch(tmp_path, "z_late.py")
+
+    assert detect(tmp_path).languages == []
+
+
+def test_the_shallow_walk_does_not_descend_beyond_the_depth_limit(tmp_path):
+    _touch(tmp_path, "a/b/c/d/e/deep.py")
+
+    assert detect(tmp_path).languages == []
+
+
+def test_pytest_is_suggested_only_when_it_is_evidenced(tmp_path):
+    cases = {
+        "pytest.ini": "[pytest]\n",
+        "requirements.txt": "requests\npytest>=8\n",
+        "setup.cfg": "[tool:pytest]\naddopts = -q\n",
+        "pyproject.toml": "[project]\ndependencies = []\n[project.optional-dependencies]\ndev = ['pytest']\n",
+    }
+    for name, text in cases.items():
+        root = tmp_path / name.replace(".", "_")
+        _touch(root, name, text)
+        _touch(root, "main.py")
+        assert detect(root).suggested_commands["tests"] == "pytest -q", name
+
+    plain = tmp_path / "plain"
+    _touch(plain, "requirements.txt", "requests\n")
+    _touch(plain, "main.py")
+    assert detect(plain).suggested_commands["tests"] == "python3 -m unittest"
