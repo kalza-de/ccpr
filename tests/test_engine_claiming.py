@@ -5,13 +5,10 @@ The tracker is an in-memory stand-in on top of the `files` provider, which
 has no assignees of its own.
 """
 
-import dataclasses
-
 import pytest
 
-from ccpr.engine import runs, workitems
-from ccpr.engine.workitems.files import FilesWorkItemProvider
-
+from ccpr.engine import runs
+from _claiming_test_helpers import AssigneeProvider
 from _engine_test_helpers import (
     FILES_WORK_ITEMS_CONFIG,
     commit_all,
@@ -20,36 +17,6 @@ from _engine_test_helpers import (
     make_resolution,
     make_work_item,
 )
-
-
-class AssigneeProvider(FilesWorkItemProvider):
-    """A files provider with an in-memory assignee per item and a known acting login."""
-
-    def __init__(self, project_root, login="me"):
-        super().__init__(project_root)
-        self.login = login
-        self.assignees = {}
-        self.assignee_writes = []
-        self.rejected_logins = set()
-
-    def acting_login(self):
-        return self.login
-
-    def missing_login_hint(self):
-        return None if self.login else "no login is set -- add one"
-
-    def set_assignee(self, item_id, login):
-        self.assignee_writes.append((item_id, login))
-        if login in self.rejected_logins:
-            raise workitems.WorkItemError(f"tracker rejected login {login!r}")
-        if login is None:
-            self.assignees.pop(item_id, None)
-        else:
-            self.assignees[item_id] = login
-
-    def get_item(self, item_id):
-        item = super().get_item(item_id)
-        return dataclasses.replace(item, assignee=self.assignees.get(item_id))
 
 
 @pytest.fixture

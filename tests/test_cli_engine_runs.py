@@ -257,3 +257,37 @@ def test_parallel_runs_bind_processes_leave_one_winner_and_a_readable_run(tmp_pa
     states = {i: json.loads(run_ccpr(project_root, "item", "show", i, "--json").stdout)["fields"]["state"] for i in epic_ids}
     assert [i for i, s in states.items() if s == "in-progress"] == [winner]
     assert run_ccpr(project_root, "status").returncode == 0
+
+
+def _add_in_progress_bug(project_root):
+    result = run_ccpr(
+        project_root, "item", "add", "--title", "a bug", "--type", "bug", "--priority", "medium",
+        "--state", "in-progress", "--json",
+    )
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)["fields"]["id"]
+
+
+def test_runs_start_on_an_item_nobody_here_works_on_needs_a_human_and_writes_nothing(tmp_path):
+    project_root = make_project(tmp_path)
+    item_id = _add_in_progress_bug(project_root)
+
+    result = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id)
+
+    assert result.returncode == 4
+    assert item_id in result.stderr
+    assert "in-progress" in result.stderr
+    assert "human must confirm" in result.stderr
+    assert "--take-over" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert "no open runs" in run_ccpr(project_root, "runs").stdout
+
+
+def test_runs_start_with_take_over_starts_on_that_item(tmp_path):
+    project_root = make_project(tmp_path)
+    item_id = _add_in_progress_bug(project_root)
+
+    result = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id, "--take-over", "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["work_item"] == item_id
