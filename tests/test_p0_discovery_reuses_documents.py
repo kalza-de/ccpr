@@ -37,3 +37,11 @@ def test_decide_shows_an_old_verdict_from_a_found_document_but_never_adopts_it()
     assert "verdict" in decide
     assert "show it to the human" in decide
     assert "never adopt it" in decide
+
+
+def test_inventory_leaves_the_tool_directories_out_of_the_document_search():
+    inventory = _step("inventory")
+
+    for directory in (".ccpr/", ".ccpr-local/", ".ccpr-state/", ".claude/"):
+        assert f"`{directory}`" in inventory
+    assert "from an earlier run" in inventory
