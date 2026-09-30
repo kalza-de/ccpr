@@ -64,7 +64,9 @@ identifies a person, not the project, and a committed value would name
 the same person for everyone. It is not a secret and not checked against
 the tracker when stored, so a wrong login shows up as the tracker's
 rejection, with the login named, at the first assignment. Without it the
-engine sets no assignee. Rejected: deriving the person from the git
+engine sets no assignee. Leading or trailing whitespace is rejected. Writing an entry without a
+`login` keeps the one already filed, and `ccpr config write` shows the login in
+its binding line (dry-run and `--json` too). Rejected: deriving the person from the git
 e-mail, and using the token's owner (the shared account).
 
 **File safety.** Directory and file are created `0700`/`0600` from the

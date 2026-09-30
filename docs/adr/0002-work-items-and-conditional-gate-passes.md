@@ -80,16 +80,29 @@ a lock:
   in-progress`) sets the assignee to the person; the DoD pass leaves it;
   an abort clears it, but only together with the reset to `open` (no
   other open run) and only while it still is the person's login.
-- `ccpr runs start` is refused without writing anything (exit `4`) when
-  the item is `in-progress` and no open run in this clone is bound to it,
-  or when it is assigned to a login other than the person's (with no
-  login every assignee counts as someone else). An item assigned to the
-  person, or `in-progress` with an open run here, starts. `--take-over`
-  overrides the refusal and overwrites the assignee. `item set` applies
-  only the assignee rule. Nothing enforces that the override follows a
-  human's confirmation; the orchestrator brief says it must.
-- Binding a work item to a run never overwrites another person's
-  assignee.
+- `ccpr runs start` and `ccpr runs bind` are refused without writing
+  anything (exit `4`) when the item is assigned to a login other than the
+  person's, or is `in-progress` with no open run in this clone bound to it.
+  An open run here never excuses a foreign assignee: run files arrive by
+  `git pull`, so it may be a colleague's. An item assigned to the person,
+  or an unassigned `in-progress` item with an open run here, goes ahead
+  (with no login every assignee counts as someone else). Logins are
+  compared ignoring case, as the tracker does. `--take-over` overrides the
+  refusal and overwrites the assignee. `item set --state in-progress`
+  applies only the assignee rule. Nothing enforces that the override
+  follows a human's confirmation; the orchestrator brief says it must.
+- A take-over without a known login cannot assign anyone: it goes ahead,
+  leaves the assignee untouched and says so, with the hint how to add the
+  login.
+- An abort resets an item to `open` only when it is unassigned or the
+  person's (then the assignee is cleared too); if someone else holds it,
+  state and assignee stay.
+
+This is a warning, not a lock: two people starting at the same moment can
+both pass (last write wins). Without a configured login, and with the
+`files` provider, the check cannot tell a colleague's pulled open run from
+one's own, so it fires only while the tracker already shows `in-progress`
+and the run file has not been pulled yet.
 
 Rejected: a lock (the `files` provider cannot enforce one across clones,
 and a take-over would need an override anyway); an agent or recipe as
