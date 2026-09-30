@@ -434,3 +434,30 @@ def test_start_on_a_done_item_is_still_refused_as_a_closed_item(project, ccpr_ro
 
     with pytest.raises(runs.WorkItemClosedError):
         _start(project, ccpr_root, item_id)
+
+
+def _bound_run_whose_item_changed_hands(project, ccpr_root, tracker):
+    item_id = make_work_item(project, type="epic", state="open")
+    resolution, state = _later_run(project, ccpr_root)
+    _bind(resolution, project, state.run, item_id)
+    # The claim was undone in the tracker and a colleague took the item.
+    tracker.update_item(item_id, state="open")
+    tracker.assignees[item_id] = "someone-else"
+    return resolution, state, item_id
+
+
+def test_a_repeated_bind_does_not_overwrite_an_assignee_who_is_someone_else(project, ccpr_root, tracker):
+    resolution, state, item_id = _bound_run_whose_item_changed_hands(project, ccpr_root, tracker)
+
+    _bind(resolution, project, state.run, item_id)
+
+    assert tracker.get_item(item_id).fields.state == "in-progress"
+    assert tracker.get_item(item_id).assignee == "someone-else"
+
+
+def test_a_repeated_bind_with_take_over_overwrites_the_assignee(project, ccpr_root, tracker):
+    resolution, state, item_id = _bound_run_whose_item_changed_hands(project, ccpr_root, tracker)
+
+    _bind(resolution, project, state.run, item_id, take_over=True)
+
+    assert tracker.get_item(item_id).assignee == "me"
