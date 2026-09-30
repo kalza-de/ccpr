@@ -175,6 +175,15 @@ Stated plainly, so nobody reads more into these layers than they give:
   variable expansion (`$IFS`, base64) is not seen. More text patterns
   were rejected as an unwinnable blocklist; the actual boundary is that
   `.ccpr-state/` is git-tracked, so every mutation is a reviewable diff.
+- **Git history the engine reads can be rewritten below it.** Engine git
+  calls ignore replace refs (`GIT_NO_REPLACE_OBJECTS`), because
+  `git replace` is an ordinary command the `Bash` rule lets through. A
+  `.git/info/grafts` or `.git/shallow` file still changes what git
+  reports as ancestry, so it can make a stale review look fresh to
+  `fresh_head`; git has no switch to ignore them. Writing either needs a
+  command that hides `.git` from the `Bash` rule, which is the
+  adversarial case above. No check on their presence: a shallow clone is
+  normal in CI.
 - **TOCTOU.** A hook decides before Claude Code performs the write; a
   concurrent actor can swap a symlink or race the "create only" inbox
   check in between. A hook cannot hand over a file descriptor or make
