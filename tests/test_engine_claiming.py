@@ -44,6 +44,10 @@ def tracker(project, monkeypatch):
     return provider
 
 
+def _head(project):
+    return git(project, "rev-parse", "HEAD").strip()
+
+
 def _start(project, ccpr_root, item_id, **kwargs):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     return runs.start(
@@ -207,36 +211,78 @@ def test_an_aborted_run_without_a_login_clears_nothing(project, ccpr_root, track
 # -- bind ----------------------------------------------------------------
 
 
-def _bind_to(project, ccpr_root, item_id):
+def _later_run(project, ccpr_root):
     resolution = make_resolution("planning", ["p0", "p1"], work_item_mode="later")
-    state = runs.start(resolution, "planning", project, ccpr_root)
-    runs.bind_work_item(resolution, project, state.run, item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
-    return state
+    return resolution, runs.start(resolution, "planning", project, ccpr_root)
+
+
+def _bind(resolution, project, run_id, item_id, **kwargs):
+    return runs.bind_work_item(
+        resolution, project, run_id, item_id, work_items_config=FILES_WORK_ITEMS_CONFIG, **kwargs
+    )
 
 
 def test_bind_assigns_an_unassigned_item_to_the_acting_login(project, ccpr_root, tracker):
     item_id = make_work_item(project, type="epic", state="open")
+    resolution, state = _later_run(project, ccpr_root)
 
-    _bind_to(project, ccpr_root, item_id)
+    _bind(resolution, project, state.run, item_id)
 
     assert tracker.get_item(item_id).assignee == "me"
 
 
-def test_bind_never_overwrites_an_assignee_who_is_someone_else(project, ccpr_root, tracker):
+def test_bind_on_an_item_assigned_to_someone_else_is_refused_without_writing(project, ccpr_root, tracker):
     item_id = make_work_item(project, type="epic", state="open")
     tracker.assignees[item_id] = "someone-else"
+    resolution, state = _later_run(project, ccpr_root)
+    head_before = _head(project)
 
-    _bind_to(project, ccpr_root, item_id)
+    with pytest.raises(runs.WorkItemClaimedError):
+        _bind(resolution, project, state.run, item_id)
 
-    assert tracker.get_item(item_id).fields.state == "in-progress"
+    assert runs.load_run(project, state.run).work_item is None
+    assert _head(project) == head_before
+    assert tracker.get_item(item_id).fields.state == "open"
     assert tracker.get_item(item_id).assignee == "someone-else"
 
 
+def test_bind_with_take_over_takes_the_item_over(project, ccpr_root, tracker):
+    item_id = make_work_item(project, type="epic", state="in-progress")
+    tracker.assignees[item_id] = "someone-else"
+    resolution, state = _later_run(project, ccpr_root)
+
+    _bind(resolution, project, state.run, item_id, take_over=True)
+
+    assert runs.load_run(project, state.run).work_item == item_id
+    assert tracker.get_item(item_id).assignee == "me"
+
+
+def test_bind_on_an_in_progress_item_nobody_here_works_on_is_refused(project, ccpr_root, tracker):
+    item_id = make_work_item(project, type="epic", state="in-progress")
+    resolution, state = _later_run(project, ccpr_root)
+
+    with pytest.raises(runs.WorkItemClaimedError):
+        _bind(resolution, project, state.run, item_id)
+
+
+def test_bind_reads_the_login_before_it_writes_anything(project, ccpr_root, tracker, monkeypatch):
+    item_id = make_work_item(project, type="epic", state="open")
+    resolution, state = _later_run(project, ccpr_root)
+    head_before = _head(project)
+
+    def _broken():
+        raise workitems.WorkItemError("credentials file is broken")
+
+    monkeypatch.setattr(tracker, "acting_login", _broken)
+
+    with pytest.raises(workitems.WorkItemError):
+        _bind(resolution, project, state.run, item_id)
+
+    assert runs.load_run(project, state.run).work_item is None
+    assert _head(project) == head_before
+
+
 # -- the warning on start ---------------------------------------------------
-
-
-def _head(project):
-    return git(project, "rev-parse", "HEAD").strip()
 
 
 def _seed(project, tracker, *, state, assignee=None):
