@@ -5,6 +5,7 @@ test_cli_engine_tutor_recipe.py's approach for `tutor`.
 """
 
 import json
+import re
 
 from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr
 
@@ -34,7 +35,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "constraints": {},
     }
 
-    for step_id in ("detect", "ask", "write", "check"):
+    for step_id in ("detect", "ask", "write", "check", "commit"):
         step_done = run_ccpr(project_root, "step", "done", step_id)
         assert step_done.returncode == 0, step_done.stderr
 
@@ -54,8 +55,9 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
 
     # dod[0] is the "ccpr.config.yml exists" artifact criterion --
     # machine-checked, already satisfied by the harness-provided config
-    # file, so it needs no --judge. dod[1]/dod[2] are the two manual
-    # criteria (self-test green, human confirmed the summary).
+    # file, so it needs no --judge. dod[1]/dod[2]/dod[3] are the manual
+    # criteria (self-test green, human confirmed the summary, setup
+    # committed).
     preview = run_ccpr(project_root, "gate", "--non-interactive", "--json")
     assert preview.returncode == 0  # still pending, not failed -- nothing judged yet
     preview_report = json.loads(preview.stdout)
@@ -64,6 +66,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
     assert statuses["dod[0]"] == "pass"
     assert statuses["dod[1]"] == "pending"
     assert statuses["dod[2]"] == "pending"
+    assert statuses["dod[3]"] == "pending"
 
     closed = run_ccpr(
         project_root,
@@ -72,6 +75,8 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "dod[1]=pass",
         "--judge",
         "dod[2]=pass",
+        "--judge",
+        "dod[3]=pass",
         "--non-interactive",
         "--json",
     )
@@ -94,3 +99,32 @@ def test_project_setup_recipe_rejects_a_work_item(tmp_path):
 
     runs_list = run_ccpr(project_root, "runs", "--json")
     assert json.loads(runs_list.stdout)["open"] == []
+
+
+def test_commit_step_names_every_tracked_setup_path_and_uses_only_explicit_paths():
+    step_text = (REPO_ROOT / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
+
+    for path in (
+        ".ccpr",
+        ".gitmodules",
+        "ccpr.config.yml",
+        ".claude/settings.json",
+        ".gitignore",
+        ".ccpr-local",
+        ".ccpr-state",
+    ):
+        assert path in step_text
+    assert "git status --short" in step_text
+    assert "git add -A" not in re.sub(r"never[^.]*git add -A", "", step_text)
+    # The Bash guard denies any command naming `.ccpr-state`, so no
+    # runnable `git add`/`git commit` line may name it.
+    for line in step_text.splitlines():
+        if line.lstrip().startswith("git add") or line.lstrip().startswith("git commit"):
+            assert ".ccpr-state" not in line
+
+
+def test_recipe_dod_asks_the_human_to_confirm_the_setup_is_committed():
+    recipe_text = (REPO_ROOT / "recipes" / "project-setup.md").read_text(encoding="utf-8")
+
+    assert "git status --short" in recipe_text
+    assert "committed" in recipe_text
