@@ -569,6 +569,21 @@ def test_write_youtrack_credentials_answer_is_written_to_the_credentials_file_no
     assert source == "$YOUTRACK_TOKEN"
 
 
+def test_write_youtrack_credentials_answer_carries_the_login_into_the_credentials_file_only(
+    capsys, project, credentials_dir
+):
+    answers = _write_answers(
+        project,
+        YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n  login: jdoe\n",
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "jdoe" not in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert credentials.resolve_login("https://youtrack.invalid") == "jdoe"
+
+
 def test_write_youtrack_credentials_output_states_where_the_credentials_file_lives(
     capsys, project, credentials_dir
 ):

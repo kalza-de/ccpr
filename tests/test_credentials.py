@@ -875,3 +875,60 @@ def test_upsert_credential_never_leaves_the_file_with_permissive_bits_even_brief
     credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X"), path=path)
 
     assert (path.stat().st_mode & 0o777) == 0o600
+
+
+# ---------------------------------------------------------------- login
+
+
+def test_credential_entry_login_defaults_to_none():
+    assert CredentialEntry(token_env="X").login is None
+
+
+def test_upsert_credential_round_trips_a_login(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X", login="jdoe"), path=path)
+
+    reloaded, error = credentials.load_credentials_file(path)
+    assert error is None
+    assert reloaded.credentials["https://example.com:443"].login == "jdoe"
+
+
+def test_upsert_credential_does_not_write_a_login_when_unset(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X"), path=path)
+
+    assert "login" not in path.read_text(encoding="utf-8")
+
+
+def test_upsert_credential_rejects_an_empty_login(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    with pytest.raises(credentials.CredentialsError, match="login"):
+        credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X", login=" "), path=path)
+
+    assert not path.exists()
+
+
+def test_resolve_login_returns_the_login_of_the_entry(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n    login: jdoe\n")
+
+    assert credentials.resolve_login("https://example.com", path=path) == "jdoe"
+
+
+def test_resolve_login_is_none_without_a_login_or_an_entry(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: X\n")
+
+    assert credentials.resolve_login("https://example.com", path=path) is None
+    assert credentials.resolve_login("https://other.example", path=path) is None
+
+
+def test_resolve_login_raises_on_a_broken_credentials_file(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_private_file(path, "credentials:\n  https://example.com:443: [unterminated\n")
+
+    with pytest.raises(credentials.CredentialsError):
+        credentials.resolve_login("https://example.com", path=path)
