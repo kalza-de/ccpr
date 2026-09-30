@@ -108,8 +108,8 @@ the project is listed as a whole, such an issue blocks listing for the
 entire project until the tracker is fixed (trim it to one value). Changing the
 key (`project.key`, the folder name or the tracker's short name) restarts the
 numbering under the new prefix. `sprint start` does not commit
-`.ccpr-state/sprints.yml` (like `milestones.yml`); commit it with your other
-changes. Two `workitems`
+`.ccpr-state/sprints.yml` (like `milestones.yml`); the engine commits it with
+its next boundary commit. Two `workitems`
 gate checks read the sprint of the current iteration: `sprint-planned` (at
 least one item of the run's epic carries it) and `sprint-done` (every such
 item is `done` or `wont-do`; the report lists each with its state).
@@ -318,7 +318,7 @@ adversarial agent.
 | `scripts/ccpr/` | The engine, CLI, schemas and hook logic |
 | `schemas/*.schema.json` | JSON Schemas per file kind |
 | `docs/adr/` | Design decisions, see the [index](docs/adr/README.md) |
-| `.ccpr-state/` (in the project) | `runs/`, `inbox/`, `workitems/`, `milestones.yml`, `sprints.yml` (tracked in the project repository) |
+| `.ccpr-state/` (in the project) | `runs/`, `inbox/`, `workitems/`, `milestones.yml`, `sprints.yml` (tracked in the project repository; the engine commits all of it with its boundary commits, other runs' run files excepted) |
 | `.ccpr-local/` (in the project) | The project's own recipes and phases |
 
 Design decisions:

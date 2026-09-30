@@ -151,6 +151,15 @@ clone or a failed `git log` warn. The Markdown body is not covered. The
 hash mismatch itself fails closed and does not try to tell malice from
 accident; recovery is a fresh run or re-committing the boundary.
 
+The engine's own commits (run start, every boundary, close) commit the rest
+of `.ccpr-state/` with the run file, because the state guard leaves nobody
+else to commit it. Two things never ride along: another run's run file (it
+would reach `HEAD`, which the check accepts, under this run's subject, so a
+tampered file would be laundered and a clean one mislabelled), and a symlink
+or anything behind one. The other state files carry no integrity meaning of
+their own: no hash is kept for them (the store lives under the git common
+dir, not in the tree), their protection is the guard and the reviewable diff.
+
 ## Consequences
 
 - A crash, timeout or malformed payload in a guard blocks the action
