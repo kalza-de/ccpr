@@ -94,7 +94,7 @@ outcome, or via `decide ... abort`.
 Exit codes: `0` ok, `1` engine/validation error or a recorded `failed`
 verdict, `2` usage error (incl. a partial or misdirected `gate --judge`), `3` nothing to do (e.g. no open run),
 `4` a human must confirm first (`runs start`/`runs bind`/`item set --state in-progress` on an item that may be taken;
-repeat with `--take-over` once they agreed).
+repeat with `--take-over` once they agreed; without a configured login it leaves the assignee unchanged and warns).
 
 Work-item mutation (`item add|set`, `milestone add`) is restricted to
 the planning agents and the main session. Design: ADR 0002.

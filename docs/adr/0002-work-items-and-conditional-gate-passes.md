@@ -74,12 +74,15 @@ a lock:
 - The person is the optional `login` of the tracker's entry in the
   user-local credentials file (ADR 0003). Without it the engine sets no
   assignee and says so once.
-- `youtrack` uses the `Assignee` field. The `files` provider has no owner
-  field: its assignee is always none and setting one is a no-op.
+- `youtrack` uses the `Assignee` field, which must be a single-user field:
+  with any other shape (e.g. multi-user) items read as unassigned and
+  assigning fails with the tracker's own error. The `files` provider has no
+  owner field: its assignee is always none and setting one is a no-op.
 - Following the state mirror: a run start (and `ccpr item set --state
   in-progress`) sets the assignee to the person; the DoD pass leaves it;
-  an abort clears it, but only together with the reset to `open` (no
-  other open run) and only while it still is the person's login.
+  an abort resets the item to `open` and clears the assignee only when no
+  other open run is bound and the assignee is none or the person's login
+  (see the last bullet).
 - `ccpr runs start` and `ccpr runs bind` are refused without writing
   anything (exit `4`) when the item is assigned to a login other than the
   person's, or is `in-progress` with no open run in this clone bound to it.
@@ -96,7 +99,7 @@ a lock:
   login.
 - An abort resets an item to `open` only when it is unassigned or the
   person's (then the assignee is cleared too); if someone else holds it,
-  state and assignee stay.
+  state and assignee stay and the abort returns a warning saying so.
 
 This is a warning, not a lock: two people starting at the same moment can
 both pass (last write wins). Without a configured login, and with the
