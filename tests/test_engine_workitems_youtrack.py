@@ -1914,15 +1914,25 @@ def test_acting_login_reports_a_broken_credentials_file_as_a_work_item_error(fak
         provider.acting_login()
 
 
-def test_get_item_refuses_an_assignee_that_is_not_a_single_user(provider, fake):
+def _multi_user_assignee_fields():
     fields = _basic_fields()
     fields["customFields"].append(
         {"name": "Assignee", "$type": "MultiUserIssueCustomField", "value": [{"login": "a"}, {"login": "b"}]}
     )
-    fake.seed_issue("TEST-1", **fields)
+    return fields
 
-    with pytest.raises(WorkItemError, match="Assignee"):
-        provider.get_item("TEST-1")
+
+def test_get_item_reads_an_assignee_that_is_not_a_single_user_as_unassigned(provider, fake):
+    fake.seed_issue("TEST-1", **_multi_user_assignee_fields())
+
+    assert provider.get_item("TEST-1").assignee is None
+
+
+def test_list_items_keeps_working_with_an_assignee_that_is_not_a_single_user(provider, fake):
+    fake.seed_issue("TEST-1", **_multi_user_assignee_fields())
+    fake.seed_issue("TEST-2", **_basic_fields())
+
+    assert [item.fields.id for item in provider.list_items()] == ["TEST-1", "TEST-2"]
 
 
 def test_get_item_caps_an_overlong_assignee_login(provider, fake):
