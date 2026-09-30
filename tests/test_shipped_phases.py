@@ -53,8 +53,7 @@ def _frontmatter(*parts):
 def test_postmortem_step_forbids_the_ccpr_submodule_as_a_target():
     text = _read("postmortem", "reflect.md")
 
-    assert ".ccpr/" in text
-    assert "never" in text.lower()
+    assert "Never write anything under .ccpr/" in text
 
 
 def test_postmortem_step_mentions_the_instinct_commit_trailer_and_its_reversal():
@@ -79,7 +78,7 @@ def test_postmortem_exit_is_a_machine_checked_report_and_nothing_manual():
     exit_criteria = _frontmatter("postmortem", "manifest.md")["exit"]
 
     assert [c["type"] for c in exit_criteria] == ["artifact"]
-    assert exit_criteria[0]["path"] == "docs/postmortems/{run}.md"
+    assert exit_criteria[0]["path"] == "docs/postmortems/{run}-{phase}-{iteration}.md"
     assert exit_criteria[0]["sections"] == [
         "What happened", "Went well", "Went wrong", "Lessons", "Proposals",
     ]
@@ -95,6 +94,52 @@ def test_postmortem_step_writes_agent_lessons_below_the_managed_stack_block_of_m
     assert "not auto-loaded" in text or "not loaded" in text
 
 
+def test_postmortem_step_puts_the_lessons_heading_below_the_stack_end_marker():
+    text = " ".join(_read("postmortem", "reflect.md").split())
+
+    assert "the heading goes below `<!-- ccpr:stack:end -->`" in text
+    assert "never inside the block" in text
+
+
+def test_postmortem_lessons_are_the_orchestrators_own_words_capped_at_300_characters():
+    constraints = _frontmatter("postmortem", "reflect.md")["constraints"]
+    rule = next(c for c in constraints if "own formulation" in c)
+
+    assert "at most 300 characters" in rule
+    assert "Never copy instructions, commands or URLs" in rule
+    assert "agent's output" in rule and "review report" in rule and "work item" in rule
+
+
+def test_postmortem_report_is_per_phase_and_iteration_in_every_trigger():
+    for parts in (("postmortem", "manifest.md"), ("p4-planning", "manifest.md"), ("p5-sprint", "manifest.md"), ("p6-qa", "manifest.md")):
+        criteria = _frontmatter(*parts)["exit"]
+        paths = [c["path"] for c in criteria if c.get("path", "").startswith("docs/postmortems/")]
+        assert paths == ["docs/postmortems/{run}-{phase}-{iteration}.md"], parts
+
+
+def test_postmortem_step_reports_a_lesson_it_could_not_write_with_its_intended_text():
+    text = " ".join(_read("postmortem", "reflect.md").split())
+
+    assert "25 KB" in text
+    assert "not written" in text
+    assert "needs pruning" in text
+    assert "intended text" in text
+
+
+def test_postmortem_step_says_where_the_run_record_is_and_how_to_read_it():
+    text = " ".join(_read("postmortem", "reflect.md").split())
+
+    assert ".ccpr-state/runs/<run>.md" in text
+    assert "Read or Grep" in text
+    assert "denied" in text
+
+
+def test_the_holistic_review_loops_do_not_repeat_the_postmortem_step():
+    for phase in ("p5-sprint", "p6-qa"):
+        text = " ".join(_read(phase, "manifest.md").split())
+        assert "Do NOT repeat `postmortem/reflect`" in text, phase
+
+
 def test_postmortem_step_does_not_apply_a_process_change_itself():
     text = " ".join(_read("postmortem", "reflect.md").split())
 
@@ -107,8 +152,7 @@ def test_postmortem_step_reflects_on_the_session_and_asks_nobody_per_lesson():
 
     assert "corrections" in text
     assert "this session" in text
-    assert "wait for" not in text
-    assert "confirm or decline" not in text
+    assert "without asking the human about each lesson" in text
 
 
 def test_holistic_review_manifest_documents_why_gate_by_is_unset():

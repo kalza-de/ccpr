@@ -752,9 +752,13 @@ P4_STEPS = ["backlog", "setup", "create-items", "postmortem/reflect"]
 POSTMORTEM_SECTIONS = ["What happened", "Went well", "Went wrong", "Lessons", "Proposals"]
 
 
+def _postmortem_path(status):
+    return f"docs/postmortems/{status['run']}-{status['phase']}-{status['iteration']}.md"
+
+
 def _write_postmortem(project_root):
-    run = json.loads(run_ccpr(project_root, "status", "--json").stdout)["run"]
-    _write_document(project_root, f"docs/postmortems/{run}.md", f"Postmortem: {run}", POSTMORTEM_SECTIONS)
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    _write_document(project_root, _postmortem_path(status), f"Postmortem: {status['run']}", POSTMORTEM_SECTIONS)
 
 
 def _write_plan(project_root, sections=PLAN_SECTIONS):
@@ -1076,8 +1080,22 @@ def test_software_project_p5_gate_fails_without_a_postmortem_file(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
     _prepare_p5_gate(project_root)
-    run = json.loads(run_ccpr(project_root, "status", "--json").stdout)["run"]
-    (project_root / f"docs/postmortems/{run}.md").unlink()
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    (project_root / _postmortem_path(status)).unlink()
+
+    gate = _judge_p5(project_root)
+
+    assert gate.returncode == 1
+    assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[4]"]
+
+
+def test_software_project_p5_gate_fails_when_only_the_planning_phases_postmortem_exists(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root)
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    # p4-planning's report stays on disk; p5's own is gone.
+    (project_root / _postmortem_path(status)).unlink()
 
     gate = _judge_p5(project_root)
 
@@ -1089,9 +1107,9 @@ def test_software_project_p5_gate_fails_when_the_postmortem_lacks_its_lessons_se
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
     _prepare_p5_gate(project_root)
-    run = json.loads(run_ccpr(project_root, "status", "--json").stdout)["run"]
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
     _write_document(
-        project_root, f"docs/postmortems/{run}.md", "Postmortem", [s for s in POSTMORTEM_SECTIONS if s != "Lessons"]
+        project_root, _postmortem_path(status), "Postmortem", [s for s in POSTMORTEM_SECTIONS if s != "Lessons"]
     )
 
     gate = _judge_p5(project_root)
@@ -1330,8 +1348,8 @@ def test_software_project_p6_gate_fails_without_a_postmortem_file(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p6(project_root)
     _prepare_p6_gate(project_root)
-    run = json.loads(run_ccpr(project_root, "status", "--json").stdout)["run"]
-    (project_root / f"docs/postmortems/{run}.md").unlink()
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    (project_root / _postmortem_path(status)).unlink()
 
     gate = _judge_p6(project_root)
 

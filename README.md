@@ -235,7 +235,7 @@ Reusable phases in `phases/*/manifest.md`, usable by any recipe:
   `Instinct: <description>` trailer (`Instinct-Revoked:` to reverse). A
   change to the process under `.ccpr-local/` is only proposed in the
   report for the human to decide; never a file inside `.ccpr/`. "Nothing
-  learned" is valid. Writes `docs/postmortems/<run>.md`, whose sections are
+  learned" is valid. Writes `docs/postmortems/<run>-<phase>-<iteration>.md`, whose sections are
   the phase's exit check; the human gets a short list of what was written.
   Used by `bugfix` and, as the shared step `postmortem/reflect`, by
   `p4-planning`, `p5-sprint` and `p6-qa`.

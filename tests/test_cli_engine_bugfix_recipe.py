@@ -118,9 +118,11 @@ def _reach_dod_due(project_root, run_id, lesson_commit=None):
     _reach_postmortem_phase(project_root, run_id)
 
     # -- postmortem: the shipped library phase, one machine-checked report. --
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    assert status["phase"] == "postmortem"
     _write_sections(
         project_root,
-        f"docs/postmortems/{run_id}.md",
+        f"docs/postmortems/{run_id}-postmortem-{status['iteration']}.md",
         ["What happened", "Went well", "Went wrong", "Lessons", "Proposals"],
     )
     if lesson_commit is not None:
