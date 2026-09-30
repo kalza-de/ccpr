@@ -275,7 +275,6 @@ def test_item_set_names_the_half_done_state_when_the_assignment_fails(project, t
 
     assert code == 1
     err = capsys.readouterr().err
-    assert "state was changed to in-progress" in err
-    assert "assignee was not set" in err
+    assert "is in-progress but the assignee was not set" in err
     assert "rejected login 'me'" in err
     assert tracker.get_item(item_id).fields.state == "in-progress"
