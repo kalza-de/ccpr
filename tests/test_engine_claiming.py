@@ -7,7 +7,7 @@ has no assignees of its own.
 
 import pytest
 
-from ccpr.engine import runs
+from ccpr.engine import runs, workitems
 from _claiming_test_helpers import AssigneeProvider
 from _engine_test_helpers import (
     FILES_WORK_ITEMS_CONFIG,
@@ -112,15 +112,71 @@ def test_an_aborted_run_clears_the_assignee_when_it_is_still_the_acting_login(pr
     assert tracker.get_item(item_id).assignee is None
 
 
-def test_an_aborted_run_leaves_an_assignee_who_is_someone_else(project, ccpr_root, tracker):
+def test_an_aborted_run_leaves_state_and_assignee_alone_when_someone_else_holds_the_item(
+    project, ccpr_root, tracker
+):
     item_id = make_work_item(project, state="open")
     state = _start(project, ccpr_root, item_id)
     tracker.assignees[item_id] = "someone-else"
+    tracker.assignee_writes.clear()
+
+    _close(project, state.run, "open")
+
+    assert tracker.get_item(item_id).fields.state == "in-progress"
+    assert tracker.get_item(item_id).assignee == "someone-else"
+    assert tracker.assignee_writes == []
+
+
+def test_an_aborted_run_recognises_its_own_login_ignoring_case(project, ccpr_root, tracker):
+    item_id = make_work_item(project, state="open")
+    state = _start(project, ccpr_root, item_id)
+    tracker.assignees[item_id] = "ME"
 
     _close(project, state.run, "open")
 
     assert tracker.get_item(item_id).fields.state == "open"
-    assert tracker.get_item(item_id).assignee == "someone-else"
+    assert tracker.get_item(item_id).assignee is None
+
+
+def test_an_aborted_run_resets_an_unassigned_item(project, ccpr_root, tracker):
+    item_id = make_work_item(project, state="open")
+    state = _start(project, ccpr_root, item_id)
+    tracker.assignees.pop(item_id)
+
+    _close(project, state.run, "open")
+
+    assert tracker.get_item(item_id).fields.state == "open"
+
+
+def test_an_abort_reads_the_login_before_it_writes_anything(project, ccpr_root, tracker, monkeypatch):
+    item_id = make_work_item(project, state="open")
+    state = _start(project, ccpr_root, item_id)
+
+    def _broken():
+        raise workitems.WorkItemError("credentials file is broken")
+
+    monkeypatch.setattr(tracker, "acting_login", _broken)
+
+    with pytest.raises(runs.WorkItemMirrorError):
+        _close(project, state.run, "open")
+
+    assert tracker.get_item(item_id).fields.state == "in-progress"
+    assert tracker.get_item(item_id).assignee == "me"
+
+
+def test_an_abort_names_the_assignee_step_when_only_clearing_it_fails(project, ccpr_root, tracker):
+    item_id = make_work_item(project, state="open")
+    state = _start(project, ccpr_root, item_id)
+    tracker.rejected_logins = {None}
+
+    with pytest.raises(runs.WorkItemMirrorError) as excinfo:
+        _close(project, state.run, "open")
+
+    message = str(excinfo.value)
+    assert "clear the assignee" in message
+    assert item_id in message
+    assert "ccpr item set" not in message
+    assert tracker.get_item(item_id).fields.state == "open"
 
 
 def test_an_aborted_run_leaves_the_assignee_while_another_run_is_still_open(project, ccpr_root, tracker):
