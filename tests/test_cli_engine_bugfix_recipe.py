@@ -15,6 +15,7 @@ failing without touching any real project source.
 """
 
 import json
+import subprocess
 
 from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr
 
@@ -83,10 +84,9 @@ def _reach_fix_phase(project_root, run_id):
     assert _current_phase(project_root) == "fix"
 
 
-def _reach_dod_due(project_root, run_id):
-    """Walk `fix` through `review` and `postmortem` to the recipe's
-    definition of done becoming due. Assumes `run_id` is already on
-    `fix` (i.e. `_reach_fix_phase()` already ran).
+def _reach_postmortem_phase(project_root, run_id):
+    """Walk `fix` through `review` to the start of `postmortem`. Assumes
+    `run_id` is already on `fix` (i.e. `_reach_fix_phase()` already ran).
     """
     # -- fix: exit[0] (command: tests) is machine-checked against the
     # configured command; exit[1] (a review by debugger) needs a
@@ -112,10 +112,26 @@ def _reach_dod_due(project_root, run_id):
     assert json.loads(gate.stdout)["verdict"] == "passed"
     assert _current_phase(project_root) == "postmortem"
 
-    # -- postmortem: the shipped library phase, one manual criterion. --
+
+def _reach_dod_due(project_root, run_id, lesson_commit=None):
+    """Walk `postmortem` to the recipe's definition of done becoming due."""
+    _reach_postmortem_phase(project_root, run_id)
+
+    # -- postmortem: the shipped library phase, one machine-checked report. --
+    _write_sections(
+        project_root,
+        f"docs/postmortems/{run_id}.md",
+        ["What happened", "Went well", "Went wrong", "Lessons", "Proposals"],
+    )
+    if lesson_commit is not None:
+        lesson = project_root / lesson_commit
+        lesson.parent.mkdir(parents=True, exist_ok=True)
+        lesson.write_text("- a lesson\n", encoding="utf-8")
+        subprocess.run(["git", "add", "--", lesson_commit], cwd=project_root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "docs: a lesson", "--", lesson_commit], cwd=project_root, check=True)
     assert run_ccpr(project_root, "step", "done", "reflect").returncode == 0
 
-    gate = _judge(project_root, "exit[0]")
+    gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
     assert gate.returncode == 0
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
@@ -158,6 +174,36 @@ def test_bugfix_recipe_walks_bug_outcome_start_to_close_via_the_cli(tmp_path):
 
     runs_list = run_ccpr(project_root, "runs", "--json")
     assert json.loads(runs_list.stdout)["open"] == []
+
+
+def test_bugfix_recipe_dod_still_passes_after_a_lesson_commit_in_the_postmortem(tmp_path):
+    # The lesson commits land after the review's gate; nothing in the
+    # definition of done is tied to HEAD, so they must not invalidate it.
+    project_root = _make_real_project(tmp_path)
+    run_id = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json").stdout)["run"]
+    _reach_fix_phase(project_root, run_id)
+    _reach_dod_due(project_root, run_id, lesson_commit=".claude/rules/testing.md")
+
+    closed = run_ccpr(
+        project_root, "gate", "--judge", "dod[0]=pass", "--judge", "dod[2]=pass", "--non-interactive", "--json"
+    )
+
+    assert closed.returncode == 0, closed.stdout
+    assert json.loads(closed.stdout)["verdict"] == "passed"
+
+
+def test_bugfix_recipe_postmortem_gate_fails_without_the_report(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    run_id = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json").stdout)["run"]
+    _reach_fix_phase(project_root, run_id)
+    _reach_postmortem_phase(project_root, run_id)
+    assert run_ccpr(project_root, "step", "done", "reflect").returncode == 0
+
+    gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
+
+    assert gate.returncode == 1
+    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
+    assert [c["type"] for c in failing] == ["artifact"]
 
 
 def test_bugfix_recipe_change_request_outcome_ends_the_run(tmp_path):

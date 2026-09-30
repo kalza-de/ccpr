@@ -952,6 +952,38 @@ def test_the_main_session_may_write_any_agents_memory_directory(tmp_path):
     assert result.allowed
 
 
+@pytest.mark.parametrize(
+    "tool_name, path",
+    [
+        ("Edit", ".claude/agent-memory/senior-developer/MEMORY.md"),
+        ("Write", ".claude/rules/testing.md"),
+        ("Edit", ".claude/rules/testing.md"),
+        ("Write", "docs/postmortems/run-1.md"),
+    ],
+)
+def test_the_main_session_may_write_what_the_postmortem_step_writes(tmp_path, tool_name, path):
+    payload = _payload(tool_name=tool_name, tool_input={"file_path": path, "content": "x"})
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git add -- .claude/agent-memory/debugger/MEMORY.md",
+        'git commit -m "docs: remember to run the migrations first" -m "Instinct: run the migrations first" '
+        "-- .claude/agent-memory/debugger/MEMORY.md",
+        "git add -- .claude/rules/testing.md docs/postmortems/run-1.md",
+        'git commit -m "docs: keep tests independent" -m "Instinct: keep tests independent" -- .claude/rules/testing.md',
+        'git commit -m "docs: record the postmortem" -- docs/postmortems/run-1.md',
+    ],
+)
+def test_the_main_session_may_commit_what_the_postmortem_step_writes(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
 def test_a_subagent_may_not_write_a_bare_agent_memory_path_with_no_owner_subdirectory(tmp_path):
     """`_agent_memory_owner()` returns `None` for a bare
     `.claude/agent-memory` target with no `<name>` subdirectory at all

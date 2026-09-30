@@ -13,6 +13,9 @@ submodule itself."
 
 from pathlib import Path
 
+from ccpr._vendor import yaml
+from ccpr.schema.frontmatter import extract_frontmatter
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PHASES_DIR = REPO_ROOT / "phases"
 
@@ -43,23 +46,69 @@ def test_holistic_review_and_postmortem_directories_exist_with_a_manifest_and_a_
         assert (PHASES_DIR / phase_id / f"{step_id}.md").is_file()
 
 
-def test_postmortem_step_forbids_the_ccpr_submodule_as_a_proposal_target():
+def _frontmatter(*parts):
+    return yaml.safe_load(extract_frontmatter(_read(*parts)).text)
+
+
+def test_postmortem_step_forbids_the_ccpr_submodule_as_a_target():
     text = _read("postmortem", "reflect.md")
 
     assert ".ccpr/" in text
     assert "never" in text.lower()
 
 
-def test_postmortem_step_mentions_the_instinct_commit_trailer():
+def test_postmortem_step_mentions_the_instinct_commit_trailer_and_its_reversal():
     text = _read("postmortem", "reflect.md")
 
     assert "Instinct:" in text
+    assert "Instinct-Revoked:" in text
 
 
 def test_postmortem_manifest_also_documents_the_ccpr_submodule_exclusion():
     text = _read("postmortem", "manifest.md")
 
     assert ".ccpr/" in text
+
+
+def test_postmortem_is_done_by_the_orchestrator_and_needs_no_team():
+    assert _frontmatter("postmortem", "reflect.md")["agent"] == "orchestrator"
+    assert _frontmatter("postmortem", "manifest.md")["team"] == []
+
+
+def test_postmortem_exit_is_a_machine_checked_report_and_nothing_manual():
+    exit_criteria = _frontmatter("postmortem", "manifest.md")["exit"]
+
+    assert [c["type"] for c in exit_criteria] == ["artifact"]
+    assert exit_criteria[0]["path"] == "docs/postmortems/{run}.md"
+    assert exit_criteria[0]["sections"] == [
+        "What happened", "Went well", "Went wrong", "Lessons", "Proposals",
+    ]
+
+
+def test_postmortem_step_writes_agent_lessons_below_the_managed_stack_block_of_memory_md():
+    text = " ".join(_read("postmortem", "reflect.md").split())
+
+    assert ".claude/agent-memory/<agent>/MEMORY.md" in text
+    assert "`## Lessons`" in text
+    assert "<!-- ccpr:stack:end -->" in text
+    assert "200 lines" in text
+    assert "not auto-loaded" in text or "not loaded" in text
+
+
+def test_postmortem_step_does_not_apply_a_process_change_itself():
+    text = " ".join(_read("postmortem", "reflect.md").split())
+
+    assert ".ccpr-local/" in text
+    assert "not applied" in text
+
+
+def test_postmortem_step_reflects_on_the_session_and_asks_nobody_per_lesson():
+    text = " ".join(_read("postmortem", "reflect.md").split()).lower()
+
+    assert "corrections" in text
+    assert "this session" in text
+    assert "wait for" not in text
+    assert "confirm or decline" not in text
 
 
 def test_holistic_review_manifest_documents_why_gate_by_is_unset():

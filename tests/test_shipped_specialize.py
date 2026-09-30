@@ -127,13 +127,6 @@ def test_the_setup_recipe_asks_the_human_to_confirm_the_memory_blocks_in_its_def
     assert ".claude/agent-memory" in dod[4]["check"]
 
 
-def test_the_postmortem_names_agent_memory_as_the_target_for_agent_knowledge():
-    text = " ".join(_text("phases", "postmortem", "reflect.md").split())
-
-    assert "the only place documented to load for a subagent" in text
-    assert "main session" in text
-
-
 def test_the_readme_lists_agent_memory_as_tracked_project_content():
     text = _text("README.md")
 

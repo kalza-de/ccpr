@@ -226,13 +226,19 @@ Reusable phases in `phases/*/manifest.md`, usable by any recipe:
   writes it, since the reviewer has no `Write`). Its exit criterion is a
   `fresh: true` review, since the phase's only agent cannot be its own
   `gate_by`.
-- **`postmortem`**: reflects on a finished run and proposes 0-3
-  learnings, each targeting an agent's `.claude/agent-memory/<agent>/`, a
-  rule in `.claude/rules/<topic>.md`, or a change under `.ccpr-local/`,
-  never a file inside `.ccpr/`. "Nothing learned" is valid. Writes
-  `docs/postmortems/<run>.md`; a human confirms each proposal. An applied
-  one is a plain commit with an `Instinct: <description>` trailer
-  (`Instinct-Revoked:` to reverse).
+- **`postmortem`**: the orchestrator reflects on the run's record and on
+  the session (above all the human's corrections) and applies 0-3 lessons
+  automatically, without asking per lesson: knowledge an agent needs goes
+  under `## Lessons` in its `.claude/agent-memory/<agent>/MEMORY.md`,
+  below the managed stack block; knowledge for the orchestrator goes into
+  `.claude/rules/<topic>.md`. Each lesson is its own commit with an
+  `Instinct: <description>` trailer (`Instinct-Revoked:` to reverse). A
+  change to the process under `.ccpr-local/` is only proposed in the
+  report for the human to decide; never a file inside `.ccpr/`. "Nothing
+  learned" is valid. Writes `docs/postmortems/<run>.md`, whose sections are
+  the phase's exit check; the human gets a short list of what was written.
+  Used by `bugfix` and, as the shared step `postmortem/reflect`, by
+  `p4-planning`, `p5-sprint` and `p6-qa`.
 
 ## Project configuration: `ccpr config`
 
