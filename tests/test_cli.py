@@ -43,7 +43,19 @@ def test_help_flag_exits_zero():
 def test_help_lists_the_start_command():
     result = run_ccpr("--help")
 
-    assert "start" in result.stdout
+    assert "check, init, config, start" in result.stdout
+
+
+def test_cli_runs_with_stdin_closed():
+    result = subprocess.run(
+        [sys.executable, str(CCPR_BIN), "--version"],
+        capture_output=True,
+        text=True,
+        preexec_fn=lambda: os.close(0),
+    )
+
+    assert result.returncode == 0
+    assert "Traceback" not in result.stderr
 
 
 def test_no_arguments_exits_zero_and_shows_usage():
