@@ -164,3 +164,9 @@ def test_item_set_take_over_json_output_stays_an_item(project, tracker, capsys):
 
     assert code == 0
     assert json.loads(capsys.readouterr().out)["fields"]["state"] == "in-progress"
+
+
+def test_item_set_in_progress_compares_the_assignee_ignoring_case(project, tracker, capsys):
+    item_id = _add_item(tracker, assignee="ME")
+
+    assert _set(project, item_id, "--state", "in-progress") == 0

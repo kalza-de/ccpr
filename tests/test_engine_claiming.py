@@ -192,13 +192,14 @@ def _seed(project, tracker, *, state, assignee=None):
 
 def _assert_refused_without_writing(project, ccpr_root, tracker, item_id, **kwargs):
     head_before = _head(project)
+    open_before = runs.list_open(project).runs
     state_before = tracker.get_item(item_id).fields.state
     tracker.assignee_writes.clear()
 
     with pytest.raises(runs.WorkItemClaimedError) as excinfo:
         _start(project, ccpr_root, item_id, **kwargs)
 
-    assert runs.list_open(project).runs == []
+    assert runs.list_open(project).runs == open_before
     assert _head(project) == head_before
     assert tracker.get_item(item_id).fields.state == state_before
     assert tracker.assignee_writes == []
@@ -242,8 +243,10 @@ def test_start_on_an_in_progress_item_no_run_here_works_on_is_refused(project, c
         assert "assigned" not in message
 
 
-@pytest.mark.parametrize("assignee", [None, "me", "someone-else"])
-def test_start_on_an_in_progress_item_a_local_open_run_works_on_goes_ahead(project, ccpr_root, tracker, assignee):
+@pytest.mark.parametrize(("assignee", "expected"), [(None, "me"), ("me", "me")])
+def test_start_on_an_in_progress_item_a_local_open_run_works_on_goes_ahead(
+    project, ccpr_root, tracker, assignee, expected
+):
     item_id = _seed(project, tracker, state="open")
     _start(project, ccpr_root, item_id)
     if assignee is None:
@@ -255,6 +258,28 @@ def test_start_on_an_in_progress_item_a_local_open_run_works_on_goes_ahead(proje
 
     assert len(runs.list_open(project).runs) == 2
     assert second.work_item == item_id
+    assert tracker.get_item(item_id).assignee == expected
+
+
+def test_a_local_open_run_does_not_let_a_start_through_on_an_item_assigned_to_someone_else(
+    project, ccpr_root, tracker
+):
+    item_id = _seed(project, tracker, state="open")
+    _start(project, ccpr_root, item_id)
+    tracker.assignees[item_id] = "someone-else"
+
+    _assert_refused_without_writing(project, ccpr_root, tracker, item_id)
+
+    assert tracker.get_item(item_id).assignee == "someone-else"
+
+
+def test_the_assignee_comparison_ignores_case(project, ccpr_root, tracker):
+    item_id = _seed(project, tracker, state="in-progress", assignee="ME")
+
+    _start(project, ccpr_root, item_id)
+
+    assert tracker.get_item(item_id).fields.state == "in-progress"
+    assert len(runs.list_open(project).runs) == 1
 
 
 def test_a_closed_run_no_longer_counts_as_working_on_the_item(project, ccpr_root, tracker):
