@@ -199,6 +199,9 @@ class _FakeYouTrack:
         # None accepts any assignee login; a set makes an unknown login a
         # HTTP 400, as a tracker does for a user it cannot find.
         self.known_logins = None
+        # A tracker matches logins case-insensitively and answers with its own
+        # spelling: {"CCPR-BOT": "ccpr-bot"} makes that write read back lower-case.
+        self.canonical_logins = {}
 
     def _next_id_pair(self):
         internal_id = f"3-{self._next_internal_id}"
@@ -333,6 +336,10 @@ class _FakeYouTrack:
                 login = (cf.get("value") or {}).get("login") if cf["name"] == "Assignee" else None
                 if login is not None and self.known_logins is not None and login not in self.known_logins:
                     raise TransportError(f"POST {url}: HTTP 400 -- Unknown user: {login}")
+            for cf in body.get("customFields", []):
+                value = cf.get("value") or {}
+                if cf["name"] == "Assignee" and value.get("login") in self.canonical_logins:
+                    cf["value"] = {"login": self.canonical_logins[value["login"]]}
             issue = self.issues[item_id]
             if "summary" in body:
                 issue["summary"] = body["summary"]
@@ -1905,3 +1912,31 @@ def test_acting_login_reports_a_broken_credentials_file_as_a_work_item_error(fak
 
     with pytest.raises(WorkItemError):
         provider.acting_login()
+
+
+def test_get_item_refuses_an_assignee_that_is_not_a_single_user(provider, fake):
+    fields = _basic_fields()
+    fields["customFields"].append(
+        {"name": "Assignee", "$type": "MultiUserIssueCustomField", "value": [{"login": "a"}, {"login": "b"}]}
+    )
+    fake.seed_issue("TEST-1", **fields)
+
+    with pytest.raises(WorkItemError, match="Assignee"):
+        provider.get_item("TEST-1")
+
+
+def test_get_item_caps_an_overlong_assignee_login(provider, fake):
+    fields = _basic_fields()
+    fields["customFields"].append(_assignee_field("x" * 150))
+    fake.seed_issue("TEST-1", **fields)
+
+    assert provider.get_item("TEST-1").assignee == "x" * 100
+
+
+def test_set_assignee_accepts_the_trackers_own_spelling_of_the_login(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.canonical_logins = {"CCPR-BOT": "ccpr-bot"}
+
+    provider.set_assignee("TEST-1", "CCPR-BOT")
+
+    assert provider.get_item("TEST-1").assignee == "ccpr-bot"
