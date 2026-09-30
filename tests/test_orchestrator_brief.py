@@ -48,3 +48,10 @@ def test_out_of_scope_findings_example_ingests_cleanly(tmp_path):
     assert len(result.outcomes) == 1
     outcome = result.outcomes[0]
     assert outcome.status == "created", outcome.reason
+
+
+def test_brief_tells_the_orchestrator_to_ask_the_human_before_a_take_over():
+    brief = BRIEF_PATH.read_text(encoding="utf-8")
+
+    assert "--take-over" in brief
+    assert "only after asking" in brief
