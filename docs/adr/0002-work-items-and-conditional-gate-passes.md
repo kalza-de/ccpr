@@ -67,6 +67,37 @@ The tracker is the single source of truth from then on. The gate does
 not re-check the conditions, and the run does not track their progress.
 `ccpr status` lists the ids.
 
+**Claiming.** A tracker is reached with a shared token, so the API user
+is not the person. Work is claimed by *visibility plus a warning*, not by
+a lock:
+
+- The person is the optional `login` of the tracker's entry in the
+  user-local credentials file (ADR 0003). Without it the engine sets no
+  assignee and says so once.
+- `youtrack` uses the `Assignee` field. The `files` provider has no owner
+  field: its assignee is always none and setting one is a no-op.
+- Following the state mirror: a run start (and `ccpr item set --state
+  in-progress`) sets the assignee to the person; the DoD pass leaves it;
+  an abort clears it, but only together with the reset to `open` (no
+  other open run) and only while it still is the person's login.
+- `ccpr runs start` is refused without writing anything (exit `4`) when
+  the item is `in-progress` and no open run in this clone is bound to it,
+  or when it is assigned to a login other than the person's (with no
+  login every assignee counts as someone else). An item assigned to the
+  person, or `in-progress` with an open run here, starts. `--take-over`
+  overrides the refusal and overwrites the assignee. `item set` applies
+  only the assignee rule. Nothing enforces that the override follows a
+  human's confirmation; the orchestrator brief says it must.
+- Binding a work item to a run never overwrites another person's
+  assignee.
+
+Rejected: a lock (the `files` provider cannot enforce one across clones,
+and a take-over would need an override anyway); an agent or recipe as
+assignee (it names a tool, not the person who answers for the work);
+deriving the person from the git e-mail (not the tracker login; wrong or
+missing often); the token's owner as assignee (the shared account, the
+very thing that hides the person).
+
 ## Consequences
 
 - One tracker, one truth; conditions survive the run that created them.

@@ -57,6 +57,16 @@ one file outside the repo is the point.
   touching a token, in dry-run and real mode, so a tampered answers file
   cannot bind a secret to another host unseen.
 
+**The person's login.** An entry may carry `login`: the person's own
+tracker login, which the engine uses as the assignee of work items they
+claim (ADR 0002). It lives in this file, never in `ccpr.config.yml`: it
+identifies a person, not the project, and a committed value would name
+the same person for everyone. It is not a secret and not checked against
+the tracker when stored, so a wrong login shows up as the tracker's
+rejection, with the login named, at the first assignment. Without it the
+engine sets no assignee. Rejected: deriving the person from the git
+e-mail, and using the token's owner (the shared account).
+
 **File safety.** Directory and file are created `0700`/`0600` from the
 first byte. A symlinked, foreign-owned or group/world-writable
 directory or file is refused (Windows checks symlinks only). A

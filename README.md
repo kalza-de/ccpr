@@ -71,7 +71,7 @@ Resolution rules, the same for every subcommand:
 | `status` | Run, recipe@version, phase, iteration, base commits, next action, effective team, open decisions, deferred work items, last verdict, inbox counts. |
 | `next` | Just the next action. |
 | `runs` | List open runs (invalid run files as issues). |
-| `runs start <recipe> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."]` | Start a run; `--at-phase` starts later, only at a phase boundary, with a mandatory reason. Binds the session if `CCPR_SESSION_ID` is set. |
+| `runs start <recipe> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."] [--take-over]` | Start a run; `--at-phase` starts later, only at a phase boundary, with a mandatory reason. Binds the session if `CCPR_SESSION_ID` is set. A work item is set `in-progress` and assigned to your tracker login. The start is refused (exit `4`, nothing written) when the item is `in-progress` with no open run in this clone, or assigned to someone else; `--take-over` overrides that, only after a human confirmed. |
 | `runs select <run-id>` | Bind the session to an open run. |
 | `runs bind <item-id>` | Give a run of a `work_item.mode: later` recipe its work item (typically the epic) once it exists; one-time, then mirrored like a work item given at start. |
 | `sprint start` | In a phase with `repeat: per-sprint`: create the next sprint (`<KEY> Sprint <N>`, N one above the highest existing number for that key) and record it for the current iteration. Idempotent within an iteration (also after its gate passed); a new iteration or phase resets it. Refused, when none is recorded yet, after the gate passed or while a decision is open. Main session only. |
@@ -82,7 +82,7 @@ Resolution rules, the same for every subcommand:
 | `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). All pending criteria of the gate must be judged in one call (one `--judge` each); a partial or non-pending judgement records nothing and exits `2`. A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. Inside Claude Code, judging a `manual` criterion (and `decide`) triggers a permission prompt for the human. |
 | `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision (repeat-phase choice, or after three gate failures: `retry`, `pass-with-conditions`, `adjust-recipe`, `abort`). `--defer`/`--item`/`--milestone` only with `pass-with-conditions`. |
 | `inbox [--all]`, `inbox mark-seen` | Ingest and show findings; reset the "new" count. |
-| `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone, sprint. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --sprint --state`; `--sprint <name>` assigns an existing sprint, `set --clear-sprint` removes it. |
+| `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone, sprint. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --sprint --state`; `--sprint <name>` assigns an existing sprint, `set --clear-sprint` removes it. `set --state in-progress` assigns the item to your tracker login and is refused (exit `4`) when it is assigned to someone else, unless `--take-over` is given after a human confirmed. |
 | `milestone add\|list` | Project-wide milestones (`add <name> [--target YYYY-MM-DD] [--description ...]`). |
 | `roadmap` | Read-only view: per milestone, target date, counts, overdue flag, open items; plus open items without a milestone. |
 | `config detect\|write\|show` | Project configuration (below). |
@@ -92,7 +92,9 @@ passes a definition of done or a phase with an `end:...`/`handoff:...`
 outcome, or via `decide ... abort`.
 
 Exit codes: `0` ok, `1` engine/validation error or a recorded `failed`
-verdict, `2` usage error (incl. a partial or misdirected `gate --judge`), `3` nothing to do (e.g. no open run).
+verdict, `2` usage error (incl. a partial or misdirected `gate --judge`), `3` nothing to do (e.g. no open run),
+`4` a human must confirm first (`runs start`/`item set --state in-progress` on an item that may be taken;
+repeat with `--take-over` once they agreed).
 
 Work-item mutation (`item add|set`, `milestone add`) is restricted to
 the planning agents and the main session. Design: ADR 0002.
@@ -258,7 +260,7 @@ file. Root resolution matches `init`.
   ships, shows a unified diff against any existing config, and writes
   atomically. It refuses a symlinked `ccpr.config.yml`. A raw `token` in
   the answers is rejected. `youtrack_credentials` (`token_env` or
-  `token_file`) goes to the user-local credentials file, never into the
+  `token_file`, optionally `login`) goes to the user-local credentials file, never into the
   config, and the command prints the exact binding (token source to
   host) before touching the token, in dry-run too. It requires the
   `youtrack` provider.
@@ -281,6 +283,11 @@ plain `http` only to loopback, or to a literal private IP with
 `allow_insecure_http: true` in the credentials entry (never in the
 config). This is the one place ccpr writes outside the project. Full
 rules, limits and residual risks: [ADR 0003](docs/adr/0003-credentials-outside-the-repository.md).
+An entry may also carry `login: <your tracker login>`: the person the
+engine assigns work items to (the token belongs to a shared account).
+Without it nothing is assigned and the engine says so once. It is not
+checked when stored; a tracker that does not know it rejects the
+assignment with an error naming the login.
 Whoever can edit `ccpr.config.yml` still influences the tracker, the
 `recipe_sources` and the `commands` a gate runs: review it like code.
 
