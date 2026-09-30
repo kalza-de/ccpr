@@ -359,9 +359,14 @@ def test_pytest_is_suggested_only_when_it_is_evidenced(tmp_path):
         "requirements.txt": "requests\npytest>=8\n",
         "setup.cfg": "[tool:pytest]\naddopts = -q\n",
         "pyproject.toml": "[project]\ndependencies = []\n[project.optional-dependencies]\ndev = ['pytest']\n",
+        "requirements-dev.txt": "pytest\n",
+        "requirements_test.txt": "pytest-cov\n",
+        "noxfile.py": "def tests(session):\n    session.run('pytest')\n",
+        "conftest.py": "",
+        "tests/conftest.py": "import pytest\n",
     }
     for name, text in cases.items():
-        root = tmp_path / name.replace(".", "_")
+        root = tmp_path / name.replace(".", "_").replace("/", "_")
         _touch(root, name, text)
         _touch(root, "main.py")
         assert detect(root).suggested_commands["tests"] == "pytest -q", name
@@ -370,3 +375,10 @@ def test_pytest_is_suggested_only_when_it_is_evidenced(tmp_path):
     _touch(plain, "requirements.txt", "requests\n")
     _touch(plain, "main.py")
     assert detect(plain).suggested_commands["tests"] == "python3 -m unittest"
+
+
+def test_a_noxfile_without_pytest_is_no_evidence_for_pytest(tmp_path):
+    _touch(tmp_path, "noxfile.py", "def lint(session):\n    session.run('ruff', 'check')\n")
+    _touch(tmp_path, "main.py")
+
+    assert detect(tmp_path).suggested_commands["tests"] == "python3 -m unittest"
