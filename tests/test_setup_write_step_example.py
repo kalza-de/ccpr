@@ -51,3 +51,9 @@ def test_the_write_step_example_names_every_answer_key(tmp_path):
         assert getattr(document, field.name) is not None, field.name
     for field in dataclasses.fields(YouTrackConfig):
         assert getattr(document.work_items.youtrack, field.name) is not None, field.name
+
+
+def test_the_write_step_says_the_example_values_are_examples_not_defaults():
+    text = " ".join(WRITE_STEP.read_text(encoding="utf-8").split())
+
+    assert "# example values only, not defaults" in text
