@@ -9,7 +9,7 @@ Every test points `CCPR_CONFIG_DIR` at a tmp_path directory via the
 import pytest
 
 from ccpr import credentials
-from ccpr.schema.credentials import CredentialEntry
+from ccpr.schema.credentials import MAX_LOGIN_LENGTH, CredentialEntry
 
 
 def _write_private_file(path, text):
@@ -972,3 +972,14 @@ def test_upsert_credential_replaces_an_existing_login_with_a_new_one(tmp_path):
     credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X", login="other"), path=path)
 
     assert credentials.resolve_login("https://example.com", path=path) == "other"
+
+
+def test_upsert_credential_rejects_a_login_longer_than_the_provider_reads(tmp_path):
+    path = tmp_path / "credentials.yml"
+    longest = "x" * MAX_LOGIN_LENGTH
+
+    credentials.upsert_credential("https://example.com", CredentialEntry(token_env="X", login=longest), path=path)
+    with pytest.raises(credentials.CredentialsError, match=str(MAX_LOGIN_LENGTH)):
+        credentials.upsert_credential(
+            "https://example.com", CredentialEntry(token_env="X", login=longest + "x"), path=path
+        )

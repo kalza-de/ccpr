@@ -1940,3 +1940,10 @@ def test_set_assignee_accepts_the_trackers_own_spelling_of_the_login(provider, f
     provider.set_assignee("TEST-1", "CCPR-BOT")
 
     assert provider.get_item("TEST-1").assignee == "ccpr-bot"
+
+
+def test_the_assignee_cap_is_the_credentials_login_limit():
+    from ccpr.engine.workitems import youtrack
+    from ccpr.schema.credentials import MAX_LOGIN_LENGTH
+
+    assert youtrack.MAX_LOGIN_LENGTH == MAX_LOGIN_LENGTH
