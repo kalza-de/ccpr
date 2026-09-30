@@ -94,7 +94,7 @@ def test_every_git_command_of_an_orchestrator_step_is_allowed_by_the_guard(step_
     assert denied == []
 
 
-@pytest.mark.parametrize("step_file", ["p5-sprint/close-stories.md", "setup/commit.md"])
+@pytest.mark.parametrize("step_file", ["p5-sprint/close-stories.md", "setup/commit.md", "specialize/apply.md"])
 def test_the_steps_that_commit_give_the_guard_something_to_check(step_file):
     commands = _commit_commands(REPO_ROOT / "phases" / step_file)
 

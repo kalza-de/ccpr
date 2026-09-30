@@ -473,7 +473,9 @@ ARCHITECTURE_SECTIONS = [
     "Stack", "Components", "Data Model", "Interfaces", "Non-Functional Requirements",
     "Decisions", "Test Strategy", "Infrastructure", "Open Questions",
 ]
-P3_ARCHITECTURE_STEPS = ["architecture", "infrastructure"]
+P3_ARCHITECTURE_STEPS = ["architecture", "infrastructure", "specialize/facts", "specialize/apply"]
+STACK = "docs/project/stack.md"
+STACK_SECTIONS = ["Facts", "Agent Rules"]
 UX = "docs/project/ux.md"
 UX_SECTIONS = ["Decision", "User Flows", "Screens", "Accessibility", "Dark Mode"]
 P3_UX_STEPS = ["need", "design"]
@@ -492,8 +494,22 @@ def _write_document(project_root, relative_path, title, sections, body="content.
     path.write_text(f"# {title}\n\n{text}\n", encoding="utf-8")
 
 
-def _write_architecture(project_root, sections=ARCHITECTURE_SECTIONS):
+def _write_architecture(project_root, sections=ARCHITECTURE_SECTIONS, stack_sections=STACK_SECTIONS):
     _write_document(project_root, ARCHITECTURE, "Architecture", sections)
+    if stack_sections is not None:
+        _write_document(project_root, STACK, "Stack", stack_sections)
+
+
+def _judge_p3_architecture(project_root):
+    return run_ccpr(
+        project_root,
+        "gate",
+        "--judge", "exit[1]=pass",
+        "--judge", "exit[2]=pass",
+        "--judge", "exit[4]=pass",
+        "--non-interactive",
+        "--json",
+    )
 
 
 def _write_ux(project_root, sections=UX_SECTIONS, body="content."):
@@ -526,7 +542,7 @@ def _walk_into_p3_architecture(project_root):
 def _finish_p3_architecture(project_root):
     _write_architecture(project_root)
     _steps_done(project_root, P3_ARCHITECTURE_STEPS)
-    assert _judge_review_and_manual(project_root).returncode == 0
+    assert _judge_p3_architecture(project_root).returncode == 0
     assert _phase_of(project_root) == "p3-ux"
 
 
@@ -561,14 +577,14 @@ def _walk_p3_from_architecture(project_root):
     assert _phase_of(project_root) == "p4-planning"
 
 
-def _assert_gate_fails_on_missing_section(project_root, section):
-    gate = _judge_review_and_manual(project_root)
+def _assert_gate_fails_on_missing_section(project_root, section, judge=None):
+    gate = (judge or _judge_review_and_manual)(project_root)
     assert gate.returncode == 1
     report = json.loads(gate.stdout)
     assert report["verdict"] == "failed"
-    artifact = [c for c in report["criteria"] if c["type"] == "artifact"][0]
-    assert artifact["status"] == "fail"
-    assert section in artifact["detail"]
+    failing = [c for c in report["criteria"] if c["type"] == "artifact" and c["status"] == "fail"]
+    assert len(failing) == 1
+    assert section in failing[0]["detail"]
 
 
 def _assert_pending_judges(project_root, review_judge):
@@ -617,7 +633,57 @@ def test_software_project_p3_architecture_gate_fails_when_a_section_is_missing(t
     _write_architecture(project_root, [s for s in ARCHITECTURE_SECTIONS if s != "Test Strategy"])
     _steps_done(project_root, P3_ARCHITECTURE_STEPS)
 
-    _assert_gate_fails_on_missing_section(project_root, "Test Strategy")
+    _assert_gate_fails_on_missing_section(project_root, "Test Strategy", _judge_p3_architecture)
+
+
+def test_software_project_p3_architecture_gate_fails_when_the_stack_sheet_lacks_a_section(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_architecture(project_root)
+    _write_architecture(project_root, stack_sections=["Facts"])
+    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
+
+    _assert_gate_fails_on_missing_section(project_root, "Agent Rules", _judge_p3_architecture)
+
+
+def test_software_project_p3_architecture_gate_fails_when_there_is_no_stack_sheet(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_architecture(project_root)
+    _write_architecture(project_root, stack_sections=None)
+    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
+
+    gate = _judge_p3_architecture(project_root)
+
+    assert gate.returncode == 1
+    failing = [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
+    assert failing == ["exit[3]"]
+
+
+def test_software_project_p3_architecture_specializes_the_agents_after_the_infrastructure(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_architecture(project_root)
+    _steps_done(project_root, ["architecture", "infrastructure"])
+
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
+    assert status["steps"] == ["specialize/facts"]
+    assert status["agents"] == {"specialize/facts": "system-architekt"}
+    assert run_ccpr(project_root, "step", "done", "specialize/facts").returncode == 0
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
+    assert status["agents"] == {"specialize/apply": "orchestrator"}
+
+
+def test_software_project_p3_architecture_stack_memory_confirmation_is_left_to_the_human(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p3_architecture(project_root)
+    _write_architecture(project_root)
+    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
+
+    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
+
+    by_id = {c["id"]: c for c in report["criteria"]}
+    assert by_id["exit[3]"]["status"] == "pass"
+    assert by_id["exit[4]"]["type"] == "manual"
+    assert by_id["exit[4]"]["judge"] is None
+    assert by_id["exit[4]"]["status"] == "pending"
 
 
 def test_software_project_p3_ux_gate_fails_when_a_section_is_missing(tmp_path):

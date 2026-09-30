@@ -1,8 +1,8 @@
 """`ccpr gate --judge` must never silently drop a judgement: a partial or
 misdirected `--judge` is an error and records nothing.
 
-Uses the real `project-setup` recipe, whose definition of done has three
-pending manual criteria (dod[1], dod[2], dod[3]) and one machine-checked one (dod[0]).
+Uses the real `project-setup` recipe, whose definition of done has four
+pending manual criteria (dod[1] to dod[4]) and one machine-checked one (dod[0]).
 """
 
 import json
@@ -13,7 +13,7 @@ from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, ru
 def _project_at_dod_gate(tmp_path):
     project_root = make_project(tmp_path, config=DEFAULT_CONFIG, source_root=REPO_ROOT)
     run_ccpr(project_root, "runs", "start", "project-setup")
-    for step_id in ("detect", "ask", "write", "check", "commit"):
+    for step_id in ("detect", "ask", "write", "check", "specialize/facts", "specialize/apply", "commit"):
         run_ccpr(project_root, "step", "done", step_id)
     assert run_ccpr(project_root, "gate").returncode == 0  # phase gate, passes trivially
     return project_root
@@ -50,6 +50,8 @@ def test_gate_judging_all_pending_criteria_records_the_verdict(tmp_path):
         "dod[2]=pass",
         "--judge",
         "dod[3]=pass",
+        "--judge",
+        "dod[4]=pass",
         "--non-interactive",
         "--json",
     )
@@ -80,6 +82,8 @@ def test_gate_judge_for_an_unknown_criterion_is_an_error(tmp_path):
         "--judge",
         "dod[3]=pass",
         "--judge",
+        "dod[4]=pass",
+        "--judge",
         "nope[9]=pass",
         "--non-interactive",
     )
@@ -103,6 +107,8 @@ def test_gate_judge_for_a_criterion_that_is_not_pending_is_an_error(tmp_path):
         "dod[2]=pass",
         "--judge",
         "dod[3]=pass",
+        "--judge",
+        "dod[4]=pass",
         "--non-interactive",
     )
 

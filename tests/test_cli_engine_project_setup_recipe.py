@@ -10,6 +10,9 @@ import re
 from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr
 
 
+SETUP_STEPS = ("detect", "ask", "write", "check", "specialize/facts", "specialize/apply", "commit")
+
+
 def _make_real_project(tmp_path, *, config=DEFAULT_CONFIG):
     return make_project(tmp_path, config=config, source_root=REPO_ROOT)
 
@@ -35,7 +38,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "constraints": {},
     }
 
-    for step_id in ("detect", "ask", "write", "check", "commit"):
+    for step_id in SETUP_STEPS:
         step_done = run_ccpr(project_root, "step", "done", step_id)
         assert step_done.returncode == 0, step_done.stderr
 
@@ -55,9 +58,9 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
 
     # dod[0] is the "ccpr.config.yml exists" artifact criterion --
     # machine-checked, already satisfied by the harness-provided config
-    # file, so it needs no --judge. dod[1]/dod[2]/dod[3] are the manual
-    # criteria (self-test green, human confirmed the summary, setup
-    # committed).
+    # file, so it needs no --judge. dod[1]..dod[4] are the manual criteria
+    # (self-test green, human confirmed the summary, setup committed,
+    # stack memory blocks confirmed or declined).
     preview = run_ccpr(project_root, "gate", "--non-interactive", "--json")
     assert preview.returncode == 0  # still pending, not failed -- nothing judged yet
     preview_report = json.loads(preview.stdout)
@@ -67,6 +70,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
     assert statuses["dod[1]"] == "pending"
     assert statuses["dod[2]"] == "pending"
     assert statuses["dod[3]"] == "pending"
+    assert statuses["dod[4]"] == "pending"
 
     closed = run_ccpr(
         project_root,
@@ -77,6 +81,8 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "dod[2]=pass",
         "--judge",
         "dod[3]=pass",
+        "--judge",
+        "dod[4]=pass",
         "--non-interactive",
         "--json",
     )
@@ -128,3 +134,28 @@ def test_recipe_dod_asks_the_human_to_confirm_the_setup_is_committed():
 
     assert "git status --short" in recipe_text
     assert "committed" in recipe_text
+
+
+def test_check_is_followed_by_the_shared_specialize_steps_and_then_the_commit(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    assert run_ccpr(project_root, "runs", "start", "project-setup").returncode == 0
+    for step_id in ("detect", "ask", "write", "check"):
+        assert run_ccpr(project_root, "step", "done", step_id).returncode == 0
+
+    seen = []
+    for step_id in ("specialize/facts", "specialize/apply", "commit"):
+        action = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
+        seen.append(action["agents"])
+        assert run_ccpr(project_root, "step", "done", step_id).returncode == 0
+
+    assert seen == [
+        {"specialize/facts": "system-architekt"},
+        {"specialize/apply": "orchestrator"},
+        {"commit": "orchestrator"},
+    ]
+
+
+def test_commit_step_names_agent_memory_as_a_setup_path_when_present():
+    step_text = (REPO_ROOT / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
+
+    assert ".claude/agent-memory" in step_text

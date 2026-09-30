@@ -186,9 +186,12 @@ criteria and only judges the result.
   `senior-developer`, closed by a *fresh* `code-reviewer` re-check,
   diffing from the run's start commit), then `postmortem`.
 - **`project-setup`**: configure `ccpr.config.yml` with the human. One
-  `setup` phase of four orchestrator steps that drive `ccpr config`
+  `setup` phase of orchestrator steps that drive `ccpr config`
   (`detect`, `write --dry-run`, `write`, `show` plus an `init`
-  self-test); never hand-written YAML. Re-running it reconfigures. See
+  self-test); never hand-written YAML. Then the shared `specialize`
+  steps record the stack in `docs/project/stack.md` and, once the human
+  confirmed, give the agents stack rules in their project memory. Re-running
+  it reconfigures. See
   `recipes/project-setup.md`.
 - **`software-project`**: from discovery to a finished epic. Under
   construction: P0 to P4 exist so far. `p0-discovery` (`konzeptor` +
@@ -320,6 +323,7 @@ adversarial agent.
 | `docs/adr/` | Design decisions, see the [index](docs/adr/README.md) |
 | `.ccpr-state/` (in the project) | `runs/`, `inbox/`, `workitems/`, `milestones.yml`, `sprints.yml` (tracked in the project repository; the engine commits all of it with its boundary commits, other runs' run files excepted) |
 | `.ccpr-local/` (in the project) | The project's own recipes and phases |
+| `.claude/agent-memory/` (in the project) | The agents' project memory, tracked project content. `specialize` writes a delimited block of stack rules at the top of an agent's `MEMORY.md`; the rest of the file belongs to the agent and the postmortem |
 
 Design decisions:
 

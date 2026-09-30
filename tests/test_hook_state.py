@@ -1317,3 +1317,21 @@ def test_a_disguised_work_item_mutation_stays_allowed_for_a_planning_agent(tmp_p
     result = _decide(payload, project_root=tmp_path)
 
     assert result.allowed, result.reason
+
+
+def test_the_main_session_may_write_any_agents_memory_file(tmp_path):
+    for tool_name in ("Write", "Edit"):
+        payload = _payload(
+            tool_name=tool_name,
+            tool_input={"file_path": ".claude/agent-memory/qa-tester/MEMORY.md", "content": "x"},
+        )
+
+        assert _decide(payload, project_root=tmp_path).allowed
+
+
+def test_the_main_session_may_git_add_and_commit_agent_memory_by_explicit_path(tmp_path):
+    paths = ".claude/agent-memory/debugger/MEMORY.md docs/project/stack.md"
+    for command in (f"git add -- {paths}", f'git commit -m "docs: x" -- {paths}'):
+        payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+        assert _decide(payload, project_root=tmp_path).allowed
