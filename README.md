@@ -41,6 +41,13 @@ configuration is a separate recipe (`project-setup`), not part of `init`.
 Exit codes: `0` ok, `1` a setup step or the self-test failed, `2` usage
 error (project root not found).
 
+## Starting a session
+
+Plain `claude` works as before. `.ccpr/bin/ccpr start [claude-args...]`
+is the optional way to have the orchestrator greet first: it replaces
+itself with an interactive `claude` in the project root, whose first
+message asks for the project state. It needs a terminal.
+
 ## Commands
 
 Humans rarely need these: the orchestrator (the main Claude session)

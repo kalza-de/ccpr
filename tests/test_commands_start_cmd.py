@@ -1,0 +1,91 @@
+"""Tests for `ccpr start` -- exec of an interactive `claude` session with a
+first message. The exec, PATH lookup and TTY check are injected, so no real
+claude is ever launched.
+"""
+
+from ccpr.commands import start_cmd
+
+
+class Recorder:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, *args):
+        self.calls.append(args)
+
+
+def start(argv, ccpr_root, *, which="/usr/bin/claude", tty=True):
+    execvp = Recorder()
+    chdir = Recorder()
+    code = start_cmd.run(
+        argv,
+        ccpr_root,
+        execvp=execvp,
+        chdir=chdir,
+        which=lambda name: which,
+        isatty=lambda: tty,
+    )
+    return code, execvp.calls, chdir.calls
+
+
+def test_start_execs_claude_with_the_start_prompt_in_the_project_root(tmp_path):
+    ccpr_root = tmp_path / ".ccpr"
+
+    code, exec_calls, chdir_calls = start([], ccpr_root)
+
+    assert exec_calls == [("claude", ["claude", start_cmd.START_PROMPT])]
+    assert chdir_calls == [(tmp_path,)]
+    assert code == 0
+
+
+def test_start_passes_extra_arguments_to_claude_before_the_prompt(tmp_path):
+    _, exec_calls, _ = start(["--model", "opus", "--verbose"], tmp_path / ".ccpr")
+
+    assert exec_calls == [
+        ("claude", ["claude", "--model", "opus", "--verbose", start_cmd.START_PROMPT])
+    ]
+
+
+def test_start_prompt_is_one_sentence_asking_for_orientation():
+    assert start_cmd.START_PROMPT == (
+        "Orient me: report where this project stands and what you suggest next."
+    )
+
+
+def test_start_without_claude_on_path_is_an_error_and_launches_nothing(capsys, tmp_path):
+    code, exec_calls, chdir_calls = start([], tmp_path / ".ccpr", which=None)
+
+    assert code == 1
+    assert exec_calls == []
+    assert chdir_calls == []
+    err = capsys.readouterr().err
+    assert err.strip().count("\n") == 0
+    assert err.startswith("ccpr start: error:")
+    assert "claude" in err
+
+
+def test_start_without_a_tty_is_refused_and_launches_nothing(capsys, tmp_path):
+    code, exec_calls, _ = start([], tmp_path / ".ccpr", tty=False)
+
+    assert code == 2
+    assert exec_calls == []
+    err = capsys.readouterr().err
+    assert err.startswith("ccpr start: error:")
+    assert "terminal" in err
+
+
+def test_start_outside_a_ccpr_layout_is_a_usage_error(capsys, tmp_path):
+    code, exec_calls, _ = start([], tmp_path / "not-dot-ccpr")
+
+    assert code == 2
+    assert exec_calls == []
+    assert "project root" in capsys.readouterr().err
+
+
+def test_start_help_prints_usage_and_launches_nothing(capsys, tmp_path):
+    code, exec_calls, chdir_calls = start(["--help"], tmp_path / ".ccpr", tty=False, which=None)
+
+    assert code == 0
+    assert exec_calls == []
+    assert chdir_calls == []
+    assert "usage: ccpr start" in capsys.readouterr().out

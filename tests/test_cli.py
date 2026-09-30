@@ -40,6 +40,12 @@ def test_help_flag_exits_zero():
     assert "usage" in result.stdout.lower()
 
 
+def test_help_lists_the_start_command():
+    result = run_ccpr("--help")
+
+    assert "start" in result.stdout
+
+
 def test_no_arguments_exits_zero_and_shows_usage():
     result = run_ccpr()
 
@@ -154,3 +160,15 @@ def test_unknown_subcommand_still_fails_now_that_check_exists():
 
     assert result.returncode != 0
     assert "not implemented" in result.stderr.lower()
+
+
+def test_start_is_dispatched_and_refuses_without_a_terminal():
+    result = subprocess.run(
+        [sys.executable, str(CCPR_BIN), "start"],
+        capture_output=True,
+        text=True,
+        stdin=subprocess.DEVNULL,
+    )
+
+    assert result.returncode == 2
+    assert "terminal" in result.stderr
