@@ -679,3 +679,28 @@ def test_get_provider_hands_the_project_key_to_a_files_provider(project):
     provider = workitems.get_provider(project, WorkItemsConfig(provider="files"), project_key="APP")
 
     assert provider.sprint_key() == "APP"
+
+
+# -- assignee: the files provider has none -----------------------------------
+
+
+def test_files_provider_items_never_have_an_assignee(provider):
+    item = provider.create_item(title="t", type="task", priority="medium")
+
+    assert provider.get_item(item.fields.id).assignee is None
+
+
+def test_files_provider_set_assignee_is_a_no_op(provider, project):
+    item = provider.create_item(title="t", type="task", priority="medium")
+    path = project / ".ccpr-state" / "workitems" / f"{item.fields.id}.md"
+    before = path.read_text(encoding="utf-8")
+
+    provider.set_assignee(item.fields.id, "jdoe")
+
+    assert path.read_text(encoding="utf-8") == before
+    assert provider.get_item(item.fields.id).assignee is None
+
+
+def test_files_provider_has_no_acting_login_and_no_hint(provider):
+    assert provider.acting_login() is None
+    assert provider.missing_login_hint() is None

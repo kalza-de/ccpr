@@ -196,6 +196,9 @@ class _FakeYouTrack:
         # also breaking every other route's own address matching.
         self.reported_project_id = None
         self.reported_short_name = None
+        # None accepts any assignee login; a set makes an unknown login a
+        # HTTP 400, as a tracker does for a user it cannot find.
+        self.known_logins = None
 
     def _next_id_pair(self):
         internal_id = f"3-{self._next_internal_id}"
@@ -326,6 +329,10 @@ class _FakeYouTrack:
             if item_id not in self.issues:
                 raise NotFoundError(f"no such issue {item_id}")
             self.issue_update_bodies.append((item_id, body))
+            for cf in body.get("customFields", []):
+                login = (cf.get("value") or {}).get("login") if cf["name"] == "Assignee" else None
+                if login is not None and self.known_logins is not None and login not in self.known_logins:
+                    raise TransportError(f"POST {url}: HTTP 400 -- Unknown user: {login}")
             issue = self.issues[item_id]
             if "summary" in body:
                 issue["summary"] = body["summary"]
@@ -1796,3 +1803,105 @@ def test_get_item_refuses_a_sprint_field_that_is_not_a_multi_version_list(provid
         provider.get_item("TEST-1")
 
     assert "multi-version" in str(exc_info.value)
+
+
+# -- assignee -------------------------------------------------------------
+
+
+def _assignee_field(login):
+    value = {"login": login, "name": "Some Person"} if login is not None else None
+    return {"name": "Assignee", "$type": "SingleUserIssueCustomField", "value": value}
+
+
+def test_get_item_reads_the_assignee_login(provider, fake):
+    fields = _basic_fields()
+    fields["customFields"].append(_assignee_field("jdoe"))
+    fake.seed_issue("TEST-1", **fields)
+
+    assert provider.get_item("TEST-1").assignee == "jdoe"
+
+
+def test_get_item_has_no_assignee_for_an_empty_or_missing_field(provider, fake):
+    with_empty = _basic_fields()
+    with_empty["customFields"].append(_assignee_field(None))
+    fake.seed_issue("TEST-1", **with_empty)
+    fake.seed_issue("TEST-2", **_basic_fields())
+
+    assert provider.get_item("TEST-1").assignee is None
+    assert provider.get_item("TEST-2").assignee is None
+
+
+def test_set_assignee_writes_only_the_assignee_field(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+
+    provider.set_assignee("TEST-1", "jdoe")
+
+    assert fake.issue_update_bodies == [
+        (
+            "TEST-1",
+            {"customFields": [{"name": "Assignee", "$type": "SingleUserIssueCustomField", "value": {"login": "jdoe"}}]},
+        )
+    ]
+    assert provider.get_item("TEST-1").assignee == "jdoe"
+
+
+def test_set_assignee_none_clears_the_assignee(provider, fake):
+    fields = _basic_fields()
+    fields["customFields"].append(_assignee_field("jdoe"))
+    fake.seed_issue("TEST-1", **fields)
+
+    provider.set_assignee("TEST-1", None)
+
+    assert provider.get_item("TEST-1").assignee is None
+
+
+def test_set_assignee_names_the_login_and_the_item_when_the_tracker_rejects_it(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.known_logins = {"someone-else"}
+
+    with pytest.raises(WorkItemError) as excinfo:
+        provider.set_assignee("TEST-1", "jdoe")
+
+    assert "'jdoe'" in str(excinfo.value)
+    assert "TEST-1" in str(excinfo.value)
+    assert "Unknown user" in str(excinfo.value)
+
+
+def test_set_assignee_rejects_a_malformed_item_id_before_any_request(provider, fake):
+    with pytest.raises(WorkItemValidationError):
+        provider.set_assignee("TEST-1/../x", "jdoe")
+
+    assert fake.seen_urls == []
+
+
+def test_acting_login_is_the_login_of_the_credentials_entry(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "cfg"))
+    upsert_credential("https://youtrack.invalid", CredentialEntry(token_env="X", login="jdoe"))
+    provider = YouTrackWorkItemProvider(tmp_path / "project", make_config(), token=fake.token, request_json=fake)
+
+    assert provider.acting_login() == "jdoe"
+    assert provider.missing_login_hint() is None
+
+
+def test_acting_login_is_none_and_the_hint_says_where_to_add_it_without_a_login(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "cfg"))
+    upsert_credential("https://youtrack.invalid", CredentialEntry(token_env="X"))
+    provider = YouTrackWorkItemProvider(tmp_path / "project", make_config(), token=fake.token, request_json=fake)
+
+    assert provider.acting_login() is None
+    hint = provider.missing_login_hint()
+    assert "login:" in hint
+    assert "https://youtrack.invalid" in hint
+    assert str(tmp_path / "cfg" / "credentials.yml") in hint
+
+
+def test_acting_login_reports_a_broken_credentials_file_as_a_work_item_error(fake, tmp_path, monkeypatch):
+    cfg = tmp_path / "cfg"
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(cfg))
+    cfg.mkdir(mode=0o700)
+    (cfg / "credentials.yml").write_text("credentials:\n  x: [unterminated\n", encoding="utf-8")
+    (cfg / "credentials.yml").chmod(0o600)
+    provider = YouTrackWorkItemProvider(tmp_path / "project", make_config(), token=fake.token, request_json=fake)
+
+    with pytest.raises(WorkItemError):
+        provider.acting_login()
