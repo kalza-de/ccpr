@@ -22,6 +22,7 @@ _CODE_SPAN = re.compile(r"`([^`\n]+)`")
 _ITEM_START = re.compile(r"^\s*(?:\d+\.|-)\s+")
 _COMMIT_ITEM = re.compile(r"^\s*(?:\d+\.|-)\s+Commit\b")
 _PLACEHOLDER = re.compile(r"<[^>\n]+>")
+_NEVER_INCLUDE = re.compile(r"never include `\.ccpr-state/?`")  # the prohibition itself is fine
 
 
 def _orchestrator_step_files():
@@ -98,3 +99,15 @@ def test_the_steps_that_commit_give_the_guard_something_to_check(step_file):
     commands = _commit_commands(REPO_ROOT / "phases" / step_file)
 
     assert any(command.startswith("git commit") for command in commands)
+
+
+def test_no_step_recipe_or_orchestrator_file_tells_anyone_to_git_add_or_commit_the_state_dir():
+    offenders = [
+        f"{path.relative_to(REPO_ROOT)}:{number}"
+        for folder in ("phases", "recipes", "orchestrator")
+        for path in sorted((REPO_ROOT / folder).rglob("*.md"))
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+        if re.search(r"git (add|commit)", line) and ".ccpr-state" in _NEVER_INCLUDE.sub("", line)
+    ]
+
+    assert offenders == []
