@@ -156,7 +156,11 @@ of `.ccpr-state/` with the run file, because the state guard leaves nobody
 else to commit it. Two things never ride along: another run's run file (it
 would reach `HEAD`, which the check accepts, under this run's subject, so a
 tampered file would be laundered and a clean one mislabelled), and a symlink
-or anything behind one. The other state files carry no integrity meaning of
+or anything behind one. Lock and temp files (by suffix), a nested git
+repository and unmerged (conflicted) paths are skipped too, and the sweep
+sees only what `git status` reports, so a `.gitignore` inside `.ccpr-state/`
+hides the files it matches from it. If the commit fails, the swept files are
+unstaged again. The other state files carry no integrity meaning of
 their own: no hash is kept for them (the store lives under the git common
 dir, not in the tree), their protection is the guard and the reviewable diff.
 

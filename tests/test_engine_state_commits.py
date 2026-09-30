@@ -10,6 +10,7 @@ temp file.
 """
 
 import os
+import subprocess
 import warnings
 
 import pytest
@@ -229,9 +230,38 @@ def test_a_merge_in_progress_still_fails_the_boundary(project, ccpr_root, resolu
     (project / ".ccpr-state" / "sprints.yml").write_text("sprints: []\n")
     git_dir = git(project, "rev-parse", "--absolute-git-dir").strip()
     (project / git_dir / "MERGE_HEAD").write_text(gitops.rev_parse_head(project) + "\n")
+    (project / ".ccpr-state" / "other.yml").write_text("other\n")
+    before = git(project, "status", "--porcelain", "--untracked-files=all")
 
     with pytest.raises(gitops.GitError):
         runs.commit_boundary(project, state.run, "gate-pass")
+
+    after = git(project, "status", "--porcelain", "--untracked-files=all").splitlines()
+    unchanged = [line for line in before.splitlines() if "runs/" not in line]
+    assert [line for line in after if "runs/" not in line] == unchanged
+
+
+def test_a_conflicted_state_file_stays_conflicted_when_the_boundary_fails(project, ccpr_root, resolution):
+    state_dir = project / ".ccpr-state"
+    state_dir.mkdir()
+    (state_dir / "sprints.yml").write_text("base\n")
+    commit_all(project, "state")
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    runs.update(project, state.run, step="write-tests")
+    sprints = ".ccpr-state/sprints.yml"
+    branch = git(project, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    git(project, "checkout", "-q", "-b", "other")
+    (state_dir / "sprints.yml").write_text("other\n")
+    git(project, "commit", "-q", "-m", "other", "--", sprints)
+    git(project, "checkout", "-q", branch)
+    (state_dir / "sprints.yml").write_text("mine\n")
+    git(project, "commit", "-q", "-m", "mine", "--", sprints)
+    subprocess.run(["git", "-C", str(project), "merge", "other"], capture_output=True)
+
+    with pytest.raises(gitops.GitError):
+        runs.commit_boundary(project, state.run, "gate-pass")
+
+    assert f"UU {sprints}" in git(project, "status", "--porcelain").splitlines()
 
 
 def test_a_boundary_sweep_does_not_move_the_read_only_baseline(project, ccpr_root, resolution):

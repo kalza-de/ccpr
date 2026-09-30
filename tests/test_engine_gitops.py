@@ -374,3 +374,121 @@ def test_commit_deletion_also_commits_the_extra_paths(tmp_path):
     gitops.commit_deletion(repo, "main.txt", "msg", also=["extra.txt"])
 
     assert _git(repo, "show", "--name-status", "--format=", "HEAD").split() == ["A", "extra.txt", "D", "main.txt"]
+
+
+def _repo_with_tracked(tmp_path, *names):
+    repo = _init_repo(tmp_path / "repo")
+    for name in names:
+        (repo / name).write_text("a\n")
+    _git(repo, "add", "--", *names)
+    _git(repo, "commit", "-q", "-m", "base")
+    return repo
+
+
+def test_commit_only_commits_an_extra_deletion_that_is_already_staged(tmp_path):
+    repo = _repo_with_tracked(tmp_path, "main.txt", "extra.txt")
+    (repo / "main.txt").write_text("b\n")
+    _git(repo, "rm", "-q", "--", "extra.txt")
+
+    gitops.commit_only(repo, "main.txt", "msg", also=["extra.txt"])
+
+    assert _git(repo, "show", "--name-status", "--format=", "HEAD").split() == ["D", "extra.txt", "M", "main.txt"]
+    assert _git(repo, "status", "--porcelain").splitlines() == []
+
+
+def test_commit_only_commits_an_extra_deletion_that_is_not_staged(tmp_path):
+    repo = _repo_with_tracked(tmp_path, "main.txt", "extra.txt")
+    (repo / "main.txt").write_text("b\n")
+    (repo / "extra.txt").unlink()
+
+    gitops.commit_only(repo, "main.txt", "msg", also=["extra.txt"])
+
+    assert _git(repo, "show", "--name-status", "--format=", "HEAD").split() == ["D", "extra.txt", "M", "main.txt"]
+    assert _git(repo, "status", "--porcelain").splitlines() == []
+
+
+def test_commit_deletion_commits_an_extra_deletion_that_is_already_staged(tmp_path):
+    repo = _repo_with_tracked(tmp_path, "main.txt", "extra.txt")
+    _git(repo, "rm", "-q", "--", "extra.txt")
+
+    gitops.commit_deletion(repo, "main.txt", "msg", also=["extra.txt"])
+
+    assert _git(repo, "show", "--name-status", "--format=", "HEAD").split() == ["D", "extra.txt", "D", "main.txt"]
+
+
+def test_uncommitted_paths_never_lists_a_nested_git_repository(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "s").mkdir()
+    (repo / "s" / "file").write_text("f\n")
+    nested = _init_repo(repo / "s" / "nested")
+    (nested / "n").write_text("n\n")
+    _git(nested, "add", "n")
+    _git(nested, "commit", "-q", "-m", "inner")
+
+    assert gitops.uncommitted_paths(repo, "s") == ["s/file"]
+
+
+def _conflicted_repo(tmp_path):
+    repo = _repo_with_tracked(tmp_path, "s-file")
+    _git(repo, "checkout", "-q", "-b", "other")
+    (repo / "s-file").write_text("other\n")
+    _git(repo, "commit", "-q", "-am", "other")
+    _git(repo, "checkout", "-q", "-")
+    (repo / "s-file").write_text("mine\n")
+    _git(repo, "commit", "-q", "-am", "mine")
+    merge = subprocess.run(["git", "-C", str(repo), "merge", "other"], capture_output=True, text=True)
+    assert merge.returncode != 0
+    assert _git(repo, "status", "--porcelain").startswith("UU")
+    return repo
+
+
+def test_uncommitted_paths_never_lists_a_conflicted_path(tmp_path):
+    repo = _conflicted_repo(tmp_path)
+    (repo / "new").write_text("n\n")
+
+    assert gitops.uncommitted_paths(repo, ".") == ["new"]
+
+
+def _fail_commits_with_a_hook(repo):
+    hook = repo / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\necho no >&2\nexit 1\n")
+    hook.chmod(0o755)
+
+
+def test_a_failed_commit_leaves_the_extra_paths_unstaged_as_before(tmp_path):
+    repo = _repo_with_tracked(tmp_path, "main.txt", "modified.txt")
+    (repo / "main.txt").write_text("b\n")
+    (repo / "modified.txt").write_text("b\n")
+    (repo / "new.txt").write_text("n\n")
+    before = _git(repo, "status", "--porcelain").splitlines()
+    _fail_commits_with_a_hook(repo)
+
+    with pytest.raises(gitops.GitError, match="no"):
+        gitops.commit_only(repo, "main.txt", "msg", also=["modified.txt", "new.txt"])
+
+    extra_status = [line for line in _git(repo, "status", "--porcelain").splitlines() if "main.txt" not in line]
+    assert extra_status == [line for line in before if "main.txt" not in line]
+
+
+def test_a_failed_commit_deletion_leaves_the_extra_paths_unstaged_as_before(tmp_path):
+    repo = _repo_with_tracked(tmp_path, "main.txt")
+    (repo / "new.txt").write_text("n\n")
+    _fail_commits_with_a_hook(repo)
+
+    with pytest.raises(gitops.GitError, match="no"):
+        gitops.commit_deletion(repo, "main.txt", "msg", also=["new.txt"])
+
+    assert "?? new.txt" in _git(repo, "status", "--porcelain").splitlines()
+
+
+def test_a_path_with_a_space_and_a_non_ascii_character_is_listed_and_committed(tmp_path):
+    repo = _repo_with_tracked(tmp_path, "main.txt")
+    (repo / "s").mkdir()
+    (repo / "s" / "grüne datei.txt").write_text("g\n")
+    (repo / "main.txt").write_text("b\n")
+
+    paths = gitops.uncommitted_paths(repo, "s")
+    gitops.commit_only(repo, "main.txt", "msg", also=paths)
+
+    assert paths == ["s/grüne datei.txt"]
+    assert _git(repo, "-c", "core.quotepath=off", "ls-files", "s") == "s/grüne datei.txt\n"
