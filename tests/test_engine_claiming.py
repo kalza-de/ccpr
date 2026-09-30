@@ -124,11 +124,15 @@ def test_an_aborted_run_leaves_state_and_assignee_alone_when_someone_else_holds_
     tracker.assignees[item_id] = "someone-else"
     tracker.assignee_writes.clear()
 
-    _close(project, state.run, "open")
+    warnings = _close(project, state.run, "open")
 
     assert tracker.get_item(item_id).fields.state == "in-progress"
     assert tracker.get_item(item_id).assignee == "someone-else"
     assert tracker.assignee_writes == []
+    assert len(warnings) == 1
+    assert item_id in warnings[0]
+    assert "left 'in-progress'" in warnings[0]
+    assert "assigned to 'someone-else'" in warnings[0]
 
 
 def test_an_aborted_run_recognises_its_own_login_ignoring_case(project, ccpr_root, tracker):
@@ -203,9 +207,12 @@ def test_an_aborted_run_without_a_login_clears_nothing(project, ccpr_root, track
     tracker.login = None
     tracker.assignee_writes.clear()
 
-    _close(project, state.run, "open")
+    warnings = _close(project, state.run, "open")
 
     assert tracker.assignee_writes == []
+    assert tracker.get_item(item_id).fields.state == "in-progress"
+    assert len(warnings) == 1
+    assert "'me'" in warnings[0]
 
 
 # -- bind ----------------------------------------------------------------
