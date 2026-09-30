@@ -92,6 +92,19 @@ def test_baseline_unchanged_by_a_tracked_change_inside_agent_memory(project):
     assert readonly.baseline_changed(project, baseline) is False
 
 
+def test_baseline_changed_by_a_change_under_the_directory_an_agent_memory_symlink_points_to(project):
+    (project / "src").mkdir()
+    (project / "src" / "app.py").write_text("x = 1\n")
+    (project / ".claude").mkdir()
+    (project / ".claude" / "agent-memory").symlink_to("../src")
+    commit_all(project, "a memory directory that is a symlink into the sources")
+    baseline = readonly.compute_baseline(project)
+
+    (project / "src" / "app.py").write_text("x = 2\n")
+
+    assert readonly.baseline_changed(project, baseline) is True
+
+
 @pytest.mark.parametrize(
     "relative_path",
     [
