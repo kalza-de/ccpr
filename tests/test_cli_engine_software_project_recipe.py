@@ -1090,7 +1090,7 @@ def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_rep
 
 QA = "docs/project/qa.md"
 QA_SECTIONS = ["Test Plan", "Results", "Findings", "Fixes", "QA Decision", "Open Questions"]
-P6_STEPS = ["plan", "test", "triage", "fix", "holistic-review/review"]
+P6_STEPS = ["plan", "test", "triage", "fix", "close-fixes", "holistic-review/review"]
 
 
 def _write_qa(project_root, sections=QA_SECTIONS):
@@ -1169,6 +1169,24 @@ def test_software_project_p6_a_bug_moved_out_of_the_epic_no_longer_blocks(tmp_pa
     assert gate.returncode == 0, gate.stdout
 
 
+def test_software_project_p6_a_blocking_bug_set_to_done_lets_epic_done_pass(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p6(project_root)
+    _prepare_p6_gate(project_root)
+    bug = json.loads(
+        run_ccpr(
+            project_root, "item", "add", "--type", "bug", "--title", "Crash on login", "--priority", "high",
+            "--parent", _bound_epic(project_root), "--json",
+        ).stdout
+    )
+    assert _judge_p6(project_root).returncode == 1
+    assert run_ccpr(project_root, "item", "set", bug["fields"]["id"], "--state", "done").returncode == 0
+
+    gate = _judge_p6(project_root)
+
+    assert gate.returncode == 0, gate.stdout
+
+
 def test_software_project_p6_gate_fails_when_a_qa_section_is_missing(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p6(project_root)
@@ -1222,3 +1240,11 @@ def test_p6_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "--clear-parent" in triage
     assert "git add <paths>" in fix
     assert "You cannot change work items" in fix
+    assert "--state done" not in fix
+    assert "close-fixes" in fix
+    assert "`## Results`" in fix
+    test = (REPO_ROOT / "phases/p6-qa/test.md").read_text(encoding="utf-8")
+    assert "close-fixes" in test
+    close = (REPO_ROOT / "phases/p6-qa/close-fixes.md").read_text(encoding="utf-8")
+    assert "--state done" in close
+    assert "ccpr item list --epic" in close
