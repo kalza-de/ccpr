@@ -70,6 +70,48 @@ def test_baseline_unchanged_by_a_tracked_change_inside_ccpr_state(project):
     assert readonly.baseline_changed(project, baseline) is False
 
 
+def test_baseline_unchanged_by_an_agent_writing_its_own_memory(project):
+    memory_dir = project / ".claude" / "agent-memory" / "debugger"
+    memory_dir.mkdir(parents=True)
+    baseline = readonly.compute_baseline(project)
+
+    (memory_dir / "MEMORY.md").write_text("- a lesson\n")
+
+    assert readonly.baseline_changed(project, baseline) is False
+
+
+def test_baseline_unchanged_by_a_tracked_change_inside_agent_memory(project):
+    memory_dir = project / ".claude" / "agent-memory" / "debugger"
+    memory_dir.mkdir(parents=True)
+    (memory_dir / "MEMORY.md").write_text("- a lesson\n")
+    commit_all(project, "an agent memory committed earlier")
+    baseline = readonly.compute_baseline(project)
+
+    (memory_dir / "MEMORY.md").write_text("- a lesson\n- another\n")
+
+    assert readonly.baseline_changed(project, baseline) is False
+
+
+@pytest.mark.parametrize(
+    "relative_path",
+    [
+        ".claude/agent-memory-evil/x",
+        ".claude/agents/x",
+        ".claude/agent-memory.md",
+        "docs/.claude/agent-memory/x/MEMORY.md",
+        ".claude/settings.json",
+    ],
+)
+def test_baseline_changed_by_a_file_that_only_looks_like_agent_memory(project, relative_path):
+    baseline = readonly.compute_baseline(project)
+    target = project / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    target.write_text("x\n")
+
+    assert readonly.baseline_changed(project, baseline) is True
+
+
 def test_baseline_changed_by_a_new_commit_touching_a_project_file(project):
     baseline = readonly.compute_baseline(project)
     (project / "README.md").write_text("project, updated\n")

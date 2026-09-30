@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -276,3 +277,15 @@ def test_existing_managed_gitignore_block_is_replaced_in_place(ccpr_root, projec
     assert content.rstrip("\n").endswith("*.log")
     assert "stale-entry-from-a-previous-run.md" not in content
     assert content.count(GITIGNORE_MANAGED_START) == 1
+
+
+def test_agent_memory_is_tracked_project_content_and_never_gitignored(ccpr_root, project_root):
+    subprocess.run(["git", "init", "-q", str(project_root)], check=True)
+    sync_agents(ccpr_root, project_root)
+    memory = project_root / ".claude" / "agent-memory" / "agent-one" / "MEMORY.md"
+    memory.parent.mkdir(parents=True)
+    memory.write_text("- a rule\n", encoding="utf-8")
+
+    ignored = subprocess.run(["git", "-C", str(project_root), "check-ignore", "-q", str(memory)])
+
+    assert ignored.returncode == 1  # 1 = not ignored

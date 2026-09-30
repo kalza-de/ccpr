@@ -43,6 +43,10 @@ denies writes into protected zones:
 - `.ccpr-local/**`: main session only; `.ccpr/**`: everyone denied.
 - `.claude/agent-memory/<name>/**`: a subagent may write only its own
   directory; a read-only agent (no `Write`/`Edit`) only that directory.
+  The content hash behind a phase's `read_only` check excludes this
+  directory (like `.ccpr-state/`), so an agent can write its own memory
+  during a read-only phase: writes under it are outside the read-only
+  check, and the state guard's own-directory rule is the only limit on them.
 - `.git/**`, including the run-hash store below, and the resolved git
   common dir (a linked worktree's common dir lies outside its root).
 - `ccpr item add|set` and `ccpr milestone add`: planning agents and the
