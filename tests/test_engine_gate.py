@@ -3314,3 +3314,26 @@ def test_recording_a_stale_evaluation_is_refused_and_writes_nothing(project, ccp
 
     assert runs.load_run(project, state.run) == before
     assert _log(project) == log_before
+
+
+def test_an_abort_whose_close_fails_leaves_the_decision_open_and_the_abort_re_runnable(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+    decision = _fail_three_times(resolution, project, state.run, config)
+    before = runs.load_run(project, state.run)
+    hook = project / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+
+    with pytest.raises(gitops.GitError):
+        gate.decide(resolution, project, state.run, decision.id, "abort", config=config)
+
+    assert runs.load_run(project, state.run) == before
+    hook.unlink()
+    gate.decide(resolution, project, state.run, decision.id, "abort", config=config)
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
+    close_message = git(project, "log", "-1", "--format=%B")
+    assert f"decision: {decision.id} -> abort" in close_message
