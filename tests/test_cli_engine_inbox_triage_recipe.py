@@ -120,3 +120,48 @@ def test_inbox_triage_rejects_a_work_item(tmp_path):
 
     assert result.returncode == 1
     assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
+
+
+# --- the fourth target: a constitution rule (IC-117) --------------------------
+
+
+def _doc(*parts):
+    return " ".join((REPO_ROOT.joinpath(*parts)).read_text(encoding="utf-8").split())
+
+
+def test_sight_proposes_the_constitution_rule_as_one_of_four_targets():
+    text = _doc("phases", "inbox-sight", "sight.md")
+
+    assert "work item, instinct, constitution rule, rejected" in text
+    assert "Must or Should" in text
+
+
+def test_decide_notes_the_rule_sentence_and_level_for_a_constitution_rule():
+    text = _doc("phases", "inbox-sight", "decide.md")
+
+    assert "constitution rule" in text
+    assert "Must or Should" in text
+
+
+def test_transfer_writes_the_confirmed_rule_with_the_next_free_id_in_its_own_commit_then_resolves():
+    text = _doc("phases", "inbox-sight", "transfer.md")
+
+    assert ".claude/rules/constitution.md" in text
+    assert "next free id" in text
+    assert "never reused" in text
+    assert "own commit" in text
+    assert "ccpr inbox resolve <entry-id> --ref <commit>" in text
+
+
+def test_manifest_and_recipe_list_the_constitution_rule_as_a_target():
+    for parts in (("phases", "inbox-sight", "manifest.md"), ("recipes", "inbox-triage.md")):
+        text = _doc(*parts).lower()
+
+        assert "constitution rule" in text, parts
+        assert "three targets" not in text, parts
+
+
+def test_sight_only_proposes_a_constitution_rule_and_never_writes_it():
+    text = _doc("phases", "inbox-sight", "sight.md")
+
+    assert "Never resolve an entry, create a work item or write a constitution rule in this step" in text
