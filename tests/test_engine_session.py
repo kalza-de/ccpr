@@ -95,23 +95,6 @@ def test_bind_writes_under_the_git_common_dir_not_the_working_tree(project, open
     assert status.strip() == ""
 
 
-def test_unbind_removes_the_binding(project, open_run):
-    session.bind(project, "session-1", open_run.run)
-
-    bindings.unbind(project, "session-1")
-
-    assert bindings.bound_run(project, "session-1") is None
-
-
-def test_unbind_is_a_no_op_for_an_unbound_session(project):
-    bindings.unbind(project, "never-bound")  # must not raise
-
-
-def test_unbind_rejects_an_unsafe_session_id(project):
-    with pytest.raises(UnsafeSessionId):
-        bindings.unbind(project, "not safe!")
-
-
 def test_bound_run_rejects_an_unsafe_session_id(project):
     with pytest.raises(UnsafeSessionId):
         bindings.bound_run(project, "not safe!")

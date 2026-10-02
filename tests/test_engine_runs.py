@@ -1005,15 +1005,9 @@ def test_close_raises_when_a_referenced_work_item_has_no_work_items_config(proje
     assert runs.load_run(project, state.run).status == "open"
 
 
-def test_close_reports_an_unimplemented_provider_the_same_way_as_an_unreachable_one(project, ccpr_root):
-    """Regression (IC-17 fix pass, L2): `runs._work_items_provider()`
-    used to let `workitems.ProviderNotImplementedError` through
-    unchanged instead of translating it, unlike `ccpr.engine.gate.
-    _workitems_provider()`, which already folded the same failure into
-    its own single "provider unavailable" vocabulary -- two call paths
-    hitting the identical `provider: youtrack` (not implemented yet)
-    misconfiguration reported it two different ways. Both now go
-    through one shared `ccpr.engine.workitems.get_checked_provider()`.
+def test_close_reports_an_incomplete_provider_config_the_same_way_as_an_unreachable_one(project, ccpr_root):
+    """`provider: youtrack` without a `youtrack` block cannot build a provider;
+    `close()` reports that as `WorkItemUnavailableError`, like the gate does.
     """
     from ccpr.schema.config import WorkItemsConfig
 
