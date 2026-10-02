@@ -320,6 +320,8 @@ def test_write_reconfigure_treats_a_config_with_a_removed_youtrack_token_field_l
     text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
     assert "default_recipe" not in text
     assert "token_env" not in text
+    assert "ccpr.config.yml" in err and "nothing is carried over" in err
+    assert "token_env" in err
 
 
 def test_write_reconfigure_keeps_a_hand_added_project_key(capsys, project):
@@ -1221,3 +1223,43 @@ def test_config_group_help_lists_propose_mappings(capsys):
 
     assert code == 0
     assert "propose-mappings" in out
+
+
+@pytest.mark.parametrize("extra_args", [["--dry-run"], []])
+def test_write_over_an_invalid_existing_config_says_nothing_is_carried_over(capsys, project, extra_args):
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\ndefault_recipe: bugfix\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), *extra_args)
+
+    assert code == 0, err
+    assert "ccpr.config.yml" in err
+    assert "nothing is carried over" in err
+    assert "youtrack" in err  # the validation issue text
+
+
+def test_write_over_an_invalid_existing_config_caps_a_long_issue_list(capsys, project):
+    (project / "ccpr.config.yml").write_text(
+        "version: x\nwork_items: 5\ncompanion_level: 7\ndefault_recipe: [1]\nregulatory: 3\n"
+        "commands: 4\nrecipe_sources: 5\nproject: 6\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "more" in err
+    assert len(err.splitlines()) <= 3
+
+
+def test_write_prints_no_notice_for_a_valid_or_an_absent_existing_config(capsys, project):
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+    _, _, err_absent = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+    _, _, err_valid = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert "nothing is carried over" not in err_absent
+    assert "nothing is carried over" not in err_valid

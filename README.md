@@ -257,7 +257,8 @@ file. Root resolution matches `init`.
   (`ccpr.schema.config.SetupAnswers`). A given answer wins; an omitted
   one keeps the existing config's value; an explicit empty list or dict
   clears it. `work_items` is replaced as a whole, not merged, and an
-  invalid existing config is not carried over from. Validates the result, including the regulatory packs ccpr
+  invalid existing config is not carried over from (a notice on stderr
+  says so and names the first issues, in dry-run too). Validates the result, including the regulatory packs ccpr
   ships, shows a unified diff against any existing config, and writes
   atomically. It refuses a symlinked `ccpr.config.yml`. A raw `token` in
   the answers is rejected. `youtrack_credentials` (`token_env` or
