@@ -60,8 +60,9 @@ def _write_sections(project_root, rel_path, sections):
     path.write_text(f"# doc\n\n{body}\n", encoding="utf-8")
 
 
-def _judge(project_root, criterion_id):
-    return run_ccpr(project_root, "gate", "--judge", f"{criterion_id}=pass", "--non-interactive", "--json")
+def _judge(project_root, *criterion_ids):
+    judgements = [arg for criterion_id in criterion_ids for arg in ("--judge", f"{criterion_id}=pass")]
+    return run_ccpr(project_root, "gate", *judgements, "--non-interactive", "--json")
 
 
 def _current_phase(project_root):
@@ -100,14 +101,15 @@ def _reach_retro_phase(project_root, run_id):
 
     # -- review: both steps run, the report artifact (exit[0]) is
     # written with all four required sections, and the fresh
-    # code-reviewer re-check (exit[1]) is judged. --
+    # code-reviewer re-check (exit[1]) and the constitution check (exit[2])
+    # are judged. --
     _write_sections(
         project_root, f"docs/reviews/{run_id}-review.md", ["Critical", "Important", "Notes", "Verdict"]
     )
     assert run_ccpr(project_root, "step", "done", "review").returncode == 0
     assert run_ccpr(project_root, "step", "done", "address-findings").returncode == 0
 
-    gate = _judge(project_root, "exit[1]")
+    gate = _judge(project_root, "exit[1]", "exit[2]")
     assert gate.returncode == 0
     assert json.loads(gate.stdout)["verdict"] == "passed"
     assert _current_phase(project_root) == "retro"

@@ -174,3 +174,77 @@ def test_no_shipped_phase_file_leaks_old_system_or_personal_references():
                 offenders.append(f"{path.relative_to(REPO_ROOT)}: contains {needle!r}")
 
     assert not offenders, "Old-system references found:\n" + "\n".join(offenders)
+
+
+# --- the project constitution (IC-117) ---------------------------------------
+
+CONSTITUTION_PATH = ".claude/rules/constitution.md"
+CONSTITUTION_CHECKS = {
+    # phase -> the agent that judges the criterion
+    "holistic-review": "code-reviewer",
+    "review": "code-reviewer",
+    "p3-architecture": "senior-developer",
+}
+
+
+def _constitution_criteria(phase):
+    exit_ = _frontmatter(phase, "manifest.md")["exit"]
+    return [c for c in exit_ if c["type"] == "review" and "Must rule" in c["check"]]
+
+
+def test_each_review_phase_has_a_review_criterion_that_no_must_rule_is_broken():
+    for phase, judge in CONSTITUTION_CHECKS.items():
+        criteria = _constitution_criteria(phase)
+
+        assert len(criteria) == 1, phase
+        assert criteria[0]["by"] == judge, phase
+        assert CONSTITUTION_PATH in criteria[0]["check"], phase
+
+
+def test_the_constitution_criterion_is_appended_so_the_earlier_criterion_ids_stay_put():
+    for phase in CONSTITUTION_CHECKS:
+        exit_ = _frontmatter(phase, "manifest.md")["exit"]
+
+        assert "Must rule" in exit_[-1].get("check", ""), phase
+
+
+def test_the_constitution_criterion_passes_when_the_project_has_no_constitution_file():
+    for phase in CONSTITUTION_CHECKS:
+        check = " ".join(_constitution_criteria(phase)[0]["check"].split())
+
+        assert "no such file" in check and "passes" in check, phase
+
+
+def test_the_diff_reviewing_criteria_cover_the_commit_messages_of_the_range():
+    for phase in ("holistic-review", "review"):
+        check = " ".join(_constitution_criteria(phase)[0]["check"].split())
+
+        assert "commit message" in check, phase
+
+
+def test_the_judge_that_must_be_fresh_is_a_fresh_instance():
+    for phase in ("holistic-review", "review"):
+        assert _constitution_criteria(phase)[0].get("fresh") is True, phase
+
+
+def test_the_architecture_criterion_may_only_propose_missing_must_rules():
+    check = " ".join(_constitution_criteria("p3-architecture")[0]["check"].split())
+
+    assert "docs/project/architecture.md" in check
+    assert "proposal" in check
+    assert "never writes" in check
+
+
+def test_the_diff_reviewing_step_documents_hand_over_the_commit_messages_with_the_diff():
+    for phase, step in (("holistic-review", "review.md"), ("review", "review.md")):
+        text = " ".join(_read(phase, step).split())
+
+        assert "git log" in text, phase
+        assert CONSTITUTION_PATH in text, phase
+
+
+def test_retro_never_writes_the_constitution_and_proposes_a_change_instead():
+    text = " ".join(_read("retro", "reflect.md").split())
+
+    assert f"Never write {CONSTITUTION_PATH}" in text
+    assert "constitution" in text.split("## Proposals")[-1].lower()

@@ -509,6 +509,7 @@ def _judge_p3_architecture(project_root):
         "--judge", "exit[1]=pass",
         "--judge", "exit[2]=pass",
         "--judge", "exit[4]=pass",
+        "--judge", "exit[5]=pass",
         "--non-interactive",
         "--json",
     )
