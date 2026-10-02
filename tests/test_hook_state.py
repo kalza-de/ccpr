@@ -1632,6 +1632,16 @@ def test_a_subagent_may_not_write_the_project_config_by_absolute_path_or_case_va
         assert not _decide(payload, project_root=tmp_path).allowed, file_path
 
 
+def test_a_subagent_may_not_write_below_a_directory_named_like_the_project_config(tmp_path):
+    # The engine reads a directory of that name as an invalid config, so planting
+    # one would lock every engine command.
+    payload = _payload(tool_name="Write", tool_input={"file_path": "ccpr.config.yml/x.md", "content": "x"}, agent_type=SUBAGENT)
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+
+
 @pytest.mark.parametrize(
     "command",
     [
