@@ -7,7 +7,7 @@ import os
 
 import pytest
 
-from ccpr.engine import gitops, runs, session, workitems
+from ccpr.engine import bindings, gitops, runs, session, workitems
 from ccpr.sessionid import UnsafeSessionId
 
 from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution, make_work_item
@@ -38,13 +38,13 @@ def open_run(project, ccpr_root):
 
 
 def test_bound_run_is_none_for_an_unbound_session(project):
-    assert session.bound_run(project, "session-1") is None
+    assert bindings.bound_run(project, "session-1") is None
 
 
 def test_bind_then_bound_run_returns_the_run_id(project, open_run):
     session.bind(project, "session-1", open_run.run)
 
-    assert session.bound_run(project, "session-1") == open_run.run
+    assert bindings.bound_run(project, "session-1") == open_run.run
 
 
 def test_two_sessions_bind_to_two_different_runs(project, ccpr_root, open_run):
@@ -54,8 +54,8 @@ def test_two_sessions_bind_to_two_different_runs(project, ccpr_root, open_run):
     session.bind(project, "session-1", open_run.run)
     session.bind(project, "session-2", other_run.run)
 
-    assert session.bound_run(project, "session-1") == open_run.run
-    assert session.bound_run(project, "session-2") == other_run.run
+    assert bindings.bound_run(project, "session-1") == open_run.run
+    assert bindings.bound_run(project, "session-2") == other_run.run
 
 
 def test_bind_rejects_an_unsafe_session_id(project, open_run):
@@ -98,23 +98,23 @@ def test_bind_writes_under_the_git_common_dir_not_the_working_tree(project, open
 def test_unbind_removes_the_binding(project, open_run):
     session.bind(project, "session-1", open_run.run)
 
-    session.unbind(project, "session-1")
+    bindings.unbind(project, "session-1")
 
-    assert session.bound_run(project, "session-1") is None
+    assert bindings.bound_run(project, "session-1") is None
 
 
 def test_unbind_is_a_no_op_for_an_unbound_session(project):
-    session.unbind(project, "never-bound")  # must not raise
+    bindings.unbind(project, "never-bound")  # must not raise
 
 
 def test_unbind_rejects_an_unsafe_session_id(project):
     with pytest.raises(UnsafeSessionId):
-        session.unbind(project, "not safe!")
+        bindings.unbind(project, "not safe!")
 
 
 def test_bound_run_rejects_an_unsafe_session_id(project):
     with pytest.raises(UnsafeSessionId):
-        session.bound_run(project, "not safe!")
+        bindings.bound_run(project, "not safe!")
 
 
 def test_bind_writes_atomically_leaving_no_tmp_file_behind(project, open_run):
@@ -138,7 +138,7 @@ def test_bind_failure_does_not_corrupt_an_existing_binding(project, ccpr_root, o
         session.bind(project, "session-1", other_run.run)
 
     monkeypatch.undo()
-    assert session.bound_run(project, "session-1") == open_run.run
+    assert bindings.bound_run(project, "session-1") == open_run.run
 
 
 def test_close_unbinds_every_session_bound_to_the_run(project, ccpr_root, open_run):
@@ -149,16 +149,16 @@ def test_close_unbinds_every_session_bound_to_the_run(project, ccpr_root, open_r
 
     runs.close(project, open_run.run, "end:done")
 
-    assert session.bound_run(project, "session-1") is None
-    assert session.bound_run(project, "session-2") is None
-    assert session.bound_run(project, "session-3") == other_run.run
+    assert bindings.bound_run(project, "session-1") is None
+    assert bindings.bound_run(project, "session-2") is None
+    assert bindings.bound_run(project, "session-3") == other_run.run
 
 
 def test_bound_run_is_read_only_and_returns_the_id_even_when_the_run_file_is_absent(project, open_run):
     session.bind(project, "session-1", open_run.run)
     (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").unlink()
 
-    assert session.bound_run(project, "session-1") == open_run.run
+    assert bindings.bound_run(project, "session-1") == open_run.run
     sessions_dir = gitops.common_dir(project) / "ccpr" / "sessions"
     assert (sessions_dir / "session-1").exists()
 
@@ -167,7 +167,7 @@ def test_bound_run_keeps_a_binding_to_a_corrupt_run_file(project, open_run):
     session.bind(project, "session-1", open_run.run)
     (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").write_text("garbage\n")
 
-    assert session.bound_run(project, "session-1") == open_run.run
+    assert bindings.bound_run(project, "session-1") == open_run.run
     with pytest.raises(runs.RunFileError):
         runs.load_run(project, open_run.run)
 
@@ -179,7 +179,7 @@ def test_unbind_run_leaves_symlinked_binding_files_alone(project, open_run, tmp_
     target.write_text(open_run.run)
     (sessions_dir / "linked").symlink_to(target)
 
-    session.unbind_run(project, open_run.run)
+    bindings.unbind_run(project, open_run.run)
 
     assert target.read_text() == open_run.run
     assert (sessions_dir / "linked").is_symlink()
