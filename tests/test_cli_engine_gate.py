@@ -191,8 +191,8 @@ def test_gate_judge_repeatable_flag_covers_multiple_criteria(tmp_path):
 def test_gate_reports_a_clean_error_when_the_workitems_provider_is_unavailable(tmp_path, monkeypatch, capsys):
     # gate_cmd.py must map WorkItemsUnavailableError to a clean exit 1
     # + message, the same way it already does for the other engine
-    # errors evaluate() can raise -- exercised via a monkeypatched
-    # evaluate() rather than a real fixture recipe, since no shipped
+    # errors run_gate() can raise -- exercised via a monkeypatched
+    # run_gate() rather than a real fixture recipe, since no shipped
     # or fixture recipe declares a workitems criterion yet (IC-17's
     # S2 slice only wires the criterion type into the engine).
     project_root = make_project(tmp_path)
@@ -202,7 +202,7 @@ def test_gate_reports_a_clean_error_when_the_workitems_provider_is_unavailable(t
     def _boom(*args, **kwargs):
         raise gate_cmd.gate_mod.WorkItemsUnavailableError("work-item provider is not reachable/usable: boom")
 
-    monkeypatch.setattr(gate_cmd.gate_mod, "evaluate", _boom)
+    monkeypatch.setattr(gate_cmd.gate_mod, "run_gate", _boom)
     capsys.readouterr()
 
     exit_code = gate_cmd.run([], ccpr_root)
