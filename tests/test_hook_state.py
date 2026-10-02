@@ -1669,3 +1669,42 @@ def test_the_ccpr_submodule_copy_of_the_config_stays_denied_for_everyone(tmp_pat
     payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr/ccpr.config.yml", "content": "x"})
 
     assert not _decide(payload, project_root=tmp_path).allowed
+
+
+# --- `ccpr config write|propose-mappings`: main session only ----------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ccpr config write --answers /tmp/a.yml",
+        ".ccpr/bin/ccpr config write",
+        "bin/ccpr config write --dry-run",
+        "/abs/proj/.ccpr/bin/ccpr config   write --answers a.yml",
+        "true;ccpr config write --answers a.yml",
+        "sh -c 'ccpr config write --answers a.yml'",
+        "ccpr config propose-mappings",
+        ".ccpr/bin/ccpr config propose-mappings --json",
+    ],
+)
+def test_a_subagent_may_not_run_a_config_subcommand_that_writes_the_config_or_uses_the_tracker(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type=SUBAGENT)
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "main session" in result.reason
+
+
+@pytest.mark.parametrize("command", ["ccpr config show", ".ccpr/bin/ccpr config show --json", "ccpr config detect"])
+def test_a_subagent_may_still_run_the_read_only_config_subcommands(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type=SUBAGENT)
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
+@pytest.mark.parametrize("command", ["ccpr config write --answers /tmp/a.yml", ".ccpr/bin/ccpr config propose-mappings"])
+def test_the_main_session_may_run_config_write_and_propose_mappings(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    assert _decide(payload, project_root=tmp_path).allowed

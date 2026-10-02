@@ -133,6 +133,22 @@ the `.ccpr/` check, because shipped docs call `.ccpr/bin/ccpr` or a bare
 (`echo x > .ccpr/bin/ccpr `) is not caught by the Bash rule; Write/Edit
 still deny `.ccpr/**`. Reads of recipes under `.ccpr/` go through Read.
 
+The `ccpr.config.yml` Bash match is by name only, so for a subagent it also blocks
+Bash reads of the file and any `*/ccpr.config.yml` path (for example
+`tests/fixtures/ccpr.config.yml`); that over-blocking is deliberate, as with the
+other fragments, and Read and Grep still work. Because a name match cannot see
+what a command does, a subagent's `ccpr config write` and `ccpr config
+propose-mappings` (which writes the config, or calls the tracker with a token) are
+denied as commands too; `config show` and `config detect` stay open.
+
+Two accepted residuals of the config protection: the config looked up under
+`ccpr_root` is protected only in the `.ccpr/` layout, so with ccpr outside the
+project or under another directory name a subagent could create
+`ccpr_root/ccpr.config.yml`, which only matters for a project without its own
+config; and bulk git commands such as `git checkout .`, `git restore .` or `git
+stash` can revert an uncommitted config edit, which falls under the existing
+reset/clean residual below.
+
 Residuals of the `.claude` rule, all because the match is on literal
 path text: commands that never name it and still damage it, such as
 `git clean -fdx` (deletes the usually-gitignored `settings.local.json`),
