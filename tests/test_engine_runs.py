@@ -65,6 +65,21 @@ def test_start_writes_a_valid_run_file(project, ccpr_root):
     assert state.work_item is None
 
 
+def test_a_missing_run_file_with_an_interrupted_close_aside_says_where_the_state_is(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    aside = run_file.with_name(run_file.name + gitops.CLOSING_SUFFIX)
+    run_file.rename(aside)
+
+    with pytest.raises(runs.RunNotFoundError, match="close was interrupted") as excinfo:
+        runs.load_run(project, state.run)
+
+    assert str(aside) in str(excinfo.value)
+    aside.rename(run_file)
+    assert runs.load_run(project, state.run).run == state.run
+
+
 def test_start_in_a_read_only_phase_commits_the_run_file_with_its_baseline_in_one_write(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     resolution.recipe("bugfix").phases[0].manifest.read_only = True
