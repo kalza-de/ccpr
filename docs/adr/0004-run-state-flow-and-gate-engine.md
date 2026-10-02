@@ -46,9 +46,13 @@ Any open decision comes first, whatever raised it. A decision has a
 validated). Transitions that change what comes next:
 `step_done()` and `record_outcome()` accumulate facts without a commit;
 `gate_passed()` and `gate.decide()` (the one entry that resolves a decision
-of any kind) cross a boundary and commit exactly one; `bind` and
-`sprint start` commit their own boundary. Phase order comes from the recipe, so skipping or going back is
-structurally unreachable. A run may start at a later phase, only at a
+of any kind) cross a boundary and commit one, with a single exception:
+`pass-with-conditions` commits the decision, then the advance or close.
+It creates work items in the tracker first, which no rollback can undo, so
+a failure in the second step raises an error naming the created items
+rather than pretending nothing happened. `bind` and `sprint start` commit
+their own boundary. Phase order comes from the recipe, so skipping or going
+back is structurally unreachable. A run may start at a later phase, only at a
 boundary and with a recorded reason.
 
 **The gate engine judges what flow says is due.** `gate.evaluate()`
@@ -89,10 +93,14 @@ budget, and a later failure streak opens a new decision.
 **A run closes only through the gate.** A passed DoD, a passed phase
 whose recorded outcome targets `end:<reason>` or `handoff:<recipe>`,
 or `decide ... abort`. Each is a single commit that deletes the run file
-(`runs.close()`); for an ending outcome the commit body records the phase
-and the outcome. If that commit fails (hook rejection, full disk) the run
-file is restored as it was, so the run stays open and `ccpr gate` can be
-run again; there is no half-closed state to recover from. There is
+(`runs.close()`); the commit body records the phase and outcome of an
+ending outcome, or the aborted decision. Nothing is written before it: the
+run file is moved aside for the commit and moved back, byte for byte
+(uncommitted local changes included), if the commit fails or is
+interrupted, and the index is untouched until the commit succeeds. So the
+run stays open in its pre-close state and `ccpr gate` or `decide` can be run
+again; a provider check that fails before the commit has the same effect.
+There is no half-closed state to recover from. There is
 deliberately no `ccpr runs close`; a direct close would be the raw state
 setter the CLI must not expose (`tests/test_cli_engine_no_backdoor.py`
 checks this statically).
