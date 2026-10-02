@@ -371,10 +371,10 @@ inside Markdown files; `ccpr check` validates those.
 
 ## Tests
 
-Dev dependencies: `pytest` (test runner) and `ruff` (lint check, run as part of the suite).
+Dev dependencies: `pytest` (test runner), `pytest-xdist` (runs the suite in parallel by default) and `ruff` (lint check, run as part of the suite).
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install pytest ruff
+python3 -m venv .venv && .venv/bin/pip install pytest pytest-xdist ruff
 .venv/bin/python -m pytest
 ```
 

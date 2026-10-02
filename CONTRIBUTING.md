@@ -22,11 +22,13 @@ enforces the ticket-id part for production code.
 ## Running tests
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install pytest ruff
+python3 -m venv .venv && .venv/bin/pip install pytest pytest-xdist ruff
 .venv/bin/python -m pytest
 ```
 
-The ruff lint check runs as part of the suite.
+The suite runs in parallel by default (`-n auto` in `pyproject.toml`); pass
+`-n0` to run it serially, e.g. when debugging a single test. The ruff lint
+check runs as part of the suite.
 
 ## Architecture decisions
 

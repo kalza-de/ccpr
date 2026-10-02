@@ -52,7 +52,7 @@ def _hold_lock(path, ready, release):
 
 def test_exclusive_lock_times_out_cleanly_while_another_process_holds_it(tmp_path):
     path = tmp_path / "workitems.lock"
-    ctx = multiprocessing.get_context("fork")
+    ctx = multiprocessing.get_context("forkserver")
     ready = ctx.Event()
     release = ctx.Event()
     holder = ctx.Process(target=_hold_lock, args=(path, ready, release))
@@ -91,7 +91,7 @@ def test_exclusive_lock_serializes_two_racing_processes(tmp_path):
     """
     path = tmp_path / "workitems.lock"
     log_path = tmp_path / "order.log"
-    ctx = multiprocessing.get_context("fork")
+    ctx = multiprocessing.get_context("forkserver")
     barrier = ctx.Barrier(2)
     procs = [
         ctx.Process(target=_append_under_lock, args=(path, log_path, barrier, "A", 0.2)),

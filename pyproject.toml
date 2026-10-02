@@ -1,5 +1,7 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Parallel by default (pytest-xdist); pass -n0 to run serially, e.g. when debugging one test.
+addopts = "-n auto"
 
 [tool.ruff]
 extend-exclude = ["scripts/ccpr/_vendor"]

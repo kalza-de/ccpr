@@ -31,7 +31,7 @@ def test_concurrent_create_milestone_persists_every_reported_success(tmp_path):
     """
     n = 25
     names = [f"Sprint {i}" for i in range(n)]
-    ctx = multiprocessing.get_context("fork")
+    ctx = multiprocessing.get_context("forkserver")
     barrier = ctx.Barrier(n)
     queue = ctx.Queue()
     procs = [
@@ -66,7 +66,7 @@ def _create_item_worker(project_root, index, barrier, queue):
 
 def test_concurrent_create_item_never_reports_a_lost_write(tmp_path):
     n = 20
-    ctx = multiprocessing.get_context("fork")
+    ctx = multiprocessing.get_context("forkserver")
     barrier = ctx.Barrier(n)
     queue = ctx.Queue()
     procs = [ctx.Process(target=_create_item_worker, args=(tmp_path, i, barrier, queue)) for i in range(n)]
@@ -102,7 +102,7 @@ def test_concurrent_create_item_never_exposes_a_half_created_item_to_a_reader(tm
     a half-created item file while a writer is mid-`create_item()`.
     """
     n = 20
-    ctx = multiprocessing.get_context("fork")
+    ctx = multiprocessing.get_context("forkserver")
     barrier = ctx.Barrier(n)
     queue = ctx.Queue()
     stop_event = ctx.Event()
