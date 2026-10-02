@@ -447,6 +447,20 @@ def test_inbox_summary_line_shows_open_high_and_new_counts(tmp_path):
     assert "1 high" in line
 
 
+def test_inbox_summary_line_reports_pending_incoming_files_and_leaves_them_alone(tmp_path):
+    project = tmp_path / "project"
+    init_repo(project)
+    _write_inbox_entry(project, "a.md")
+    _write_inbox_entry(project, "b.md")
+    incoming = project / ".ccpr-state" / "inbox" / "incoming"
+    before = sorted(p.name for p in incoming.iterdir())
+
+    line = context.inbox_summary_line(project)
+
+    assert "2 incoming, not yet ingested -- run `ccpr inbox ingest`" in line
+    assert sorted(p.name for p in incoming.iterdir()) == before
+
+
 # ---------------------------------------------------------------------------
 # config_status_line
 # ---------------------------------------------------------------------------

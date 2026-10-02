@@ -31,7 +31,7 @@ def test_inbox_with_nothing_incoming_shows_zero_counts(tmp_path):
 
     assert result.returncode == 0
     payload = json.loads(result.stdout)
-    assert payload["counts"] == {"open": 0, "high": 0, "new": 0}
+    assert payload["counts"] == {"open": 0, "high": 0, "new": 0, "incoming": 0}
     assert payload["entries"] == []
 
 
@@ -48,6 +48,31 @@ def test_inbox_does_not_touch_incoming(tmp_path):
     assert sorted(p.name for p in (state / "incoming").iterdir()) == ["bad.md", "finding-1.md"]
     assert not (state / "entries").exists()
     assert not (state / "rejected").exists()
+
+
+def test_inbox_counts_pending_incoming_md_files_without_touching_them(tmp_path):
+    project_root = make_project(tmp_path)
+    _write_incoming(project_root, "finding-1.md")
+    _write_incoming(project_root, "finding-2.md")
+    _write_incoming(project_root, "notes.txt", content="not a finding")
+    incoming = project_root / ".ccpr-state" / "inbox" / "incoming"
+    before = {p.name: p.read_bytes() for p in incoming.iterdir()}
+
+    as_json = run_ccpr(project_root, "inbox", "--json")
+    as_text = run_ccpr(project_root, "inbox")
+    assert run_ccpr(project_root, "runs", "start", "bugfix").returncode == 0
+    status = run_ccpr(project_root, "status")
+
+    assert json.loads(as_json.stdout)["counts"]["incoming"] == 2
+    assert "2 incoming, not yet ingested -- run `ccpr inbox ingest`" in as_text.stdout
+    assert "2 incoming, not yet ingested" in status.stdout
+    assert {p.name: p.read_bytes() for p in incoming.iterdir()} == before
+
+
+def test_inbox_says_nothing_about_incoming_when_there_is_none(tmp_path):
+    project_root = make_project(tmp_path)
+
+    assert "incoming" not in run_ccpr(project_root, "inbox").stdout
 
 
 def test_inbox_ingest_ingests_incoming_findings_and_reports_the_outcome(tmp_path):

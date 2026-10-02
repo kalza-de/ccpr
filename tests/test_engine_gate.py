@@ -601,7 +601,7 @@ def test_evaluate_includes_inbox_counts(project, ccpr_root):
 
     report = evaluate_report(resolution, project, state.run, None)
 
-    assert report.inbox == {"open": 0, "high": 0, "new": 0}
+    assert report.inbox == {"open": 0, "high": 0, "new": 0, "incoming": 0}
 
 
 # ---------------------------------------------------------------------------
