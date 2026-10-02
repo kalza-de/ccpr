@@ -126,3 +126,19 @@ def make_work_item(project_root, *, type="task", state="open", priority="medium"
     provider = FilesWorkItemProvider(project_root)
     item = provider.create_item(title=title, type=type, priority=priority, state=state)
     return item.fields.id
+
+
+def record_verdict(resolution, project_root, run_id, config, judgements=None):
+    """Evaluate the due gate and record the verdict in one call (the two-step
+    `gate.evaluate()` + `gate.record()` the `ccpr gate` command performs).
+    """
+    from ccpr.engine import gate
+
+    return gate.record(gate.evaluate(resolution, project_root, run_id, config), config, judgements)
+
+
+def evaluate_report(resolution, project_root, run_id, config):
+    """The unrecorded `GateReport` of `gate.evaluate()`."""
+    from ccpr.engine import gate
+
+    return gate.evaluate(resolution, project_root, run_id, config).report

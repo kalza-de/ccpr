@@ -17,7 +17,7 @@ from ccpr.engine import flow, gitops, runs, workitems
 from ccpr.resolver import resolve
 from ccpr.schema.run import Decision
 
-from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution, make_work_item
+from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, evaluate_report, git, init_repo, make_resolution, make_work_item
 
 FIXTURES = Path(__file__).parent / "fixtures" / "flow"
 
@@ -505,6 +505,21 @@ def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_base(
     assert updated.iteration_base == new_head
 
 
+def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["fix", "review"],
+        step_groups={"fix": [["implement"]], "review": [["code-review"]]},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "implement")
+    runs.update(project, state.run, sprint="Sprint 1")
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.sprint is None
+
+
 def test_gate_passed_advancing_to_the_next_phase_leaves_run_base_unchanged(project, ccpr_root):
     resolution = make_resolution(
         "bugfix",
@@ -551,7 +566,7 @@ def test_gate_passed_with_an_end_outcome_closes_the_run(project, ccpr_root):
 
     # An ending outcome doesn't just mark the phase gate passed -- the
     # phase's exit criteria have already been judged by the time
-    # gate_passed() is ever called (see ccpr.engine.gate.record_verdict()'s
+    # gate_passed() is ever called (see ccpr.engine.gate.record()'s
     # _advance()), so acting on the outcome right here doesn't skip
     # anything the phase itself required. gate_passed() returns the
     # RunFinished it would otherwise have only reported, since the run
@@ -1248,7 +1263,6 @@ def test_phase_complete_on_the_last_phase_clears_the_sprint(project, ccpr_root):
 
 
 def test_the_sprint_checks_fail_with_no_sprint_after_the_next_iteration_began(project, ccpr_root):
-    from ccpr.engine import gate
     from ccpr.schema.config import ProjectConfig, WorkItemsConfig
     from ccpr.schema.criteria import WorkItemsCriterion
 
@@ -1277,7 +1291,7 @@ def test_the_sprint_checks_fail_with_no_sprint_after_the_next_iteration_began(pr
     flow.step_done(resolution, project, state.run, "iterate")
     config = ProjectConfig(version=1, work_items=WorkItemsConfig(provider="files"), companion_level="phase")
 
-    report = gate.evaluate(resolution, project, state.run, config)
+    report = evaluate_report(resolution, project, state.run, config)
 
     assert [c.status for c in report.criteria] == ["fail", "fail"]
     assert all("no sprint" in c.detail for c in report.criteria)

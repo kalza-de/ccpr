@@ -62,7 +62,7 @@ runs every machine-checkable criterion and never writes:
 - Regulatory packs (`regulatory/<name>.md`) add criteria to phases whose
   `tags` match.
 
-`record_verdict()` re-runs the machine checks (a supplied judgement can
+`record()` uses the machine checks (a supplied judgement can
 never override one), requires a judgement for every pending criterion,
 and records the verdict. A pass advances the run; a failure is counted,
 and the third in a row opens a decision (see ADR 0002).

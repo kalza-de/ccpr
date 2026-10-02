@@ -295,7 +295,7 @@
         "failed",
         "at"
       ],
-      "description": "The most recent gate verdict recorded for this run, written only\n    by `ccpr.engine.gate.record_verdict()`."
+      "description": "The most recent gate verdict recorded for this run, written only\n    by `ccpr.engine.gate.record()`."
     },
     "ReadOnlyBaseline": {
       "type": "object",
