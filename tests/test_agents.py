@@ -169,3 +169,17 @@ def test_every_body_warns_against_personal_data_in_inbox_findings_or_memory():
         assert "personal data" in text.lower(), (
             f"{path.name}: Operating Rules is missing the no-personal-data-in-inbox/memory line"
         )
+
+
+def test_fixing_roles_question_the_approach_before_patching():
+    """The roles that write or judge fixes must stop and consider a
+    rethink before stacking another patch on code that keeps breaking.
+    """
+    markers = {
+        "senior-developer": "## Before Fixing: Question the Approach",
+        "debugger": "## Before Fixing: Question the Approach",
+        "code-reviewer": "**Design Fitness of Fixes",
+    }
+    for name, marker in markers.items():
+        text = (AGENTS_DIR / f"{name}.md").read_text(encoding="utf-8")
+        assert marker in text, f"{name}: missing {marker!r}"
