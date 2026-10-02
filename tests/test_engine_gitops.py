@@ -512,6 +512,25 @@ def test_an_interrupted_commit_deletion_restores_the_file(tmp_path, monkeypatch)
     assert not (repo / "main.txt.closing.tmp").exists()
 
 
+def test_an_interrupted_commit_leaves_the_extra_paths_unstaged(tmp_path, monkeypatch):
+    repo = _repo_with_tracked(tmp_path, "main.txt")
+    (repo / "new.txt").write_text("n\n")
+    real = gitops._run_literal
+
+    def _interrupt_the_commit(repo_root, args):
+        if args[0] == "commit":
+            raise KeyboardInterrupt
+        return real(repo_root, args)
+
+    monkeypatch.setattr(gitops, "_run_literal", _interrupt_the_commit)
+
+    with pytest.raises(KeyboardInterrupt):
+        gitops.commit_deletion(repo, "main.txt", "msg", also=["new.txt"])
+
+    assert (repo / "main.txt").exists()
+    assert _git(repo, "diff", "--cached", "--name-only") == ""
+
+
 def test_a_commit_deletion_whose_staging_of_extras_fails_restores_the_file(tmp_path, monkeypatch):
     repo = _repo_with_tracked(tmp_path, "main.txt")
 
