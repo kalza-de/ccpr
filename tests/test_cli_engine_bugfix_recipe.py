@@ -113,7 +113,7 @@ def _reach_retro_phase(project_root, run_id):
     assert _current_phase(project_root) == "retro"
 
 
-def _reach_dod_due(project_root, run_id, lesson_commit=None):
+def _reach_dod_due(project_root, run_id, instinct_commit=None):
     """Walk `retro` to the recipe's definition of done becoming due."""
     _reach_retro_phase(project_root, run_id)
 
@@ -123,14 +123,14 @@ def _reach_dod_due(project_root, run_id, lesson_commit=None):
     _write_sections(
         project_root,
         f"docs/retros/{run_id}-retro-{status['iteration']}.md",
-        ["What happened", "Went well", "Went wrong", "Lessons", "Proposals"],
+        ["What happened", "Went well", "Went wrong", "Instincts", "Proposals"],
     )
-    if lesson_commit is not None:
-        lesson = project_root / lesson_commit
-        lesson.parent.mkdir(parents=True, exist_ok=True)
-        lesson.write_text("- a lesson\n", encoding="utf-8")
-        subprocess.run(["git", "add", "--", lesson_commit], cwd=project_root, check=True)
-        subprocess.run(["git", "commit", "-q", "-m", "docs: a lesson", "--", lesson_commit], cwd=project_root, check=True)
+    if instinct_commit is not None:
+        instinct = project_root / instinct_commit
+        instinct.parent.mkdir(parents=True, exist_ok=True)
+        instinct.write_text("- an instinct\n", encoding="utf-8")
+        subprocess.run(["git", "add", "--", instinct_commit], cwd=project_root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "docs: an instinct", "--", instinct_commit], cwd=project_root, check=True)
     assert run_ccpr(project_root, "step", "done", "reflect").returncode == 0
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
@@ -178,13 +178,13 @@ def test_bugfix_recipe_walks_bug_outcome_start_to_close_via_the_cli(tmp_path):
     assert json.loads(runs_list.stdout)["open"] == []
 
 
-def test_bugfix_recipe_dod_still_passes_after_a_lesson_commit_in_the_retro(tmp_path):
-    # The lesson commits land after the review's gate; nothing in the
+def test_bugfix_recipe_dod_still_passes_after_a_instinct_commit_in_the_retro(tmp_path):
+    # The instinct commits land after the review's gate; nothing in the
     # definition of done is tied to HEAD, so they must not invalidate it.
     project_root = _make_real_project(tmp_path)
     run_id = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json").stdout)["run"]
     _reach_fix_phase(project_root, run_id)
-    _reach_dod_due(project_root, run_id, lesson_commit=".claude/rules/testing.md")
+    _reach_dod_due(project_root, run_id, instinct_commit=".claude/rules/testing.md")
 
     closed = run_ccpr(
         project_root, "gate", "--judge", "dod[0]=pass", "--judge", "dod[2]=pass", "--non-interactive", "--json"

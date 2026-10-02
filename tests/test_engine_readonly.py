@@ -75,7 +75,7 @@ def test_baseline_unchanged_by_an_agent_writing_its_own_memory(project):
     memory_dir.mkdir(parents=True)
     baseline = readonly.compute_baseline(project)
 
-    (memory_dir / "MEMORY.md").write_text("- a lesson\n")
+    (memory_dir / "MEMORY.md").write_text("- an instinct\n")
 
     assert readonly.baseline_changed(project, baseline) is False
 
@@ -83,11 +83,11 @@ def test_baseline_unchanged_by_an_agent_writing_its_own_memory(project):
 def test_baseline_unchanged_by_a_tracked_change_inside_agent_memory(project):
     memory_dir = project / ".claude" / "agent-memory" / "debugger"
     memory_dir.mkdir(parents=True)
-    (memory_dir / "MEMORY.md").write_text("- a lesson\n")
+    (memory_dir / "MEMORY.md").write_text("- an instinct\n")
     commit_all(project, "an agent memory committed earlier")
     baseline = readonly.compute_baseline(project)
 
-    (memory_dir / "MEMORY.md").write_text("- a lesson\n- another\n")
+    (memory_dir / "MEMORY.md").write_text("- an instinct\n- another\n")
 
     assert readonly.baseline_changed(project, baseline) is False
 

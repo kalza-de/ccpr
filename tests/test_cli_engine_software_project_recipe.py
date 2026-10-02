@@ -749,7 +749,7 @@ PLAN_SECTIONS = ["Backlog", "Order", "Setup", "Plan Decision", "Open Questions"]
 P4_STEPS = ["backlog", "setup", "create-items", "retro/reflect"]
 
 
-RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Lessons", "Proposals"]
+RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Instincts", "Proposals"]
 
 
 def _retro_path(status):
@@ -1103,13 +1103,13 @@ def test_software_project_p5_gate_fails_when_only_the_planning_phases_retro_exis
     assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[4]"]
 
 
-def test_software_project_p5_gate_fails_when_the_retro_lacks_its_lessons_section(tmp_path):
+def test_software_project_p5_gate_fails_when_the_retro_lacks_its_instincts_section(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
     _prepare_p5_gate(project_root)
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
     _write_document(
-        project_root, _retro_path(status), "Retro", [s for s in RETRO_SECTIONS if s != "Lessons"]
+        project_root, _retro_path(status), "Retro", [s for s in RETRO_SECTIONS if s != "Instincts"]
     )
 
     gate = _judge_p5(project_root)
@@ -1117,7 +1117,7 @@ def test_software_project_p5_gate_fails_when_the_retro_lacks_its_lessons_section
     assert gate.returncode == 1
     failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
     assert [c["id"] for c in failing] == ["exit[4]"]
-    assert "Lessons" in failing[0]["detail"]
+    assert "Instincts" in failing[0]["detail"]
 
 
 def test_software_project_p5_failed_gate_then_fix_then_retry_keeps_the_report_fresh(tmp_path):
@@ -1363,7 +1363,7 @@ def _steps_of(phase_id):
 
 
 def test_the_retro_is_the_last_step_of_p4_and_lands_before_the_holistic_review_in_p5_and_p6():
-    # The lesson commits touch files outside `.ccpr-state/`, so they must come
+    # The instinct commits touch files outside `.ccpr-state/`, so they must come
     # before the holistic review or its report is stale.
     assert _steps_of("p4-planning")[-1] == "retro/reflect"
     for phase_id in ("p5-sprint", "p6-qa"):

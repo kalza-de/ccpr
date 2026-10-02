@@ -80,28 +80,28 @@ def test_retro_exit_is_a_machine_checked_report_and_nothing_manual():
     assert [c["type"] for c in exit_criteria] == ["artifact"]
     assert exit_criteria[0]["path"] == "docs/retros/{run}-{phase}-{iteration}.md"
     assert exit_criteria[0]["sections"] == [
-        "What happened", "Went well", "Went wrong", "Lessons", "Proposals",
+        "What happened", "Went well", "Went wrong", "Instincts", "Proposals",
     ]
 
 
-def test_retro_step_writes_agent_lessons_below_the_managed_stack_block_of_memory_md():
+def test_retro_step_writes_agent_instincts_below_the_managed_stack_block_of_memory_md():
     text = " ".join(_read("retro", "reflect.md").split())
 
     assert ".claude/agent-memory/<agent>/MEMORY.md" in text
-    assert "`## Lessons`" in text
+    assert "`## Instincts`" in text
     assert "<!-- ccpr:stack:end -->" in text
     assert "200 lines" in text
     assert "not auto-loaded" in text or "not loaded" in text
 
 
-def test_retro_step_puts_the_lessons_heading_below_the_stack_end_marker():
+def test_retro_step_puts_the_instincts_heading_below_the_stack_end_marker():
     text = " ".join(_read("retro", "reflect.md").split())
 
     assert "the heading goes below `<!-- ccpr:stack:end -->`" in text
     assert "never inside the block" in text
 
 
-def test_retro_lessons_are_the_orchestrators_own_words_capped_at_300_characters():
+def test_retro_instincts_are_the_orchestrators_own_words_capped_at_300_characters():
     constraints = _frontmatter("retro", "reflect.md")["constraints"]
     rule = next(c for c in constraints if "own formulation" in c)
 
@@ -117,7 +117,7 @@ def test_retro_report_is_per_phase_and_iteration_in_every_trigger():
         assert paths == ["docs/retros/{run}-{phase}-{iteration}.md"], parts
 
 
-def test_retro_step_reports_a_lesson_it_could_not_write_with_its_intended_text():
+def test_retro_step_reports_a_instinct_it_could_not_write_with_its_intended_text():
     text = " ".join(_read("retro", "reflect.md").split())
 
     assert "25 KB" in text
@@ -147,12 +147,12 @@ def test_retro_step_does_not_apply_a_process_change_itself():
     assert "not applied" in text
 
 
-def test_retro_step_reflects_on_the_session_and_asks_nobody_per_lesson():
+def test_retro_step_reflects_on_the_session_and_asks_nobody_per_instinct():
     text = " ".join(_read("retro", "reflect.md").split()).lower()
 
     assert "corrections" in text
     assert "this session" in text
-    assert "without asking the human about each lesson" in text
+    assert "without asking the human about each instinct" in text
 
 
 def test_holistic_review_manifest_documents_why_gate_by_is_unset():

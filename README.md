@@ -229,11 +229,11 @@ Reusable phases in `phases/*/manifest.md`, usable by any recipe:
   `fresh: true` review, since the phase's only agent cannot be its own
   `gate_by`.
 - **`retro`**: the orchestrator reflects on the run's record and on
-  the session (above all the human's corrections) and applies 0-3 lessons
-  automatically, without asking per lesson: knowledge an agent needs goes
-  under `## Lessons` in its `.claude/agent-memory/<agent>/MEMORY.md`,
+  the session (above all the human's corrections) and applies 0-3 instincts
+  automatically, without asking per instinct: knowledge an agent needs goes
+  under `## Instincts` in its `.claude/agent-memory/<agent>/MEMORY.md`,
   below the managed stack block; knowledge for the orchestrator goes into
-  `.claude/rules/<topic>.md`. Each lesson is its own commit with an
+  `.claude/rules/<topic>.md`. Each instinct is its own commit with an
   `Instinct: <description>` trailer (`Instinct-Revoked:` to reverse). A
   change to the process under `.ccpr-local/` is only proposed in the
   report for the human to decide; never a file inside `.ccpr/`. "Nothing
