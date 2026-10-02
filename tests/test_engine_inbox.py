@@ -382,7 +382,7 @@ def test_set_status_raises_for_an_unknown_entry_id(project):
 
 
 def test_set_status_rejects_a_non_hex_entry_id_before_touching_disk(project):
-    with pytest.raises(ValueError):
+    with pytest.raises(inbox.InboxEntryError):
         inbox.set_status(project, "../../../../etc/passwd", "converted", reference="x")
 
 
@@ -703,7 +703,7 @@ def test_timestamp_with_z_suffix_is_accepted_and_kept_as_given(project):
 
 
 def test_counts_rejects_a_naive_since_value(project):
-    with pytest.raises(ValueError):
+    with pytest.raises(inbox.InboxEntryError):
         inbox.counts(project, since="2026-01-01T00:00:00")
 
 
