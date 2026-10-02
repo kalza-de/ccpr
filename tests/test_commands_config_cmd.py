@@ -298,52 +298,86 @@ def test_write_reconfigure_preserves_regulatory_and_default_recipe_when_omitted(
     assert "- gdpr" in text
 
 
-def test_write_reconfigure_with_legacy_youtrack_token_fields_still_preserves_other_settings(
-    capsys, project, tmp_path, credentials_dir
+def test_write_reconfigure_treats_a_config_with_a_removed_youtrack_token_field_like_any_invalid_config(
+    capsys, project, credentials_dir
 ):
-    # Code review finding (IC-45): a pre-IC-45 project's committed
-    # ccpr.config.yml can still have youtrack.token_env in it -- now
-    # hard-rejected, so the existing file no longer parses under the
-    # current schema. A routine reconfigure must still carry over its
-    # other settings (default_recipe, commands, regulatory) rather
-    # than silently dropping them just because the youtrack block
-    # itself needs migrating away from the legacy token field.
-    ccpr_root = tmp_path / "ccpr-root"
-    (ccpr_root / "regulatory").mkdir(parents=True)
-    (ccpr_root / "regulatory" / "gdpr.md").write_text(
-        "---\nid: gdpr\ntitle: GDPR\ncriteria: []\n---\n# GDPR\n", encoding="utf-8"
-    )
+    # Pre-1.0 there is no compat shim: a config still carrying the removed
+    # youtrack token_env fails validation, so (like any invalid existing
+    # config) nothing is carried over from it.
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    base_url: https://youtrack.invalid\n    project: CCP\n"
         "    token_env: OLD_LEGACY_TOKEN\n"
         "companion_level: phase\n"
-        "default_recipe: bugfix\n"
-        "commands:\n  tests: my-custom-test-runner\n"
-        "regulatory:\n  - gdpr\n",
+        "default_recipe: bugfix\n",
         encoding="utf-8",
     )
     answers = _write_answers(project, YOUTRACK_ANSWERS)
 
-    code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
-    )
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
 
     assert code == 0, err
     text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
-    assert "default_recipe: bugfix" in text
-    assert "my-custom-test-runner" in text
-    assert "gdpr" in text
+    assert "default_recipe" not in text
     assert "token_env" not in text
 
 
-def test_write_reconfigure_with_an_existing_config_invalid_for_an_unrelated_reason_still_falls_back_to_no_carryover(
+def test_write_reconfigure_keeps_a_hand_added_project_key(capsys, project):
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
+        "project:\n  type: library\n  git_host: other\n  key: CCPR\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS + "project_type: cli\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "key: CCPR" in text
+    assert "type: cli" in text
+
+
+def test_write_project_key_answer_is_recorded(capsys, project):
+    answers = _write_answers(project, MINIMAL_ANSWERS + "project_type: cli\nproject_key: NEWKEY\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "key: NEWKEY" in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+def test_write_reconfigure_keeps_a_config_field_the_answers_never_mention(capsys, project):
+    # recipe_sources is not named in the answers file: a repeated write
+    # (setup runs `config write` more than once) must not drop it.
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
+        "recipe_sources:\n  - ../shared-recipes\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "../shared-recipes" in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+def test_write_project_key_without_a_project_type_is_rejected_not_silently_dropped(capsys, project):
+    answers = _write_answers(project, MINIMAL_ANSWERS + "project_key: NEWKEY\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert "nothing written" in err
+    assert not (project / "ccpr.config.yml").is_file()
+
+
+def test_write_reconfigure_with_an_invalid_existing_config_carries_nothing_over(
     capsys, project
 ):
-    # Only the specific pre-IC-45 legacy-token-field case is tolerated
-    # for carry-over purposes -- any other kind of invalid existing
-    # config still falls back to "no existing config" (the prior,
-    # unchanged behaviour), it just doesn't crash or misbehave.
+    # An invalid existing config is treated as absent: nothing is carried
+    # over from it, and the write neither crashes nor misbehaves.
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\n",
         encoding="utf-8",
