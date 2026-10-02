@@ -1799,8 +1799,6 @@ def test_an_os_error_inside_bind_keeps_its_own_type(project, ccpr_root, monkeypa
         _bind(resolution, project, state.run, item_id)
 
 
-
-
 def test_bind_on_a_missing_run_does_not_create_the_runs_dir(project, ccpr_root):
     resolution = make_resolution("planning", ["p0"], work_item_mode="later")
 
@@ -1808,12 +1806,6 @@ def test_bind_on_a_missing_run_does_not_create_the_runs_dir(project, ccpr_root):
         _bind(resolution, project, "planning-ffff", "EPIC-1")
 
     assert not (project / ".ccpr-state" / "runs").exists()
-
-
-
-
-
-
 
 
 def test_an_unreadable_run_file_during_the_retry_check_becomes_a_run_file_error(project, ccpr_root, monkeypatch):
@@ -1828,8 +1820,6 @@ def test_an_unreadable_run_file_during_the_retry_check_becomes_a_run_file_error(
 
     with pytest.raises(runs.RunFileError):
         runs._run_file_is_committed(project, state.run)
-
-
 
 
 # -- start_sprint: one sprint per iteration of a per-sprint phase ---------------

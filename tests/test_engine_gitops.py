@@ -46,6 +46,24 @@ def test_is_git_repo_false_for_a_bare_repository_and_for_the_inside_of_dot_git(t
     assert gitops.is_git_repo(repo / ".git") is False
 
 
+def test_is_git_repo_stays_true_for_a_subdirectory_a_linked_worktree_and_a_submodule_checkout(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "sub").mkdir()
+    (repo / "sub" / "f.txt").write_text("x\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "init")
+    _git(repo, "worktree", "add", "-q", str(tmp_path / "wt"))
+    lib = _init_repo(tmp_path / "lib")
+    (lib / "l.txt").write_text("l\n")
+    _git(lib, "add", "-A")
+    _git(lib, "commit", "-q", "-m", "lib")
+    _git(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(lib), "vendor")
+
+    assert gitops.is_git_repo(repo / "sub") is True
+    assert gitops.is_git_repo(tmp_path / "wt") is True
+    assert gitops.is_git_repo(repo / "vendor") is True
+
+
 def test_rev_parse_head_returns_the_current_commit(tmp_path):
     repo = _init_repo(tmp_path / "repo")
     (repo / "f.txt").write_text("x\n")
