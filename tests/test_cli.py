@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from ccpr.schema.check import DEFAULT_SCAN_DIRS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -184,3 +186,23 @@ def test_start_is_dispatched_and_refuses_without_a_terminal():
 
     assert result.returncode == 2
     assert "terminal" in result.stderr
+
+
+SUBCOMMAND_GROUPS = {
+    "step": ["done"],
+    "config": ["detect", "write", "show"],
+    "item": ["add", "show", "list", "set"],
+    "milestone": ["add", "list"],
+    "sprint": ["start", "list"],
+}
+
+
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+@pytest.mark.parametrize("group", sorted(SUBCOMMAND_GROUPS))
+def test_help_flag_on_a_subcommand_group_lists_its_subcommands_and_exits_zero(group, flag):
+    result = run_ccpr(group, flag)
+
+    assert result.returncode == 0, result.stderr
+    assert f"usage: ccpr {group}" in result.stdout
+    for subcommand in SUBCOMMAND_GROUPS[group]:
+        assert subcommand in result.stdout
