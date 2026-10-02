@@ -115,3 +115,12 @@ def test_gate_judge_for_a_criterion_that_is_not_pending_is_an_error(tmp_path):
     assert result.returncode != 0
     assert "dod[0]" in result.stderr
     assert _statuses(project_root)["dod[1]"] == "pending"
+
+
+def test_gate_partial_judge_lists_the_still_pending_criteria_in_criteria_order(tmp_path):
+    project_root = _project_at_dod_gate(tmp_path)
+
+    result = run_ccpr(project_root, "gate", "--judge", "dod[3]=pass:ok", "--non-interactive")
+
+    assert result.returncode != 0
+    assert "still pending: dod[1], dod[2], dod[4]." in result.stderr
