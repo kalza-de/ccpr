@@ -2915,12 +2915,21 @@ def test_evaluate_inbox_criterion_fails_listing_every_open_entry(project, ccpr_r
     assert none_left.status == "pass"
 
 
-def test_evaluate_inbox_criterion_does_not_count_unprocessed_incoming_files(project, ccpr_root):
+def test_evaluate_inbox_criterion_fails_while_findings_wait_in_incoming(project, ccpr_root):
     _file_finding(project, "a.md", "Not ingested yet.")
+    _file_finding(project, "b.md", "Also not ingested.")
+    evaluate = _inbox_gate(project, ccpr_root)
 
-    result = _inbox_gate(project, ccpr_root)()
+    waiting = evaluate()
+    inbox.ingest(project)
+    for entry in inbox.list_entries(project):
+        inbox.set_status(project, entry.fingerprint, "rejected", reason="no action needed")
+    done = evaluate()
 
-    assert result.status == "pass"
+    assert waiting.status == "fail"
+    assert "2 waiting in incoming/" in waiting.detail
+    assert "ccpr inbox ingest" in waiting.detail
+    assert done.status == "pass"
 
 
 # ---------------------------------------------------------------------------

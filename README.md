@@ -117,9 +117,10 @@ least one item of the run's epic carries it) and `sprint-done` (every such
 item is `done` or `wont-do`; the report lists each with its state).
 
 The `inbox` criterion (`- type: inbox`, no other fields) passes when no inbox
-entry is `open`, and otherwise lists the open entry ids. It is a type of its
+entry is `open` and no finding waits in `incoming/` (not yet ingested), and
+otherwise lists the open entry ids and the number waiting. It is a type of its
 own, not a `workitems` check: it reads only the inbox and so needs no
-work-item provider. Findings not yet ingested are not entries and not counted.
+work-item provider.
 
 ## Validating files: `ccpr check`
 
@@ -200,7 +201,7 @@ criteria and only judges the result.
   a work item (`ccpr item add`; deferring is one with low priority), an
   instinct (as in `retro`) or a rejection; never an immediate fix, that is
   a bug item for `bugfix`. Exit and DoD: the `inbox` criterion (no open
-  entry), the phase also a `manual` confirmation by the human. No report:
+  entry, nothing waiting in `incoming/`), the phase also a `manual` confirmation by the human. No report:
   the decision lives in the entry's `reference` or `reason`. Then `retro`.
 - **`project-setup`**: configure `ccpr.config.yml` with the human. One
   `setup` phase of orchestrator steps that drive `ccpr config`
