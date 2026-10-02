@@ -9,13 +9,12 @@ case, so the decision matrix itself is cheap to test exhaustively.
 import sys
 from pathlib import Path
 
-import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _engine_test_helpers import init_repo  # noqa: E402
 
 from ccpr.engine import flow, gitops
-from ccpr.hooks.team import CORE_PACK, TeamGuardFailure, allowed_agents, decide
+from ccpr.hooks.team import CORE_PACK, allowed_agents, decide
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Source
 from ccpr.schema.criteria import ManualCriterion, ReviewCriterion
 from ccpr.schema.phase import PhaseManifest
@@ -84,7 +83,7 @@ def test_core_pack_is_always_allowed_even_with_an_empty_team():
     resolved = _resolved_recipe("impl", team=[])
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, run_state, dod_due=False)
+    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
 
     assert CORE_PACK <= allowed
 
@@ -103,7 +102,7 @@ def test_effective_team_members_are_allowed():
     resolved = _resolved_recipe("impl", team=["debugger", "senior-developer"])
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, run_state, dod_due=False)
+    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
 
     assert "debugger" in allowed
     assert "senior-developer" in allowed
@@ -113,7 +112,7 @@ def test_agent_outside_team_core_pack_and_judges_is_not_allowed():
     resolved = _resolved_recipe("impl", team=["debugger"])
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, run_state, dod_due=False)
+    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
 
     assert "pentester" not in allowed
 
@@ -122,7 +121,7 @@ def test_phase_gate_by_judge_is_allowed_even_when_not_on_the_team():
     resolved = _resolved_recipe("impl", team=["debugger"], gate_by="code-reviewer")
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, run_state, dod_due=False)
+    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
 
     assert "code-reviewer" in allowed
 
@@ -135,7 +134,7 @@ def test_phase_review_exit_criterion_judge_is_allowed_even_when_not_on_the_team(
     )
     run_state = _run_state("impl")
 
-    allowed = allowed_agents(resolved, run_state, dod_due=False)
+    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
 
     assert "qa-tester" in allowed
 
@@ -148,7 +147,7 @@ def test_dod_judges_are_excluded_when_dod_is_not_due():
     )
     run_state = _run_state("impl", gate_passed=False)
 
-    allowed = allowed_agents(resolved, run_state, dod_due=False)
+    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=False)
 
     assert "security-master" not in allowed
 
@@ -161,17 +160,9 @@ def test_dod_judges_are_included_when_dod_is_due():
     )
     run_state = _run_state("impl", gate_passed=True)
 
-    allowed = allowed_agents(resolved, run_state, dod_due=True)
+    allowed = allowed_agents(resolved, resolved.entry(run_state.phase), dod_due=True)
 
     assert "security-master" in allowed
-
-
-def test_unknown_phase_raises_team_guard_failure():
-    resolved = _resolved_recipe("impl", team=["debugger"])
-    run_state = _run_state("does-not-exist")
-
-    with pytest.raises(TeamGuardFailure):
-        allowed_agents(resolved, run_state, dod_due=False)
 
 
 def test_dod_due_matches_flow_next_action_classification():
