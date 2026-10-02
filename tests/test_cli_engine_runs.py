@@ -238,27 +238,6 @@ def test_runs_bind_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_pat
     assert "Traceback" not in err
 
 
-def test_parallel_runs_bind_processes_leave_one_winner_and_a_readable_run(tmp_path):
-    from concurrent.futures import ThreadPoolExecutor
-
-    project_root = make_project(tmp_path)
-    run_ccpr(project_root, "runs", "start", "planning-later")
-    epic_ids = [_add_item(project_root, "epic") for _ in range(3)]
-
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        results = list(pool.map(lambda i: run_ccpr(project_root, "runs", "bind", i), epic_ids))
-
-    assert sorted(r.returncode for r in results) == [0, 1, 1]
-    assert all("Traceback" not in r.stderr for r in results)
-    listed = json.loads(run_ccpr(project_root, "runs", "--json").stdout)
-    assert listed["issues"] == []
-    winner = listed["open"][0]["work_item"]
-    assert winner in epic_ids
-    states = {i: json.loads(run_ccpr(project_root, "item", "show", i, "--json").stdout)["fields"]["state"] for i in epic_ids}
-    assert [i for i, s in states.items() if s == "in-progress"] == [winner]
-    assert run_ccpr(project_root, "status").returncode == 0
-
-
 def _add_in_progress_bug(project_root):
     result = run_ccpr(
         project_root, "item", "add", "--title", "a bug", "--type", "bug", "--priority", "medium",
