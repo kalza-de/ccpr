@@ -75,7 +75,7 @@ def test_start_commits_the_other_state_files(project, ccpr_root, resolution):
 
 def test_commit_boundary_commits_sprints_and_work_items_in_the_boundary_commit(project, ccpr_root, resolution):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     _write_state_files(project)
 
     runs.commit_boundary(project, state.run, "gate-pass")
@@ -93,7 +93,7 @@ def test_commit_boundary_commits_a_modified_and_a_deleted_tracked_state_file(pro
     (state_dir / "milestones.yml").write_text("m\n")
     commit_all(project, "state")
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     (state_dir / "sprints.yml").write_text("two\n")
     (state_dir / "milestones.yml").unlink()
 
@@ -116,7 +116,7 @@ def test_close_commits_the_other_state_files(project, ccpr_root, resolution):
 
 def test_boundary_leaves_files_outside_the_state_dir_exactly_as_they_were(project, ccpr_root, resolution):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     _write_state_files(project)
     (project / "README.md").write_text("modified by the human\n")
     (project / "staged.txt").write_text("staged\n")
@@ -133,8 +133,8 @@ def test_boundary_leaves_files_outside_the_state_dir_exactly_as_they_were(projec
 def test_boundary_does_not_commit_the_run_file_of_another_open_run(project, ccpr_root, resolution):
     run_a = runs.start(resolution, "bugfix", project, ccpr_root)
     run_b = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, run_b.run, step="write-tests")
-    runs.update(project, run_a.run, step="write-tests")
+    runs.update(project, run_b.run, milestone="write-tests")
+    runs.update(project, run_a.run, milestone="write-tests")
 
     runs.commit_boundary(project, run_a.run, "gate-pass")
 
@@ -146,8 +146,8 @@ def test_boundary_does_not_commit_the_run_file_of_another_open_run(project, ccpr
 def test_a_boundary_does_not_launder_the_other_runs_unrecorded_edit_into_head(project, ccpr_root, resolution):
     run_a = runs.start(resolution, "bugfix", project, ccpr_root)
     run_b = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, run_b.run, step="write-tests")
-    runs.update(project, run_a.run, step="write-tests")
+    runs.update(project, run_b.run, milestone="write-tests")
+    runs.update(project, run_a.run, milestone="write-tests")
     runs.commit_boundary(project, run_a.run, "gate-pass")
     (integrity._hashes_dir(project) / run_b.run).unlink()  # no local record: HEAD is the only witness
 
@@ -164,7 +164,7 @@ def test_a_tampered_run_file_of_another_run_is_not_committed(project, ccpr_root,
     b_path = project / ".ccpr-state" / "runs" / f"{run_b.run}.md"
     committed_b = git(project, "show", f"HEAD:.ccpr-state/runs/{run_b.run}.md")
     b_path.write_text(b_path.read_text().replace("iteration: 0", "iteration: 7"))
-    runs.update(project, run_a.run, step="write-tests")
+    runs.update(project, run_a.run, milestone="write-tests")
 
     runs.commit_boundary(project, run_a.run, "gate-pass")
 
@@ -176,7 +176,7 @@ def test_a_deleted_run_file_of_another_run_is_not_committed(project, ccpr_root, 
     run_a = runs.start(resolution, "bugfix", project, ccpr_root)
     run_b = runs.start(resolution, "bugfix", project, ccpr_root)
     (project / ".ccpr-state" / "runs" / f"{run_b.run}.md").unlink()
-    runs.update(project, run_a.run, step="write-tests")
+    runs.update(project, run_a.run, milestone="write-tests")
 
     runs.commit_boundary(project, run_a.run, "gate-pass")
 
@@ -185,7 +185,7 @@ def test_a_deleted_run_file_of_another_run_is_not_committed(project, ccpr_root, 
 
 def test_a_symlink_planted_in_the_state_dir_is_never_committed(project, ccpr_root, resolution, tmp_path):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "secret.txt").write_text("secret\n")
@@ -203,7 +203,7 @@ def test_a_symlink_planted_in_the_state_dir_is_never_committed(project, ccpr_roo
 
 def test_lock_and_temp_files_are_never_committed(project, ccpr_root, resolution):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     (project / ".ccpr-state" / "workitems.lock").write_text("")
     (project / ".ccpr-state" / "sprints.yml.tmp").write_text("half")
 
@@ -226,7 +226,7 @@ def test_a_boundary_without_a_change_to_the_run_file_still_fails(project, ccpr_r
 
 def test_a_merge_in_progress_still_fails_the_boundary(project, ccpr_root, resolution):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     (project / ".ccpr-state" / "sprints.yml").write_text("sprints: []\n")
     git_dir = git(project, "rev-parse", "--absolute-git-dir").strip()
     (project / git_dir / "MERGE_HEAD").write_text(gitops.rev_parse_head(project) + "\n")
@@ -247,7 +247,7 @@ def test_a_conflicted_state_file_stays_conflicted_when_the_boundary_fails(projec
     (state_dir / "sprints.yml").write_text("base\n")
     commit_all(project, "state")
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     sprints = ".ccpr-state/sprints.yml"
     branch = git(project, "rev-parse", "--abbrev-ref", "HEAD").strip()
     git(project, "checkout", "-q", "-b", "other")
@@ -266,7 +266,7 @@ def test_a_conflicted_state_file_stays_conflicted_when_the_boundary_fails(projec
 
 def test_a_boundary_sweep_does_not_move_the_read_only_baseline(project, ccpr_root, resolution):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     baseline = readonly.compute_baseline(project)
     _write_state_files(project)
 

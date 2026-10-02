@@ -443,3 +443,10 @@ def test_decision_kind_only_accepts_known_values():
         instance, _issues = load_dataclass({**VALID, "decisions": [_decision("d1", kind=kind)]}, RunState)
 
         assert instance is None, kind
+
+
+def test_step_field_is_rejected_as_removed():
+    instance, issues = load_dataclass({**VALID, "step": "write-tests"}, RunState)
+
+    assert instance is None
+    assert any(i.field_path == "step" and "removed" in i.reason for i in issues)

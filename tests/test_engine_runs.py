@@ -62,8 +62,19 @@ def test_start_writes_a_valid_run_file(project, ccpr_root):
     assert state.gate_attempts == 0
     assert state.decisions == []
     assert state.deferred_items == []
-    assert state.step is None
     assert state.work_item is None
+
+
+def test_start_in_a_read_only_phase_commits_the_run_file_with_its_baseline_in_one_write(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    resolution.recipe("bugfix").phases[0].manifest.read_only = True
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert state.read_only_baseline is not None
+    committed = git(project, "show", f"HEAD:.ccpr-state/runs/{state.run}.md")
+    assert "read_only_baseline" in committed
+    assert git(project, "status", "--porcelain", "--", ".ccpr-state") == ""
 
 
 def test_start_does_not_record_a_read_only_baseline_for_a_non_read_only_phase(project, ccpr_root):
@@ -582,11 +593,11 @@ def test_update_rewrites_a_field_without_committing(project, ccpr_root):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
     log_before = git(project, "log", "--oneline").strip().splitlines()
 
-    updated = runs.update(project, state.run, step="write-tests")
+    updated = runs.update(project, state.run, milestone="write-tests")
 
-    assert updated.step == "write-tests"
+    assert updated.milestone == "write-tests"
     reloaded = runs.load_run(project, state.run)
-    assert reloaded.step == "write-tests"
+    assert reloaded.milestone == "write-tests"
     log_after = git(project, "log", "--oneline").strip().splitlines()
     assert log_after == log_before  # no new commit
 
@@ -625,7 +636,7 @@ def test_update_rejects_an_invalid_result_before_writing(project, ccpr_root):
 
 def test_update_raises_run_not_found_for_a_missing_run(project):
     with pytest.raises(runs.RunNotFoundError):
-        runs.update(project, "bugfix-0000", step="x")
+        runs.update(project, "bugfix-0000", milestone="x")
 
 
 def test_load_run_raises_run_file_error_for_non_utf8_content(project, ccpr_root):
@@ -678,7 +689,7 @@ def test_update_preserves_the_body_verbatim(project, ccpr_root):
     run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
     run_file.write_text(run_file.read_text() + "Handover notes.\n")
 
-    runs.update(project, state.run, step="next")
+    runs.update(project, state.run, milestone="next")
 
     assert run_file.read_text().endswith("Handover notes.\n")
 
@@ -686,12 +697,12 @@ def test_update_preserves_the_body_verbatim(project, ccpr_root):
 def test_commit_boundary_commits_the_current_file_state(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     log_before = git(project, "log", "--oneline").strip().splitlines()
 
     result = runs.commit_boundary(project, state.run, "gate-pass")
 
-    assert result.step == "write-tests"
+    assert result.milestone == "write-tests"
     log_after = git(project, "log", "--oneline").strip().splitlines()
     assert len(log_after) == len(log_before) + 1
     assert f"{state.run} gate-pass" in log_after[0]
@@ -711,7 +722,7 @@ def test_commit_boundary_includes_optional_detail_in_the_body(project, ccpr_root
 def test_commit_boundary_leaves_unrelated_staged_change_staged(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")
+    runs.update(project, state.run, milestone="write-tests")
     (project / "unrelated.txt").write_text("staged-change\n")
     git(project, "add", "unrelated.txt")
 
@@ -1111,7 +1122,7 @@ def test_update_raises_on_a_preexisting_symlinked_dot_ccpr_state(project, ccpr_r
     (project / ".ccpr-state").symlink_to(real_dir)
 
     with pytest.raises(runs.RunFileError, match="symlink"):
-        runs.update(project, state.run, step="x")
+        runs.update(project, state.run, milestone="x")
 
     assert list(real_dir.iterdir()) == []
 
@@ -1210,10 +1221,10 @@ def test_body_with_dashdashdash_lines_round_trips(project, ccpr_root):
     header, _empty_body = run_file.read_text().split("---\n", 2)[1:]
     run_file.write_text("---\n" + header + "---\n" + body)
 
-    runs.update(project, state.run, step="continue-here")
+    runs.update(project, state.run, milestone="continue-here")
 
     loaded = runs.load_run(project, state.run)
-    assert loaded.step == "continue-here"
+    assert loaded.milestone == "continue-here"
     assert run_file.read_text().endswith(body)
 
 
@@ -1252,7 +1263,7 @@ def test_close_removes_a_run_file_that_was_never_committed(project, ccpr_root, m
 def test_close_uses_git_rm_so_a_tracked_file_is_deleted_and_staged_atomically(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, step="write-tests")  # uncommitted local change
+    runs.update(project, state.run, milestone="write-tests")  # uncommitted local change
 
     runs.close(project, state.run, "done")
 

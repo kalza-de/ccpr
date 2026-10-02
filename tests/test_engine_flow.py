@@ -176,54 +176,6 @@ def test_next_action_is_dod_due_once_the_last_phase_gate_has_passed():
     assert flow.next_action(resolved, run_state) == flow.DodDue(recipe="tutor")
 
 
-def test_next_action_is_run_finished_for_an_end_outcome_once_the_gate_has_passed():
-    resolution = make_resolution(
-        "bugfix",
-        ["triage"],
-        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
-    )
-    resolved = resolution.recipe("bugfix")
-    run_state = runs.RunState(
-        run="bugfix-0000",
-        status="open",
-        recipe="bugfix",
-        recipe_version=1,
-        ccpr_ref="deadbeef",
-        phase="triage",
-        iteration=0,
-        gate_attempts=0,
-        decisions=[],
-        outcome="not_reproducible",
-        gate_passed=True,
-    )
-
-    assert flow.next_action(resolved, run_state) == flow.RunFinished(result="rejected", handoff=None)
-
-
-def test_next_action_is_run_finished_with_a_handoff_for_a_handoff_outcome():
-    resolution = make_resolution(
-        "bugfix",
-        ["triage"],
-        outcomes={"triage": {"bug": "continue", "needs_feature": "handoff:feature-request"}},
-    )
-    resolved = resolution.recipe("bugfix")
-    run_state = runs.RunState(
-        run="bugfix-0000",
-        status="open",
-        recipe="bugfix",
-        recipe_version=1,
-        ccpr_ref="deadbeef",
-        phase="triage",
-        iteration=0,
-        gate_attempts=0,
-        decisions=[],
-        outcome="needs_feature",
-        gate_passed=True,
-    )
-
-    assert flow.next_action(resolved, run_state) == flow.RunFinished(result="handoff", handoff="feature-request")
-
-
 def test_next_action_is_decision_pending_when_a_repeat_decision_is_open():
     resolution = make_resolution("software-project", ["sprint"], repeats={"sprint": "per-sprint"})
     resolved = resolution.recipe("software-project")
@@ -425,44 +377,6 @@ def test_gate_passed_rejects_a_second_call_for_the_same_phase(project, ccpr_root
 
     with pytest.raises(flow.IllegalTransitionError):
         flow.gate_passed(resolution, project, state.run)
-
-
-def test_gate_passed_heals_an_interrupted_close_left_at_gate_passed_true(project, ccpr_root):
-    """An ending outcome's gate-pass commits twice (see the docstring):
-    the gate-pass boundary, then the close. If something interrupts it
-    between the two (runs.close() itself raising -- a git-hook
-    rejection, a disk full, ...), the run file is left on disk with
-    `gate_passed=True` and its outcome still recorded, but not closed
-    -- and there is no public `runs close` to retry just that step (see
-    the CLI README). A second gate_passed() call in that exact state
-    must finish the close instead of raising IllegalTransitionError, or
-    the run is stuck open forever with no way out -- exactly the bug
-    IC-47 exists to fix, reached through a narrower door.
-    """
-    resolution = make_resolution(
-        "bugfix",
-        ["triage"],
-        step_groups={"triage": [["investigate"]]},
-        outcomes={"triage": {"not_reproducible": "end:rejected"}},
-    )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-    flow.step_done(resolution, project, state.run, "investigate")
-    flow.record_outcome(resolution, project, state.run, "not_reproducible")
-
-    # Reproduce exactly the state gate_passed() leaves behind after its
-    # own gate-pass commit, before runs.close() would normally run --
-    # this is gate_passed()'s own first two calls, done here directly
-    # to simulate the interruption without actually crashing anything.
-    runs.update(project, state.run, gate_passed=True)
-    runs.commit_boundary(
-        project, state.run, "gate-pass", detail="phase: triage\noutcome: not_reproducible -> end:rejected"
-    )
-
-    result = flow.gate_passed(resolution, project, state.run)
-
-    assert result == flow.RunFinished(result="rejected", handoff=None)
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
 
 
 def test_gate_passed_advances_to_the_next_phase_and_commits_once(project, ccpr_root):

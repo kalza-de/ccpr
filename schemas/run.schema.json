@@ -45,17 +45,6 @@
       },
       "description": "open/decided questions for this run"
     },
-    "step": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "current step id within the current phase"
-    },
     "work_item": {
       "anyOf": [
         {

@@ -211,60 +211,16 @@ def test_gate_reports_a_clean_error_when_the_workitems_provider_is_unavailable(t
     assert "not reachable" in capsys.readouterr().err
 
 
-def test_gate_finishes_a_run_stuck_mid_close_instead_of_reporting_no_gate_due(tmp_path, monkeypatch, capsys):
-    # Regression (IC-17 fix pass, H1b): construct the exact state an
-    # interrupted runs.close() leaves behind (the gate-pass boundary
-    # for an ending outcome already committed, but the run file still
-    # on disk) directly -- see gate.resume_pending_close()'s docstring
-    # for the real-world triggers (a git-hook rejection, a full disk,
-    # a mirror provider failure between preflight and set_state()).
-    # Before this fix `ccpr gate` refused this run with "no gate due".
-    project_root = make_project(tmp_path)
-    ccpr_root = project_root / ".ccpr"
-    monkeypatch.setenv("CCPR_SESSION_ID", "stuck-mid-close-session")
-    assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
-    assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
-    assert steps_cmd.run_outcome(["not_reproducible"], ccpr_root) == 0
-
-    ctx = context.build_context(ccpr_root, project=None)
-    run_id = context.resolve_run_id(ctx, None)
-    runs_mod.update(ctx.project_root, run_id, gate_passed=True)
-    runs_mod.commit_boundary(
-        ctx.project_root, run_id, "gate-pass", detail="phase: triage\noutcome: not_reproducible -> end:rejected"
-    )
-    capsys.readouterr()
-
-    exit_code = gate_cmd.run(["--json"], ccpr_root)
-
-    assert exit_code == 0
-    report = json.loads(capsys.readouterr().out)
-    assert report["closed"] is True
-    assert report["result"] == "rejected"
-    assert runs_mod.list_open(ctx.project_root).runs == []
-
-
-def test_gate_reports_a_clean_error_when_resuming_a_stuck_close_hits_a_git_error(
-    tmp_path, monkeypatch, capsys
-):
-    """Regression (IC-17 fix pass #2, item 2): gate.resume_pending_close()'s
-    own docstring lists a gitops.GitError among what a retried close can
-    still raise (a git-hook rejection, a full disk) -- gate_cmd.run()'s
-    except clause around that call didn't include it, so this surfaced
-    as an uncaught traceback instead of a clean engine error.
+def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_path, monkeypatch, capsys):
+    """A git failure (hook rejection, full disk) while the gate closes the run
+    must surface as a clean engine error, not a traceback.
     """
     project_root = make_project(tmp_path)
     ccpr_root = project_root / ".ccpr"
-    monkeypatch.setenv("CCPR_SESSION_ID", "stuck-mid-close-git-error-session")
+    monkeypatch.setenv("CCPR_SESSION_ID", "close-git-error-session")
     assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
     assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
     assert steps_cmd.run_outcome(["not_reproducible"], ccpr_root) == 0
-
-    ctx = context.build_context(ccpr_root, project=None)
-    run_id = context.resolve_run_id(ctx, None)
-    runs_mod.update(ctx.project_root, run_id, gate_passed=True)
-    runs_mod.commit_boundary(
-        ctx.project_root, run_id, "gate-pass", detail="phase: triage\noutcome: not_reproducible -> end:rejected"
-    )
 
     def _boom(*args, **kwargs):
         raise gitops.GitError("simulated git-hook rejection")
@@ -272,7 +228,7 @@ def test_gate_reports_a_clean_error_when_resuming_a_stuck_close_hits_a_git_error
     monkeypatch.setattr(runs_mod.gitops, "commit_deletion", _boom)
     capsys.readouterr()
 
-    exit_code = gate_cmd.run([], ccpr_root)
+    exit_code = gate_cmd.run(["--judge", "exit[0]=pass"], ccpr_root)
 
     assert exit_code == context.EXIT_ENGINE_ERROR
     err = capsys.readouterr().err

@@ -62,18 +62,6 @@ def test_summarize_dod_due():
     assert context.summarize_action(action) == "definition of done due"
 
 
-def test_summarize_run_finished_without_handoff():
-    action = flow.RunFinished(result="done")
-    assert context.summarize_action(action) == "run finished (done)"
-
-
-def test_summarize_run_finished_with_handoff():
-    action = flow.RunFinished(result="handoff", handoff="follow-up-recipe")
-    summary = context.summarize_action(action)
-    assert "handoff" in summary
-    assert "follow-up-recipe" in summary
-
-
 def test_summarize_action_sanitizes_control_characters_in_free_text():
     decision = Decision(
         id="decision-1",
