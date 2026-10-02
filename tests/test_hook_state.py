@@ -1573,6 +1573,9 @@ MUTATING_CLAUDE_COMMANDS = [
     "cat $HOME/.claude/settings.json",
     "cat /abs/proj/.claude/x",
     "RM -RF .CLAUDE",
+    "git checkout -- :.claude",
+    "git restore :.claude",
+    "git show HEAD:.claude/settings.json",
     "rm -rf .claude\\settings.json",
 ]
 

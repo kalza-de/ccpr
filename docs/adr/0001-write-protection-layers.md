@@ -113,8 +113,9 @@ shell operator; followed by end, whitespace, `/`, a quote or a shell operator), 
 `echo x > .git` are denied. Subagents are also denied `.ccpr-local`
 (the main session may write it) and `.claude` itself: a subagent's Bash
 may not name `.claude` as a path word at all (`rm -rf .claude`,
-`git restore .claude`, `find .claude -delete`, `$HOME/.claude/...` and
-`/abs/proj/.claude/x` are all denied; `.claudeignore` and `my.claude`
+`git restore .claude`, `find .claude -delete`, `git restore :.claude`, `$HOME/.claude/...` and
+`/abs/proj/.claude/x` are all denied (the leading boundary includes `:`
+for git pathspecs and `rev:path`); `.claudeignore` and `my.claude`
 pass). The hook registration and the `SendMessage` deny live in its
 settings files, and every spelling variant of one file (`.claude//x`,
 `.claude/./x`, quoted parts) is caught because the directory is, not the
@@ -133,7 +134,8 @@ Residuals of the `.claude` rule, all because the match is on literal
 path text: commands that never name it and still damage it, such as
 `git clean -fdx` (deletes the usually-gitignored `settings.local.json`),
 `git reset --hard`, `git stash -u`, a `cd` first with relative names,
-and globs such as `.cl*`. A drifting agent that names the directory is
+globs such as `.cl*`, and quote or escape splitting inside the name
+(`.cl''aude`, `.cl\aude`, `${d}ude`), which is not matched. A drifting agent that names the directory is
 stopped; a deliberate one is not.
 
 Policy shifts to know about: there is no read-only-agent Bash rule any
