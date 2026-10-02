@@ -17,9 +17,10 @@ ccpr otherwise installs nothing into the user's home directory.
 
 **Split which tracker from which secret.**
 
-- `ccpr.config.yml` names only the provider and, for YouTrack,
-  `base_url` and `project`. A `token_env`/`token_file` there is
-  rejected by the schema loader (no compatibility shim).
+- `ccpr.config.yml` names the provider and, for YouTrack, `base_url`,
+  `project`, the value maps, `milestone_mode` and `sprint_field`, never a
+  token source. A `token_env`/`token_file` there is rejected by the schema
+  loader (no compatibility shim).
 - Tokens live in a user-local credentials file
   (`scripts/ccpr/credentials.py`): `~/.config/ccpr/credentials.yml`,
   `%APPDATA%\ccpr\credentials.yml` on Windows, or the directory named by
@@ -51,6 +52,17 @@ one file outside the repo is the point.
   single classifier. The schema check and `resolve_token()` both call it,
   so they cannot drift. `resolve_token()` is deny-by-default: any scheme
   it does not know, including none or protocol-relative, is refused.
+- `base_url_shape_problem()` (`scripts/ccpr/schema/config.py`) is the one
+  check, used by the schema and by `normalize_base_url()`/`resolve_token()`,
+  that refuses a `base_url` the URL parsers read differently from the
+  connecting client: userinfo, a query or fragment, a backslash,
+  whitespace or control characters, and `%` in the host. Without it a
+  token filed for one host could be sent to another
+  (`https://legit.example:443@evil.example`).
+- `token_env` must be an environment variable name
+  (`^[A-Za-z_][A-Za-z0-9_]*$`), so an entry cannot carry prose. An older
+  entry that is no longer a valid name makes the whole credentials file
+  fail to load (pre-1.0, accepted: edit the file by hand).
 - `ccpr config show` and the session-start brief warn whenever the
   opt-in is active. Token values are never printed, only their source.
 - `ccpr config write` states the exact source-to-host binding before

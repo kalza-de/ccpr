@@ -256,7 +256,8 @@ file. Root resolution matches `init`.
   [--dry-run] [--json]`**: merges detection with the answers
   (`ccpr.schema.config.SetupAnswers`). A given answer wins; an omitted
   one keeps the existing config's value; an explicit empty list or dict
-  clears it. Validates the result, including the regulatory packs ccpr
+  clears it. `work_items` is replaced as a whole, not merged, and an
+  invalid existing config is not carried over from. Validates the result, including the regulatory packs ccpr
   ships, shows a unified diff against any existing config, and writes
   atomically. It refuses a symlinked `ccpr.config.yml`. A raw `token` in
   the answers is rejected. `youtrack_credentials` (`token_env` or
@@ -268,8 +269,9 @@ file. Root resolution matches `init`.
   `youtrack` provider, reads `work_items.youtrack` from the config,
   resolves the token from the user-local credentials file (refusing an
   unsafe transport) and prints a type/state/priority mapping proposal
-  from the tracker's bundle values (case-insensitive exact matches
-  only). It takes no token or URL argument and writes nothing.
+  from the tracker's bundle values (exact matches of ASCII names, case-
+  insensitive) and lists the tracker values it did not place as comment
+  lines. It takes no token or URL argument and writes nothing.
 - **`ccpr config show [--project <dir>] [--json]`**: prints the config on
   disk (none is not an error, exit `0`; a symlink is refused). For
   `youtrack` it reports whether a credentials entry exists and its
