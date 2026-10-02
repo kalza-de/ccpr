@@ -58,6 +58,8 @@ TRANSITIONS = [
     "ccpr inbox mark-seen",
     "ccpr inbox ingest",
     "ccpr inbox ingest --json",
+    "ccpr inbox resolve 0123456789abcdef --ref IC-1",
+    "ccpr inbox resolve 0123456789abcdef --reject 'not a problem' --json",
 ]
 
 READ_ONLY = [
@@ -111,6 +113,9 @@ def test_a_subagent_may_run_read_only_engine_commands(command):
         "CCPR GATE",
         "ccpr   inbox\tmark-seen",
         "ccpr inbox\tingest",
+        ".ccpr/bin/ccpr inbox resolve 0123456789abcdef --ref IC-1",
+        "ccpr 'inbox' 'resolve' 0123456789abcdef --ref IC-1",
+        "ccpr INBOX\tRESOLVE 0123456789abcdef --ref IC-1",
         "ccpr \\\ngate",
     ],
 )
@@ -119,6 +124,13 @@ def test_a_subagent_transition_is_caught_behind_wrappers_and_separators(command)
 
     assert not result.allowed
     assert "main session" in result.reason
+
+
+def test_the_main_session_may_resolve_an_inbox_entry_without_asking():
+    result = _decide("ccpr inbox resolve 0123456789abcdef --ref IC-1")
+
+    assert result.allowed
+    assert not result.asks_human
 
 
 def test_a_planning_agent_is_denied_transitions_too():

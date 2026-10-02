@@ -314,7 +314,7 @@ input blocks rather than allows) and context hooks (they never block):
   and the like is denied outright, reads included (use Read/Grep or
   `ccpr status`); invoking `.ccpr/bin/ccpr` is exempt. It also keeps engine
   transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind`,
-  `inbox ingest|mark-seen`) with the main session: a subagent's attempt is denied.
+  `inbox ingest|mark-seen|resolve`) with the main session: a subagent's attempt is denied.
   In the main session, `ccpr decide` and `ccpr gate --judge` on a `manual`
   criterion (or one whose type cannot be determined) raise a permission
   prompt for the human instead of running. The confirmation needs a

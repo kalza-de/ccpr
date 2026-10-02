@@ -146,3 +146,62 @@ def test_inbox_with_a_corrupted_last_seen_marker_is_a_clean_engine_error(tmp_pat
 
     assert result.returncode == 1
     assert "Traceback" not in result.stderr
+
+
+def _ingest_one_entry(project_root):
+    _write_incoming(project_root, "finding-1.md")
+    run_ccpr(project_root, "inbox", "ingest")
+    [entry] = json.loads(run_ccpr(project_root, "inbox", "--json").stdout)["entries"]
+    return entry["fingerprint"]
+
+
+def test_inbox_resolve_with_ref_converts_the_entry(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+
+    result = run_ccpr(project_root, "inbox", "resolve", entry_id, "--ref", "IC-99", "--json")
+
+    assert result.returncode == 0
+    payload = json.loads(result.stdout)
+    assert (payload["entry"], payload["status"], payload["reference"]) == (entry_id, "converted", "IC-99")
+    [entry] = json.loads(run_ccpr(project_root, "inbox", "--all", "--json").stdout)["entries"]
+    assert (entry["status"], entry["reference"]) == ("converted", "IC-99")
+    assert json.loads(run_ccpr(project_root, "inbox", "--json").stdout)["counts"]["open"] == 0
+
+
+def test_inbox_resolve_with_reject_rejects_the_entry(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+
+    result = run_ccpr(project_root, "inbox", "resolve", entry_id, "--reject", "not a real problem")
+
+    assert result.returncode == 0
+    [entry] = json.loads(run_ccpr(project_root, "inbox", "--all", "--json").stdout)["entries"]
+    assert (entry["status"], entry["reason"]) == ("rejected", "not a real problem")
+
+
+def test_inbox_resolve_needs_exactly_one_of_ref_and_reject(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+
+    neither = run_ccpr(project_root, "inbox", "resolve", entry_id)
+    both = run_ccpr(project_root, "inbox", "resolve", entry_id, "--ref", "IC-1", "--reject", "x")
+    blank = run_ccpr(project_root, "inbox", "resolve", entry_id, "--ref", "  ")
+
+    assert neither.returncode == both.returncode == blank.returncode == 2
+    [entry] = json.loads(run_ccpr(project_root, "inbox", "--json").stdout)["entries"]
+    assert entry["status"] == "open"
+
+
+def test_inbox_resolve_of_a_resolved_or_unknown_entry_is_an_engine_error(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+    run_ccpr(project_root, "inbox", "resolve", entry_id, "--ref", "IC-1")
+
+    again = run_ccpr(project_root, "inbox", "resolve", entry_id, "--reject", "no")
+    unknown = run_ccpr(project_root, "inbox", "resolve", "0" * 16, "--ref", "IC-1")
+
+    assert again.returncode == unknown.returncode == 1
+    assert "already converted" in again.stderr
+    [entry] = json.loads(run_ccpr(project_root, "inbox", "--all", "--json").stdout)["entries"]
+    assert (entry["status"], entry["reference"]) == ("converted", "IC-1")
