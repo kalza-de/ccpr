@@ -36,6 +36,16 @@ def test_is_git_repo_false_for_a_plain_directory(tmp_path):
     assert gitops.is_git_repo(plain) is False
 
 
+def test_is_git_repo_false_for_a_bare_repository_and_for_the_inside_of_dot_git(tmp_path):
+    # A project root is a working tree: neither a bare repo nor `.git/` itself can hold one.
+    bare = tmp_path / "bare.git"
+    _git(tmp_path, "init", "-q", "--bare", str(bare))
+    repo = _init_repo(tmp_path / "repo")
+
+    assert gitops.is_git_repo(bare) is False
+    assert gitops.is_git_repo(repo / ".git") is False
+
+
 def test_rev_parse_head_returns_the_current_commit(tmp_path):
     repo = _init_repo(tmp_path / "repo")
     (repo / "f.txt").write_text("x\n")
@@ -515,14 +525,14 @@ def test_an_interrupted_commit_deletion_restores_the_file(tmp_path, monkeypatch)
 def test_an_interrupted_commit_leaves_the_extra_paths_unstaged(tmp_path, monkeypatch):
     repo = _repo_with_tracked(tmp_path, "main.txt")
     (repo / "new.txt").write_text("n\n")
-    real = gitops._run_literal
+    real = gitops.run_literal
 
     def _interrupt_the_commit(repo_root, args):
         if args[0] == "commit":
             raise KeyboardInterrupt
         return real(repo_root, args)
 
-    monkeypatch.setattr(gitops, "_run_literal", _interrupt_the_commit)
+    monkeypatch.setattr(gitops, "run_literal", _interrupt_the_commit)
 
     with pytest.raises(KeyboardInterrupt):
         gitops.commit_deletion(repo, "main.txt", "msg", also=["new.txt"])

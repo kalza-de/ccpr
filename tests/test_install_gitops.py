@@ -1,4 +1,4 @@
-"""Tests for `ccpr.install.gitops` -- git repo detection and setup.
+"""Tests for `ccpr.install.gitops` -- git setup for `ccpr init`.
 
 Uses real, throwaway temp git repos (via `git` subprocess calls) --
 no mocking of git itself, since the whole point is to verify actual
@@ -9,10 +9,10 @@ import subprocess
 
 import pytest
 
+from ccpr.engine.gitops import is_git_repo
 from ccpr.install.gitops import (
     git_init,
     is_empty_directory,
-    is_git_repository,
     submodule_update_init,
 )
 
@@ -21,21 +21,11 @@ def _run(args, cwd):
     subprocess.run(args, cwd=cwd, check=True, capture_output=True, text=True)
 
 
-def test_plain_directory_is_not_a_git_repository(tmp_path):
-    assert is_git_repository(tmp_path) is False
-
-
-def test_git_init_ed_directory_is_a_git_repository(tmp_path):
-    _run(["git", "init"], cwd=tmp_path)
-
-    assert is_git_repository(tmp_path) is True
-
-
 def test_git_init_creates_a_working_repository(tmp_path):
     result = git_init(tmp_path)
 
     assert result.returncode == 0
-    assert is_git_repository(tmp_path) is True
+    assert is_git_repo(tmp_path) is True
 
 
 def test_is_empty_directory_true_for_empty_dir(tmp_path):
