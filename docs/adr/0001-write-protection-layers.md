@@ -41,7 +41,8 @@ denies writes into protected zones:
 - `.ccpr-state/runs/**`: everyone; `.ccpr-state/inbox/**`: only
   creating a new `*.md` in `incoming/`; the rest of `.ccpr-state/**`: denied.
 - `.ccpr-local/**`: main session only; `.ccpr/**`: everyone denied.
-- `ccpr.config.yml` in the project root (exactly this path; the `.ccpr/` copy is
+- `ccpr.config.yml` in the project root, and anything below a directory of that
+  name (the engine reads such a directory as an invalid config; the `.ccpr/` copy is
   covered by `.ccpr/**`): main session only, since it decides which regulatory
   criteria and recipe sources apply.
 - `.claude/settings.json` and `.claude/settings.local.json` (exactly these

@@ -22,10 +22,11 @@ entries), so unrelated staged or modified files elsewhere are never swept
 in. Another run's `runs/*.md` is never taken along: the integrity check
 judges a run file by the subject of its last commit, so committing it
 under this run's subject would launder a tampered file into `HEAD`.
-Run state is single-writer by convention: only the flow and gate commands
-write it, and the orchestrator calls them one after the other, so neither
-`bind` (attaching a work item to a `later` run) nor `sprint start` takes a
-lock. (They used to hold a per-run lock file; it only guarded two concurrent
+Run state is single-writer by convention: only engine commands, run by the
+orchestrator one at a time, write it, so neither `bind` (attaching a work item
+to a `later` run) nor `sprint start` takes a lock. That means one orchestrator
+session per run (`runs select` can bind a second session to a run; doing so
+concurrently is outside the contract). (They used to hold a per-run lock file; it only guarded two concurrent
 writers of one run, a case the convention rules out, and it was the only code
 that needed lock-file cleanup on close.) The work-item store keeps its lock
 (`.ccpr-state/workitems.lock`, never committed): claiming an item is genuinely
