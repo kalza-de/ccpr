@@ -11,6 +11,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from context_helpers import run_context_hook_case  # noqa: E402
 
@@ -390,3 +392,181 @@ def test_context_skips_a_referenced_step_of_another_agent(tmp_path):
     _start_bound_run(project)
 
     assert _build(project) == ""
+
+
+# --- the project constitution (.claude/rules/constitution.md) ---------------
+
+CONSTITUTION = """# Constitution
+
+Prose that is not a rule.
+
+## Must
+
+- C1: No personal data leaves the EU.
+- C2: Every dependency has an OSI-approved licence.
+
+## Should
+
+- C3: Prefer boring technology.
+"""
+
+
+def _write_constitution(project, text=CONSTITUTION):
+    path = project / ".claude" / "rules" / "constitution.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_context_carries_the_constitution_rules_next_to_the_step_document(tmp_path):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+    _write_constitution(project)
+
+    additional = _additional_context(_build(project))
+
+    assert "Project constitution (.claude/rules/constitution.md)" in additional
+    assert "Must: C1: No personal data leaves the EU. | C2: Every dependency has an OSI-approved licence." in additional
+    assert "Should: C3: Prefer boring technology." in additional
+    assert "Prose that is not a rule." not in additional
+    assert ".ccpr-local/phases/impl-phase/draft.md" in additional
+
+
+def test_context_carries_the_constitution_for_any_subagent_even_without_a_bound_run_or_step(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project)
+
+    additional = _additional_context(_build(project, _payload("sess-unbound", agent_type="Explore")))
+
+    assert "C1: No personal data leaves the EU." in additional
+    assert "step document" not in additional
+
+
+def test_context_carries_the_constitution_for_an_unsafe_session_id(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project)
+
+    additional = _additional_context(_build(project, _payload("../evil")))
+
+    assert "C1:" in additional
+
+
+def test_context_without_a_constitution_file_adds_nothing(tmp_path):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+
+    additional = _additional_context(_build(project))
+
+    assert "constitution" not in additional.lower()
+
+
+def test_context_is_empty_without_run_step_or_constitution_file(tmp_path):
+    project = _new_project(tmp_path)
+
+    assert _build(project, _payload("sess-unbound")) == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "no headings, just text\n- C1: not under a heading\n",
+        "## Must\n\nnothing in here\n",
+        "## Maybe\n\n- C1: wrong heading\n",
+        "## Must\n\n- not an id: wrong shape\n",
+        "",
+    ],
+)
+def test_a_file_without_rules_in_the_documented_shape_adds_nothing(tmp_path, text):
+    project = _new_project(tmp_path)
+    _write_constitution(project, text)
+
+    assert _build(project, _payload("sess-unbound")) == ""
+
+
+def test_a_binary_garbage_file_adds_nothing_and_does_not_fail(tmp_path):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+    path = _write_constitution(project)
+    path.write_bytes(b"\xff\xfe\x00## Must\n- C1: x\n\x80\x81")
+
+    additional = _additional_context(_build(project))
+
+    assert "constitution" not in additional.lower()
+    assert "draft.md" in additional
+
+
+def test_an_oversized_file_adds_nothing(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project, "## Must\n\n- C1: ok\n" + "x" * 70_000)
+
+    assert _build(project, _payload("sess-unbound")) == ""
+
+
+def test_a_symlinked_constitution_adds_nothing(tmp_path):
+    project = _new_project(tmp_path)
+    real = tmp_path / "elsewhere.md"
+    real.write_text(CONSTITUTION, encoding="utf-8")
+    link = project / ".claude" / "rules" / "constitution.md"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(real)
+
+    assert _build(project, _payload("sess-unbound")) == ""
+
+
+def test_rules_beyond_the_cap_are_summarised_as_a_count_with_a_pointer(tmp_path):
+    project = _new_project(tmp_path)
+    musts = "".join(f"- C{i}: rule {i}\n" for i in range(1, 15))
+    _write_constitution(project, f"## Must\n\n{musts}\n## Should\n\n- C99: late\n")
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    assert "rule 10" in additional
+    assert "rule 11" not in additional
+    assert "(4 more -- see .claude/rules/constitution.md)" in additional
+    assert "Should: C99: late" in additional
+
+
+def test_a_long_rule_is_truncated_and_control_characters_are_removed(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project, "## Must\n\n- C1: evil\x1b[31m\x07 ‮" + "y" * 400 + "\n")
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    for bad in ("\x1b", "\x07", "‮"):
+        assert bad not in additional
+    assert "y" * 400 not in additional
+    assert "evil" in additional
+
+
+def test_entry_script_prints_the_constitution_and_exits_zero(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project)
+
+    result = _run_entry_script(project, json.dumps(_payload("sess-unbound")))
+
+    assert result.returncode == 0, result.stderr
+    assert "C1: No personal data leaves the EU." in json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+
+
+def test_a_failing_step_lookup_still_delivers_the_constitution(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+    _write_constitution(project)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "_step_context_lines", _boom)
+
+    assert "C1:" in _additional_context(_build(project))
+
+
+def test_a_failing_step_lookup_without_a_constitution_still_fails_loudly(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "_step_context_lines", _boom)
+
+    with pytest.raises(RuntimeError):
+        _build(project)
