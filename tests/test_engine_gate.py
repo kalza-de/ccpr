@@ -3296,3 +3296,21 @@ def test_an_open_repeat_decision_blocks_the_gate_evaluation(project, ccpr_root):
 
     with pytest.raises(gate.GateDecisionPendingError):
         gate.evaluate(resolution, project, state.run, _config())
+
+
+def test_recording_a_stale_evaluation_is_refused_and_writes_nothing(project, ccpr_root):
+    build = _manifest("build")
+    done = _manifest("done", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build", "done"], {"build": build, "done": done})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+    stale = gate.evaluate(resolution, project, state.run, config)
+    record_verdict(resolution, project, state.run, config)  # another session gates the run: build -> done
+    before = runs.load_run(project, state.run)
+    log_before = _log(project)
+
+    with pytest.raises(gate.NotGateDueError, match="changed"):
+        gate.record(stale, config)
+
+    assert runs.load_run(project, state.run) == before
+    assert _log(project) == log_before
