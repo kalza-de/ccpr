@@ -94,13 +94,16 @@ budget, and a later failure streak opens a new decision.
 whose recorded outcome targets `end:<reason>` or `handoff:<recipe>`,
 or `decide ... abort`. Each is a single commit that deletes the run file
 (`runs.close()`); the commit body records the phase and outcome of an
-ending outcome, or the aborted decision. Nothing is written before it: the
-run file is moved aside for the commit and moved back, byte for byte
-(uncommitted local changes included), if the commit fails or is
-interrupted, and the index is untouched until the commit succeeds. So the
+ending outcome, or the aborted decision. Before it only `last_gate` is
+written (uncommitted, by a gate-driven close). The run file is moved aside
+for the commit and moved back, byte for byte (uncommitted local changes
+included), if the commit fails or is interrupted; the other state files that
+ride along are staged for the commit and unstaged again on failure, and the
+run file's own index entry is untouched until the commit succeeds. So the
 run stays open in its pre-close state and `ccpr gate` or `decide` can be run
 again; a provider check that fails before the commit has the same effect.
-There is no half-closed state to recover from. There is
+Apart from the `pass-with-conditions` exception above there is no
+half-closed state to recover from. There is
 deliberately no `ccpr runs close`; a direct close would be the raw state
 setter the CLI must not expose (`tests/test_cli_engine_no_backdoor.py`
 checks this statically).
