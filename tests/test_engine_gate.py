@@ -3348,3 +3348,16 @@ def test_adjust_recipe_is_not_an_option_of_a_gate_decision(project, ccpr_root):
     with pytest.raises(gate.GateError):
         gate.decide(resolution, project, state.run, decision.id, "adjust-recipe")
 
+
+def test_an_open_repeat_decision_blocks_the_gate_evaluation(project, ccpr_root):
+    sprint = _manifest("sprint")
+    resolution = _resolution("pb", ["sprint"], {"sprint": sprint})
+    for entry in resolution.recipes["pb"].phases:
+        entry.repeat = "per-sprint"
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    flow.gate_passed(resolution, project, state.run)
+    [repeat] = _open_decisions(project, state.run)
+    assert repeat.kind == "repeat"
+
+    with pytest.raises(gate.GateDecisionPendingError):
+        gate.evaluate(resolution, project, state.run, _config())
