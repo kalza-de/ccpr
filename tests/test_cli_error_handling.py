@@ -60,3 +60,46 @@ def test_an_unknown_command_is_a_usage_error_with_an_accurate_message(tmp_path):
     assert result.returncode == 2
     assert "unknown command 'frobnicate'" in result.stderr
     assert "not implemented" not in result.stderr
+
+
+def _main_raising(monkeypatch, exc):
+    from ccpr import cli
+
+    def _boom(argv):
+        raise exc
+
+    monkeypatch.setattr(cli, "_dispatch", _boom)
+    return cli.main(["status"])
+
+
+def test_an_unexpected_exception_is_one_line_and_no_traceback_by_default(monkeypatch, capsys):
+    monkeypatch.delenv("CCPR_DEBUG", raising=False)
+
+    code = _main_raising(monkeypatch, RuntimeError("boom"))
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "unexpected RuntimeError: boom" in err
+    assert "Traceback" not in err
+
+
+def test_ccpr_debug_adds_the_traceback_without_changing_the_message_or_the_exit_code(monkeypatch, capsys):
+    monkeypatch.setenv("CCPR_DEBUG", "1")
+
+    code = _main_raising(monkeypatch, RuntimeError("boom"))
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "unexpected RuntimeError: boom" in err
+    assert "Traceback" in err
+
+
+def test_ccpr_debug_does_not_add_a_traceback_to_an_expected_engine_error(monkeypatch, capsys):
+    from ccpr.errors import EngineError
+
+    monkeypatch.setenv("CCPR_DEBUG", "1")
+
+    code = _main_raising(monkeypatch, EngineError("no such run"))
+
+    assert code == 1
+    assert "Traceback" not in capsys.readouterr().err

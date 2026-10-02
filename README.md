@@ -378,6 +378,8 @@ inside Markdown files; `ccpr check` validates those.
 - Python >= 3.10
 - git
 
+Set `CCPR_DEBUG=1` to print a full traceback when a command hits an unexpected (non-engine) error; the one-line message and exit code `1` stay the same.
+
 ## Tests
 
 Dev dependencies: `pytest` (test runner), `pytest-xdist` (runs the suite in parallel by default) and `ruff` (lint check, run as part of the suite).
