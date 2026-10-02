@@ -25,7 +25,7 @@ FORBIDDEN_SUBSTRINGS = (
     # here: ccpr.engine.runs itself documents a run file's free
     # Markdown body as "free handover prose", and "Instinct:"/
     # "Instinct-Revoked:" is this phase's own commit-trailer convention
-    # (see test_retro_step_mentions_the_instinct_commit_trailer
+    # (see test_retro_step_mentions_the_instinct_commit_trailer_and_its_reversal
     # below) -- a learning incorporated as a change, not the old
     # confidence-scored instinct *store* agents/*.md's ban strips from
     # agent bodies. Both are current, official ccpr vocabulary here.
@@ -117,7 +117,7 @@ def test_retro_report_is_per_phase_and_iteration_in_every_trigger():
         assert paths == ["docs/retros/{run}-{phase}-{iteration}.md"], parts
 
 
-def test_retro_step_reports_a_instinct_it_could_not_write_with_its_intended_text():
+def test_retro_step_reports_an_instinct_it_could_not_write_with_its_intended_text():
     text = " ".join(_read("retro", "reflect.md").split())
 
     assert "25 KB" in text

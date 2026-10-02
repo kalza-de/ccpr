@@ -178,7 +178,7 @@ def test_bugfix_recipe_walks_bug_outcome_start_to_close_via_the_cli(tmp_path):
     assert json.loads(runs_list.stdout)["open"] == []
 
 
-def test_bugfix_recipe_dod_still_passes_after_a_instinct_commit_in_the_retro(tmp_path):
+def test_bugfix_recipe_dod_still_passes_after_an_instinct_commit_in_the_retro(tmp_path):
     # The instinct commits land after the review's gate; nothing in the
     # definition of done is tied to HEAD, so they must not invalidate it.
     project_root = _make_real_project(tmp_path)
