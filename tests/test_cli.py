@@ -70,14 +70,14 @@ def test_no_arguments_exits_zero_and_shows_usage():
 def test_unknown_subcommand_exits_non_zero_with_stderr_message():
     result = run_ccpr("this-command-does-not-exist")
 
-    assert result.returncode != 0
+    assert result.returncode == 2  # a usage error, like every other one
     assert result.stderr.strip() != ""
     assert "this-command-does-not-exist" in result.stderr
     # Regression guard: argparse's default "invalid choice" error against
     # an empty subparser choice set renders a dangling "(choose from )",
     # which is confusing since no subcommands exist yet at all.
     assert "choose from" not in result.stderr
-    assert "not implemented" in result.stderr.lower()
+    assert "unknown command" in result.stderr
 
 
 def test_bin_ccpr_is_executable():
@@ -172,8 +172,8 @@ def test_check_same_file_reached_twice_is_only_counted_once():
 def test_unknown_subcommand_still_fails_now_that_check_exists():
     result = run_ccpr("still-not-a-real-command")
 
-    assert result.returncode != 0
-    assert "not implemented" in result.stderr.lower()
+    assert result.returncode == 2
+    assert "unknown command" in result.stderr
 
 
 def test_start_is_dispatched_and_refuses_without_a_terminal():
