@@ -1604,3 +1604,68 @@ def test_bash_subagent_dot_claude_lookalikes_pass(tmp_path, command):
     payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="senior-developer")
 
     assert _decide(payload, project_root=tmp_path).allowed
+
+
+# --- <project>/ccpr.config.yml: subagents may not touch it ------------------
+
+SUBAGENT = "senior-developer"
+
+
+@pytest.mark.parametrize("tool_name", ["Write", "Edit"])
+def test_a_subagent_may_not_write_or_edit_the_project_config(tmp_path, tool_name):
+    payload = _payload(
+        tool_name=tool_name,
+        tool_input={"file_path": "ccpr.config.yml", "content": "regulatory: []\n"},
+        agent_type=SUBAGENT,
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "ccpr.config.yml" in result.reason
+
+
+def test_a_subagent_may_not_write_the_project_config_by_absolute_path_or_case_variant(tmp_path):
+    for file_path in (str(tmp_path / "ccpr.config.yml"), "CCPR.Config.YML", "./ccpr.config.yml"):
+        payload = _payload(tool_name="Write", tool_input={"file_path": file_path, "content": "x"}, agent_type=SUBAGENT)
+
+        assert not _decide(payload, project_root=tmp_path).allowed, file_path
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "rm ccpr.config.yml",
+        "mv ccpr.config.yml /tmp/gone.yml",
+        "echo 'regulatory: []' >> ccpr.config.yml",
+        "sed -i 's/gdpr//' ./ccpr.config.yml",
+        "cat x > \"$CLAUDE_PROJECT_DIR/ccpr.config.yml\"",
+    ],
+)
+def test_a_subagent_may_not_touch_the_project_config_through_bash(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type=SUBAGENT)
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "ccpr.config.yml" in _fragments_mentioned(result.reason)
+
+
+def test_the_main_session_may_write_the_project_config(tmp_path):
+    write = _payload(tool_name="Write", tool_input={"file_path": "ccpr.config.yml", "content": "x"})
+    bash = _payload(tool_name="Bash", tool_input={"command": "echo x >> ccpr.config.yml"})
+
+    assert _decide(write, project_root=tmp_path).allowed
+    assert _decide(bash, project_root=tmp_path).allowed
+
+
+def test_a_file_merely_named_like_the_config_is_not_protected(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "cat my-ccpr.config.yml.bak"}, agent_type=SUBAGENT)
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
+def test_the_ccpr_submodule_copy_of_the_config_stays_denied_for_everyone(tmp_path):
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".ccpr/ccpr.config.yml", "content": "x"})
+
+    assert not _decide(payload, project_root=tmp_path).allowed

@@ -41,6 +41,9 @@ denies writes into protected zones:
 - `.ccpr-state/runs/**`: everyone; `.ccpr-state/inbox/**`: only
   creating a new `*.md` in `incoming/`; the rest of `.ccpr-state/**`: denied.
 - `.ccpr-local/**`: main session only; `.ccpr/**`: everyone denied.
+- `ccpr.config.yml` in the project root (exactly this path; the `.ccpr/` copy is
+  covered by `.ccpr/**`): main session only, since it decides which regulatory
+  criteria and recipe sources apply.
 - `.claude/settings.json` and `.claude/settings.local.json` (exactly these
   two paths): main session only. For Write/Edit the zone is also taken from
   the path as written (symlinks not followed) and the stricter decision wins,
@@ -110,8 +113,8 @@ continuations are joined and `\` is read as `/`. `.git` counts only as a
 whole path word (preceded by start, whitespace, `/`, a quote, `=` or a
 shell operator; followed by end, whitespace, `/`, a quote or a shell operator), so
 `.gitignore`, `.github/` and `repo.git` URLs pass while `cd .git` and
-`echo x > .git` are denied. Subagents are also denied `.ccpr-local`
-(the main session may write it) and `.claude` itself: a subagent's Bash
+`echo x > .git` are denied. Subagents are also denied `.ccpr-local` and
+`ccpr.config.yml` as a path word (the main session may write both) and `.claude` itself: a subagent's Bash
 may not name `.claude` as a path word at all (`rm -rf .claude`,
 `git restore .claude`, `find .claude -delete`, `git restore :.claude`, `$HOME/.claude/...` and
 `/abs/proj/.claude/x` are all denied (the leading boundary includes `:`
