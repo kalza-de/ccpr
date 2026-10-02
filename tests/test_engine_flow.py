@@ -729,20 +729,13 @@ def _corrupt_workitems_store(project_root):
     (workitems_dir / "wi-badbad.md").write_text("---\nid: wi-badbad\ntitle: broken\n---\n", encoding="utf-8")
 
 
-def test_gate_passed_with_an_end_outcome_does_not_commit_the_gate_pass_boundary_when_the_mirror_preflight_fails(
+def test_gate_passed_with_an_end_outcome_leaves_the_run_untouched_when_the_mirror_preflight_fails(
     project, ccpr_root
 ):
-    """Regression (IC-17 H1): before this fix, the ending-outcome branch
-    of `gate_passed()` committed the gate-pass boundary *first*, then
-    called `runs.close()`, whose own provider preflight (config/health)
-    could still raise -- leaving the run gate_passed with an ending
-    outcome recorded, but its file never deleted (a zombie run:
-    `next_action()` now reports `RunFinished`, so `ccpr gate` refuses
-    it with `NotGateDueError`, and there was no way to retry the close
-    via the CLI). The preflight must run *before* anything is
-    committed, so a failure here leaves the run exactly as it was --
-    still open, gate not passed -- ready for an ordinary retry once the
-    tracker is fixed.
+    """`runs.close()` resolves and health-checks the mirror provider before it
+    touches the run file, so a provider failure leaves the run exactly as it
+    was -- still open, gate not passed, no commit -- ready for an ordinary
+    retry once the tracker is fixed.
     """
     resolution = make_resolution(
         "bugfix",

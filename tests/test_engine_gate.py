@@ -4,8 +4,9 @@ recipe's definition of done) and recording the resulting verdict.
 `evaluate()` only ever runs the machine-checkable criteria (artifact,
 command) and reports every other criterion (review, manual, a no-path
 artifact) as `pending` -- it never writes to the run file.
-`record_verdict()` re-runs those same checks, requires a judgement for
-every criterion still pending, and is the only thing that writes
+`record()` acts on that same evaluation (the helper `record_verdict()` is
+`record(evaluate(...))`), requires a judgement for every criterion still
+pending, and is the only thing that writes
 `last_gate`, advances the phase (or closes the run), and opens a gate
 decision after three consecutive failures.
 """
@@ -785,19 +786,12 @@ def test_dod_with_multiple_criteria_evaluates_every_one_of_them(project, ccpr_ro
 def test_record_verdict_last_gate_write_does_not_strand_a_dod_close_that_fails_its_own_preflight(
     project, ccpr_root
 ):
-    """Regression (IC-17 fix pass, L4): `record_verdict()` writes
-    `last_gate` (verdict "passed") as a local, uncommitted rewrite
-    *before* `_advance()` ever attempts to close the run. For the DoD
-    scope, `_advance()` immediately calls `runs.close(..., mirror=
-    "done")`, whose own provider preflight can still fail -- before the
-    H1 fix moved a phase-scope ending outcome's *own* preflight ahead
-    of its boundary commit, the equivalent DoD-scope failure here would
-    have been the same "committed state, no close" shape; today
-    `close()`'s preflight already ran before any commit for the DoD
-    scope specifically, so this was already safe -- this test pins
-    that down as a regression guard: the local `last_gate` write must
-    never strand the run, even though it persists (uncommitted) across
-    a failed attempt.
+    """`record()` writes `last_gate` (verdict "passed") as a local, uncommitted
+    rewrite *before* `_advance()` attempts to close the run. For the DoD scope
+    `_advance()` calls `runs.close(..., mirror="done")`, whose provider
+    preflight can fail before the run file is touched. The local `last_gate`
+    write must never strand the run, even though it persists (uncommitted)
+    across a failed attempt.
     """
     build = _manifest("build")
     resolution = _resolution(
@@ -1604,19 +1598,10 @@ def test_decide_gate_retry_returns_a_decide_outcome_wrapping_the_updated_run_sta
 
 
 def test_abort_leaves_the_decision_open_and_the_run_untouched_when_the_mirror_preflight_fails(project, ccpr_root):
-    """Regression (IC-17 fix pass, M1): the `abort` branch of
-    `decide()` used to call `runs.update(decisions=new_decisions)`
-    -- a local, uncommitted rewrite marking the decision "decided:
-    abort" -- *before* `runs.close()`'s own provider preflight. A
-    preflight failure there left that "decided" state sitting
-    uncommitted on disk: since `_read()` loads the file as-is (not from
-    git), every subsequent call saw the decision as already resolved,
-    so `decide()` could never be called again for it (`decision.
-    state != "open"`) even though the abort itself never actually
-    happened -- the run silently kept retrying its gate instead of
-    honouring the abort. Preflighting before the write means a failure
-    here leaves the decision `open`, ready for the same `abort` call to
-    be retried once the tracker is fixed.
+    """`abort` writes nothing before `runs.close()`, which resolves and
+    health-checks the mirror provider first. A provider failure therefore
+    leaves the decision `open`, ready for the same `abort` call to be
+    retried once the tracker is fixed.
     """
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build}, work_item_mode="optional")
