@@ -1124,7 +1124,7 @@ def test_pass_with_conditions_at_dod_scope_does_not_parent_the_deferred_item_to_
     config_fail = _config(commands={"checks": "false"})
     record_verdict(resolution, project, state.run, config_fail, judgements={})
     decision = _fail_three_times(resolution, project, state.run, config_fail)
-    assert (decision.kind, decision.scope) == ("gate", "dod")
+    assert decision.kind == "dod-gate"
 
     before_ids = {item.fields.id for item in provider.list_items()}
 
@@ -1193,7 +1193,7 @@ def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(projec
     config_fail = _config(commands={"checks": "false"})
     record_verdict(resolution, project, state.run, config_fail, judgements={})
     decision = _fail_three_times(resolution, project, state.run, config_fail)
-    assert (decision.kind, decision.scope) == ("gate", "dod")
+    assert decision.kind == "dod-gate"
 
     gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
@@ -1226,7 +1226,7 @@ def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_tw
     config_fail = _config(commands={"checks": "false"})
     record_verdict(resolution, project, state.run, config_fail, judgements={})  # -> DodDue, gate_attempts=0
     decision = _fail_three_times(resolution, project, state.run, config_fail)
-    assert (decision.kind, decision.scope) == ("gate", "dod")
+    assert decision.kind == "dod-gate"
 
     calls = []
     real_health_check = FilesWorkItemProvider.health_check
@@ -1976,7 +1976,7 @@ def test_decide_gate_only_updates_the_targeted_decision_leaves_other_decisions_u
     updated = runs.load_run(project, state.run)
     open_decision = next(d for d in updated.decisions if d.state == "open")
     other_decision = Decision(
-        id="unrelated-decision", question="something else?", options=["a", "b"], state="open", kind="repeat", scope="phase"
+        id="unrelated-decision", question="something else?", options=["a", "b"], state="open", kind="repeat"
     )
     runs.update(project, state.run, decisions=[*updated.decisions, other_decision])
 
@@ -3347,3 +3347,4 @@ def test_adjust_recipe_is_not_an_option_of_a_gate_decision(project, ccpr_root):
     assert "adjust-recipe" not in decision.options
     with pytest.raises(gate.GateError):
         gate.decide(resolution, project, state.run, decision.id, "adjust-recipe")
+

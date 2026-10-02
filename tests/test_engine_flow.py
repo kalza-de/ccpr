@@ -228,12 +228,11 @@ def test_next_action_is_decision_pending_when_a_repeat_decision_is_open():
     resolution = make_resolution("software-project", ["sprint"], repeats={"sprint": "per-sprint"})
     resolved = resolution.recipe("software-project")
     decision = Decision(
-        id="sprint-iteration-0-repeat",
+        id="decision-1",
         question="another iteration?",
         options=["next-iteration", "phase-complete"],
         state="open",
         kind="repeat",
-        scope="phase",
     )
     run_state = runs.RunState(
         run="software-project-0000",

@@ -75,7 +75,6 @@ def test_decided_decision_without_choice_is_rejected():
                 "question": "Lean or Full?",
                 "options": ["lean", "full"],
                 "kind": "repeat",
-                "scope": "phase",
                 "state": "decided",
             }
         ],
@@ -96,7 +95,6 @@ def test_decided_decision_with_choice_not_in_options_is_rejected():
                 "question": "Lean or Full?",
                 "options": ["lean", "full"],
                 "kind": "repeat",
-                "scope": "phase",
                 "state": "decided",
                 "choice": "medium",
             }
@@ -118,7 +116,6 @@ def test_decided_decision_with_valid_choice_passes():
                 "question": "Lean or Full?",
                 "options": ["lean", "full"],
                 "kind": "repeat",
-                "scope": "phase",
                 "state": "decided",
                 "choice": "full",
             }
@@ -139,7 +136,6 @@ def test_open_decision_with_choice_set_is_rejected():
                 "question": "Lean or Full?",
                 "options": ["lean", "full"],
                 "kind": "repeat",
-                "scope": "phase",
                 "state": "open",
                 "choice": "full",
             }
@@ -155,7 +151,7 @@ def test_open_decision_with_choice_set_is_rejected():
 def test_decision_requires_at_least_two_options():
     data = {
         **VALID,
-        "decisions": [{"id": "d1", "question": "Continue?", "options": ["yes"], "kind": "repeat", "scope": "phase", "state": "open"}],
+        "decisions": [{"id": "d1", "question": "Continue?", "options": ["yes"], "kind": "repeat", "state": "open"}],
     }
 
     instance, issues = load_dataclass(data, RunState)
@@ -418,8 +414,7 @@ def _decision(decision_id, **overrides):
         "question": "Continue?",
         "options": ["yes", "no"],
         "state": "open",
-        "kind": "gate",
-        "scope": "phase",
+        "kind": "phase-gate",
         **overrides,
     }
 
@@ -433,19 +428,18 @@ def test_decision_ids_must_be_unique_within_a_run():
     assert any("d1" in i.reason and "unique" in i.reason for i in issues)
 
 
-def test_decision_requires_a_kind_and_a_scope():
-    for missing in ("kind", "scope"):
-        decision = _decision("d1")
-        del decision[missing]
+def test_decision_requires_a_kind():
+    decision = _decision("d1")
+    del decision["kind"]
 
-        instance, issues = load_dataclass({**VALID, "decisions": [decision]}, RunState)
+    instance, issues = load_dataclass({**VALID, "decisions": [decision]}, RunState)
 
-        assert instance is None, missing
-        assert any(missing in i.field_path for i in issues), missing
+    assert instance is None
+    assert any("kind" in i.field_path for i in issues)
 
 
-def test_decision_kind_and_scope_only_accept_known_values():
-    for field, value in (("kind", "other"), ("scope", "sprint")):
-        instance, issues = load_dataclass({**VALID, "decisions": [_decision("d1", **{field: value})]}, RunState)
+def test_decision_kind_only_accepts_known_values():
+    for kind in ("other", "gate", "phase", "repeat-gate"):
+        instance, _issues = load_dataclass({**VALID, "decisions": [_decision("d1", kind=kind)]}, RunState)
 
-        assert instance is None, field
+        assert instance is None, kind

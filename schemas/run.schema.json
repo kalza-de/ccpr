@@ -213,17 +213,9 @@
           "type": "string",
           "enum": [
             "repeat",
-            "gate"
-          ],
-          "description": "what raised it: another iteration of a repeating phase, or a failed gate"
-        },
-        "scope": {
-          "type": "string",
-          "enum": [
-            "phase",
-            "dod"
-          ],
-          "description": "which gate it concerns (\"phase\" for a repeat decision)"
+            "phase-gate",
+            "dod-gate"
+          ]
         },
         "choice": {
           "anyOf": [
@@ -243,8 +235,7 @@
         "question",
         "options",
         "state",
-        "kind",
-        "scope"
+        "kind"
       ],
       "description": "An open question the engine or a human needs to resolve."
     },
