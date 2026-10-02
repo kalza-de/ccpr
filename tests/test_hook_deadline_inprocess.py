@@ -70,6 +70,7 @@ class Harness:
     notice_stream: str  # which of the streams gets the deadline notice
     ok_output_stream: str
     ok_output: str
+    notice_prefix: str
 
 
 def _run_guard(handler, streams, **kwargs):
@@ -98,8 +99,8 @@ def _run_context(handler, streams, **kwargs):
     )
 
 
-GUARD = Harness("guard", 2, _run_guard, lambda: Decision.allow("fine"), "stderr", "stdout", "ccpr guard fx allowed: fine")
-CONTEXT = Harness("context", 0, _run_context, lambda: ContextResult(text="fine"), "stderr", "stdout", "fine")
+GUARD = Harness("guard", 2, _run_guard, lambda: Decision.allow("fine"), "stderr", "stdout", "ccpr guard fx allowed: fine", "ccpr guard fx failed closed")
+CONTEXT = Harness("context", 0, _run_context, lambda: ContextResult(text="fine"), "stderr", "stdout", "fine", "[ccpr] fx unavailable")
 
 
 @pytest.fixture(params=[GUARD, CONTEXT], ids=lambda h: h.name)
@@ -135,7 +136,7 @@ def test_a_handler_overrunning_the_deadline_ends_the_process_with_the_harness_ex
     code = harness.run(handler, streams)
 
     assert exits == [harness.timeout_exit_code]
-    assert f"deadline of {DEADLINE}s exceeded" in streams[harness.notice_stream].getvalue()
+    assert streams[harness.notice_stream].getvalue() == f"{harness.notice_prefix}: deadline of {DEADLINE}s exceeded\n"
     # Were os._exit real the function would never return; with a double it still
     # returns the verdict the deadline chose, not the late handler's.
     assert code == harness.timeout_exit_code
@@ -182,4 +183,23 @@ def test_a_report_that_cannot_be_delivered_gets_the_harness_failure_exit_code(ha
 
     assert exits == []
     assert code == harness.timeout_exit_code
-    assert "report delivery failed" in streams["stderr"].getvalue()
+    assert streams["stderr"].getvalue() == f"{harness.notice_prefix}: report delivery failed\n"
+
+
+def test_context_notice_goes_to_stdout_unless_degrading_to_stderr(exits):
+    streams = _streams()
+
+    code = run_context_hook(
+        lambda payload: exits.fired.wait(WAIT) and "late",
+        name="fx",
+        stdin=io.StringIO(PAYLOAD),
+        stdout=streams["stdout"],
+        stderr=streams["stderr"],
+        env={},
+        deadline_seconds=DEADLINE,
+    )
+
+    assert code == 0
+    # (the late handler's text may follow: with a real os._exit the process is gone by then)
+    assert streams["stdout"].getvalue().startswith(f"[ccpr] fx unavailable: deadline of {DEADLINE}s exceeded\n")
+    assert streams["stderr"].getvalue() == ""
