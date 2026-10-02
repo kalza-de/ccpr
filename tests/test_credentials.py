@@ -983,3 +983,26 @@ def test_upsert_credential_rejects_a_login_longer_than_the_provider_reads(tmp_pa
         credentials.upsert_credential(
             "https://example.com", CredentialEntry(token_env="X", login=longest + "x"), path=path
         )
+
+
+MISLEADING_BASE_URLS = [
+    "https://legit.example:443@evil.example",
+    "https://evil.example\\@legit.example",
+    "https://legit.example?@evil.example",
+    "https://legit.example#@evil.example",
+    "https://legit.example/ok\\x",
+    "https://legit.example\n",
+    "https://legit.example/a b",
+    "https://legit.example\x00",
+]
+
+
+@pytest.mark.parametrize("base_url", MISLEADING_BASE_URLS)
+def test_resolve_token_rejects_a_base_url_whose_host_is_read_differently_by_the_url_parsers(tmp_path, base_url):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(
+        path, "  https://legit.example:443:\n    token_env: X\n  https://evil.example:443:\n    token_env: Y\n"
+    )
+
+    with pytest.raises(credentials.CredentialsError, match="base_url must not contain"):
+        credentials.resolve_token(base_url, path=path)

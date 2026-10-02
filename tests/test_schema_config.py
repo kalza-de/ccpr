@@ -2,7 +2,7 @@
 
 import pytest
 
-from ccpr.schema.config import ProjectConfig, SetupAnswers
+from ccpr.schema.config import ProjectConfig, SetupAnswers, YouTrackConfig
 from ccpr.schema.loader import load_dataclass
 
 VALID_FILES = {
@@ -412,7 +412,7 @@ def test_youtrack_base_url_rejects_a_private_ip_host_with_userinfo():
     instance, issues = load_dataclass(_youtrack_data("http://x@10.0.0.5"), ProjectConfig)
 
     assert instance is None
-    assert any("https" in i.reason.lower() for i in issues)
+    assert any("userinfo" in i.reason.lower() for i in issues)
 
 
 def test_youtrack_base_url_rejects_a_malformed_ipv4_in_brackets():
@@ -431,7 +431,7 @@ def test_youtrack_base_url_rejects_a_loopback_host_with_userinfo():
     instance, issues = load_dataclass(_youtrack_data("http://x@127.0.0.1"), ProjectConfig)
 
     assert instance is None
-    assert any("https" in i.reason.lower() for i in issues)
+    assert any("userinfo" in i.reason.lower() for i in issues)
 
 
 @pytest.mark.parametrize("base_url", ["http://10.0.0.5:abc", "http://10.0.0.5:99999"])
@@ -725,3 +725,21 @@ def test_a_login_in_the_repo_config_is_rejected(where):
 
     assert instance is None
     assert any(i.field_path.endswith("login") for i in issues)
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    [
+        "https://legit.example:443@evil.example",
+        "https://evil.example\\@legit.example",
+        "https://legit.example?@evil.example",
+        "https://legit.example#@evil.example",
+        "https://legit.example/a b",
+        "https://legit.example\n",
+        "https://legit.example\x00",
+    ],
+)
+def test_youtrack_base_url_that_url_parsers_read_differently_is_rejected(base_url):
+    config = YouTrackConfig(base_url=base_url, project="CCP")
+
+    assert any("base_url" in issue for issue in config.validate())

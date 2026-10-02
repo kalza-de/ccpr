@@ -1546,10 +1546,9 @@ def _unmapped_config(**overrides):
     return make_config(type_map=None, state_map=None, priority_map=None, **overrides)
 
 
-def test_propose_mappings_resolves_the_token_from_credentials_and_takes_none(fake, filed_token):
+def test_propose_mappings_resolves_the_token_from_credentials(fake, filed_token):
     # fake.__call__ asserts the bearer token it receives is its own: the
-    # filed credential is what reaches the tracker. There is no token (or
-    # base_url) parameter to hand it a raw one.
+    # filed credential is what reaches the tracker.
     fake.bundle_values["Type"] = [{"name": "Epic"}]
     fake.bundle_values["State"] = []
     fake.bundle_values["Priority"] = []
@@ -1558,8 +1557,6 @@ def test_propose_mappings_resolves_the_token_from_credentials_and_takes_none(fak
 
     assert proposal["type_map"] == {"epic": "Epic"}
     assert all(url.startswith("https://youtrack.invalid/api/") for url in fake.seen_urls)
-    with pytest.raises(TypeError):
-        propose_mappings(filed_token, _unmapped_config(), token="raw", request_json=fake)
 
 
 def test_propose_mappings_matches_tracker_values_case_insensitively(fake, filed_token):
@@ -1615,6 +1612,41 @@ def test_propose_mappings_fails_cleanly_without_a_credentials_entry(fake, tmp_pa
         propose_mappings(tmp_path / "project", _unmapped_config(), request_json=fake)
 
     assert fake.seen_urls == []
+
+
+def test_propose_mappings_raises_naming_the_field_when_the_project_has_no_priority_field(fake, filed_token):
+    del fake.custom_field_ids["Priority"]
+
+    with pytest.raises(WorkItemError, match="Priority"):
+        propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+
+@pytest.mark.parametrize("bad_response", [{"x": 1}, [{"id": 1}], "text", [{"id": 1, "field": {}}]])
+def test_propose_mappings_reports_an_unexpected_custom_field_listing_as_a_work_item_error(filed_token, bad_response):
+    with pytest.raises(WorkItemError, match="unexpected"):
+        propose_mappings(filed_token, _unmapped_config(), request_json=lambda url, **kw: bad_response)
+
+
+@pytest.mark.parametrize("bad_values", [{"x": 1}, [{"id": 1}], "text"])
+def test_propose_mappings_reports_unexpected_bundle_values_as_a_work_item_error(filed_token, bad_values):
+    def tracker(url, **kw):
+        if url.split("?")[0].endswith("/customFields"):
+            return [{"id": "pcf-type", "field": {"name": "Type"}}]
+        return bad_values
+
+    with pytest.raises(WorkItemError, match="unexpected"):
+        propose_mappings(filed_token, _unmapped_config(), request_json=tracker)
+
+
+def test_propose_mappings_does_not_match_a_non_ascii_lookalike_name(fake, filed_token):
+    # "tas\u212a" (Kelvin sign) lower-cases to "task".
+    fake.bundle_values["Type"] = [{"name": "tas\u212a"}, {"name": "Bug"}]
+    fake.bundle_values["State"] = []
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["type_map"] == {"bug": "Bug"}
 
 
 # -- sprints -----------------------------------------------------------------

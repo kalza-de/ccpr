@@ -1094,25 +1094,73 @@ def test_propose_mappings_without_a_credentials_entry_fails_cleanly(capsys, proj
     assert tracker == []
 
 
-def test_propose_mappings_refuses_an_unsafe_transport_without_leaking_the_token(
+def test_propose_mappings_refuses_a_private_ip_http_url_without_the_opt_in_and_leaks_no_token(
     capsys, project, credentials_dir, tracker, monkeypatch
 ):
-    # A private-IP http host needs the allow_insecure_http opt-in, which this
-    # entry lacks: resolve_token() raises CredentialsError.
     monkeypatch.setenv("YOUTRACK_TOKEN", "super-secret-token-value")
     answers = _write_answers(
         project,
         YOUTRACK_ANSWERS.replace("https://youtrack.invalid", "http://10.0.0.5:8080")
         + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n",
     )
-    _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+    assert code == 0, err
 
     code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
 
     assert code == 1
+    assert "refusing to send a token over plain http to a private IP" in err
     assert "super-secret-token-value" not in out + err
     assert "Traceback" not in err
     assert tracker == []
+
+
+def test_propose_mappings_rejects_plain_http_to_a_public_host_in_the_config(
+    capsys, project, credentials_dir, tracker
+):
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    base_url: http://youtrack.example.com\n    project: CCP\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 1
+    assert "base_url must use https" in err
+    assert tracker == []
+
+
+def test_propose_mappings_refuses_a_symlinked_config(capsys, project, credentials_dir, tmp_path):
+    real = tmp_path / "real.yml"
+    real.write_text("version: 1\n", encoding="utf-8")
+    (project / "ccpr.config.yml").symlink_to(real)
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 1
+    assert "ccpr.config.yml" in err
+
+
+def test_propose_mappings_reports_an_invalid_config(capsys, project, credentials_dir):
+    (project / "ccpr.config.yml").write_text("version: 1\nwork_items: 5\n", encoding="utf-8")
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 1
+    assert "work_items" in err
+
+
+def test_propose_mappings_states_the_binding_on_stderr_before_asking_the_tracker(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 0
+    assert "checking https://youtrack.invalid with $YOUTRACK_TOKEN" in err
+    assert "super-secret-token-value" not in out + err
 
 
 def test_second_write_without_credentials_leaves_the_filed_entry_untouched(

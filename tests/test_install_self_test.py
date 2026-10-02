@@ -421,6 +421,27 @@ def test_youtrack_provider_with_private_ip_http_base_url_without_opt_in_is_a_fai
     assert _result(results, "workitems-youtrack-reachable") is None
 
 
+def test_youtrack_provider_with_a_userinfo_base_url_fails_before_any_request(
+    ccpr_root, tmp_path, monkeypatch, credentials_dir
+):
+    # `https://legit:443@evil` is read as host `evil` by urlsplit() and could
+    # be read differently by the connect path: refused at validation time, so
+    # the live request never happens.
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _youtrack_config_text("https://legit.invalid:443@evil.invalid"))
+    _write_credentials(credentials_dir, "https://evil.invalid", token_env="CCPR_TEST_YT_TOKEN")
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+
+    results = self_test(project_root, ccpr_root)
+
+    assert _fails(results)
+    assert _result(results, "workitems-youtrack-reachable") is None
+    for r in results:
+        assert "super-secret-token-value" not in r.message
+
+
 class _YoutrackTestHandler(http.server.BaseHTTPRequestHandler):
     """Minimal stand-in for the YouTrack `/api/users/me` endpoint."""
 
