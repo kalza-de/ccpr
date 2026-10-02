@@ -5,13 +5,15 @@ during a full drive of the engine CLI must originate from *inside*
 
 A source-text scan for `"atomic.write_atomic("` etc. can be evaded by an
 import alias a static pattern list doesn't happen to list (`import
-ccpr.atomic as A; A.write_atomic(...)`); this instead patches the
-one real write primitive every engine mutation ultimately funnels
-through (`ccpr.atomic.write_atomic()`) and inspects each call's
-actual immediate caller module at runtime -- so it can't be fooled by
-how the call was spelled, only by not calling `atomic.write_atomic` at
-all (which would mean nothing was persisted, not that a command module
-snuck a write past the engine).
+ccpr.atomic as A; A.write_atomic(...)`); this instead patches the module
+attribute `ccpr.atomic.write_atomic()` and inspects each call's actual
+immediate caller module at runtime, so it is not fooled by how a call through
+the module was spelled.
+
+Its blind spot is a name bound before the patch: `from ..atomic import
+write_atomic` in a command module (`config_cmd` does this legitimately) keeps
+the original function and is invisible here. `tests/test_cli_engine_no_backdoor.py`
+closes that gap statically by pinning which command modules import `ccpr.atomic`.
 
 Driven in-process (not via subprocess, unlike the other CLI tests)
 specifically so the monkeypatch is visible to the code under test.

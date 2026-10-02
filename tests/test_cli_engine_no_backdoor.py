@@ -15,11 +15,14 @@ mock only proves the paths a test happens to exercise stay clean.
 A plain substring/name scan like this one can still be evaded by an
 import alias it doesn't happen to list (`import ccpr.atomic as
 _x; _x.write_text(...)`) -- `tests/test_cli_engine_state_write_guard.py`
-is the belt-and-suspenders complement: a *runtime* check that patches
-the one primitive every real mutation funnels through and inspects
-each call's actual caller, so it can't be fooled by spelling.
+is the complement: a *runtime* check that patches `ccpr.atomic.write_atomic`
+and inspects each call's actual caller. It only sees calls made through the
+module attribute, not a name bound earlier with `from ..atomic import
+write_atomic`, which is why `test_only_config_cmd_imports_the_atomic_writer`
+below pins who may import the writer at all.
 """
 
+import ast
 import re
 from pathlib import Path
 
@@ -80,3 +83,41 @@ def test_no_command_module_writes_run_state_directly():
                 offenders.append(f"{path.name}: contains {match.group(0)!r}")
 
     assert not offenders, "Raw run-state setter usage found in the engine CLI:\n" + "\n".join(offenders)
+
+
+# `config write` writes the project's `ccpr.config.yml`, which is configuration,
+# not run state, so it is the one command module that may use the atomic writer.
+MAY_IMPORT_ATOMIC = {"config_cmd.py"}
+
+
+def _imports_atomic(tree):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            if (node.module or "").split(".")[-1] == "atomic" or any(alias.name == "atomic" for alias in node.names):
+                return True
+        elif isinstance(node, ast.Import):
+            if any(alias.name.split(".")[-1] == "atomic" for alias in node.names):
+                return True
+    return False
+
+
+def test_only_config_cmd_imports_the_atomic_writer():
+    importers = {
+        path.name
+        for path in COMMANDS_DIR.glob("*.py")
+        if _imports_atomic(ast.parse(path.read_text(encoding="utf-8")))
+    }
+
+    assert importers == MAY_IMPORT_ATOMIC
+
+
+def test_the_atomic_import_check_sees_every_spelling():
+    for snippet in (
+        "from ..atomic import write_atomic",
+        "from .. import atomic",
+        "from .. import atomic as a",
+        "import ccpr.atomic",
+        "def f():\n    from ccpr.atomic import write_atomic\n",
+    ):
+        assert _imports_atomic(ast.parse(snippet)), snippet
+    assert not _imports_atomic(ast.parse("from ..engine import runs\nimport os"))
