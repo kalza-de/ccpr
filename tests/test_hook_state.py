@@ -385,19 +385,17 @@ def test_bash_subagent_writing_another_agents_memory_dir_is_denied(tmp_path):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
-    assert ".claude/agent-memory/debugger" in _fragments_mentioned(result.reason)
+    assert ".claude" in _fragments_mentioned(result.reason)
 
 
-def test_bash_subagent_writing_its_own_memory_dir_is_allowed(tmp_path):
+def test_bash_subagent_naming_its_own_memory_dir_is_denied_too_it_writes_with_write_edit(tmp_path):
     payload = _payload(
         tool_name="Bash",
         tool_input={"command": "echo x > .claude/agent-memory/senior-developer/notes.md"},
         agent_type="senior-developer",
     )
 
-    result = _decide(payload, project_root=tmp_path)
-
-    assert result.allowed
+    assert not _decide(payload, project_root=tmp_path).allowed
 
 
 
@@ -1443,7 +1441,7 @@ def test_bash_subagent_naming_the_claude_settings_files_is_denied(tmp_path, comm
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
-    assert ".claude/settings" in _fragments_mentioned(result.reason)
+    assert ".claude" in _fragments_mentioned(result.reason)
 
 
 def test_bash_main_session_naming_the_claude_settings_file_is_allowed(tmp_path):
@@ -1451,12 +1449,6 @@ def test_bash_main_session_naming_the_claude_settings_file_is_allowed(tmp_path):
 
     assert _decide(payload, project_root=tmp_path).allowed
 
-
-@pytest.mark.parametrize("command", ["cat .claude/settings.json.bak", "cat .claude/settings.jsonc", "cat .claude/foo.json"])
-def test_bash_subagent_lookalikes_of_the_claude_settings_files_pass(tmp_path, command):
-    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="senior-developer")
-
-    assert _decide(payload, project_root=tmp_path).allowed
 
 
 # --- symlinked protected paths, boundary pinning ---------------------------
@@ -1503,7 +1495,7 @@ def test_bash_subagent_claude_settings_boundary_denials(tmp_path, command):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
-    assert ".claude/settings" in _fragments_mentioned(result.reason)
+    assert ".claude" in _fragments_mentioned(result.reason)
 
 
 def test_bash_subagent_absolute_claude_settings_path_is_denied(tmp_path):
@@ -1523,15 +1515,8 @@ def test_bash_denial_names_a_settings_file_once_when_the_command_repeats_it(tmp_
 
     result = _decide(payload, project_root=tmp_path)
 
-    assert _fragments_mentioned(result.reason) == ".claude/settings.json"
+    assert _fragments_mentioned(result.reason) == ".claude"
 
-
-def test_bash_subagent_settings_local_backup_passes(tmp_path):
-    payload = _payload(
-        tool_name="Bash", tool_input={"command": "cat .claude/settings.local.json.bak"}, agent_type="senior-developer"
-    )
-
-    assert _decide(payload, project_root=tmp_path).allowed
 
 
 @pytest.mark.parametrize("path", [".claude/sub/settings.json", "foo/.claude/settings.json", ".claude/settings.jsonc"])
@@ -1570,3 +1555,49 @@ def test_agent_memory_symlinked_elsewhere_still_gets_the_owner_check_on_the_lexi
 
     assert not _decide(other_agent, project_root=tmp_path).allowed
     assert _decide(owner, project_root=tmp_path).allowed
+
+
+# --- subagent Bash may not name `.claude` at all ---------------------------
+
+MUTATING_CLAUDE_COMMANDS = [
+    "rm -rf .claude",
+    "mv .claude .claude.off",
+    "git checkout -- .claude",
+    "git restore .claude",
+    "find .claude -name 'settings*' -delete",
+    "rm .claude//settings.json",
+    "rm .claude/./settings.json",
+    "rm '.claude'/settings.json",
+    'rm .claude/"settings.json"',
+    'ls ".claude"',
+    "cat $HOME/.claude/settings.json",
+    "cat /abs/proj/.claude/x",
+    "RM -RF .CLAUDE",
+    "rm -rf .claude\\settings.json",
+]
+
+
+@pytest.mark.parametrize("command", MUTATING_CLAUDE_COMMANDS)
+def test_bash_subagent_naming_dot_claude_is_denied(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="senior-developer")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert _fragments_mentioned(result.reason) == ".claude"
+
+
+@pytest.mark.parametrize("command", MUTATING_CLAUDE_COMMANDS)
+def test_bash_main_session_naming_dot_claude_is_allowed(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
+@pytest.mark.parametrize(
+    "command", ["ls src", "cat .claudeignore", "cp x foo.claude.bak", "cat my.claude", "echo .claude_x"]
+)
+def test_bash_subagent_dot_claude_lookalikes_pass(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="senior-developer")
+
+    assert _decide(payload, project_root=tmp_path).allowed

@@ -111,10 +111,16 @@ whole path word (preceded by start, whitespace, `/`, a quote, `=` or a
 shell operator; followed by end, whitespace, `/`, a quote or a shell operator), so
 `.gitignore`, `.github/` and `repo.git` URLs pass while `cd .git` and
 `echo x > .git` are denied. Subagents are also denied `.ccpr-local`
-(the main session may write it), the two settings files above (matched with a trailing boundary only, so
-`.claude/settings.json.bak` and `.claude/settings.jsonc` pass while
-`mv .claude/settings.json.bak .claude/settings.json` is denied; absolute and
-`$HOME/` prefixes still match) and another agent's memory directory.
+(the main session may write it) and `.claude` itself: a subagent's Bash
+may not name `.claude` as a path word at all (`rm -rf .claude`,
+`git restore .claude`, `find .claude -delete`, `$HOME/.claude/...` and
+`/abs/proj/.claude/x` are all denied; `.claudeignore` and `my.claude`
+pass). The hook registration and the `SendMessage` deny live in its
+settings files, and every spelling variant of one file (`.claude//x`,
+`.claude/./x`, quoted parts) is caught because the directory is, not the
+file. A subagent writes its own memory with Write/Edit, whose path rule
+is unchanged; reading goes through Read/Grep/Glob. The main session is
+unaffected.
 
 The single exemption is invoking the engine wrapper: an occurrence of
 `.ccpr/bin/ccpr` followed by whitespace or the end is blanked out before
@@ -123,12 +129,12 @@ the `.ccpr/` check, because shipped docs call `.ccpr/bin/ccpr` or a bare
 (`echo x > .ccpr/bin/ccpr `) is not caught by the Bash rule; Write/Edit
 still deny `.ccpr/**`. Reads of recipes under `.ccpr/` go through Read.
 
-Residuals of the settings-file rule, all because the match is on the
-literal path text: `cd .claude` first and then naming `settings.json`
-alone, glob or brace expansion (`.claude/settings*`,
-`.claude/settings.json{,.bak}`), variable defaults (`${x:-...}`) and a
-trailing `:` after the name (`.claude/settings.json:`). A drifting agent
-that names the file plainly is stopped; a deliberate one is not.
+Residuals of the `.claude` rule, all because the match is on literal
+path text: commands that never name it and still damage it, such as
+`git clean -fdx` (deletes the usually-gitignored `settings.local.json`),
+`git reset --hard`, `git stash -u`, a `cd` first with relative names,
+and globs such as `.cl*`. A drifting agent that names the directory is
+stopped; a deliberate one is not.
 
 Policy shifts to know about: there is no read-only-agent Bash rule any
 more (no shipped agent has Bash without Write/Edit), so built-in agents
