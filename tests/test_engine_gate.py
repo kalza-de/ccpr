@@ -1552,7 +1552,8 @@ def test_retry_resets_attempts_and_stays_in_the_phase(project, ccpr_root):
     assert updated.gate_attempts == 0
     assert next(d for d in updated.decisions if d.id == decision.id).state == "decided"
 
-    # a further failure can now run through the same three-strikes cycle again
+    # the attempt counter starts over (the full second cycle is covered by
+    # test_a_second_three_strikes_cycle_after_retry_opens_a_new_decidable_decision)
     report = gate.record_verdict(resolution, project, state.run, config, judgements={})
     assert report.attempt == 1
 
@@ -3231,3 +3232,103 @@ def test_fresh_head_is_not_fooled_by_a_replace_ref_hiding_an_unreviewed_change(p
     git(project, "checkout", "-q", "-")
 
     assert _fresh_head_status(resolution, project, state) == "fail"
+
+
+# ---------------------------------------------------------------------------
+# redesign of gate decisions (IC-108): second cycle, per-sprint attempts,
+# phase-scope visibility. These tests find the open decision generically
+# (state == "open"), never by its id format.
+# ---------------------------------------------------------------------------
+
+
+def _open_decisions(project, run_id):
+    return [d for d in runs.load_run(project, run_id).decisions if d.state == "open"]
+
+
+def test_a_second_three_strikes_cycle_after_retry_opens_a_new_decidable_decision(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+    first = _fail_three_times(resolution, project, state.run, config)
+    gate.decide_gate(resolution, project, state.run, first.id, "retry")
+
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+    [second] = _open_decisions(project, state.run)
+    gate.decide_gate(resolution, project, state.run, second.id, "retry")
+    assert _open_decisions(project, state.run) == []
+    gate.record_verdict(resolution, project, state.run, config, judgements={})
+
+
+def test_a_second_cycle_decision_can_be_decided_with_abort(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+    first = _fail_three_times(resolution, project, state.run, config)
+    gate.decide_gate(resolution, project, state.run, first.id, "retry")
+    for _ in (1, 2, 3):
+        gate.record_verdict(resolution, project, state.run, config, judgements={})
+    [second] = _open_decisions(project, state.run)
+
+    gate.decide_gate(resolution, project, state.run, second.id, "abort", config=config)
+
+    assert runs.load_run(project, state.run).status == "closed"
+
+
+def _per_sprint_gate_setup(project, ccpr_root):
+    sprint = _manifest("sprint", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["sprint"], {"sprint": sprint})
+    for entry in resolution.recipes["pb"].phases:
+        entry.repeat = "per-sprint"
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "test -f ok.flag"})
+    return resolution, state.run, config
+
+
+def test_failed_attempts_do_not_leak_into_the_next_iteration_of_a_per_sprint_phase(project, ccpr_root):
+    resolution, run_id, config = _per_sprint_gate_setup(project, ccpr_root)
+    for _ in (1, 2):
+        assert gate.record_verdict(resolution, project, run_id, config, judgements={}).verdict == "failed"
+    (project / "ok.flag").write_text("ok\n")
+    assert gate.record_verdict(resolution, project, run_id, config, judgements={}).verdict == "passed"
+    [repeat] = _open_decisions(project, run_id)
+    flow.decide(resolution, project, run_id, repeat.id, "next-iteration")
+    (project / "ok.flag").unlink()
+
+    report = gate.record_verdict(resolution, project, run_id, config, judgements={})
+
+    assert report.verdict == "failed"
+    assert report.attempt == 1
+    assert _open_decisions(project, run_id) == []
+
+
+def test_next_iteration_starts_the_attempt_counter_at_zero(project, ccpr_root):
+    resolution, run_id, config = _per_sprint_gate_setup(project, ccpr_root)
+    (project / "ok.flag").write_text("ok\n")
+    gate.record_verdict(resolution, project, run_id, config, judgements={})
+    [repeat] = _open_decisions(project, run_id)
+    # a stale counter, whatever left it behind, must not survive the new iteration
+    runs.update(project, run_id, gate_attempts=2)
+    flow.decide(resolution, project, run_id, repeat.id, "next-iteration")
+    (project / "ok.flag").unlink()
+
+    report = gate.record_verdict(resolution, project, run_id, config, judgements={})
+
+    assert report.attempt == 1
+    assert _open_decisions(project, run_id) == []
+
+
+def test_next_action_reports_an_open_phase_scope_gate_decision_as_pending(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+    decision = _fail_three_times(resolution, project, state.run, config)
+
+    action = flow.next_action(resolution.recipe("pb"), runs.load_run(project, state.run))
+
+    assert isinstance(action, flow.DecisionPending)
+    assert action.decision.id == decision.id
