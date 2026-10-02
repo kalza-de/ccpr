@@ -626,3 +626,16 @@ def test_a_subagent_is_still_denied_a_decision_in_bypass_permissions():
 
     assert not result.allowed
     assert "orchestrator" in result.reason
+
+
+def test_a_judgement_with_an_invalid_config_asks_and_names_the_config_and_the_issue(tmp_path):
+    project_root = _project_at_triage_gate(tmp_path)
+    config_path = project_root / "ccpr.config.yml"
+    config_path.write_text(config_path.read_text(encoding="utf-8") + "bogus_field: true\n", encoding="utf-8")
+
+    # A review criterion would not ask on its own; only the unreadable config does.
+    result = _main_decide("ccpr gate --judge 'exit[1]=pass'", project_root)
+
+    assert result.asks_human
+    assert str(config_path) in result.reason
+    assert "bogus_field" in result.reason
