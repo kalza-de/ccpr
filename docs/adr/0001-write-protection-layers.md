@@ -41,6 +41,11 @@ denies writes into protected zones:
 - `.ccpr-state/runs/**`: everyone; `.ccpr-state/inbox/**`: only
   creating a new `*.md` in `incoming/`; the rest of `.ccpr-state/**`: denied.
 - `.ccpr-local/**`: main session only; `.ccpr/**`: everyone denied.
+- `.claude/settings.json` and `.claude/settings.local.json` (exactly these
+  two paths): main session only. They hold the hook registration and the
+  `SendMessage` deny, so a subagent that could edit them could switch the
+  guards off. `ccpr init` writes settings.json from Python, not through a
+  Claude tool, so it is unaffected.
 - `.claude/agent-memory/<name>/**`: a subagent may write only its own
   directory; a read-only agent (no `Write`/`Edit`) only that directory.
   The content hash behind a phase's `read_only` check excludes this
@@ -103,7 +108,10 @@ whole path word (preceded by start, whitespace, `/`, a quote, `=` or a
 shell operator; followed by end, whitespace, `/`, a quote or a shell operator), so
 `.gitignore`, `.github/` and `repo.git` URLs pass while `cd .git` and
 `echo x > .git` are denied. Subagents are also denied `.ccpr-local`
-(the main session may write it) and another agent's memory directory.
+(the main session may write it), the two settings files above (whole path
+word: `settings.json.bak` and `settings.jsonc` pass, `mv
+settings.json.bak settings.json` is denied; a `cd .claude` first is a
+residual, like any coarse text rule) and another agent's memory directory.
 
 The single exemption is invoking the engine wrapper: an occurrence of
 `.ccpr/bin/ccpr` followed by whitespace or the end is blanked out before

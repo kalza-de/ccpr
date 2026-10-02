@@ -1367,3 +1367,93 @@ def test_the_main_session_may_git_add_and_commit_agent_memory_by_explicit_path(t
         payload = _payload(tool_name="Bash", tool_input={"command": command})
 
         assert _decide(payload, project_root=tmp_path).allowed
+
+
+# --- .claude/settings.json and .claude/settings.local.json ---------------
+
+SETTINGS_FILES = [".claude/settings.json", ".claude/settings.local.json"]
+
+
+@pytest.mark.parametrize("tool_name,field", [("Write", "file_path"), ("Edit", "file_path"), ("NotebookEdit", "notebook_path")])
+@pytest.mark.parametrize("path", SETTINGS_FILES)
+def test_subagent_may_not_write_the_claude_settings_files(tmp_path, tool_name, field, path):
+    (tmp_path / ".claude").mkdir()
+    payload = _payload(tool_name=tool_name, tool_input={field: path}, agent_type="senior-developer")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "hook registration" in result.reason
+
+
+@pytest.mark.parametrize("path", [".CLAUDE/Settings.JSON", ".Claude/SETTINGS.LOCAL.JSON", "./.claude//settings.json"])
+def test_subagent_claude_settings_denial_survives_case_and_path_variants(tmp_path, path):
+    (tmp_path / ".claude").mkdir()
+    payload = _payload(tool_name="Write", tool_input={"file_path": path, "content": "x"}, agent_type="senior-developer")
+
+    assert not _decide(payload, project_root=tmp_path).allowed
+
+
+def test_subagent_may_not_write_the_claude_settings_through_a_symlink(tmp_path):
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "alias.json").symlink_to(tmp_path / ".claude" / "settings.json")
+    payload = _payload(
+        tool_name="Edit", tool_input={"file_path": "alias.json"}, agent_type="senior-developer"
+    )
+
+    assert not _decide(payload, project_root=tmp_path).allowed
+
+
+@pytest.mark.parametrize("path", SETTINGS_FILES)
+def test_main_session_may_write_the_claude_settings_files(tmp_path, path):
+    (tmp_path / ".claude").mkdir()
+    payload = _payload(tool_name="Write", tool_input={"file_path": path, "content": "{}"})
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
+def test_subagent_may_still_write_an_unrelated_claude_file_and_its_own_memory(tmp_path):
+    (tmp_path / ".claude" / "agent-memory" / "senior-developer").mkdir(parents=True)
+    other = _payload(
+        tool_name="Write", tool_input={"file_path": ".claude/foo.json", "content": "x"}, agent_type="senior-developer"
+    )
+    memory = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".claude/agent-memory/senior-developer/n.md", "content": "x"},
+        agent_type="senior-developer",
+    )
+
+    assert _decide(other, project_root=tmp_path).allowed
+    assert _decide(memory, project_root=tmp_path).allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "sed -i 's/x/y/' .claude/settings.json",
+        "echo {} > .claude/settings.local.json",
+        "SED -I S/X/Y/ .CLAUDE\\SETTINGS.JSON",
+        "mv .claude/settings.json.bak .claude/settings.json",
+    ],
+)
+def test_bash_subagent_naming_the_claude_settings_files_is_denied(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="senior-developer")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".claude/settings" in _fragments_mentioned(result.reason)
+
+
+def test_bash_main_session_naming_the_claude_settings_file_is_allowed(tmp_path):
+    payload = _payload(tool_name="Bash", tool_input={"command": "sed -i 's/x/y/' .claude/settings.json"})
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
+@pytest.mark.parametrize("command", ["cat .claude/settings.json.bak", "cat .claude/settings.jsonc", "cat .claude/foo.json"])
+def test_bash_subagent_lookalikes_of_the_claude_settings_files_pass(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="senior-developer")
+
+    assert _decide(payload, project_root=tmp_path).allowed

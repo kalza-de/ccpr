@@ -25,7 +25,8 @@ pack: `project-guide`, `wingman`, and Claude Code's read-only built-ins
 only. Any inconsistency (unresolvable recipe, invalid run file, unsafe
 session id) fails closed. Agents load only from ccpr's own `agents/`.
 `SendMessage` is denied via `.claude/settings.json`, so a subagent cannot
-be continued outside this check.
+be continued outside this check. The state guard denies a subagent any
+write to that file (ADR 0001), so the deny cannot be removed by one.
 
 **MCP tool guard** (`hooks/mcp_guard.py`, logic `scripts/ccpr/hooks/mcp.py`).
 `PreToolUse` on `mcp__.*`. A phase manifest's optional `mcp_tools` is a
