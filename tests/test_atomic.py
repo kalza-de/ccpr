@@ -80,10 +80,10 @@ def test_temp_files_are_unique_per_call_and_keep_the_tmp_suffix(tmp_path, monkey
     assert all(name.endswith(".tmp") for name in seen)
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="fork-style multiprocessing + POSIX semantics")
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX rename semantics")
 def test_parallel_processes_writing_one_path_never_fail_or_tear_the_file(tmp_path):
     target = tmp_path / "run.md"
-    ctx = multiprocessing.get_context("fork")
+    ctx = multiprocessing.get_context("spawn")
     procs = [ctx.Process(target=_hammer, args=(target, f"p{n}", 200)) for n in range(4)]
 
     for proc in procs:
