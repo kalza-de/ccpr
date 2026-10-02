@@ -10,7 +10,7 @@ import datetime
 from dataclasses import dataclass, field
 from typing import Literal
 
-from ccpr.schema.loader import load_dataclass
+from ccpr.schema.loader import dump_dataclass, load_dataclass
 
 
 @dataclass
@@ -251,3 +251,52 @@ def test_multiple_errors_across_the_document_are_all_collected():
     assert "leaf.name" in field_paths
     assert "leaf.count" in field_paths
     assert "bogus" in field_paths
+
+
+# -- dump_dataclass: the inverse, one shared serializer ----------------------
+
+
+@dataclass
+class Dumpable:
+    name: str
+    note: str | None = None
+    leaves: list = field(default_factory=list)
+    extra: dict = field(default_factory=dict)
+
+
+def test_dump_dataclass_keeps_none_fields_by_default():
+    value = Dumpable(name="x", leaves=[Leaf(name="a", count=1)])
+
+    assert dump_dataclass(value) == {
+        "name": "x",
+        "note": None,
+        "leaves": [{"name": "a", "count": 1, "active": False}],
+        "extra": {},
+    }
+
+
+def test_dump_dataclass_can_drop_none_fields_at_every_dataclass_level():
+    @dataclass
+    class Inner:
+        a: int
+        b: int | None = None
+
+    @dataclass
+    class Outer:
+        inner: Inner
+        items: list
+        gone: str | None = None
+
+    value = Outer(inner=Inner(a=1), items=[Inner(a=2)])
+
+    assert dump_dataclass(value, drop_none=True) == {"inner": {"a": 1}, "items": [{"a": 2}]}
+
+
+def test_dump_dataclass_recurses_into_dict_values():
+    value = Dumpable(name="x", extra={"k": Leaf(name="a", count=1)})
+
+    assert dump_dataclass(value)["extra"] == {"k": {"name": "a", "count": 1, "active": False}}
+
+
+def test_dump_dataclass_passes_scalars_through():
+    assert dump_dataclass("text") == "text"
