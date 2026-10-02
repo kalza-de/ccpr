@@ -483,6 +483,49 @@ def test_a_failed_commit_deletion_leaves_the_extra_paths_unstaged_as_before(tmp_
     assert "?? new.txt" in _git(repo, "status", "--porcelain").splitlines()
 
 
+def test_a_failed_commit_deletion_restores_the_file_with_its_local_changes_and_touches_no_index(tmp_path):
+    repo = _repo_with_tracked(tmp_path, "main.txt")
+    (repo / "main.txt").write_text("uncommitted local change\n")
+    _fail_commits_with_a_hook(repo)
+
+    with pytest.raises(gitops.GitError, match="hookrejected"):
+        gitops.commit_deletion(repo, "main.txt", "msg")
+
+    assert (repo / "main.txt").read_text() == "uncommitted local change\n"
+    assert _git(repo, "diff", "--cached", "--name-only") == ""
+    assert not (repo / "main.txt.closing.tmp").exists()
+
+
+def test_an_interrupted_commit_deletion_restores_the_file(tmp_path, monkeypatch):
+    repo = _repo_with_tracked(tmp_path, "main.txt")
+    (repo / "main.txt").write_text("local\n")
+
+    def _interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(gitops, "_commit_only_paths", _interrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        gitops.commit_deletion(repo, "main.txt", "msg")
+
+    assert (repo / "main.txt").read_text() == "local\n"
+    assert not (repo / "main.txt.closing.tmp").exists()
+
+
+def test_a_commit_deletion_whose_staging_of_extras_fails_restores_the_file(tmp_path, monkeypatch):
+    repo = _repo_with_tracked(tmp_path, "main.txt")
+
+    def _fail(*args, **kwargs):
+        raise gitops.GitError("git add failed")
+
+    monkeypatch.setattr(gitops, "_stage_existing", _fail)
+
+    with pytest.raises(gitops.GitError):
+        gitops.commit_deletion(repo, "main.txt", "msg", also=["x.txt"])
+
+    assert (repo / "main.txt").exists()
+
+
 def test_a_path_with_a_space_and_a_non_ascii_character_is_listed_and_committed(tmp_path):
     repo = _repo_with_tracked(tmp_path, "main.txt")
     (repo / "s").mkdir()
