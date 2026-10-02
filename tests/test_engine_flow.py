@@ -579,7 +579,9 @@ def test_gate_passed_with_an_end_outcome_closes_the_run(project, ccpr_root):
         runs.load_run(project, state.run)
 
 
-def test_gate_passed_with_an_end_outcome_commits_the_gate_pass_then_the_close(project, ccpr_root):
+def test_gate_passed_with_an_end_outcome_closes_the_run_in_one_commit_that_records_phase_and_outcome(
+    project, ccpr_root
+):
     resolution = make_resolution(
         "bugfix",
         ["triage", "fix"],
@@ -594,13 +596,45 @@ def test_gate_passed_with_an_end_outcome_commits_the_gate_pass_then_the_close(pr
     flow.gate_passed(resolution, project, state.run)
 
     log_after = _log(project)
-    assert len(log_after) == len(log_before) + 2
+    assert len(log_after) == len(log_before) + 1
     assert f"{state.run} close" in log_after[0]
-    assert f"{state.run} gate-pass" in log_after[1]
     close_message = git(project, "log", "-1", "--format=%B")
     assert state.run in close_message
     assert "bugfix" in close_message
     assert "rejected" in close_message
+    assert "phase: triage" in close_message
+    assert "outcome: not_reproducible -> end:rejected" in close_message
+
+
+def test_a_failing_close_leaves_the_run_open_and_the_gate_re_runnable(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["triage"],
+        step_groups={"triage": [["investigate"]]},
+        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "investigate")
+    flow.record_outcome(resolution, project, state.run, "not_reproducible")
+    log_before = _log(project)
+    hook = project / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n")
+    hook.chmod(0o755)
+
+    with pytest.raises(gitops.GitError):
+        flow.gate_passed(resolution, project, state.run)
+
+    # Nothing was committed or staged, and the run file still describes the open phase.
+    assert _log(project) == log_before
+    assert git(project, "diff", "--cached", "--name-only") == ""
+    reloaded = runs.load_run(project, state.run)
+    assert (reloaded.status, reloaded.phase, reloaded.gate_passed) == ("open", "triage", False)
+    assert isinstance(flow.next_action(resolution.recipe("bugfix"), reloaded), flow.GateDue)
+
+    hook.unlink()
+    assert flow.gate_passed(resolution, project, state.run) == flow.RunFinished(result="rejected", handoff=None)
+    with pytest.raises(runs.RunNotFoundError):
+        runs.load_run(project, state.run)
 
 
 def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_target(project, ccpr_root):
