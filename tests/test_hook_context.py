@@ -738,7 +738,7 @@ def test_build_session_start_context_is_resilient_to_an_unsafe_session_id(tmp_pa
 
 
 def test_build_session_start_context_still_shows_the_brief_when_resolution_fails(tmp_path, monkeypatch):
-    """`resolve()`/`_load_project_config()` are the first things
+    """`resolve_project()` is the first thing
     `build_session_start_context()` does after finding a project root
     -- a failure there must not cost the orchestrator brief (loaded
     independently, further down) or any other section that doesn't
@@ -749,7 +749,7 @@ def test_build_session_start_context_still_shows_the_brief_when_resolution_fails
     def _boom(*args, **kwargs):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(context, "resolve", _boom)
+    monkeypatch.setattr(context, "resolve_project", _boom)
 
     result = context.build_session_start_context(
         _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
