@@ -1159,7 +1159,7 @@ def test_propose_mappings_states_the_binding_on_stderr_before_asking_the_tracker
     code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
 
     assert code == 0
-    assert "checking https://youtrack.invalid with $YOUTRACK_TOKEN" in err
+    assert "using $YOUTRACK_TOKEN for https://youtrack.invalid" in err
     assert "super-secret-token-value" not in out + err
 
 

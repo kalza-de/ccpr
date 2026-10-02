@@ -455,7 +455,7 @@ def test_youtrack_base_url_rejects_an_ipv6_zone_id(base_url):
     instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
 
     assert instance is None
-    assert any("https" in i.reason.lower() for i in issues)
+    assert any("percent" in i.reason.lower() for i in issues)
 
 
 def test_companion_level_rejects_unknown_value():
@@ -737,6 +737,8 @@ def test_a_login_in_the_repo_config_is_rejected(where):
         "https://legit.example/a b",
         "https://legit.example\n",
         "https://legit.example\x00",
+        "https://legit.example%40evil.example",
+        "https://evil.example%2flegit.example",
     ],
 )
 def test_youtrack_base_url_that_url_parsers_read_differently_is_rejected(base_url):

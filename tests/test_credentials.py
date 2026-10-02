@@ -994,6 +994,8 @@ MISLEADING_BASE_URLS = [
     "https://legit.example\n",
     "https://legit.example/a b",
     "https://legit.example\x00",
+    "https://legit.example%40evil.example",
+    "https://evil.example%2flegit.example",
 ]
 
 
@@ -1006,3 +1008,12 @@ def test_resolve_token_rejects_a_base_url_whose_host_is_read_differently_by_the_
 
     with pytest.raises(credentials.CredentialsError, match="base_url must not contain"):
         credentials.resolve_token(base_url, path=path)
+
+
+@pytest.mark.parametrize("token_env", ["MY TOKEN", "use the env var X", "1BAD", "A-B", "X=1", ""])
+def test_credential_entry_rejects_a_token_env_that_is_not_a_variable_name(token_env):
+    assert CredentialEntry(token_env=token_env).validate()
+
+
+def test_credential_entry_accepts_a_plain_variable_name():
+    assert CredentialEntry(token_env="YOUTRACK_TOKEN_2").validate() == []
