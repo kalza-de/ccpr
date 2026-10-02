@@ -42,7 +42,10 @@ denies writes into protected zones:
   creating a new `*.md` in `incoming/`; the rest of `.ccpr-state/**`: denied.
 - `.ccpr-local/**`: main session only; `.ccpr/**`: everyone denied.
 - `.claude/settings.json` and `.claude/settings.local.json` (exactly these
-  two paths): main session only. They hold the hook registration and the
+  two paths): main session only. For Write/Edit the zone is also taken from
+  the path as written (symlinks not followed) and the stricter decision wins,
+  so a protected path that is a symlink to a file outside the project stays
+  protected. They hold the hook registration and the
   `SendMessage` deny, so a subagent that could edit them could switch the
   guards off. `ccpr init` writes settings.json from Python, not through a
   Claude tool, so it is unaffected.
@@ -108,10 +111,10 @@ whole path word (preceded by start, whitespace, `/`, a quote, `=` or a
 shell operator; followed by end, whitespace, `/`, a quote or a shell operator), so
 `.gitignore`, `.github/` and `repo.git` URLs pass while `cd .git` and
 `echo x > .git` are denied. Subagents are also denied `.ccpr-local`
-(the main session may write it), the two settings files above (whole path
-word: `settings.json.bak` and `settings.jsonc` pass, `mv
-settings.json.bak settings.json` is denied; a `cd .claude` first is a
-residual, like any coarse text rule) and another agent's memory directory.
+(the main session may write it), the two settings files above (matched with a trailing boundary only, so
+`.claude/settings.json.bak` and `.claude/settings.jsonc` pass while
+`mv .claude/settings.json.bak .claude/settings.json` is denied; absolute and
+`$HOME/` prefixes still match) and another agent's memory directory.
 
 The single exemption is invoking the engine wrapper: an occurrence of
 `.ccpr/bin/ccpr` followed by whitespace or the end is blanked out before
@@ -119,6 +122,13 @@ the `.ccpr/` check, because shipped docs call `.ccpr/bin/ccpr` or a bare
 `ccpr`. Residual: a write whose target is the wrapper path itself
 (`echo x > .ccpr/bin/ccpr `) is not caught by the Bash rule; Write/Edit
 still deny `.ccpr/**`. Reads of recipes under `.ccpr/` go through Read.
+
+Residuals of the settings-file rule, all because the match is on the
+literal path text: `cd .claude` first and then naming `settings.json`
+alone, glob or brace expansion (`.claude/settings*`,
+`.claude/settings.json{,.bak}`), variable defaults (`${x:-...}`) and a
+trailing `:` after the name (`.claude/settings.json:`). A drifting agent
+that names the file plainly is stopped; a deliberate one is not.
 
 Policy shifts to know about: there is no read-only-agent Bash rule any
 more (no shipped agent has Bash without Write/Edit), so built-in agents

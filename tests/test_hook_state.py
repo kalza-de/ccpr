@@ -1457,3 +1457,95 @@ def test_bash_subagent_lookalikes_of_the_claude_settings_files_pass(tmp_path, co
     payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="senior-developer")
 
     assert _decide(payload, project_root=tmp_path).allowed
+
+
+# --- symlinked protected paths, boundary pinning ---------------------------
+
+
+def _symlink_to_outside(tmp_path, link_relative):
+    outside = tmp_path / "outside" / "target.txt"
+    outside.parent.mkdir(parents=True)
+    outside.write_text("{}", encoding="utf-8")
+    project = tmp_path / "proj"
+    link = project / link_relative
+    link.parent.mkdir(parents=True)
+    link.symlink_to(outside)
+    return project
+
+
+@pytest.mark.parametrize("link", [".claude/settings.json", ".ccpr-state/inbox/seen.md"])
+def test_protected_path_that_is_a_symlink_to_a_file_outside_the_project_stays_protected(tmp_path, link):
+    project = _symlink_to_outside(tmp_path, link)
+    sub = _payload(tool_name="Write", tool_input={"file_path": link, "content": "x"}, agent_type="senior-developer")
+    main = _payload(tool_name="Write", tool_input={"file_path": link, "content": "x"})
+
+    assert not _decide(sub, project_root=project).allowed
+    if link.startswith(".claude"):
+        assert _decide(main, project_root=project).allowed
+    else:
+        assert not _decide(main, project_root=project).allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        'cat ".claude/settings.json"',
+        "echo $(cat .claude/settings.json)",
+        "echo x >> .claude/settings.local.json",
+        "sed -i s/a/b/ ./.claude/settings.json",
+        "echo x>.claude/settings.json; ls",
+        "cp .claude/settings.json.bak x; rm .claude/settings.json",
+    ],
+)
+def test_bash_subagent_claude_settings_boundary_denials(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command}, agent_type="senior-developer")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".claude/settings" in _fragments_mentioned(result.reason)
+
+
+def test_bash_subagent_absolute_claude_settings_path_is_denied(tmp_path):
+    payload = _payload(
+        tool_name="Bash", tool_input={"command": f"cat {tmp_path}/.claude/settings.json"}, agent_type="senior-developer"
+    )
+
+    assert not _decide(payload, project_root=tmp_path).allowed
+
+
+def test_bash_denial_names_a_settings_file_once_when_the_command_repeats_it(tmp_path):
+    payload = _payload(
+        tool_name="Bash",
+        tool_input={"command": "cp .claude/settings.json .claude/settings.json"},
+        agent_type="senior-developer",
+    )
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert _fragments_mentioned(result.reason) == ".claude/settings.json"
+
+
+def test_bash_subagent_settings_local_backup_passes(tmp_path):
+    payload = _payload(
+        tool_name="Bash", tool_input={"command": "cat .claude/settings.local.json.bak"}, agent_type="senior-developer"
+    )
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
+@pytest.mark.parametrize("path", [".claude/sub/settings.json", "foo/.claude/settings.json", ".claude/settings.jsonc"])
+def test_subagent_write_to_a_settings_lookalike_path_is_allowed(tmp_path, path):
+    (tmp_path / Path(path).parent).mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": path, "content": "x"}, agent_type="senior-developer")
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
+def test_ccpr_local_decisions_are_unchanged(tmp_path):
+    (tmp_path / ".ccpr-local").mkdir()
+    sub = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-local/a.md"}, agent_type="senior-developer")
+    main = _payload(tool_name="Write", tool_input={"file_path": ".ccpr-local/a.md"})
+
+    assert not _decide(sub, project_root=tmp_path).allowed
+    assert _decide(main, project_root=tmp_path).allowed
