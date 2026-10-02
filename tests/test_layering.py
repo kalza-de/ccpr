@@ -85,3 +85,29 @@ def test_the_checker_ignores_imports_that_stay_inside_the_package_or_use_neutral
     module.write_text("from . import gitops\nfrom ..errors import EngineError\nfrom ccpr import atomic\n", encoding="utf-8")
 
     assert _imported_top_level_packages(module, root=tmp_path) & {"hooks", "commands"} == set()
+
+
+# Top-level modules every layer may use: they must stay at the bottom, importing none of the layers.
+NEUTRAL_MODULES = (
+    "errors",
+    "sessionid",
+    "atomic",
+    "saferead",
+    "paths",
+    "text_safety",
+    "gitrun",
+    "credentials",
+    "resolver",
+)
+
+
+def test_neutral_top_level_modules_import_none_of_the_layers():
+    offenders = []
+    for name in NEUTRAL_MODULES:
+        path = PACKAGE / f"{name}.py"
+        assert path.is_file(), f"{name}.py is gone: update NEUTRAL_MODULES, do not let the test pass vacuously"
+        bad = _imported_top_level_packages(path) & {"engine", "hooks", "commands"}
+        if bad:
+            offenders.append(f"{name}.py imports {sorted(bad)}")
+
+    assert offenders == []
