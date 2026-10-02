@@ -57,6 +57,14 @@ def test_second_run_is_byte_identical(ccpr_root, git_project_root):
     assert _snapshot(git_project_root) == before
 
 
+def test_settings_report_says_created_then_unchanged(ccpr_root, git_project_root):
+    first = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    second = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+
+    assert any(m.startswith("settings.json: created,") for m in first.messages)
+    assert any(m.startswith("settings.json: unchanged,") for m in second.messages)
+
+
 def test_non_git_project_non_interactive_fails_without_prompting(ccpr_root, tmp_path):
     project_root = tmp_path / "not-a-repo"
     project_root.mkdir()

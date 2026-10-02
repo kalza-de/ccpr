@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from ccpr.install import settings as settings_module
 from ccpr.install.settings import (
     DENIED_TOOL,
     InvalidSettingsError,
@@ -95,6 +96,25 @@ def test_second_run_is_byte_identical(tmp_path):
 
     assert result.created_file is False
     assert _settings_path(tmp_path).read_bytes() == before
+
+
+def test_second_run_does_not_write_the_file(tmp_path, monkeypatch):
+    merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+    writes = []
+    monkeypatch.setattr(settings_module, "write_atomic", lambda *args, **kwargs: writes.append(args))
+
+    result = merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    assert writes == []
+    assert result.changed is False
+
+
+def test_a_run_that_adds_a_hook_writes_the_file_and_reports_a_change(tmp_path):
+    merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    result = merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    assert result.changed is True
 
 
 def test_foreign_entries_are_preserved_and_ccpr_hooks_added_once_on_rerun(tmp_path):
