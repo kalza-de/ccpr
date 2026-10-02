@@ -333,7 +333,7 @@ def test_two_step_files_declaring_the_same_id_are_an_error_not_a_silent_overwrit
 
 
 # ---------------------------------------------------------------------------
-# ccpr's own shipped library phases (holistic-review, postmortem), resolved
+# ccpr's own shipped library phases (holistic-review, retro), resolved
 # through a project recipe that uses both -- IC-26
 # ---------------------------------------------------------------------------
 
@@ -352,7 +352,7 @@ work_item:
   mode: none
 phases:
   - use: holistic-review
-  - use: postmortem
+  - use: retro
 dod:
   - type: manual
     check: "the release shipped"
@@ -368,7 +368,7 @@ Fixture recipe used by the resolver test suite (IC-26).
     assert resolution.errors == []
     recipe = resolution.recipe("release-check")
     assert recipe is not None
-    assert [entry.use for entry in recipe.phases] == ["holistic-review", "postmortem"]
+    assert [entry.use for entry in recipe.phases] == ["holistic-review", "retro"]
 
 
 def test_resolver_resolves_the_real_bugfix_recipe_from_the_repo_root():
@@ -380,7 +380,7 @@ def test_resolver_resolves_the_real_bugfix_recipe_from_the_repo_root():
     assert resolution.errors == []
     recipe = resolution.recipe("bugfix")
     assert recipe is not None
-    assert [entry.use for entry in recipe.phases] == ["triage", "fix", "review", "postmortem"]
+    assert [entry.use for entry in recipe.phases] == ["triage", "fix", "review", "retro"]
 
 
 OLD_LOCAL_DIR = ".ccpr-local/playbooks"

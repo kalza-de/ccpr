@@ -1,18 +1,18 @@
 ---
-id: postmortem
-title: Postmortem
+id: retro
+title: Retro
 tags:
-  - postmortem
+  - retro
 team:
   - dev
 inputs: []
 outputs: []
 steps:
-  - write-postmortem
+  - write-retro
 exit:
   - type: manual
-    check: "the postmortem is written"
+    check: "the retro is written"
 ---
-# Postmortem phase
+# Retro phase
 
 Fixture phase used by the engine CLI test suite.

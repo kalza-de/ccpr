@@ -186,7 +186,7 @@ criteria and only judges the result.
   `not_reproducible` ends the run), `fix` (`senior-developer`: failing
   regression test, then the minimal change), `review` (`code-reviewer` +
   `senior-developer`, closed by a *fresh* `code-reviewer` re-check,
-  diffing from the run's start commit), then `postmortem`.
+  diffing from the run's start commit), then `retro`.
 - **`project-setup`**: configure `ccpr.config.yml` with the human. One
   `setup` phase of orchestrator steps that drive `ccpr config`
   (`detect`, `write --dry-run`, `write`, `show` plus an `init`
@@ -228,7 +228,7 @@ Reusable phases in `phases/*/manifest.md`, usable by any recipe:
   writes it, since the reviewer has no `Write`). Its exit criterion is a
   `fresh: true` review, since the phase's only agent cannot be its own
   `gate_by`.
-- **`postmortem`**: the orchestrator reflects on the run's record and on
+- **`retro`**: the orchestrator reflects on the run's record and on
   the session (above all the human's corrections) and applies 0-3 lessons
   automatically, without asking per lesson: knowledge an agent needs goes
   under `## Lessons` in its `.claude/agent-memory/<agent>/MEMORY.md`,
@@ -237,9 +237,9 @@ Reusable phases in `phases/*/manifest.md`, usable by any recipe:
   `Instinct: <description>` trailer (`Instinct-Revoked:` to reverse). A
   change to the process under `.ccpr-local/` is only proposed in the
   report for the human to decide; never a file inside `.ccpr/`. "Nothing
-  learned" is valid. Writes `docs/postmortems/<run>-<phase>-<iteration>.md`, whose sections are
+  learned" is valid. Writes `docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
   the phase's exit check; the human gets a short list of what was written.
-  Used by `bugfix` and, as the shared step `postmortem/reflect`, by
+  Used by `bugfix` and, as the shared step `retro/reflect`, by
   `p4-planning`, `p5-sprint` and `p6-qa`.
 
 ## Project configuration: `ccpr config`
@@ -348,7 +348,7 @@ adversarial agent.
 | `docs/adr/` | Design decisions, see the [index](docs/adr/README.md) |
 | `.ccpr-state/` (in the project) | `runs/`, `inbox/`, `workitems/`, `milestones.yml`, `sprints.yml` (tracked in the project repository; the engine commits all of it with its boundary commits, other runs' run files excepted) |
 | `.ccpr-local/` (in the project) | The project's own recipes and phases |
-| `.claude/agent-memory/` (in the project) | The agents' project memory, tracked project content. `specialize` writes a delimited block of stack rules at the top of an agent's `MEMORY.md`; the rest of the file belongs to the agent and the postmortem |
+| `.claude/agent-memory/` (in the project) | The agents' project memory, tracked project content. `specialize` writes a delimited block of stack rules at the top of an agent's `MEMORY.md`; the rest of the file belongs to the agent and the retro |
 
 Design decisions:
 

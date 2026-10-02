@@ -746,19 +746,19 @@ def test_software_project_p3_security_review_is_by_system_architekt(tmp_path):
 
 PLAN = "docs/project/plan.md"
 PLAN_SECTIONS = ["Backlog", "Order", "Setup", "Plan Decision", "Open Questions"]
-P4_STEPS = ["backlog", "setup", "create-items", "postmortem/reflect"]
+P4_STEPS = ["backlog", "setup", "create-items", "retro/reflect"]
 
 
-POSTMORTEM_SECTIONS = ["What happened", "Went well", "Went wrong", "Lessons", "Proposals"]
+RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Lessons", "Proposals"]
 
 
-def _postmortem_path(status):
-    return f"docs/postmortems/{status['run']}-{status['phase']}-{status['iteration']}.md"
+def _retro_path(status):
+    return f"docs/retros/{status['run']}-{status['phase']}-{status['iteration']}.md"
 
 
-def _write_postmortem(project_root):
+def _write_retro(project_root):
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    _write_document(project_root, _postmortem_path(status), f"Postmortem: {status['run']}", POSTMORTEM_SECTIONS)
+    _write_document(project_root, _retro_path(status), f"Retro: {status['run']}", RETRO_SECTIONS)
 
 
 def _write_plan(project_root, sections=PLAN_SECTIONS):
@@ -789,7 +789,7 @@ def _walk_into_p4(project_root):
 
 def _finish_p4_planning(project_root):
     _write_plan(project_root)
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _add_story(project_root, "Login")
     _steps_done(project_root, P4_STEPS)
     assert _judge_p4(project_root).returncode == 0
@@ -800,7 +800,7 @@ def test_software_project_p4_full_flow_reaches_the_definition_of_done(tmp_path):
     _walk_into_p4(project_root)
 
     _write_plan(project_root)
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _add_story(project_root, "Login")
     _add_story(project_root, "Logout")
     _steps_done(project_root, P4_STEPS)
@@ -815,7 +815,7 @@ def test_software_project_p4_gate_fails_when_an_epic_item_has_no_milestone(tmp_p
     project_root = _make_real_project(tmp_path)
     _walk_into_p4(project_root)
     _write_plan(project_root)
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _add_story(project_root, "Login")
     _add_story(project_root, "Logout", milestone=None)
     _steps_done(project_root, P4_STEPS)
@@ -833,7 +833,7 @@ def test_software_project_p4_gate_fails_when_the_tests_command_fails(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p4(project_root)
     _write_plan(project_root)
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _add_story(project_root, "Login")
     _steps_done(project_root, P4_STEPS)
     config = project_root / "ccpr.config.yml"
@@ -851,7 +851,7 @@ def test_software_project_p4_gate_fails_when_a_plan_section_is_missing(tmp_path)
     project_root = _make_real_project(tmp_path)
     _walk_into_p4(project_root)
     _write_plan(project_root, [s for s in PLAN_SECTIONS if s != "Plan Decision"])
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _add_story(project_root, "Login")
     _steps_done(project_root, P4_STEPS)
 
@@ -867,7 +867,7 @@ def test_software_project_p4_review_is_by_system_architekt_and_manual_has_no_age
     project_root = _make_real_project(tmp_path)
     _walk_into_p4(project_root)
     _write_plan(project_root)
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _add_story(project_root, "Login")
     _steps_done(project_root, P4_STEPS)
 
@@ -887,7 +887,7 @@ def test_software_project_p4_gate_reports_a_config_without_a_tests_command_clear
     project_root = _make_real_project(tmp_path)
     _walk_into_p4(project_root)
     _write_plan(project_root)
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _add_story(project_root, "Login")
     _steps_done(project_root, P4_STEPS)
     config = project_root / "ccpr.config.yml"
@@ -925,7 +925,7 @@ def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
 
 SPRINT = "docs/project/sprint.md"
 SPRINT_SECTIONS = ["Sprint Goal", "Proposal", "Items", "Implementation", "Review", "Sprint Decision", "Open Questions"]
-P5_STEPS = ["plan", "start", "implement", "review", "close-stories", "postmortem/reflect", "holistic-review/review"]
+P5_STEPS = ["plan", "start", "implement", "review", "close-stories", "retro/reflect", "holistic-review/review"]
 
 
 def _write_sprint(project_root, sections=SPRINT_SECTIONS):
@@ -970,7 +970,7 @@ def _prepare_p5_gate(project_root, item_state="done"):
     _write_sprint(project_root)
     _start_sprint_with_item(project_root, item_state)
     _steps_done(project_root, P5_STEPS)
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _write_holistic_report(project_root)
 
 
@@ -1022,7 +1022,7 @@ def test_software_project_p5_gate_fails_when_no_sprint_was_planned(tmp_path):
     _walk_into_p5(project_root)
     _write_sprint(project_root)
     _steps_done(project_root, P5_STEPS)
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _write_holistic_report(project_root)
 
     gate = _judge_p5(project_root)
@@ -1076,12 +1076,12 @@ def test_software_project_p5_review_is_by_code_reviewer_and_qa_tester_and_nothin
     assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (6, 7))
 
 
-def test_software_project_p5_gate_fails_without_a_postmortem_file(tmp_path):
+def test_software_project_p5_gate_fails_without_a_retro_file(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
     _prepare_p5_gate(project_root)
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    (project_root / _postmortem_path(status)).unlink()
+    (project_root / _retro_path(status)).unlink()
 
     gate = _judge_p5(project_root)
 
@@ -1089,13 +1089,13 @@ def test_software_project_p5_gate_fails_without_a_postmortem_file(tmp_path):
     assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[4]"]
 
 
-def test_software_project_p5_gate_fails_when_only_the_planning_phases_postmortem_exists(tmp_path):
+def test_software_project_p5_gate_fails_when_only_the_planning_phases_retro_exists(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
     _prepare_p5_gate(project_root)
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
     # p4-planning's report stays on disk; p5's own is gone.
-    (project_root / _postmortem_path(status)).unlink()
+    (project_root / _retro_path(status)).unlink()
 
     gate = _judge_p5(project_root)
 
@@ -1103,13 +1103,13 @@ def test_software_project_p5_gate_fails_when_only_the_planning_phases_postmortem
     assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[4]"]
 
 
-def test_software_project_p5_gate_fails_when_the_postmortem_lacks_its_lessons_section(tmp_path):
+def test_software_project_p5_gate_fails_when_the_retro_lacks_its_lessons_section(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
     _prepare_p5_gate(project_root)
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
     _write_document(
-        project_root, _postmortem_path(status), "Postmortem", [s for s in POSTMORTEM_SECTIONS if s != "Lessons"]
+        project_root, _retro_path(status), "Retro", [s for s in RETRO_SECTIONS if s != "Lessons"]
     )
 
     gate = _judge_p5(project_root)
@@ -1203,7 +1203,7 @@ def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_rep
 
 QA = "docs/project/qa.md"
 QA_SECTIONS = ["Test Plan", "Results", "Findings", "Fixes", "QA Decision", "Open Questions"]
-P6_STEPS = ["plan", "test", "triage", "fix", "close-fixes", "postmortem/reflect", "holistic-review/review"]
+P6_STEPS = ["plan", "test", "triage", "fix", "close-fixes", "retro/reflect", "holistic-review/review"]
 
 
 def _write_qa(project_root, sections=QA_SECTIONS):
@@ -1220,7 +1220,7 @@ def _judge_p6(project_root):
 def _prepare_p6_gate(project_root):
     _write_qa(project_root)
     _steps_done(project_root, P6_STEPS)
-    _write_postmortem(project_root)
+    _write_retro(project_root)
     _write_holistic_report(project_root)
 
 
@@ -1344,12 +1344,12 @@ def test_software_project_p6_judges_are_fresh_code_reviewer_and_qa_tester_and_th
     assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (5, 6, 7))
 
 
-def test_software_project_p6_gate_fails_without_a_postmortem_file(tmp_path):
+def test_software_project_p6_gate_fails_without_a_retro_file(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p6(project_root)
     _prepare_p6_gate(project_root)
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    (project_root / _postmortem_path(status)).unlink()
+    (project_root / _retro_path(status)).unlink()
 
     gate = _judge_p6(project_root)
 
@@ -1362,13 +1362,13 @@ def _steps_of(phase_id):
     return yaml.safe_load(extract_frontmatter(manifest.read_text(encoding="utf-8")).text)["steps"]
 
 
-def test_the_postmortem_is_the_last_step_of_p4_and_lands_before_the_holistic_review_in_p5_and_p6():
+def test_the_retro_is_the_last_step_of_p4_and_lands_before_the_holistic_review_in_p5_and_p6():
     # The lesson commits touch files outside `.ccpr-state/`, so they must come
     # before the holistic review or its report is stale.
-    assert _steps_of("p4-planning")[-1] == "postmortem/reflect"
+    assert _steps_of("p4-planning")[-1] == "retro/reflect"
     for phase_id in ("p5-sprint", "p6-qa"):
         steps = _steps_of(phase_id)
-        assert steps.index("postmortem/reflect") + 1 == steps.index("holistic-review/review")
+        assert steps.index("retro/reflect") + 1 == steps.index("holistic-review/review")
 
 
 def test_p6_step_prompts_carry_the_rules_the_engine_cannot_check():

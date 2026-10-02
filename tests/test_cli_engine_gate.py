@@ -176,7 +176,7 @@ def test_gate_judge_repeatable_flag_covers_multiple_criteria(tmp_path):
 
     assert result.returncode == 0
     status = run_ccpr(project_root, "status", "--json")
-    assert json.loads(status.stdout)["phase"] == "postmortem"
+    assert json.loads(status.stdout)["phase"] == "retro"
 
 
 # --- interactive TTY prompt path (--non-interactive is the only other way in) ---

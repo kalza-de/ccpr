@@ -84,8 +84,8 @@ def _reach_fix_phase(project_root, run_id):
     assert _current_phase(project_root) == "fix"
 
 
-def _reach_postmortem_phase(project_root, run_id):
-    """Walk `fix` through `review` to the start of `postmortem`. Assumes
+def _reach_retro_phase(project_root, run_id):
+    """Walk `fix` through `review` to the start of `retro`. Assumes
     `run_id` is already on `fix` (i.e. `_reach_fix_phase()` already ran).
     """
     # -- fix: exit[0] (command: tests) is machine-checked against the
@@ -110,19 +110,19 @@ def _reach_postmortem_phase(project_root, run_id):
     gate = _judge(project_root, "exit[1]")
     assert gate.returncode == 0
     assert json.loads(gate.stdout)["verdict"] == "passed"
-    assert _current_phase(project_root) == "postmortem"
+    assert _current_phase(project_root) == "retro"
 
 
 def _reach_dod_due(project_root, run_id, lesson_commit=None):
-    """Walk `postmortem` to the recipe's definition of done becoming due."""
-    _reach_postmortem_phase(project_root, run_id)
+    """Walk `retro` to the recipe's definition of done becoming due."""
+    _reach_retro_phase(project_root, run_id)
 
-    # -- postmortem: the shipped library phase, one machine-checked report. --
+    # -- retro: the shipped library phase, one machine-checked report. --
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    assert status["phase"] == "postmortem"
+    assert status["phase"] == "retro"
     _write_sections(
         project_root,
-        f"docs/postmortems/{run_id}-postmortem-{status['iteration']}.md",
+        f"docs/retros/{run_id}-retro-{status['iteration']}.md",
         ["What happened", "Went well", "Went wrong", "Lessons", "Proposals"],
     )
     if lesson_commit is not None:
@@ -178,7 +178,7 @@ def test_bugfix_recipe_walks_bug_outcome_start_to_close_via_the_cli(tmp_path):
     assert json.loads(runs_list.stdout)["open"] == []
 
 
-def test_bugfix_recipe_dod_still_passes_after_a_lesson_commit_in_the_postmortem(tmp_path):
+def test_bugfix_recipe_dod_still_passes_after_a_lesson_commit_in_the_retro(tmp_path):
     # The lesson commits land after the review's gate; nothing in the
     # definition of done is tied to HEAD, so they must not invalidate it.
     project_root = _make_real_project(tmp_path)
@@ -194,11 +194,11 @@ def test_bugfix_recipe_dod_still_passes_after_a_lesson_commit_in_the_postmortem(
     assert json.loads(closed.stdout)["verdict"] == "passed"
 
 
-def test_bugfix_recipe_postmortem_gate_fails_without_the_report(tmp_path):
+def test_bugfix_recipe_retro_gate_fails_without_the_report(tmp_path):
     project_root = _make_real_project(tmp_path)
     run_id = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json").stdout)["run"]
     _reach_fix_phase(project_root, run_id)
-    _reach_postmortem_phase(project_root, run_id)
+    _reach_retro_phase(project_root, run_id)
     assert run_ccpr(project_root, "step", "done", "reflect").returncode == 0
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")

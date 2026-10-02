@@ -108,7 +108,7 @@ def test_check_invalid_file_exits_one_with_a_path_line():
 def test_check_on_repo_discovers_the_shipped_agents_recipes_and_phases():
     # agents/ ships 15 subagent definitions (IC-25); recipes/ ships
     # the tutor recipe (IC-27); phases/ ships tutor's explain phase
-    # (IC-27) plus the holistic-review and postmortem library phases
+    # (IC-27) plus the holistic-review and retro library phases
     # (IC-26). The exact count is derived from the same directories
     # `ccpr check` itself scans (DEFAULT_SCAN_DIRS) rather than
     # hard-coded, so this test never needs bumping again as more of any

@@ -14,7 +14,7 @@ phases:
       needs_feature: "handoff:feature-request"
   - use: fix
   - use: review
-  - use: postmortem
+  - use: retro
 dod:
   - type: manual
     check: "the ticket is closed"

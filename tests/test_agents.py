@@ -39,7 +39,7 @@ FORBIDDEN_SUBSTRINGS = (
     "handover",
     # Strips the old confidence-scored instinct *store*/decay
     # instructions out of agent persona bodies specifically -- not a
-    # repo-wide ban. ccpr's postmortem phase legitimately uses
+    # repo-wide ban. ccpr's retro phase legitimately uses
     # "Instinct:"/"Instinct-Revoked:" as its own commit-trailer
     # convention (see tests/test_shipped_phases.py), which is a
     # different, narrower thing: a learning incorporated as a change,

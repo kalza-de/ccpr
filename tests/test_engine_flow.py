@@ -1022,9 +1022,9 @@ def test_bugfix_walk_happy_path_through_every_phase(project):
 
     state = flow.step_done(resolution, project, state.run, "code-review")
     state = flow.gate_passed(resolution, project, state.run)
-    assert state.phase == "postmortem"
+    assert state.phase == "retro"
 
-    state = flow.step_done(resolution, project, state.run, "write-postmortem")
+    state = flow.step_done(resolution, project, state.run, "write-retro")
     state = flow.gate_passed(resolution, project, state.run)
     assert flow.next_action(resolved, state) == flow.DodDue(recipe="bugfix")
 

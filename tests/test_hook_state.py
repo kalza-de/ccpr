@@ -956,10 +956,10 @@ def test_the_main_session_may_write_any_agents_memory_directory(tmp_path):
         ("Edit", ".claude/agent-memory/senior-developer/MEMORY.md"),
         ("Write", ".claude/rules/testing.md"),
         ("Edit", ".claude/rules/testing.md"),
-        ("Write", "docs/postmortems/run-1.md"),
+        ("Write", "docs/retros/run-1.md"),
     ],
 )
-def test_the_main_session_may_write_what_the_postmortem_step_writes(tmp_path, tool_name, path):
+def test_the_main_session_may_write_what_the_retro_step_writes(tmp_path, tool_name, path):
     payload = _payload(tool_name=tool_name, tool_input={"file_path": path, "content": "x"})
 
     assert _decide(payload, project_root=tmp_path).allowed
@@ -971,12 +971,12 @@ def test_the_main_session_may_write_what_the_postmortem_step_writes(tmp_path, to
         "git add -- .claude/agent-memory/debugger/MEMORY.md",
         'git commit -m "docs: remember to run the migrations first" -m "Instinct: run the migrations first" '
         "-- .claude/agent-memory/debugger/MEMORY.md",
-        "git add -- .claude/rules/testing.md docs/postmortems/run-1.md",
+        "git add -- .claude/rules/testing.md docs/retros/run-1.md",
         'git commit -m "docs: keep tests independent" -m "Instinct: keep tests independent" -- .claude/rules/testing.md',
-        'git commit -m "docs: record the postmortem" -- docs/postmortems/run-1.md',
+        'git commit -m "docs: record the retro" -- docs/retros/run-1.md',
     ],
 )
-def test_the_main_session_may_commit_what_the_postmortem_step_writes(tmp_path, command):
+def test_the_main_session_may_commit_what_the_retro_step_writes(tmp_path, command):
     payload = _payload(tool_name="Bash", tool_input={"command": command})
 
     assert _decide(payload, project_root=tmp_path).allowed

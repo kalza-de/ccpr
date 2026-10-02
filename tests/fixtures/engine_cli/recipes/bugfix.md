@@ -2,7 +2,7 @@
 id: bugfix
 version: 1
 title: Bugfix
-summary: Fixture bugfix-like recipe for the engine CLI test suite (triage -> fix -> review -> postmortem).
+summary: Fixture bugfix-like recipe for the engine CLI test suite (triage -> fix -> review -> retro).
 work_item:
   mode: optional
 phases:
@@ -12,7 +12,7 @@ phases:
       not_reproducible: "end:rejected"
   - use: fix
   - use: review
-  - use: postmortem
+  - use: retro
 dod:
   - type: command
     run: tests

@@ -94,20 +94,20 @@ def test_every_git_command_of_an_orchestrator_step_is_allowed_by_the_guard(step_
     assert denied == []
 
 
-@pytest.mark.parametrize("step_file", ["p5-sprint/close-stories.md", "setup/commit.md", "specialize/apply.md", "postmortem/reflect.md"])
+@pytest.mark.parametrize("step_file", ["p5-sprint/close-stories.md", "setup/commit.md", "specialize/apply.md", "retro/reflect.md"])
 def test_the_steps_that_commit_give_the_guard_something_to_check(step_file):
     commands = _commit_commands(REPO_ROOT / "phases" / step_file)
 
     assert any(command.startswith("git commit") for command in commands)
 
 
-def test_the_postmortem_step_commits_a_rules_file_and_a_memory_file_each_on_its_own():
-    commands = _commit_commands(REPO_ROOT / "phases" / "postmortem" / "reflect.md")
+def test_the_retro_step_commits_a_rules_file_and_a_memory_file_each_on_its_own():
+    commands = _commit_commands(REPO_ROOT / "phases" / "retro" / "reflect.md")
 
     commits = [command for command in commands if command.startswith("git commit")]
     assert any(".claude/rules/" in command for command in commits)
     assert any(".claude/agent-memory/" in command and "MEMORY.md" in command for command in commits)
-    assert all("Instinct:" in command for command in commits if "docs/postmortems" not in command)
+    assert all("Instinct:" in command for command in commits if "docs/retros" not in command)
 
 
 def test_no_step_recipe_or_orchestrator_file_tells_anyone_to_git_add_or_commit_the_state_dir():
