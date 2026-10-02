@@ -136,7 +136,16 @@ def test_the_setup_phase_and_the_architecture_phase_reference_the_same_two_steps
     setup = _frontmatter("phases", "setup", "manifest.md")
     architecture = _frontmatter("phases", "p3-architecture", "manifest.md")
 
-    assert setup["steps"] == ["detect", "ask", "write", "check", "specialize/facts", "specialize/apply", "commit"]
+    assert setup["steps"] == [
+        "detect",
+        "ask",
+        "write",
+        "check",
+        "specialize/facts",
+        "specialize/apply",
+        "constitution",
+        "commit",
+    ]
     assert architecture["steps"] == ["architecture", "infrastructure", "specialize/facts", "specialize/apply"]
     assert "system-architekt" in setup["team"]
 
@@ -159,7 +168,7 @@ def test_the_architecture_phase_requires_the_stack_sheet_and_the_humans_confirma
 def test_the_setup_recipe_asks_the_human_to_confirm_the_memory_blocks_in_its_definition_of_done():
     dod = _frontmatter("recipes", "project-setup.md")["dod"]
 
-    assert [c["type"] for c in dod] == ["artifact", "manual", "manual", "manual", "manual"]
+    assert [c["type"] for c in dod] == ["artifact", "manual", "manual", "manual", "manual", "artifact"]
     assert ".claude/agent-memory" in dod[4]["check"]
 
 

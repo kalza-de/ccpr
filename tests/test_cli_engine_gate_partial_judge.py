@@ -2,7 +2,8 @@
 misdirected `--judge` is an error and records nothing.
 
 Uses the real `project-setup` recipe, whose definition of done has four
-pending manual criteria (dod[1] to dod[4]) and one machine-checked one (dod[0]).
+pending manual criteria (dod[1] to dod[4]) and two machine-checked ones (dod[0] and
+dod[5], the constitution file).
 """
 
 import json
@@ -13,8 +14,20 @@ from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, ru
 def _project_at_dod_gate(tmp_path):
     project_root = make_project(tmp_path, config=DEFAULT_CONFIG, source_root=REPO_ROOT)
     run_ccpr(project_root, "runs", "start", "project-setup")
-    for step_id in ("detect", "ask", "write", "check", "specialize/facts", "specialize/apply", "commit"):
+    for step_id in (
+        "detect",
+        "ask",
+        "write",
+        "check",
+        "specialize/facts",
+        "specialize/apply",
+        "constitution",
+        "commit",
+    ):
         run_ccpr(project_root, "step", "done", step_id)
+    constitution = project_root / ".claude" / "rules" / "constitution.md"
+    constitution.parent.mkdir(parents=True)
+    constitution.write_text("## Must\n\n## Should\n", encoding="utf-8")
     assert run_ccpr(project_root, "gate").returncode == 0  # phase gate, passes trivially
     return project_root
 
