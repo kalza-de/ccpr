@@ -199,8 +199,9 @@ criteria and only judges the result.
   `sight` (propose a target per entry), `decide` (the human decides per
   entry), `transfer` (carry it out, then `ccpr inbox resolve`). Targets:
   a work item (`ccpr item add`; deferring is one with low priority), an
-  instinct (as in `retro`) or a rejection; never an immediate fix, that is
-  a bug item for `bugfix`. Exit and DoD: the `inbox` criterion (no open
+  instinct (as in `retro`), a constitution rule (written into
+  `.claude/rules/constitution.md`, see "Project constitution") or a
+  rejection; never an immediate fix, that is a bug item for `bugfix`. Exit and DoD: the `inbox` criterion (no open
   entry, nothing waiting in `incoming/`), the phase also a `manual` confirmation by the human. No report:
   the decision lives in the entry's `reference` or `reason`. Then `retro`.
 - **`project-setup`**: configure `ccpr.config.yml` with the human. One
@@ -208,8 +209,9 @@ criteria and only judges the result.
   (`detect`, `write --dry-run`, `write`, `show` plus an `init`
   self-test); never hand-written YAML. Then the shared `specialize`
   steps record the stack in `docs/project/stack.md` and, once the human
-  confirmed, give the agents stack rules in their project memory. Re-running
-  it reconfigures. See
+  confirmed, give the agents stack rules in their project memory, and the
+  `constitution` step writes the project's rules with the human (see
+  "Project constitution"). Re-running it reconfigures. See
   `recipes/project-setup.md`.
 - **`software-project`**: from discovery to a finished epic. Under
   construction: P0 to P4 exist so far. `p0-discovery` (`konzeptor` +
@@ -257,6 +259,45 @@ Reusable phases in `phases/*/manifest.md`, usable by any recipe:
   the phase's exit check; the human gets a short list of what was written.
   Used by `bugfix` and `inbox-triage` and, as the shared step `retro/reflect`, by
   `p4-planning`, `p5-sprint` and `p6-qa`.
+
+## Project constitution
+
+The rules a project decides on top of the law live in
+`.claude/rules/constitution.md`, in the project, not in ccpr. Two sections,
+one rule per bullet, ids stable and never reused:
+
+```
+## Must
+
+- C1: No personal data leaves the EU.
+
+## Should
+
+- C2: Prefer boring technology.
+```
+
+A **Must** rule is never broken, a **Should** rule is advice.
+
+- **Read by**: the orchestrator (Claude Code loads `.claude/rules/` by
+  itself) and every subagent (the `SubagentStart` hook hands it the rules,
+  read from the file at run time; a missing file adds nothing).
+- **Checked by**: a `review` criterion "no Must rule is broken", over the diff
+  and the commit messages of the range, in `holistic-review`, in the bugfix
+  `review` phase and in `p3-architecture` (decisions in
+  `docs/project/architecture.md`; that review may also propose missing Must
+  rules to the human). A project without the file passes. The `p5-sprint`
+  and `p6-qa` iteration reviews use the same step document, so a broken Must
+  rule there is a Critical finding in the report.
+- **Written by**: the human decides, the orchestrator writes. The
+  `constitution` step of `project-setup` derives candidates from the code,
+  `docs/project/stack.md` and ADRs, asks four fixed questions (data
+  protection, hosting, licensing, security) and the human confirms each rule;
+  a re-run revises it. An inbox entry can become a rule too
+  (`inbox-triage`). `retro` only proposes a change in its report. The state
+  guard keeps subagents from writing `.claude/rules/**`.
+- **Boundary**: a legal regime that applies (e.g. GDPR) is not a rule; it
+  goes to `regulatory:` in `ccpr.config.yml`. The constitution holds what the
+  project decides on top of that.
 
 ## Project configuration: `ccpr config`
 
@@ -325,8 +366,8 @@ Whoever can edit `ccpr.config.yml` still influences the tracker, the
 input blocks rather than allows) and context hooks (they never block):
 
 - team guard: only the run's team, judges and a small core pack may start,
-- state guard: protects `.ccpr-state/`, `.ccpr-local/`, `.ccpr/`, `.git/` and
-  agent memory from writes; a Bash command naming `.ccpr-state`, `.ccpr/`, `.git`
+- state guard: protects `.ccpr-state/`, `.ccpr-local/`, `.ccpr/`, `.git/`,
+  `.claude/rules/` (main session only) and agent memory from writes; a Bash command naming `.ccpr-state`, `.ccpr/`, `.git`
   and the like is denied outright, reads included (use Read/Grep or
   `ccpr status`); invoking `.ccpr/bin/ccpr` is exempt. It also keeps engine
   transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind`,
@@ -341,8 +382,9 @@ input blocks rather than allows) and context hooks (they never block):
 - MCP tool guard: limits MCP tools per phase (`mcp_tools`),
 - SessionStart and UserPromptSubmit context hooks: inject the
   orchestrator brief, open runs and a one-line status,
-- SubagentStart context hook: tells each new subagent which step document of
-  the bound run to read first.
+- SubagentStart context hook: gives every new subagent the project
+  constitution's rules (see "Project constitution") and tells a subagent
+  named by a current step of the bound run which step document to read first.
 
 `hooks/registry.yml` lists what `init` registers. Each guard needs a
 test module under `tests/hooks/` (allowed/forbidden/broken input;

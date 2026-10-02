@@ -59,7 +59,7 @@ Claude Code hooks documentation (24.09.2026).
   Roughly 110 characters (~28 tokens) and under 150 ms; the session
   brief is ~2.5-3 KB once per session.
 
-- `SubagentStart` points a new subagent at the current step document.
+- `SubagentStart` gives a new subagent the project constitution's rules (every subagent, read from `.claude/rules/constitution.md` at run time) and points it at the current step document.
   A live run showed the orchestrator briefing a debugger from habit while
   the step document said the triage note was the only output; every rule
   that only lived in prose wobbled, every hook-enforced one held. Context
