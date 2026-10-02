@@ -65,10 +65,12 @@ denies writes into protected zones:
   form (quotes, backslashes and `${...}` expansions removed), like the
   transitions below.
 - Engine run transitions (`ccpr gate`, `step`, `outcome`, `decide`,
-  `runs start|select|bind`, `sprint start`, `inbox mark-seen`): the main session only. A
-  subagent could otherwise judge its own gate or advance a run; the
-  orchestrator is the single caller. Read-only commands (`status`, `next`,
-  `roadmap`, `runs`, `inbox` listings, `check`) stay open to subagents,
+  `runs start|select|bind`, `sprint start`, `inbox ingest|mark-seen`): the main
+  session only. A subagent could otherwise judge its own gate or advance a
+  run; the orchestrator is the single caller. Read-only commands (`status`,
+  `next`, `roadmap`, `runs`, `inbox`, `check`) stay open to subagents: `ccpr
+  inbox` only reads, while `ccpr inbox ingest` writes (it moves files from
+  `incoming/` into `entries/` or `rejected/`) and is therefore a transition,
   and work items keep the per-agent rule above (planning is not a run
   transition). The command text is matched both as written and after
   removing backslashes, quotes and `${...}` expansions (`$IFS` read as a
@@ -157,25 +159,18 @@ globs such as `.cl*`, and quote or escape splitting inside the name
 (`.cl''aude`, `.cl\aude`, `${d}ude`), which is not matched. A drifting agent that names the directory is
 stopped; a deliberate one is not.
 
-Policy shifts to know about: there is no read-only-agent Bash rule any
-more (no shipped agent has Bash without Write/Edit), so built-in agents
-with Bash, such as Explore and claude-code-guide, are bound by the
-fragments only. Previously their Bash was denied outright, by accident
-of the allowlist. Bare `run-hashes` and `ccpr/sessions` substrings
-over-block on purpose. `.git` protection is not complete: `git
+There is no read-only-agent Bash rule (no shipped agent has Bash without
+Write/Edit), so built-in agents with Bash, such as Explore and
+claude-code-guide, are bound by the fragments only. Bare `run-hashes` and
+`ccpr/sessions` substrings over-block on purpose. `.git` protection is not complete: `git
 update-ref`, `git config core.hooksPath` and `git -C` without naming
 `.git` are out of reach.
 
 Why coarse: the guard serves a drifting or over-eager agent (a naive
 `sed -i`, `echo >`, `cp` onto a protected path), not a deliberately
-adversarial one, which a PreToolUse hook cannot stop. Earlier versions
-tried to prove commands read-only (an allowlist, redirect handling,
-segment splitting); that was a growing pile of parsing whose false
-positives and bypasses kept needing new rules, and it still could not
-see through `python -c` or variable expansion. A blocklist of write
-commands was rejected earlier for missing whole classes (`git apply`,
-`git update-index`, `patch`, `rsync`, `curl -o`); a fragment rule does
-not depend on the command.
+adversarial one, which a PreToolUse hook cannot stop. A fragment rule does
+not depend on what the command does, so it needs no parsing and has no
+per-command bypass to chase.
 
 Trade-off: **reading protected state through Bash is denied too**
 (`cat .ccpr-state/runs/x.md`). Reads go through the Read/Grep tools or
@@ -221,6 +216,17 @@ dir, not in the tree), their protection is the guard and the reviewable diff.
   state guard missed the write that produced it.
 - Guards are pattern matchers over tool input; they add guard code that
   must be kept small and tested.
+
+## Rejected alternatives
+
+- **Proving a Bash command read-only** (an allowlist, redirect handling,
+  segment splitting). It was a growing pile of parsing whose false
+  positives and bypasses kept needing new rules, and it still could not
+  see through `python -c` or variable expansion. The allowlist also denied
+  the Bash of built-in agents outright, by accident rather than by design.
+- **A blocklist of write commands.** It misses whole classes (`git apply`,
+  `git update-index`, `patch`, `rsync`, `curl -o`); the fragment rule does
+  not depend on the command.
 
 ## Accepted risks
 

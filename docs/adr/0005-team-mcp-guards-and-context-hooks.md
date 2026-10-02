@@ -104,8 +104,12 @@ normal/degrades-gracefully tests (`tests/test_hook_context_coverage.py`).
 
 - Both guards inherit the limits in ADR 0001; they judge intent at
   decision time.
-- The team guard identifies subagents by the payload's `agent_type`; a
-  payload it cannot resolve is treated conservatively.
+- The team guard decides on the requested `tool_input.subagent_type`, not on
+  who is calling: it never reads `agent_type` or `agent_id`, so the main
+  session and any subagent face the same allowed set, which depends only on
+  the session's run and phase. A payload it cannot resolve (no
+  `subagent_type` on an `Agent` call, no readable run) is blocked; a `Task`
+  call without `subagent_type` passes as not being a subagent launch.
 - The live behaviours (status line after a phase change, `SessionStart`
   after `/compact`, `CCPR_SESSION_ID` in the environment) need a manual
   check in a real Claude Code session; only the recompute logic is
