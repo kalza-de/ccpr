@@ -13,7 +13,7 @@ thing being guarded against is a *code path that could exist* -- a
 mock only proves the paths a test happens to exercise stay clean.
 
 A plain substring/name scan like this one can still be evaded by an
-import alias it doesn't happen to list (`import ccpr.engine.atomic as
+import alias it doesn't happen to list (`import ccpr.atomic as
 _x; _x.write_text(...)`) -- `tests/test_cli_engine_state_write_guard.py`
 is the belt-and-suspenders complement: a *runtime* check that patches
 the one primitive every real mutation funnels through and inspects
@@ -34,7 +34,7 @@ FORBIDDEN_PATTERNS = (
     "runs_mod.update(",
     "dataclasses.replace(run_state",
     "dataclasses.replace(run",
-    "atomic.write_text(",
+    "atomic.write_atomic(",
     "gitops.commit_only(",
     "gitops.commit_deletion(",
     "._write(",

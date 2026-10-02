@@ -547,7 +547,7 @@ def test_set_status_raises_on_a_leaf_symlinked_entry_file(project, tmp_path):
     Unfixed, `document.load_markdown_document()` would follow the
     symlink, parse it successfully, and `set_status()` would return
     *normally* (then clobber the symlink with the merged content via
-    `atomic.write_text()`'s `os.replace()`, the same effect already
+    `atomic.write_atomic()`'s `os.replace()`, the same effect already
     proven for `_bump_occurrence()` above) -- it would not raise at
     all. A parse-broken planted file (plain text, no frontmatter fence)
     would already raise `InboxEntryError` before this fix too, via the

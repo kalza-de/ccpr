@@ -3,13 +3,13 @@ static source scan: every actual write to run/session/inbox state
 during a full drive of the engine CLI must originate from *inside*
 `ccpr.engine`, never directly from a `ccpr.commands` module.
 
-A source-text scan for `"atomic.write_text("` etc. can be evaded by an
+A source-text scan for `"atomic.write_atomic("` etc. can be evaded by an
 import alias a static pattern list doesn't happen to list (`import
-ccpr.engine.atomic as A; A.write_text(...)`); this instead patches the
+ccpr.atomic as A; A.write_atomic(...)`); this instead patches the
 one real write primitive every engine mutation ultimately funnels
-through (`ccpr.engine.atomic.write_text()`) and inspects each call's
+through (`ccpr.atomic.write_atomic()`) and inspects each call's
 actual immediate caller module at runtime -- so it can't be fooled by
-how the call was spelled, only by not calling `atomic.write_text` at
+how the call was spelled, only by not calling `atomic.write_atomic` at
 all (which would mean nothing was persisted, not that a command module
 snuck a write past the engine).
 
@@ -20,7 +20,7 @@ specifically so the monkeypatch is visible to the code under test.
 import inspect
 
 from ccpr.commands import gate_cmd, inbox_cmd, runs_cmd, steps_cmd
-from ccpr.engine import atomic as atomic_mod
+from ccpr import atomic as atomic_mod
 
 from _cli_engine_test_helpers import make_project
 
@@ -31,16 +31,16 @@ def test_every_state_write_originates_inside_ccpr_engine(tmp_path, monkeypatch):
     monkeypatch.setenv("CCPR_SESSION_ID", "guard-test-session")
 
     caller_modules = []
-    original_write_text = atomic_mod.write_text
+    original_write_text = atomic_mod.write_atomic
 
     def spy(path, content):
-        # index 0 is this spy frame itself, index 1 is atomic.write_text()'s
+        # index 0 is this spy frame itself, index 1 is atomic.write_atomic()'s
         # actual immediate caller -- the frame we care about.
         caller_frame = inspect.stack()[1]
         caller_modules.append(caller_frame.frame.f_globals.get("__name__", ""))
         return original_write_text(path, content)
 
-    monkeypatch.setattr(atomic_mod, "write_text", spy)
+    monkeypatch.setattr(atomic_mod, "write_atomic", spy)
 
     # Drive a representative slice of every write-producing subcommand:
     # runs start (+ session bind), step done, outcome, gate --judge,
@@ -63,6 +63,6 @@ def test_every_state_write_originates_inside_ccpr_engine(tmp_path, monkeypatch):
     assert inbox_cmd.run([], ccpr_root) == 0
     assert inbox_cmd.run(["mark-seen"], ccpr_root) == 0
 
-    assert caller_modules, "expected at least one atomic.write_text() call during this drive"
+    assert caller_modules, "expected at least one atomic.write_atomic() call during this drive"
     offenders = sorted({m for m in caller_modules if not m.startswith("ccpr.engine")})
     assert not offenders, f"state write(s) originated outside ccpr.engine: {offenders}"

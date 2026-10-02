@@ -577,7 +577,7 @@ def test_a_write_op_does_not_mislabel_an_oserror_from_its_own_body_as_a_lock_pro
     def _boom(*args, **kwargs):
         raise OSError("disk full (simulated)")
 
-    monkeypatch.setattr(workitems_files.atomic, "write_text", _boom)
+    monkeypatch.setattr(workitems_files.atomic, "write_atomic", _boom)
 
     with pytest.raises(OSError, match="disk full"):
         provider.create_milestone("Sprint 24")
