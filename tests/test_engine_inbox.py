@@ -376,6 +376,19 @@ def test_set_status_rejected_requires_a_reason(project):
     assert inbox.list_entries(project, status="rejected")[0].reason == "stale, already fixed upstream"
 
 
+def test_set_status_refuses_an_entry_that_is_already_resolved(project):
+    _write_incoming(project, "f1.md")
+    inbox.ingest(project)
+    entry_id = inbox.list_entries(project)[0].fingerprint
+    inbox.set_status(project, entry_id, "converted", reference="BUG-42")
+
+    with pytest.raises(inbox.InboxEntryError, match="already converted"):
+        inbox.set_status(project, entry_id, "rejected", reason="changed my mind")
+
+    [entry] = inbox.list_entries(project)
+    assert (entry.status, entry.reference, entry.reason) == ("converted", "BUG-42", None)
+
+
 def test_set_status_raises_for_an_unknown_entry_id(project):
     with pytest.raises(inbox.EntryNotFoundError):
         inbox.set_status(project, "0" * 16, "converted", reference="x")
