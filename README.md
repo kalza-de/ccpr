@@ -81,7 +81,7 @@ Resolution rules, the same for every subcommand:
 | `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. Reports when the run closed. |
 | `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). All pending criteria of the gate must be judged in one call (one `--judge` each); a partial or non-pending judgement records nothing and exits `2`. A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. Inside Claude Code, judging a `manual` criterion (and `decide`) triggers a permission prompt for the human. |
 | `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision (repeat-phase choice, or after three gate failures: `retry`, `pass-with-conditions`, `abort`). `--defer`/`--item`/`--milestone` only with `pass-with-conditions`. |
-| `inbox [--all]`, `inbox ingest`, `inbox mark-seen` | `inbox` lists findings (read-only); `ingest` moves the files agents filed in `incoming/` into entries; `mark-seen` resets the "new" count. |
+| `inbox [--all]`, `inbox ingest`, `inbox mark-seen`, `inbox resolve <id> (--ref <ref> \| --reject <reason>)` | `inbox` lists findings (read-only); `ingest` moves the files agents filed in `incoming/` into entries; `mark-seen` resets the "new" count; `resolve` closes an open entry as `converted` (`--ref`: a work-item id or commit hash) or `rejected` (`--reject`: the reason), exactly one of the two. A resolved entry is final; main session only. |
 | `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone, sprint. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --sprint --state`; `--sprint <name>` assigns an existing sprint, `set --clear-sprint` removes it. `set --state in-progress` assigns the item to your tracker login and is refused (exit `4`) when it is assigned to someone else, unless `--take-over` is given after a human confirmed. |
 | `milestone add\|list` | Project-wide milestones (`add <name> [--target YYYY-MM-DD] [--description ...]`). |
 | `roadmap` | Read-only view: per milestone, target date, counts, overdue flag, open items; plus open items without a milestone. |
@@ -115,6 +115,11 @@ its next boundary commit. Two `workitems`
 gate checks read the sprint of the current iteration: `sprint-planned` (at
 least one item of the run's epic carries it) and `sprint-done` (every such
 item is `done` or `wont-do`; the report lists each with its state).
+
+The `inbox` criterion (`- type: inbox`, no other fields) passes when no inbox
+entry is `open`, and otherwise lists the open entry ids. It is a type of its
+own, not a `workitems` check: it reads only the inbox and so needs no
+work-item provider. Findings not yet ingested are not entries and not counted.
 
 ## Validating files: `ccpr check`
 
@@ -187,6 +192,16 @@ criteria and only judges the result.
   regression test, then the minimal change), `review` (`code-reviewer` +
   `senior-developer`, closed by a *fresh* `code-reviewer` re-check,
   diffing from the run's start commit), then `retro`.
+- **`inbox-triage`**: work off the open inbox entries, started by hand,
+  no work item. One `inbox-sight` phase (team `project-planner` +
+  `security-master`, consulted only) of orchestrator steps: `ingest`,
+  `sight` (propose a target per entry), `decide` (the human decides per
+  entry), `transfer` (carry it out, then `ccpr inbox resolve`). Targets:
+  a work item (`ccpr item add`; deferring is one with low priority), an
+  instinct (as in `retro`) or a rejection; never an immediate fix, that is
+  a bug item for `bugfix`. Exit and DoD: the `inbox` criterion (no open
+  entry), the phase also a `manual` confirmation by the human. No report:
+  the decision lives in the entry's `reference` or `reason`. Then `retro`.
 - **`project-setup`**: configure `ccpr.config.yml` with the human. One
   `setup` phase of orchestrator steps that drive `ccpr config`
   (`detect`, `write --dry-run`, `write`, `show` plus an `init`
@@ -239,7 +254,7 @@ Reusable phases in `phases/*/manifest.md`, usable by any recipe:
   report for the human to decide; never a file inside `.ccpr/`. "Nothing
   learned" is valid. Writes `docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
   the phase's exit check; the human gets a short list of what was written.
-  Used by `bugfix` and, as the shared step `retro/reflect`, by
+  Used by `bugfix` and `inbox-triage` and, as the shared step `retro/reflect`, by
   `p4-planning`, `p5-sprint` and `p6-qa`.
 
 ## Project configuration: `ccpr config`
