@@ -10,11 +10,29 @@ import re
 from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr
 
 
-SETUP_STEPS = ("detect", "ask", "write", "check", "specialize/facts", "specialize/apply", "commit")
+SETUP_STEPS = (
+    "detect",
+    "ask",
+    "write",
+    "check",
+    "specialize/facts",
+    "specialize/apply",
+    "constitution",
+    "commit",
+)
+
+CONSTITUTION = ".claude/rules/constitution.md"
+EMPTY_CONSTITUTION = "# Constitution\n\n## Must\n\n## Should\n"
 
 
 def _make_real_project(tmp_path, *, config=DEFAULT_CONFIG):
     return make_project(tmp_path, config=config, source_root=REPO_ROOT)
+
+
+def _write_constitution(project_root, text=EMPTY_CONSTITUTION):
+    path = project_root / CONSTITUTION
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
 
 
 def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
@@ -41,6 +59,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
     for step_id in SETUP_STEPS:
         step_done = run_ccpr(project_root, "step", "done", step_id)
         assert step_done.returncode == 0, step_done.stderr
+    _write_constitution(project_root)
 
     # The phase itself has no exit criteria (`exit: []`) -- the gate
     # passes trivially and the run moves straight to the recipe's
@@ -67,6 +86,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
     assert preview_report["verdict"] is None
     statuses = {c["id"]: c["status"] for c in preview_report["criteria"]}
     assert statuses["dod[0]"] == "pass"
+    assert statuses["dod[5]"] == "pass"  # the constitution file, empty but with both headings
     assert statuses["dod[1]"] == "pending"
     assert statuses["dod[2]"] == "pending"
     assert statuses["dod[3]"] == "pending"
@@ -136,14 +156,14 @@ def test_recipe_dod_asks_the_human_to_confirm_the_setup_is_committed():
     assert "committed" in recipe_text
 
 
-def test_check_is_followed_by_the_shared_specialize_steps_and_then_the_commit(tmp_path):
+def test_check_is_followed_by_the_shared_specialize_steps_then_the_constitution_and_the_commit(tmp_path):
     project_root = _make_real_project(tmp_path)
     assert run_ccpr(project_root, "runs", "start", "project-setup").returncode == 0
     for step_id in ("detect", "ask", "write", "check"):
         assert run_ccpr(project_root, "step", "done", step_id).returncode == 0
 
     seen = []
-    for step_id in ("specialize/facts", "specialize/apply", "commit"):
+    for step_id in ("specialize/facts", "specialize/apply", "constitution", "commit"):
         action = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
         seen.append(action["agents"])
         assert run_ccpr(project_root, "step", "done", step_id).returncode == 0
@@ -151,6 +171,7 @@ def test_check_is_followed_by_the_shared_specialize_steps_and_then_the_commit(tm
     assert seen == [
         {"specialize/facts": "system-architekt"},
         {"specialize/apply": "orchestrator"},
+        {"constitution": "orchestrator"},
         {"commit": "orchestrator"},
     ]
 
@@ -159,3 +180,68 @@ def test_commit_step_names_agent_memory_as_a_setup_path_when_present():
     step_text = (REPO_ROOT / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
 
     assert ".claude/agent-memory" in step_text
+
+
+def _constitution_step_text():
+    return " ".join((REPO_ROOT / "phases" / "setup" / "constitution.md").read_text(encoding="utf-8").split())
+
+
+def test_constitution_step_is_the_orchestrators_and_writes_only_the_constitution_file():
+    text = (REPO_ROOT / "phases" / "setup" / "constitution.md").read_text(encoding="utf-8")
+
+    assert "agent: orchestrator" in text
+    assert f"- {CONSTITUTION}" in text  # the declared output
+
+
+def test_constitution_step_asks_the_four_fixed_questions_and_confirms_rule_by_rule():
+    text = _constitution_step_text().lower()
+
+    for topic in ("data protection", "hosting", "licensing", "security"):
+        assert topic in text
+    assert "one by one" in text
+    assert "docs/project/stack.md" in text
+
+
+def test_constitution_step_keeps_legal_regimes_out_of_the_rules():
+    text = _constitution_step_text()
+
+    assert "regulatory:" in text
+    assert "ccpr.config.yml" in text
+    assert "GDPR" in text
+
+
+def test_constitution_step_documents_the_file_format_and_stable_ids():
+    text = _constitution_step_text()
+
+    assert "## Must" in text and "## Should" in text
+    assert "- C<n>: <one sentence>" in text
+    assert "never reused" in text
+    assert "git log" in text  # the highest id ever used is read from the history
+
+
+def test_constitution_step_explains_the_empty_result_and_the_rerun():
+    text = _constitution_step_text()
+
+    assert "no rules" in text
+    assert "re-run" in text.lower()
+
+
+def test_dod_checks_that_the_constitution_file_exists_with_both_headings():
+    recipe_text = (REPO_ROOT / "recipes" / "project-setup.md").read_text(encoding="utf-8")
+    front = recipe_text.split("---")[1]
+
+    assert f"path: {CONSTITUTION}" in front
+    assert "- Must" in front and "- Should" in front
+
+
+def test_dod_fails_without_the_constitution_file(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    assert run_ccpr(project_root, "runs", "start", "project-setup").returncode == 0
+    for step_id in SETUP_STEPS:
+        assert run_ccpr(project_root, "step", "done", step_id).returncode == 0
+    assert run_ccpr(project_root, "gate", "--json").returncode == 0
+
+    gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
+
+    by_id = {c["id"]: c for c in json.loads(gate.stdout)["criteria"]}
+    assert by_id["dod[5]"]["status"] == "fail"
