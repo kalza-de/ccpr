@@ -652,4 +652,7 @@ def test_a_judgement_with_an_invalid_config_asks_and_names_the_config_and_the_is
 def test_a_subagent_is_denied_config_writes_and_item_mutations_in_every_invocation_spelling(entry, subcommand):
     result = _decide(f"{entry} {subcommand}", agent_type="senior-developer")
 
+    # The reason names the subcommand rule, so another rule (the `.ccpr/` fragment)
+    # blocking the command cannot make this pass.
     assert not result.allowed
+    assert f"may not run {' '.join(subcommand.split()[:2])!r}" in result.reason
