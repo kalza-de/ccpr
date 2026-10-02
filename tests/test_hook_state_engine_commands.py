@@ -642,3 +642,14 @@ def test_a_judgement_with_an_invalid_config_asks_and_names_the_config_and_the_is
     assert result.asks_human
     assert str(config_path) in result.reason
     assert "bogus_field" in result.reason
+
+
+@pytest.mark.parametrize("entry", ["python -m ccpr.cli", "python3 scripts/ccpr/cli.py", "python3 .ccpr/scripts/ccpr/cli.py"])
+@pytest.mark.parametrize(
+    "subcommand",
+    ["config write --answers a.yml", "config propose-mappings", "item add --title x --type task --priority low"],
+)
+def test_a_subagent_is_denied_config_writes_and_item_mutations_in_every_invocation_spelling(entry, subcommand):
+    result = _decide(f"{entry} {subcommand}", agent_type="senior-developer")
+
+    assert not result.allowed
