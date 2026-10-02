@@ -6,6 +6,7 @@ files, per recipe.
 
 import os
 import shutil
+import signal
 from pathlib import Path
 
 import pytest
@@ -579,14 +580,33 @@ def test_set_status_raises_on_a_leaf_symlinked_entry_file(project, tmp_path):
 # -- hardening: TOCTOU close, batch isolation, corrupt-entry safety, races --
 
 
-def test_read_no_follow_refuses_to_read_through_a_symlink(project, tmp_path):
+def test_a_symlink_in_incoming_is_skipped_not_read(project, tmp_path):
     target = tmp_path / "outside-secret.md"
     target.write_text("target content\n", encoding="utf-8")
     link = _incoming_dir(project) / "link.md"
     os.symlink(target, link)
 
-    with pytest.raises(OSError):
-        inbox._read_no_follow(link, inbox.MAX_INCOMING_SIZE)
+    result = inbox.ingest(project)
+
+    assert [(o.name, o.status) for o in result.outcomes] == [("link.md", "skipped")]
+
+
+def test_a_fifo_in_incoming_is_skipped_without_hanging(project):
+    fifo_path = _incoming_dir(project) / "pipe.md"
+    os.mkfifo(fifo_path)
+
+    def _raise(signum, frame):
+        raise AssertionError("open() blocked on a FIFO")
+
+    previous = signal.signal(signal.SIGALRM, _raise)
+    signal.alarm(10)
+    try:
+        result = inbox.ingest(project)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+
+    assert [(o.name, o.status) for o in result.outcomes] == [("pipe.md", "skipped")]
 
 
 def test_unexpected_parse_error_on_one_file_does_not_abort_the_whole_batch(project, monkeypatch):

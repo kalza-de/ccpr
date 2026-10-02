@@ -272,3 +272,25 @@ def test_issue_is_a_plain_dataclass_with_expected_fields():
     issue = Issue(file="a.md", field="name", reason="unknown field", line=3)
 
     assert issue.format() == "a.md:3: name: unknown field"
+
+
+def test_load_work_item_document_rejects_a_fifo_without_hanging(tmp_path):
+    import os
+    import signal
+
+    fifo_path = tmp_path / "wi-fifo.md"
+    os.mkfifo(fifo_path)
+
+    def _raise(signum, frame):
+        raise AssertionError("open() blocked on a FIFO")
+
+    previous = signal.signal(signal.SIGALRM, _raise)
+    signal.alarm(10)
+    try:
+        result = load_work_item_document(fifo_path)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+
+    assert not result.ok
+    assert any("not a regular file" in i.reason for i in result.issues)
