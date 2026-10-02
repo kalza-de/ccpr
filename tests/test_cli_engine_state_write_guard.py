@@ -60,7 +60,7 @@ def test_every_state_write_originates_inside_ccpr_engine(tmp_path, monkeypatch):
     assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
     assert steps_cmd.run_outcome(["bug"], ccpr_root) == 0
     assert gate_cmd.run(["--judge", "exit[0]=pass"], ccpr_root) == 0
-    assert inbox_cmd.run([], ccpr_root) == 0
+    assert inbox_cmd.run(["ingest"], ccpr_root) == 0
     assert inbox_cmd.run(["mark-seen"], ccpr_root) == 0
 
     assert caller_modules, "expected at least one atomic.write_atomic() call during this drive"

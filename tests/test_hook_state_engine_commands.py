@@ -56,6 +56,8 @@ TRANSITIONS = [
     "ccpr sprint start",
     "ccpr sprint start --json --run run-1",
     "ccpr inbox mark-seen",
+    "ccpr inbox ingest",
+    "ccpr inbox ingest --json",
 ]
 
 READ_ONLY = [
@@ -108,6 +110,7 @@ def test_a_subagent_may_run_read_only_engine_commands(command):
         "echo `ccpr gate`",
         "CCPR GATE",
         "ccpr   inbox\tmark-seen",
+        "ccpr inbox\tingest",
         "ccpr \\\ngate",
     ],
 )

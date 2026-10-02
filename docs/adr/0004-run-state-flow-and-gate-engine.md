@@ -115,7 +115,8 @@ setter the CLI must not expose (`tests/test_cli_engine_no_backdoor.py`
 checks this statically).
 
 **The inbox collects, it does not block.** Agents file out-of-scope
-findings as new files in `.ccpr-state/inbox/incoming/`. `inbox.ingest()`
+findings as new files in `.ccpr-state/inbox/incoming/`. `ccpr inbox
+ingest` (the orchestrator runs it; `ccpr inbox` itself only reads)
 validates each, deduplicates by a fingerprint over kind, location and
 summary (bumping `occurrences`), and moves malformed ones to `rejected/`
 with a `.reason` file so nothing vanishes. Session-start context shows

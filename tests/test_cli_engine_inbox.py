@@ -1,4 +1,4 @@
-"""Tests for `ccpr inbox` / `ccpr inbox mark-seen`."""
+"""Tests for `ccpr inbox` (read-only), `ccpr inbox ingest` and `ccpr inbox mark-seen`."""
 
 import json
 
@@ -35,24 +35,48 @@ def test_inbox_with_nothing_incoming_shows_zero_counts(tmp_path):
     assert payload["entries"] == []
 
 
-def test_inbox_ingests_incoming_findings_and_reports_counts(tmp_path):
+def test_inbox_does_not_touch_incoming(tmp_path):
+    project_root = make_project(tmp_path)
+    _write_incoming(project_root, "finding-1.md")
+    _write_incoming(project_root, "bad.md", content="---\nkind: bug\n---\nbad\n")
+    state = project_root / ".ccpr-state" / "inbox"
+
+    for args in (("inbox",), ("inbox", "--json"), ("inbox", "--all")):
+        result = run_ccpr(project_root, *args)
+        assert result.returncode == 0
+
+    assert sorted(p.name for p in (state / "incoming").iterdir()) == ["bad.md", "finding-1.md"]
+    assert not (state / "entries").exists()
+    assert not (state / "rejected").exists()
+
+
+def test_inbox_ingest_ingests_incoming_findings_and_reports_the_outcome(tmp_path):
     project_root = make_project(tmp_path)
     _write_incoming(project_root, "finding-1.md")
 
-    result = run_ccpr(project_root, "inbox", "--json")
+    result = run_ccpr(project_root, "inbox", "ingest", "--json")
 
     assert result.returncode == 0
     payload = json.loads(result.stdout)
-    assert len(payload["ingest"]["created"]) == 1
-    assert payload["counts"]["open"] == 1
-    assert len(payload["entries"]) == 1
-    assert payload["entries"][0]["summary"] == "a small finding outside the assignment"
+    assert len(payload["created"]) == 1
+    assert not (project_root / ".ccpr-state" / "inbox" / "incoming" / "finding-1.md").exists()
+    shown = json.loads(run_ccpr(project_root, "inbox", "--json").stdout)
+    assert shown["counts"]["open"] == 1
+    assert shown["entries"][0]["summary"] == "a small finding outside the assignment"
+
+
+def test_inbox_ingest_with_nothing_incoming_succeeds(tmp_path):
+    project_root = make_project(tmp_path)
+
+    result = run_ccpr(project_root, "inbox", "ingest")
+
+    assert result.returncode == 0
 
 
 def test_inbox_default_only_shows_open_entries(tmp_path):
     project_root = make_project(tmp_path)
     _write_incoming(project_root, "finding-1.md")
-    run_ccpr(project_root, "inbox")  # ingest
+    run_ccpr(project_root, "inbox", "ingest")
 
     result = run_ccpr(project_root, "inbox", "--json")
 
@@ -64,7 +88,7 @@ def test_inbox_default_only_shows_open_entries(tmp_path):
 def test_inbox_mark_seen_resets_the_new_count(tmp_path):
     project_root = make_project(tmp_path)
     _write_incoming(project_root, "finding-1.md")
-    run_ccpr(project_root, "inbox")  # ingest, "new" is 1
+    run_ccpr(project_root, "inbox", "ingest")  # "new" becomes 1
 
     seen = run_ccpr(project_root, "inbox", "mark-seen")
     assert seen.returncode == 0
@@ -73,16 +97,15 @@ def test_inbox_mark_seen_resets_the_new_count(tmp_path):
     assert json.loads(result.stdout)["counts"]["new"] == 0
 
 
-def test_inbox_rejects_an_entry_missing_required_fields(tmp_path):
+def test_inbox_ingest_rejects_an_entry_missing_required_fields(tmp_path):
     project_root = make_project(tmp_path)
     _write_incoming(project_root, "bad.md", content="---\nkind: bug\n---\nbad\n")
 
-    result = run_ccpr(project_root, "inbox", "--json")
+    result = run_ccpr(project_root, "inbox", "ingest", "--json")
 
     assert result.returncode == 0
-    payload = json.loads(result.stdout)
-    assert len(payload["ingest"]["rejected"]) == 1
-    assert payload["counts"]["open"] == 0
+    assert len(json.loads(result.stdout)["rejected"]) == 1
+    assert json.loads(run_ccpr(project_root, "inbox", "--json").stdout)["counts"]["open"] == 0
 
 
 def test_inbox_with_a_corrupted_last_seen_marker_is_a_clean_engine_error(tmp_path):

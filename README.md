@@ -81,7 +81,7 @@ Resolution rules, the same for every subcommand:
 | `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. Reports when the run closed. |
 | `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). All pending criteria of the gate must be judged in one call (one `--judge` each); a partial or non-pending judgement records nothing and exits `2`. A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. Inside Claude Code, judging a `manual` criterion (and `decide`) triggers a permission prompt for the human. |
 | `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision (repeat-phase choice, or after three gate failures: `retry`, `pass-with-conditions`, `abort`). `--defer`/`--item`/`--milestone` only with `pass-with-conditions`. |
-| `inbox [--all]`, `inbox mark-seen` | Ingest and show findings; reset the "new" count. |
+| `inbox [--all]`, `inbox ingest`, `inbox mark-seen` | `inbox` lists findings (read-only); `ingest` moves the files agents filed in `incoming/` into entries; `mark-seen` resets the "new" count. |
 | `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone, sprint. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --sprint --state`; `--sprint <name>` assigns an existing sprint, `set --clear-sprint` removes it. `set --state in-progress` assigns the item to your tracker login and is refused (exit `4`) when it is assigned to someone else, unless `--take-over` is given after a human confirmed. |
 | `milestone add\|list` | Project-wide milestones (`add <name> [--target YYYY-MM-DD] [--description ...]`). |
 | `roadmap` | Read-only view: per milestone, target date, counts, overdue flag, open items; plus open items without a milestone. |
@@ -314,7 +314,7 @@ input blocks rather than allows) and context hooks (they never block):
   and the like is denied outright, reads included (use Read/Grep or
   `ccpr status`); invoking `.ccpr/bin/ccpr` is exempt. It also keeps engine
   transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind`,
-  `inbox mark-seen`) with the main session: a subagent's attempt is denied.
+  `inbox ingest|mark-seen`) with the main session: a subagent's attempt is denied.
   In the main session, `ccpr decide` and `ccpr gate --judge` on a `manual`
   criterion (or one whose type cannot be determined) raise a permission
   prompt for the human instead of running. The confirmation needs a
