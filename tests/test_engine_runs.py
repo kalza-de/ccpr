@@ -1646,37 +1646,6 @@ def test_bind_raises_a_loud_mirror_error_but_keeps_the_binding_when_the_tracker_
 # -- bind_work_item: concurrency, retry, wording, criteria scope ----------------
 
 
-def test_concurrent_binds_on_one_run_let_exactly_one_win_and_leave_the_run_readable(project, ccpr_root):
-    import threading
-
-    resolution, state = _start_later_run(project, ccpr_root)
-    item_ids = [make_work_item(project, type="epic") for _ in range(4)]
-    outcomes = []
-    barrier = threading.Barrier(len(item_ids))
-
-    def _worker(item_id):
-        barrier.wait()
-        try:
-            _bind(resolution, project, state.run, item_id)
-            outcomes.append(("ok", item_id))
-        except Exception as exc:  # noqa: BLE001 -- the test inspects every outcome
-            outcomes.append((type(exc).__name__, item_id))
-
-    threads = [threading.Thread(target=_worker, args=(i,)) for i in item_ids]
-    for t in threads:
-        t.start()
-    for t in threads:
-        t.join()
-
-    winners = [item for kind, item in outcomes if kind == "ok"]
-    assert len(winners) == 1
-    assert [kind for kind, _ in outcomes if kind != "ok"] == ["WorkItemModeError"] * (len(item_ids) - 1)
-    assert runs.load_run(project, state.run).work_item == winners[0]
-    provider = workitems.FilesWorkItemProvider(project)
-    in_progress = [i for i in item_ids if provider.get_item(i).fields.state == "in-progress"]
-    assert in_progress == winners
-
-
 def test_bind_of_the_same_item_is_an_idempotent_retry_after_a_failed_commit(project, ccpr_root, monkeypatch):
     resolution, state = _start_later_run(project, ccpr_root)
     item_id = make_work_item(project, type="epic")
@@ -1817,7 +1786,7 @@ def test_rebinding_the_same_item_leaves_an_in_progress_item_alone(project, ccpr_
     _bind(resolution, project, state.run, item_id)
 
 
-def test_an_os_error_inside_the_locked_bind_keeps_its_own_type(project, ccpr_root, monkeypatch):
+def test_an_os_error_inside_bind_keeps_its_own_type(project, ccpr_root, monkeypatch):
     resolution, state = _start_later_run(project, ccpr_root)
     item_id = make_work_item(project, type="epic")
 
@@ -1830,16 +1799,9 @@ def test_an_os_error_inside_the_locked_bind_keeps_its_own_type(project, ccpr_roo
         _bind(resolution, project, state.run, item_id)
 
 
-def test_a_lock_timeout_becomes_a_run_file_error(project, ccpr_root, monkeypatch):
-    resolution, state = _start_later_run(project, ccpr_root)
-    monkeypatch.setattr(runs.filelock, "DEFAULT_TIMEOUT", 0.1)
-
-    with runs.filelock.exclusive_lock(project / ".ccpr-state" / "runs" / f"{state.run}.lock"):
-        with pytest.raises(runs.RunFileError, match="lock or file error"):
-            _bind(resolution, project, state.run, "EPIC-1")
 
 
-def test_bind_on_a_missing_run_creates_neither_the_runs_dir_nor_a_lock_file(project, ccpr_root):
+def test_bind_on_a_missing_run_does_not_create_the_runs_dir(project, ccpr_root):
     resolution = make_resolution("planning", ["p0"], work_item_mode="later")
 
     with pytest.raises(runs.RunNotFoundError):
@@ -1848,32 +1810,10 @@ def test_bind_on_a_missing_run_creates_neither_the_runs_dir_nor_a_lock_file(proj
     assert not (project / ".ccpr-state" / "runs").exists()
 
 
-def test_bind_on_a_missing_run_leaves_no_stray_lock_next_to_other_runs(project, ccpr_root):
-    resolution, state = _start_later_run(project, ccpr_root)
-
-    with pytest.raises(runs.RunNotFoundError):
-        _bind(resolution, project, "planning-ffff", "EPIC-1")
-
-    assert not (project / ".ccpr-state" / "runs" / "planning-ffff.lock").exists()
 
 
-def test_close_removes_the_runs_lock_file(project, ccpr_root):
-    resolution, state = _start_later_run(project, ccpr_root)
-    _bind(resolution, project, state.run, make_work_item(project, type="epic"))
-    lock = project / ".ccpr-state" / "runs" / f"{state.run}.lock"
-    assert lock.exists()
-
-    runs.close(project, state.run, "done")
-
-    assert not lock.exists()
 
 
-def test_close_without_a_lock_file_still_works(project, ccpr_root):
-    _resolution, state = _start_later_run(project, ccpr_root)
-
-    runs.close(project, state.run, "done")
-
-    assert runs.list_open(project).runs == []
 
 
 def test_an_unreadable_run_file_during_the_retry_check_becomes_a_run_file_error(project, ccpr_root, monkeypatch):
@@ -1890,23 +1830,6 @@ def test_an_unreadable_run_file_during_the_retry_check_becomes_a_run_file_error(
         runs._run_file_is_committed(project, state.run)
 
 
-def test_close_still_mirrors_and_closes_when_the_lock_file_cannot_be_removed(project, ccpr_root, monkeypatch):
-    resolution, state = _start_later_run(project, ccpr_root)
-    item_id = make_work_item(project, type="epic")
-    _bind(resolution, project, state.run, item_id)
-    real_unlink = runs.Path.unlink
-
-    def _unlink(self, *args, **kwargs):
-        if self.suffix == ".lock":
-            raise PermissionError("read-only directory")
-        return real_unlink(self, *args, **kwargs)
-
-    monkeypatch.setattr(runs.Path, "unlink", _unlink)
-
-    runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
-
-    assert runs.list_open(project).runs == []
-    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "done"
 
 
 # -- start_sprint: one sprint per iteration of a per-sprint phase ---------------

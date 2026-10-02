@@ -22,8 +22,14 @@ entries), so unrelated staged or modified files elsewhere are never swept
 in. Another run's `runs/*.md` is never taken along: the integrity check
 judges a run file by the subject of its last commit, so committing it
 under this run's subject would launder a tampered file into `HEAD`.
-`bind` (attaching a work item to a `later` run) and `sprint start` take an
-exclusive per-run lock file (`<run>.lock`, never committed). Session-to-run
+Run state is single-writer by convention: only the flow and gate commands
+write it, and the orchestrator calls them one after the other, so neither
+`bind` (attaching a work item to a `later` run) nor `sprint start` takes a
+lock. (They used to hold a per-run lock file; it only guarded two concurrent
+writers of one run, a case the convention rules out, and it was the only code
+that needed lock-file cleanup on close.) The work-item store keeps its lock
+(`.ccpr-state/workitems.lock`, never committed): claiming an item is genuinely
+cross-session, and any session may write the store. Session-to-run
 bindings live under the git common dir, never in the tree, so they are
 local and never committed. Tamper handling: ADR 0001.
 
