@@ -102,3 +102,13 @@ def test_hook_context_strips_exactly_the_shared_invisible_set_minus_collapsed_wh
     ]
 
     assert disagreements == []
+
+
+@pytest.mark.parametrize("char", ["‮", "\U000e0041", "​", "\u009b"])
+def test_both_sanitizers_remove_these_fixed_code_points(char):
+    # Literal anchors for the agreement test above: if the shared set ever lost
+    # one of these, both sides would still agree with each other.
+    from ccpr.hooks import context
+
+    assert char not in sanitize_for_terminal(f"a{char}b")
+    assert context._sanitize(f"a{char}b") == "ab"
