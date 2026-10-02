@@ -205,3 +205,31 @@ def test_inbox_resolve_of_a_resolved_or_unknown_entry_is_an_engine_error(tmp_pat
     assert "already converted" in again.stderr
     [entry] = json.loads(run_ccpr(project_root, "inbox", "--all", "--json").stdout)["entries"]
     assert (entry["status"], entry["reference"]) == ("converted", "IC-1")
+
+
+def test_inbox_output_escapes_control_and_bidi_characters_in_the_summary(tmp_path):
+    project_root = make_project(tmp_path)
+    hostile = _ENTRY.replace(
+        "summary: a small finding outside the assignment", 'summary: "spoof \\x1b[2J bell \\a bidi \\u202e end"'
+    )
+    _write_incoming(project_root, "hostile.md", content=hostile)
+    run_ccpr(project_root, "inbox", "ingest")
+
+    shown = run_ccpr(project_root, "inbox")
+
+    assert shown.returncode == 0
+    assert "\x1b" not in shown.stdout and "\x07" not in shown.stdout and "‮" not in shown.stdout
+    assert "\\x1b" in shown.stdout
+    as_json = json.loads(run_ccpr(project_root, "inbox", "--json").stdout)
+    assert "\x1b" in as_json["entries"][0]["summary"]
+
+
+def test_inbox_resolve_output_escapes_control_characters_in_the_reason(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+
+    result = run_ccpr(project_root, "inbox", "resolve", entry_id, "--reject", "gone \x1b[2J ‮")
+
+    assert result.returncode == 0
+    assert "\x1b" not in result.stdout and "‮" not in result.stdout
+    assert "\\x1b" in result.stdout
