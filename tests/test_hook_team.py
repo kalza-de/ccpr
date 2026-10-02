@@ -189,7 +189,7 @@ def test_dod_due_matches_flow_next_action_classification():
 
 
 def test_decide_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_path):
-    """`_resolve_project_root()` prefers `$CLAUDE_PROJECT_DIR` but falls
+    """`project_root_from_payload()` prefers `$CLAUDE_PROJECT_DIR` but falls
     back to the payload's own `cwd` when that env var is absent -- the
     module docstring says this path "is not exercised during ordinary
     Claude Code operation", which is exactly why it needs a direct

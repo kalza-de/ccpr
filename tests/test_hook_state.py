@@ -1093,7 +1093,7 @@ def test_an_unknown_agent_type_fails_closed_on_an_otherwise_allowed_write(tmp_pa
 
 
 def test_decide_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_path):
-    """`_resolve_project_root()` prefers `$CLAUDE_PROJECT_DIR` but falls
+    """`project_root_from_payload()` prefers `$CLAUDE_PROJECT_DIR` but falls
     back to the payload's own `cwd` when that env var is absent --
     mirrors the equivalent test in tests/test_hook_team.py. Every other
     test in this module goes through `_decide()`, which always supplies

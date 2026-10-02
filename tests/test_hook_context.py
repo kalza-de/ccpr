@@ -880,7 +880,7 @@ def test_build_prompt_status_line_hints_when_runs_open_but_none_bound(tmp_path):
 
 
 def test_build_prompt_status_line_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_path):
-    """`_project_root()` prefers `$CLAUDE_PROJECT_DIR` but falls back to
+    """`project_root_from_payload()` prefers `$CLAUDE_PROJECT_DIR` but falls back to
     the payload's own `cwd` when that env var is absent. Every other
     test in this module supplies `CLAUDE_PROJECT_DIR` explicitly, so
     this fallback branch has no direct coverage otherwise. Reuses the

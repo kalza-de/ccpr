@@ -70,7 +70,7 @@ def test_multiple_patterns_are_or_combined():
 
 
 def test_decide_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_path):
-    """`_resolve_project_root()` prefers `$CLAUDE_PROJECT_DIR` but falls
+    """`project_root_from_payload()` prefers `$CLAUDE_PROJECT_DIR` but falls
     back to the payload's own `cwd` when that env var is absent. An
     unbound session needs no fixture recipe/run at all (MCP tools are
     deliberately unrestricted then -- see the module docstring), making
