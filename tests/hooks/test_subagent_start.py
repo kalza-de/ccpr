@@ -513,17 +513,30 @@ def test_a_symlinked_constitution_adds_nothing(tmp_path):
     assert _build(project, _payload("sess-unbound")) == ""
 
 
-def test_rules_beyond_the_cap_are_summarised_as_a_count_with_a_pointer(tmp_path):
+def test_every_must_rule_is_listed_however_many_there_are(tmp_path):
     project = _new_project(tmp_path)
     musts = "".join(f"- C{i}: rule {i}\n" for i in range(1, 15))
     _write_constitution(project, f"## Must\n\n{musts}\n## Should\n\n- C99: late\n")
 
     additional = _additional_context(_build(project, _payload("sess-unbound")))
 
-    assert "rule 10" in additional
-    assert "rule 11" not in additional
-    assert "(4 more -- see .claude/rules/constitution.md)" in additional
+    for i in range(1, 15):
+        assert f"C{i}: rule {i}" in additional
+    assert "Must: " in additional and "more -- see" not in additional.split("Should:")[0]
     assert "Should: C99: late" in additional
+
+
+def test_should_rules_beyond_the_cap_are_summarised_as_a_count_with_a_pointer(tmp_path):
+    project = _new_project(tmp_path)
+    shoulds = "".join(f"- C{i}: advice {i}\n" for i in range(1, 15))
+    _write_constitution(project, f"## Must\n\n- C99: firm\n\n## Should\n\n{shoulds}")
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    assert "advice 10" in additional
+    assert "advice 11" not in additional
+    assert "(4 more -- see .claude/rules/constitution.md)" in additional
+    assert "Must: C99: firm" in additional
 
 
 def test_a_long_rule_is_truncated_and_control_characters_are_removed(tmp_path):
@@ -557,7 +570,10 @@ def test_a_failing_step_lookup_still_delivers_the_constitution(tmp_path, monkeyp
 
     monkeypatch.setattr(context, "_step_context_lines", _boom)
 
-    assert "C1:" in _additional_context(_build(project))
+    additional = _additional_context(_build(project))
+
+    assert "C1:" in additional
+    assert "step document unavailable: boom" in additional
 
 
 def test_a_failing_step_lookup_without_a_constitution_still_fails_loudly(tmp_path, monkeypatch):
