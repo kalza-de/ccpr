@@ -74,6 +74,8 @@ def test_decided_decision_without_choice_is_rejected():
                 "id": "d1",
                 "question": "Lean or Full?",
                 "options": ["lean", "full"],
+                "kind": "repeat",
+                "scope": "phase",
                 "state": "decided",
             }
         ],
@@ -93,6 +95,8 @@ def test_decided_decision_with_choice_not_in_options_is_rejected():
                 "id": "d1",
                 "question": "Lean or Full?",
                 "options": ["lean", "full"],
+                "kind": "repeat",
+                "scope": "phase",
                 "state": "decided",
                 "choice": "medium",
             }
@@ -113,6 +117,8 @@ def test_decided_decision_with_valid_choice_passes():
                 "id": "d1",
                 "question": "Lean or Full?",
                 "options": ["lean", "full"],
+                "kind": "repeat",
+                "scope": "phase",
                 "state": "decided",
                 "choice": "full",
             }
@@ -132,6 +138,8 @@ def test_open_decision_with_choice_set_is_rejected():
                 "id": "d1",
                 "question": "Lean or Full?",
                 "options": ["lean", "full"],
+                "kind": "repeat",
+                "scope": "phase",
                 "state": "open",
                 "choice": "full",
             }
@@ -147,7 +155,7 @@ def test_open_decision_with_choice_set_is_rejected():
 def test_decision_requires_at_least_two_options():
     data = {
         **VALID,
-        "decisions": [{"id": "d1", "question": "Continue?", "options": ["yes"], "state": "open"}],
+        "decisions": [{"id": "d1", "question": "Continue?", "options": ["yes"], "kind": "repeat", "scope": "phase", "state": "open"}],
     }
 
     instance, issues = load_dataclass(data, RunState)
@@ -402,3 +410,42 @@ def test_sprint_defaults_to_none_and_accepts_a_given_name():
     assert default_issues == [] and given_issues == []
     assert default.sprint is None
     assert given.sprint == "APP Sprint 2"
+
+
+def _decision(decision_id, **overrides):
+    return {
+        "id": decision_id,
+        "question": "Continue?",
+        "options": ["yes", "no"],
+        "state": "open",
+        "kind": "gate",
+        "scope": "phase",
+        **overrides,
+    }
+
+
+def test_decision_ids_must_be_unique_within_a_run():
+    data = {**VALID, "decisions": [_decision("d1", state="decided", choice="yes"), _decision("d1")]}
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert instance is None
+    assert any("d1" in i.reason and "unique" in i.reason for i in issues)
+
+
+def test_decision_requires_a_kind_and_a_scope():
+    for missing in ("kind", "scope"):
+        decision = _decision("d1")
+        del decision[missing]
+
+        instance, issues = load_dataclass({**VALID, "decisions": [decision]}, RunState)
+
+        assert instance is None, missing
+        assert any(missing in i.field_path for i in issues), missing
+
+
+def test_decision_kind_and_scope_only_accept_known_values():
+    for field, value in (("kind", "other"), ("scope", "sprint")):
+        instance, issues = load_dataclass({**VALID, "decisions": [_decision("d1", **{field: value})]}, RunState)
+
+        assert instance is None, field

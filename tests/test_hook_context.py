@@ -51,7 +51,7 @@ def test_summarize_gate_due():
 
 def test_summarize_decision_pending():
     decision = Decision(
-        id="impl-iteration-0-repeat", question="Another iteration?", options=["next-iteration", "phase-complete"], state="open"
+        id="impl-iteration-0-repeat", question="Another iteration?", options=["next-iteration", "phase-complete"], state="open", kind="repeat", scope="phase"
     )
     action = flow.DecisionPending(decision=decision)
     assert "Another iteration?" in context.summarize_action(action)
@@ -80,6 +80,8 @@ def test_summarize_action_sanitizes_control_characters_in_free_text():
         question="evil\x1b[31mquestion\x07 with\ncontrol chars",
         options=["next-iteration", "phase-complete"],
         state="open",
+        kind="repeat",
+        scope="phase",
     )
     action = flow.DecisionPending(decision=decision)
 

@@ -594,7 +594,7 @@ def test_update_rewrites_a_field_without_committing(project, ccpr_root):
 def test_update_can_add_a_decision(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    decision = Decision(id="d1", question="Lean or Full?", options=["lean", "full"], state="open")
+    decision = Decision(id="d1", question="Lean or Full?", options=["lean", "full"], state="open", kind="repeat", scope="phase")
 
     updated = runs.update(project, state.run, decisions=[decision])
 
@@ -2050,7 +2050,7 @@ def test_start_sprint_returns_the_recorded_sprint_even_after_the_gate_has_passed
         project,
         state.run,
         gate_passed=True,
-        decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open")],
+        decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open", kind="repeat", scope="phase")],
     )
 
     again = _start_sprint(resolution, project, state.run, project_key="APP")
@@ -2062,7 +2062,7 @@ def test_start_sprint_returns_the_recorded_sprint_even_after_the_gate_has_passed
 def test_start_sprint_is_refused_while_a_decision_is_open(project, ccpr_root):
     resolution, state = _start_sprint_run(project, ccpr_root)
     runs.update(
-        project, state.run, decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open")]
+        project, state.run, decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open", kind="repeat", scope="phase")]
     )
 
     with pytest.raises(runs.SprintNotAllowedError, match="decision"):

@@ -5,7 +5,7 @@ any-field run-state setter) or otherwise write run-state directly --
 every state change must go through one of the engine's already-legal
 transition functions (`ccpr.engine.flow.step_done()`/
 `record_outcome()`/`gate_passed()`/`decide()`,
-`ccpr.engine.gate.record()`/`decide_gate()`,
+`ccpr.engine.gate.record()`/`decide()`,
 `ccpr.engine.runs.start()`, `ccpr.engine.session.bind()`/`unbind()`,
 `ccpr.engine.inbox.ingest()`/`mark_seen()`/`set_status()`). This is a
 static source scan, not a mock-based unit test, precisely because the

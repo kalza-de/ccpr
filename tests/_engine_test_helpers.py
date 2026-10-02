@@ -142,3 +142,10 @@ def evaluate_report(resolution, project_root, run_id, config):
     from ccpr.engine import gate
 
     return gate.evaluate(resolution, project_root, run_id, config).report
+
+
+def decide_repeat(resolution, project_root, run_id, decision_id, option):
+    """Resolve a repeat decision and return the updated `RunState`."""
+    from ccpr.engine import gate
+
+    return gate.decide(resolution, project_root, run_id, decision_id, option).run_state

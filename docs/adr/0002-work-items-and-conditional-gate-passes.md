@@ -44,8 +44,7 @@ sprint of the current iteration in the run file; the `sprint-planned` and
 `sprint-done` gate checks evaluate against it.
 
 **Conditional passes.** After three consecutive gate failures the
-engine opens a decision (`retry`, `pass-with-conditions`,
-`adjust-recipe`, `abort`). `pass-with-conditions` needs at least one
+engine opens a decision (`retry`, `pass-with-conditions`, `abort`). `pass-with-conditions` needs at least one
 condition, and each becomes a work item:
 
 - `--defer "<text>"` creates one new `task`/`medium`/`open` item per

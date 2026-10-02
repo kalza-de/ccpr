@@ -11,6 +11,12 @@ from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project, run_ccpr
 _FAILING_CONFIG = DEFAULT_CONFIG.replace('tests: "true"', 'tests: "false"')
 
 
+def _open_decision_id(project_root):
+    status = run_ccpr(project_root, "status", "--json")
+    [decision_id] = json.loads(status.stdout)["decisions_open"]
+    return decision_id
+
+
 def _advance_through_every_phase(project_root, *, work_item=None):
     start_args = ("runs", "start", "bugfix") + (("--work-item", work_item) if work_item else ())
     run_ccpr(project_root, *start_args)
@@ -55,12 +61,12 @@ def test_full_run_via_dod_fail_three_times_then_pass_with_conditions(tmp_path):
 
     status = run_ccpr(project_root, "status", "--json")
     payload = json.loads(status.stdout)
-    assert payload["decisions_open"] == ["gate-dod-postmortem-attempt-3"]
+    assert len(payload["decisions_open"]) == 1
 
     decided = run_ccpr(
         project_root,
         "decide",
-        "gate-dod-postmortem-attempt-3",
+        _open_decision_id(project_root),
         "pass-with-conditions",
         "--defer",
         "follow up on the flaky test command",
@@ -103,7 +109,7 @@ def test_full_run_via_dod_pass_with_conditions_leaves_the_closing_epic_unparente
     decided = run_ccpr(
         project_root,
         "decide",
-        "gate-dod-postmortem-attempt-3",
+        _open_decision_id(project_root),
         "pass-with-conditions",
         "--defer",
         "follow up on the flaky test command",

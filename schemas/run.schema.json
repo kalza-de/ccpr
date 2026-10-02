@@ -189,7 +189,7 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "decision id, unique within this run"
+          "description": "decision id, unique within this run (see `RunState.new_decision_id()`)"
         },
         "question": {
           "type": "string",
@@ -209,6 +209,22 @@
             "decided"
           ]
         },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "repeat",
+            "gate"
+          ],
+          "description": "what raised it: another iteration of a repeating phase, or a failed gate"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "phase",
+            "dod"
+          ],
+          "description": "which gate it concerns (\"phase\" for a repeat decision)"
+        },
         "choice": {
           "anyOf": [
             {
@@ -226,7 +242,9 @@
         "id",
         "question",
         "options",
-        "state"
+        "state",
+        "kind",
+        "scope"
       ],
       "description": "An open question the engine or a human needs to resolve."
     },

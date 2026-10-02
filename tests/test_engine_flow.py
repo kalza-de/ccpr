@@ -13,11 +13,11 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.engine import flow, gitops, runs, workitems
+from ccpr.engine import flow, gate, gitops, runs, workitems
 from ccpr.resolver import resolve
 from ccpr.schema.run import Decision
 
-from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, evaluate_report, git, init_repo, make_resolution, make_work_item
+from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, decide_repeat, evaluate_report, git, init_repo, make_resolution, make_work_item
 
 FIXTURES = Path(__file__).parent / "fixtures" / "flow"
 
@@ -232,6 +232,8 @@ def test_next_action_is_decision_pending_when_a_repeat_decision_is_open():
         question="another iteration?",
         options=["next-iteration", "phase-complete"],
         state="open",
+        kind="repeat",
+        scope="phase",
     )
     run_state = runs.RunState(
         run="software-project-0000",
@@ -913,7 +915,7 @@ def test_decide_next_iteration_restarts_steps_and_bumps_the_counter(project, ccp
     decision_id = runs.load_run(project, state.run).decisions[0].id
     log_before = _log(project)
 
-    updated = flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+    updated = decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
 
     assert updated.iteration == 1
     assert updated.steps_done == []
@@ -938,7 +940,7 @@ def test_decide_phase_complete_advances_to_the_next_phase(project, ccpr_root):
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
 
-    updated = flow.decide(resolution, project, state.run, decision_id, "phase-complete")
+    updated = decide_repeat(resolution, project, state.run, decision_id, "phase-complete")
 
     assert updated.phase == "p-final"
     assert updated.iteration == 0
@@ -959,7 +961,7 @@ def test_decide_next_iteration_records_a_fresh_iteration_base(project, ccpr_root
     new_head = gitops.rev_parse_head(project)
     assert new_head != state.iteration_base
 
-    updated = flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+    updated = decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
 
     assert updated.iteration_base == new_head
 
@@ -976,7 +978,7 @@ def test_decide_next_iteration_leaves_run_base_unchanged(project, ccpr_root):
     (project / "SPRINT-1.md").write_text("sprint 1 work\n")
     commit_all(project, "sprint 1 work")
 
-    updated = flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+    updated = decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
 
     assert updated.run_base == state.run_base
 
@@ -997,7 +999,7 @@ def test_decide_phase_complete_records_a_fresh_iteration_base(project, ccpr_root
     commit_all(project, "sprint 1 work")
     new_head = gitops.rev_parse_head(project)
 
-    updated = flow.decide(resolution, project, state.run, decision_id, "phase-complete")
+    updated = decide_repeat(resolution, project, state.run, decision_id, "phase-complete")
 
     assert updated.iteration_base == new_head
 
@@ -1008,8 +1010,8 @@ def test_decide_rejects_an_unknown_decision(project, ccpr_root):
     )
     state = runs.start(resolution, "software-project", project, ccpr_root)
 
-    with pytest.raises(flow.IllegalTransitionError):
-        flow.decide(resolution, project, state.run, "no-such-decision", "next-iteration")
+    with pytest.raises(gate.GateError):
+        decide_repeat(resolution, project, state.run, "no-such-decision", "next-iteration")
 
 
 def test_decide_rejects_an_unknown_option(project, ccpr_root):
@@ -1021,8 +1023,8 @@ def test_decide_rejects_an_unknown_option(project, ccpr_root):
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
 
-    with pytest.raises(flow.IllegalTransitionError):
-        flow.decide(resolution, project, state.run, decision_id, "not-an-option")
+    with pytest.raises(gate.GateError):
+        decide_repeat(resolution, project, state.run, decision_id, "not-an-option")
 
 
 def test_decide_rejects_deciding_an_already_decided_decision(project, ccpr_root):
@@ -1033,10 +1035,10 @@ def test_decide_rejects_deciding_an_already_decided_decision(project, ccpr_root)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
-    flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+    decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
 
-    with pytest.raises(flow.IllegalTransitionError):
-        flow.decide(resolution, project, state.run, decision_id, "phase-complete")
+    with pytest.raises(gate.GateError):
+        decide_repeat(resolution, project, state.run, decision_id, "phase-complete")
 
 
 # ---------------------------------------------------------------------------
@@ -1150,7 +1152,7 @@ def test_software_project_walk_two_sprints_then_phase_complete(project):
     state = flow.step_done(resolution, project, state.run, "iterate")
     state = flow.gate_passed(resolution, project, state.run)
     decision_id = state.decisions[-1].id
-    state = flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+    state = decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
     assert state.iteration == 1
     assert state.phase == "sprint"
 
@@ -1158,7 +1160,7 @@ def test_software_project_walk_two_sprints_then_phase_complete(project):
     state = flow.step_done(resolution, project, state.run, "iterate")
     state = flow.gate_passed(resolution, project, state.run)
     decision_id = state.decisions[-1].id
-    state = flow.decide(resolution, project, state.run, decision_id, "phase-complete")
+    state = decide_repeat(resolution, project, state.run, decision_id, "phase-complete")
     assert state.phase == "p-final"
     assert state.iteration == 0
 
@@ -1236,7 +1238,7 @@ def test_a_passed_gate_keeps_the_sprint_until_the_human_decides(project, ccpr_ro
 def test_next_iteration_clears_the_sprint_so_the_next_iteration_gets_a_new_one(project, ccpr_root):
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
 
-    updated = flow.decide(resolution, project, run_id, decision_id, "next-iteration")
+    updated = decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
     second = runs.start_sprint(
         resolution, project, run_id, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP"
     )
@@ -1248,7 +1250,7 @@ def test_next_iteration_clears_the_sprint_so_the_next_iteration_gets_a_new_one(p
 def test_phase_complete_clears_the_sprint(project, ccpr_root):
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root, ("sprint", "p-final"))
 
-    updated = flow.decide(resolution, project, run_id, decision_id, "phase-complete")
+    updated = decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
 
     assert updated.phase == "p-final"
     assert updated.sprint is None
@@ -1257,7 +1259,7 @@ def test_phase_complete_clears_the_sprint(project, ccpr_root):
 def test_phase_complete_on_the_last_phase_clears_the_sprint(project, ccpr_root):
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
 
-    updated = flow.decide(resolution, project, run_id, decision_id, "phase-complete")
+    updated = decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
 
     assert updated.sprint is None
 
@@ -1287,7 +1289,7 @@ def test_the_sprint_checks_fail_with_no_sprint_after_the_next_iteration_began(pr
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
-    flow.decide(resolution, project, state.run, decision_id, "next-iteration")
+    decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
     flow.step_done(resolution, project, state.run, "iterate")
     config = ProjectConfig(version=1, work_items=WorkItemsConfig(provider="files"), companion_level="phase")
 

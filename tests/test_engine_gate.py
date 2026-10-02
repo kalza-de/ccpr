@@ -32,7 +32,7 @@ from ccpr.schema.phase import PhaseManifest
 from ccpr.schema.recipe import MilestonePolicy, PhaseEntry, Recipe, WorkItemPolicy
 from ccpr.schema.run import Decision
 
-from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, evaluate_report, git, init_repo, record_verdict
+from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, decide_repeat, evaluate_report, git, init_repo, record_verdict
 
 
 @pytest.fixture
@@ -993,7 +993,7 @@ def test_three_failures_open_a_decision_then_pass_with_conditions_defers_a_new_i
     with pytest.raises(gate.GateDecisionPendingError):
         evaluate_report(resolution, project, state.run, config)
 
-    gate.decide_gate(
+    gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         defer=["fix the check before shipping"], config=config,
     )
@@ -1025,7 +1025,7 @@ def test_pass_with_conditions_defer_parents_the_new_item_to_the_runs_epic(projec
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
-    gate.decide_gate(
+    gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         defer=["follow-up work"], config=config,
     )
@@ -1046,7 +1046,7 @@ def test_pass_with_conditions_defer_does_not_parent_to_a_non_epic_work_item(proj
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
-    gate.decide_gate(
+    gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         defer=["follow-up work"], config=config,
     )
@@ -1066,7 +1066,7 @@ def test_pass_with_conditions_links_an_existing_open_item_without_modifying_it(p
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
-    gate.decide_gate(
+    gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         items=[existing.fields.id], config=config,
     )
@@ -1074,7 +1074,7 @@ def test_pass_with_conditions_links_an_existing_open_item_without_modifying_it(p
     updated = runs.load_run(project, state.run)
     assert updated.deferred_items == [existing.fields.id]
     unchanged = provider.get_item(existing.fields.id)
-    assert unchanged == existing  # decide_gate() never reparents/re-sources a linked item
+    assert unchanged == existing  # decide() never reparents/re-sources a linked item
 
 
 def test_pass_with_conditions_milestone_applies_only_to_created_items(project, ccpr_root):
@@ -1088,7 +1088,7 @@ def test_pass_with_conditions_milestone_applies_only_to_created_items(project, c
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
-    gate.decide_gate(
+    gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         defer=["follow-up work"], items=[existing.fields.id], milestone="sprint-1", config=config,
     )
@@ -1124,11 +1124,11 @@ def test_pass_with_conditions_at_dod_scope_does_not_parent_the_deferred_item_to_
     config_fail = _config(commands={"checks": "false"})
     record_verdict(resolution, project, state.run, config_fail, judgements={})
     decision = _fail_three_times(resolution, project, state.run, config_fail)
-    assert decision.id.startswith("gate-dod-")
+    assert (decision.kind, decision.scope) == ("gate", "dod")
 
     before_ids = {item.fields.id for item in provider.list_items()}
 
-    gate.decide_gate(
+    gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         defer=["fix the check before shipping"], config=config_fail,
     )
@@ -1160,7 +1160,7 @@ def test_pass_with_conditions_at_dod_scope_still_applies_the_milestone_to_the_un
 
     before_ids = {item.fields.id for item in provider.list_items()}
 
-    gate.decide_gate(
+    gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         defer=["ship the follow-up separately"], milestone="release-1", config=config_fail,
     )
@@ -1174,7 +1174,7 @@ def test_pass_with_conditions_at_dod_scope_still_applies_the_milestone_to_the_un
 
 def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(project, ccpr_root):
     """Regression (fix pass #2 follow-up, found by the full-suite run
-    after item 1): `decide_gate()`'s pass-with-conditions resolves a
+    after item 1): `decide()`'s pass-with-conditions resolves a
     provider unconditionally (for --defer/--item, regardless of
     whether *this run* has a work_item at all) and now forwards it to
     `_advance()` -> `runs.close(provider=...)`. `close()` used to treat
@@ -1193,9 +1193,9 @@ def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(projec
     config_fail = _config(commands={"checks": "false"})
     record_verdict(resolution, project, state.run, config_fail, judgements={})
     decision = _fail_three_times(resolution, project, state.run, config_fail)
-    assert decision.id.startswith("gate-dod-")
+    assert (decision.kind, decision.scope) == ("gate", "dod")
 
-    gate.decide_gate(
+    gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         defer=["fix the check before shipping"], config=config_fail,
     )
@@ -1207,7 +1207,7 @@ def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(projec
 def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_twice(
     project, ccpr_root, monkeypatch
 ):
-    """Regression (IC-17 fix pass #2, item 1): `decide_gate()` already
+    """Regression (IC-17 fix pass #2, item 1): `decide()` already
     resolves+health-checks the provider once (`provider = _workitems_provider(...)`)
     before creating/linking any item; `_advance()`'s DoD-scope branch
     used to ignore that and let `runs.close()` health-check it *again*
@@ -1226,7 +1226,7 @@ def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_tw
     config_fail = _config(commands={"checks": "false"})
     record_verdict(resolution, project, state.run, config_fail, judgements={})  # -> DodDue, gate_attempts=0
     decision = _fail_three_times(resolution, project, state.run, config_fail)
-    assert decision.id.startswith("gate-dod-")
+    assert (decision.kind, decision.scope) == ("gate", "dod")
 
     calls = []
     real_health_check = FilesWorkItemProvider.health_check
@@ -1237,7 +1237,7 @@ def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_tw
 
     monkeypatch.setattr(FilesWorkItemProvider, "health_check", _counting_health_check)
 
-    gate.decide_gate(
+    gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         defer=["fix the check before shipping"], config=config_fail,
     )
@@ -1281,7 +1281,7 @@ def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_clos
     monkeypatch.setattr(runs.gitops, "commit_deletion", _boom)
 
     with pytest.raises(gate.PassWithConditionsRunNotClosedError) as excinfo:
-        gate.decide_gate(
+        gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             defer=["fix the check before shipping"], config=config_fail,
         )
@@ -1326,7 +1326,7 @@ def test_pass_with_conditions_rejects_a_milestone_given_without_any_defer(projec
     decision = _fail_three_times(resolution, project, state.run, config)
 
     with pytest.raises(gate.PassWithConditionsRequiresConditionsError):
-        gate.decide_gate(
+        gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             items=[existing.fields.id], milestone="sprint-1", config=config,
         )
@@ -1348,7 +1348,7 @@ def test_pass_with_conditions_rejects_an_unknown_milestone(project, ccpr_root):
     # with the unrelated runs.MilestoneNotFoundError (runs.start()'s
     # own "--milestone doesn't exist" error).
     with pytest.raises(gate.DeferMilestoneNotFoundError):
-        gate.decide_gate(
+        gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             defer=["follow-up work"], milestone="does-not-exist", config=config,
         )
@@ -1371,7 +1371,7 @@ def test_pass_with_conditions_rejects_a_linked_item_that_is_not_open(project, cc
     decision = _fail_three_times(resolution, project, state.run, config)
 
     with pytest.raises(gate.LinkedWorkItemNotOpenError):
-        gate.decide_gate(
+        gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             items=[finished.fields.id], config=config,
         )
@@ -1389,7 +1389,7 @@ def test_pass_with_conditions_rejects_an_unknown_linked_item(project, ccpr_root)
     decision = _fail_three_times(resolution, project, state.run, config)
 
     with pytest.raises(workitems.WorkItemNotFoundError):
-        gate.decide_gate(
+        gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             items=["wi-doesnotexist"], config=config,
         )
@@ -1406,7 +1406,7 @@ def test_pass_with_conditions_without_a_work_items_config_leaves_the_decision_op
     decision = _fail_three_times(resolution, project, state.run, config)
 
     with pytest.raises(gate.WorkItemsUnavailableError):
-        gate.decide_gate(
+        gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             defer=["follow-up work"], config=None,
         )
@@ -1437,7 +1437,7 @@ def test_pass_with_conditions_creation_failure_midway_names_the_ids_already_crea
     monkeypatch.setattr(FilesWorkItemProvider, "create_item", _flaky_create_item)
 
     with pytest.raises(gate.DeferredItemCreationError) as exc_info:
-        gate.decide_gate(
+        gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             defer=["first item", "second item", "third item"], config=config,
         )
@@ -1449,7 +1449,7 @@ def test_pass_with_conditions_creation_failure_midway_names_the_ids_already_crea
 
     # Nothing about the run itself was written: the decision is still
     # open, and the item that did land is not recorded anywhere yet --
-    # a fresh decide_gate() call (e.g. --item <that id> --defer "third
+    # a fresh decide() call (e.g. --item <that id> --defer "third
     # item") is how a human recovers from here.
     updated = runs.load_run(project, state.run)
     assert next(d for d in updated.decisions if d.id == decision.id).state == "open"
@@ -1459,7 +1459,7 @@ def test_pass_with_conditions_creation_failure_midway_names_the_ids_already_crea
 def test_pass_with_conditions_surfaces_advances_warnings(project, ccpr_root, monkeypatch):
     """Regression: unlike `record_verdict()`'s ordinary-pass path (which
     threads `_advance()`'s `warnings` into its own `GateReport`),
-    `decide_gate()`'s pass-with-conditions path used to call
+    `decide()`'s pass-with-conditions path used to call
     `_advance()` only for its side effect and discard whatever it
     returned -- any non-fatal warning from closing/advancing the run
     (e.g. `runs.close()`'s own mirror-skip) never reached the caller.
@@ -1480,7 +1480,7 @@ def test_pass_with_conditions_surfaces_advances_warnings(project, ccpr_root, mon
 
     monkeypatch.setattr(gate, "_advance", _advance_with_a_warning)
 
-    outcome = gate.decide_gate(
+    outcome = gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
         defer=["follow-up work"], config=config,
     )
@@ -1496,7 +1496,7 @@ def test_pass_with_conditions_requires_at_least_a_defer_or_an_item(project, ccpr
     decision = _fail_three_times(resolution, project, state.run, config)
 
     with pytest.raises(gate.PassWithConditionsRequiresConditionsError):
-        gate.decide_gate(resolution, project, state.run, decision.id, "pass-with-conditions", config=config)
+        gate.decide(resolution, project, state.run, decision.id, "pass-with-conditions", config=config)
 
     updated = runs.load_run(project, state.run)
     assert next(d for d in updated.decisions if d.id == decision.id).state == "open"
@@ -1504,7 +1504,7 @@ def test_pass_with_conditions_requires_at_least_a_defer_or_an_item(project, ccpr
 
 def test_pass_with_conditions_on_a_phase_with_an_ending_outcome_is_rejected(project, ccpr_root):
     """`pass-with-conditions` creates/links work items and then proceeds
-    exactly like an ordinary pass (see decide_gate()'s docstring) -- but
+    exactly like an ordinary pass (see decide()'s docstring) -- but
     for a phase whose recorded outcome targets `end:.../handoff:...`,
     "proceeds like an ordinary pass" means `flow.gate_passed()` closes
     the run in the very same call (IC-47). Reject this combination up
@@ -1521,7 +1521,7 @@ def test_pass_with_conditions_on_a_phase_with_an_ending_outcome_is_rejected(proj
     before = runs.load_run(project, state.run)
 
     with pytest.raises(gate.PassWithConditionsClosesTheRunError):
-        gate.decide_gate(
+        gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             defer=["double check before shipping"], config=config,
         )
@@ -1545,7 +1545,7 @@ def test_retry_resets_attempts_and_stays_in_the_phase(project, ccpr_root):
     updated = runs.load_run(project, state.run)
     decision = next(d for d in updated.decisions if d.state == "open")
 
-    gate.decide_gate(resolution, project, state.run, decision.id, "retry")
+    gate.decide(resolution, project, state.run, decision.id, "retry")
 
     updated = runs.load_run(project, state.run)
     assert updated.phase == "build"
@@ -1571,7 +1571,7 @@ def test_pass_with_conditions_rejects_a_blank_defer_text(project, ccpr_root):
     decision = next(d for d in updated.decisions if d.state == "open")
 
     with pytest.raises(gate.PassWithConditionsRequiresConditionsError):
-        gate.decide_gate(
+        gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             defer=["   "], config=config,
         )
@@ -1593,14 +1593,14 @@ def test_abort_closes_the_run(project, ccpr_root):
     updated = runs.load_run(project, state.run)
     decision = next(d for d in updated.decisions if d.state == "open")
 
-    gate.decide_gate(resolution, project, state.run, decision.id, "abort")
+    gate.decide(resolution, project, state.run, decision.id, "abort")
 
     with pytest.raises(runs.RunNotFoundError):
         runs.load_run(project, state.run)
 
 
 def test_abort_mirrors_the_work_item_back_to_open(project, ccpr_root):
-    """`decide_gate()`'s `config` threading (IC-17) reaches
+    """`decide()`'s `config` threading (IC-17) reaches
     `runs.close()`'s `work_items_config` for the `abort` branch too.
     """
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
@@ -1617,13 +1617,13 @@ def test_abort_mirrors_the_work_item_back_to_open(project, ccpr_root):
     updated = runs.load_run(project, state.run)
     decision = next(d for d in updated.decisions if d.state == "open")
 
-    gate.decide_gate(resolution, project, state.run, decision.id, "abort", config=config)
+    gate.decide(resolution, project, state.run, decision.id, "abort", config=config)
 
     assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "open"
 
 
 def test_decide_gate_returns_a_decide_outcome_carrying_close_warnings(project, ccpr_root):
-    """Regression (IC-17 fix pass #2, item 3): `decide_gate()`'s `abort`
+    """Regression (IC-17 fix pass #2, item 3): `decide()`'s `abort`
     branch can trigger the same conservative open-mirror skip as an
     ordinary `runs.close()` -- surface it via the returned
     `DecideOutcome.warnings` (`decide_cmd.py` prints these), the same
@@ -1648,7 +1648,7 @@ def test_decide_gate_returns_a_decide_outcome_carrying_close_warnings(project, c
     updated = runs.load_run(project, first.run)
     decision = next(d for d in updated.decisions if d.state == "open")
 
-    outcome = gate.decide_gate(resolution, project, first.run, decision.id, "abort", config=config)
+    outcome = gate.decide(resolution, project, first.run, decision.id, "abort", config=config)
 
     [warning] = outcome.warnings
     assert item_id in warning
@@ -1662,7 +1662,7 @@ def test_decide_gate_retry_returns_a_decide_outcome_wrapping_the_updated_run_sta
     state = runs.start(resolution, "pb", project, ccpr_root)
     decision = _fail_three_times(resolution, project, state.run, config)
 
-    outcome = gate.decide_gate(resolution, project, state.run, decision.id, "retry")
+    outcome = gate.decide(resolution, project, state.run, decision.id, "retry")
 
     assert outcome.warnings == []
     assert outcome.run_state.gate_attempts == 0
@@ -1670,13 +1670,13 @@ def test_decide_gate_retry_returns_a_decide_outcome_wrapping_the_updated_run_sta
 
 def test_abort_leaves_the_decision_open_and_the_run_untouched_when_the_mirror_preflight_fails(project, ccpr_root):
     """Regression (IC-17 fix pass, M1): the `abort` branch of
-    `decide_gate()` used to call `runs.update(decisions=new_decisions)`
+    `decide()` used to call `runs.update(decisions=new_decisions)`
     -- a local, uncommitted rewrite marking the decision "decided:
     abort" -- *before* `runs.close()`'s own provider preflight. A
     preflight failure there left that "decided" state sitting
     uncommitted on disk: since `_read()` loads the file as-is (not from
     git), every subsequent call saw the decision as already resolved,
-    so `decide_gate()` could never be called again for it (`decision.
+    so `decide()` could never be called again for it (`decision.
     state != "open"`) even though the abort itself never actually
     happened -- the run silently kept retrying its gate instead of
     honouring the abort. Preflighting before the write means a failure
@@ -1701,14 +1701,14 @@ def test_abort_leaves_the_decision_open_and_the_run_untouched_when_the_mirror_pr
         "---\nid: wi-badbad\ntitle: broken\n---\n", encoding="utf-8"
     )
     with pytest.raises(runs.WorkItemUnavailableError):
-        gate.decide_gate(resolution, project, state.run, decision.id, "abort", config=config)
+        gate.decide(resolution, project, state.run, decision.id, "abort", config=config)
 
     reloaded = runs.load_run(project, state.run)
     assert next(d for d in reloaded.decisions if d.id == decision.id).state == "open"
     assert reloaded.status == "open"
 
     (project / ".ccpr-state" / "workitems" / "wi-badbad.md").unlink()
-    gate.decide_gate(resolution, project, state.run, decision.id, "abort", config=config)
+    gate.decide(resolution, project, state.run, decision.id, "abort", config=config)
 
     with pytest.raises(runs.RunNotFoundError):
         runs.load_run(project, state.run)
@@ -1927,13 +1927,13 @@ def test_gate_evaluate_rejects_a_run_file_with_a_pre_ic_75_read_only_baseline_sh
 
 
 # ---------------------------------------------------------------------------
-# decide_gate(): unknown/stale decision ids, and only the targeted
+# decide(): unknown/stale decision ids, and only the targeted
 # decision changes
 # ---------------------------------------------------------------------------
 
 
 def test_decide_gate_with_no_decisions_at_all_raises_gate_error_not_stopiteration(project, ccpr_root):
-    """`decide_gate()` looks up the decision via `next((...), None)` and
+    """`decide()` looks up the decision via `next((...), None)` and
     raises `GateError` when it's `None` -- without the `None` default,
     an empty/non-matching decisions list would instead let a bare
     `StopIteration` escape.
@@ -1943,7 +1943,7 @@ def test_decide_gate_with_no_decisions_at_all_raises_gate_error_not_stopiteratio
     state = runs.start(resolution, "pb", project, ccpr_root)
 
     with pytest.raises(gate.GateError):
-        gate.decide_gate(resolution, project, state.run, "no-such-decision", "retry")
+        gate.decide(resolution, project, state.run, "no-such-decision", "retry")
 
 
 def test_decide_gate_with_a_different_open_decision_raises_gate_error(project, ccpr_root):
@@ -1957,7 +1957,7 @@ def test_decide_gate_with_a_different_open_decision_raises_gate_error(project, c
     open_decision = next(d for d in updated.decisions if d.state == "open")
 
     with pytest.raises(gate.GateError):
-        gate.decide_gate(resolution, project, state.run, "not-" + open_decision.id, "retry")
+        gate.decide(resolution, project, state.run, "not-" + open_decision.id, "retry")
 
 
 def test_decide_gate_only_updates_the_targeted_decision_leaves_other_decisions_untouched(project, ccpr_root):
@@ -1975,10 +1975,12 @@ def test_decide_gate_only_updates_the_targeted_decision_leaves_other_decisions_u
         record_verdict(resolution, project, state.run, config, judgements={})
     updated = runs.load_run(project, state.run)
     open_decision = next(d for d in updated.decisions if d.state == "open")
-    other_decision = Decision(id="unrelated-decision", question="something else?", options=["a", "b"], state="open")
+    other_decision = Decision(
+        id="unrelated-decision", question="something else?", options=["a", "b"], state="open", kind="repeat", scope="phase"
+    )
     runs.update(project, state.run, decisions=[*updated.decisions, other_decision])
 
-    gate.decide_gate(resolution, project, state.run, open_decision.id, "retry")
+    gate.decide(resolution, project, state.run, open_decision.id, "retry")
 
     final = runs.load_run(project, state.run)
     untouched = next(d for d in final.decisions if d.id == "unrelated-decision")
@@ -1987,7 +1989,7 @@ def test_decide_gate_only_updates_the_targeted_decision_leaves_other_decisions_u
 
 
 def test_pass_with_conditions_tolerates_a_recorded_outcome_when_the_phase_has_no_outcomes_map(project, ccpr_root):
-    """`decide_gate()`'s `entry is not None and entry.outcomes and
+    """`decide()`'s `entry is not None and entry.outcomes and
     run_state.outcome is not None` guard must short-circuit on
     `entry.outcomes` before ever indexing `entry.outcomes[run_state.outcome]`.
     A phase can have a `run_state.outcome` set from before the recipe
@@ -2006,7 +2008,7 @@ def test_pass_with_conditions_tolerates_a_recorded_outcome_when_the_phase_has_no
     updated = runs.load_run(project, state.run)
     decision = next(d for d in updated.decisions if d.state == "open")
 
-    gate.decide_gate(
+    gate.decide(
         resolution,
         project,
         state.run,
@@ -3251,13 +3253,13 @@ def test_a_second_three_strikes_cycle_after_retry_opens_a_new_decidable_decision
     state = runs.start(resolution, "pb", project, ccpr_root)
     config = _config(commands={"checks": "false"})
     first = _fail_three_times(resolution, project, state.run, config)
-    gate.decide_gate(resolution, project, state.run, first.id, "retry")
+    gate.decide(resolution, project, state.run, first.id, "retry")
 
     for _ in (1, 2, 3):
         record_verdict(resolution, project, state.run, config, judgements={})
 
     [second] = _open_decisions(project, state.run)
-    gate.decide_gate(resolution, project, state.run, second.id, "retry")
+    gate.decide(resolution, project, state.run, second.id, "retry")
     assert _open_decisions(project, state.run) == []
     record_verdict(resolution, project, state.run, config, judgements={})
 
@@ -3268,14 +3270,15 @@ def test_a_second_cycle_decision_can_be_decided_with_abort(project, ccpr_root):
     state = runs.start(resolution, "pb", project, ccpr_root)
     config = _config(commands={"checks": "false"})
     first = _fail_three_times(resolution, project, state.run, config)
-    gate.decide_gate(resolution, project, state.run, first.id, "retry")
+    gate.decide(resolution, project, state.run, first.id, "retry")
     for _ in (1, 2, 3):
         record_verdict(resolution, project, state.run, config, judgements={})
     [second] = _open_decisions(project, state.run)
 
-    gate.decide_gate(resolution, project, state.run, second.id, "abort", config=config)
+    gate.decide(resolution, project, state.run, second.id, "abort", config=config)
 
-    assert runs.load_run(project, state.run).status == "closed"
+    with pytest.raises(runs.RunNotFoundError):  # a closed run's file is removed
+        runs.load_run(project, state.run)
 
 
 def _per_sprint_gate_setup(project, ccpr_root):
@@ -3295,7 +3298,7 @@ def test_failed_attempts_do_not_leak_into_the_next_iteration_of_a_per_sprint_pha
     (project / "ok.flag").write_text("ok\n")
     assert record_verdict(resolution, project, run_id, config, judgements={}).verdict == "passed"
     [repeat] = _open_decisions(project, run_id)
-    flow.decide(resolution, project, run_id, repeat.id, "next-iteration")
+    decide_repeat(resolution, project, run_id, repeat.id, "next-iteration")
     (project / "ok.flag").unlink()
 
     report = record_verdict(resolution, project, run_id, config, judgements={})
@@ -3312,7 +3315,7 @@ def test_next_iteration_starts_the_attempt_counter_at_zero(project, ccpr_root):
     [repeat] = _open_decisions(project, run_id)
     # a stale counter, whatever left it behind, must not survive the new iteration
     runs.update(project, run_id, gate_attempts=2)
-    flow.decide(resolution, project, run_id, repeat.id, "next-iteration")
+    decide_repeat(resolution, project, run_id, repeat.id, "next-iteration")
     (project / "ok.flag").unlink()
 
     report = record_verdict(resolution, project, run_id, config, judgements={})
@@ -3332,3 +3335,15 @@ def test_next_action_reports_an_open_phase_scope_gate_decision_as_pending(projec
 
     assert isinstance(action, flow.DecisionPending)
     assert action.decision.id == decision.id
+
+
+def test_adjust_recipe_is_not_an_option_of_a_gate_decision(project, ccpr_root):
+    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
+    resolution = _resolution("pb", ["build"], {"build": build})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    config = _config(commands={"checks": "false"})
+    decision = _fail_three_times(resolution, project, state.run, config)
+
+    assert "adjust-recipe" not in decision.options
+    with pytest.raises(gate.GateError):
+        gate.decide(resolution, project, state.run, decision.id, "adjust-recipe")
