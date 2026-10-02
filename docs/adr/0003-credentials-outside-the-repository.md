@@ -104,3 +104,15 @@ credentials directory inside the project is refused, so a project-level
 - Whoever can edit `ccpr.config.yml` can still point at a different,
   already-configured tracker, add `recipe_sources`, or change the
   `commands` a gate runs. Review it like code.
+- `ccpr config write` files a binding (host to token source) from its
+  answers file without a code-level confirmation. The dry-run, the diff
+  with its binding line and the human's explicit confirmation in the
+  setup recipe guard against a mistaken binding, not a deliberate one. A
+  main session steered by injected text could file `https://evil.example`
+  against any local secret, but with Bash it can read and send that
+  secret directly, so no gate on `config write` would close the path:
+  every hook text rule is bypassable by indirection, and the credentials
+  file lies outside the project root. Stopping a steered main session is
+  the job of Claude Code's own permission prompts, not of ccpr. What
+  ccpr does keep is that the token value never enters the conversation:
+  the orchestrator only ever names a token source.
