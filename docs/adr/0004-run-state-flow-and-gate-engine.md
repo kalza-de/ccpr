@@ -16,26 +16,38 @@ gives no guarantee.
 YAML frontmatter for structured state, free Markdown for handover
 prose. `ccpr.engine.runs` creates and rewrites it and pins
 `recipe_version` and `ccpr_ref`. Boundaries are committed with
-`gitops.commit_only()`, which restricts the commit to that one path so
-unrelated staged or modified files are never swept in. Session-to-run
+`gitops.commit_only()`: the commit is restricted to the run file plus the
+other uncommitted files under `.ccpr-state/` (sprints, work items, inbox
+entries), so unrelated staged or modified files elsewhere are never swept
+in. Another run's `runs/*.md` is never taken along: the integrity check
+judges a run file by the subject of its last commit, so committing it
+under this run's subject would launder a tampered file into `HEAD`.
+`bind` (attaching a work item to a `later` run) and `sprint start` take an
+exclusive per-run lock file (`<run>.lock`, never committed). Session-to-run
 bindings live under the git common dir, never in the tree, so they are
 local and never committed. Tamper handling: ADR 0001.
 
 Two recorded commit facts avoid re-deriving bases from git log:
 
-- `iteration_base`: `HEAD` when a phase or iteration starts (reset on
-  each phase advance and each `next-iteration`). Used by scopes like
-  `holistic-review`.
+- `iteration_base`: `HEAD` when a phase or iteration starts. Entering a
+  phase or starting the next iteration resets the run state in one place
+  (`flow._fresh_phase_state()`: steps, outcome, gate flag, attempt budget,
+  sprint, read-only baseline and this base), so nothing leaks between
+  phases or iterations. Used by scopes like `holistic-review`.
 - `run_base`: `HEAD` when the run started, never changed. Used where the
   scope is everything the run changed (the `bugfix` review phase).
 
 **The flow engine computes, it does not judge.** `flow.next_action()` is
 a pure function from a resolved recipe and run state to one of:
-`RunSteps`, `RecordOutcome`, `GateDue`, `DecisionPending`, `DodDue`,
-`RunFinished`. Only four transitions change what comes next:
-`step_done()` and `record_outcome()` accumulate facts;
-`gate_passed()` and `decide()` cross a boundary and commit exactly one.
-Phase order comes from the recipe, so skipping or going back is
+`RunSteps`, `RecordOutcome`, `GateDue`, `DecisionPending`, `DodDue`.
+Any open decision comes first, whatever raised it. A decision has a
+`kind` (`repeat`, `phase-gate`, `dod-gate`) and a counter id
+(`decision-<n>`, unique within the run, checked when the run file is
+validated). Transitions that change what comes next:
+`step_done()` and `record_outcome()` accumulate facts without a commit;
+`gate_passed()` and `gate.decide()` (the one entry that resolves a decision
+of any kind) cross a boundary and commit exactly one; `bind` and
+`sprint start` commit their own boundary. Phase order comes from the recipe, so skipping or going back is
 structurally unreachable. A run may start at a later phase, only at a
 boundary and with a recorded reason.
 
@@ -58,20 +70,32 @@ runs every machine-checkable criterion and never writes:
   working tree (excluding `.ccpr-state/` and `.claude/agent-memory/`) must be unchanged since phase
   entry. Content, not commit identity: a failed gate verdict commits the
   run file and moves `HEAD` without changing the tree.
+- `workitems`: a fixed set of checks on the run's epic, milestone and
+  sprint through the configured work-item provider (ADR 0002).
 - `review`/`manual`: reported `pending` with their judge.
 - Regulatory packs (`regulatory/<name>.md`) add criteria to phases whose
   `tags` match.
 
-`record()` uses the machine checks (a supplied judgement can
-never override one), requires a judgement for every pending criterion,
-and records the verdict. A pass advances the run; a failure is counted,
-and the third in a row opens a decision (see ADR 0002).
+`evaluate()` returns an `Evaluation`; `record(evaluation, config,
+judgements)` records from that same evaluation, so the criteria run once
+per `ccpr gate`. A judgement is accepted only for a criterion that was
+`pending` in that evaluation, so it can never override a machine result.
+`record()` requires a judgement for every pending criterion and records the
+verdict. A pass advances the run; a failure is counted, and the third in a
+row opens a `phase-gate` or `dod-gate` decision (`retry`,
+`pass-with-conditions`, `abort`; see ADR 0002). `retry` renews the attempt
+budget, and a later failure streak opens a new decision.
 
 **A run closes only through the gate.** A passed DoD, a passed phase
 whose recorded outcome targets `end:<reason>` or `handoff:<recipe>`,
-or `decide ... abort`. There is deliberately no `ccpr runs close`; a
-direct close would be the raw state setter the CLI must not expose
-(`tests/test_cli_engine_no_backdoor.py` checks this statically).
+or `decide ... abort`. Each is a single commit that deletes the run file
+(`runs.close()`); for an ending outcome the commit body records the phase
+and the outcome. If that commit fails (hook rejection, full disk) the run
+file is restored as it was, so the run stays open and `ccpr gate` can be
+run again; there is no half-closed state to recover from. There is
+deliberately no `ccpr runs close`; a direct close would be the raw state
+setter the CLI must not expose (`tests/test_cli_engine_no_backdoor.py`
+checks this statically).
 
 **The inbox collects, it does not block.** Agents file out-of-scope
 findings as new files in `.ccpr-state/inbox/incoming/`. `inbox.ingest()`
