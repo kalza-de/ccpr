@@ -1197,6 +1197,94 @@ def test_create_item_raises_when_the_link_command_does_not_actually_apply(provid
         provider.create_item(title="X", type="story", priority="medium", parent="TEST-1")
 
 
+def _provider_failing_when(fake, tmp_path, should_fail):
+    """A provider whose tracker answers like `fake` except that a request for
+    which `should_fail(url, method, body)` is true fails at transport level.
+    """
+
+    def request_json(url, *, token, method="GET", body=None, timeout=10):
+        if should_fail(url, method, body):
+            raise TransportError("simulated outage")
+        return fake(url, token=token, method=method, body=body, timeout=timeout)
+
+    return YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=request_json)
+
+
+def _issue_ids(fake):
+    return set(fake.issues)
+
+
+def test_create_item_names_the_created_id_and_the_repair_command_when_the_link_request_fails(fake, tmp_path):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    failing = _provider_failing_when(fake, tmp_path, lambda url, method, body: url.endswith("/commands"))
+
+    with pytest.raises(WorkItemError) as excinfo:
+        failing.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+
+    created = _issue_ids(fake) - {"TEST-1"}
+    assert len(created) == 1
+    message = str(excinfo.value)
+    assert next(iter(created)) in message
+    assert f"ccpr item set {next(iter(created))} --parent TEST-1" in message
+    assert "do not" in message
+
+
+def test_create_item_names_the_created_id_when_the_verify_read_after_the_link_fails(fake, tmp_path):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    linked = []
+
+    def should_fail(url, method, body):
+        if method == "POST" and url.endswith("/commands"):
+            linked.append(True)
+            return False
+        return bool(linked) and method == "GET" and "/issues/" in url
+
+    failing = _provider_failing_when(fake, tmp_path, should_fail)
+
+    with pytest.raises(WorkItemError) as excinfo:
+        failing.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+
+    created = next(iter(_issue_ids(fake) - {"TEST-1"}))
+    assert len(_issue_ids(fake)) == 2
+    assert created in str(excinfo.value)
+    assert f"ccpr item set {created} --parent TEST-1" in str(excinfo.value)
+
+
+def test_create_item_names_the_created_id_when_reading_the_item_back_fails(fake, tmp_path):
+    failing = _provider_failing_when(
+        fake, tmp_path, lambda url, method, body: method == "GET" and "/issues/" in url.split("?")[0]
+    )
+
+    with pytest.raises(WorkItemError) as excinfo:
+        failing.create_item(title="X", type="story", priority="medium")
+
+    assert len(fake.issues) == 1
+    created = next(iter(fake.issues))
+    assert created in str(excinfo.value)
+    assert f"ccpr item show {created}" in str(excinfo.value)
+
+
+def test_update_item_says_the_item_has_no_parent_when_the_relink_fails_after_the_unlink(fake, tmp_path):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    fake.seed_issue("TEST-2", **_basic_fields(type_name="Epic"))
+    created = provider_for(fake, tmp_path).create_item(title="X", type="story", priority="medium", parent="TEST-1")
+    failing = _provider_failing_when(
+        fake, tmp_path, lambda url, method, body: bool(body) and body.get("query") == "subtask of TEST-2"
+    )
+
+    with pytest.raises(WorkItemError) as excinfo:
+        failing.update_item(created.fields.id, parent="TEST-2")
+
+    message = str(excinfo.value)
+    assert created.fields.id in message
+    assert "without a parent" in message
+    assert f"ccpr item set {created.fields.id} --parent TEST-2" in message
+
+
+def provider_for(fake, tmp_path):
+    return YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=fake)
+
+
 def test_create_item_rejects_an_unknown_milestone(provider):
     with pytest.raises(WorkItemValidationError, match="Sprint 9"):
         provider.create_item(title="X", type="story", priority="medium", milestone="Sprint 9")
