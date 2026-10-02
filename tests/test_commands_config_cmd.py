@@ -9,6 +9,7 @@ exactly what the "unknown regulatory pack" test below relies on.
 """
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -158,6 +159,43 @@ def test_show_invalid_config_exits_with_validation_error(capsys, project):
 
     assert code == 1
     assert "missing required field" in err.lower() or "work_items" in err
+
+
+def _make_directory(path):
+    path.mkdir()
+
+
+def _make_fifo(path):
+    os.mkfifo(path)
+
+
+@pytest.mark.parametrize("make_broken_config", [_make_directory, _make_fifo])
+@pytest.mark.parametrize("command", ["show", "propose-mappings"])
+def test_a_config_that_is_not_a_regular_file_is_an_error_not_an_absent_config(
+    capsys, project, credentials_dir, make_broken_config, command
+):
+    make_broken_config(project / "ccpr.config.yml")
+
+    code, out, err = _run(capsys, command, "--project", str(project))
+
+    assert code == 1
+    assert "is not a regular file" in err
+    assert "no ccpr.config.yml found" not in out
+
+
+def test_show_prints_the_ccpr_root_config_the_engine_falls_back_to(capsys, project, tmp_path):
+    ccpr_root = tmp_path / "standalone"
+    ccpr_root.mkdir()
+    (ccpr_root / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n", encoding="utf-8"
+    )
+
+    code, out, err = _run(capsys, "show", "--project", str(project), "--json", ccpr_root=ccpr_root)
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload["exists"] is True
+    assert payload["path"] == str(ccpr_root / "ccpr.config.yml")
 
 
 # ---------------------------------------------------------------- write
