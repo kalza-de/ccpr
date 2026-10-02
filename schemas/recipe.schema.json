@@ -388,7 +388,7 @@
       "required": [
         "type"
       ],
-      "description": "Checks that no inbox entry is `open`: every finding was converted or\n    rejected (`ccpr inbox resolve`). Findings still waiting in `incoming/`\n    (not yet ingested) are not entries and not counted. Needs no work-item\n    provider; the detail lists the open entry ids."
+      "description": "Checks that no inbox entry is `open` (every finding was converted or\n    rejected with `ccpr inbox resolve`) and no finding waits in `incoming/`\n    (not yet ingested). Needs no work-item provider; the detail lists the open\n    entry ids and the number waiting."
     }
   }
 }
