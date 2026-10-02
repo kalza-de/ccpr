@@ -1549,3 +1549,24 @@ def test_ccpr_local_decisions_are_unchanged(tmp_path):
 
     assert not _decide(sub, project_root=tmp_path).allowed
     assert _decide(main, project_root=tmp_path).allowed
+
+
+def test_agent_memory_symlinked_elsewhere_still_gets_the_owner_check_on_the_lexical_path(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "n.md").write_text("x", encoding="utf-8")
+    memory = tmp_path / ".claude" / "agent-memory" / "qa-tester"
+    memory.mkdir(parents=True)
+    (memory / "n.md").symlink_to(tmp_path / "docs" / "n.md")
+    other_agent = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".claude/agent-memory/qa-tester/n.md", "content": "x"},
+        agent_type="senior-developer",
+    )
+    owner = _payload(
+        tool_name="Write",
+        tool_input={"file_path": ".claude/agent-memory/qa-tester/n.md", "content": "x"},
+        agent_type="qa-tester",
+    )
+
+    assert not _decide(other_agent, project_root=tmp_path).allowed
+    assert _decide(owner, project_root=tmp_path).allowed

@@ -1155,12 +1155,46 @@ def test_propose_mappings_states_the_binding_on_stderr_before_asking_the_tracker
     capsys, project, credentials_dir, tracker, monkeypatch
 ):
     _configure_youtrack(capsys, project, monkeypatch)
+    capsys.readouterr()
+    stderr_at_first_request = []
+    canned = __import__("ccpr.engine.workitems.http", fromlist=["request_json"]).request_json
+
+    def spying_request_json(url, **kwargs):
+        if not stderr_at_first_request:
+            stderr_at_first_request.append(capsys.readouterr().err)
+        return canned(url, **kwargs)
+
+    monkeypatch.setattr("ccpr.engine.workitems.http.request_json", spying_request_json)
 
     code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
 
     assert code == 0
-    assert "using $YOUTRACK_TOKEN for https://youtrack.invalid" in err
-    assert "super-secret-token-value" not in out + err
+    assert "using $YOUTRACK_TOKEN for https://youtrack.invalid" in stderr_at_first_request[0]
+    assert "super-secret-token-value" not in out + err + stderr_at_first_request[0]
+
+
+def test_propose_mappings_lists_unmatched_tracker_values_as_comments_that_are_not_config(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+    YOUTRACK_BUNDLES["pcf-type"] = [{"name": "Epic"}, {"name": "Feature"}, {"name": "T\u00e2che"}]
+    try:
+        code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+    finally:
+        YOUTRACK_BUNDLES["pcf-type"] = [{"name": "Epic"}, {"name": "story"}]
+
+    assert code == 0, err
+    unmatched_lines = [line for line in out.splitlines() if "Feature" in line]
+    assert unmatched_lines and all(line.startswith("#") for line in unmatched_lines)
+    assert "T\u00e2che" in out
+    assert yaml_free_of_unmatched(out)
+
+
+def yaml_free_of_unmatched(text):
+    """The uncommented part of the output parses to exactly the three maps."""
+    from ccpr._vendor import yaml
+
+    return set(yaml.safe_load(text)) == {"type_map", "state_map", "priority_map"}
 
 
 def test_second_write_without_credentials_leaves_the_filed_entry_untouched(

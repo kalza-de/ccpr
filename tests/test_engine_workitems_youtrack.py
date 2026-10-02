@@ -1285,6 +1285,42 @@ def provider_for(fake, tmp_path):
     return YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=fake)
 
 
+def test_create_item_names_the_id_and_item_show_when_only_the_final_read_back_fails(fake, tmp_path):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    state = {"commands": 0, "gets_after_link": 0}
+
+    def should_fail(url, method, body):
+        if method == "POST" and url.endswith("/commands"):
+            state["commands"] += 1
+            return False
+        if state["commands"] and method == "GET" and "/issues/" in url.split("?")[0]:
+            state["gets_after_link"] += 1
+            return state["gets_after_link"] >= 2  # the verify read passes, the final get_item fails
+        return False
+
+    failing = _provider_failing_when(fake, tmp_path, should_fail)
+
+    with pytest.raises(WorkItemError) as excinfo:
+        failing.create_item(title="X", type="story", priority="medium", parent="TEST-1")
+
+    created = next(iter(set(fake.issues) - {"TEST-1"}))
+    assert created in str(excinfo.value)
+    assert f"ccpr item show {created}" in str(excinfo.value)
+    assert "linking" not in str(excinfo.value)
+
+
+def test_update_item_does_not_claim_an_unlink_when_the_item_had_no_parent(fake, tmp_path):
+    fake.seed_issue("TEST-1", **_basic_fields(type_name="Epic"))
+    created = provider_for(fake, tmp_path).create_item(title="X", type="story", priority="medium")
+    failing = _provider_failing_when(fake, tmp_path, lambda url, method, body: url.endswith("/commands"))
+
+    with pytest.raises(WorkItemError) as excinfo:
+        failing.update_item(created.fields.id, parent="TEST-1")
+
+    assert "unlinked" not in str(excinfo.value)
+    assert "without a parent" not in str(excinfo.value)
+
+
 def test_create_item_rejects_an_unknown_milestone(provider):
     with pytest.raises(WorkItemValidationError, match="Sprint 9"):
         provider.create_item(title="X", type="story", priority="medium", milestone="Sprint 9")
@@ -1657,6 +1693,18 @@ def test_propose_mappings_matches_tracker_values_case_insensitively(fake, filed_
     assert proposal["type_map"] == {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "task"}
     assert proposal["state_map"] == {"open": "Open", "in-progress": "in-progress"}
     assert proposal["priority_map"] == {"critical": "Critical", "high": "High", "low": "Low"}
+
+
+def test_propose_mappings_reports_the_tracker_values_it_did_not_place(fake, filed_token):
+    fake.bundle_values["Type"] = [{"name": "Epic"}, {"name": "Feature"}, {"name": "tas\u212a"}]
+    fake.bundle_values["State"] = []
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["type_map"] == {"epic": "Epic"}
+    assert proposal["unmatched"]["type_map"] == ["Feature", "tas\u212a"]
+    assert proposal["unmatched"]["state_map"] == []
 
 
 def test_propose_mappings_leaves_out_a_value_with_no_confident_match(fake, filed_token):
