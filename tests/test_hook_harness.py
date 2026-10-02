@@ -23,7 +23,7 @@ from ccpr.hooks.harness import (
     Decision,
     run_guard,
 )
-from ccpr.hooks.payload import UnsafeSessionId, sanitize_session_id
+from ccpr.sessionid import UnsafeSessionId, sanitize_session_id
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BROKEN_IMPORT_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "hooks" / "broken_import_guard.py"

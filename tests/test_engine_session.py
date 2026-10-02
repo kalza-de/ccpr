@@ -8,7 +8,7 @@ import os
 import pytest
 
 from ccpr.engine import gitops, runs, session, workitems
-from ccpr.hooks.payload import UnsafeSessionId
+from ccpr.sessionid import UnsafeSessionId
 
 from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution, make_work_item
 
