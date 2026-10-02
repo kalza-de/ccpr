@@ -183,6 +183,8 @@ CONSTITUTION_CHECKS = {
     # phase -> the agent that judges the criterion
     "holistic-review": "code-reviewer",
     "review": "code-reviewer",
+    "p5-sprint": "code-reviewer",
+    "p6-qa": "code-reviewer",
     "p3-architecture": "senior-developer",
 }
 
@@ -216,14 +218,14 @@ def test_the_constitution_criterion_passes_when_the_project_has_no_constitution_
 
 
 def test_the_diff_reviewing_criteria_cover_the_commit_messages_of_the_range():
-    for phase in ("holistic-review", "review"):
+    for phase in ("holistic-review", "review", "p5-sprint", "p6-qa"):
         check = " ".join(_constitution_criteria(phase)[0]["check"].split())
 
         assert "commit message" in check, phase
 
 
 def test_the_judge_that_must_be_fresh_is_a_fresh_instance():
-    for phase in ("holistic-review", "review"):
+    for phase in ("holistic-review", "review", "p5-sprint", "p6-qa"):
         assert _constitution_criteria(phase)[0].get("fresh") is True, phase
 
 
@@ -247,4 +249,27 @@ def test_retro_never_writes_the_constitution_and_proposes_a_change_instead():
     text = " ".join(_read("retro", "reflect.md").split())
 
     assert f"Never write {CONSTITUTION_PATH}" in text
-    assert "constitution" in text.split("## Proposals")[-1].lower()
+    constraints = _frontmatter("retro", "reflect.md")["constraints"]
+    constraint = next(c for c in constraints if CONSTITUTION_PATH in c)
+
+    assert constraint.startswith(f"Never write {CONSTITUTION_PATH}")
+    assert "## Proposals" in constraint
+
+
+def test_the_shared_holistic_review_step_names_no_fixed_criterion_number():
+    # the step is reused by p5-sprint and p6-qa, where the indices differ
+    assert "exit[" not in _read("holistic-review", "review.md")
+
+
+def test_the_review_step_docs_make_the_orchestrator_state_whether_a_constitution_file_exists():
+    for phase in ("holistic-review", "review"):
+        text = " ".join(_read(phase, "review.md").split()).lower()
+
+        assert 'say explicitly "no constitution file"' in text, phase
+        assert "or its path" not in text, phase
+
+
+def test_the_architecture_manifest_makes_the_orchestrator_state_whether_a_constitution_file_exists():
+    text = " ".join(_read("p3-architecture", "manifest.md").split())
+
+    assert 'say explicitly "no constitution file"' in text

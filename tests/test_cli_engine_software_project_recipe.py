@@ -976,7 +976,7 @@ def _prepare_p5_gate(project_root, item_state="done"):
 
 
 def _judge_p5(project_root):
-    return run_ccpr(project_root, "gate", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass", "--non-interactive", "--json")
+    return run_ccpr(project_root, "gate", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass", "--judge", "exit[8]=pass", "--non-interactive", "--json")
 
 
 def _walk_into_p5(project_root):
@@ -1073,8 +1073,9 @@ def test_software_project_p5_review_is_by_code_reviewer_and_qa_tester_and_nothin
     assert [by_id[f"exit[{i}]"]["status"] for i in range(6)] == ["pass"] * 6
     assert by_id["exit[6]"]["judge"] == "code-reviewer"
     assert by_id["exit[7]"]["judge"] == "qa-tester"
-    assert "exit[8]" not in by_id
-    assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (6, 7))
+    assert by_id["exit[8]"]["judge"] == "code-reviewer"  # the constitution check
+    assert "exit[9]" not in by_id
+    assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (6, 7, 8))
 
 
 def test_software_project_p5_gate_fails_without_a_retro_file(tmp_path):
@@ -1214,7 +1215,7 @@ def _write_qa(project_root, sections=QA_SECTIONS):
 def _judge_p6(project_root):
     return run_ccpr(
         project_root, "gate", "--judge", "exit[5]=pass", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass",
-        "--non-interactive", "--json",
+        "--judge", "exit[8]=pass", "--non-interactive", "--json",
     )
 
 
@@ -1342,7 +1343,8 @@ def test_software_project_p6_judges_are_fresh_code_reviewer_and_qa_tester_and_th
     assert by_id["exit[5]"]["judge"] == "code-reviewer"
     assert by_id["exit[6]"]["judge"] == "qa-tester"
     assert by_id["exit[7]"]["judge"] is None
-    assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (5, 6, 7))
+    assert by_id["exit[8]"]["judge"] == "code-reviewer"  # the constitution check
+    assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (5, 6, 7, 8))
 
 
 def test_software_project_p6_gate_fails_without_a_retro_file(tmp_path):

@@ -201,9 +201,11 @@ criteria and only judges the result.
   a work item (`ccpr item add`; deferring is one with low priority), an
   instinct (as in `retro`), a constitution rule (written into
   `.claude/rules/constitution.md`, see "Project constitution") or a
-  rejection; never an immediate fix, that is a bug item for `bugfix`. Exit and DoD: the `inbox` criterion (no open
-  entry, nothing waiting in `incoming/`), the phase also a `manual` confirmation by the human. No report:
-  the decision lives in the entry's `reference` or `reason`. Then `retro`.
+  rejection; never an immediate fix, that is a bug item for `bugfix`. Exit
+  and DoD: the `inbox` criterion (no open entry, nothing waiting in
+  `incoming/`), the phase also a `manual` confirmation by the human. No
+  report: the decision lives in the entry's `reference` or `reason`. Then
+  `retro`.
 - **`project-setup`**: configure `ccpr.config.yml` with the human. One
   `setup` phase of orchestrator steps that drive `ccpr config`
   (`detect`, `write --dry-run`, `write`, `show` plus an `init`
@@ -285,9 +287,8 @@ A **Must** rule is never broken, a **Should** rule is advice.
   and the commit messages of the range, in `holistic-review`, in the bugfix
   `review` phase and in `p3-architecture` (decisions in
   `docs/project/architecture.md`; that review may also propose missing Must
-  rules to the human). A project without the file passes. The `p5-sprint`
-  and `p6-qa` iteration reviews use the same step document, so a broken Must
-  rule there is a Critical finding in the report.
+  rules to the human), and in `p5-sprint` and `p6-qa` (over the
+  iteration). A project without the file passes.
 - **Written by**: the human decides, the orchestrator writes. The
   `constitution` step of `project-setup` derives candidates from the code,
   `docs/project/stack.md` and ADRs, asks four fixed questions (data
@@ -367,9 +368,10 @@ input blocks rather than allows) and context hooks (they never block):
 
 - team guard: only the run's team, judges and a small core pack may start,
 - state guard: protects `.ccpr-state/`, `.ccpr-local/`, `.ccpr/`, `.git/`,
-  `.claude/rules/` (main session only) and agent memory from writes; a Bash command naming `.ccpr-state`, `.ccpr/`, `.git`
-  and the like is denied outright, reads included (use Read/Grep or
-  `ccpr status`); invoking `.ccpr/bin/ccpr` is exempt. It also keeps engine
+  `.claude/rules/` (main session only) and agent memory from writes; a Bash
+  command naming `.ccpr-state`, `.ccpr/`, `.git` and the like is denied
+  outright, reads included (use Read/Grep or `ccpr status`); invoking
+  `.ccpr/bin/ccpr` is exempt. It also keeps engine
   transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind`,
   `inbox ingest|mark-seen|resolve`) with the main session: a subagent's attempt is denied.
   In the main session, `ccpr decide` and `ccpr gate --judge` on a `manual`
