@@ -76,3 +76,56 @@ def test_an_invalid_project_config_does_not_fall_through_to_the_ccpr_root_one(tm
 
     assert loaded.config is None
     assert loaded.error is not None
+
+
+# -- a config path that exists but is not a regular file is not "no config" --
+
+
+def _expect_not_a_regular_file(loaded, path):
+    assert loaded.path == path
+    assert loaded.config is None
+    assert str(path) in loaded.error
+    assert "is not a regular file" in loaded.error
+
+
+def test_a_directory_named_like_the_config_is_an_error_not_an_absent_config(tmp_path):
+    ccpr_root, project_root = _dirs(tmp_path)
+    (project_root / CONFIG_FILENAME).mkdir()
+
+    _expect_not_a_regular_file(load_config(ccpr_root, project_root), project_root / CONFIG_FILENAME)
+
+
+def test_a_fifo_named_like_the_config_is_an_error_without_hanging(tmp_path):
+    import os
+
+    ccpr_root, project_root = _dirs(tmp_path)
+    os.mkfifo(project_root / CONFIG_FILENAME)
+
+    _expect_not_a_regular_file(load_config(ccpr_root, project_root), project_root / CONFIG_FILENAME)
+
+
+def test_a_dangling_symlink_named_like_the_config_is_an_error(tmp_path):
+    ccpr_root, project_root = _dirs(tmp_path)
+    (project_root / CONFIG_FILENAME).symlink_to(tmp_path / "nowhere.yml")
+
+    _expect_not_a_regular_file(load_config(ccpr_root, project_root), project_root / CONFIG_FILENAME)
+
+
+def test_a_symlink_to_a_regular_config_still_works(tmp_path):
+    ccpr_root, project_root = _dirs(tmp_path)
+    real = tmp_path / "real.yml"
+    real.write_text(VALID, encoding="utf-8")
+    (project_root / CONFIG_FILENAME).symlink_to(real)
+
+    loaded = load_config(ccpr_root, project_root)
+
+    assert loaded.error is None
+    assert loaded.config.companion_level == "phase"
+
+
+def test_a_broken_project_entry_does_not_fall_through_to_the_ccpr_root_config(tmp_path):
+    ccpr_root, project_root = _dirs(tmp_path)
+    (project_root / CONFIG_FILENAME).mkdir()
+    (ccpr_root / CONFIG_FILENAME).write_text(VALID, encoding="utf-8")
+
+    assert load_config(ccpr_root, project_root).config is None

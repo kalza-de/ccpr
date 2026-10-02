@@ -99,3 +99,15 @@ def test_ccpr_check_still_reports_the_issue_on_an_invalid_config(tmp_path):
 
     assert result.returncode == 1
     assert "bogus_field" in result.stdout + result.stderr
+
+
+def test_gate_refuses_a_config_path_that_is_a_dangling_symlink(tmp_path):
+    project_root = _project_at_the_triage_gate(tmp_path)
+    config_path = project_root / "ccpr.config.yml"
+    config_path.unlink()
+    config_path.symlink_to(tmp_path / "nowhere.yml")
+
+    result = run_ccpr(project_root, "gate", "--json")
+
+    assert result.returncode == 1
+    assert "is not a regular file" in result.stderr
