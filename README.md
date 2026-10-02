@@ -264,6 +264,12 @@ file. Root resolution matches `init`.
   config, and the command prints the exact binding (token source to
   host) before touching the token, in dry-run too. It requires the
   `youtrack` provider.
+- **`ccpr config propose-mappings [--project <dir>]`**: for the
+  `youtrack` provider, reads `work_items.youtrack` from the config,
+  resolves the token from the user-local credentials file (refusing an
+  unsafe transport) and prints a type/state/priority mapping proposal
+  from the tracker's bundle values (case-insensitive exact matches
+  only). It takes no token or URL argument and writes nothing.
 - **`ccpr config show [--project <dir>] [--json]`**: prints the config on
   disk (none is not an error, exit `0`; a symlink is refused). For
   `youtrack` it reports whether a credentials entry exists and its

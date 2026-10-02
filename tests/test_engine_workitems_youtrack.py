@@ -1530,37 +1530,89 @@ def test_health_check_uses_real_http_end_to_end(tmp_path, monkeypatch):
 # -- propose_mappings ---------------------------------------------------
 
 
-def test_propose_mappings_matches_tracker_values_case_insensitively(fake):
+@pytest.fixture
+def filed_token(fake, tmp_path, monkeypatch):
+    """The fake tracker's token, filed the way setup files it: an env-var
+    source in the user-local credentials file, bound to the fake's base_url.
+    Returns the project root `propose_mappings()` resolves it against.
+    """
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setenv("CCPR_TEST_PROPOSE_TOKEN", fake.token)
+    upsert_credential("https://youtrack.invalid", CredentialEntry(token_env="CCPR_TEST_PROPOSE_TOKEN"))
+    return tmp_path / "project"
+
+
+def _unmapped_config(**overrides):
+    return make_config(type_map=None, state_map=None, priority_map=None, **overrides)
+
+
+def test_propose_mappings_resolves_the_token_from_credentials_and_takes_none(fake, filed_token):
+    # fake.__call__ asserts the bearer token it receives is its own: the
+    # filed credential is what reaches the tracker. There is no token (or
+    # base_url) parameter to hand it a raw one.
+    fake.bundle_values["Type"] = [{"name": "Epic"}]
+    fake.bundle_values["State"] = []
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["type_map"] == {"epic": "Epic"}
+    assert all(url.startswith("https://youtrack.invalid/api/") for url in fake.seen_urls)
+    with pytest.raises(TypeError):
+        propose_mappings(filed_token, _unmapped_config(), token="raw", request_json=fake)
+
+
+def test_propose_mappings_matches_tracker_values_case_insensitively(fake, filed_token):
     fake.bundle_values["Type"] = [{"name": "Epic"}, {"name": "Story"}, {"name": "Bug"}, {"name": "task"}]
     fake.bundle_values["State"] = [{"name": "Open"}, {"name": "in-progress"}, {"name": "Fixed"}]
     fake.bundle_values["Priority"] = [{"name": "Critical"}, {"name": "High"}, {"name": "Normal"}, {"name": "Low"}]
 
-    proposal = propose_mappings("https://youtrack.invalid", fake.token, fake.project, request_json=fake)
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
 
     assert proposal["type_map"] == {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "task"}
     assert proposal["state_map"] == {"open": "Open", "in-progress": "in-progress"}
     assert proposal["priority_map"] == {"critical": "Critical", "high": "High", "low": "Low"}
 
 
-def test_propose_mappings_leaves_out_a_value_with_no_confident_match(fake):
+def test_propose_mappings_leaves_out_a_value_with_no_confident_match(fake, filed_token):
     fake.bundle_values["Type"] = [{"name": "Feature"}]
     fake.bundle_values["State"] = []
     fake.bundle_values["Priority"] = []
 
-    proposal = propose_mappings("https://youtrack.invalid", fake.token, fake.project, request_json=fake)
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
 
     assert proposal["type_map"] == {}
     assert proposal["state_map"] == {}
     assert proposal["priority_map"] == {}
 
 
-def test_propose_mappings_rejects_a_malformed_project_shape_before_any_request(fake):
-    # Pentest HIGH-001: propose_mappings() takes project as a bare
-    # argument (called at setup time, before a YouTrackConfig exists),
-    # so it needs its own shape check independent of the schema-level
-    # one on YouTrackConfig.project.
+def test_propose_mappings_rejects_a_malformed_project_shape_before_any_request(fake, filed_token):
+    # Pentest HIGH-001: the project is interpolated into admin URLs.
     with pytest.raises(WorkItemValidationError, match="project"):
-        propose_mappings("https://youtrack.invalid", fake.token, "PROJ/../../../admin/users", request_json=fake)
+        propose_mappings(filed_token, _unmapped_config(project="PROJ/../../../admin/users"), request_json=fake)
+
+    assert fake.seen_urls == []
+
+
+def test_propose_mappings_refuses_an_unsafe_base_url_without_sending_anything(fake, filed_token, monkeypatch):
+    # Plain http to a public host: resolve_token() raises CredentialsError,
+    # surfaced as a WorkItemError that never holds the token.
+    upsert_credential("http://youtrack.example.invalid", CredentialEntry(token_env="CCPR_TEST_PROPOSE_TOKEN"))
+
+    with pytest.raises(WorkItemError) as excinfo:
+        propose_mappings(
+            filed_token, _unmapped_config(base_url="http://youtrack.example.invalid"), request_json=fake
+        )
+
+    assert fake.token not in str(excinfo.value)
+    assert fake.seen_urls == []
+
+
+def test_propose_mappings_fails_cleanly_without_a_credentials_entry(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "empty-cfg"))
+
+    with pytest.raises(WorkItemError, match="no credentials"):
+        propose_mappings(tmp_path / "project", _unmapped_config(), request_json=fake)
 
     assert fake.seen_urls == []
 

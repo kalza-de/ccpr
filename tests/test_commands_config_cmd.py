@@ -1014,3 +1014,128 @@ def test_write_binding_line_has_no_login_part_without_a_login(capsys, project, c
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json", "--dry-run")
 
     assert json.loads(out)["credentials_login"] is None
+
+
+# ----------------------------------------------------- propose-mappings
+
+
+YOUTRACK_FIELDS = {"Type": "pcf-type", "State": "pcf-state", "Priority": "pcf-priority"}
+YOUTRACK_BUNDLES = {
+    "pcf-type": [{"name": "Epic"}, {"name": "story"}],
+    "pcf-state": [{"name": "OPEN"}],
+    "pcf-priority": [],
+}
+
+
+@pytest.fixture
+def tracker(monkeypatch):
+    """A canned tracker behind `workitems.http.request_json`; records the
+    (url, token) pairs it was asked.
+    """
+    seen = []
+
+    def request_json(url, *, token, method="GET", body=None, timeout=10):
+        seen.append((url, token))
+        path = url.split("/api", 1)[1].split("?", 1)[0]
+        if path.endswith("/customFields"):
+            return [{"id": pcf_id, "field": {"name": name}} for name, pcf_id in YOUTRACK_FIELDS.items()]
+        return YOUTRACK_BUNDLES[path.split("/customFields/")[1].split("/")[0]]
+
+    monkeypatch.setattr("ccpr.engine.workitems.http.request_json", request_json)
+    return seen
+
+
+def _configure_youtrack(capsys, project, monkeypatch):
+    monkeypatch.setenv("YOUTRACK_TOKEN", "super-secret-token-value")
+    answers = _write_answers(project, YOUTRACK_ANSWERS + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n")
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+    assert code == 0, err
+    return answers
+
+
+def test_propose_mappings_prints_the_proposal_using_the_filed_token(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 0, err
+    assert "epic: Epic" in out
+    assert "story: story" in out
+    assert "open: OPEN" in out
+    assert {token for _, token in tracker} == {"super-secret-token-value"}
+    assert "super-secret-token-value" not in out + err
+
+
+def test_propose_mappings_without_a_config_fails_cleanly(capsys, project, credentials_dir):
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 1
+    assert "ccpr.config.yml" in err
+
+
+def test_propose_mappings_needs_the_youtrack_provider(capsys, project, credentials_dir):
+    _run(capsys, "write", "--project", str(project), "--answers", str(_write_answers(project, MINIMAL_ANSWERS)))
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 1
+    assert "youtrack" in err
+
+
+def test_propose_mappings_without_a_credentials_entry_fails_cleanly(capsys, project, credentials_dir, tracker):
+    _run(capsys, "write", "--project", str(project), "--answers", str(_write_answers(project, YOUTRACK_ANSWERS)))
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 1
+    assert "no credentials" in err
+    assert tracker == []
+
+
+def test_propose_mappings_refuses_an_unsafe_transport_without_leaking_the_token(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    # A private-IP http host needs the allow_insecure_http opt-in, which this
+    # entry lacks: resolve_token() raises CredentialsError.
+    monkeypatch.setenv("YOUTRACK_TOKEN", "super-secret-token-value")
+    answers = _write_answers(
+        project,
+        YOUTRACK_ANSWERS.replace("https://youtrack.invalid", "http://10.0.0.5:8080")
+        + "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n",
+    )
+    _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 1
+    assert "super-secret-token-value" not in out + err
+    assert "Traceback" not in err
+    assert tracker == []
+
+
+def test_second_write_without_credentials_leaves_the_filed_entry_untouched(
+    capsys, project, credentials_dir, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+    before = credentials.credentials_path().read_text(encoding="utf-8")
+    with_maps = _write_answers(
+        project,
+        YOUTRACK_ANSWERS.replace(
+            "    project: CCP\n", "    project: CCP\n    type_map: {epic: Epic}\n"
+        ),
+    )
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(with_maps))
+
+    assert code == 0, err
+    assert credentials.credentials_path().read_text(encoding="utf-8") == before
+    assert "type_map" in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+def test_config_group_help_lists_propose_mappings(capsys):
+    code, out, _ = _run(capsys, "--help")
+
+    assert code == 0
+    assert "propose-mappings" in out
