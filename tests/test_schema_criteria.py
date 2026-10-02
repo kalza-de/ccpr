@@ -10,6 +10,7 @@ from ccpr.schema.criteria import (
     ArtifactCriterion,
     CommandCriterion,
     Criterion,
+    InboxCriterion,
     ManualCriterion,
     ReviewCriterion,
     WorkItemsCriterion,
@@ -136,6 +137,13 @@ def test_workitems_criterion_requires_check():
     assert any(i.field_path == "check" for i in issues)
 
 
+def test_inbox_criterion_loads_with_nothing_but_its_type():
+    instance, issues = load_dataclass({"type": "inbox"}, InboxCriterion)
+
+    assert issues == []
+    assert instance == InboxCriterion(type="inbox")
+
+
 def test_criterion_union_dispatches_on_type_field():
     from dataclasses import dataclass
 
@@ -150,6 +158,7 @@ def test_criterion_union_dispatches_on_type_field():
             {"type": "review", "by": "code-reviewer", "check": "y"},
             {"type": "manual", "check": "z"},
             {"type": "workitems", "check": "milestone-exists"},
+            {"type": "inbox"},
         ]
     }
 
@@ -162,6 +171,7 @@ def test_criterion_union_dispatches_on_type_field():
         "ReviewCriterion",
         "ManualCriterion",
         "WorkItemsCriterion",
+        "InboxCriterion",
     ]
 
 

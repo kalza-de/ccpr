@@ -17,13 +17,14 @@ from pathlib import Path
 import pytest
 
 from ccpr._vendor import yaml
-from ccpr.engine import flow, gate, gitops, integrity, runs, workitems
+from ccpr.engine import flow, gate, gitops, inbox, integrity, runs, workitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Resolution, Source
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 from ccpr.schema.criteria import (
     ArtifactCriterion,
     CommandCriterion,
+    InboxCriterion,
     ManualCriterion,
     ReviewCriterion,
     WorkItemsCriterion,
@@ -2860,6 +2861,66 @@ def test_evaluate_epic_criteria_fail_cleanly_on_a_later_mode_run_with_no_epic_bo
 
     assert report.criteria[0].status == "fail"
     assert "no work item" in report.criteria[0].detail
+
+
+# ---------------------------------------------------------------------------
+# inbox criterion
+# ---------------------------------------------------------------------------
+
+
+def _file_finding(project, name, summary):
+    incoming = project / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True, exist_ok=True)
+    (incoming / name).write_text(
+        "---\n"
+        'timestamp: "2026-01-01T00:00:00+00:00"\n'
+        "source:\n  agent: dev\n"
+        f"kind: bug\nseverity: low\nlocation: some/file.py:1\nsummary: {summary}\n"
+        "---\nDetails.\n",
+        encoding="utf-8",
+    )
+
+
+def _inbox_gate(project, ccpr_root):
+    manifest = _manifest("triage-inbox", exit=[InboxCriterion(type="inbox")])
+    resolution = _resolution("pb", ["triage-inbox"], {"triage-inbox": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    # No config at all: the inbox check must not need a work-item provider.
+    return lambda: evaluate_report(resolution, project, state.run, None).criteria[0]
+
+
+def test_evaluate_inbox_criterion_passes_with_an_empty_inbox(project, ccpr_root):
+    result = _inbox_gate(project, ccpr_root)()
+
+    assert (result.type, result.status) == ("inbox", "pass")
+
+
+def test_evaluate_inbox_criterion_fails_listing_every_open_entry(project, ccpr_root):
+    _file_finding(project, "a.md", "First finding.")
+    _file_finding(project, "b.md", "Second finding.")
+    inbox.ingest(project)
+    first, second = (e.fingerprint for e in inbox.list_entries(project))
+    evaluate = _inbox_gate(project, ccpr_root)
+
+    failed = evaluate()
+    inbox.set_status(project, first, "converted", reference="IC-1")
+    one_left = evaluate()
+    inbox.set_status(project, second, "rejected", reason="no action needed")
+    none_left = evaluate()
+
+    assert failed.status == "fail"
+    assert first in failed.detail and second in failed.detail
+    assert one_left.status == "fail"
+    assert first not in one_left.detail and second in one_left.detail
+    assert none_left.status == "pass"
+
+
+def test_evaluate_inbox_criterion_does_not_count_unprocessed_incoming_files(project, ccpr_root):
+    _file_finding(project, "a.md", "Not ingested yet.")
+
+    result = _inbox_gate(project, ccpr_root)()
+
+    assert result.status == "pass"
 
 
 # ---------------------------------------------------------------------------

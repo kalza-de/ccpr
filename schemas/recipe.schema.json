@@ -51,6 +51,9 @@
               },
               {
                 "$ref": "#/$defs/WorkItemsCriterion"
+              },
+              {
+                "$ref": "#/$defs/InboxCriterion"
               }
             ]
           }
@@ -369,6 +372,23 @@
         "check"
       ],
       "description": "Checks the state of the run's work items via the configured\n    work-item provider (see `ccpr.engine.workitems`) -- deterministic\n    and machine-checkable, like `artifact`/`command`, never `pending`.\n\n    `check` is a fixed enum, not a free-form command/path, because each\n    one needs run-specific context (the run's `work_item`/`milestone`)\n    that only `ccpr.engine.gate` has at evaluation time:\n\n    - `epic-done`: no open item remains in the run's epic (the run's\n      `work_item`, which must itself be of type `epic`).\n    - `milestone-done`: no open item remains with the run's milestone.\n    - `milestone-exists`: at least one milestone exists.\n    - `epic-planned`: every item in the run's epic has a milestone.\n    - `epic-bound`: the run has a work item bound (at `runs start` or later\n      via `runs bind`) and it is of type `epic`.\n    - `sprint-planned`: the run has a sprint recorded for its current\n      iteration (`ccpr sprint start`) and at least one item (in any state) of the run's\n      epic carries it.\n    - `sprint-done`: every item of the run's epic that carries the current\n      iteration's sprint is `done` or `wont-do`; the detail lists each of them\n      with its state. An item moved to another sprint no longer counts.\n\n    A run with no matching work item/milestone, or one that doesn't\n    have the expected type, fails this criterion with a clear detail\n    (a recipe/run configuration problem) rather than crashing; a\n    tracker that is unreachable or misconfigured raises loudly instead\n    -- see `ccpr.engine.gate.WorkItemsUnavailableError`."
+    },
+    "InboxCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "inbox"
+          ],
+          "description": "discriminator for the criteria union"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "description": "Checks that no inbox entry is `open`: every finding was converted or\n    rejected (`ccpr inbox resolve`). Findings still waiting in `incoming/`\n    (not yet ingested) are not entries and not counted. Needs no work-item\n    provider; the detail lists the open entry ids."
     }
   }
 }
