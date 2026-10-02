@@ -157,6 +157,26 @@ def test_second_run_is_byte_identical(tmp_path):
     assert snapshot() == before
 
 
+def test_second_run_touches_no_file(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    def mtimes():
+        return {
+            str(p.relative_to(project)): p.lstat().st_mtime_ns
+            for p in sorted(project.rglob("*"))
+            if p.is_file() and ".git" not in p.relative_to(project).parts
+        }
+
+    before = mtimes()
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert mtimes() == before
+
+
 def test_non_git_project_non_interactive_exits_nonzero(tmp_path):
     project = tmp_path / "not-a-repo"
     project.mkdir()
