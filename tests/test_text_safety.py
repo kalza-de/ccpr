@@ -83,3 +83,22 @@ def test_invisible_and_bidi_format_characters_are_neutralised(char):
 
 def test_ordinary_non_ascii_text_is_unchanged():
     assert sanitize_for_terminal("Ünïcode ✓ 日本語") == "Ünïcode ✓ 日本語"
+
+
+def test_hook_context_strips_exactly_the_shared_invisible_set_minus_collapsed_whitespace():
+    # The two sanitizers (terminal escaping here, hook-context stripping) must
+    # agree on what counts as an invisible/control character. The hook leaves
+    # tab, LF, CR and the line/paragraph separators to its whitespace collapse.
+    from ccpr import text_safety
+    from ccpr.hooks import context
+
+    left_to_whitespace_collapse = {0x09, 0x0A, 0x0D, 0x2028, 0x2029}
+
+    disagreements = [
+        codepoint
+        for codepoint in range(0x110000)
+        if bool(context._CONTROL_CHARS_RE.match(chr(codepoint)))
+        != (codepoint in text_safety.INVISIBLE_CODEPOINTS and codepoint not in left_to_whitespace_collapse)
+    ]
+
+    assert disagreements == []
