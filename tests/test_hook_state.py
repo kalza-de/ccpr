@@ -1411,6 +1411,45 @@ def test_main_session_may_write_the_claude_settings_files(tmp_path, path):
     assert _decide(payload, project_root=tmp_path).allowed
 
 
+# --- .claude/rules/** (the project constitution) --------------------------
+
+
+@pytest.mark.parametrize("tool_name,field", [("Write", "file_path"), ("Edit", "file_path"), ("NotebookEdit", "notebook_path")])
+@pytest.mark.parametrize("path", [".claude/rules/constitution.md", ".CLAUDE/Rules/Constitution.MD", "./.claude//rules/other.md"])
+def test_subagent_may_not_write_the_claude_rules(tmp_path, tool_name, field, path):
+    (tmp_path / ".claude" / "rules").mkdir(parents=True)
+    payload = _payload(tool_name=tool_name, tool_input={field: path}, agent_type="senior-developer")
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert "constitution" in result.reason
+
+
+def test_subagent_may_not_write_the_claude_rules_through_a_symlink(tmp_path):
+    (tmp_path / ".claude" / "rules").mkdir(parents=True)
+    (tmp_path / ".claude" / "rules" / "constitution.md").write_text("x", encoding="utf-8")
+    (tmp_path / "alias.md").symlink_to(tmp_path / ".claude" / "rules" / "constitution.md")
+    payload = _payload(tool_name="Edit", tool_input={"file_path": "alias.md"}, agent_type="senior-developer")
+
+    assert not _decide(payload, project_root=tmp_path).allowed
+
+
+def test_main_session_may_write_the_claude_rules(tmp_path):
+    (tmp_path / ".claude" / "rules").mkdir(parents=True)
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".claude/rules/constitution.md", "content": "x"})
+
+    assert _decide(payload, project_root=tmp_path).allowed
+
+
+def test_bash_subagent_naming_the_claude_rules_is_denied(tmp_path):
+    payload = _payload(
+        tool_name="Bash", tool_input={"command": "echo x > .claude/rules/constitution.md"}, agent_type="senior-developer"
+    )
+
+    assert not _decide(payload, project_root=tmp_path).allowed
+
+
 def test_subagent_may_still_write_an_unrelated_claude_file_and_its_own_memory(tmp_path):
     (tmp_path / ".claude" / "agent-memory" / "senior-developer").mkdir(parents=True)
     other = _payload(

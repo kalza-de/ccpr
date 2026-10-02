@@ -53,6 +53,9 @@ denies writes into protected zones:
   `SendMessage` deny, so a subagent that could edit them could switch the
   guards off. `ccpr init` writes settings.json from Python, not through a
   Claude tool, so it is unaffected.
+- `.claude/rules/**` (the project constitution): main session only, since
+  the human decides what it says and the orchestrator writes only what the
+  human confirmed.
 - `.claude/agent-memory/<name>/**`: a subagent may write only its own
   directory; a read-only agent (no `Write`/`Edit`) only that directory.
   The content hash behind a phase's `read_only` check excludes this
