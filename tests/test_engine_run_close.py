@@ -221,3 +221,15 @@ def test_the_mirror_reset_leaves_the_item_alone_while_another_run_file_is_in_dou
 
     assert warnings and "could not be read" in warnings[0]
     assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "in-progress"
+
+
+def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(project, ccpr_root, resolution):
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    path.write_text(path.read_text() + "Handover notes added by hand.\n")
+
+    result = runs.list_open(project)
+
+    assert [r.run for r in result.runs] == [state.run]
+    assert result.issues == []
+    assert runs.load_run(project, state.run).run == state.run  # the very same verdict from the verified read
