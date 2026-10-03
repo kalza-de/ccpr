@@ -139,7 +139,7 @@ starts at most once per invocation; a failed write stops the runner; Ctrl-C, SIG
 session and stop it with exit `130` and the summary. When nothing is pickable, one closing session completes the step per `build.md`
 ("Done"), and the runner checks that the step is done. Each session's output is a log under the git
 common dir, `<common dir>/ccpr/runner/<run>/<timestamp>-<item>.log` (local, never committed; the path is
-printed). At the end it prints what is done, what is parked (first line of the question) and why it
+printed; a park text in a ticket names it relative to the git common dir and says whether `item/<id>` is merged). The agents' memory under `.claude/agent-memory/` never counts as a dirty checkout or a protected change; `close-stories` commits it. At the end it prints what is done, what is parked (first line of the question) and why it
 stopped, and exits `0` only if the step is done. The sessions run with `CCPR_UNATTENDED=1`, which puts the hooks into a stricter mode (no human-only action can be confirmed, no edit of `ccpr.config.yml`, `.claude/settings*.json`, `.claude/rules/**` or `.ccpr-local/**`, and an item can only be set `open` or `in-progress` by hand; see ADR 0001). `CCPR_CLAUDE_BIN` replaces the `claude` binary; it is a
 test hook, not a setting.
 
