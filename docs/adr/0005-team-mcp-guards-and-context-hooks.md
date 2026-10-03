@@ -100,7 +100,9 @@ binding is not, and the session must not be locked out. Per reader:
 - `gate --judge` from the main session: no run, so a human confirms.
 - Status line and `SessionStart`: shown as unbound; `SubagentStart`: nothing.
 
-Nothing deletes a binding. A missing run file keeps it, and auto-bind never
+Only a close in this checkout deletes bindings (every session's binding to
+that run); a close elsewhere (a teammate's, then a pull) leaves yours
+behind. A missing run file keeps it, and auto-bind never
 overwrites it: run files live in the working tree, so a branch switch can
 hide an open run for a while, and rebinding to the one open run of the
 other branch would let a later `gate` or `step` advance the wrong run once
