@@ -13,6 +13,7 @@ from ccpr.schema.workitem import (
     MilestonesFile,
     SprintsFile,
     WorkItem,
+    dependency_problems,
     WorkItemState,
 )
 
@@ -177,3 +178,50 @@ def test_resolved_is_open_work_between_in_progress_and_done():
     assert "resolved" in typing.get_args(WorkItemState)
     assert "resolved" in OPEN_STATES
     assert "resolved" not in TERMINAL_STATES
+
+
+# --- depends_on (IC-128 pass 2) ---------------------------------------------
+
+
+def test_depends_on_defaults_to_no_dependencies_and_loads_a_list_of_ids():
+    plain, plain_issues = load_dataclass(VALID_STORY, WorkItem)
+    with_deps, issues = load_dataclass({**VALID_STORY, "depends_on": ["wi-000001", "wi-000002"]}, WorkItem)
+
+    assert plain_issues == [] and plain.depends_on == []
+    assert issues == [] and with_deps.depends_on == ["wi-000001", "wi-000002"]
+
+
+def test_an_item_must_not_depend_on_itself():
+    _instance, issues = load_dataclass({**VALID_STORY, "depends_on": [VALID_STORY["id"]]}, WorkItem)
+
+    assert any(i.field_path == "<root>" and "itself" in i.reason for i in issues)
+
+
+def test_a_dependency_listed_twice_is_rejected():
+    _instance, issues = load_dataclass({**VALID_STORY, "depends_on": ["wi-000001", "wi-000001"]}, WorkItem)
+
+    assert any("more than once" in i.reason for i in issues)
+
+
+def test_dependency_problems_report_unknown_ids():
+    problems = dependency_problems({"a": ["ghost"], "b": []})
+
+    assert [(p.item_id, "ghost" in p.reason) for p in problems] == [("a", True)]
+
+
+def test_dependency_problems_report_a_cycle_naming_its_path():
+    problems = dependency_problems({"a": ["b"], "b": ["c"], "c": ["a"], "d": ["a"]})
+
+    assert len(problems) == 1
+    assert problems[0].involved == frozenset({"a", "b", "c"})
+    assert "a -> b -> c -> a" in problems[0].reason
+
+
+def test_dependency_problems_accept_a_diamond_and_a_cross_epic_chain():
+    assert dependency_problems({"a": ["b", "c"], "b": ["d"], "c": ["d"], "d": []}) == []
+
+
+def test_dependency_problems_report_a_self_dependency():
+    problems = dependency_problems({"a": ["a"]})
+
+    assert [(p.item_id, p.involved) for p in problems] == [("a", frozenset({"a"}))]

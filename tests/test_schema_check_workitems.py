@@ -9,7 +9,7 @@ per-file structural validation (`check_file()`, reused by `ccpr check
 from ccpr.schema.check import check_file, load_work_items
 
 
-def _write_item(directory, item_id, *, type="task", parent=None, milestone=None, state="open", sprint=None):
+def _write_item(directory, item_id, *, type="task", parent=None, milestone=None, state="open", sprint=None, depends_on=None):
     directory.mkdir(parents=True, exist_ok=True)
     lines = [f"id: {item_id}", "title: Demo item", f"type: {type}", f"state: {state}", "priority: medium"]
     if parent is not None:
@@ -18,6 +18,8 @@ def _write_item(directory, item_id, *, type="task", parent=None, milestone=None,
         lines.append(f"milestone: {milestone}")
     if sprint is not None:
         lines.append(f"sprint: {sprint}")
+    if depends_on:
+        lines.append("depends_on: [" + ", ".join(depends_on) + "]")
     (directory / f"{item_id}.md").write_text("---\n" + "\n".join(lines) + "\n---\nBody.\n", encoding="utf-8")
 
 
@@ -332,3 +334,36 @@ def test_load_work_items_flags_a_symlinked_sprints_file(tmp_path):
 
     assert result.issues
     assert result.sprints == []
+
+
+# -- depends_on ---------------------------------------------------------
+
+
+def test_load_work_items_reports_a_dependency_on_an_unknown_item(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", depends_on=["wi-000000"])
+
+    issues = load_work_items(tmp_path).issues
+
+    assert len(issues) == 1
+    assert issues[0].field == "depends_on" and "wi-000000" in issues[0].reason
+    assert issues[0].file.endswith("wi-a1b2c3.md")
+
+
+def test_load_work_items_reports_a_dependency_cycle_once_on_its_first_member(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", depends_on=["wi-b2c3d4"])
+    _write_item(_items_dir(tmp_path), "wi-b2c3d4", depends_on=["wi-a1b2c3"])
+
+    issues = load_work_items(tmp_path).issues
+
+    assert len(issues) == 1
+    assert issues[0].field == "depends_on" and "cycle" in issues[0].reason
+    assert issues[0].file.endswith("wi-a1b2c3.md")
+
+
+def test_load_work_items_accepts_a_dependency_across_epics(tmp_path):
+    _write_item(_items_dir(tmp_path), "wi-0000e1", type="epic")
+    _write_item(_items_dir(tmp_path), "wi-0000e2", type="epic")
+    _write_item(_items_dir(tmp_path), "wi-a1b2c3", parent="wi-0000e1")
+    _write_item(_items_dir(tmp_path), "wi-b2c3d4", parent="wi-0000e2", depends_on=["wi-a1b2c3"])
+
+    assert load_work_items(tmp_path).issues == []

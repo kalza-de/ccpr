@@ -81,6 +81,12 @@
         }
       ],
       "description": "free text provenance, e.g. a gate decision id or inbox entry id"
+    },
+    "depends_on": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "additionalProperties": false,

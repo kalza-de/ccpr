@@ -103,3 +103,21 @@ def test_explicit_path_check_is_unaffected_by_the_default_scan_change(tmp_path, 
 
     assert exit_code == 0
     assert "1 file(s) checked, 0 error(s)" in capsys.readouterr().out
+
+
+def test_check_default_scan_reports_a_dependency_cycle_from_a_hand_edit_or_merge(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "REPO_ROOT", tmp_path)
+    directory = _items_dir(tmp_path)
+    directory.mkdir(parents=True)
+    for item_id, other in (("wi-a1b2c3", "wi-b2c3d4"), ("wi-b2c3d4", "wi-a1b2c3")):
+        (directory / f"{item_id}.md").write_text(
+            f"---\nid: {item_id}\ntitle: T\ntype: task\nstate: open\npriority: medium\n"
+            f"depends_on: [{other}]\n---\nBody.\n",
+            encoding="utf-8",
+        )
+
+    exit_code = cli.main(["check"])
+
+    out = capsys.readouterr().out
+    assert exit_code == 1
+    assert "cycle" in out
