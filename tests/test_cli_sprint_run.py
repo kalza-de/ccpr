@@ -92,6 +92,10 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
     argv = calls[0]["argv"]
     assert argv[:3] == ["-p", "--permission-mode", "acceptEdits"]
     assert "--add-dir" in argv and argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
+    # every variadic flag is closed by the next flag, and the prompt follows `--`
+    tools = argv[argv.index("--allowedTools") + 1 : argv.index("--add-dir")]
+    assert "Bash(ccpr *)" in tools and "Bash(.ccpr/bin/ccpr *)" in tools and "Bash(git merge *)" in tools
+    assert "Bash(true)" in tools and "Bash(true *)" in tools  # the project's test command (DEFAULT_CONFIG: "true")
     assert argv[-2] == "--", "the prompt follows `--`, independent of the variadic --add-dir"
     assert f"exactly one item: {item}." in argv[-1] and run_id in argv[-1] and "build.md" in argv[-1]
     assert "nothing pickable" in calls[1]["argv"][-1]
@@ -453,3 +457,13 @@ def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_p
     assert result.done == [item]
     assert "loop guard" not in (result.stopped or "")
     assert len(created) >= 2  # a fresh provider for each read, not one for the whole run
+
+
+def test_the_allowed_tools_cover_the_ccpr_wrapper_the_git_subcommands_of_build_and_the_test_command():
+    rules = sprintrun.allowed_tools("pytest -q")
+
+    for command in ("ccpr", ".ccpr/bin/ccpr", "git status", "git diff", "git log", "git add", "git commit", "git worktree",
+                    "git merge", "git rebase", "git branch", "git rev-parse", "git merge-base", "git -C", "pytest -q"):
+        assert f"Bash({command})" in rules and f"Bash({command} *)" in rules, command
+    assert not any("git push" in rule or "git reset" in rule or "rm " in rule for rule in rules)
+    assert "Bash(None)" not in sprintrun.allowed_tools(None)
