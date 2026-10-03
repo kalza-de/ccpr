@@ -269,3 +269,14 @@ def test_dod_epic_bound_is_valid_for_a_later_mode_recipe():
 
     assert issues == []
     assert instance.dod[0].check == "epic-bound"
+
+
+def test_a_recipe_cannot_declare_a_step_unattended():
+    # Only a step file declares it; a recipe's phase entry or the recipe itself has no such field.
+    entry = {"use": "p5-sprint", "unattended": True}
+    _instance, issues = load_dataclass(entry, PhaseEntry)
+    recipe = {**VALID, "unattended": True}
+    _instance, recipe_issues = load_dataclass(recipe, Recipe)
+
+    assert any(i.field_path == "unattended" for i in issues)
+    assert any(i.field_path == "unattended" for i in recipe_issues)

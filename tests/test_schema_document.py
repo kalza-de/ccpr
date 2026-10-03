@@ -320,3 +320,9 @@ def test_load_work_item_document_rejects_a_fifo_without_hanging(tmp_path):
 
     assert not result.ok
     assert any("not a regular file" in i.reason for i in result.issues)
+
+
+def test_unattended_yes_is_rejected_it_must_be_a_real_boolean(tmp_path):
+    path = write(tmp_path, "one.md", '---\nid: one\nagent: orchestrator\nunattended: "yes"\n---\nDo it.\n')
+
+    assert not load_step_document(path).ok
