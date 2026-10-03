@@ -25,6 +25,7 @@ WRITING_COMMANDS = [
     ("inbox", "ingest"),
     ("decide", "d-1", "abort"),
     ("runs", "bind", "ITEM"),
+    ("runs", "abandon", "bugfix-abcd", "--reason", "no"),
     ("sprint", "start"),
     ("inbox", "resolve", "0123456789abcdef", "--reject", "no"),
     ("config", "write", "--answers", "answers.yml"),

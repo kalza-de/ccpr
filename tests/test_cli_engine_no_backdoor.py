@@ -6,7 +6,7 @@ every state change must go through one of the engine's already-legal
 transition functions (`ccpr.engine.flow.step_done()`/
 `record_outcome()`/`gate_passed()`/`decide()`,
 `ccpr.engine.gate.record()`/`decide()`,
-`ccpr.engine.runs.start()`, `ccpr.engine.session.bind()`,
+`ccpr.engine.runs.start()`/`abandon()` (human-only, see below), `ccpr.engine.session.bind()`,
 `ccpr.engine.inbox.ingest()`/`mark_seen()`/`set_status()`). This is a
 static source scan, not a mock-based unit test, precisely because the
 thing being guarded against is a *code path that could exist* -- a
@@ -120,3 +120,16 @@ def test_the_atomic_import_check_sees_every_spelling():
     ):
         assert _imports_atomic(ast.parse(snippet)), snippet
     assert not _imports_atomic(ast.parse("from ..engine import runs\nimport os"))
+
+
+def test_runs_abandon_is_the_only_way_to_end_a_run_outside_the_gate_and_stays_in_runs_cmd():
+    # `abandon` ends a run without completing it and deletes a run file that no
+    # longer loads, but takes no field value from the caller: it is no raw state
+    # setter. It is reachable from one command only (human-only in the hook).
+    callers = sorted(
+        path.name
+        for path in COMMANDS_DIR.glob("*.py")
+        if "runs_mod.abandon(" in path.read_text(encoding="utf-8")
+    )
+
+    assert callers == ["runs_cmd.py"]
