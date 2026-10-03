@@ -219,7 +219,7 @@ def test_the_mirror_reset_leaves_the_item_alone_while_another_run_file_is_in_dou
         project, second.run, "abort", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open"
     )
 
-    assert warnings and "could not be read" in warnings[0]
+    assert warnings and "could not be trusted" in warnings[0]
     assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "in-progress"
 
 
@@ -250,3 +250,25 @@ def test_a_git_failure_while_checking_the_run_files_fails_closed_as_a_scan_issue
     assert "git status failed" in issue.format()
     assert issue in result.doubts
     assert state.run  # the run exists, it is just not vouched for
+
+
+def _two_runs_on_one_item(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
+    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
+    start = lambda: runs.start(  # noqa: E731
+        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id,
+        work_items_config=FILES_WORK_ITEMS_CONFIG, take_over=True,
+    )
+    return item.fields.id, start(), start()
+
+
+def test_a_committed_closed_run_file_that_fails_validation_does_not_block_the_reset_to_open(project, ccpr_root):
+    item, first, second = _two_runs_on_one_item(project, ccpr_root)
+    runs.close(project, first.run, "done")
+    _edit_uncommitted(project, first.run, "iteration: 0", "iteration: -1")
+    git(project, "commit", "-q", "-m", "hand edit", "--", f".ccpr-state/runs/{first.run}.md")
+
+    warnings = runs.close(project, second.run, "abort", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
+
+    assert warnings == []
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
