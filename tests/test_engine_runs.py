@@ -1940,15 +1940,6 @@ def test_start_sprint_is_refused_while_a_decision_is_open(project, ccpr_root):
     assert workitems.FilesWorkItemProvider(project).list_sprints() == []
 
 
-def test_run_file_exists_is_true_for_a_started_run_and_false_for_a_missing_or_malformed_id(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["p5-implementation", "p6-qa"])
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-
-    assert runs.run_file_exists(project, state.run)
-    assert not runs.run_file_exists(project, "bugfix-0000")
-    assert not runs.run_file_exists(project, "../../etc/passwd")
-
-
 # -- a run file with git conflict markers (IC-122) ------------------------------------
 
 

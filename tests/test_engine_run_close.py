@@ -156,3 +156,68 @@ def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resoluti
 
     assert state.run == "bugfix-ffff"
     assert runs.load_run(project, closed_run).status == "closed"
+
+
+# -- a run file that is not what HEAD holds is an issue, not a run ---------------
+
+
+def _edit_uncommitted(project, run_id, old, new):
+    path = project / ".ccpr-state" / "runs" / f"{run_id}.md"
+    path.write_text(path.read_text().replace(old, new))
+
+
+def test_a_run_file_edited_to_closed_but_not_committed_is_reported_as_an_issue_with_the_fix_named(
+    project, ccpr_root, resolution
+):
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    _edit_uncommitted(project, state.run, "status: open", "status: closed")
+
+    for result in (runs.list_open(project), runs.runs_for_work_item(project, "x")):
+        assert result.runs == []
+        [issue] = result.issues
+        assert state.run in issue.format()
+        assert f"git checkout -- .ccpr-state/runs/{state.run}.md" in issue.format()
+
+
+def test_an_uncommitted_new_run_file_is_reported_as_an_issue(project, ccpr_root, resolution):
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    git(project, "reset", "-q", "--soft", "HEAD~1")
+    git(project, "rm", "-q", "--cached", f".ccpr-state/runs/{state.run}.md")
+
+    [issue] = runs.list_open(project).issues
+
+    assert "is not committed" in issue.format()
+
+
+def test_a_second_run_on_the_item_of_a_run_closed_only_in_the_working_tree_is_refused(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
+    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
+    first = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    _edit_uncommitted(project, first.run, "status: open", "status: closed")
+
+    with pytest.raises(runs.WorkItemClaimedError):
+        runs.start(
+            resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        )
+
+
+def test_the_mirror_reset_leaves_the_item_alone_while_another_run_file_is_in_doubt(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
+    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
+    first = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    second = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG,
+        take_over=True,
+    )
+    _edit_uncommitted(project, first.run, "status: open", "status: closed")
+
+    warnings = runs.close(
+        project, second.run, "abort", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open"
+    )
+
+    assert warnings and "could not be read" in warnings[0]
+    assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "in-progress"
