@@ -160,6 +160,20 @@ config; and bulk git commands such as `git checkout .`, `git restore .` or `git
 stash` can revert an uncommitted config edit, which falls under the existing
 reset/clean residual below.
 
+Residuals of the work-item rules (`item add|set`, `ask`, `resolve`, `accept|reject`, the
+`--state` limit), all because the match is on the command text:
+
+- A tracker MCP server, if the user installs one, lets a subagent change item
+  states past these rules: `mcp_guard` has no role rule for it, and ccpr ships
+  no tracker MCP server.
+- An `item ask` text (or any command) that quotes a guarded command, such as
+  `ccpr item accept`, can be denied to a subagent; this fails safe, the agent
+  rephrases the question.
+- The engine commits item state at once, but `git reset --hard`, `git checkout .`
+  and `git stash` can still revert it, like the config edit above (the
+  reset/clean residual of the `.claude` rule below).
+- A `--state` value given through a variable (`--state "$S"`) is not read.
+
 Residuals of the `.claude` rule, all because the match is on literal
 path text: commands that never name it and still damage it, such as
 `git clean -fdx` (deletes the usually-gitignored `settings.local.json`),
