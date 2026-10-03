@@ -5,6 +5,8 @@ completing it, and is the way out of a run file that no longer loads.
 import json
 import os
 
+import pytest
+
 from _cli_engine_test_helpers import git, make_project, run_ccpr
 from ccpr.engine import runs
 
@@ -182,3 +184,32 @@ def test_a_failing_commit_of_the_deletion_puts_the_file_back(tmp_path):
 
     assert result.returncode != 0
     assert path.read_bytes() == dirty
+
+
+def test_every_refusal_of_a_run_file_that_cannot_be_trusted_or_loaded_names_abandon_as_a_way_out(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+    path = project_root / _file(run_id)
+    way_out = f"ccpr runs abandon {run_id} --reason"
+    original = path.read_text()
+
+    path.write_text(original.replace("gate_attempts: 0", "gate_attempts: 2"))  # differs from HEAD
+    with pytest.raises(runs.RunTamperedError) as differs:
+        runs.load_run(project_root, run_id)
+
+    path.write_text(f"<<<<<<< a\n{original}=======\nb\n>>>>>>> c\n")
+    with pytest.raises(runs.RunFileError) as conflicted:
+        runs.load_run(project_root, run_id)
+
+    git(project_root, "checkout", "--", _file(run_id))
+    _commit_run_file(project_root, run_id, original.replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"))
+    with pytest.raises(runs.RunFileError) as invalid:
+        runs.load_run(project_root, run_id)
+
+    git(project_root, "rm", "-q", "--cached", "--", _file(run_id))
+    git(project_root, "commit", "-q", "-m", "untrack")
+    with pytest.raises(runs.RunTamperedError) as untracked:
+        runs.load_run(project_root, run_id)
+
+    for error in (differs, conflicted, invalid, untracked):
+        assert way_out in str(error.value)
