@@ -138,7 +138,9 @@ findings as new files in `.ccpr-state/inbox/incoming/`. `ccpr inbox
 ingest` (the orchestrator runs it; `ccpr inbox` itself only reads)
 validates each, deduplicates by a fingerprint over kind, location and
 summary (bumping `occurrences`), and moves malformed ones to `rejected/`
-with a `.reason` file so nothing vanishes. Session-start context shows
+with a `.reason` file so nothing vanishes; a run that rejected a file exits
+non-zero. A summary over 200 characters is truncated, not rejected, and the
+fingerprint is taken from the truncated text. Session-start context shows
 only counts, never entry text, which may be agent- or attacker-written.
 
 **The sprint runner.** A step file may declare `unattended: true` (only an
