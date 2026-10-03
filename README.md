@@ -454,7 +454,10 @@ unmerged, every ccpr command that writes refuses up front and changes nothing;
 read-only commands keep working. Finish or abort the git operation, resolve the
 conflicts, or have the human delete a stale lock (in Claude Code:
 `! rm .git/index.lock`; the guard keeps agents away from `.git`), then repeat
-the command. `ccpr init` creates `.ccpr-state/.gitignore` (lock and temp files); in a project from before that, re-run it.
+the command. A writing command also refuses while an item's branch (`item/*`, see
+`p5-sprint/build`) is checked out in the project root: run ccpr in the main
+checkout, never in an item's worktree. Ordinary branches and linked worktrees are
+unaffected. `ccpr init` creates `.ccpr-state/.gitignore` (lock and temp files); in a project from before that, re-run it.
 `ccpr init` commits the `.ccpr-state` scaffold it creates (`.gitkeep` files and
 that `.gitignore`) as `chore(ccpr): init state directories`; it commits nothing
 else (not `.claude/settings.json`, the root `.gitignore` or `.ccpr-local/`).
