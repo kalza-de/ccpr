@@ -158,3 +158,43 @@ def test_a_start_killed_before_its_run_file_exists_leaves_no_run_file_and_a_new_
     assert list((project_root / ".ccpr-state" / "runs").glob("*.md")) == []
     assert runs.list_open(project_root).runs == []
     assert run_ccpr(project_root, "runs", "start", "bugfix").returncode == 0
+
+
+KILLED_BEFORE_THE_START_MIRROR = """
+import os, sys
+sys.path.insert(0, {scripts!r})
+from ccpr.engine import runs
+runs._mirror_in_progress = lambda *args, **kwargs: os._exit(137)  # the run is committed, the item never moves
+from ccpr.cli import main
+sys.exit(main({argv!r}))
+"""
+
+
+def test_status_names_the_lost_tracker_mirror_of_a_start_killed_after_its_commit_and_the_fix(tmp_path):
+    project_root = make_project(tmp_path)
+    added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium", "--json")
+    item = json.loads(added.stdout)["fields"]["id"]
+    code = KILLED_BEFORE_THE_START_MIRROR.format(
+        scripts=str(project_root / ".ccpr" / "scripts"), argv=["runs", "start", "bugfix", "--work-item", item]
+    )
+
+    killed = subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)
+
+    assert killed.returncode == 137, killed.stderr
+    status = run_ccpr(project_root, "status")
+    assert status.returncode == 0, status.stderr
+    assert f"work item {item} is" in status.stdout
+    assert "not in-progress" in status.stdout
+    assert f"ccpr item set {item} --state in-progress" in status.stdout
+
+
+def test_status_stays_quiet_when_the_start_mirror_happened(tmp_path):
+    project_root = make_project(tmp_path)
+    added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium", "--json")
+    item = json.loads(added.stdout)["fields"]["id"]
+    assert run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item).returncode == 0
+
+    status = run_ccpr(project_root, "status")
+
+    assert status.returncode == 0, status.stderr
+    assert "not in-progress" not in status.stdout
