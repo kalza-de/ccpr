@@ -653,3 +653,63 @@ def test_item_add_with_an_unknown_dependency_is_an_engine_error_naming_it(projec
     assert exit_code == 1
     err = capsys.readouterr().err
     assert "unknown work item 'wi-000000'" in err and "other projects" in err
+
+
+# -- ask / resolve / accept / reject ----------------------------------------
+
+
+def _sprint_item(project, capsys, state):
+    from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+    provider = FilesWorkItemProvider(project)
+    provider.create_sprint("T Sprint 1")
+    item = provider.create_item(title="S", type="story", priority="low", state=state, sprint="T Sprint 1", body="B.\n")
+    return item.fields.id
+
+
+def test_item_ask_records_the_question_and_reopens_the_item(project, capsys):
+    item_id = _sprint_item(project, capsys, "in-progress")
+
+    assert run_item(project, "ask", item_id, "Which table?", "--json") == 0
+
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["fields"]["state"] == "open"
+    assert "## Open Questions" in payload["body"] and "Which table?" in payload["body"]
+
+
+def test_item_ask_on_an_item_without_a_sprint_is_an_engine_error(project, capsys):
+    run_item(project, "add", "--title", "A", "--type", "task", "--priority", "low", "--json")
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    assert run_item(project, "ask", item_id, "Why?") == 1
+    assert "sprint" in capsys.readouterr().err
+
+
+def test_item_ask_with_an_empty_question_is_an_engine_error(project, capsys):
+    item_id = _sprint_item(project, capsys, "open")
+
+    assert run_item(project, "ask", item_id, "  ") == 1
+
+
+def test_item_resolve_accept_and_reject_walk_the_acceptance_path(project, capsys):
+    item_id = _sprint_item(project, capsys, "in-progress")
+
+    assert run_item(project, "resolve", item_id, "--json") == 0
+    assert json.loads(capsys.readouterr().out)["fields"]["state"] == "resolved"
+
+    assert run_item(project, "reject", item_id, "Criterion 2 fails.", "--json") == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["fields"]["state"] == "in-progress"
+    assert "## Acceptance" in payload["body"] and "Criterion 2 fails." in payload["body"]
+
+    run_item(project, "resolve", item_id)
+    capsys.readouterr()
+    assert run_item(project, "accept", item_id, "--json") == 0
+    assert json.loads(capsys.readouterr().out)["fields"]["state"] == "done"
+
+
+def test_item_resolve_from_the_wrong_state_is_an_engine_error(project, capsys):
+    item_id = _sprint_item(project, capsys, "open")
+
+    assert run_item(project, "resolve", item_id) == 1
+    assert "in-progress" in capsys.readouterr().err

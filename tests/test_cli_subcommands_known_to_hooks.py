@@ -67,7 +67,10 @@ def test_a_command_that_is_a_transition_as_a_whole_covers_all_its_subcommands():
 
 
 GUARDED_BY_STATE = {
-    "item": (state.WORK_ITEM_MUTATIONS["item"], state.WORK_ITEM_READ_ONLY["item"]),
+    "item": (
+        state.WORK_ITEM_MUTATIONS["item"] | state.WORK_ITEM_DEVELOPER["item"] | state.WORK_ITEM_MAIN_ONLY["item"],
+        state.WORK_ITEM_READ_ONLY["item"] | state.WORK_ITEM_OPEN["item"],
+    ),
     "milestone": (state.WORK_ITEM_MUTATIONS["milestone"], state.WORK_ITEM_READ_ONLY["milestone"]),
     "config": (state.CONFIG_WRITES, state.CONFIG_READ_ONLY),
 }
