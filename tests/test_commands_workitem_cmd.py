@@ -287,6 +287,16 @@ def test_item_set_updates_state(project, capsys):
     assert payload["fields"]["state"] == "in-progress"
 
 
+def test_item_set_accepts_the_resolved_state(project, capsys):
+    run_item(project, "add", "--title", "A", "--type", "task", "--priority", "low", "--json")
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    exit_code = run_item(project, "set", item_id, "--state", "resolved", "--json")
+
+    assert exit_code == 0
+    assert json.loads(capsys.readouterr().out)["fields"]["state"] == "resolved"
+
+
 def test_item_set_clear_parent(project, capsys):
     run_item(project, "add", "--title", "Epic", "--type", "epic", "--priority", "medium", "--json")
     epic_id = json.loads(capsys.readouterr().out)["fields"]["id"]

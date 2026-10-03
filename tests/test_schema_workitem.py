@@ -169,3 +169,11 @@ def test_sprints_file_loads_a_list_of_sprints():
 
     assert issues == []
     assert [s.name for s in instance.sprints] == ["APP Sprint 1", "APP Sprint 2"]
+
+
+def test_resolved_is_open_work_between_in_progress_and_done():
+    # "built, reviewed, waiting for acceptance" is not finished: every
+    # open-vs-closed check keys off OPEN_STATES, so resolved belongs there.
+    assert "resolved" in typing.get_args(WorkItemState)
+    assert "resolved" in OPEN_STATES
+    assert "resolved" not in TERMINAL_STATES

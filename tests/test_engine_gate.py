@@ -2183,6 +2183,21 @@ def test_evaluate_workitems_epic_done_passes_when_the_epic_has_no_open_items(pro
     assert report.criteria[0].status == "pass"
 
 
+def test_evaluate_workitems_epic_done_fails_while_an_item_is_resolved_but_not_accepted(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    provider.create_item(title="Built story", type="story", priority="medium", parent=epic.fields.id, state="resolved")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    report = evaluate_report(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+
+
 def test_evaluate_workitems_epic_done_passes_when_the_epic_has_no_items(project, ccpr_root):
     # Unlike epic-planned (PO decision: an epic with nothing in it has
     # nothing "planned" yet, so that check fails), epic-done's question
@@ -3077,6 +3092,17 @@ def test_sprint_done_passes_in_the_same_end_of_sprint_state_sprint_planned_passe
     _story(provider, epic_id, "Shipped story", state="done")
 
     assert evaluate().status == "pass"
+
+
+def test_sprint_done_fails_while_an_item_is_resolved_but_not_accepted(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    _story(provider, epic_id, "Shipped story", state="done")
+    _story(provider, epic_id, "Waiting for acceptance", state="resolved")
+
+    result = evaluate()
+
+    assert result.status == "fail"
+    assert "Waiting for acceptance" in result.detail
 
 
 def test_sprint_planned_does_not_count_items_of_another_epic(project, ccpr_root):

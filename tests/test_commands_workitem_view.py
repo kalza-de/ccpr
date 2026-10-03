@@ -17,6 +17,10 @@ def test_open_and_in_progress_items_are_open():
     assert is_open(_item("in-progress"))
 
 
+def test_resolved_items_are_still_open_work():
+    assert is_open(_item("resolved"))
+
+
 def test_done_and_wont_do_items_are_not_open():
     assert not is_open(_item("done"))
     assert not is_open(_item("wont-do"))

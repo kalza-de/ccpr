@@ -1438,6 +1438,36 @@ def test_set_state_is_shorthand_for_update_item_state(provider, fake):
     assert updated.fields.state == "in-progress"
 
 
+def test_resolved_is_written_with_its_configured_tracker_value(fake, tmp_path):
+    config = make_config(state_map={**STATE_MAP, "resolved": "Verified"})
+    provider = YouTrackWorkItemProvider(tmp_path, config, token=fake.token, request_json=fake)
+    created = provider.create_item(title="X", type="story", priority="low")
+
+    updated = provider.set_state(created.fields.id, "resolved")
+
+    assert updated.fields.state == "resolved"
+
+
+def test_setting_resolved_without_a_mapping_fails_loudly_with_a_hint(provider, fake):
+    created = provider.create_item(title="X", type="story", priority="low")
+
+    with pytest.raises(WorkItemValidationError) as excinfo:
+        provider.set_state(created.fields.id, "resolved")
+
+    assert "state_map" in str(excinfo.value)
+    assert "resolved" in str(excinfo.value)
+    assert "ccpr.config.yml" in str(excinfo.value)
+
+
+def test_a_config_without_a_resolved_mapping_still_reads_and_sets_every_other_state(provider, fake):
+    created = provider.create_item(title="X", type="story", priority="low")
+
+    provider.set_state(created.fields.id, "in-progress")
+    provider.set_state(created.fields.id, "done")
+
+    assert provider.get_item(created.fields.id).fields.state == "done"
+
+
 def test_update_item_sets_a_milestone(provider, fake):
     fake.bundle_values["Fix versions"] = [{"name": "Sprint 1"}]
     created = provider.create_item(title="X", type="story", priority="medium")

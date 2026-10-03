@@ -747,3 +747,12 @@ def test_a_failing_commit_callback_removes_a_new_file_and_restores_a_changed_one
     assert item_file.read_text() == before
     assert not (project / ".ccpr-state" / "milestones.yml").exists()
     assert [i.fields.id for i in provider.list_items()] == [item.fields.id]
+
+
+def test_a_resolved_item_is_stored_and_listed_by_state(provider):
+    item = provider.create_item(title="Built", type="task", priority="low")
+
+    provider.set_state(item.fields.id, "resolved")
+
+    assert provider.get_item(item.fields.id).fields.state == "resolved"
+    assert [i.fields.id for i in provider.list_items(state="resolved")] == [item.fields.id]
