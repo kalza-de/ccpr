@@ -141,6 +141,21 @@ summary (bumping `occurrences`), and moves malformed ones to `rejected/`
 with a `.reason` file so nothing vanishes. Session-start context shows
 only counts, never entry text, which may be agent- or attacker-written.
 
+**The sprint runner.** A step file may declare `unattended: true` (only an
+`orchestrator` step; a recipe cannot). `ccpr sprint run`, started by a human
+from a terminal (denied to every subagent, a prompt in the main session),
+works only while the run's current step declares it. It is a loop in the
+engine, not a model: per pickable item (`sprintitems`) it starts one fresh
+`claude -p --permission-mode acceptEdits --add-dir <worktrees dir>` session
+that follows the step file for exactly that item; afterwards it judges only
+the item: `done` is done, `open` with a new question is parked, anything else
+is parked by the runner ("session ended without result"). Nothing runs in
+parallel or is retried; the same item twice in a row, a failing write or a
+dirty, detached or `item/*` main checkout stops it. When nothing is pickable
+one closing session completes the step (`ccpr step done`), which the runner
+verifies. Sessions are bound to the run through the existing session binding
+(`--session-id`), and their output goes to a log under the git common dir.
+
 ## Consequences
 
 - Resuming after restart, `/compact` or pull needs no memory of the model.

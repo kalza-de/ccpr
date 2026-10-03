@@ -85,6 +85,7 @@ Resolution rules, the same for every subcommand:
 | `runs bind <item-id> [--take-over]` | Give a run of a `work_item.mode: later` recipe its work item (typically the epic) once it exists; one-time, then mirrored like a work item given at start, with the same claim check and `--take-over`. |
 | `sprint start` | In a phase with `repeat: per-sprint`: create the next sprint (`<KEY> Sprint <N>`, N one above the highest existing number for that key) and record it for the current iteration. Idempotent within an iteration (also after its gate passed); a new iteration or phase resets it. Refused, when none is recorded yet, after the gate passed or while a decision is open. Main session only. |
 | `sprint next-item [--json]` | Read-only, open to every role: the next pickable item of the run's current sprint (in the sprint, `ready`, every `depends_on` item `done`; priority, then id), exit `0`; or exit `3` with the reason each unfinished item waits (open with questions, not ready, depends on X, in-progress, resolved). |
+| `sprint run [--run <id>] [--timeout <seconds>]` | Human only (denied to subagents, a permission prompt in the main session): the sprint runner. Works only while the run's current step declares `unattended: true` (today `p5-sprint/build`; recipes without such a step cannot use it). See "The sprint runner" below. |
 | `sprint list` | Read-only: the project's sprints. |
 | `step done <step-id>` | Mark a step of the current phase done. |
 | `outcome <name>` | Record the phase's declared outcome. |
@@ -117,6 +118,27 @@ every role) appends a dated question under `## Open Questions` of a sprint item
 `resolved`; `item accept <id>` moves `resolved` to `done` and `item reject <id>
 "<reason>"` moves it back to `in-progress` with the reason dated under `##
 Acceptance Log` (both main session only). Design: ADR 0002.
+
+**The sprint runner** (`ccpr sprint run`, started by a human from a terminal, long-running). It refuses
+unless the run is open, its current step declares `unattended: true`, the sprint is started and
+the main checkout is clean, on a branch, not an `item/*` branch and with no git operation in progress.
+Then, per pickable item (`sprint next-item`: `ready`, dependencies `done`), it starts one fresh
+`claude -p --permission-mode acceptEdits --add-dir <project>.worktrees --session-id <id> "<prompt>"` session in
+the project root, bound to the run through the usual session binding. The prompt names the run, the step
+file and the one item. Why `acceptEdits` and `--add-dir`: the session edits files in the item's worktree
+(outside the project tree, so `--add-dir`) without a prompt nobody could answer, while every other
+command still goes through the project's allowlist and the hooks; a command that is denied cannot ask,
+so the session records it as a question in the ticket instead. Never a bypass mode.
+After the session (any exit code; killed after `--timeout`, default 10800 seconds) the runner reads
+the item: `done` goes on; `open` with a new `## Open Questions` entry is parked; anything else is parked
+by the runner with "session ended without result (exit <code>, state <state>); log: <path>". The same
+item twice in a row, a failed write, or a checkout that is no longer clean stops it; Ctrl-C kills the
+session and stops it. When nothing is pickable, one closing session completes the step per `build.md`
+("Done"), and the runner checks that the step is done. Each session's output is a log under the git
+common dir, `<common dir>/ccpr/runner/<run>/<timestamp>-<item>.log` (local, never committed; the path is
+printed). At the end it prints what is done, what is parked (first line of the question) and why it
+stopped, and exits `0` only if the step is done. `CCPR_CLAUDE_BIN` replaces the `claude` binary; it is a
+test hook, not a setting.
 
 Sprints: an item carries at most one sprint. The `files` provider keeps the
 known sprints in `.ccpr-state/sprints.yml`; the sprint key is `project.key` of

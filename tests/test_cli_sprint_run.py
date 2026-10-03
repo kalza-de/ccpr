@@ -1,0 +1,258 @@
+"""`ccpr sprint run` against a fake `claude` binary (`CCPR_CLAUDE_BIN`): the runner
+starts one session per pickable item, judges the outcome from the item, parks what
+ended without a result, and finishes with a closing session.
+"""
+
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from _cli_engine_test_helpers import git, make_project, run_ccpr
+from ccpr.commands import context
+from ccpr.engine import itemflow, sprintrun, workitems
+
+FAKE_CLAUDE = Path(__file__).resolve().parent / "_fake_claude.py"
+
+
+def _env(tmp_path, scenario, claude=None):
+    env = dict(os.environ)
+    env.update(
+        CCPR_CLAUDE_BIN=str(claude or FAKE_CLAUDE),
+        FAKE_CLAUDE_LOG=str(tmp_path / "claude-calls.jsonl"),
+        FAKE_CLAUDE_SCENARIO=json.dumps(scenario),
+    )
+    return env
+
+
+def _calls(tmp_path):
+    path = tmp_path / "claude-calls.jsonl"
+    return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
+
+def _clean_project(tmp_path):
+    """A project whose `git status` stays clean: `.ccpr/` is not tracked here (it is a
+    submodule in a real deployment) and the lock file is ignored as `ccpr init` arranges.
+    """
+    project_root = make_project(tmp_path)
+    (project_root / ".git" / "info" / "exclude").write_text(".ccpr/\n", encoding="utf-8")
+    state = project_root / ".ccpr-state"
+    state.mkdir()
+    (state / ".gitignore").write_text("*.lock\n*.tmp\n", encoding="utf-8")
+    git(project_root, "add", ".ccpr-state/.gitignore")
+    git(project_root, "commit", "-q", "-m", "ignore ccpr locks")
+    return project_root
+
+
+def _project(tmp_path, recipe="unattended-loop"):
+    project_root = _clean_project(tmp_path)
+    started = run_ccpr(project_root, "runs", "start", recipe, "--json")
+    assert started.returncode == 0, started.stderr
+    run_id = json.loads(started.stdout)["run"]
+    assert run_ccpr(project_root, "sprint", "start").returncode == 0
+    return project_root, run_id
+
+
+def _item(project_root, title, state="ready", priority="medium"):
+    added = run_ccpr(
+        project_root, "item", "add", "--title", title, "--type", "story", "--priority", priority,
+        "--state", state, "--sprint", "project Sprint 1", "--json",
+    )
+    assert added.returncode == 0, added.stderr
+    return json.loads(added.stdout)["fields"]["id"]
+
+
+def _state(project_root, item_id):
+    return json.loads(run_ccpr(project_root, "item", "show", item_id, "--json").stdout)["fields"]["state"]
+
+
+def _run(project_root, tmp_path, scenario, *args, claude=None):
+    return run_ccpr(project_root, "sprint", "run", *args, env=_env(tmp_path, scenario, claude))
+
+
+def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _state(project_root, item) == "done"
+    assert f"{item}: done" in result.stdout and "1 done, 0 parked" in result.stdout
+    assert "the step is done" in result.stdout
+    calls = _calls(tmp_path)
+    assert len(calls) == 2  # one session for the item, one closing session
+    assert calls[0]["cwd"] == str(project_root.resolve()) or calls[0]["cwd"] == str(project_root)
+    argv = calls[0]["argv"]
+    assert argv[:3] == ["-p", "--permission-mode", "acceptEdits"]
+    assert "--add-dir" in argv and argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
+    assert f"exactly one item: {item}." in argv[-1] and run_id in argv[-1] and "build.md" in argv[-1]
+    assert "nothing pickable" in calls[1]["argv"][-1]
+
+
+def test_each_session_is_bound_to_the_run_through_the_existing_session_binding(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    _run(project_root, tmp_path, {item: [["resolve"], ["accept"]], "final": [["step-done"]]})
+
+    argv = _calls(tmp_path)[0]["argv"]
+    session_id = argv[argv.index("--session-id") + 1]
+    binding = project_root / ".git" / "ccpr" / "sessions" / session_id
+    assert binding.read_text(encoding="utf-8").strip() == run_id
+
+
+def test_an_item_that_ended_open_with_a_new_question_is_parked_and_the_next_one_is_built(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    first = _item(project_root, "A", priority="high")
+    second = _item(project_root, "B")
+
+    result = _run(
+        project_root, tmp_path,
+        {first: [["ask", "Which table?"]], second: [["resolve"], ["accept"]], "final": [["step-done"]]},
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _state(project_root, first) == "open" and _state(project_root, second) == "done"
+    assert f"parked {first}: - " in result.stdout and "Which table?" in result.stdout
+
+
+@pytest.mark.parametrize("action,expected", [([], "exit 0, state ready"), ([["exit", 3]], "exit 3, state ready")])
+def test_a_session_without_a_result_is_parked_by_the_runner_with_its_log(tmp_path, action, expected):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: action, "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _state(project_root, item) == "open"
+    body = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
+    assert f"session ended without result ({expected}); log: " in body
+    log_dir = project_root / ".git" / "ccpr" / "runner" / run_id
+    assert [p.name for p in log_dir.glob(f"*-{item}.log")]
+    assert str(log_dir) in body
+
+
+def test_a_session_that_outlives_the_timeout_is_killed_and_the_item_parked(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["sleep", 30]], "final": [["step-done"]]}, "--timeout", "3")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "exit timeout, state ready" in json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
+
+
+def test_the_runner_fails_when_the_closing_session_does_not_finish_the_step(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+
+    result = _run(project_root, tmp_path, {"final": []})
+
+    assert result.returncode == 1
+    assert "is not done after the closing session" in result.stdout
+
+
+def test_the_runner_refuses_a_run_whose_current_step_is_not_unattended(tmp_path):
+    project_root, _run_id = _project(tmp_path, recipe="sprint-loop")
+
+    result = _run(project_root, tmp_path, {})
+
+    assert result.returncode == 1
+    assert "unattended" in result.stderr and "implement" in result.stderr
+    assert _calls(tmp_path) == []
+
+
+def test_the_runner_refuses_a_dirty_main_checkout(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    _item(project_root, "A")
+    (project_root / "stray.txt").write_text("x", encoding="utf-8")
+
+    result = _run(project_root, tmp_path, {})
+
+    assert result.returncode == 1 and "uncommitted changes" in result.stderr
+    assert _calls(tmp_path) == []
+
+
+def test_the_runner_refuses_on_an_item_branch(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    git(project_root, "checkout", "-q", "-b", "item/x")
+
+    result = _run(project_root, tmp_path, {})
+
+    assert result.returncode == 1 and "item/x" in result.stderr
+    assert _calls(tmp_path) == []
+
+
+def test_the_runner_needs_the_claude_binary(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+
+    result = _run(project_root, tmp_path, {}, claude=tmp_path / "no-such-claude")
+
+    assert result.returncode == 1 and "claude" in result.stderr
+
+
+def test_the_runner_needs_a_started_sprint(tmp_path):
+    project_root = _clean_project(tmp_path)
+    assert run_ccpr(project_root, "runs", "start", "unattended-loop").returncode == 0
+
+    result = _run(project_root, tmp_path, {})
+
+    assert result.returncode == 1 and "sprint start" in result.stderr
+
+
+def test_the_same_item_picked_twice_in_a_row_stops_the_runner(tmp_path, monkeypatch):
+    # Parking changes the state, so this only happens if the park did not take effect
+    # (simulated here); the guard must stop the loop instead of spinning.
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    ccpr_root = project_root / ".ccpr"
+    ctx = context.build_context(ccpr_root, project=str(project_root))
+    provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
+    monkeypatch.setattr(itemflow, "ask", lambda *a, **k: None)
+
+    result = sprintrun.run_sprint(
+        ctx.resolution, project_root, run_id, provider, claude_bin="claude", timeout=5,
+        say=lambda line: None, run_session=lambda argv, cwd, log, timeout: 0,
+    )
+
+    assert result.stopped is not None and "loop guard" in result.stopped and item in result.stopped
+    assert result.parked == [(item, result.parked[0][1])]
+    assert not result.step_done
+
+
+def test_a_failing_park_stops_the_runner_with_an_error(tmp_path, monkeypatch):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    ctx = context.build_context(project_root / ".ccpr", project=str(project_root))
+    provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
+
+    def failing_ask(*args, **kwargs):
+        raise workitems.WorkItemValidationError("tracker refused")
+
+    monkeypatch.setattr(itemflow, "ask", failing_ask)
+
+    result = sprintrun.run_sprint(
+        ctx.resolution, project_root, run_id, provider, claude_bin="claude", timeout=5,
+        say=lambda line: None, run_session=lambda argv, cwd, log, timeout: 0,
+    )
+
+    assert result.stopped == f"could not park {item}: tracker refused"
+    assert not result.ok
+
+
+def test_ctrl_c_stops_cleanly_after_the_child_was_dealt_with(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    _item(project_root, "A")
+    ctx = context.build_context(project_root / ".ccpr", project=str(project_root))
+    provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
+
+    def interrupted(argv, cwd, log, timeout):
+        raise KeyboardInterrupt
+
+    result = sprintrun.run_sprint(
+        ctx.resolution, project_root, run_id, provider, claude_bin="claude", timeout=5,
+        say=lambda line: None, run_session=interrupted,
+    )
+
+    assert result.stopped == "interrupted" and not result.ok
