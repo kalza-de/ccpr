@@ -424,7 +424,9 @@ adversarial agent.
 
 Upgrading from a version before engine writes committed themselves: re-run
 `ccpr init` (it creates and commits `.ccpr-state/.gitignore`), then check
-`git status .ccpr-state`. `ccpr inbox ingest` commits leftover inbox entries;
+plain `git status` (the state guard blocks any command that names
+`.ccpr-state`, read-only ones included, also in the main session).
+`ccpr inbox ingest` commits leftover inbox entries;
 any other leftover change there (work items, `sprints.yml`, `milestones.yml`)
 is committed once by hand (in Claude Code: `! git commit ...`). A dirty run
 file left by the old version is refused with the fix named (commit it or
