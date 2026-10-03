@@ -20,6 +20,7 @@ An action is a list of steps:
   ["checkout-other"]   leave the main checkout on a branch "other"
   ["dirty"]            leave an uncommitted file
   ["protected-commit"] commit a change to ccpr.config.yml with a non-engine subject
+  ["empty-branch"]     create branch item/<id> at the current commit, with no commits of its own
   ["memory"]           write an agent memory file (an uncommitted change under .claude/agent-memory/)
   ["memory-commit"]    commit an agent memory file
   ["dirty-settings"]   leave an uncommitted .claude/settings.json
@@ -113,6 +114,8 @@ for step in scenario.get(key, []):
             config.write("# sneaky\n")
         git("add", "ccpr.config.yml")
         git("commit", "-q", "-m", "feat: sneaky")
+    elif name == "empty-branch":
+        git("branch", f"item/{key}")
     elif name in ("memory", "memory-commit"):
         os.makedirs(".claude/agent-memory/dev", exist_ok=True)
         with open(".claude/agent-memory/dev/MEMORY.md", "a") as memory:

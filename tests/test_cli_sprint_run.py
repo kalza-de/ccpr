@@ -546,3 +546,35 @@ def test_the_runner_refuses_up_front_when_the_tracker_cannot_set_resolved(tmp_pa
             ctx.resolution, project_root, run_id, _NoResolved, claude_bin="claude", timeout=5,
             say=lambda line: None, run_session=lambda *a, **k: pytest.fail("no session may start"),
         )
+
+
+def test_a_fresh_branch_without_commits_of_its_own_is_not_called_merged(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    parked = _run(project_root, tmp_path, {item: [["empty-branch"]], "final": [["step-done"]]})
+
+    assert parked.returncode == 0, parked.stdout + parked.stderr
+    body = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
+    assert f"branch item/{item} exists with no commits of its own" in body
+    assert "is merged" not in body
+
+
+def test_done_with_only_an_empty_branch_is_not_trusted(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["empty-branch"], ["set-done"]]})
+
+    assert result.returncode == 1 and "not merged" in result.stdout
+
+
+def test_a_branch_deleted_after_its_merge_is_reported_as_merged_and_deleted(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["merge-delete"]], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    body = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
+    assert f"branch item/{item} was merged into " in body and "and deleted" in body
