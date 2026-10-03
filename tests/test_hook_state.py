@@ -1740,3 +1740,24 @@ def test_the_main_session_may_run_config_write_and_propose_mappings(tmp_path, co
     payload = _payload(tool_name="Bash", tool_input={"command": command})
 
     assert _decide(payload, project_root=tmp_path).allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git diff -- .ccpr-state/runs/bugfix-ab12.md",
+        "git checkout -- .ccpr-state/runs/bugfix-ab12.md",
+        "git commit -m x -- .ccpr-state/runs/bugfix-ab12.md",
+        "rm .ccpr-state/runs/bugfix-ab12.md",
+    ],
+)
+def test_the_main_session_cannot_run_the_recovery_commands_a_tampered_run_error_names(tmp_path, command):
+    """The recovery for a locked run file is the human's (`! <command>` in Claude Code):
+    the Bash guard names `.ccpr-state` for the main session too, and must stay that way.
+    """
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr-state" in _fragments_mentioned(result.reason)

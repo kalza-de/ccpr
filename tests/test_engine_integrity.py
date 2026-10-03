@@ -56,6 +56,7 @@ def test_verify_raises_for_a_run_file_that_differs_from_the_last_commit_and_name
     assert "state/runs/run-abcd.md differs from the last commit" in message
     assert "git diff -- state/runs/run-abcd.md" in message
     assert "git checkout -- state/runs/run-abcd.md" in message
+    assert "human" in message  # the Bash guard blocks .ccpr-state for the agent: the human runs the commands
 
 
 def test_verify_raises_for_a_run_file_that_was_never_committed_and_says_so(project):
@@ -63,6 +64,7 @@ def test_verify_raises_for_a_run_file_that_was_never_committed_and_says_so(proje
         integrity.verify(project, "run-never", "state/runs/run-never.md", "phase: p5\n")
 
     assert "state/runs/run-never.md is not committed" in str(excinfo.value)
+    assert "human" in str(excinfo.value)
 
 
 def test_verify_raises_for_a_hand_edit_of_a_previously_committed_run_file(project):
