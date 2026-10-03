@@ -137,7 +137,7 @@ session and stops it. When nothing is pickable, one closing session completes th
 ("Done"), and the runner checks that the step is done. Each session's output is a log under the git
 common dir, `<common dir>/ccpr/runner/<run>/<timestamp>-<item>.log` (local, never committed; the path is
 printed). At the end it prints what is done, what is parked (first line of the question) and why it
-stopped, and exits `0` only if the step is done. `CCPR_CLAUDE_BIN` replaces the `claude` binary; it is a
+stopped, and exits `0` only if the step is done. The sessions run with `CCPR_UNATTENDED=1`, which puts the hooks into a stricter mode (no human-only action can be confirmed, no edit of the config, `.claude/` or `.ccpr-local/`, and an item can only be set `open` or `in-progress` by hand; see ADR 0001). `CCPR_CLAUDE_BIN` replaces the `claude` binary; it is a
 test hook, not a setting.
 
 Sprints: an item carries at most one sprint. The `files` provider keeps the
