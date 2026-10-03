@@ -1192,7 +1192,53 @@ def test_bash_command_naming_the_ccpr_submodule_is_denied(tmp_path, command):
     result = _decide(payload, project_root=tmp_path)
 
     assert not result.allowed
-    assert ".ccpr/" in _fragments_mentioned(result.reason)
+    assert ".ccpr" in _fragments_mentioned(result.reason).split(", ")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "cd .ccpr",
+        "cd .ccpr && sed -i s/a/b/ phases/x.md",
+        "git -C .ccpr checkout -- .",
+        "git -C .ccpr log",
+        "ls .ccpr",
+        "cat .ccpr/x",
+        "pushd ./.ccpr",
+        'ls "$PWD/.ccpr"',
+        "LS .CCPR",
+        "cd .ccpr; ls",
+        "ls .ccpr|head",
+        "cd '.ccpr'",
+        '".ccpr/bin/ccpr" status',
+    ],
+)
+def test_bash_command_naming_the_ccpr_directory_as_a_path_word_is_denied(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert not result.allowed
+    assert ".ccpr" in _fragments_mentioned(result.reason).split(", ")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ls my.ccpr",
+        "cat .ccprrc",
+        "ls .ccpr-other",
+        "echo ccpr",
+        "./.ccpr/bin/ccpr status",
+        "cd .ccpr-local-x",
+    ],
+)
+def test_bash_command_not_naming_the_ccpr_directory_as_a_path_word_is_allowed(tmp_path, command):
+    payload = _payload(tool_name="Bash", tool_input={"command": command})
+
+    result = _decide(payload, project_root=tmp_path)
+
+    assert result.allowed
 
 
 @pytest.mark.parametrize(
