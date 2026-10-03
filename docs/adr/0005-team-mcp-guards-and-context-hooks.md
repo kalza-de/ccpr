@@ -89,6 +89,32 @@ Claude Code hooks documentation (24.09.2026).
   match the recipe-id shape, so a hand-edited binding cannot walk out of
   `.ccpr-state/runs/`.
 
+**Unbound session.** A session is unbound when it has no binding, a
+binding to a missing run file, or a binding to a closed run
+(`session.bound_open_run()`, one helper for every hook-side reader).
+Teammate closes a run, you `git pull`: the run file is gone, the local
+binding is not, and the session must not be locked out. Per reader:
+
+- Team guard: core pack only (blocks other agents: "no run is bound").
+- MCP guard: unrestricted. There is no phase to restrict by; deliberate.
+- `gate --judge` from the main session: no run, so a human confirms.
+- Status line and `SessionStart`: shown as unbound; `SubagentStart`: nothing.
+
+Hooks never delete a binding. Only the CLI does, and only for a closed
+run (`resolve_run_id`; `ccpr status` reports "removed stale binding to
+closed run X"): that binding can never come back to life. A missing run
+file is kept: run files live in the working tree, so a branch switch can
+hide an open run for a while. A run file that exists but is invalid or
+tampered is not unbound: the guards still fail closed.
+
+The CLI and the hooks agree: when no valid binding exists and exactly one
+run is open, the CLI binds the session to it (`--run` changes no binding;
+no or unsafe `CCPR_SESSION_ID`: no binding; several open runs: error).
+
+Session ids (checked live with `claude -p`, 03.10.2026): `claude --resume
+<id>` and `claude --continue` keep the session id, so a resumed session
+keeps its binding. `--fork-session` yields a new id: an unbound session.
+
 Coverage meta-tests: guards need allowed/forbidden/broken-input tests
 (`tests/test_hook_guard_coverage.py`); context hooks need
 normal/degrades-gracefully tests (`tests/test_hook_context_coverage.py`).

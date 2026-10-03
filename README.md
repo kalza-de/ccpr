@@ -58,9 +58,11 @@ only the engine's legal transitions, never a raw field setter.
 Resolution rules, the same for every subcommand:
 
 - **Project root**: `--project <dir>`, else the parent of `.ccpr/`.
-- **Run**: `--run <id>`, else the run bound to the session
+- **Run**: `--run <id>`, else the open run bound to the session
   (`CCPR_SESSION_ID`, exported by the session-start hook; without it,
-  pass `--run`), else the sole open run, else an error listing the open runs.
+  pass `--run`), else the sole open run (which also binds the session to
+  it), else an error listing the open runs. A binding to a run that no
+  longer exists counts as no binding; one to a closed run is removed.
 - **Config**: `ccpr.config.yml` if present.
 - `--json` gives stable-key machine output for every subcommand.
 
