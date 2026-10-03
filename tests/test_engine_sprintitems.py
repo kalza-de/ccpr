@@ -125,3 +125,13 @@ def test_the_picked_item_is_not_in_remaining_but_the_blocked_ones_are(provider):
 
     assert result.item.fields.id == ready
     assert {r.id for r in result.remaining} == {blocked, open_one}
+
+
+def test_an_answered_question_is_history_not_a_blocker_in_the_reasons(provider):
+    body = "X.\n\n## Answered Questions\n\n- 2026-10-04: Which? -- Answer: this\n"
+    item_id = _add(provider, "answered", state="open", body=body)
+
+    result = sprintitems.next_item(provider, SPRINT)
+
+    reason = {r.id: r.reason for r in result.remaining}[item_id]
+    assert "not ready" in reason and "open question" not in reason

@@ -2477,3 +2477,18 @@ def test_ask_on_a_youtrack_item_writes_the_question_and_the_state_in_one_update(
     posted = fake.issue_update_bodies[0][1]
     assert "Open Questions" in posted["description"]
     assert [cf["value"]["name"] for cf in posted["customFields"] if cf["name"] == "State"] == ["Open"]
+
+
+def test_youtrack_also_refuses_ready_while_the_ticket_has_an_open_question(fake, tmp_path):
+    mapped = YouTrackWorkItemProvider(
+        tmp_path, make_config(state_map={**STATE_MAP, "ready": "Ready"}), token=fake.token, request_json=fake
+    )
+    asked = "T.\n\n## Open Questions\n\n- 2026-10-04: Which?\n"
+    item = mapped.create_item(title="X", type="story", priority="low", body=asked)
+
+    with pytest.raises(WorkItemValidationError, match="open question"):
+        mapped.set_state(item.fields.id, "ready")
+    with pytest.raises(WorkItemValidationError, match="open question"):
+        mapped.create_item(title="Y", type="story", priority="low", state="ready", body=asked)
+    answered = "T.\n\n## Answered Questions\n\n- 2026-10-04: Which? -- Answer: this\n"
+    assert mapped.update_item(item.fields.id, body=answered, state="ready").fields.state == "ready"

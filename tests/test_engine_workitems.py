@@ -853,3 +853,39 @@ def test_a_ready_item_is_stored_and_listed_by_state(provider):
 
     assert provider.get_item(item.fields.id).fields.state == "ready"
     assert [i.fields.id for i in provider.list_items(state="ready")] == [item.fields.id]
+
+
+# -- ready needs every question answered ----------------------------------------
+
+_ASKED = "Text.\n\n## Open Questions\n\n- 2026-10-04: Which table?\n"
+_ANSWERED = "Text.\n\n## Answered Questions\n\n- 2026-10-04: Which table? -- Answer: orders\n"
+
+
+def test_an_item_with_an_open_question_cannot_be_set_ready_and_the_message_says_how_to_answer(provider):
+    item = provider.create_item(title="T", type="task", priority="low", body=_ASKED)
+
+    with pytest.raises(workitems.WorkItemValidationError, match="1 open question") as excinfo:
+        provider.set_state(item.fields.id, "ready")
+
+    assert "Answered Questions" in str(excinfo.value) and "--body-file" in str(excinfo.value)
+    assert provider.get_item(item.fields.id).fields.state == "open"
+
+
+def test_create_with_state_ready_and_an_open_question_is_refused(provider):
+    with pytest.raises(workitems.WorkItemValidationError, match="open question"):
+        provider.create_item(title="T", type="task", priority="low", state="ready", body=_ASKED)
+
+
+def test_an_answered_question_does_not_block_ready_and_the_answer_can_come_with_the_state_change(provider):
+    item = provider.create_item(title="T", type="task", priority="low", body=_ASKED)
+
+    updated = provider.update_item(item.fields.id, body=_ANSWERED, state="ready")
+
+    assert updated.fields.state == "ready"
+    assert provider.create_item(title="U", type="task", priority="low", state="ready", body=_ANSWERED).fields.state == "ready"
+
+
+def test_other_states_are_not_blocked_by_open_questions(provider):
+    item = provider.create_item(title="T", type="task", priority="low", body=_ASKED)
+
+    assert provider.set_state(item.fields.id, "in-progress").fields.state == "in-progress"
