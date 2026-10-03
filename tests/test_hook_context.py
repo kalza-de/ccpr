@@ -991,3 +991,32 @@ def test_build_prompt_status_line_recomputes_after_a_phase_change_from_another_s
 
     assert before != after
     assert "definition of done" in after.lower()
+
+
+def test_the_status_line_for_exactly_one_unbound_open_run_says_the_next_command_picks_it_up_and_asks_for_no_selection(
+    tmp_path,
+):
+    project = _new_project(tmp_path)
+    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    runs.start(resolution, "guard-test", project, REPO_ROOT)
+
+    line = context.build_prompt_status_line(
+        {"session_id": "sess-unbound"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "ccpr status" in line
+    assert "select" not in line
+
+
+def test_the_status_line_for_several_unbound_open_runs_asks_for_a_selection(tmp_path):
+    project = _new_project(tmp_path)
+    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    runs.start(resolution, "guard-test", project, REPO_ROOT)
+    runs.start(resolution, "guard-test", project, REPO_ROOT)
+
+    line = context.build_prompt_status_line(
+        {"session_id": "sess-unbound"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "2 runs open" in line
+    assert "select one" in line

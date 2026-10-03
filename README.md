@@ -39,6 +39,9 @@ overrides root detection (default: the parent of `.ccpr/`); `--json`
 prints a machine-readable summary with every check result. Interactive
 configuration is a separate recipe (`project-setup`), not part of `init`.
 
+ccpr never commits the `.ccpr` submodule pointer: after `git submodule update`
+or a version bump, the human commits it.
+
 Exit codes: `0` ok, `1` a setup step or the self-test failed, `2` usage
 error (project root not found).
 
@@ -418,6 +421,14 @@ adversarial agent.
 | `.claude/agent-memory/` (in the project) | The agents' project memory, tracked project content. `specialize` writes a delimited block of stack rules at the top of an agent's `MEMORY.md`; the rest of the file belongs to the agent and the retro |
 
 ### Git and `.ccpr-state/`
+
+Upgrading from a version before engine writes committed themselves: re-run
+`ccpr init` (it creates and commits `.ccpr-state/.gitignore`), then check
+`git status .ccpr-state`. `ccpr inbox ingest` commits leftover inbox entries;
+any other leftover change there (work items, `sprints.yml`, `milestones.yml`)
+is committed once by hand (in Claude Code: `! git commit ...`). A dirty run
+file left by the old version is refused with the fix named (commit it or
+check it out).
 
 ccpr never pushes. Every engine write of `.ccpr-state/` (a run file, a work
 item, a milestone, the sprint list, an inbox entry) is committed by the engine
