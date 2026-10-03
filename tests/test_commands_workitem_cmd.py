@@ -316,6 +316,61 @@ def test_item_set_parent_and_clear_parent_together_is_a_usage_error(project, cap
     assert exit_code == 2
 
 
+# -- depends_on -----------------------------------------------------------
+
+
+def _add_item_id(project, capsys, *args):
+    run_item(project, "add", "--title", "T", "--type", "task", "--priority", "low", "--json", *args)
+    return json.loads(capsys.readouterr().out)["fields"]["id"]
+
+
+def test_item_add_takes_repeatable_depends_on_flags(project, capsys):
+    first = _add_item_id(project, capsys)
+    second = _add_item_id(project, capsys)
+
+    third = _add_item_id(project, capsys, "--depends-on", first, "--depends-on", second)
+
+    run_item(project, "show", third, "--json")
+    assert json.loads(capsys.readouterr().out)["fields"]["depends_on"] == [first, second]
+
+
+def test_item_set_depends_on_replaces_the_whole_list_and_clear_depends_on_empties_it(project, capsys):
+    first = _add_item_id(project, capsys)
+    second = _add_item_id(project, capsys)
+    third = _add_item_id(project, capsys, "--depends-on", first)
+
+    assert run_item(project, "set", third, "--depends-on", second, "--json") == 0
+    assert json.loads(capsys.readouterr().out)["fields"]["depends_on"] == [second]
+
+    assert run_item(project, "set", third, "--clear-depends-on", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["fields"]["depends_on"] == []
+
+
+def test_item_set_depends_on_and_clear_depends_on_together_is_a_usage_error(project):
+    assert run_item(project, "set", "wi-anything", "--depends-on", "wi-000000", "--clear-depends-on") == 2
+
+
+def test_item_set_a_dependency_cycle_is_an_engine_error(project, capsys):
+    first = _add_item_id(project, capsys)
+    second = _add_item_id(project, capsys, "--depends-on", first)
+
+    exit_code = run_item(project, "set", first, "--depends-on", second)
+
+    assert exit_code == 1
+    assert "cycle" in capsys.readouterr().err
+
+
+def test_item_show_and_list_display_the_dependencies(project, capsys):
+    first = _add_item_id(project, capsys)
+    second = _add_item_id(project, capsys, "--depends-on", first)
+
+    run_item(project, "show", second)
+    assert f"depends on: {first}" in capsys.readouterr().out
+
+    run_item(project, "list")
+    assert f"depends-on={first}" in capsys.readouterr().out
+
+
 # -- terminal safety (pentest MEDIUM-002) ---------------------------------
 #
 # A work item's fields are free text controlled by whoever can create
