@@ -14,7 +14,8 @@ tracker with its own state.
 ## Decision
 
 **Work items** (epic, story, bug, task; states `open`, `in-progress`,
-`done`, `wont-do`) live behind a tracker-agnostic interface,
+`resolved`, `done`, `wont-do`; `resolved` is built and waiting for
+acceptance, so it still counts as open work) live behind a tracker-agnostic interface,
 `WorkItemProvider` (`scripts/ccpr/engine/workitems/provider.py`). No
 method or exception names a tracker-specific concept. The provider is
 selected by `work_items.provider` in `ccpr.config.yml`:
