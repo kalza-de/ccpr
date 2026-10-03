@@ -39,8 +39,8 @@ overrides root detection (default: the parent of `.ccpr/`); `--json`
 prints a machine-readable summary with every check result. Interactive
 configuration is a separate recipe (`project-setup`), not part of `init`.
 
-ccpr never commits the `.ccpr` submodule pointer: after `git submodule update`
-or a version bump, the human commits it.
+ccpr commits the `.ccpr` submodule pointer once, in the setup commit; after a
+later `git submodule update` or version bump, the human commits it.
 
 Exit codes: `0` ok, `1` a setup step or the self-test failed, `2` usage
 error (project root not found).
@@ -417,9 +417,10 @@ input blocks rather than allows) and context hooks (they never block):
 - team guard: only the run's team, judges and a small core pack may start,
 - state guard: protects `.ccpr-state/`, `.ccpr-local/`, `.ccpr/`, `.git/`,
   `.claude/rules/` (main session only) and agent memory from writes; a Bash
-  command naming `.ccpr-state`, `.ccpr/`, `.git` and the like is denied
-  outright, reads included (use Read/Grep or `ccpr status`); invoking
-  `.ccpr/bin/ccpr` is exempt. It also keeps engine
+  command naming `.ccpr-state`, `.ccpr` (as a path word, like `.git`) and the
+  like is denied outright, reads included (use Read/Grep or `ccpr status`);
+  invoking `.ccpr/bin/ccpr` and the fixed setup-commit `git add`/`git commit`
+  form (main session only) are exempt. It also keeps engine
   transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind|abandon`,
   `inbox ingest|mark-seen|resolve`) with the main session: a subagent's attempt is denied.
   In the main session, `ccpr decide`, `ccpr runs abandon` and `ccpr gate --judge` on a `manual`
