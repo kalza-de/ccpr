@@ -23,6 +23,7 @@
       "type": "string",
       "enum": [
         "open",
+        "ready",
         "in-progress",
         "resolved",
         "done",

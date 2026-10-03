@@ -225,3 +225,10 @@ def test_dependency_problems_report_a_self_dependency():
     problems = dependency_problems({"a": ["a"]})
 
     assert [(p.item_id, p.involved) for p in problems] == [("a", frozenset({"a"}))]
+
+
+def test_ready_is_open_work_between_open_and_in_progress():
+    # "can be built without a human": not started, so not finished.
+    assert "ready" in typing.get_args(WorkItemState)
+    assert "ready" in OPEN_STATES
+    assert "ready" not in TERMINAL_STATES

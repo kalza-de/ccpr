@@ -160,6 +160,15 @@ def test_roadmap_counts_a_resolved_item_as_open_work(project, capsys):
     assert [i["title"] for i in milestone_payload["open_items"]] == ["A"]
 
 
+def test_roadmap_counts_a_ready_item_as_open_work(project, capsys):
+    add_milestone(project, "sprint-1", capsys=capsys)
+    add_item_json(project, title="A", type="task", priority="low", state="ready", milestone="sprint-1", capsys=capsys)
+
+    assert run_roadmap(project, "--json") == 0
+    counts = json.loads(capsys.readouterr().out)["milestones"][0]["counts"]
+    assert counts == {"open": 1, "done": 0, "wont_do": 0, "total": 1}
+
+
 def test_roadmap_flags_an_overdue_milestone_with_open_items(project, capsys):
     add_milestone(project, "sprint-past", target="2020-01-01", capsys=capsys)
     add_item_json(

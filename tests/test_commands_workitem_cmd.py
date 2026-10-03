@@ -297,6 +297,14 @@ def test_item_set_accepts_the_resolved_state(project, capsys):
     assert json.loads(capsys.readouterr().out)["fields"]["state"] == "resolved"
 
 
+def test_item_set_accepts_the_ready_state(project, capsys):
+    run_item(project, "add", "--title", "A", "--type", "task", "--priority", "low", "--json")
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    assert run_item(project, "set", item_id, "--state", "ready", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["fields"]["state"] == "ready"
+
+
 def test_item_set_clear_parent(project, capsys):
     run_item(project, "add", "--title", "Epic", "--type", "epic", "--priority", "medium", "--json")
     epic_id = json.loads(capsys.readouterr().out)["fields"]["id"]

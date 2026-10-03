@@ -3122,6 +3122,13 @@ def test_sprint_done_fails_while_an_item_is_resolved_but_not_accepted(project, c
     assert "Waiting for acceptance" in result.detail
 
 
+def test_sprint_done_fails_while_an_item_is_ready_but_not_built(project, ccpr_root):
+    provider, epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-done")
+    _story(provider, epic_id, "Defined, not built", state="ready")
+
+    assert evaluate().status == "fail"
+
+
 def test_sprint_planned_does_not_count_items_of_another_epic(project, ccpr_root):
     provider, _epic_id, evaluate = _sprint_gate(project, ccpr_root, "sprint-planned")
     other_epic = provider.create_item(title="Other epic", type="epic", priority="low")

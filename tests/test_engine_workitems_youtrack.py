@@ -1629,6 +1629,27 @@ def test_resolved_is_written_with_its_configured_tracker_value(fake, tmp_path):
     assert updated.fields.state == "resolved"
 
 
+def test_ready_is_written_with_its_configured_tracker_value_and_needs_a_mapping(fake, tmp_path, provider):
+    mapped = YouTrackWorkItemProvider(
+        tmp_path, make_config(state_map={**STATE_MAP, "ready": "Ready"}), token=fake.token, request_json=fake
+    )
+    created = mapped.create_item(title="X", type="story", priority="low")
+
+    assert mapped.set_state(created.fields.id, "ready").fields.state == "ready"
+    with pytest.raises(WorkItemValidationError, match="ready.*state_map"):
+        provider.set_state(created.fields.id, "ready")
+
+
+def test_propose_mappings_places_ready_on_an_exact_match(fake, filed_token):
+    fake.bundle_values["Type"] = []
+    fake.bundle_values["State"] = [{"name": "Open"}, {"name": "Ready"}, {"name": "Resolved"}]
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["state_map"] == {"open": "Open", "ready": "Ready"}
+
+
 def test_setting_resolved_without_a_mapping_fails_loudly_with_a_hint(provider, fake):
     created = provider.create_item(title="X", type="story", priority="low")
 

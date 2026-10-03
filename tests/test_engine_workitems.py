@@ -846,3 +846,10 @@ def test_update_item_allows_a_dependency_across_epics(provider):
     updated = provider.update_item(story_b.fields.id, depends_on=[story_a.fields.id])
 
     assert updated.fields.depends_on == [story_a.fields.id]
+
+
+def test_a_ready_item_is_stored_and_listed_by_state(provider):
+    item = provider.create_item(title="Defined", type="task", priority="low", state="ready")
+
+    assert provider.get_item(item.fields.id).fields.state == "ready"
+    assert [i.fields.id for i in provider.list_items(state="ready")] == [item.fields.id]
