@@ -36,6 +36,7 @@
     },
     "summary": {
       "type": "string",
+      "maxLength": 200,
       "description": "one sentence, no newline"
     },
     "high_condition": {

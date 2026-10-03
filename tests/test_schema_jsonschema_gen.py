@@ -138,6 +138,28 @@ def test_annotated_list_gets_min_items():
     assert values_schema["minItems"] == 1
 
 
+def test_annotated_string_gets_max_length():
+    from typing import Annotated
+
+    from ccpr.schema.jsonschema_gen import MaxLength
+
+    @dataclass
+    class WithMaxLength:
+        text: Annotated[str, MaxLength(5)]
+
+    schema = generate_schema(WithMaxLength)
+
+    assert schema["properties"]["text"] == {"type": "string", "maxLength": 5}
+
+
+def test_inbox_summary_documents_the_filing_limit():
+    from ccpr.schema.inbox import SUMMARY_MAX_LENGTH, InboxEntry
+
+    schema = generate_schema(InboxEntry)
+
+    assert schema["properties"]["summary"]["maxLength"] == SUMMARY_MAX_LENGTH
+
+
 def test_youtrack_map_fields_require_a_non_empty_list():
     from ccpr.schema.config import YouTrackConfig
 
