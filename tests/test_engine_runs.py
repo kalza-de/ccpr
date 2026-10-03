@@ -16,7 +16,7 @@ from ccpr.engine import gitops, runs, workitems
 from ccpr.errors import EngineError
 from ccpr.schema.criteria import WorkItemsCriterion
 from ccpr.schema.frontmatter import extract_frontmatter
-from ccpr.schema.run import Decision, EntryDeclaration
+from ccpr.schema.run import Decision, EntryDeclaration, RunState
 
 from _engine_test_helpers import (
     FILES_WORK_ITEMS_CONFIG,
@@ -1417,23 +1417,31 @@ def test_start_rejects_start_iteration_for_a_non_repeating_phase(project, ccpr_r
         runs.start(resolution, "bugfix", project, ccpr_root, start_phase="fix", start_iteration=2, reason="testing")
 
 
-def test_allocate_run_id_reserves_the_filename_atomically(tmp_path):
-    run_id, path = runs._allocate_run_id(tmp_path, "bugfix")
+def _state_for(recipe_id):
+    return lambda run_id: RunState(
+        run=run_id, status="open", recipe=recipe_id, recipe_version=1, ccpr_ref="abc", phase="triage",
+        iteration=0, gate_attempts=0, decisions=[]
+    )
 
-    assert path.is_file()
-    assert path.read_text() == ""
-    assert run_id.startswith("bugfix-")
+
+def test_create_run_file_writes_the_complete_run_file_in_one_step(tmp_path):
+    state, path = runs._create_run_file(tmp_path, "bugfix", _state_for("bugfix"))
+
+    assert state.run.startswith("bugfix-")
+    assert path == tmp_path / f"{state.run}.md"
+    assert f"run: {state.run}" in path.read_text()
+    assert [p.name for p in tmp_path.iterdir()] == [path.name]
 
 
-def test_allocate_run_id_retries_when_the_reservation_collides(tmp_path, monkeypatch):
+def test_create_run_file_picks_a_new_id_when_the_first_one_is_taken(tmp_path, monkeypatch):
     tokens = iter(["aaaa", "aaaa", "bbbb"])
     monkeypatch.setattr(runs.secrets, "token_hex", lambda n: next(tokens))
 
-    first_id, _first_path = runs._allocate_run_id(tmp_path, "bugfix")
-    second_id, _second_path = runs._allocate_run_id(tmp_path, "bugfix")
+    first, _ = runs._create_run_file(tmp_path, "bugfix", _state_for("bugfix"))
+    second, _ = runs._create_run_file(tmp_path, "bugfix", _state_for("bugfix"))
 
-    assert first_id == "bugfix-aaaa"
-    assert second_id == "bugfix-bbbb"
+    assert first.run == "bugfix-aaaa"
+    assert second.run == "bugfix-bbbb"
 
 
 # -- work_item.mode: later ---------------------------------------------------

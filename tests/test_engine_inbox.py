@@ -668,7 +668,7 @@ def test_a_lost_creation_race_is_treated_as_a_duplicate_not_a_lost_write(project
     entries_dir = _entries_dir(project)
     entries_dir.mkdir(parents=True, exist_ok=True)
 
-    original_link = inbox.os.link
+    original_link = os.link
     calls = {"n": 0}
 
     def _racy_link(source, path, *args, **kwargs):
@@ -691,7 +691,7 @@ def test_a_lost_creation_race_is_treated_as_a_duplicate_not_a_lost_write(project
             raise FileExistsError("simulated concurrent winner")
         return original_link(source, path, *args, **kwargs)
 
-    monkeypatch.setattr(inbox.os, "link", _racy_link)
+    monkeypatch.setattr(os, "link", _racy_link)
 
     result = inbox.ingest(project)
 
@@ -781,7 +781,7 @@ def test_a_filesystem_without_hard_links_leaves_the_incoming_files_in_place_and_
 
     first = _write_incoming(project, "f1.md")
     second = _write_incoming(project, "f2.md", location="other.py:2")
-    real_link = inbox.os.link
+    real_link = os.link
 
     def _no_hard_links(source, destination, *args, **kwargs):
         if not calls:
@@ -790,7 +790,7 @@ def test_a_filesystem_without_hard_links_leaves_the_incoming_files_in_place_and_
         return real_link(source, destination, *args, **kwargs)
 
     calls = []
-    monkeypatch.setattr(inbox.os, "link", _no_hard_links)
+    monkeypatch.setattr(os, "link", _no_hard_links)
 
     result = inbox.ingest(project)
 

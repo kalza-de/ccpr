@@ -135,3 +135,26 @@ def test_a_close_killed_between_its_commit_and_the_tracker_mirror_names_the_item
     assert git(project_root, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
     shown = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)
     assert shown["fields"]["state"] == "in-progress"  # the lost mirror, readable from the commit above
+
+
+KILLED_BEFORE_THE_LINK = """
+import os, sys
+sys.path.insert(0, {scripts!r})
+os.link = lambda *args, **kwargs: os._exit(137)  # the run content is on disk in a temp file, the run file never appears
+from ccpr.cli import main
+sys.exit(main({argv!r}))
+"""
+
+
+def test_a_start_killed_before_its_run_file_exists_leaves_no_run_file_and_a_new_start_works(tmp_path):
+    project_root = make_project(tmp_path)
+    code = KILLED_BEFORE_THE_LINK.format(
+        scripts=str(project_root / ".ccpr" / "scripts"), argv=["runs", "start", "bugfix"]
+    )
+
+    killed = subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)
+
+    assert killed.returncode == 137, killed.stderr
+    assert list((project_root / ".ccpr-state" / "runs").glob("*.md")) == []
+    assert runs.list_open(project_root).runs == []
+    assert run_ccpr(project_root, "runs", "start", "bugfix").returncode == 0
