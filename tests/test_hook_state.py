@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.hooks.state import decide
+from ccpr.hooks.state import SETUP_COMMIT_PATHS, decide
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -1807,3 +1807,119 @@ def test_the_main_session_cannot_run_the_recovery_commands_a_tampered_run_error_
 
     assert not result.allowed
     assert ".ccpr-state" in _fragments_mentioned(result.reason)
+
+
+# --- setup-commit exemption for the `.ccpr` path word (IC-132) -----------
+
+
+def _setup_commit_commands():
+    """The two git commands of phases/setup/commit.md step 3, with `<paths>`
+    filled from the setup path list the same step names ("drawn from ...").
+    """
+    text = (REPO_ROOT / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
+    add = re.search(r"`(git add -- <paths>)`", text).group(1)
+    commit = re.search(
+        r"`(git commit -m \"chore: set up ccpr\" -- <paths>)`", text
+    ).group(1)
+    drawn = re.search(r"drawn from(.*?)\.\n", text, re.DOTALL).group(1)
+    paths = re.findall(r"`([^`]+)`", drawn)
+    return [
+        add.replace("<paths>", " ".join(paths)),
+        commit.replace("<paths>", " ".join(paths)),
+    ], paths
+
+
+def test_setup_commit_md_paths_are_exactly_the_exempted_setup_paths():
+    _, paths = _setup_commit_commands()
+
+    assert set(paths) == set(SETUP_COMMIT_PATHS)
+
+
+def test_the_setup_commit_commands_of_commit_md_are_allowed_for_the_main_session(
+    tmp_path,
+):
+    commands, _ = _setup_commit_commands()
+
+    for command in commands:
+        result = _decide(
+            _payload(tool_name="Bash", tool_input={"command": command}),
+            project_root=tmp_path,
+        )
+        assert result.allowed, command
+
+
+def test_the_setup_commit_commands_of_commit_md_stay_denied_for_a_subagent(tmp_path):
+    commands, _ = _setup_commit_commands()
+
+    for command in commands:
+        payload = _payload(
+            tool_name="Bash",
+            tool_input={"command": command},
+            agent_type="senior-developer",
+        )
+        result = _decide(payload, project_root=tmp_path)
+        assert not result.allowed, command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git add -- .ccpr",
+        "git add -- .gitmodules .ccpr ccpr.config.yml",
+        "git add -- .CCPR .Gitmodules",
+        "  git add -- .ccpr  ",
+        "git add -- .ccpr \\\n.gitmodules",
+        "git commit -m 'chore: set up ccpr' -- .ccpr .gitmodules",
+        'git commit -m "chore: set up ccpr" -- .ccpr-local .claude/agent-memory .claude/settings.json .gitignore',
+    ],
+)
+def test_setup_commit_exemption_allows_the_fixed_forms_for_the_main_session(
+    tmp_path, command
+):
+    result = _decide(
+        _payload(tool_name="Bash", tool_input={"command": command}),
+        project_root=tmp_path,
+    )
+
+    assert result.allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git add -- .ccpr && echo done",
+        "git add -- .ccpr; rm x",
+        "git add -- .ccpr | cat",
+        "git add -- .ccpr || true",
+        "git add -- .ccpr\n.gitmodules",
+        "git add -- .ccpr $(whoami)",
+        "git add -- .ccpr `whoami`",
+        "git add -- .ccpr > out.txt",
+        "ls && git add -- .ccpr",
+        "git add .ccpr",
+        "git add -f -- .ccpr",
+        "git add -- .ccpr --force",
+        "git add -A -- .ccpr",
+        "git commit --amend -m 'chore: set up ccpr' -- .ccpr",
+        "git commit -a -m 'chore: set up ccpr' -- .ccpr",
+        "git commit -m 'chore: set up ccpr' --no-verify -- .ccpr",
+        "git commit -m 'chore: set up ccpr' .ccpr",
+        "git commit -m 'chore: other' -- .ccpr",
+        "git commit -m \"chore: set up ccpr' -- .ccpr",
+        "git commit -m 'chore: set up ccpr' -- ./.ccpr",
+        "git add -- .ccpr/x",
+        "git add -- ./.ccpr",
+        "git add -- .ccpr .ccpr-state",
+        "git add -- .ccpr *",
+        "git add -- .ccpr .git",
+        "git add -- .ccpr other.txt",
+        "git -C .ccpr add -- .ccpr",
+    ],
+)
+def test_setup_commit_exemption_does_not_lift_anything_else(tmp_path, command):
+    result = _decide(
+        _payload(tool_name="Bash", tool_input={"command": command}),
+        project_root=tmp_path,
+    )
+
+    assert not result.allowed
