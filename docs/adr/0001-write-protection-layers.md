@@ -186,7 +186,10 @@ commits it at once, so `HEAD` is the only trust anchor: an engine read
 accepts the file only if its frontmatter equals the frontmatter at
 `HEAD`; otherwise `RunTamperedError`, whose message names the way out
 (`git diff -- <file>`, then `git checkout -- <file>` to drop the change
-or commit it; a file never committed is deleted or committed). No hash
+or commit it; a file never committed is deleted or committed). Those
+commands name `.ccpr-state`, which the Bash rule denies the main session
+too, so the human runs them (`! <command>` in Claude Code); the guard is
+deliberately not widened. No hash
 store is kept. When the file matches `HEAD` and the last commit touching
 it does not have the engine's subject `chore(ccpr): <run id> <event>`,
 an `UnverifiedRunCommitWarning` is emitted on every read (a hook usually
@@ -196,15 +199,17 @@ can commit an edited run file, and a teammate's fresh clone could not
 tell that from a hand edit, so failing would reject legitimate state.
 Fast-forwards keep the engine subject and stay silent; a hand-resolved
 merge, a squash merge, a shallow clone or a failed `git log` warn. The
-Markdown body is not covered. A mismatch fails closed and does not try to
+Markdown body is not covered: a file with equal frontmatter and a
+hand-edited body is accepted and carried into the next engine commit. Every
+engine write runs the project's commit hooks (no `--no-verify`). A mismatch fails closed and does not try to
 tell malice from accident (a command killed between the write and the
 commit looks the same as a hand edit), and the engine never commits a
 dirty run file by itself.
 
 The engine's own commits (run start, every update, close) contain the run
 file and nothing else. Other state files (work items, sprints, milestones,
-inbox entries) are committed by their own writes, never by a run commit,
-and another run's run file is never touched: it would reach `HEAD`, which
+inbox entries) are not committed by run writes (from pass 4 on their own
+writes commit them), and another run's run file is never touched: it would reach `HEAD`, which
 the check accepts, under this run's subject.
 
 ## Consequences

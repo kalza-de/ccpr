@@ -19,9 +19,14 @@ prose. `ccpr.engine.runs` creates and rewrites it and pins
 `gitops.commit_only()`, restricted to the run file (`chore(ccpr): <run id>
 <event>`), so unrelated staged or modified files are never swept in and
 the run file is never dirty between commands. Another run's `runs/*.md` is
-never touched: the integrity check judges a run file by the subject of its
-last commit, so committing it under this run's subject would launder a
-tampered file into `HEAD`.
+never touched: `HEAD` is the only trust anchor (a read accepts a run file
+whose frontmatter equals the one at `HEAD`; the subject of its last commit
+only decides whether a warning is emitted), so committing another run's file
+under this run's subject would launder a tampered file into `HEAD`. A run
+file with unchanged frontmatter but a hand-edited body is accepted and
+carried into the next engine commit. Every engine write runs the project's
+commit hooks (never `--no-verify`); a rejecting hook makes the write fail and
+`update()` and `start()` put the previous state back.
 Run state is single-writer by convention: only engine commands, run by the
 orchestrator one at a time, write it, so neither `bind` (attaching a work item
 to a `later` run) nor `sprint start` takes a lock. That means one orchestrator
@@ -103,12 +108,10 @@ budget, and a later failure streak opens a new decision.
 whose recorded outcome targets `end:<reason>` or `handoff:<recipe>`,
 or `decide ... abort`. Each is a single commit that deletes the run file
 (`runs.close()`); the commit body records the phase and outcome of an
-ending outcome, or the aborted decision. Before it only `last_gate` is
-written (uncommitted, by a gate-driven close). The run file is moved aside
-for the commit and moved back, byte for byte (uncommitted local changes
-included), if the commit fails or is interrupted; the other state files that
-ride along are staged for the commit and unstaged again on failure, and the
-run file's own index entry is untouched until the commit succeeds. So the
+ending outcome, or the aborted decision. Nothing is written before it (a
+gate-driven close records no `last_gate`). The run file is moved aside
+for the commit and moved back, byte for byte, if the commit fails or is
+interrupted, and its index entry is untouched until the commit succeeds. So the
 run stays open in its pre-close state and `ccpr gate` or `decide` can be run
 again; a provider check that fails before the commit has the same effect.
 Apart from the `pass-with-conditions` exception above there is no
