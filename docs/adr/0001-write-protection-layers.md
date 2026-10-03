@@ -121,7 +121,7 @@ Paths are resolved (symlinks, `..`, case-folded) before a rule applies;
 anything unresolvable is denied.
 
 The `Bash` rule is deliberately coarse: a command that names a protected
-fragment (`.ccpr-state`, `.ccpr`, `ccpr/sessions`, `.git`)
+fragment (`.ccpr-state`, `.ccpr`, `.ccpr/`, `ccpr/sessions`, `.git`)
 is denied, whatever the command does. The text is case-folded, line
 continuations are joined and `\` is read as `/`. `.git` and `.ccpr` count only as a
 whole path word (preceded by start, whitespace, `/`, a quote, `=` or a
@@ -147,7 +147,10 @@ the `.ccpr` check, because shipped docs call `.ccpr/bin/ccpr` or a bare
 (`echo x > .ccpr/bin/ccpr `) is not caught by the Bash rule; Write/Edit
 still deny `.ccpr/**`. Reads of recipes under `.ccpr/` go through Read.
 
-`.ccpr` is a path word like `.git`, so `cd .ccpr`, `git -C .ccpr log` and
+`.ccpr` is a path word like `.git` (also after `:` or `^`, the git pathspec
+and `rev:path` forms; the older `.ccpr/` substring stays beside it, so the rule
+is strictly stricter than before; an option-glued `-C.ccpr` without a slash is
+a residual, as for `.git`), so `cd .ccpr`, `git -C .ccpr log` and
 `ls .ccpr` are denied too; there is no read-only git allowlist. Reading the
 ccpr submodule's history is a human action in a terminal; agents read files
 under `.ccpr` with Read/Grep.
@@ -159,8 +162,9 @@ whole command (case-folded, continuations joined, trimmed) fullmatches
 `git add -- <paths>` or `git commit -m "chore: set up ccpr" -- <paths>` (single
 or double quotes) with `<paths>` one or more of `SETUP_COMMIT_PATHS` in
 `state.py`; any other option, path, glob, operator, redirection or second
-command leaves the deny in place. It is main session only, and it lifts the
-`.ccpr` fragment alone: `.ccpr-state`, `.git` and the engine-command rules
+command leaves the deny in place. It is main session only and not in an unattended session (`CCPR_UNATTENDED=1`
+removes it), it is matched on the command before the wrapper path is blanked,
+and it lifts the two `.ccpr` fragments alone: `.ccpr-state`, `.git` and the engine-command rules
 still apply.
 
 The `ccpr.config.yml` Bash match is by name only, so for a subagent it also blocks
