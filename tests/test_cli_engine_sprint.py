@@ -138,4 +138,4 @@ def test_sprint_without_a_subcommand_is_a_usage_error(tmp_path):
     result = run_ccpr(project_root, "sprint")
 
     assert result.returncode == 2
-    assert "expected a subcommand" in result.stderr
+    assert "start" in result.stderr and "list" in result.stderr

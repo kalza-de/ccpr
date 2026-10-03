@@ -88,16 +88,18 @@ def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_pat
 
 
 def test_unknown_item_subcommand_is_a_usage_error(project, capsys):
-    exit_code = run_item(project, "bogus")
+    with pytest.raises(SystemExit) as exc_info:
+        run_item(project, "bogus")
 
-    assert exit_code == 2
-    assert "add, show, list, set" in capsys.readouterr().err
+    assert exc_info.value.code == 2
+    assert "'bogus'" in capsys.readouterr().err
 
 
 def test_unknown_milestone_subcommand_is_a_usage_error(project, capsys):
-    exit_code = run_milestone(project, "bogus")
+    with pytest.raises(SystemExit) as exc_info:
+        run_milestone(project, "bogus")
 
-    assert exit_code == 2
+    assert exc_info.value.code == 2
 
 
 # -- item add ---------------------------------------------------------------

@@ -1271,10 +1271,11 @@ def test_second_write_without_credentials_leaves_the_filed_entry_untouched(
 
 
 def test_config_group_help_lists_propose_mappings(capsys):
-    code, out, _ = _run(capsys, "--help")
+    with pytest.raises(SystemExit) as exc_info:
+        _run(capsys, "--help")
 
-    assert code == 0
-    assert "propose-mappings" in out
+    assert exc_info.value.code == 0
+    assert "propose-mappings" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("extra_args", [["--dry-run"], []])
