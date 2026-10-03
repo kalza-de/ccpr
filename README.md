@@ -422,7 +422,7 @@ run stays as a file with `status: closed`. While a merge, rebase, cherry-pick,
 revert or `am` is in progress, or `.git/index.lock` exists, every ccpr command
 that writes refuses up front and changes nothing; read-only commands keep
 working. Finish or abort the git operation (or delete a stale lock) and repeat
-the command.
+the command. `ccpr init` creates `.ccpr-state/.gitignore` (lock and temp files); in a project from before that, re-run it.
 
 Where two branches meet, three files can conflict:
 

@@ -15,7 +15,7 @@ from ccpr._vendor import yaml
 from ccpr.engine import gitops, inbox
 from ccpr.schema.inbox import InboxEntry, Source
 
-from _engine_test_helpers import commit_all, init_repo
+from _engine_test_helpers import commit_all, git, init_repo
 
 VALID_FIELDS = {
     "timestamp": "2026-09-24T10:00:00+02:00",
@@ -714,3 +714,87 @@ def test_timestamp_with_z_suffix_is_accepted_and_kept_as_given(project):
 
     assert len(result.created) == 1
     assert inbox.list_entries(project)[0].timestamp == "2026-09-24T10:00:00Z"
+
+
+# -- commits (IC-122) -------------------------------------------------------------
+
+
+def _reject_commits_with_a_hook(repo):
+    hooks = repo / ".git" / "hooks"
+    git(repo, "config", "core.hooksPath", str(hooks))
+    hook = hooks / "pre-commit"
+    hook.write_text("#!/bin/sh\necho hookrejected >&2\nexit 1\n")
+    hook.chmod(0o755)
+    return hook
+
+
+def _inbox_status(project):
+    return git(project, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state/inbox").splitlines()
+
+
+def test_a_failed_ingest_commit_names_the_stranded_paths_and_the_fix_and_the_next_ingest_commits_them(project):
+    _write_incoming(project, "f1.md")
+    hook = _reject_commits_with_a_hook(project)
+
+    with pytest.raises(inbox.InboxCommitError) as excinfo:
+        inbox.ingest(project)
+
+    assert "ccpr inbox ingest" in str(excinfo.value)
+    assert ".ccpr-state/inbox/entries/" in str(excinfo.value)
+    assert not list(_incoming_dir(project).iterdir())  # consumed: only the leftovers are left to commit
+    assert len(_inbox_status(project)) == 1
+
+    hook.unlink()
+    result = inbox.ingest(project)  # incoming/ is empty
+
+    assert result.outcomes == []
+    assert _inbox_status(project) == []
+    assert git(project, "log", "-1", "--format=%s").startswith("chore(ccpr): inbox ingest")
+
+
+def test_an_ingest_commits_a_stranded_duplicate_bump_too_so_a_user_commit_never_sweeps_it_in(project):
+    _write_incoming(project, "f1.md")
+    inbox.ingest(project)
+    _write_incoming(project, "f2.md")
+    inbox.ingest(project)
+
+    assert _inbox_status(project) == []
+    [entry] = inbox.list_entries(project)
+    assert entry.occurrences == 2
+
+
+def test_a_tracked_incoming_file_that_ingest_removes_is_deleted_in_the_ingest_commit(project):
+    incoming = _write_incoming(project, "f1.md")
+    git(project, "add", "--", str(incoming))
+    git(project, "commit", "-q", "-m", "user committed a finding")
+
+    inbox.ingest(project)
+
+    assert git(project, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").strip() == ""
+    assert ".ccpr-state/inbox/incoming/f1.md" in git(project, "show", "--name-only", "--no-renames", "--format=", "HEAD").split()
+
+
+def test_a_filesystem_without_hard_links_leaves_the_incoming_files_in_place_and_does_not_abort_the_batch(
+    project, monkeypatch
+):
+    import errno
+
+    first = _write_incoming(project, "f1.md")
+    second = _write_incoming(project, "f2.md", location="other.py:2")
+    real_link = inbox.os.link
+
+    def _no_hard_links(source, destination, *args, **kwargs):
+        if not calls:
+            calls.append(destination)
+            raise OSError(errno.EPERM, "Operation not permitted")
+        return real_link(source, destination, *args, **kwargs)
+
+    calls = []
+    monkeypatch.setattr(inbox.os, "link", _no_hard_links)
+
+    result = inbox.ingest(project)
+
+    assert [o.status for o in result.outcomes] == ["skipped", "created"]
+    assert "hard link" in result.skipped[0].reason
+    assert first.exists() and not second.exists()
+    assert [p.name for p in _entries_dir(project).iterdir()] == [f"{result.created[0].entry_id}.md"]
