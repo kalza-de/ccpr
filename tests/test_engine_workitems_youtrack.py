@@ -2458,3 +2458,22 @@ def test_an_unresolvable_cross_project_dependency_is_refused_and_the_message_say
 
     with pytest.raises(WorkItemValidationError, match="other projects are not supported"):
         provider.update_item("TEST-1", depends_on=["OTHER-7"])
+
+
+def test_ask_on_a_youtrack_item_writes_the_question_and_the_state_in_one_update(provider, fake):
+    from ccpr.engine import itemflow
+
+    fake.bundle_values["Sprints"] = [{"name": "T Sprint 1"}]
+    created = provider.create_item(
+        title="X", type="story", priority="low", state="in-progress", sprint="T Sprint 1", body="Build.\n"
+    )
+    fake.issue_update_bodies.clear()
+
+    result = itemflow.ask(provider, created.fields.id, "Which one?", today="2026-10-04")
+
+    assert result.fields.state == "open"
+    assert result.body == "Build.\n\n## Open Questions\n\n- 2026-10-04: Which one?\n"
+    assert len(fake.issue_update_bodies) == 1
+    posted = fake.issue_update_bodies[0][1]
+    assert "Open Questions" in posted["description"]
+    assert [cf["value"]["name"] for cf in posted["customFields"] if cf["name"] == "State"] == ["Open"]

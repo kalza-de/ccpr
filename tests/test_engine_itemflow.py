@@ -1,0 +1,160 @@
+"""The narrow work-item transitions (`ccpr.engine.itemflow`): ask, resolve,
+accept and reject change one thing each, by rule, instead of being free setters.
+"""
+
+import pytest
+
+from ccpr.engine import itemflow
+from ccpr.engine.workitems import WorkItemValidationError
+from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+TODAY = "2026-10-04"
+
+
+@pytest.fixture
+def provider(tmp_path):
+    return FilesWorkItemProvider(tmp_path)
+
+
+def _item(provider, *, state="in-progress", sprint=True, body="Build it.\n"):
+    if sprint:
+        provider.create_sprint("T Sprint 1")
+    item = provider.create_item(
+        title="Story", type="story", priority="low", state=state, sprint="T Sprint 1" if sprint else None, body=body
+    )
+    return item.fields.id
+
+
+# -- ask -------------------------------------------------------------------
+
+
+def test_ask_appends_a_dated_question_under_a_new_open_questions_section_and_reopens_the_item(provider):
+    item_id = _item(provider, state="in-progress")
+
+    result = itemflow.ask(provider, item_id, "Which table?", today=TODAY)
+
+    assert result.fields.state == "open"
+    assert result.body == "Build it.\n\n## Open Questions\n\n- 2026-10-04: Which table?\n"
+    assert provider.get_item(item_id).body == result.body
+
+
+@pytest.mark.parametrize("state", ["ready", "in-progress", "resolved"])
+def test_ask_sets_every_working_state_back_to_open(provider, state):
+    item_id = _item(provider, state=state)
+
+    assert itemflow.ask(provider, item_id, "Why?", today=TODAY).fields.state == "open"
+
+
+def test_ask_on_an_open_item_only_appends(provider):
+    item_id = _item(provider, state="open")
+
+    result = itemflow.ask(provider, item_id, "Why?", today=TODAY)
+
+    assert result.fields.state == "open"
+    assert "- 2026-10-04: Why?" in result.body
+
+
+def test_ask_appends_to_an_existing_section_and_leaves_the_other_sections_alone(provider):
+    body = "Intro.\n\n## Open Questions\n\n- 2026-10-01: Old?\n\n## Acceptance\n\n- must work\n"
+    item_id = _item(provider, body=body)
+
+    result = itemflow.ask(provider, item_id, "New?", today=TODAY)
+
+    assert result.body == (
+        "Intro.\n\n## Open Questions\n\n- 2026-10-01: Old?\n- 2026-10-04: New?\n\n## Acceptance\n\n- must work\n"
+    )
+
+
+def test_ask_collapses_a_multi_line_text_so_it_cannot_inject_a_heading(provider):
+    item_id = _item(provider)
+
+    result = itemflow.ask(provider, item_id, "First\n## Acceptance\nsecond", today=TODAY)
+
+    assert "\n## Acceptance" not in result.body
+    assert "- 2026-10-04: First ## Acceptance second" in result.body
+
+
+@pytest.mark.parametrize("text", ["", "   \n\t"])
+def test_ask_rejects_an_empty_question(provider, text):
+    item_id = _item(provider)
+
+    with pytest.raises(WorkItemValidationError, match="empty"):
+        itemflow.ask(provider, item_id, text, today=TODAY)
+
+
+def test_ask_rejects_a_question_over_the_length_limit(provider):
+    item_id = _item(provider)
+
+    with pytest.raises(WorkItemValidationError, match=str(itemflow.MAX_TEXT_LENGTH)):
+        itemflow.ask(provider, item_id, "x" * (itemflow.MAX_TEXT_LENGTH + 1), today=TODAY)
+
+
+@pytest.mark.parametrize("state", ["done", "wont-do"])
+def test_ask_is_refused_on_a_finished_item(provider, state):
+    item_id = _item(provider, state=state)
+
+    with pytest.raises(WorkItemValidationError, match=state):
+        itemflow.ask(provider, item_id, "Why?", today=TODAY)
+
+
+def test_ask_is_refused_on_an_item_without_a_sprint(provider):
+    item_id = _item(provider, sprint=False)
+
+    with pytest.raises(WorkItemValidationError, match="sprint"):
+        itemflow.ask(provider, item_id, "Why?", today=TODAY)
+
+
+# -- resolve ---------------------------------------------------------------
+
+
+def test_resolve_moves_in_progress_to_resolved(provider):
+    item_id = _item(provider, state="in-progress")
+
+    assert itemflow.resolve(provider, item_id).fields.state == "resolved"
+
+
+@pytest.mark.parametrize("state", ["open", "ready", "resolved", "done", "wont-do"])
+def test_resolve_is_refused_from_any_other_state(provider, state):
+    item_id = _item(provider, state=state)
+
+    with pytest.raises(WorkItemValidationError, match="in-progress"):
+        itemflow.resolve(provider, item_id)
+
+    assert provider.get_item(item_id).fields.state == state
+
+
+# -- accept / reject ---------------------------------------------------------
+
+
+def test_accept_moves_resolved_to_done(provider):
+    item_id = _item(provider, state="resolved")
+
+    assert itemflow.accept(provider, item_id).fields.state == "done"
+
+
+@pytest.mark.parametrize("state", ["open", "ready", "in-progress", "done", "wont-do"])
+def test_accept_and_reject_are_refused_from_any_state_but_resolved(provider, state):
+    item_id = _item(provider, state=state)
+
+    with pytest.raises(WorkItemValidationError, match="resolved"):
+        itemflow.accept(provider, item_id)
+    with pytest.raises(WorkItemValidationError, match="resolved"):
+        itemflow.reject(provider, item_id, "No.", today=TODAY)
+
+
+def test_reject_moves_resolved_back_to_in_progress_and_records_the_dated_reason_under_acceptance(provider):
+    item_id = _item(provider, state="resolved", body="Build it.\n\n## Open Questions\n\n- 2026-10-01: Old?\n")
+
+    result = itemflow.reject(provider, item_id, "Criterion 2 fails.", today=TODAY)
+
+    assert result.fields.state == "in-progress"
+    assert result.body == (
+        "Build it.\n\n## Open Questions\n\n- 2026-10-01: Old?\n\n## Acceptance\n\n- 2026-10-04: Criterion 2 fails.\n"
+    )
+
+
+def test_reject_needs_a_reason(provider):
+    item_id = _item(provider, state="resolved")
+
+    with pytest.raises(WorkItemValidationError, match="empty"):
+        itemflow.reject(provider, item_id, " ", today=TODAY)
