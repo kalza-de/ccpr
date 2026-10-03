@@ -1173,8 +1173,13 @@ def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_tw
     assert len(calls) == 1
 
 
+@pytest.mark.parametrize(
+    "failure",
+    [gitops.GitError("simulated git-hook rejection"), OSError("simulated full disk"), runs.RunFileError("simulated")],
+    ids=["git-error", "os-error", "engine-error"],
+)
 def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_close_itself_fails(
-    project, ccpr_root, monkeypatch
+    project, ccpr_root, monkeypatch, failure
 ):
     """Regression (IC-17 fix pass #2, item 1): a DoD-scope pass-with-
     conditions commits its own "gate-decision" boundary (decision
@@ -1204,7 +1209,7 @@ def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_clos
     decision = _fail_three_times(resolution, project, state.run, config_fail)
 
     def _boom(*args, **kwargs):
-        raise gitops.GitError("simulated git-hook rejection")
+        raise failure
 
     monkeypatch.setattr(runs.gitops, "commit_deletion", _boom)
 
