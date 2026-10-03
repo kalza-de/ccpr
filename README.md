@@ -419,9 +419,11 @@ ccpr never pushes. Every engine write of `.ccpr-state/` (a run file, a work
 item, a milestone, the sprint list, an inbox entry) is committed by the engine
 itself right away, as `chore(ccpr): ...`, and only the files it wrote. A closed
 run stays as a file with `status: closed`. While a merge, rebase, cherry-pick,
-revert or `am` is in progress, or `.git/index.lock` exists, every ccpr command
-that writes refuses up front and changes nothing; read-only commands keep
-working. Finish or abort the git operation (or delete a stale lock) and repeat
+revert or `am` is in progress, `.git/index.lock` exists, or paths are still
+unmerged, every ccpr command that writes refuses up front and changes nothing;
+read-only commands keep working. Finish or abort the git operation, resolve the
+conflicts, or have the human delete a stale lock (in Claude Code:
+`! rm .git/index.lock`; the guard keeps agents away from `.git`), then repeat
 the command. `ccpr init` creates `.ccpr-state/.gitignore` (lock and temp files); in a project from before that, re-run it.
 
 Where two branches meet, three files can conflict:
@@ -436,9 +438,9 @@ Where two branches meet, three files can conflict:
 
 A run file left uncommitted (a command killed between its write and its
 commit) or changed by hand is refused with the way out named: the human runs
-`git diff -- <file>`, then `git checkout -- <file>` to drop the change (in
-Claude Code: prefix the command with `!`, the guard keeps agents away from
-`.ccpr-state/`).
+`git diff -- <file>`, then `git checkout -- <file>` to drop the change (a file
+that was never committed: `rm <file>`, or commit it). In Claude Code, prefix
+the command with `!`; the guard keeps agents away from `.ccpr-state/`.
 
 Design decisions:
 
