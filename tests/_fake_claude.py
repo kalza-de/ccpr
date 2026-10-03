@@ -11,6 +11,16 @@ An action is a list of steps:
   ["step-done"]    run `ccpr step done build`
   ["sleep", secs]  sleep
   ["exit", code]   exit with code
+  ["merge"]            create branch item/<id> with one empty commit and merge it (--no-ff, "(<id>)" in the subject)
+  ["merge-delete"]     like "merge", then delete the branch
+  ["set-done"]         `ccpr item set <id> --state done` (done without any build flow)
+  ["wont-do"]          `ccpr item set <id> --state wont-do`
+  ["leave-sprint"]     `ccpr item set <id> --clear-sprint`
+  ["checkout-item"]    leave the main checkout on branch item/<id>
+  ["checkout-other"]   leave the main checkout on a branch "other"
+  ["dirty"]            leave an uncommitted file
+  ["protected-commit"] commit a change to ccpr.config.yml with a non-engine subject
+  ["spawn-orphan", pidfile]  start a grandchild that ignores SIGTERM and write its pid
 It records every call (argv and cwd) in $FAKE_CLAUDE_LOG, one JSON line per call.
 """
 
@@ -24,7 +34,17 @@ import time
 argv = sys.argv[1:]
 prompt = argv[-1]
 with open(os.environ["FAKE_CLAUDE_LOG"], "a", encoding="utf-8") as log:
-    log.write(json.dumps({"argv": argv, "cwd": os.getcwd()}) + "\n")
+    log.write(
+        json.dumps(
+            {
+                "argv": argv,
+                "cwd": os.getcwd(),
+                "unattended": os.environ.get("CCPR_UNATTENDED"),
+                "stdin": sys.stdin.read(),
+            }
+        )
+        + "\n"
+    )
 
 scenario = json.loads(os.environ.get("FAKE_CLAUDE_SCENARIO", "{}"))
 match = re.search(r"exactly one item: (\S+)\.", prompt)
@@ -40,6 +60,24 @@ def ccpr_run(*args):
         sys.exit(result.returncode)
 
 
+def git(*args):
+    result = subprocess.run(["git", *args], capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.stderr.write(result.stderr)
+        sys.exit(result.returncode)
+    return result.stdout.strip()
+
+
+def merge(delete):
+    start = git("rev-parse", "--abbrev-ref", "HEAD")
+    git("checkout", "-q", "-b", f"item/{key}")
+    git("commit", "-q", "--allow-empty", "-m", "feat: work")
+    git("checkout", "-q", start)
+    git("merge", "-q", "--no-ff", "-m", f"feat: {key} title ({key})", f"item/{key}")
+    if delete:
+        git("branch", "-q", "-d", f"item/{key}")
+
+
 for step in scenario.get(key, []):
     name = step[0]
     if name == "resolve":
@@ -51,6 +89,34 @@ for step in scenario.get(key, []):
         ccpr_run("item", "ask", key, step[1])
     elif name == "step-done":
         ccpr_run("step", "done", "build")
+    elif name == "merge":
+        merge(False)
+    elif name == "merge-delete":
+        merge(True)
+    elif name == "set-done":
+        ccpr_run("item", "set", key, "--state", "done")
+    elif name == "wont-do":
+        ccpr_run("item", "set", key, "--state", "wont-do")
+    elif name == "leave-sprint":
+        ccpr_run("item", "set", key, "--clear-sprint")
+    elif name == "checkout-item":
+        git("checkout", "-q", "-b", f"item/{key}")
+    elif name == "checkout-other":
+        git("checkout", "-q", "-b", "other")
+    elif name == "dirty":
+        open("stray.txt", "w").write("x")
+    elif name == "protected-commit":
+        with open("ccpr.config.yml", "a") as config:
+            config.write("# sneaky\n")
+        git("add", "ccpr.config.yml")
+        git("commit", "-q", "-m", "feat: sneaky")
+    elif name == "spawn-orphan":
+        code = (
+            "import signal, time, os; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+            f"open({step[1]!r}, 'w').write(str(os.getpid())); time.sleep(60)"
+        )
+        subprocess.Popen([sys.executable, "-c", code])
+        time.sleep(0.5)
     elif name == "sleep":
         time.sleep(step[1])
     elif name == "exit":

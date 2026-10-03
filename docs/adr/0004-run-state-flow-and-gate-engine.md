@@ -150,8 +150,9 @@ engine, not a model: per pickable item (`sprintitems`) it starts one fresh
 that follows the step file for exactly that item; afterwards it judges only
 the item: `done` is done, `open` with a new question is parked, anything else
 is parked by the runner ("session ended without result"). Nothing runs in
-parallel or is retried; the same item twice in a row, a failing write or a
-dirty, detached or `item/*` main checkout stops it. When nothing is pickable
+parallel or is retried; an item starts at most once per invocation, and the runner stops on a
+failing write, on a checkout a session left changed (other branch, dirty, `item/*`), on a non-engine
+commit that touched protected paths, and on an item that reads `done` without its branch merged. When nothing is pickable
 one closing session completes the step (`ccpr step done`), which the runner
 verifies. Sessions are bound to the run through the existing session binding
 (`--session-id`), and their output goes to a log under the git common dir.

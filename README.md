@@ -129,11 +129,14 @@ file and the one item. Why `acceptEdits` and `--add-dir`: the session edits file
 (outside the project tree, so `--add-dir`) without a prompt nobody could answer, while every other
 command still goes through the project's allowlist and the hooks; a command that is denied cannot ask,
 so the session records it as a question in the ticket instead. Never a bypass mode.
-After the session (any exit code; killed after `--timeout`, default 10800 seconds) the runner reads
-the item: `done` goes on; `open` with a new `## Open Questions` entry is parked; anything else is parked
-by the runner with "session ended without result (exit <code>, state <state>); log: <path>". The same
-item twice in a row, a failed write, or a checkout that is no longer clean stops it; Ctrl-C kills the
-session and stops it. When nothing is pickable, one closing session completes the step per `build.md`
+After the session (any exit code; killed after `--timeout`, default 10800 seconds, its whole process
+group) the runner first checks that the main checkout is as it left it (same branch it started on, clean,
+no git operation, no `item/*` branch) and that no commit other than the engine's own (`chore(ccpr): ...`)
+touched `.ccpr-state/`, `.claude/`, `.ccpr-local/`, `ccpr.config.yml` or the `.ccpr` pointer; if not, it
+stops (it never parks on a bad checkout). Then it reads the item: `done` goes on only if `item/<id>` is merged into the start branch (or was deleted after a merge commit naming `(<id>)`), else the runner stops; an item that reached `wont-do` or left the sprint is recorded, not parked; `open` with a new `## Open Questions` entry is parked; anything else is parked
+by the runner with "session ended without result (exit <code>, state <state>); log: <path>". An item
+starts at most once per invocation; a failed write stops the runner; Ctrl-C, SIGTERM and SIGHUP kill the
+session and stop it with exit `130` and the summary. When nothing is pickable, one closing session completes the step per `build.md`
 ("Done"), and the runner checks that the step is done. Each session's output is a log under the git
 common dir, `<common dir>/ccpr/runner/<run>/<timestamp>-<item>.log` (local, never committed; the path is
 printed). At the end it prints what is done, what is parked (first line of the question) and why it

@@ -5,6 +5,10 @@ ended without a result, and finishes with a closing session.
 
 import json
 import os
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -75,7 +79,7 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
     project_root, run_id = _project(tmp_path)
     item = _item(project_root, "A")
 
-    result = _run(project_root, tmp_path, {item: [["resolve"], ["accept"]], "final": [["step-done"]]})
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
 
     assert result.returncode == 0, result.stdout + result.stderr
     assert _state(project_root, item) == "done"
@@ -83,10 +87,12 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
     assert "the step is done" in result.stdout
     calls = _calls(tmp_path)
     assert len(calls) == 2  # one session for the item, one closing session
-    assert calls[0]["cwd"] == str(project_root.resolve()) or calls[0]["cwd"] == str(project_root)
+    assert Path(calls[0]["cwd"]).resolve() == project_root.resolve()
+    assert calls[0]["unattended"] == "1" and calls[0]["stdin"] == ""
     argv = calls[0]["argv"]
     assert argv[:3] == ["-p", "--permission-mode", "acceptEdits"]
     assert "--add-dir" in argv and argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
+    assert argv[-2] == "--", "the prompt follows `--`, independent of the variadic --add-dir"
     assert f"exactly one item: {item}." in argv[-1] and run_id in argv[-1] and "build.md" in argv[-1]
     assert "nothing pickable" in calls[1]["argv"][-1]
 
@@ -95,7 +101,7 @@ def test_each_session_is_bound_to_the_run_through_the_existing_session_binding(t
     project_root, run_id = _project(tmp_path)
     item = _item(project_root, "A")
 
-    _run(project_root, tmp_path, {item: [["resolve"], ["accept"]], "final": [["step-done"]]})
+    _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
 
     argv = _calls(tmp_path)[0]["argv"]
     session_id = argv[argv.index("--session-id") + 1]
@@ -110,7 +116,7 @@ def test_an_item_that_ended_open_with_a_new_question_is_parked_and_the_next_one_
 
     result = _run(
         project_root, tmp_path,
-        {first: [["ask", "Which table?"]], second: [["resolve"], ["accept"]], "final": [["step-done"]]},
+        {first: [["ask", "Which table?"]], second: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]},
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
@@ -213,7 +219,7 @@ def test_the_same_item_picked_twice_in_a_row_stops_the_runner(tmp_path, monkeypa
 
     result = sprintrun.run_sprint(
         ctx.resolution, project_root, run_id, provider, claude_bin="claude", timeout=5,
-        say=lambda line: None, run_session=lambda argv, cwd, log, timeout: 0,
+        say=lambda line: None, run_session=lambda argv, cwd, log, timeout, env=None: 0,
     )
 
     assert result.stopped is not None and "loop guard" in result.stopped and item in result.stopped
@@ -234,7 +240,7 @@ def test_a_failing_park_stops_the_runner_with_an_error(tmp_path, monkeypatch):
 
     result = sprintrun.run_sprint(
         ctx.resolution, project_root, run_id, provider, claude_bin="claude", timeout=5,
-        say=lambda line: None, run_session=lambda argv, cwd, log, timeout: 0,
+        say=lambda line: None, run_session=lambda argv, cwd, log, timeout, env=None: 0,
     )
 
     assert result.stopped == f"could not park {item}: tracker refused"
@@ -247,7 +253,7 @@ def test_ctrl_c_stops_cleanly_after_the_child_was_dealt_with(tmp_path):
     ctx = context.build_context(project_root / ".ccpr", project=str(project_root))
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
 
-    def interrupted(argv, cwd, log, timeout):
+    def interrupted(argv, cwd, log, timeout, env=None):
         raise KeyboardInterrupt
 
     result = sprintrun.run_sprint(
@@ -256,3 +262,147 @@ def test_ctrl_c_stops_cleanly_after_the_child_was_dealt_with(tmp_path):
     )
 
     assert result.stopped == "interrupted" and not result.ok
+
+
+# -- what the runner does not trust ---------------------------------------------
+
+
+def _git_output(project_root, *args):
+    return git(project_root, *args).strip()
+
+
+def test_a_session_that_leaves_the_checkout_on_an_item_branch_stops_the_runner_without_parking(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A", priority="high")
+    _item(project_root, "B")
+
+    result = _run(project_root, tmp_path, {item: [["checkout-item"]]})
+
+    assert result.returncode == 1
+    assert "item/" in result.stdout and "log:" in result.stdout
+    assert _state(project_root, item) == "ready"  # nothing was written to the item
+    assert len(_calls(tmp_path)) == 1
+
+
+@pytest.mark.parametrize("action,expected", [("checkout-other", "'other'"), ("dirty", "uncommitted changes")])
+def test_a_session_that_leaves_another_branch_or_a_dirty_checkout_stops_the_runner(tmp_path, action, expected):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [[action]]})
+
+    assert result.returncode == 1 and expected in result.stdout
+    assert _state(project_root, item) == "ready"
+    assert len(_calls(tmp_path)) == 1
+
+
+def test_a_wont_do_outcome_and_a_left_sprint_are_recorded_not_parked(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    dropped = _item(project_root, "A", priority="high")
+    moved = _item(project_root, "B")
+
+    result = _run(
+        project_root, tmp_path,
+        {dropped: [["wont-do"]], moved: [["leave-sprint"]], "final": [["step-done"]]},
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"ended  {dropped}: closed by session: wont-do" in result.stdout
+    assert f"ended  {moved}: left the sprint" in result.stdout
+    assert _state(project_root, dropped) == "wont-do"
+    assert "0 done, 0 parked" in result.stdout
+
+
+def test_done_without_a_merged_branch_stops_the_runner(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["set-done"]], "final": [["step-done"]]})
+
+    assert result.returncode == 1
+    assert "not merged" in result.stdout and "human must look" in result.stdout
+    assert len(_calls(tmp_path)) == 1  # no closing session after that
+
+
+def test_done_is_trusted_when_the_branch_was_deleted_after_a_merge_commit_naming_the_item(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge-delete"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _state(project_root, item) == "done"
+
+
+def test_a_session_commit_that_touches_a_protected_path_stops_the_runner(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["protected-commit"]]})
+
+    assert result.returncode == 1
+    assert "protected paths (ccpr.config.yml)" in result.stdout
+
+
+def test_a_grandchild_that_ignores_sigterm_does_not_outlive_the_killed_session(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    pidfile = tmp_path / "orphan.pid"
+
+    result = _run(
+        project_root, tmp_path,
+        {item: [["spawn-orphan", str(pidfile)], ["sleep", 60]], "final": [["step-done"]]},
+        "--timeout", "3",
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    pid = int(pidfile.read_text())
+    for _ in range(40):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    else:
+        os.kill(pid, 9)
+        pytest.fail("the grandchild survived the kill of its session")
+
+
+def test_the_closing_session_completes_the_step_even_when_no_item_was_ever_pickable(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+
+    result = _run(project_root, tmp_path, {"final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "0 done, 0 parked" in result.stdout and "the step is done" in result.stdout
+    assert len(_calls(tmp_path)) == 1
+
+
+def test_a_run_whose_step_is_already_done_starts_no_session(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    assert run_ccpr(project_root, "step", "done", "build").returncode == 0
+
+    # the step is done, so the current step is no longer an unattended one
+    result = _run(project_root, tmp_path, {})
+
+    assert result.returncode == 1 and "unattended" in result.stderr
+    assert _calls(tmp_path) == []
+
+
+def test_sigterm_ends_the_runner_like_ctrl_c_with_a_summary_and_exit_130(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    process = subprocess.Popen(
+        [sys.executable, str(project_root / ".ccpr" / "bin" / "ccpr"), "sprint", "run"],
+        cwd=project_root, env=_env(tmp_path, {item: [["sleep", 60]]}),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    for _ in range(100):  # wait until the session has started
+        if _calls(tmp_path):
+            break
+        time.sleep(0.1)
+    process.send_signal(signal.SIGTERM)
+    out, _err = process.communicate(timeout=30)
+
+    assert process.returncode == 130
+    assert "stopped: interrupted" in out
