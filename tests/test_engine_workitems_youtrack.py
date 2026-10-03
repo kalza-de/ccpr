@@ -75,6 +75,29 @@ def _is_inward_subtask(link):
     return link.get("linkType", {}).get("name") == "Subtask" and link.get("direction") == "INWARD"
 
 
+def _depend_link(direction, *issue_ids):
+    """The link shape YouTrack puts on an issue for the built-in `Depend` type:
+    one entry per (type, direction) holding every related issue. INWARD
+    (`targetToSource`, "depends on") is on the issue that depends on others,
+    OUTWARD (`sourceToTarget`, "is required for") on the issue they are needed by.
+    """
+    return {
+        "direction": direction,
+        "linkType": {"name": "Depend", "sourceToTarget": "is required for", "targetToSource": "depends on",
+                     "directed": True},
+        "issues": [{"idReadable": issue_id} for issue_id in issue_ids],
+    }
+
+
+def _set_depend_link(issue, direction, issue_id, *, present):
+    entries = [link for link in issue["links"] if link["linkType"]["name"] == "Depend" and link["direction"] == direction]
+    ids = [i["idReadable"] for link in entries for i in link["issues"]]
+    ids = [*ids, issue_id] if present and issue_id not in ids else [i for i in ids if present or i != issue_id]
+    issue["links"] = [link for link in issue["links"] if link not in entries]
+    if ids:
+        issue["links"].append(_depend_link(direction, *ids))
+
+
 def _parse_fields_spec(spec):
     """A YouTrack `fields=` query value (already unquoted), parsed into
     `{name: sub_spec_or_None}` -- `sub_spec_or_None` is the same
@@ -179,6 +202,9 @@ class _FakeYouTrack:
         # a bundle value that already exists (verified live); set True to
         # simulate a tracker that accepts duplicates.
         self.accept_duplicate_bundle_values = False
+        # The link types the tracker defines; `Depend` is built in on a real
+        # instance but an administrator can delete it.
+        self.link_types = ["Subtask", "Depend"]
         self.commands = []
         self.seen_urls = []
         self.issue_update_bodies = []
@@ -371,7 +397,22 @@ class _FakeYouTrack:
                 issue["links"].append(_inward_subtask_link(parent))
             elif query_text.startswith("remove subtask of "):
                 issue["links"] = [link for link in issue["links"] if not _is_inward_subtask(link)]
+            elif query_text.startswith(("depends on ", "remove depends on ")):
+                # A real instance rejects a link command naming an unknown
+                # link type or issue with HTTP 400, and puts the mirror link
+                # on the other issue.
+                if "Depend" not in self.link_types:
+                    raise TransportError(f"POST {url}: HTTP 400 -- Unknown command: {query_text}")
+                other_id = query_text.rsplit(" ", 1)[1]
+                if other_id not in self.issues:
+                    raise TransportError(f"POST {url}: HTTP 400 -- Issue not found: {other_id}")
+                present = not query_text.startswith("remove ")
+                _set_depend_link(issue, "INWARD", other_id, present=present)
+                _set_depend_link(self.issues[other_id], "OUTWARD", target_id, present=present)
             return {}
+
+        if method == "GET" and path == "/issueLinkTypes":
+            return self._respond([{"id": f"lt-{i}", "name": name} for i, name in enumerate(self.link_types)], fields_param)
 
         if method == "GET" and path in self._admin_project_paths("/customFields"):
             entries = [{"id": pcf_id, "field": {"name": name}} for name, pcf_id in self.custom_field_ids.items()]
@@ -442,6 +483,138 @@ def test_provider_rejects_resolved_mapped_to_the_tracker_value_of_done():
         YouTrackWorkItemProvider(
             "/proj", make_config(state_map=bad_map), token="t", request_json=lambda *a, **k: None
         )
+
+
+# -- depends_on -------------------------------------------------------------
+
+
+def _depends_on_of(provider, item_id):
+    return provider.get_item(item_id).fields.depends_on
+
+
+def test_get_item_reads_depends_on_from_the_inward_depend_link(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.seed_issue("TEST-2", **_basic_fields())
+    fake.seed_issue("TEST-3", **_basic_fields(links=[_depend_link("INWARD", "TEST-1", "TEST-2")]))
+
+    assert _depends_on_of(provider, "TEST-3") == ["TEST-1", "TEST-2"]
+
+
+def test_get_item_ignores_the_outward_depend_link_that_names_who_needs_it(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(links=[_depend_link("OUTWARD", "TEST-2")]))
+
+    assert _depends_on_of(provider, "TEST-1") == []
+
+
+def test_create_item_links_its_dependencies(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+
+    item = provider.create_item(title="X", type="story", priority="medium", depends_on=["TEST-1"])
+
+    assert item.fields.depends_on == ["TEST-1"]
+    assert fake.commands[-1] == {"query": "depends on TEST-1", "issues": [{"idReadable": item.fields.id}]}
+
+
+def test_create_item_without_dependencies_never_asks_for_link_types(provider, fake):
+    provider.create_item(title="X", type="story", priority="medium")
+
+    assert not any("issueLinkTypes" in url for url in fake.seen_urls)
+
+
+def test_update_item_sends_only_the_changed_dependencies(provider, fake):
+    for n in (1, 2, 3):
+        fake.seed_issue(f"TEST-{n}", **_basic_fields())
+    fake.seed_issue("TEST-4", **_basic_fields())
+    provider.update_item("TEST-4", depends_on=["TEST-1", "TEST-2"])
+    fake.commands.clear()
+
+    updated = provider.update_item("TEST-4", depends_on=["TEST-2", "TEST-3"])
+
+    assert [c["query"] for c in fake.commands] == ["depends on TEST-3", "remove depends on TEST-1"]
+    assert sorted(updated.fields.depends_on) == ["TEST-2", "TEST-3"]
+
+
+def test_update_item_clears_all_dependencies_with_none(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.seed_issue("TEST-2", **_basic_fields(links=[_depend_link("INWARD", "TEST-1")]))
+
+    updated = provider.update_item("TEST-2", depends_on=None)
+
+    assert updated.fields.depends_on == []
+    assert fake.commands[-1]["query"] == "remove depends on TEST-1"
+
+
+def test_update_item_with_unchanged_dependencies_sends_no_command(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.seed_issue("TEST-2", **_basic_fields(links=[_depend_link("INWARD", "TEST-1")]))
+
+    provider.update_item("TEST-2", title="Renamed", depends_on=["TEST-1"])
+
+    assert fake.commands == []
+
+
+def test_update_item_refuses_an_unknown_dependency_before_any_write(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+
+    with pytest.raises(WorkItemValidationError, match="TEST-99"):
+        provider.update_item("TEST-1", depends_on=["TEST-99"])
+
+    assert fake.commands == [] and fake.issue_update_bodies == []
+
+
+def test_update_item_refuses_a_self_dependency_and_a_cycle(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.seed_issue("TEST-2", **_basic_fields(links=[_depend_link("INWARD", "TEST-1")]))
+
+    with pytest.raises(WorkItemValidationError, match="itself"):
+        provider.update_item("TEST-1", depends_on=["TEST-1"])
+    with pytest.raises(WorkItemValidationError, match="cycle"):
+        provider.update_item("TEST-1", depends_on=["TEST-2"])
+
+    assert fake.commands == []
+
+
+def test_update_item_refuses_a_poisoned_dependency_id_before_any_command(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+
+    with pytest.raises(WorkItemValidationError):
+        provider.update_item("TEST-1", depends_on=["TEST-2; delete"])
+
+    assert fake.commands == []
+
+
+def test_a_missing_depend_link_type_fails_loudly_with_a_hint_before_anything_is_written(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.seed_issue("TEST-2", **_basic_fields())
+    fake.link_types = ["Subtask"]
+
+    with pytest.raises(WorkItemError, match="Depend") as excinfo:
+        provider.update_item("TEST-2", depends_on=["TEST-1"])
+    with pytest.raises(WorkItemError, match="Depend"):
+        provider.create_item(title="X", type="story", priority="low", depends_on=["TEST-1"])
+
+    assert "depends on" in str(excinfo.value) and "is required for" in str(excinfo.value)
+    assert fake.commands == []
+    assert len(fake.issues) == 2  # nothing was created either
+
+
+def test_update_item_raises_when_the_dependency_command_does_not_actually_apply(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.seed_issue("TEST-2", **_basic_fields())
+    fake.ignore_commands = True
+
+    with pytest.raises(WorkItemError, match="TEST-1"):
+        provider.update_item("TEST-2", depends_on=["TEST-1"])
+
+
+def test_create_item_names_the_id_and_the_repair_when_linking_a_dependency_fails(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields())
+    fake.ignore_commands = True
+
+    with pytest.raises(WorkItemError, match="do not create it again") as excinfo:
+        provider.create_item(title="X", type="story", priority="low", depends_on=["TEST-1"])
+
+    assert "--depends-on TEST-1" in str(excinfo.value)
 
 
 # -- list-valued map entries (manual-check finding F3) --------------------
