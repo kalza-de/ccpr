@@ -117,8 +117,9 @@ def test_inbox_ingest_commits_all_new_and_rejected_files_in_one_commit(tmp_path)
     _incoming(project_root, "bad.md", content="---\nkind: bug\n---\nbad\n")
     before = git(project_root, "rev-parse", "HEAD").strip()
 
-    _ok(project_root, "inbox", "ingest")
+    result = run_ccpr(project_root, "inbox", "ingest")
 
+    assert result.returncode == 1  # a rejected file makes ingest fail loudly, the files are committed all the same
     [(subject, paths)] = _commits_since(project_root, before)
     assert subject.startswith("chore(ccpr): inbox ingest")
     assert len(paths) == 3

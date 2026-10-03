@@ -128,9 +128,32 @@ def test_inbox_ingest_rejects_an_entry_missing_required_fields(tmp_path):
 
     result = run_ccpr(project_root, "inbox", "ingest", "--json")
 
-    assert result.returncode == 0
-    assert len(json.loads(result.stdout)["rejected"]) == 1
+    assert result.returncode == 1
+    rejected = json.loads(result.stdout)["rejected"]
+    assert [r["name"] for r in rejected] == ["bad.md"]
+    assert "summary" in rejected[0]["reason"]
     assert json.loads(run_ccpr(project_root, "inbox", "--json").stdout)["counts"]["open"] == 0
+
+
+def test_inbox_ingest_with_a_rejected_file_exits_non_zero_and_names_file_and_reason(tmp_path):
+    project_root = make_project(tmp_path)
+    _write_incoming(project_root, "good.md")
+    _write_incoming(project_root, "bad.md", content="---\nkind: bug\n---\nbad\n")
+
+    result = run_ccpr(project_root, "inbox", "ingest")
+
+    assert result.returncode == 1
+    assert "bad.md: rejected" in result.stdout
+    assert "summary" in result.stdout
+    assert "good.md: created" in result.stdout
+    assert (project_root / ".ccpr-state" / "inbox" / "rejected" / "bad.md").exists()
+
+
+def test_inbox_ingest_without_rejects_exits_zero(tmp_path):
+    project_root = make_project(tmp_path)
+    _write_incoming(project_root, "good.md")
+
+    assert run_ccpr(project_root, "inbox", "ingest").returncode == 0
 
 
 def test_inbox_with_a_corrupted_last_seen_marker_is_a_clean_engine_error(tmp_path):
