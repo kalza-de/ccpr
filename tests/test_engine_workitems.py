@@ -756,3 +756,79 @@ def test_a_resolved_item_is_stored_and_listed_by_state(provider):
 
     assert provider.get_item(item.fields.id).fields.state == "resolved"
     assert [i.fields.id for i in provider.list_items(state="resolved")] == [item.fields.id]
+
+
+# -- depends_on -----------------------------------------------------------
+
+
+def test_create_item_stores_dependencies_and_reads_them_back(provider):
+    first = provider.create_item(title="First", type="task", priority="low")
+
+    second = provider.create_item(title="Second", type="task", priority="low", depends_on=[first.fields.id])
+
+    assert second.fields.depends_on == [first.fields.id]
+    assert provider.get_item(second.fields.id).fields.depends_on == [first.fields.id]
+
+
+def test_an_item_without_dependencies_has_no_depends_on_key_in_its_file(project, provider):
+    item = provider.create_item(title="Alone", type="task", priority="low")
+
+    text = (project / ".ccpr-state" / "workitems" / f"{item.fields.id}.md").read_text(encoding="utf-8")
+
+    assert "depends_on" not in text
+    assert provider.get_item(item.fields.id).fields.depends_on == []
+
+
+def test_create_item_refuses_a_dependency_on_an_unknown_item(provider):
+    with pytest.raises(workitems.WorkItemValidationError, match="wi-000000"):
+        provider.create_item(title="X", type="task", priority="low", depends_on=["wi-000000"])
+
+
+def test_update_item_replaces_and_clears_dependencies(provider):
+    first = provider.create_item(title="First", type="task", priority="low")
+    second = provider.create_item(title="Second", type="task", priority="low")
+    third = provider.create_item(title="Third", type="task", priority="low")
+
+    provider.update_item(third.fields.id, depends_on=[first.fields.id, second.fields.id])
+    replaced = provider.update_item(third.fields.id, depends_on=[second.fields.id])
+    cleared = provider.update_item(third.fields.id, depends_on=None)
+
+    assert replaced.fields.depends_on == [second.fields.id]
+    assert cleared.fields.depends_on == []
+
+
+def test_update_item_keeps_dependencies_when_the_field_is_not_given(provider):
+    first = provider.create_item(title="First", type="task", priority="low")
+    second = provider.create_item(title="Second", type="task", priority="low", depends_on=[first.fields.id])
+
+    updated = provider.update_item(second.fields.id, title="Renamed")
+
+    assert updated.fields.depends_on == [first.fields.id]
+
+
+def test_update_item_refuses_a_self_dependency(provider):
+    item = provider.create_item(title="X", type="task", priority="low")
+
+    with pytest.raises(workitems.WorkItemValidationError, match="itself"):
+        provider.update_item(item.fields.id, depends_on=[item.fields.id])
+
+
+def test_update_item_refuses_a_dependency_cycle_and_leaves_the_file_alone(provider):
+    first = provider.create_item(title="First", type="task", priority="low")
+    second = provider.create_item(title="Second", type="task", priority="low", depends_on=[first.fields.id])
+
+    with pytest.raises(workitems.WorkItemValidationError, match="cycle"):
+        provider.update_item(first.fields.id, depends_on=[second.fields.id])
+
+    assert provider.get_item(first.fields.id).fields.depends_on == []
+
+
+def test_update_item_allows_a_dependency_across_epics(provider):
+    epic_a = provider.create_item(title="A", type="epic", priority="low")
+    epic_b = provider.create_item(title="B", type="epic", priority="low")
+    story_a = provider.create_item(title="SA", type="story", priority="low", parent=epic_a.fields.id)
+    story_b = provider.create_item(title="SB", type="story", priority="low", parent=epic_b.fields.id)
+
+    updated = provider.update_item(story_b.fields.id, depends_on=[story_a.fields.id])
+
+    assert updated.fields.depends_on == [story_a.fields.id]
