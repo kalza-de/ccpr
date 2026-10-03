@@ -146,7 +146,7 @@ only counts, never entry text, which may be agent- or attacker-written.
 from a terminal (denied in every Claude Code session, the main one included),
 works only while the run's current step declares it. It is a loop in the
 engine, not a model: per pickable item (`sprintitems`) it starts one fresh
-`claude -p --permission-mode acceptEdits --add-dir <worktrees dir>` session
+`claude -p --permission-mode acceptEdits --allowedTools <rules> --add-dir <worktrees dir>` session
 that follows the step file for exactly that item; afterwards it judges only
 the item: `done` is done, `open` with a new question is parked, anything else
 is parked by the runner ("session ended without result"). Nothing runs in

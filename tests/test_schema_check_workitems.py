@@ -367,3 +367,29 @@ def test_load_work_items_accepts_a_dependency_across_epics(tmp_path):
     _write_item(_items_dir(tmp_path), "wi-b2c3d4", parent="wi-0000e2", depends_on=["wi-a1b2c3"])
 
     assert load_work_items(tmp_path).issues == []
+
+
+def test_load_work_items_flags_a_ready_item_that_still_has_open_questions(tmp_path):
+    directory = _items_dir(tmp_path)
+    directory.mkdir(parents=True)
+    (directory / "wi-a1b2c3.md").write_text(
+        "---\nid: wi-a1b2c3\ntitle: T\ntype: task\nstate: ready\npriority: low\n---\n"
+        "Body.\n\n## Open Questions\n\n- 2026-10-04: Which?\n",
+        encoding="utf-8",
+    )
+    (directory / "wi-b2c3d4.md").write_text(
+        "---\nid: wi-b2c3d4\ntitle: T\ntype: task\nstate: ready\npriority: low\n---\n"
+        "Body.\n\n## Answered Questions\n\n- 2026-10-04: Which? -- Answer: this\n",
+        encoding="utf-8",
+    )
+    (directory / "wi-c3d4e5.md").write_text(
+        "---\nid: wi-c3d4e5\ntitle: T\ntype: task\nstate: open\npriority: low\n---\n"
+        "Body.\n\n## Open Questions\n\n- 2026-10-04: Which?\n",
+        encoding="utf-8",
+    )
+
+    issues = load_work_items(tmp_path).issues
+
+    assert len(issues) == 1
+    assert issues[0].file.endswith("wi-a1b2c3.md") and issues[0].field == "state"
+    assert "'ready' but has 1 open question" in issues[0].reason

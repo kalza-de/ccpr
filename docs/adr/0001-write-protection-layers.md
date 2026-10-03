@@ -172,7 +172,9 @@ main session may not write `ccpr.config.yml`, `.claude/settings*.json`,
 `.claude/rules/**` or `.ccpr-local/**` (nor name them in Bash, like a subagent);
 and `item add|set --state` takes only `open` or `in-progress` (`done` comes
 from `item accept`, `resolved` from `item resolve`, `ready` is a human's).
-Without the variable nothing changes.
+Without the variable nothing changes. `close-stories` therefore has to stay an
+interactive step: it commits the agents' memory under `.claude/agent-memory/`,
+which an unattended session could not name in Bash.
 
 Residuals of the work-item rules (`item add|set`, `ask`, `resolve`, `accept|reject`, the
 `--state` limit), all because the match is on the command text:

@@ -2503,3 +2503,14 @@ def test_a_youtrack_project_without_a_resolved_mapping_cannot_set_the_runner_sta
         tmp_path, make_config(state_map={**STATE_MAP, "resolved": "Verified"}), token=fake.token, request_json=fake
     )
     mapped.check_states_settable(("open", "in-progress", "resolved", "done"))
+
+
+def test_check_states_settable_names_every_missing_state_and_advises_waiting_for_acceptance_only_for_resolved(provider):
+    with pytest.raises(WorkItemValidationError) as both:
+        provider.check_states_settable(("open", "ready", "resolved"))
+    with pytest.raises(WorkItemValidationError) as ready_only:
+        provider.check_states_settable(("open", "ready"))
+
+    assert "ready, resolved" in str(both.value) and "waiting for acceptance" in str(both.value)
+    assert "`ready: <tracker state>`" in str(both.value) and "`resolved: <tracker state>`" in str(both.value)
+    assert "ready" in str(ready_only.value) and "waiting for acceptance" not in str(ready_only.value)
