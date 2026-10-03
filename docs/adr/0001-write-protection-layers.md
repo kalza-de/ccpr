@@ -67,8 +67,9 @@ denies writes into protected zones:
 - `ccpr item add|set` and `ccpr milestone add`: planning agents and the
   main session only. Matched on the raw command and on its shell-normalised
   form (quotes, backslashes and `${...}` expansions removed), like the
-  transitions below. `--state ready` on them is the main session's alone
-  (any spelling argparse accepts). The narrow item transitions have their own
+  transitions below. a `--state` other than `open` on them is the main
+  session's alone (any spelling argparse accepts), so a planning agent cannot
+  walk an item through ready, resolved or done past the narrow commands. The narrow item transitions have their own
   rows: `item resolve` for `senior-developer` and the main session,
   `item accept|reject` for the main session only (it records the
   acceptance verdict), `item ask` open to every role.

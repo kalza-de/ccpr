@@ -4,7 +4,7 @@ which role may run it.
 
     ask      every role           resolve        senior-developer, main session
     accept / reject  main session only (the orchestrator carries out the acceptance verdict)
-    `--state ready` on item add|set   main session only
+    `--state <anything but open>` on item add|set   main session only
 """
 
 from pathlib import Path
@@ -108,9 +108,27 @@ def test_the_main_session_may_set_ready(tmp_path, command):
     assert _allowed(tmp_path, command, MAIN).allowed
 
 
-@pytest.mark.parametrize("state", ["open", "in-progress", "done", "ready-not"])
-def test_a_planning_agent_may_still_set_every_other_state(tmp_path, state):
-    assert _allowed(tmp_path, f"ccpr item set wi-1 --state {state}", "project-planner").allowed
+@pytest.mark.parametrize("state", ["in-progress", "resolved", "done", "wont-do", "bogus"])
+@pytest.mark.parametrize("agent_type", ["project-planner", "konzeptor"])
+def test_a_planning_agent_may_give_no_state_but_open(tmp_path, state, agent_type):
+    for command in (
+        f"ccpr item set wi-1 --state {state}",
+        f"ccpr item add --title x --type task --priority low --state={state}",
+        f"ccpr item set wi-1 --st '{state}'",
+    ):
+        result = _allowed(tmp_path, command, agent_type)
+        assert not result.allowed, command
+        assert state in result.reason
+
+
+@pytest.mark.parametrize("command", ["ccpr item set wi-1 --state open", "ccpr item set wi-1 --stat=OPEN"])
+def test_a_planning_agent_may_still_reopen_an_item(tmp_path, command):
+    assert _allowed(tmp_path, command, "project-planner").allowed
+
+
+@pytest.mark.parametrize("state", ["open", "ready", "in-progress", "resolved", "done", "wont-do"])
+def test_the_main_session_may_set_every_state(tmp_path, state):
+    assert _allowed(tmp_path, f"ccpr item set wi-1 --state {state}", MAIN).allowed
 
 
 def test_a_planning_agent_may_still_add_and_set_without_a_state_flag(tmp_path):

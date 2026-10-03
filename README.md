@@ -108,8 +108,8 @@ verdict, `2` usage error (incl. a partial or misdirected `gate --judge`), `3` no
 repeat with `--take-over` once they agreed; without a configured login it leaves the assignee unchanged and warns).
 
 Work-item mutation (`item add|set`, `milestone add`) is restricted to
-the planning agents and the main session; setting an item `ready` is the main
-session's alone. The narrow transitions: `item ask <id> "<text>"` (open to
+the planning agents and the main session; a subagent may give an item the state `open` only (`--state ready`,
+`in-progress`, `resolved`, `done` and `wont-do` are the main session's). The narrow transitions: `item ask <id> "<text>"` (open to
 every role) appends a dated question under `## Open Questions` of a sprint item
 (at most 2000 characters, one line) and sets the item back to `open`;
 `item resolve <id>` (`senior-developer`, main session) moves `in-progress` to
