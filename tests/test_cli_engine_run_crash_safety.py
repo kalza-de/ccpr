@@ -198,3 +198,41 @@ def test_status_stays_quiet_when_the_start_mirror_happened(tmp_path):
 
     assert status.returncode == 0, status.stderr
     assert "not in-progress" not in status.stdout
+
+
+def test_status_gives_no_mirror_notice_for_an_item_that_was_moved_on_purpose(tmp_path):
+    project_root = make_project(tmp_path)
+    added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium", "--json")
+    item = json.loads(added.stdout)["fields"]["id"]
+    assert run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item).returncode == 0
+    assert run_ccpr(project_root, "item", "set", item, "--state", "done").returncode == 0
+
+    status = run_ccpr(project_root, "status")
+
+    assert status.returncode == 0, status.stderr
+    assert "interrupted" not in status.stdout
+
+
+def test_an_unreadable_login_does_not_crash_the_mirror_notice_and_an_item_held_by_someone_else_gets_none():
+    from types import SimpleNamespace
+
+    from ccpr.commands import status_cmd
+    from ccpr.engine import workitems
+
+    def provider(login):
+        def acting_login():
+            if isinstance(login, Exception):
+                raise login
+            return login
+
+        return SimpleNamespace(acting_login=acting_login)
+
+    open_run = SimpleNamespace(status="open")
+    item = SimpleNamespace(fields=SimpleNamespace(id="X-1", state="open"), assignee=None)
+    held = SimpleNamespace(fields=SimpleNamespace(id="X-1", state="open"), assignee="Bob")
+
+    assert "ccpr item set X-1 --state in-progress" in status_cmd._mirror_notice(
+        open_run, item, provider(workitems.WorkItemError("bad credentials file"))
+    )
+    assert status_cmd._mirror_notice(open_run, held, provider("alice")) is None
+    assert status_cmd._mirror_notice(open_run, held, provider("bob")) is not None
