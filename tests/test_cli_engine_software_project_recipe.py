@@ -1172,7 +1172,13 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "--state done" not in close, "done comes from `ccpr item accept` during build"
     assert "depends_on" in plan and "Open Questions" in plan
     # the rules that keep the engine's commits on main and the worktree's state copy unused
-    assert "stays on `main`" in build
+    assert "integration branch (usually `main`)" in build
+    assert "Subagents never run `ccpr`" in build
+    assert "Before each item" in build and "needs a human" in build and "Never repair" in build
+    assert "stop the whole step" in build and "failed `ccpr` write" in build
+    assert "separate rejection counter" in build and "is not reset by a rejection" in build
+    assert 'git merge --no-ff -m "' in build and "git worktree remove --force" in build
+    assert "One item per session" in build and "no item was built" in build
     assert "item/<id>" in build
     assert "must never be used" in build
     assert "ccpr sprint next-item" in build
