@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _engine_test_helpers import init_repo, make_resolution, make_resolved_recipe  # noqa: E402
+from _engine_test_helpers import init_repo, make_resolution, make_resolved_recipe, mark_run_closed  # noqa: E402
 
 from ccpr import credentials  # noqa: E402
 from ccpr._vendor import yaml  # noqa: E402
@@ -258,6 +258,24 @@ def test_available_recipes_overview_caps_the_list_with_an_overflow_note():
 
 def test_bound_run_line_is_none_when_nothing_is_bound(tmp_path):
     resolution, project = _resolution_and_project(tmp_path)
+
+    assert context.bound_run_line(resolution, project, "sess-1") is None
+
+
+def test_bound_run_line_is_none_for_a_binding_to_a_missing_run_file(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path)
+    run_state = runs.start(resolution, "fixture-recipe", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+    (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").unlink()
+
+    assert context.bound_run_line(resolution, project, "sess-1") is None
+
+
+def test_bound_run_line_is_none_for_a_binding_to_a_closed_run(tmp_path):
+    resolution, project = _resolution_and_project(tmp_path)
+    run_state = runs.start(resolution, "fixture-recipe", project, REPO_ROOT)
+    session.bind(project, "sess-1", run_state.run)
+    mark_run_closed(project, run_state.run)
 
     assert context.bound_run_line(resolution, project, "sess-1") is None
 
@@ -891,6 +909,23 @@ def test_build_prompt_status_line_hints_when_runs_open_but_none_bound(tmp_path):
 
     assert line != ""
     assert "1 run" in line
+
+
+def test_build_prompt_status_line_reads_a_binding_to_a_missing_run_file_like_no_binding(tmp_path):
+    project = _new_project(tmp_path)
+    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    stale = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    session.bind(project, "sess-stale", stale.run)
+    (project / ".ccpr-state" / "runs" / f"{stale.run}.md").unlink()
+    runs.start(resolution, "guard-test", project, REPO_ROOT)
+    payload = {"session_id": "sess-stale"}
+    env = {"CLAUDE_PROJECT_DIR": str(project)}
+
+    stale_line = context.build_prompt_status_line(payload, ccpr_root=REPO_ROOT, env=env)
+    unbound_line = context.build_prompt_status_line({"session_id": "sess-unbound"}, ccpr_root=REPO_ROOT, env=env)
+
+    assert stale_line == unbound_line
+    assert "none bound to this session" in stale_line
 
 
 def test_build_prompt_status_line_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_path):

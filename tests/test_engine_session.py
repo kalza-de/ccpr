@@ -10,7 +10,15 @@ import pytest
 from ccpr.engine import bindings, gitops, runs, session, workitems
 from ccpr.sessionid import UnsafeSessionId
 
-from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution, make_work_item
+from _engine_test_helpers import (
+    FILES_WORK_ITEMS_CONFIG,
+    commit_all,
+    git,
+    init_repo,
+    make_resolution,
+    make_work_item,
+    mark_run_closed,
+)
 
 
 @pytest.fixture
@@ -183,3 +191,65 @@ def test_close_still_mirrors_when_a_binding_file_is_not_utf8(project, ccpr_root)
 
     assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "done"
     assert not (sessions_dir / "good").exists()
+
+
+def test_unbind_session_removes_only_that_sessions_binding(project, open_run):
+    session.bind(project, "session-1", open_run.run)
+    session.bind(project, "session-2", open_run.run)
+
+    bindings.unbind_session(project, "session-1")
+
+    assert bindings.bound_run(project, "session-1") is None
+    assert bindings.bound_run(project, "session-2") == open_run.run
+
+
+def test_unbind_session_of_an_unbound_session_is_a_no_op(project):
+    bindings.unbind_session(project, "session-1")
+
+
+def test_unbind_session_rejects_an_unsafe_session_id(project):
+    with pytest.raises(UnsafeSessionId):
+        bindings.unbind_session(project, "not safe!")
+
+
+def test_bound_open_run_is_the_state_of_an_open_bound_run(project, open_run):
+    session.bind(project, "session-1", open_run.run)
+
+    assert session.bound_open_run(project, "session-1").run == open_run.run
+
+
+def test_bound_open_run_is_none_when_unbound_missing_or_closed(project, open_run):
+    assert session.bound_open_run(project, "session-1") is None
+
+    session.bind(project, "session-1", open_run.run)
+    mark_run_closed(project, open_run.run)
+    assert session.bound_open_run(project, "session-1") is None
+
+    (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").unlink()
+    assert session.bound_open_run(project, "session-1") is None
+    assert bindings.bound_run(project, "session-1") == open_run.run
+
+
+def test_bound_open_run_raises_for_an_invalid_run_file(project, open_run):
+    session.bind(project, "session-1", open_run.run)
+    (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").write_text("garbage\n")
+
+    with pytest.raises(runs.RunFileError):
+        session.bound_open_run(project, "session-1")
+
+
+def test_drop_binding_to_closed_run_removes_it_and_names_the_run(project, open_run):
+    session.bind(project, "session-1", open_run.run)
+    mark_run_closed(project, open_run.run)
+
+    assert session.drop_binding_to_closed_run(project, "session-1") == open_run.run
+    assert bindings.bound_run(project, "session-1") is None
+
+
+def test_drop_binding_to_closed_run_keeps_open_and_missing_run_bindings(project, open_run):
+    session.bind(project, "session-1", open_run.run)
+    assert session.drop_binding_to_closed_run(project, "session-1") is None
+
+    (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").unlink()
+    assert session.drop_binding_to_closed_run(project, "session-1") is None
+    assert bindings.bound_run(project, "session-1") == open_run.run

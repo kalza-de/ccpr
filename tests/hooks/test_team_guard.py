@@ -306,7 +306,7 @@ def test_corrupt_run_file_blocks(tmp_path):
     result = _run(_payload("sess-corrupt", subagent_type="debugger"), project_dir=project)
 
     assert result.returncode == 2
-    assert "missing or invalid" in result.stderr
+    assert "is invalid" in result.stderr
 
 
 def test_hand_edited_run_file_blocks_via_the_tamper_check(tmp_path):

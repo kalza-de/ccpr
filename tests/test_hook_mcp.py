@@ -103,8 +103,8 @@ def test_decide_denies_when_neither_claude_project_dir_nor_cwd_is_available():
     assert "could not determine the project root" in result.reason
 
 
-def test_decide_blocks_when_the_bound_run_file_is_absent(tmp_path):
-    """A binding whose run file is gone must fail closed, not read as unbound."""
+def test_decide_is_unrestricted_when_the_bound_run_file_is_absent(tmp_path):
+    """A binding whose run file is gone (teammate closed, you pulled) reads as unbound."""
     project_root = init_repo(Path(str(tmp_path)) / "project")
     sessions_dir = gitops.common_dir(project_root) / "ccpr" / "sessions"
     sessions_dir.mkdir(parents=True)
@@ -118,6 +118,5 @@ def test_decide_blocks_when_the_bound_run_file_is_absent(tmp_path):
 
     result = decide(payload, ccpr_root=REPO_ROOT, env={})
 
-    assert not result.allowed
-    assert "missing or invalid" in result.reason
+    assert result.allowed
     assert (sessions_dir / "sess-stale").exists()

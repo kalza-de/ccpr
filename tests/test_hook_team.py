@@ -218,21 +218,33 @@ def test_decide_denies_when_neither_claude_project_dir_nor_cwd_is_available():
     assert "could not determine the project root" in result.reason
 
 
-def test_decide_blocks_a_non_core_agent_when_the_bound_run_file_is_absent(tmp_path):
-    """A binding whose run file is gone must fail closed, not read as unbound."""
-    project_root = init_repo(tmp_path / "project")
+def _payload_for_stale_binding(project_root, subagent_type):
     sessions_dir = gitops.common_dir(project_root) / "ccpr" / "sessions"
-    sessions_dir.mkdir(parents=True)
+    sessions_dir.mkdir(parents=True, exist_ok=True)
     (sessions_dir / "sess-stale").write_text("bugfix-abcd")
-    payload = {
+    return {
         "session_id": "sess-stale",
         "hook_event_name": "PreToolUse",
         "tool_name": "Task",
-        "tool_input": {"subagent_type": "senior-developer"},
+        "tool_input": {"subagent_type": subagent_type},
         "cwd": str(project_root),
     }
+
+
+def test_decide_treats_a_binding_to_a_missing_run_file_as_unbound_for_a_non_core_agent(tmp_path):
+    """A teammate closed the run and you pulled: same answer as with no binding."""
+    project_root = init_repo(tmp_path / "project")
+    payload = _payload_for_stale_binding(project_root, "senior-developer")
 
     result = decide(payload, ccpr_root=REPO_ROOT, env={})
 
     assert not result.allowed
-    assert "missing or invalid" in result.reason
+    assert "no run is bound to this session" in result.reason
+    assert (gitops.common_dir(project_root) / "ccpr" / "sessions" / "sess-stale").exists()
+
+
+def test_decide_allows_a_core_pack_agent_with_a_binding_to_a_missing_run_file(tmp_path):
+    project_root = init_repo(tmp_path / "project")
+    payload = _payload_for_stale_binding(project_root, "project-guide")
+
+    assert decide(payload, ccpr_root=REPO_ROOT, env={}).allowed

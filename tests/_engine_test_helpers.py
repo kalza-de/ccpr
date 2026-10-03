@@ -2,8 +2,10 @@
 pytest itself -- imported explicitly, hence the leading underscore).
 """
 
+import dataclasses
 import subprocess
 
+from ccpr.engine import runs
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Resolution, Source
 from ccpr.schema.config import WorkItemsConfig
@@ -29,6 +31,14 @@ def init_repo(root):
     git(root, "config", "user.email", "test@example.com")
     git(root, "config", "user.name", "Test")
     return root
+
+
+def mark_run_closed(project, run_id):
+    """Rewrite an open run's file with `status: closed` through the engine's own
+    writer (closing normally deletes the file, so no engine path leaves one).
+    """
+    run_state, body = runs._read(project, run_id)
+    runs._write(project, run_id, dataclasses.replace(run_state, status="closed"), body)
 
 
 def commit_all(root, message):

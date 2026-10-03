@@ -7,11 +7,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _engine_test_helpers import init_repo  # noqa: E402
+from _engine_test_helpers import init_repo, mark_run_closed  # noqa: E402
 
 import pytest  # noqa: E402
 
-from ccpr.engine import runs, session  # noqa: E402
+from ccpr.engine import bindings, runs, session  # noqa: E402
+from ccpr.engine.integrity import RunTamperedError  # noqa: E402
 from ccpr.hooks.bound_phase import BoundPhaseBlock, load_bound_phase  # noqa: E402
 from ccpr.resolver import resolve  # noqa: E402
 
@@ -111,9 +112,48 @@ def test_a_project_root_that_is_not_a_git_repository_blocks(tmp_path):
         load_bound_phase(_payload(tmp_path), ccpr_root=REPO_ROOT, env={})
 
 
-def test_a_binding_whose_run_file_is_gone_blocks(tmp_path):
+def test_a_binding_whose_run_file_is_gone_reads_as_unbound_and_stays(tmp_path):
+    """A teammate closed the run and you pulled: the run file is gone. The binding
+    is kept (a branch switch can hide a still-open run), hooks stay read-only."""
     project, run_state = _project_with_a_bound_run(tmp_path)
     (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").unlink()
 
-    with pytest.raises(BoundPhaseBlock, match="missing or invalid"):
+    assert load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={}) is None
+    assert bindings.bound_run(project, SESSION) == run_state.run
+
+
+def test_a_binding_survives_a_branch_switch_that_hides_the_run_file(tmp_path):
+    project, run_state = _project_with_a_bound_run(tmp_path)
+    run_path = project / ".ccpr-state" / "runs" / f"{run_state.run}.md"
+    content = run_path.read_bytes()
+    run_path.unlink()
+    assert load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={}) is None
+
+    run_path.write_bytes(content)
+
+    assert load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={}).run_state.run == run_state.run
+
+
+def test_a_binding_to_a_closed_run_reads_as_unbound_and_hooks_leave_it_alone(tmp_path):
+    project, run_state = _project_with_a_bound_run(tmp_path)
+    mark_run_closed(project, run_state.run)
+
+    assert load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={}) is None
+    assert bindings.bound_run(project, SESSION) == run_state.run
+
+
+def test_a_binding_to_an_invalid_run_file_still_blocks(tmp_path):
+    project, run_state = _project_with_a_bound_run(tmp_path)
+    (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").write_text("garbage\n", encoding="utf-8")
+
+    with pytest.raises(BoundPhaseBlock, match="invalid"):
+        load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={})
+
+
+def test_a_binding_to_a_tampered_run_file_still_blocks(tmp_path):
+    project, run_state = _project_with_a_bound_run(tmp_path)
+    path = project / ".ccpr-state" / "runs" / f"{run_state.run}.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("gate_passed: false", "gate_passed: true"), encoding="utf-8")
+
+    with pytest.raises(RunTamperedError):
         load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={})
