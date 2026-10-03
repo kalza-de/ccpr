@@ -798,3 +798,27 @@ def test_a_filesystem_without_hard_links_leaves_the_incoming_files_in_place_and_
     assert "hard link" in result.skipped[0].reason
     assert first.exists() and not second.exists()
     assert [p.name for p in _entries_dir(project).iterdir()] == [f"{result.created[0].entry_id}.md"]
+
+
+def test_a_git_failure_while_looking_for_leftovers_is_a_named_inbox_error_not_an_unbound_local(project, monkeypatch):
+    def _boom(*args, **kwargs):
+        raise gitops.GitError("git status failed")
+
+    monkeypatch.setattr(inbox.gitops, "uncommitted_paths", _boom)
+
+    with pytest.raises(inbox.InboxCommitError, match="ccpr inbox ingest"):
+        inbox.ingest(project)
+
+
+def test_the_retry_also_commits_an_earlier_uncommitted_deletion_of_a_tracked_incoming_file(project):
+    incoming = _write_incoming(project, "f1.md")
+    git(project, "add", "--", str(incoming))
+    git(project, "commit", "-q", "-m", "user committed a finding")
+    hook = _reject_commits_with_a_hook(project)
+    with pytest.raises(inbox.InboxCommitError):
+        inbox.ingest(project)
+    hook.unlink()
+
+    inbox.ingest(project)  # nothing left in incoming/
+
+    assert git(project, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").strip() == ""
