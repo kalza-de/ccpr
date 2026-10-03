@@ -186,7 +186,7 @@ commits it at once, so `HEAD` is the only trust anchor: an engine read
 accepts the file only if its frontmatter equals the frontmatter at
 `HEAD`; otherwise `RunTamperedError`, whose message names the way out
 (`git diff -- <file>`, then `git checkout -- <file>` to drop the change
-or commit it; a file never committed is deleted or committed). Those
+or commit it; a file never committed is removed or committed). Those
 commands name `.ccpr-state`, which the Bash rule denies the main session
 too, so the human runs them (`! <command>` in Claude Code); the guard is
 deliberately not widened. No hash

@@ -117,8 +117,10 @@ writer refuses a closed run, listings count only open runs, and a run id is
 never reused. If the commit fails the previous file is put back, so the
 run stays open in its pre-close state and `ccpr gate` or `decide` can be run
 again; a provider check that fails before the commit has the same effect.
-Apart from the `pass-with-conditions` exception above there is no
-half-closed state to recover from. There is
+Apart from the `pass-with-conditions` exception above, the one thing that
+can be left half done is the tracker mirror, which is best effort after the
+commit: its failure raises `WorkItemMirrorError` naming the fix (`ccpr item
+set <id> --state ...`), and the commit body names the item and the mirror. There is
 deliberately no `ccpr runs close`; a direct close would be the raw state
 setter the CLI must not expose (`tests/test_cli_engine_no_backdoor.py`
 checks this statically).

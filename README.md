@@ -413,6 +413,33 @@ adversarial agent.
 | `.ccpr-local/` (in the project) | The project's own recipes and phases |
 | `.claude/agent-memory/` (in the project) | The agents' project memory, tracked project content. `specialize` writes a delimited block of stack rules at the top of an agent's `MEMORY.md`; the rest of the file belongs to the agent and the retro |
 
+### Git and `.ccpr-state/`
+
+ccpr never pushes. Every engine write of `.ccpr-state/` (a run file, a work
+item, a milestone, the sprint list, an inbox entry) is committed by the engine
+itself right away, as `chore(ccpr): ...`, and only the files it wrote. A closed
+run stays as a file with `status: closed`. While a merge, rebase, cherry-pick,
+revert or `am` is in progress, or `.git/index.lock` exists, every ccpr command
+that writes refuses up front and changes nothing; read-only commands keep
+working. Finish or abort the git operation (or delete a stale lock) and repeat
+the command.
+
+Where two branches meet, three files can conflict:
+
+- `milestones.yml` or `sprints.yml` edited on both branches: resolve the YAML
+  by hand (keep both lists' entries), `git add` it and finish the merge.
+- Inbox entries with the same fingerprint added on both branches (the same
+  finding filed twice): keep one file and set `occurrences` to the sum.
+- A run file edited on both branches: resolve it, keeping the front matter of
+  the branch whose run state is further along. Until then every command naming
+  that run says "resolve the merge conflict in <file>".
+
+A run file left uncommitted (a command killed between its write and its
+commit) or changed by hand is refused with the way out named: the human runs
+`git diff -- <file>`, then `git checkout -- <file>` to drop the change (in
+Claude Code: prefix the command with `!`, the guard keeps agents away from
+`.ccpr-state/`).
+
 Design decisions:
 
 - [0001](docs/adr/0001-write-protection-layers.md) write protection layers and their limits
