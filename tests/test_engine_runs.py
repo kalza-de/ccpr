@@ -13,6 +13,7 @@ import pytest
 
 from ccpr._vendor import yaml
 from ccpr.engine import gitops, integrity, runs, workitems
+from ccpr.errors import EngineError
 from ccpr.schema.criteria import WorkItemsCriterion
 from ccpr.schema.frontmatter import extract_frontmatter
 from ccpr.schema.run import Decision, EntryDeclaration
@@ -2011,3 +2012,52 @@ def test_run_file_exists_is_true_for_a_started_run_and_false_for_a_missing_or_ma
     assert runs.run_file_exists(project, state.run)
     assert not runs.run_file_exists(project, "bugfix-0000")
     assert not runs.run_file_exists(project, "../../etc/passwd")
+
+
+# -- a run file with git conflict markers (IC-122) ------------------------------------
+
+
+def _conflict_marked(text, *, around_whole_file):
+    """What a failed merge leaves in a run file: both sides, wrapped in markers."""
+    if around_whole_file:
+        return f"<<<<<<< HEAD\n{text}=======\n{text.replace('open', 'closed', 1)}>>>>>>> other\n"
+    lines = text.splitlines(keepends=True)
+    return "".join([lines[0], "<<<<<<< HEAD\n", lines[1], "=======\n", "run: other-1111\n", ">>>>>>> other\n", *lines[2:]])
+
+
+@pytest.fixture(params=[True, False], ids=["whole-file", "inside-frontmatter"])
+def conflicted_run(request, project, ccpr_root):
+    state = runs.start(make_resolution("bugfix", ["p5-implementation"]), "bugfix", project, ccpr_root)
+    path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    path.write_text(_conflict_marked(path.read_text(), around_whole_file=request.param))
+    return project, state.run, path
+
+
+def test_loading_a_run_file_with_conflict_markers_says_to_resolve_the_merge_conflict(conflicted_run):
+    project, run_id, path = conflicted_run
+
+    with pytest.raises(runs.RunFileError) as caught:
+        runs.load_run(project, run_id)
+
+    assert f"resolve the merge conflict in {path}" in str(caught.value)
+
+
+def test_listing_a_run_file_with_conflict_markers_reports_the_merge_conflict_as_the_issue(conflicted_run):
+    project, _run_id, path = conflicted_run
+
+    result = runs.list_open(project)
+
+    assert result.runs == []
+    [issue] = result.issues
+    assert f"resolve the merge conflict in {path}" in issue.format()
+
+
+def test_a_run_file_with_a_stray_separator_line_is_not_taken_for_a_conflict(project, ccpr_root):
+    state = runs.start(make_resolution("bugfix", ["p5-implementation"]), "bugfix", project, ccpr_root)
+    path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    path.write_text(path.read_text().replace("---\n", "---\nbroken: [\n=======\n", 1))
+
+    with pytest.raises(EngineError) as caught:
+        runs.load_run(project, state.run)
+
+    assert "merge conflict" not in str(caught.value)
