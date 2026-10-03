@@ -100,16 +100,23 @@ binding is not, and the session must not be locked out. Per reader:
 - `gate --judge` from the main session: no run, so a human confirms.
 - Status line and `SessionStart`: shown as unbound; `SubagentStart`: nothing.
 
-Hooks never delete a binding. Only the CLI does, and only for a closed
-run (`resolve_run_id`; `ccpr status` reports "removed stale binding to
-closed run X"): that binding can never come back to life. A missing run
-file is kept: run files live in the working tree, so a branch switch can
-hide an open run for a while. A run file that exists but is invalid or
-tampered is not unbound: the guards still fail closed.
+Nothing deletes a binding. A missing run file keeps it, and auto-bind never
+overwrites it: run files live in the working tree, so a branch switch can
+hide an open run for a while, and rebinding to the one open run of the
+other branch would let a later `gate` or `step` advance the wrong run once
+the file is back. A binding to a closed run reads as unbound and is replaced
+by the next auto-bind (the engine never leaves a closed run file today, so
+this is rare). A run file that exists but is invalid or tampered, or one
+parked aside by an interrupted close, is not unbound: the guards fail closed
+(the interrupted close with its recovery hint) and the CLI shows the error.
 
-The CLI and the hooks agree: when no valid binding exists and exactly one
-run is open, the CLI binds the session to it (`--run` changes no binding;
-no or unsafe `CCPR_SESSION_ID`: no binding; several open runs: error).
+The CLI and the hooks agree: when there is no binding or it points to a
+closed run, and exactly one run is open, the CLI binds the session to it
+(`--run` changes no binding; no or unsafe `CCPR_SESSION_ID`: no binding, the
+single open run is still selected; several open runs: error). A failing bind
+is a warning, not an error. This also happens from read-only commands
+(`status`, `next`), which subagents may run. Accepted: it only binds an
+unbound or closed-bound session to the single open run the CLI already acts on.
 
 Session ids (checked live with `claude -p`, 03.10.2026): `claude --resume
 <id>` and `claude --continue` keep the session id, so a resumed session
@@ -136,6 +143,9 @@ normal/degrades-gracefully tests (`tests/test_hook_context_coverage.py`).
   the session's run and phase. A payload it cannot resolve (no
   `subagent_type` on an `Agent` call, no readable run) is blocked; a `Task`
   call without `subagent_type` passes as not being a subagent launch.
+- A git operation that hides the bound run file (switch, stash, clean) makes
+  a phase with `mcp_tools` read as unbound, so MCP is unrestricted until the
+  file is back. Acceptable under the over-eager-agent threat model.
 - The live behaviours (status line after a phase change, `SessionStart`
   after `/compact`, `CCPR_SESSION_ID` in the environment) need a manual
   check in a real Claude Code session; only the recompute logic is
