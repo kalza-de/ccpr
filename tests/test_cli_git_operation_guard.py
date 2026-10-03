@@ -11,7 +11,7 @@ import sys
 
 import pytest
 from ccpr import cli
-from _cli_engine_test_helpers import git, make_project, run_ccpr
+from _cli_engine_test_helpers import git, init_repo, make_project, run_ccpr
 from _git_operation_helpers import OPERATION_NAMES, add_conflicting_branches, start_stopped_operation
 
 WRITING_COMMANDS = [
@@ -24,6 +24,12 @@ WRITING_COMMANDS = [
     ("milestone", "add", "--name", "m", "--due", "2030-01-01"),
     ("inbox", "ingest"),
     ("decide", "d-1", "abort"),
+    ("runs", "bind", "ITEM"),
+    ("sprint", "start"),
+    ("inbox", "mark-seen"),
+    ("inbox", "resolve", "0123456789abcdef", "--reject", "no"),
+    ("config", "write", "--answers", "answers.yml"),
+    ("init", "--non-interactive"),
 ]
 
 
@@ -49,6 +55,7 @@ def project_with_run(tmp_path):
 def _snapshot(project_root):
     state = project_root / ".ccpr-state"
     files = {str(p.relative_to(project_root)): p.read_bytes() for p in sorted(state.rglob("*")) if p.is_file()}
+    files["ccpr.config.yml"] = (project_root / "ccpr.config.yml").read_bytes()
     return {
         "files": files,
         "log": git(project_root, "log", "--all", "--format=%H"),
@@ -95,14 +102,26 @@ def test_check_and_help_work_during_a_merge(project_with_run):
     assert run_ccpr(project_root, "check", ".ccpr/recipes").returncode == 0
 
 
-def test_a_command_in_a_project_that_is_not_a_git_repository_is_not_blocked_by_the_check(tmp_path):
+def test_commands_in_a_project_that_is_not_a_git_repository_get_past_the_check_and_run_their_own_course(tmp_path):
     project_root = make_project(tmp_path)
-    # Not a repo: the precondition has nothing to look at and the command runs its own course.
     shutil.rmtree(project_root / ".git")
 
-    result = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium")
+    added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium")
+    init = run_ccpr(project_root, "init", "--non-interactive")
 
-    assert "in progress" not in result.stderr and "index is locked" not in result.stderr
+    assert added.returncode == 0, added.stderr
+    assert init.returncode == 1
+    assert "is not a git repository" in init.stderr  # init's own refusal, not the guard's
+
+
+def test_init_is_refused_during_a_merge_in_an_existing_repository(project_with_run):
+    project_root, _item = project_with_run
+    start_stopped_operation(project_root, "merge")
+
+    result = run_ccpr(project_root, "init", "--non-interactive")
+
+    assert result.returncode != 0
+    assert "a merge is in progress" in result.stderr
 
 
 def test_a_leftover_index_lock_is_refused_with_the_fix_named_and_the_command_works_once_it_is_gone(project_with_run):
@@ -121,20 +140,46 @@ def test_a_leftover_index_lock_is_refused_with_the_fix_named_and_the_command_wor
     assert run_ccpr(project_root, "item", "set", item, "--state", "done").returncode == 0
 
 
-def test_the_project_flag_picks_the_repository_that_is_checked(project_with_run, tmp_path):
-    project_root, _item = project_with_run
-    start_stopped_operation(project_root, "merge")
+def _run_from_elsewhere(project_root, cwd, *args):
     ccpr_bin = project_root / ".ccpr" / "bin" / "ccpr"
+    return subprocess.run([sys.executable, str(ccpr_bin), *args], cwd=str(cwd), capture_output=True, text=True)
 
-    result = subprocess.run(
-        [sys.executable, str(ccpr_bin), "item", "add", "--project", str(project_root), "--title", "t", "--type", "task", "--priority", "medium"],
-        cwd=str(tmp_path),
-        capture_output=True,
-        text=True,
-    )
+
+_ITEM_ADD = ("item", "add", "--title", "t", "--type", "task", "--priority", "medium")
+
+
+@pytest.fixture
+def busy_repo(tmp_path):
+    """A git repository, unrelated to the project ccpr runs from, stopped in a merge."""
+    repo = init_repo(tmp_path / "busy")
+    add_conflicting_branches(repo)
+    start_stopped_operation(repo, "merge")
+    return repo
+
+
+@pytest.mark.parametrize("spelling", ["--project", "--proj", "--pro"])
+@pytest.mark.parametrize("joined", [False, True])
+def test_the_project_flag_in_any_argparse_spelling_picks_the_repository_that_is_checked(
+    project_with_run, busy_repo, spelling, joined
+):
+    project_root, _item = project_with_run  # quiet: only the flag can point the check at the busy repo
+    flag = [f"{spelling}={busy_repo}"] if joined else [spelling, str(busy_repo)]
+
+    result = _run_from_elsewhere(project_root, project_root, *_ITEM_ADD, *flag)
 
     assert result.returncode != 0
     assert "a merge is in progress" in result.stderr
+
+
+def test_the_last_of_repeated_project_flags_is_the_one_checked_like_argparse_does(project_with_run, busy_repo):
+    project_root, _item = project_with_run
+    quiet = str(project_root)
+
+    busy_last = _run_from_elsewhere(project_root, project_root, *_ITEM_ADD, "--project", quiet, "--project", str(busy_repo))
+    busy_first = _run_from_elsewhere(project_root, project_root, *_ITEM_ADD, "--project", str(busy_repo), "--project", quiet)
+
+    assert "a merge is in progress" in busy_last.stderr
+    assert busy_first.returncode == 0, busy_first.stderr
 
 
 @pytest.mark.parametrize(
@@ -149,6 +194,14 @@ def test_the_project_flag_picks_the_repository_that_is_checked(project_with_run,
         (["inbox", "resolve", "x"], False),
         (["item", "list"], True),
         (["item", "set", "x"], False),
+        (["sprint", "start"], False),
+        (["sprint", "list"], True),
+        (["milestone", "add"], False),
+        (["inbox", "mark-seen"], False),
+        (["inbox", "ingest"], False),
+        (["config", "detect"], True),
+        (["config", "propose-mappings"], True),
+        (["init"], False),
         (["item"], False),
         (["config", "show"], True),
         (["config", "write"], False),
