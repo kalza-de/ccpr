@@ -44,6 +44,14 @@ not used). Names are `<KEY> Sprint <N>` with a project-wide counter.
 sprint of the current iteration in the run file; the `sprint-planned` and
 `sprint-done` gate checks evaluate against it.
 
+**Dependencies.** An item may carry `depends_on`, a list of ids of items
+that must be `done` before it is built; they may belong to other epics.
+`files` keeps the list in the item's frontmatter (omitted when empty),
+`youtrack` uses the built-in `Depend` link ("depends on" / "is required
+for"). An unknown id, a self-dependency and a cycle are refused on every
+write; for `files`, `ccpr check` reports them too, since a hand edit or a
+merge can introduce them.
+
 **Conditional passes.** After three consecutive gate failures the
 engine opens a decision (`retry`, `pass-with-conditions`, `abort`). `pass-with-conditions` needs at least one
 condition, and each becomes a work item:
