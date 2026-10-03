@@ -668,15 +668,15 @@ def test_a_lost_creation_race_is_treated_as_a_duplicate_not_a_lost_write(project
     entries_dir = _entries_dir(project)
     entries_dir.mkdir(parents=True, exist_ok=True)
 
-    original_open = inbox.os.open
+    original_link = inbox.os.link
     calls = {"n": 0}
 
-    def _racy_open(path, flags, *args, **kwargs):
-        if (flags & os.O_CREAT) and (flags & os.O_EXCL) and calls["n"] == 0:
+    def _racy_link(source, path, *args, **kwargs):
+        if calls["n"] == 0:
             calls["n"] += 1
-            # Simulate a concurrent ingest() call winning the reservation
-            # race: by the time this call learns it lost, the winner has
-            # already written a real entry for this fingerprint.
+            # Simulate a concurrent ingest() call winning the race: by the
+            # time this call learns it lost, the winner has already linked a
+            # real entry for this fingerprint into place.
             winner = InboxEntry(
                 timestamp=VALID_FIELDS["timestamp"],
                 source=Source(**VALID_FIELDS["source"]),
@@ -689,9 +689,9 @@ def test_a_lost_creation_race_is_treated_as_a_duplicate_not_a_lost_write(project
             )
             Path(path).write_text(inbox._render(winner, ""), encoding="utf-8")
             raise FileExistsError("simulated concurrent winner")
-        return original_open(path, flags, *args, **kwargs)
+        return original_link(source, path, *args, **kwargs)
 
-    monkeypatch.setattr(inbox.os, "open", _racy_open)
+    monkeypatch.setattr(inbox.os, "link", _racy_link)
 
     result = inbox.ingest(project)
 
@@ -700,6 +700,7 @@ def test_a_lost_creation_race_is_treated_as_a_duplicate_not_a_lost_write(project
     entries = inbox.list_entries(project)
     assert len(entries) == 1
     assert entries[0].occurrences == 2
+    assert [p.name for p in entries_dir.iterdir()] == [f"{entries[0].fingerprint}.md"]  # no temp file left
 
 
 def test_timestamp_with_z_suffix_is_accepted_and_kept_as_given(project):

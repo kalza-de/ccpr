@@ -67,7 +67,7 @@ def test_close_names_the_work_item_and_the_mirror_in_the_commit_body(project, cc
 
     runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
 
-    body = git(project, "log", "-1", "--format=%B")
+    body = git(project, "log", "--grep", f"{state.run} close", "-1", "--format=%B")
     assert f"work-item: {item.fields.id}" in body
     assert "mirror: done" in body
     assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "done"

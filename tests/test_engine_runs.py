@@ -1497,7 +1497,7 @@ def test_bind_records_the_work_item_in_the_run_file_and_commits_the_boundary(pro
 
     assert bound.work_item == item_id
     assert runs.load_run(project, state.run).work_item == item_id
-    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} bind"
+    assert git(project, "log", "--format=%s", "--grep", f"{state.run} bind", "-1").strip() == f"chore(ccpr): {state.run} bind"
     assert git(project, "status", "--porcelain", "--", f".ccpr-state/runs/{state.run}.md").strip() == ""
 
 

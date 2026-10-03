@@ -82,12 +82,16 @@ def _run_id(project_root):
     return json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"][0]["run"]
 
 
-def _assert_one_engine_commit(project_root, before, event):
+def _assert_one_engine_commit(project_root, before, event, *, other_commits=0, run_commit="HEAD"):
+    """The run file's commit (`run_commit`) holds only the run file; `other_commits`
+    are the commits of the state files the same command wrote (a sprint list, a
+    mirrored work item).
+    """
     assert git(project_root, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
-    assert _commit_count(project_root) == before + 1
-    subject = git(project_root, "log", "-1", "--format=%s").strip()
+    assert _commit_count(project_root) == before + 1 + other_commits
+    subject = git(project_root, "log", "-1", "--format=%s", run_commit).strip()
     assert subject == f"chore(ccpr): {_run_id(project_root)} {event}"
-    assert git(project_root, "show", "--name-only", "--format=", "HEAD").split() == [
+    assert git(project_root, "show", "--name-only", "--format=", run_commit).split() == [
         f".ccpr-state/runs/{_run_id(project_root)}.md"
     ]
 
@@ -101,7 +105,8 @@ def test_an_engine_command_commits_exactly_the_run_file_and_leaves_the_run_store
 
     _run_json(project_root, _commands_with_decision(project_root, command))
 
-    _assert_one_engine_commit(project_root, before, event)
+    # `sprint start` first commits the sprint list it creates
+    _assert_one_engine_commit(project_root, before, event, other_commits=1 if event == "sprint" else 0)
 
 
 def test_runs_bind_commits_exactly_the_run_file_and_leaves_the_run_store_clean(tmp_path):
@@ -113,7 +118,8 @@ def test_runs_bind_commits_exactly_the_run_file_and_leaves_the_run_store_clean(t
 
     _run_json(project_root, ("runs", "bind", epic))
 
-    _assert_one_engine_commit(project_root, before, "bind")
+    # the mirror then sets the epic in-progress: its own commit, after the run file's
+    _assert_one_engine_commit(project_root, before, "bind", other_commits=1, run_commit="HEAD~1")
 
 
 def test_a_user_commit_of_all_tracked_changes_after_engine_commands_contains_no_run_file(tmp_path):

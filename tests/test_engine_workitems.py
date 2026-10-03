@@ -704,3 +704,46 @@ def test_files_provider_set_assignee_is_a_no_op(provider, project):
 def test_files_provider_has_no_acting_login_and_no_hint(provider):
     assert provider.acting_login() is None
     assert provider.missing_login_hint() is None
+
+
+# -- commit callback (IC-122) ---------------------------------------------
+
+
+def test_the_commit_callback_gets_the_relative_path_and_message_of_each_write(project):
+    calls = []
+    provider = FilesWorkItemProvider(project, commit=lambda path, message: calls.append((path, message)))
+
+    item = provider.create_item(title="t", type="task", priority="medium")
+    provider.update_item(item.fields.id, title="u")
+    provider.create_milestone("m1")
+    sprint = provider.create_next_sprint()
+
+    assert calls == [
+        (f".ccpr-state/workitems/{item.fields.id}.md", f"chore(ccpr): item {item.fields.id} add"),
+        (f".ccpr-state/workitems/{item.fields.id}.md", f"chore(ccpr): item {item.fields.id} set"),
+        (".ccpr-state/milestones.yml", "chore(ccpr): milestone m1 add"),
+        (".ccpr-state/sprints.yml", f"chore(ccpr): sprint {sprint.name} create"),
+    ]
+
+
+def test_a_failing_commit_callback_removes_a_new_file_and_restores_a_changed_one(project):
+    provider = FilesWorkItemProvider(project)
+    item = provider.create_item(title="t", type="task", priority="medium")
+    item_file = project / ".ccpr-state" / "workitems" / f"{item.fields.id}.md"
+    before = item_file.read_text()
+
+    def _fail(path, message):
+        raise RuntimeError("commit failed")
+
+    failing = FilesWorkItemProvider(project, commit=_fail)
+
+    with pytest.raises(RuntimeError):
+        failing.update_item(item.fields.id, title="changed")
+    with pytest.raises(RuntimeError):
+        failing.create_milestone("m1")
+    with pytest.raises(RuntimeError):
+        failing.create_item(title="new", type="task", priority="medium")
+
+    assert item_file.read_text() == before
+    assert not (project / ".ccpr-state" / "milestones.yml").exists()
+    assert [i.fields.id for i in provider.list_items()] == [item.fields.id]
