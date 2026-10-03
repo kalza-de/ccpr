@@ -108,7 +108,14 @@ verdict, `2` usage error (incl. a partial or misdirected `gate --judge`), `3` no
 repeat with `--take-over` once they agreed; without a configured login it leaves the assignee unchanged and warns).
 
 Work-item mutation (`item add|set`, `milestone add`) is restricted to
-the planning agents and the main session. Design: ADR 0002.
+the planning agents and the main session; setting an item `ready` is the main
+session's alone. The narrow transitions: `item ask <id> "<text>"` (open to
+every role) appends a dated question under `## Open Questions` of a sprint item
+(at most 2000 characters, one line) and sets the item back to `open`;
+`item resolve <id>` (`senior-developer`, main session) moves `in-progress` to
+`resolved`; `item accept <id>` moves `resolved` to `done` and `item reject <id>
+"<reason>"` moves it back to `in-progress` with the reason dated under `##
+Acceptance` (both main session only). Design: ADR 0002.
 
 Sprints: an item carries at most one sprint. The `files` provider keeps the
 known sprints in `.ccpr-state/sprints.yml`; the sprint key is `project.key` of

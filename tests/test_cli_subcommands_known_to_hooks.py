@@ -102,3 +102,15 @@ def test_the_git_busy_table_names_only_subcommands_that_exist(command):
     named = cli.READ_ONLY_SUBCOMMANDS[command] - {None}
 
     assert named <= _subcommands(GROUP_PARSERS[command]())
+
+
+def test_the_work_item_role_sets_do_not_overlap():
+    sets = [
+        state.WORK_ITEM_MUTATIONS["item"],
+        state.WORK_ITEM_DEVELOPER["item"],
+        state.WORK_ITEM_MAIN_ONLY["item"],
+        state.WORK_ITEM_OPEN["item"],
+        state.WORK_ITEM_READ_ONLY["item"],
+    ]
+
+    assert sum(len(s) for s in sets) == len(frozenset().union(*sets))

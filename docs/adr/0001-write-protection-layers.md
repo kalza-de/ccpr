@@ -67,7 +67,11 @@ denies writes into protected zones:
 - `ccpr item add|set` and `ccpr milestone add`: planning agents and the
   main session only. Matched on the raw command and on its shell-normalised
   form (quotes, backslashes and `${...}` expansions removed), like the
-  transitions below.
+  transitions below. `--state ready` on them is the main session's alone
+  (any spelling argparse accepts). The narrow item transitions have their own
+  rows: `item resolve` for `senior-developer` and the main session,
+  `item accept|reject` for the main session only (it records the
+  acceptance verdict), `item ask` open to every role.
 - Engine run transitions (`ccpr gate`, `step`, `outcome`, `decide`,
   `runs start|select|bind`, `sprint start`, `inbox ingest|mark-seen|resolve`): the main
   session only. A subagent could otherwise judge its own gate or advance a

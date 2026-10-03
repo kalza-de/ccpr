@@ -45,6 +45,15 @@ not used). Names are `<KEY> Sprint <N>` with a project-wide counter.
 sprint of the current iteration in the run file; the `sprint-planned` and
 `sprint-done` gate checks evaluate against it.
 
+**Narrow transitions.** Besides the free setter `item set`, four commands
+change one thing by rule (`ccpr.engine.itemflow`): `item ask` (a sprint item,
+any unfinished state back to `open`, a dated question under `## Open
+Questions`), `item resolve` (`in-progress` to `resolved`), `item accept`
+(`resolved` to `done`) and `item reject` (`resolved` to `in-progress`, the
+reason dated under `## Acceptance`). Text goes in as one line at the end of
+its section and never touches another section. Roles are enforced by the
+hooks (ADR 0001), so a role that may only ask or judge needs no `item set`.
+
 **Dependencies.** An item may carry `depends_on`, a list of ids of items
 that must be `done` before it is built; they may belong to other epics.
 `files` keeps the list in the item's frontmatter (omitted when empty),
