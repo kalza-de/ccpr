@@ -277,8 +277,6 @@ def test_bash_write_via_git_update_index_is_denied(tmp_path):
         ("echo x > .ccpr-state/runs/a.md", ".ccpr-state"),
         ("echo x > .CCPR-STATE/runs/a.md", ".ccpr-state"),
         ("sed -i s/a/b/ .Ccpr-State/runs/a.md", ".ccpr-state"),
-        ("cp evil.md ccpr/run-hashes/run-xyz", "run-hashes"),
-        ("cp evil.md .git/ccpr/RUN-HASHES/run-xyz", "run-hashes"),
         ("rm -rf ccpr/sessions", "ccpr/sessions"),
         ("rm -rf CCPR/Sessions", "ccpr/sessions"),
         ("echo x > .git/config", ".git"),
@@ -300,7 +298,7 @@ def test_bash_command_naming_a_protected_fragment_is_denied(tmp_path, command, f
     [
         ".ccpr-\\\nstate/runs/a.md",
         ".ccpr-\\\r\nstate/runs/a.md",
-        "ccpr/run-\\\nhashes/x",
+        "ccpr/ses\\\nsions/x",
         ".g\\\nit/config",
     ],
 )
@@ -566,12 +564,12 @@ def test_bash_item_show_by_a_non_planning_agent_stays_allowed(tmp_path):
     assert result.allowed
 
 
-# --- .git/** (the git directory, incl. the tamper-check's own local hash store) ---
+# --- .git/** (the git directory, incl. the session bindings under its common dir) ---
 
 
 def test_write_into_dot_git_is_denied(tmp_path):
     (tmp_path / ".git").mkdir()
-    payload = _payload(tool_name="Write", tool_input={"file_path": ".git/ccpr/run-hashes/run-xyz", "content": "x"})
+    payload = _payload(tool_name="Write", tool_input={"file_path": ".git/ccpr/sessions/sess-xyz", "content": "x"})
 
     result = _decide(payload, project_root=tmp_path)
 
@@ -580,7 +578,7 @@ def test_write_into_dot_git_is_denied(tmp_path):
 
 
 def test_bash_write_into_dot_git_is_denied(tmp_path):
-    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .git/ccpr/run-hashes/run-xyz"})
+    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > .git/ccpr/sessions/sess-xyz"})
 
     result = _decide(payload, project_root=tmp_path)
 
@@ -607,9 +605,9 @@ def test_write_into_the_git_common_dir_outside_the_project_root_is_denied(tmp_pa
     from ccpr.engine import gitops
 
     common_dir = gitops.common_dir(project_root)
-    target = common_dir / "ccpr" / "run-hashes" / "some-run"
+    target = common_dir / "ccpr" / "sessions" / "some-session"
 
-    payload = _payload(tool_name="Write", tool_input={"file_path": str(target), "content": "forged-hash"})
+    payload = _payload(tool_name="Write", tool_input={"file_path": str(target), "content": "forged-binding"})
 
     result = _decide(payload, project_root=project_root)
 
@@ -655,21 +653,6 @@ def test_bash_write_into_ccpr_sessions_via_git_common_dir_substitution_is_denied
 
     assert not result.allowed
     assert "ccpr/sessions" in _fragments_mentioned(result.reason)
-
-
-def test_bash_write_into_ccpr_run_hashes_is_denied_even_without_a_leading_dot(tmp_path):
-    """Same gap, same fix, for the integrity tamper-check's own hash
-    store (`ccpr.engine.integrity`'s `ccpr/run-hashes/<run>`) -- also
-    git-common-dir-relative, also dot-less, also previously unprotected
-    against a directly-typed Bash path.
-    """
-    payload = _payload(tool_name="Bash", tool_input={"command": "echo x > ccpr/run-hashes/run-xyz"})
-
-    result = _decide(payload, project_root=tmp_path)
-
-    assert not result.allowed
-    assert "run-hashes" in _fragments_mentioned(result.reason)
-
 
 
 def test_notebookedit_uses_the_notebook_path_field_not_file_path(tmp_path):

@@ -62,7 +62,7 @@ denies writes into protected zones:
   directory (like `.ccpr-state/`), so an agent can write its own memory
   during a read-only phase: writes under it are outside the read-only
   check, and the state guard's own-directory rule is the only limit on them.
-- `.git/**`, including the run-hash store below, and the resolved git
+- `.git/**`, including the session bindings under its common dir, and the resolved git
   common dir (a linked worktree's common dir lies outside its root).
 - `ccpr item add|set` and `ccpr milestone add`: planning agents and the
   main session only. Matched on the raw command and on its shell-normalised
@@ -113,7 +113,7 @@ Paths are resolved (symlinks, `..`, case-folded) before a rule applies;
 anything unresolvable is denied.
 
 The `Bash` rule is deliberately coarse: a command that names a protected
-fragment (`.ccpr-state`, `.ccpr/`, `run-hashes`, `ccpr/sessions`, `.git`)
+fragment (`.ccpr-state`, `.ccpr/`, `ccpr/sessions`, `.git`)
 is denied, whatever the command does. The text is case-folded, line
 continuations are joined and `\` is read as `/`. `.git` counts only as a
 whole path word (preceded by start, whitespace, `/`, a quote, `=` or a
@@ -165,8 +165,8 @@ stopped; a deliberate one is not.
 
 There is no read-only-agent Bash rule (no shipped agent has Bash without
 Write/Edit), so built-in agents with Bash, such as Explore and
-claude-code-guide, are bound by the fragments only. Bare `run-hashes` and
-`ccpr/sessions` substrings over-block on purpose. `.git` protection is not complete: `git
+claude-code-guide, are bound by the fragments only. A bare
+`ccpr/sessions` substring over-blocks on purpose. `.git` protection is not complete: `git
 update-ref`, `git config core.hooksPath` and `git -C` without naming
 `.git` are out of reach.
 
@@ -181,36 +181,31 @@ Trade-off: **reading protected state through Bash is denied too**
 `ccpr status`; the denial message says so.
 
 **3. Run-file tamper check in the engine**
-(`scripts/ccpr/engine/integrity.py`). Every engine write records a hash
-of the run file's frontmatter under `<git-common-dir>/ccpr/run-hashes/`.
-Every engine read accepts the file only if it matches that hash or the
-frontmatter committed at `HEAD`; otherwise `RunTamperedError`. When the
-`HEAD` content is accepted and the last commit touching the run file does
-not have the engine's subject `chore(ccpr): <run id> <event>`, an
-`UnverifiedRunCommitWarning` is emitted on every read, without healing the
-local record, until the engine next writes the file (a hook usually
+(`scripts/ccpr/engine/integrity.py`). Every engine write of a run file
+commits it at once, so `HEAD` is the only trust anchor: an engine read
+accepts the file only if its frontmatter equals the frontmatter at
+`HEAD`; otherwise `RunTamperedError`, whose message names the way out
+(`git diff -- <file>`, then `git checkout -- <file>` to drop the change
+or commit it; a file never committed is deleted or committed). No hash
+store is kept. When the file matches `HEAD` and the last commit touching
+it does not have the engine's subject `chore(ccpr): <run id> <event>`,
+an `UnverifiedRunCommitWarning` is emitted on every read (a hook usually
 reads first and its stderr is unseen); the emission never raises, even
 under `-W error`. It is a warning, not an error: a human `git commit -am`
-can sweep an engine-modified, uncommitted run file into its own commit,
-and a teammate's fresh clone could not tell that from a hand edit, so
-failing would reject legitimate state. Fast-forwards keep the engine
-subject and stay silent; a hand-resolved merge, a squash merge, a shallow
-clone or a failed `git log` warn. The Markdown body is not covered. The
-hash mismatch itself fails closed and does not try to tell malice from
-accident; recovery is a fresh run or re-committing the boundary.
+can commit an edited run file, and a teammate's fresh clone could not
+tell that from a hand edit, so failing would reject legitimate state.
+Fast-forwards keep the engine subject and stay silent; a hand-resolved
+merge, a squash merge, a shallow clone or a failed `git log` warn. The
+Markdown body is not covered. A mismatch fails closed and does not try to
+tell malice from accident (a command killed between the write and the
+commit looks the same as a hand edit), and the engine never commits a
+dirty run file by itself.
 
-The engine's own commits (run start, every boundary, close) commit the rest
-of `.ccpr-state/` with the run file, because the state guard leaves nobody
-else to commit it. Two things never ride along: another run's run file (it
-would reach `HEAD`, which the check accepts, under this run's subject, so a
-tampered file would be laundered and a clean one mislabelled), and a symlink
-or anything behind one. Lock and temp files (by suffix), a nested git
-repository and unmerged (conflicted) paths are skipped too, and the sweep
-sees only what `git status` reports, so a `.gitignore` inside `.ccpr-state/`
-hides the files it matches from it. If the commit fails, the swept files are
-unstaged again. The other state files carry no integrity meaning of
-their own: no hash is kept for them (the store lives under the git common
-dir, not in the tree), their protection is the guard and the reviewable diff.
+The engine's own commits (run start, every update, close) contain the run
+file and nothing else. Other state files (work items, sprints, milestones,
+inbox entries) are committed by their own writes, never by a run commit,
+and another run's run file is never touched: it would reach `HEAD`, which
+the check accepts, under this run's subject.
 
 ## Consequences
 
@@ -236,11 +231,9 @@ dir, not in the tree), their protection is the guard and the reviewable diff.
 
 Stated plainly, so nobody reads more into these layers than they give:
 
-- **The tamper check is tamper-evidence, not authenticity.** Its hash
-  store is unkeyed and writable by any process running as the user, and
-  content committed at `HEAD` is accepted. Someone who can write both
-  the run file and the store, or commit the edit under an engine-looking
-  subject, is not stopped. The subject warning surfaces drift (a hand
+- **The tamper check is tamper-evidence, not authenticity.** Content
+  committed at `HEAD` is accepted. Someone who can commit an edit under
+  an engine-looking subject is not stopped. The subject warning surfaces drift (a hand
   edit committed as `wip`); it does not prevent or detect forgery.
 - **PreToolUse hooks cannot stop a deliberately adversarial agent.**
   A `Bash` command hidden behind `python -c`, command substitution,
@@ -265,7 +258,7 @@ Stated plainly, so nobody reads more into these layers than they give:
 - `MultiEdit` is mapped defensively but is not a live Claude Code tool.
 - The coarse `Bash` rule over-blocks: any command that merely names a
   fragment is denied, including harmless ones such as reading
-  `.ccpr-state/` or a bare `run-hashes` in a file name.
+  `.ccpr-state/` in a file name.
 - **Engine-command rules are text matches too.** A quoted mention inside
   another command (`git commit -m "fix ccpr gate output"`) is a known false
   positive: a subagent is denied, the main session asked. Recognised

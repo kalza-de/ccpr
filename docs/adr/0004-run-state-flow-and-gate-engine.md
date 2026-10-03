@@ -15,13 +15,13 @@ gives no guarantee.
 **One run file is the source of truth.** `.ccpr-state/runs/<run>.md`:
 YAML frontmatter for structured state, free Markdown for handover
 prose. `ccpr.engine.runs` creates and rewrites it and pins
-`recipe_version` and `ccpr_ref`. Boundaries are committed with
-`gitops.commit_only()`: the commit is restricted to the run file plus the
-other uncommitted files under `.ccpr-state/` (sprints, work items, inbox
-entries), so unrelated staged or modified files elsewhere are never swept
-in. Another run's `runs/*.md` is never taken along: the integrity check
-judges a run file by the subject of its last commit, so committing it
-under this run's subject would launder a tampered file into `HEAD`.
+`recipe_version` and `ccpr_ref`. Every write is committed at once with
+`gitops.commit_only()`, restricted to the run file (`chore(ccpr): <run id>
+<event>`), so unrelated staged or modified files are never swept in and
+the run file is never dirty between commands. Another run's `runs/*.md` is
+never touched: the integrity check judges a run file by the subject of its
+last commit, so committing it under this run's subject would launder a
+tampered file into `HEAD`.
 Run state is single-writer by convention: only engine commands, run by the
 orchestrator one at a time, write it, so neither `bind` (attaching a work item
 to a `later` run) nor `sprint start` takes a lock. That means one orchestrator
@@ -51,14 +51,16 @@ Any open decision comes first, whatever raised it. A decision has a
 `kind` (`repeat`, `phase-gate`, `dod-gate`) and a counter id
 (`decision-<n>`, unique within the run, checked when the run file is
 validated). Transitions that change what comes next:
-`step_done()` and `record_outcome()` accumulate facts without a commit;
+`step_done()` and `record_outcome()` accumulate facts, one commit each;
 `gate_passed()` and `gate.decide()` (the one entry that resolves a decision
-of any kind) cross a boundary and commit one, with a single exception:
-`pass-with-conditions` commits the decision, then the advance or close.
+of any kind) cross a boundary and commit it, with a single exception:
+`pass-with-conditions` commits the decision, then the advance or close. A
+gate result is one commit: `last_gate` rides in the commit of the advance or
+of the recorded failure, and a run that closes records none.
 It creates work items in the tracker first, which no rollback can undo, so
 a failure in the second step raises an error naming the created items
 rather than pretending nothing happened. `bind` and `sprint start` commit
-their own boundary. Phase order comes from the recipe, so skipping or going
+their own run-file change. Phase order comes from the recipe, so skipping or going
 back is structurally unreachable. A run may start at a later phase, only at a
 boundary and with a recorded reason.
 
