@@ -151,3 +151,118 @@ def test_next_text_shows_the_step_document_path(tmp_path):
     result = run_ccpr(project_root, "next")
 
     assert ".ccpr/phases/triage/investigate.md" in result.stdout
+
+
+# -- stale and missing session bindings -------------------------------------
+
+
+def _session_env(session_id):
+    import os
+
+    return dict(os.environ, CCPR_SESSION_ID=session_id)
+
+
+def _start_run(project_root, session_id=None):
+    import json
+
+    env = _session_env(session_id) if session_id else None
+    return json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json", env=env).stdout)["run"]
+
+
+def _team_decision(project_root, session_id, agent):
+    from ccpr.hooks.team import decide
+
+    payload = {
+        "session_id": session_id,
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Task",
+        "tool_input": {"subagent_type": agent},
+        "cwd": str(project_root),
+    }
+    return decide(payload, ccpr_root=project_root / ".ccpr", env={})
+
+
+def _bound(project_root, session_id):
+    from ccpr.engine import bindings
+
+    return bindings.bound_run(project_root, session_id)
+
+
+def test_a_fresh_session_is_bound_to_the_one_open_run_by_a_cli_command(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+    assert not _team_decision(project_root, "fresh-session", "dev").allowed
+
+    result = run_ccpr(project_root, "status", env=_session_env("fresh-session"))
+
+    assert result.returncode == 0
+    assert _bound(project_root, "fresh-session") == run_id
+    assert _team_decision(project_root, "fresh-session", "dev").allowed
+
+
+def test_an_explicit_run_flag_does_not_bind_the_session(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+
+    run_ccpr(project_root, "status", "--run", run_id, env=_session_env("explicit-session"))
+
+    assert _bound(project_root, "explicit-session") is None
+
+
+def test_without_a_session_id_nothing_is_bound(tmp_path):
+    from ccpr.engine import bindings
+
+    project_root = make_project(tmp_path)
+    _start_run(project_root)
+    env = _session_env("unused")
+    del env["CCPR_SESSION_ID"]
+
+    result = run_ccpr(project_root, "status", env=env)
+
+    assert result.returncode == 0
+    assert not bindings.binding_dir(project_root).exists() or not list(bindings.binding_dir(project_root).iterdir())
+
+
+def test_several_open_runs_stay_an_error_and_bind_nothing(tmp_path):
+    project_root = make_project(tmp_path)
+    _start_run(project_root, "first-session")
+    _start_run(project_root, "second-session")
+
+    result = run_ccpr(project_root, "status", env=_session_env("third-session"))
+
+    assert result.returncode == 2
+    assert "multiple open runs" in result.stderr
+    assert _bound(project_root, "third-session") is None
+
+
+def test_a_binding_to_a_closed_run_is_removed_and_status_reports_it(tmp_path):
+    from _engine_test_helpers import mark_run_closed
+
+    project_root = make_project(tmp_path)
+    closed = _start_run(project_root, "stale-session")
+    live = _start_run(project_root, "other-session")
+    mark_run_closed(project_root, closed)
+
+    result = run_ccpr(project_root, "status", env=_session_env("stale-session"))
+
+    assert result.returncode == 0
+    assert f"removed stale binding to closed run {closed}" in result.stderr
+    assert f"run: {live}" in result.stdout
+    assert _bound(project_root, "stale-session") == live  # re-bound to the one open run
+
+
+def test_a_binding_to_a_missing_run_file_survives_a_branch_switch(tmp_path):
+    project_root = make_project(tmp_path)
+    hidden = _start_run(project_root, "branch-session")
+    run_path = project_root / ".ccpr-state" / "runs" / f"{hidden}.md"
+    content = run_path.read_bytes()
+    run_path.unlink()  # a branch switch hides the run file
+
+    assert run_ccpr(project_root, "status", env=_session_env("branch-session")).returncode == 3
+    assert _bound(project_root, "branch-session") == hidden
+
+    run_path.write_bytes(content)  # ... and brings it back
+
+    status = run_ccpr(project_root, "status", "--json", env=_session_env("branch-session"))
+    assert status.returncode == 0
+    assert f'"run": "{hidden}"' in status.stdout
