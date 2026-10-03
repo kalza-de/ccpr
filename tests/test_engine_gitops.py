@@ -2,11 +2,11 @@
 files: `git -C <root> ...` invocations only, never `shell=True`.
 """
 
-import os
 import subprocess
 
 import pytest
 
+from _git_operation_helpers import OPERATION_NAMES, add_conflicting_branches, start_stopped_operation
 from ccpr.engine import gitops
 
 
@@ -591,63 +591,21 @@ def test_a_path_with_a_space_and_a_non_ascii_character_is_listed_and_committed(t
 
 
 def _conflicting_repo(tmp_path):
-    """A repo whose `main` and `other` branches both changed `c.txt` after a common base."""
     repo = _init_repo(tmp_path / "repo")
-    (repo / "c.txt").write_text("base\n")
-    _git(repo, "add", "c.txt")
-    _git(repo, "commit", "-q", "-m", "base")
-    _git(repo, "checkout", "-q", "-b", "other")
-    (repo / "c.txt").write_text("other\n")
-    _git(repo, "commit", "-q", "-am", "other")
-    _git(repo, "checkout", "-q", "-")
-    (repo / "c.txt").write_text("main\n")
-    _git(repo, "commit", "-q", "-am", "main")
+    add_conflicting_branches(repo)
     return repo
 
 
-def _start_stopped_operation(repo, operation):
-    """Leave `repo` stopped in the middle of `operation` (a conflict, or a patch that does not apply)."""
-
-    def attempt(*args):
-        result = subprocess.run(
-            ["git", "-C", str(repo), *args], capture_output=True, text=True, env={**os.environ, "GIT_EDITOR": "true"}
-        )
-        assert result.returncode != 0, f"git {' '.join(args)} was expected to stop"
-
-    if operation == "merge":
-        attempt("merge", "other")
-    elif operation == "rebase":
-        _git(repo, "checkout", "-q", "other")
-        attempt("rebase", "main")
-    elif operation == "cherry-pick":
-        attempt("cherry-pick", "other")
-    elif operation == "revert":
-        attempt("revert", "HEAD~1")
-    elif operation == "am":
-        patch = _git(repo, "format-patch", "--stdout", "-1", "other")
-        (repo / "other.mbox").write_text(patch)
-        attempt("am", "other.mbox")
-
-
-OPERATIONS = {
-    "merge": "merge",
-    "rebase": "rebase",
-    "cherry-pick": "cherry-pick",
-    "revert": "revert",
-    "am": "rebase or am",
-}
-
-
-@pytest.mark.parametrize("operation", list(OPERATIONS))
+@pytest.mark.parametrize("operation", list(OPERATION_NAMES))
 def test_ensure_git_idle_names_the_operation_and_the_fix_while_git_is_stopped_in_the_middle_of_one(tmp_path, operation):
     repo = _conflicting_repo(tmp_path)
-    _start_stopped_operation(repo, operation)
+    start_stopped_operation(repo, operation)
 
     with pytest.raises(gitops.GitOperationInProgressError) as caught:
         gitops.ensure_git_idle(repo)
 
     message = str(caught.value)
-    assert f"a {OPERATIONS[operation]} is in progress" in message
+    assert f"a {OPERATION_NAMES[operation]} is in progress" in message
     assert "--continue" in message and "--abort" in message
     assert "ccpr writes nothing until then" in message
 
@@ -689,7 +647,7 @@ def test_ensure_git_idle_refuses_on_a_leftover_index_lock_and_names_the_fix(tmp_
 
 def test_commit_only_refuses_during_a_merge_before_staging_anything(tmp_path):
     repo = _conflicting_repo(tmp_path)
-    _start_stopped_operation(repo, "merge")
+    start_stopped_operation(repo, "merge")
     (repo / "state").mkdir()
     (repo / "state" / "run.md").write_text("content\n")
     staged_before = _git(repo, "ls-files", "-s")
