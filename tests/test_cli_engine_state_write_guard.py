@@ -33,16 +33,22 @@ def test_every_state_write_originates_inside_ccpr_engine(tmp_path, monkeypatch):
     monkeypatch.setenv("CCPR_SESSION_ID", "guard-test-session")
 
     caller_modules = []
-    original_write_text = atomic_mod.write_atomic
 
-    def spy(path, content):
-        # index 0 is this spy frame itself, index 1 is atomic.write_atomic()'s
-        # actual immediate caller -- the frame we care about.
-        caller_frame = inspect.stack()[1]
-        caller_modules.append(caller_frame.frame.f_globals.get("__name__", ""))
-        return original_write_text(path, content)
+    def spying_on(writer):
+        def spy(*args, **kwargs):
+            # index 0 is this spy frame itself, index 1 is the writer's actual
+            # immediate caller -- the frame we care about. Writes `atomic`
+            # makes for itself (create_exclusive -> write_atomic) are seen
+            # through the outer writer's own spy.
+            caller = inspect.stack()[1].frame.f_globals.get("__name__", "")
+            if caller != atomic_mod.__name__:
+                caller_modules.append(caller)
+            return writer(*args, **kwargs)
 
-    monkeypatch.setattr(atomic_mod, "write_atomic", spy)
+        return spy
+
+    monkeypatch.setattr(atomic_mod, "write_atomic", spying_on(atomic_mod.write_atomic))
+    monkeypatch.setattr(atomic_mod, "create_exclusive", spying_on(atomic_mod.create_exclusive))
 
     # Drive a representative slice of every write-producing subcommand:
     # runs start (+ session bind), step done, outcome, gate --judge,
@@ -65,6 +71,6 @@ def test_every_state_write_originates_inside_ccpr_engine(tmp_path, monkeypatch):
     assert inbox_cmd.run(["ingest"], ccpr_root) == 0
     assert inbox_cmd.run(["mark-seen"], ccpr_root) == 0
 
-    assert caller_modules, "expected at least one atomic.write_atomic() call during this drive"
+    assert caller_modules, "expected at least one atomic write during this drive"
     offenders = sorted({m for m in caller_modules if not m.startswith("ccpr.engine")})
     assert not offenders, f"state write(s) originated outside ccpr.engine: {offenders}"
