@@ -106,12 +106,15 @@ budget, and a later failure streak opens a new decision.
 
 **A run closes only through the gate.** A passed DoD, a passed phase
 whose recorded outcome targets `end:<reason>` or `handoff:<recipe>`,
-or `decide ... abort`. Each is a single commit that deletes the run file
-(`runs.close()`); the commit body records the phase and outcome of an
-ending outcome, or the aborted decision. Nothing is written before it (a
-gate-driven close records no `last_gate`). The run file is moved aside
-for the commit and moved back, byte for byte, if the commit fails or is
-interrupted, and its index entry is untouched until the commit succeeds. So the
+or `decide ... abort`. Each is a single commit that sets `status: closed`
+(`runs.close()`, an ordinary `update()` with event `close`); the run file stays
+as history, so git history and the working tree both keep it (pruning only if
+that ever hurts). The commit body records recipe, result, handoff, the work item
+and the requested tracker mirror (so a mirror lost to a crash can be read from
+`git log`), the phase and outcome of an ending outcome, or the aborted
+decision; a gate-driven close records `last_gate` in the same commit. Every
+writer refuses a closed run, listings count only open runs, and a run id is
+never reused. If the commit fails the previous file is put back, so the
 run stays open in its pre-close state and `ccpr gate` or `decide` can be run
 again; a provider check that fails before the commit has the same effect.
 Apart from the `pass-with-conditions` exception above there is no

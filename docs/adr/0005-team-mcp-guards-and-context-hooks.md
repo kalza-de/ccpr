@@ -92,8 +92,8 @@ Claude Code hooks documentation (24.09.2026).
 **Unbound session.** A session is unbound when it has no binding, a
 binding to a missing run file, or a binding to a closed run
 (`session.bound_open_run()`, one helper for every hook-side reader).
-Teammate closes a run, you `git pull`: the run file is gone, the local
-binding is not, and the session must not be locked out. Per reader:
+A branch switch, stash or clean hides the run file while the local binding
+stays, and the session must not be locked out. Per reader:
 
 - Team guard: core pack only (blocks other agents: "no run is bound").
 - MCP guard: unrestricted. There is no phase to restrict by; deliberate.
@@ -102,15 +102,15 @@ binding is not, and the session must not be locked out. Per reader:
 
 Only a close in this checkout deletes bindings (every session's binding to
 that run); a close elsewhere (a teammate's, then a pull) leaves yours
-behind. A missing run file keeps it, and auto-bind never
+behind, bound to a run file that is now `status: closed`. A missing run file
+keeps the binding, and auto-bind never
 overwrites it: run files live in the working tree, so a branch switch can
 hide an open run for a while, and rebinding to the one open run of the
 other branch would let a later `gate` or `step` advance the wrong run once
 the file is back. A binding to a closed run reads as unbound and is replaced
-by the next auto-bind (the engine never leaves a closed run file today, so
-this is rare). A run file that exists but is invalid or tampered, or one
-parked aside by an interrupted close, is not unbound: the guards fail closed
-(the interrupted close with its recovery hint) and the CLI shows the error.
+by the next auto-bind (a teammate's close arrives as a closed run file, so
+this is the usual case). A run file that exists but is invalid or tampered is
+not unbound: the guards fail closed and the CLI shows the error.
 
 The CLI and the hooks agree: when there is no binding or it points to a
 closed run, and exactly one run is open, the CLI binds the session to it
