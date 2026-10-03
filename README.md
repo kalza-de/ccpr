@@ -113,7 +113,7 @@ issue holding more than one value in that field is refused, and because
 the project is listed as a whole, such an issue blocks listing for the
 entire project until the tracker is fixed (trim it to one value). Changing the
 key (`project.key`, the folder name or the tracker's short name) restarts the
-numbering under the new prefix. `sprint start` commits
+numbering under the new prefix. A `sprint start` killed after the sprint was created but before the run recorded it leaves a sprint no run holds; the next start creates the following one, and the gap in the numbering is harmless. `sprint start` commits
 `.ccpr-state/sprints.yml` itself (like `milestones.yml`: the engine commits every state write at once). Two `workitems`
 gate checks read the sprint of the current iteration: `sprint-planned` (at
 least one item of the run's epic carries it) and `sprint-done` (every such
