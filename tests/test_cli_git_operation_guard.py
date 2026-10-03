@@ -132,7 +132,7 @@ def test_a_leftover_index_lock_is_refused_with_the_fix_named_and_the_command_wor
 
     assert refused.returncode != 0
     assert f"git index is locked: {lock}" in refused.stderr
-    assert "If no git process is running, delete it." in refused.stderr
+    assert "If no git process is running, the human deletes it" in refused.stderr
     assert lock.exists()
 
     lock.unlink()

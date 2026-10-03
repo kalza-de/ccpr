@@ -364,7 +364,7 @@ def test_ensure_git_idle_refuses_on_a_leftover_index_lock_and_names_the_fix(tmp_
         gitops.ensure_git_idle(repo)
 
     assert str(lock) in str(caught.value)
-    assert "If no git process is running, delete it." in str(caught.value)
+    assert "If no git process is running, the human deletes it" in str(caught.value)
     assert lock.exists()  # never deleted automatically
 
     lock.unlink()
