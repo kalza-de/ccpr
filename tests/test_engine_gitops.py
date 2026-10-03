@@ -333,78 +333,6 @@ def test_is_ancestor_ignores_a_replace_ref_forging_history(tmp_path):
     assert gitops.is_ancestor(repo, foreign, tip) is False
 
 
-def test_uncommitted_paths_lists_modified_staged_deleted_and_untracked_files_one_by_one(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    (repo / "s").mkdir()
-    for name in ("mod", "del", "staged"):
-        (repo / "s" / name).write_text("a\n")
-    (repo / "outside").write_text("a\n")
-    _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "base")
-    (repo / "s" / "mod").write_text("b\n")
-    (repo / "s" / "del").unlink()
-    (repo / "s" / "staged").write_text("b\n")
-    _git(repo, "add", "s/staged")
-    (repo / "s" / "deep").mkdir()
-    (repo / "s" / "deep" / "new").write_text("n\n")
-    (repo / "outside").write_text("b\n")
-
-    paths = gitops.uncommitted_paths(repo, "s")
-
-    assert sorted(paths) == ["s/deep/new", "s/del", "s/mod", "s/staged"]
-
-
-def test_uncommitted_paths_are_relative_to_a_project_below_the_git_top_level(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    project = repo / "sub"
-    (project / "s").mkdir(parents=True)
-    (project / "s" / "new").write_text("n\n")
-
-    assert gitops.uncommitted_paths(project, "s") == ["s/new"]
-
-
-def test_commit_only_also_commits_the_extra_paths_and_nothing_else(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    (repo / "seed").write_text("x\n")
-    _git(repo, "add", "seed")
-    _git(repo, "commit", "-q", "-m", "base")
-    (repo / "main.txt").write_text("m\n")
-    (repo / "[extra].txt").write_text("e\n")
-    (repo / "bystander.txt").write_text("b\n")
-    (repo / "staged.txt").write_text("s\n")
-    _git(repo, "add", "staged.txt")
-
-    gitops.commit_only(repo, "main.txt", "msg", also=["[extra].txt"])
-
-    assert _git(repo, "show", "--name-only", "--format=", "HEAD").split() == ["[extra].txt", "main.txt"]
-    assert _git(repo, "status", "--porcelain").splitlines() == ["A  staged.txt", "?? bystander.txt"]
-
-
-def test_commit_only_commits_no_extra_path_when_the_main_path_has_no_change(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    (repo / "main.txt").write_text("m\n")
-    _git(repo, "add", "main.txt")
-    _git(repo, "commit", "-q", "-m", "base")
-    (repo / "extra.txt").write_text("e\n")
-
-    with pytest.raises(gitops.GitError):
-        gitops.commit_only(repo, "main.txt", "msg", also=["extra.txt"])
-
-    assert _git(repo, "status", "--porcelain").splitlines() == ["?? extra.txt"]
-
-
-def test_commit_deletion_also_commits_the_extra_paths(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    (repo / "main.txt").write_text("m\n")
-    _git(repo, "add", "main.txt")
-    _git(repo, "commit", "-q", "-m", "base")
-    (repo / "extra.txt").write_text("e\n")
-
-    gitops.commit_deletion(repo, "main.txt", "msg", also=["extra.txt"])
-
-    assert _git(repo, "show", "--name-status", "--format=", "HEAD").split() == ["A", "extra.txt", "D", "main.txt"]
-
-
 def _repo_with_tracked(tmp_path, *names):
     repo = _init_repo(tmp_path / "repo")
     for name in names:
@@ -412,70 +340,6 @@ def _repo_with_tracked(tmp_path, *names):
     _git(repo, "add", "--", *names)
     _git(repo, "commit", "-q", "-m", "base")
     return repo
-
-
-def test_commit_only_commits_an_extra_deletion_that_is_already_staged(tmp_path):
-    repo = _repo_with_tracked(tmp_path, "main.txt", "extra.txt")
-    (repo / "main.txt").write_text("b\n")
-    _git(repo, "rm", "-q", "--", "extra.txt")
-
-    gitops.commit_only(repo, "main.txt", "msg", also=["extra.txt"])
-
-    assert _git(repo, "show", "--name-status", "--format=", "HEAD").split() == ["D", "extra.txt", "M", "main.txt"]
-    assert _git(repo, "status", "--porcelain").splitlines() == []
-
-
-def test_commit_only_commits_an_extra_deletion_that_is_not_staged(tmp_path):
-    repo = _repo_with_tracked(tmp_path, "main.txt", "extra.txt")
-    (repo / "main.txt").write_text("b\n")
-    (repo / "extra.txt").unlink()
-
-    gitops.commit_only(repo, "main.txt", "msg", also=["extra.txt"])
-
-    assert _git(repo, "show", "--name-status", "--format=", "HEAD").split() == ["D", "extra.txt", "M", "main.txt"]
-    assert _git(repo, "status", "--porcelain").splitlines() == []
-
-
-def test_commit_deletion_commits_an_extra_deletion_that_is_already_staged(tmp_path):
-    repo = _repo_with_tracked(tmp_path, "main.txt", "extra.txt")
-    _git(repo, "rm", "-q", "--", "extra.txt")
-
-    gitops.commit_deletion(repo, "main.txt", "msg", also=["extra.txt"])
-
-    assert _git(repo, "show", "--name-status", "--format=", "HEAD").split() == ["D", "extra.txt", "D", "main.txt"]
-
-
-def test_uncommitted_paths_never_lists_a_nested_git_repository(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    (repo / "s").mkdir()
-    (repo / "s" / "file").write_text("f\n")
-    nested = _init_repo(repo / "s" / "nested")
-    (nested / "n").write_text("n\n")
-    _git(nested, "add", "n")
-    _git(nested, "commit", "-q", "-m", "inner")
-
-    assert gitops.uncommitted_paths(repo, "s") == ["s/file"]
-
-
-def _conflicted_repo(tmp_path):
-    repo = _repo_with_tracked(tmp_path, "s-file")
-    _git(repo, "checkout", "-q", "-b", "other")
-    (repo / "s-file").write_text("other\n")
-    _git(repo, "commit", "-q", "-am", "other")
-    _git(repo, "checkout", "-q", "-")
-    (repo / "s-file").write_text("mine\n")
-    _git(repo, "commit", "-q", "-am", "mine")
-    merge = subprocess.run(["git", "-C", str(repo), "merge", "other"], capture_output=True, text=True)
-    assert merge.returncode != 0
-    assert _git(repo, "status", "--porcelain").startswith("UU")
-    return repo
-
-
-def test_uncommitted_paths_never_lists_a_conflicted_path(tmp_path):
-    repo = _conflicted_repo(tmp_path)
-    (repo / "new").write_text("n\n")
-
-    assert gitops.uncommitted_paths(repo, ".") == ["new"]
 
 
 def _fail_commits_with_a_hook(repo):
@@ -486,30 +350,44 @@ def _fail_commits_with_a_hook(repo):
     hook.chmod(0o755)
 
 
-def test_a_failed_commit_leaves_the_extra_paths_unstaged_as_before(tmp_path):
-    repo = _repo_with_tracked(tmp_path, "main.txt", "modified.txt")
-    (repo / "main.txt").write_text("b\n")
-    (repo / "modified.txt").write_text("b\n")
-    (repo / "new.txt").write_text("n\n")
-    before = _git(repo, "status", "--porcelain").splitlines()
-    _fail_commits_with_a_hook(repo)
-
-    with pytest.raises(gitops.GitError, match="hookrejected"):
-        gitops.commit_only(repo, "main.txt", "msg", also=["modified.txt", "new.txt"])
-
-    extra_status = [line for line in _git(repo, "status", "--porcelain").splitlines() if "main.txt" not in line]
-    assert extra_status == [line for line in before if "main.txt" not in line]
-
-
-def test_a_failed_commit_deletion_leaves_the_extra_paths_unstaged_as_before(tmp_path):
+def test_a_failed_commit_unstages_the_path_so_the_index_is_back_at_head(tmp_path):
     repo = _repo_with_tracked(tmp_path, "main.txt")
-    (repo / "new.txt").write_text("n\n")
+    (repo / "main.txt").write_text("b\n")
     _fail_commits_with_a_hook(repo)
 
     with pytest.raises(gitops.GitError, match="hookrejected"):
-        gitops.commit_deletion(repo, "main.txt", "msg", also=["new.txt"])
+        gitops.commit_only(repo, "main.txt", "msg")
 
-    assert "?? new.txt" in _git(repo, "status", "--porcelain").splitlines()
+    assert (repo / "main.txt").read_text() == "b\n"
+    assert _git(repo, "diff", "--cached", "--name-only") == ""
+    assert _git(repo, "status", "--porcelain").splitlines() == [" M main.txt"]
+
+
+def test_an_interrupted_commit_unstages_the_path(tmp_path, monkeypatch):
+    repo = _repo_with_tracked(tmp_path, "main.txt")
+    (repo / "main.txt").write_text("b\n")
+    real = gitops.run_literal
+
+    def _interrupt_the_commit(repo_root, args):
+        if args[0] == "commit":
+            raise KeyboardInterrupt
+        return real(repo_root, args)
+
+    monkeypatch.setattr(gitops, "run_literal", _interrupt_the_commit)
+
+    with pytest.raises(KeyboardInterrupt):
+        gitops.commit_only(repo, "main.txt", "msg")
+
+    assert _git(repo, "diff", "--cached", "--name-only") == ""
+
+
+def test_a_path_with_a_space_and_a_non_ascii_character_is_committed(tmp_path):
+    repo = _repo_with_tracked(tmp_path, "main.txt")
+    (repo / "grüne [datei].txt").write_text("g\n")
+
+    gitops.commit_only(repo, "grüne [datei].txt", "msg")
+
+    assert _git(repo, "-c", "core.quotepath=off", "ls-files") == "grüne [datei].txt\nmain.txt\n"
 
 
 def test_a_failed_commit_deletion_restores_the_file_with_its_local_changes_and_touches_no_index(tmp_path):
@@ -539,52 +417,6 @@ def test_an_interrupted_commit_deletion_restores_the_file(tmp_path, monkeypatch)
 
     assert (repo / "main.txt").read_text() == "local\n"
     assert not (repo / "main.txt.closing.tmp").exists()
-
-
-def test_an_interrupted_commit_leaves_the_extra_paths_unstaged(tmp_path, monkeypatch):
-    repo = _repo_with_tracked(tmp_path, "main.txt")
-    (repo / "new.txt").write_text("n\n")
-    real = gitops.run_literal
-
-    def _interrupt_the_commit(repo_root, args):
-        if args[0] == "commit":
-            raise KeyboardInterrupt
-        return real(repo_root, args)
-
-    monkeypatch.setattr(gitops, "run_literal", _interrupt_the_commit)
-
-    with pytest.raises(KeyboardInterrupt):
-        gitops.commit_deletion(repo, "main.txt", "msg", also=["new.txt"])
-
-    assert (repo / "main.txt").exists()
-    assert _git(repo, "diff", "--cached", "--name-only") == ""
-
-
-def test_a_commit_deletion_whose_staging_of_extras_fails_restores_the_file(tmp_path, monkeypatch):
-    repo = _repo_with_tracked(tmp_path, "main.txt")
-
-    def _fail(*args, **kwargs):
-        raise gitops.GitError("git add failed")
-
-    monkeypatch.setattr(gitops, "_stage_existing", _fail)
-
-    with pytest.raises(gitops.GitError):
-        gitops.commit_deletion(repo, "main.txt", "msg", also=["x.txt"])
-
-    assert (repo / "main.txt").exists()
-
-
-def test_a_path_with_a_space_and_a_non_ascii_character_is_listed_and_committed(tmp_path):
-    repo = _repo_with_tracked(tmp_path, "main.txt")
-    (repo / "s").mkdir()
-    (repo / "s" / "grüne datei.txt").write_text("g\n")
-    (repo / "main.txt").write_text("b\n")
-
-    paths = gitops.uncommitted_paths(repo, "s")
-    gitops.commit_only(repo, "main.txt", "msg", also=paths)
-
-    assert paths == ["s/grüne datei.txt"]
-    assert _git(repo, "-c", "core.quotepath=off", "ls-files", "s") == "s/grüne datei.txt\n"
 
 
 # -- git must be idle before the engine writes (IC-122) ------------------------------

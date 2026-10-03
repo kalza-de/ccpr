@@ -169,7 +169,7 @@ def _start_run(project_root, *, phase=None):
     assert resolution.errors == [], resolution.errors
     run_state = runs.start(resolution, "mcp-guard-test", project_root, REPO_ROOT)
     if phase is not None and phase != run_state.phase:
-        run_state = runs.update(project_root, run_state.run, phase=phase)
+        run_state = runs.update(project_root, run_state.run, "test", phase=phase)
     return run_state
 
 

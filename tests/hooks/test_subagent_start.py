@@ -222,7 +222,7 @@ def test_context_is_empty_once_the_run_is_closed(tmp_path):
 def test_context_is_empty_when_no_step_is_current(tmp_path):
     project = _new_project(tmp_path)
     run_state = _start_bound_run(project)
-    runs.update(project, run_state.run, steps_done=["draft"])
+    runs.update(project, run_state.run, "test", steps_done=["draft"])
 
     assert _build(project) == ""
 

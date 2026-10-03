@@ -12,7 +12,7 @@ import shutil
 import pytest
 
 from ccpr._vendor import yaml
-from ccpr.engine import gitops, integrity, runs, workitems
+from ccpr.engine import gitops, runs, workitems
 from ccpr.errors import EngineError
 from ccpr.schema.criteria import WorkItemsCriterion
 from ccpr.schema.frontmatter import extract_frontmatter
@@ -604,18 +604,20 @@ def test_load_run_raises_run_not_found_for_a_missing_run(project):
         runs.load_run(project, "bugfix-0000")
 
 
-def test_update_rewrites_a_field_without_committing(project, ccpr_root):
+def test_update_rewrites_a_field_and_commits_the_run_file_with_the_event_as_subject(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
     log_before = git(project, "log", "--oneline").strip().splitlines()
 
-    updated = runs.update(project, state.run, milestone="write-tests")
+    updated = runs.update(project, state.run, "gate-pass", milestone="write-tests")
 
     assert updated.milestone == "write-tests"
-    reloaded = runs.load_run(project, state.run)
-    assert reloaded.milestone == "write-tests"
+    assert runs.load_run(project, state.run).milestone == "write-tests"
     log_after = git(project, "log", "--oneline").strip().splitlines()
-    assert log_after == log_before  # no new commit
+    assert len(log_after) == len(log_before) + 1
+    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} gate-pass"
+    assert git(project, "show", "--name-only", "--format=", "HEAD").split() == [f".ccpr-state/runs/{state.run}.md"]
+    assert git(project, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
 
 
 def test_update_can_add_a_decision(project, ccpr_root):
@@ -623,7 +625,7 @@ def test_update_can_add_a_decision(project, ccpr_root):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
     decision = Decision(id="d1", question="Lean or Full?", options=["lean", "full"], state="open", kind="repeat")
 
-    updated = runs.update(project, state.run, decisions=[decision])
+    updated = runs.update(project, state.run, "test", decisions=[decision])
 
     assert updated.decisions == [decision]
     assert runs.load_run(project, state.run).decisions == [decision]
@@ -633,7 +635,7 @@ def test_update_can_add_deferred_items(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
 
-    updated = runs.update(project, state.run, deferred_items=["wi-a1b2c3"])
+    updated = runs.update(project, state.run, "test", deferred_items=["wi-a1b2c3"])
 
     assert updated.deferred_items == ["wi-a1b2c3"]
     assert runs.load_run(project, state.run).deferred_items == ["wi-a1b2c3"]
@@ -644,7 +646,7 @@ def test_update_rejects_an_invalid_result_before_writing(project, ccpr_root):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
 
     with pytest.raises(runs.RunFileError):
-        runs.update(project, state.run, iteration=-1)
+        runs.update(project, state.run, "test", iteration=-1)
 
     # the file on disk must be untouched by the rejected update
     assert runs.load_run(project, state.run).iteration == 0
@@ -652,7 +654,7 @@ def test_update_rejects_an_invalid_result_before_writing(project, ccpr_root):
 
 def test_update_raises_run_not_found_for_a_missing_run(project):
     with pytest.raises(runs.RunNotFoundError):
-        runs.update(project, "bugfix-0000", milestone="x")
+        runs.update(project, "bugfix-0000", "test", milestone="x")
 
 
 def test_load_run_raises_run_file_error_for_non_utf8_content(project, ccpr_root):
@@ -688,12 +690,11 @@ def test_load_run_raises_run_file_error_for_a_pre_ic_75_read_only_baseline_shape
     frontmatter = yaml.safe_load(extract_frontmatter(raw).text)
     frontmatter["read_only_baseline"] = {"phase": state.phase, "head": "deadbeef", "status_hash": "abc123"}
     frontmatter_text = yaml.safe_dump(frontmatter, sort_keys=False, default_flow_style=False)
-    # Register this exact content as the engine's own last write so the
-    # tamper-check layer (`ccpr.engine.integrity`) trusts it as read --
-    # this test targets schema validation specifically, not tamper
-    # detection.
-    integrity.record_write(project, state.run, frontmatter_text)
+    # Commit this exact content under the engine's subject so the tamper-check
+    # layer (`ccpr.engine.integrity`) trusts it as read -- this test targets
+    # schema validation specifically, not tamper detection.
     run_file.write_text(f"---\n{frontmatter_text}---\n", encoding="utf-8")
+    gitops.commit_only(project, f".ccpr-state/runs/{state.run}.md", f"chore(ccpr): {state.run} test")
 
     with pytest.raises(runs.RunFileError, match="read_only_baseline"):
         runs.load_run(project, state.run)
@@ -705,52 +706,29 @@ def test_update_preserves_the_body_verbatim(project, ccpr_root):
     run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
     run_file.write_text(run_file.read_text() + "Handover notes.\n")
 
-    runs.update(project, state.run, milestone="next")
+    runs.update(project, state.run, "test", milestone="next")
 
     assert run_file.read_text().endswith("Handover notes.\n")
 
 
-def test_commit_boundary_commits_the_current_file_state(project, ccpr_root):
+def test_update_includes_the_optional_detail_in_the_commit_body(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, milestone="write-tests")
-    log_before = git(project, "log", "--oneline").strip().splitlines()
 
-    result = runs.commit_boundary(project, state.run, "gate-pass")
+    runs.update(project, state.run, "gate-fail", "gate_attempts: 1", gate_attempts=1)
 
-    assert result.milestone == "write-tests"
-    log_after = git(project, "log", "--oneline").strip().splitlines()
-    assert len(log_after) == len(log_before) + 1
-    assert f"{state.run} gate-pass" in log_after[0]
+    assert git(project, "log", "-1", "--format=%B").strip() == f"chore(ccpr): {state.run} gate-fail\n\ngate_attempts: 1"
 
 
-def test_commit_boundary_includes_optional_detail_in_the_body(project, ccpr_root):
+def test_update_leaves_an_unrelated_staged_change_staged(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, gate_attempts=1)
-
-    runs.commit_boundary(project, state.run, "gate-fail", detail="gate_attempts: 1")
-
-    message = git(project, "log", "-1", "--format=%B")
-    assert "gate_attempts: 1" in message
-
-
-def test_commit_boundary_leaves_unrelated_staged_change_staged(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["p5-implementation"])
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, milestone="write-tests")
     (project / "unrelated.txt").write_text("staged-change\n")
     git(project, "add", "unrelated.txt")
 
-    runs.commit_boundary(project, state.run, "gate-pass")
+    runs.update(project, state.run, "gate-pass", milestone="write-tests")
 
-    status = git(project, "status", "--porcelain")
-    assert "A  unrelated.txt" in status
-
-
-def test_commit_boundary_raises_run_not_found_for_a_missing_run(project):
-    with pytest.raises(runs.RunNotFoundError):
-        runs.commit_boundary(project, "bugfix-0000", "gate-pass")
+    assert "A  unrelated.txt" in git(project, "status", "--porcelain")
 
 
 def test_close_deletes_the_run_file(project, ccpr_root):
@@ -1132,7 +1110,7 @@ def test_update_raises_on_a_preexisting_symlinked_dot_ccpr_state(project, ccpr_r
     (project / ".ccpr-state").symlink_to(real_dir)
 
     with pytest.raises(runs.RunFileError, match="symlink"):
-        runs.update(project, state.run, milestone="x")
+        runs.update(project, state.run, "test", milestone="x")
 
     assert list(real_dir.iterdir()) == []
 
@@ -1231,7 +1209,7 @@ def test_body_with_dashdashdash_lines_round_trips(project, ccpr_root):
     header, _empty_body = run_file.read_text().split("---\n", 2)[1:]
     run_file.write_text("---\n" + header + "---\n" + body)
 
-    runs.update(project, state.run, milestone="continue-here")
+    runs.update(project, state.run, "test", milestone="continue-here")
 
     loaded = runs.load_run(project, state.run)
     assert loaded.milestone == "continue-here"
@@ -1273,7 +1251,7 @@ def test_close_removes_a_run_file_that_was_never_committed(project, ccpr_root, m
 def test_close_uses_git_rm_so_a_tracked_file_is_deleted_and_staged_atomically(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, milestone="write-tests")  # uncommitted local change
+    runs.update(project, state.run, "test", milestone="write-tests")  # uncommitted local change
 
     runs.close(project, state.run, "done")
 
@@ -1641,30 +1619,6 @@ def test_bind_raises_a_loud_mirror_error_but_keeps_the_binding_when_the_tracker_
 # -- bind_work_item: concurrency, retry, wording, criteria scope ----------------
 
 
-def test_bind_of_the_same_item_is_an_idempotent_retry_after_a_failed_commit(project, ccpr_root, monkeypatch):
-    resolution, state = _start_later_run(project, ccpr_root)
-    item_id = make_work_item(project, type="epic")
-    real_commit = runs.commit_boundary
-
-    def _failing_commit(*args, **kwargs):
-        raise gitops.GitError("simulated commit failure")
-
-    monkeypatch.setattr(runs, "commit_boundary", _failing_commit)
-    with pytest.raises(gitops.GitError):
-        _bind(resolution, project, state.run, item_id)
-    monkeypatch.setattr(runs, "commit_boundary", real_commit)
-    assert runs.load_run(project, state.run).work_item == item_id
-
-    retried = _bind(resolution, project, state.run, item_id)
-
-    assert retried.work_item == item_id
-    subjects = git(project, "log", "--format=%s").splitlines()
-    assert subjects.count(f"chore(ccpr): {state.run} bind") == 1
-    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} bind"
-    assert git(project, "status", "--porcelain", "--", f".ccpr-state/runs/{state.run}.md").strip() == ""
-    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "in-progress"
-
-
 def test_bind_of_the_same_item_after_a_failed_mirror_finishes_the_mirror(project, ccpr_root, monkeypatch):
     resolution, state = _start_later_run(project, ccpr_root)
     item_id = make_work_item(project, type="epic")
@@ -1683,21 +1637,6 @@ def test_bind_of_the_same_item_after_a_failed_mirror_finishes_the_mirror(project
     _bind(resolution, project, state.run, item_id)
 
     assert provider.get_item(item_id).fields.state == "in-progress"
-
-
-def test_bind_of_a_different_item_stays_refused_after_a_failed_commit(project, ccpr_root, monkeypatch):
-    resolution, state = _start_later_run(project, ccpr_root)
-    first_id = make_work_item(project, type="epic")
-    monkeypatch.setattr(
-        runs, "commit_boundary", lambda *a, **k: (_ for _ in ()).throw(gitops.GitError("simulated"))
-    )
-    with pytest.raises(gitops.GitError):
-        _bind(resolution, project, state.run, first_id)
-
-    with pytest.raises(runs.WorkItemModeError, match="already"):
-        _bind(resolution, project, state.run, make_work_item(project, type="epic"))
-
-    assert runs.load_run(project, state.run).work_item == first_id
 
 
 def test_bind_of_a_closed_item_does_not_talk_about_starting(project, ccpr_root):
@@ -1788,7 +1727,7 @@ def test_an_os_error_inside_bind_keeps_its_own_type(project, ccpr_root, monkeypa
     def _boom(*args, **kwargs):
         raise FileNotFoundError("git is missing")
 
-    monkeypatch.setattr(runs, "commit_boundary", _boom)
+    monkeypatch.setattr(runs.gitops, "commit_only", _boom)
 
     with pytest.raises(FileNotFoundError, match="git is missing"):
         _bind(resolution, project, state.run, item_id)
@@ -1801,20 +1740,6 @@ def test_bind_on_a_missing_run_does_not_create_the_runs_dir(project, ccpr_root):
         _bind(resolution, project, "planning-ffff", "EPIC-1")
 
     assert not (project / ".ccpr-state" / "runs").exists()
-
-
-def test_an_unreadable_run_file_during_the_retry_check_becomes_a_run_file_error(project, ccpr_root, monkeypatch):
-    resolution, state = _start_later_run(project, ccpr_root)
-    item_id = make_work_item(project, type="epic")
-    _bind(resolution, project, state.run, item_id)
-
-    def _unreadable(path):
-        raise runs.document.DocumentReadError("simulated unreadable file")
-
-    monkeypatch.setattr(runs.document, "read_text_no_follow", _unreadable)
-
-    with pytest.raises(runs.RunFileError):
-        runs._run_file_is_committed(project, state.run)
 
 
 # -- start_sprint: one sprint per iteration of a per-sprint phase ---------------
@@ -1878,27 +1803,6 @@ def test_a_second_start_sprint_in_the_same_iteration_returns_the_recorded_sprint
     assert second.sprint == first.sprint == "APP Sprint 1"
     assert [s.name for s in workitems.FilesWorkItemProvider(project).list_sprints()] == ["APP Sprint 1"]
     assert git(project, "rev-list", "--count", "HEAD").strip() == commits_before
-
-
-def test_start_sprint_after_a_failed_commit_commits_the_recorded_sprint_without_a_second_one(
-    project, ccpr_root, monkeypatch
-):
-    resolution, state = _start_sprint_run(project, ccpr_root)
-    real_commit = runs.commit_boundary
-
-    def failing_commit(*args, **kwargs):
-        raise gitops.GitError("boom")
-
-    monkeypatch.setattr(runs, "commit_boundary", failing_commit)
-    with pytest.raises(gitops.GitError):
-        _start_sprint(resolution, project, state.run, project_key="APP")
-    monkeypatch.setattr(runs, "commit_boundary", real_commit)
-
-    retried = _start_sprint(resolution, project, state.run, project_key="APP")
-
-    assert retried.sprint == "APP Sprint 1"
-    assert [s.name for s in workitems.FilesWorkItemProvider(project).list_sprints()] == ["APP Sprint 1"]
-    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} sprint"
 
 
 def test_start_sprint_is_refused_in_a_phase_that_does_not_repeat(project, ccpr_root):
@@ -1969,7 +1873,7 @@ def test_start_sprint_works_in_a_run_started_mid_flow_at_a_per_sprint_phase(proj
 
 def test_start_sprint_is_refused_once_the_gate_has_passed_when_no_sprint_is_recorded(project, ccpr_root):
     resolution, state = _start_sprint_run(project, ccpr_root)
-    runs.update(project, state.run, gate_passed=True)
+    runs.update(project, state.run, "test", gate_passed=True)
 
     with pytest.raises(runs.SprintNotAllowedError, match="gate"):
         _start_sprint(resolution, project, state.run, project_key="APP")
@@ -1983,6 +1887,7 @@ def test_start_sprint_returns_the_recorded_sprint_even_after_the_gate_has_passed
     runs.update(
         project,
         state.run,
+        "test",
         gate_passed=True,
         decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open", kind="repeat")],
     )
@@ -1996,7 +1901,7 @@ def test_start_sprint_returns_the_recorded_sprint_even_after_the_gate_has_passed
 def test_start_sprint_is_refused_while_a_decision_is_open(project, ccpr_root):
     resolution, state = _start_sprint_run(project, ccpr_root)
     runs.update(
-        project, state.run, decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open", kind="repeat")]
+        project, state.run, "test", decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open", kind="repeat")]
     )
 
     with pytest.raises(runs.SprintNotAllowedError, match="decision"):

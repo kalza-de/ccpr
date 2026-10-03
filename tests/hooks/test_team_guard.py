@@ -126,7 +126,7 @@ def _start_run(project_root, recipe_id="guard-test", *, gate_passed=False):
     assert resolution.errors == [], resolution.errors
     run_state = runs.start(resolution, recipe_id, project_root, REPO_ROOT)
     if gate_passed:
-        run_state = runs.update(project_root, run_state.run, gate_passed=True)
+        run_state = runs.update(project_root, run_state.run, "test", gate_passed=True)
     return run_state
 
 

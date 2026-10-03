@@ -784,15 +784,13 @@ def test_dod_with_multiple_criteria_evaluates_every_one_of_them(project, ccpr_ro
     assert [c.id for c in report.criteria] == ["dod[0]", "dod[1]"]
 
 
-def test_record_verdict_last_gate_write_does_not_strand_a_dod_close_that_fails_its_own_preflight(
+def test_a_dod_close_that_fails_its_own_preflight_leaves_the_run_file_committed_and_untouched(
     project, ccpr_root
 ):
-    """`record()` writes `last_gate` (verdict "passed") as a local, uncommitted
-    rewrite *before* `_advance()` attempts to close the run. For the DoD scope
-    `_advance()` calls `runs.close(..., mirror="done")`, whose provider
-    preflight can fail before the run file is touched. The local `last_gate`
-    write must never strand the run, even though it persists (uncommitted)
-    across a failed attempt.
+    """For the DoD scope `_advance()` calls `runs.close(..., mirror="done")`,
+    whose provider preflight can fail before the run file is touched. `record()`
+    writes nothing of its own ahead of a close, so the run is neither stranded
+    nor left with an uncommitted change, and a retry closes it.
     """
     build = _manifest("build")
     resolution = _resolution(
@@ -818,7 +816,7 @@ def test_record_verdict_last_gate_write_does_not_strand_a_dod_close_that_fails_i
 
     reloaded = runs.load_run(project, state.run)
     assert reloaded.status == "open"
-    assert reloaded.last_gate.verdict == "passed"  # the local write did happen
+    assert git(project, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
 
     (project / ".ccpr-state" / "workitems" / "wi-badbad.md").unlink()
     report = record_verdict(resolution, project, state.run, config, judgements={})
@@ -951,7 +949,7 @@ def test_pass_with_conditions_defer_parents_the_new_item_to_the_runs_epic(projec
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
     state = runs.start(resolution, "pb", project, ccpr_root)
-    runs.update(project, state.run, work_item=epic.fields.id)
+    runs.update(project, state.run, "test", work_item=epic.fields.id)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -972,7 +970,7 @@ def test_pass_with_conditions_defer_does_not_parent_to_a_non_epic_work_item(proj
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
     state = runs.start(resolution, "pb", project, ccpr_root)
-    runs.update(project, state.run, work_item=story.fields.id)
+    runs.update(project, state.run, "test", work_item=story.fields.id)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -1800,7 +1798,7 @@ def test_read_only_phase_gate_errors_when_no_baseline_is_recorded(project, ccpr_
     ro = _manifest("review", read_only=True)
     resolution = _resolution("pb", ["review"], {"review": ro})
     state = runs.start(resolution, "pb", project, ccpr_root)
-    runs.update(project, state.run, read_only_baseline=None)
+    runs.update(project, state.run, "test", read_only_baseline=None)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -1814,7 +1812,7 @@ def test_read_only_phase_gate_errors_when_the_baseline_is_for_a_different_phase(
     resolution = _resolution("pb", ["review"], {"review": ro})
     state = runs.start(resolution, "pb", project, ccpr_root)
     stale = dataclasses.replace(state.read_only_baseline, phase="some-other-phase")
-    runs.update(project, state.run, read_only_baseline=stale)
+    runs.update(project, state.run, "test", read_only_baseline=stale)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -1899,7 +1897,7 @@ def test_decide_gate_only_updates_the_targeted_decision_leaves_other_decisions_u
     other_decision = Decision(
         id="unrelated-decision", question="something else?", options=["a", "b"], state="open", kind="repeat"
     )
-    runs.update(project, state.run, decisions=[*updated.decisions, other_decision])
+    runs.update(project, state.run, "test", decisions=[*updated.decisions, other_decision])
 
     gate.decide(resolution, project, state.run, open_decision.id, "retry")
 
@@ -1920,7 +1918,7 @@ def test_pass_with_conditions_tolerates_a_recorded_outcome_when_the_phase_has_no
     triage = _manifest("triage", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["triage"], {"triage": triage})  # no outcomes declared
     state = runs.start(resolution, "pb", project, ccpr_root)
-    runs.update(project, state.run, outcome="bug")
+    runs.update(project, state.run, "test", outcome="bug")
     config = _config(commands={"checks": "false"})
 
     for _ in (1, 2, 3):
@@ -2960,7 +2958,7 @@ def _sprint_gate(project, ccpr_root, check, *, sprint=SPRINT, with_epic=True):
         work_items_config=FILES_WORK_ITEMS_CONFIG,
     )
     if sprint is not None:
-        runs.update(project, state.run, sprint=sprint)
+        runs.update(project, state.run, "test", sprint=sprint)
 
     def evaluate():
         return evaluate_report(resolution, project, state.run, _config()).criteria[0]
@@ -3304,7 +3302,7 @@ def test_next_iteration_starts_the_attempt_counter_at_zero(project, ccpr_root):
     record_verdict(resolution, project, run_id, config, judgements={})
     [repeat] = _open_decisions(project, run_id)
     # a stale counter, whatever left it behind, must not survive the new iteration
-    runs.update(project, run_id, gate_attempts=2)
+    runs.update(project, run_id, "test", gate_attempts=2)
     decide_repeat(resolution, project, run_id, repeat.id, "next-iteration")
     (project / "ok.flag").unlink()
 

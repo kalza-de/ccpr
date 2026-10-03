@@ -5,8 +5,7 @@
 disk. The transition functions (`step_done`, `record_outcome`,
 `gate_passed`, `decide`) are the only things allowed to change what
 `next_action()` will return next time: each rewrites the run file
-through `ccpr.engine.runs`, and a phase transition or a passed gate is
-committed to git as one boundary (see `ccpr.engine.runs.commit_boundary`).
+through `ccpr.engine.runs.update`, which commits exactly the run file at once.
 """
 
 from pathlib import Path
@@ -226,7 +225,7 @@ def test_next_action_raises_for_a_phase_not_in_the_recipe():
 # ---------------------------------------------------------------------------
 
 
-def test_step_done_marks_a_step_and_does_not_commit(project, ccpr_root):
+def test_step_done_marks_a_step_and_commits_it(project, ccpr_root):
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
     state = runs.start(resolution, "bugfix", project, ccpr_root)
     log_before = _log(project)
@@ -234,7 +233,8 @@ def test_step_done_marks_a_step_and_does_not_commit(project, ccpr_root):
     updated = flow.step_done(resolution, project, state.run, "implement")
 
     assert updated.steps_done == ["implement"]
-    assert _log(project) == log_before
+    assert len(_log(project)) == len(log_before) + 1
+    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} step-done"
 
 
 def test_step_done_rejects_a_step_not_in_the_current_phase(project, ccpr_root):
@@ -309,7 +309,7 @@ def test_record_outcome_rejects_a_phase_with_no_declared_outcomes(project, ccpr_
         flow.record_outcome(resolution, project, state.run, "anything")
 
 
-def test_record_outcome_does_not_commit(project, ccpr_root):
+def test_record_outcome_commits_the_outcome(project, ccpr_root):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -323,7 +323,8 @@ def test_record_outcome_does_not_commit(project, ccpr_root):
     updated = flow.record_outcome(resolution, project, state.run, "bug")
 
     assert updated.outcome == "bug"
-    assert _log(project) == log_before
+    assert len(_log(project)) == len(log_before) + 1
+    assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} outcome"
 
 
 def test_record_outcome_allows_overwriting_before_the_gate_passes(project, ccpr_root):
@@ -428,7 +429,7 @@ def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint(project, ccpr
     )
     state = runs.start(resolution, "bugfix", project, ccpr_root)
     flow.step_done(resolution, project, state.run, "implement")
-    runs.update(project, state.run, sprint="Sprint 1")
+    runs.update(project, state.run, "test", sprint="Sprint 1")
 
     updated = flow.gate_passed(resolution, project, state.run)
 
