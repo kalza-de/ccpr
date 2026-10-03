@@ -273,3 +273,16 @@ def test_the_architecture_manifest_makes_the_orchestrator_state_whether_a_consti
     text = " ".join(_read("p3-architecture", "manifest.md").split())
 
     assert 'say explicitly "no constitution file"' in text
+
+
+def test_the_p5_sprint_team_has_every_role_the_build_step_starts():
+    # The team guard lets a subagent start only if it is on the team or judges an exit
+    # criterion; build.md starts these three per item, so they must all be on the team.
+    build = _read("p5-sprint", "build.md")
+    team = _frontmatter("p5-sprint", "manifest.md")["team"]
+
+    for role in ("senior-developer", "code-reviewer", "qa-tester"):
+        assert f"`{role}`" in build, role
+        assert role in team, role
+    qa = [c for c in _frontmatter("p5-sprint", "manifest.md")["exit"] if c.get("by") == "qa-tester"]
+    assert qa and all(c.get("fresh") is True for c in qa), "a judge on the team must be a fresh instance"
