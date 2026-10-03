@@ -236,3 +236,16 @@ def test_an_unreadable_login_does_not_crash_the_mirror_notice_and_an_item_held_b
     )
     assert status_cmd._mirror_notice(open_run, held, provider("alice")) is None
     assert status_cmd._mirror_notice(open_run, held, provider("bob")) is not None
+
+
+def test_the_mirror_notice_also_fires_for_a_ready_item_the_start_did_not_move_on():
+    from types import SimpleNamespace
+
+    from ccpr.commands import status_cmd
+
+    provider = SimpleNamespace(acting_login=lambda: None)
+    ready = SimpleNamespace(fields=SimpleNamespace(id="X-1", state="ready"), assignee=None)
+
+    notice = status_cmd._mirror_notice(SimpleNamespace(status="open"), ready, provider)
+
+    assert "X-1 is ready, not in-progress" in notice

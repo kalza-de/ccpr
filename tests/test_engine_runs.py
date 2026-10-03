@@ -1533,6 +1533,15 @@ def test_bind_mirrors_the_work_item_to_in_progress(project, ccpr_root):
     assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "in-progress"
 
 
+def test_bind_mirrors_a_ready_work_item_to_in_progress_like_an_open_one(project, ccpr_root):
+    resolution, state = _start_later_run(project, ccpr_root)
+    item_id = make_work_item(project, type="epic", state="ready")
+
+    _bind(resolution, project, state.run, item_id)
+
+    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "in-progress"
+
+
 def test_a_bound_run_mirrors_its_work_item_on_close_as_usual(project, ccpr_root):
     resolution, state = _start_later_run(project, ccpr_root)
     item_id = make_work_item(project, type="epic")
