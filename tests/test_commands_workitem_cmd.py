@@ -700,7 +700,7 @@ def test_item_resolve_accept_and_reject_walk_the_acceptance_path(project, capsys
     assert run_item(project, "reject", item_id, "Criterion 2 fails.", "--json") == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["fields"]["state"] == "in-progress"
-    assert "## Acceptance" in payload["body"] and "Criterion 2 fails." in payload["body"]
+    assert "## Acceptance Log" in payload["body"] and "Criterion 2 fails." in payload["body"]
 
     run_item(project, "resolve", item_id)
     capsys.readouterr()

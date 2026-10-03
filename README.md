@@ -115,7 +115,7 @@ every role) appends a dated question under `## Open Questions` of a sprint item
 `item resolve <id>` (`senior-developer`, main session) moves `in-progress` to
 `resolved`; `item accept <id>` moves `resolved` to `done` and `item reject <id>
 "<reason>"` moves it back to `in-progress` with the reason dated under `##
-Acceptance` (both main session only). Design: ADR 0002.
+Acceptance Log` (both main session only). Design: ADR 0002.
 
 Sprints: an item carries at most one sprint. The `files` provider keeps the
 known sprints in `.ccpr-state/sprints.yml`; the sprint key is `project.key` of

@@ -149,7 +149,7 @@ def test_reject_moves_resolved_back_to_in_progress_and_records_the_dated_reason_
 
     assert result.fields.state == "in-progress"
     assert result.body == (
-        "Build it.\n\n## Open Questions\n\n- 2026-10-01: Old?\n\n## Acceptance\n\n- 2026-10-04: Criterion 2 fails.\n"
+        "Build it.\n\n## Open Questions\n\n- 2026-10-01: Old?\n\n## Acceptance Log\n\n- 2026-10-04: Criterion 2 fails.\n"
     )
 
 
@@ -158,3 +158,72 @@ def test_reject_needs_a_reason(provider):
 
     with pytest.raises(WorkItemValidationError, match="empty"):
         itemflow.reject(provider, item_id, " ", today=TODAY)
+
+
+# -- section handling: fences, line endings, trailing newline ------------------
+
+
+def test_a_heading_inside_a_fenced_block_is_not_the_section_and_does_not_end_it(provider):
+    body = "Intro.\n\n```\n## Open Questions\n- not a question\n```\n"
+    item_id = _item(provider, body=body)
+
+    result = itemflow.ask(provider, item_id, "Real?", today=TODAY)
+
+    assert result.body == body + "\n## Open Questions\n\n- 2026-10-04: Real?\n"
+
+
+def test_a_heading_inside_a_fence_does_not_end_the_section(provider):
+    body = "## Open Questions\n\n- 2026-10-01: Old?\n\n```\n## Not a heading\n```\n\n## Notes\n\nx\n"
+    item_id = _item(provider, body=body)
+
+    result = itemflow.ask(provider, item_id, "New?", today=TODAY)
+
+    assert result.body == (
+        "## Open Questions\n\n- 2026-10-01: Old?\n\n```\n## Not a heading\n```\n- 2026-10-04: New?\n\n## Notes\n\nx\n"
+    )
+
+
+def test_a_crlf_body_gets_a_crlf_entry():
+    # Pure function: the files provider reads bodies with universal newlines.
+    body = "Intro.\r\n\r\n## Open Questions\r\n\r\n- old\r\n"
+
+    result = itemflow._append_to_section(body, itemflow.QUESTIONS_HEADING, "- new")
+
+    assert result == "Intro.\r\n\r\n## Open Questions\r\n\r\n- old\r\n- new\r\n"
+
+
+def test_a_new_section_in_a_crlf_body_uses_crlf():
+    result = itemflow._append_to_section("Intro.\r\nMore.\r\n", itemflow.QUESTIONS_HEADING, "- new")
+
+    assert result == "Intro.\r\nMore.\r\n\r\n## Open Questions\r\n\r\n- new\r\n"
+
+
+def test_a_body_without_a_trailing_newline_keeps_none():
+    new_section = itemflow._append_to_section("Intro.", itemflow.QUESTIONS_HEADING, "- A")
+    existing = itemflow._append_to_section("## Open Questions\n\n- old", itemflow.QUESTIONS_HEADING, "- B")
+
+    assert new_section == "Intro.\n\n## Open Questions\n\n- A"
+    assert existing == "## Open Questions\n\n- old\n- B"
+
+
+def test_an_empty_body_gets_just_the_new_section(provider):
+    item_id = _item(provider, body="")
+
+    assert itemflow.ask(provider, item_id, "A?", today=TODAY).body == "## Open Questions\n\n- 2026-10-04: A?\n"
+
+
+def test_a_heading_that_only_starts_like_the_section_creates_a_new_one(provider):
+    item_id = _item(provider, body="## Open Questions (old)\n\n- x\n")
+
+    result = itemflow.ask(provider, item_id, "New?", today=TODAY)
+
+    assert result.body == "## Open Questions (old)\n\n- x\n\n## Open Questions\n\n- 2026-10-04: New?\n"
+
+
+def test_reject_does_not_write_into_the_acceptance_criteria_section(provider):
+    body = "## Acceptance\n\n- it works\n"
+    item_id = _item(provider, state="resolved", body=body)
+
+    result = itemflow.reject(provider, item_id, "It does not.", today=TODAY)
+
+    assert result.body == body + "\n## Acceptance Log\n\n- 2026-10-04: It does not.\n"
