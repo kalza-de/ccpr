@@ -9,7 +9,7 @@ import pytest
 
 from ccpr import cli
 from ccpr.commands import config_cmd, inbox_cmd, runs_cmd, sprint_cmd, steps_cmd, workitem_cmd
-from ccpr.hooks import engine_commands
+from ccpr.hooks import engine_commands, state
 
 # command word -> the parser `ccpr <command>` really parses with.
 GROUP_PARSERS = {
@@ -38,8 +38,7 @@ def test_every_command_with_subcommands_has_a_parser_in_this_test():
     with_subcommands = (
         set(engine_commands.TRANSITION_SUBCOMMANDS)
         | engine_commands.WORK_ITEM_COMMANDS
-        | engine_commands.EXEMPT_COMMANDS
-        | {"step"}
+        | {"config", "step"}
     )
 
     assert with_subcommands == set(GROUP_PARSERS)
@@ -62,7 +61,24 @@ def test_transition_and_read_only_subcommands_do_not_overlap(command):
 
 def test_a_command_that_is_a_transition_as_a_whole_covers_all_its_subcommands():
     assert "step" in engine_commands.TRANSITION_COMMANDS
-    assert _subcommands(steps_cmd.build_step_parser()) == {"done"}
+    assert _subcommands(steps_cmd.build_step_parser()) == {"done"}, (
+        "a new `ccpr step` subcommand must be classified in the hooks (engine_commands / state) first"
+    )
+
+
+GUARDED_BY_STATE = {
+    "item": (state.WORK_ITEM_MUTATIONS["item"], state.WORK_ITEM_READ_ONLY["item"]),
+    "milestone": (state.WORK_ITEM_MUTATIONS["milestone"], state.WORK_ITEM_READ_ONLY["milestone"]),
+    "config": (state.CONFIG_WRITES, state.CONFIG_READ_ONLY),
+}
+
+
+@pytest.mark.parametrize("command", sorted(GUARDED_BY_STATE))
+def test_each_subcommand_of_item_milestone_and_config_is_either_guarded_or_read_only(command):
+    guarded, read_only = GUARDED_BY_STATE[command]
+
+    assert not guarded & read_only
+    assert _subcommands(GROUP_PARSERS[command]()) == guarded | read_only
 
 
 def test_the_hook_sets_name_no_command_the_cli_lacks():
@@ -75,7 +91,7 @@ def test_the_hook_sets_name_no_command_the_cli_lacks():
     )
 
     assert commands <= set(cli.ENGINE_COMMANDS)
-    assert engine_commands.EXEMPT_COMMANDS.isdisjoint(cli.ENGINE_COMMANDS)
+    assert "config" not in cli.ENGINE_COMMANDS
 
 
 @pytest.mark.parametrize("command", sorted(cli.READ_ONLY_SUBCOMMANDS))
