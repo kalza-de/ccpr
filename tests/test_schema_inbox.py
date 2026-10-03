@@ -74,13 +74,14 @@ def test_summary_must_not_contain_a_newline():
     assert any("summary" in i.reason for i in issues)
 
 
-def test_summary_must_not_exceed_max_length():
+def test_summary_length_is_not_a_load_error():
+    # Over-long summaries are repaired by ingest (truncated), not rejected here.
     data = {**VALID, "summary": "x" * 500}
 
     instance, issues = load_dataclass(data, InboxEntry)
 
-    assert instance is None
-    assert any("summary" in i.reason for i in issues)
+    assert issues == []
+    assert instance.summary == "x" * 500
 
 
 def test_source_run_is_optional():

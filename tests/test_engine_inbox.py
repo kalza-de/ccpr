@@ -110,6 +110,56 @@ def test_fingerprint_is_stable_across_whitespace_variants(project):
     assert fp_a == fp_b
 
 
+def test_overlong_summary_is_truncated_with_ellipsis_and_the_full_text_moves_to_the_body(project):
+    full = "word " * 60  # 300 chars once trailing space is trimmed
+    full = full.strip()
+    _write_incoming(project, "long.md", summary=full, body="Existing context.\n")
+
+    result = inbox.ingest(project)
+
+    assert len(result.created) == 1 and not result.rejected
+    entry = inbox.list_entries(project)[0]
+    assert len(entry.summary) == 200
+    assert entry.summary.endswith("…")
+    assert entry.summary == full[:199] + "…"
+    text = (_entries_dir(project) / f"{entry.fingerprint}.md").read_text(encoding="utf-8")
+    body = text.split("---\n", 2)[2]
+    assert body == f"{full}\n\nExisting context.\n"
+
+
+def test_overlong_summary_without_a_body_puts_the_full_text_in_the_body(project):
+    full = "y" * 250
+    _write_incoming(project, "long.md", summary=full, body="")
+
+    inbox.ingest(project)
+
+    entry = inbox.list_entries(project)[0]
+    text = (_entries_dir(project) / f"{entry.fingerprint}.md").read_text(encoding="utf-8")
+    assert text.split("---\n", 2)[2] == f"{full}\n"
+
+
+def test_fingerprint_of_an_overlong_summary_is_computed_from_the_truncated_summary(project):
+    _write_incoming(project, "a.md", summary="z" * 250)
+    first = inbox.ingest(project)
+    _write_incoming(project, "b.md", summary="z" * 199 + "…")  # exactly what the truncation yields
+
+    second = inbox.ingest(project)
+
+    assert len(first.created) == 1
+    assert len(second.duplicates) == 1
+
+
+def test_summary_of_exactly_the_limit_is_left_alone(project):
+    _write_incoming(project, "edge.md", summary="e" * 200, body="ctx\n")
+
+    inbox.ingest(project)
+
+    entry = inbox.list_entries(project)[0]
+    assert entry.summary == "e" * 200
+    text = (_entries_dir(project) / f"{entry.fingerprint}.md").read_text(encoding="utf-8")
+    assert text.split("---\n", 2)[2] == "ctx\n"
+
+
 # -- deduplication --------------------------------------------------------
 
 
