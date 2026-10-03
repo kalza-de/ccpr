@@ -138,10 +138,10 @@ def test_a_session_without_a_result_is_parked_by_the_runner_with_its_log(tmp_pat
     assert result.returncode == 0, result.stdout + result.stderr
     assert _state(project_root, item) == "open"
     body = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
-    assert f"session ended without result ({expected}); log: " in body
+    assert f"session ended without result ({expected}); branch item/{item} does not exist; log: " in body
     log_dir = project_root / ".git" / "ccpr" / "runner" / run_id
     assert [p.name for p in log_dir.glob(f"*-{item}.log")]
-    assert str(log_dir) in body
+    assert f"log: ccpr/runner/{run_id}/" in body and str(tmp_path) not in body, "no local path into a shared tracker"
 
 
 def test_a_session_that_outlives_the_timeout_is_killed_and_the_item_parked(tmp_path):
@@ -490,3 +490,44 @@ def test_the_allowed_tools_cover_the_ccpr_wrapper_the_git_subcommands_of_build_a
         assert f"Bash({command})" in rules and f"Bash({command} *)" in rules, command
     assert not any("git push" in rule or "git reset" in rule or "rm " in rule for rule in rules)
     assert "Bash(None)" not in sprintrun.allowed_tools(None)
+
+
+def test_a_park_text_says_whether_the_items_branch_is_merged(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    merged = _item(project_root, "A", priority="high")
+    unmerged = _item(project_root, "B")
+
+    result = _run(project_root, tmp_path, {merged: [["merge"]], unmerged: [], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    body = json.loads(run_ccpr(project_root, "item", "show", merged, "--json").stdout)["body"]
+    assert f"branch item/{merged} is merged into " in body
+
+
+def test_the_summary_names_the_item_whose_session_was_interrupted(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    process = subprocess.Popen(
+        [sys.executable, str(project_root / ".ccpr" / "bin" / "ccpr"), "sprint", "run"],
+        cwd=project_root, env=_env(tmp_path, {item: [["sleep", 60]]}),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    for _ in range(100):
+        if _calls(tmp_path):
+            break
+        time.sleep(0.1)
+    process.send_signal(signal.SIGTERM)
+    out, _err = process.communicate(timeout=30)
+
+    assert f"interrupted while working on {item}" in out
+
+
+def test_a_step_a_session_marked_done_while_items_are_still_pickable_stops_the_runner(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    first = _item(project_root, "A", priority="high")
+    _item(project_root, "B")
+
+    result = _run(project_root, tmp_path, {first: [["resolve"], ["merge"], ["accept"], ["step-done"]]})
+
+    assert result.returncode == 1
+    assert "was marked done by a session while" in result.stdout
