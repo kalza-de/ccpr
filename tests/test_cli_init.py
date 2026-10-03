@@ -247,3 +247,28 @@ def test_ccpr_own_dev_checkout_has_no_detectable_project_root(tmp_path):
 
     assert result.returncode == 2
     assert "project root" in result.stderr.lower()
+
+
+def test_init_commits_the_state_placeholders_and_the_ignore_for_transient_files_and_nothing_else(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    for key, value in (("user.email", "t@example.com"), ("user.name", "T")):
+        subprocess.run(["git", "config", key, value], cwd=project, check=True)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    shown = subprocess.run(
+        ["git", "show", "--name-only", "--format=%s", "HEAD"], cwd=project, capture_output=True, text=True, check=True
+    ).stdout.split("\n")
+    assert shown[0] == "chore(ccpr): init state directories"
+    assert sorted(p for p in shown[1:] if p) == [
+        ".ccpr-state/.gitignore",
+        ".ccpr-state/inbox/incoming/.gitkeep",
+        ".ccpr-state/runs/.gitkeep",
+    ]
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--", ".ccpr-state"], cwd=project, capture_output=True, text=True, check=True
+    ).stdout
+    assert status == ""
