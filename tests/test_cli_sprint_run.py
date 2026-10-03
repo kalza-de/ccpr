@@ -218,7 +218,7 @@ def test_the_same_item_picked_twice_in_a_row_stops_the_runner(tmp_path, monkeypa
     monkeypatch.setattr(itemflow, "ask", lambda *a, **k: None)
 
     result = sprintrun.run_sprint(
-        ctx.resolution, project_root, run_id, provider, claude_bin="claude", timeout=5,
+        ctx.resolution, project_root, run_id, lambda: provider, claude_bin="claude", timeout=5,
         say=lambda line: None, run_session=lambda argv, cwd, log, timeout, env=None: 0,
     )
 
@@ -239,7 +239,7 @@ def test_a_failing_park_stops_the_runner_with_an_error(tmp_path, monkeypatch):
     monkeypatch.setattr(itemflow, "ask", failing_ask)
 
     result = sprintrun.run_sprint(
-        ctx.resolution, project_root, run_id, provider, claude_bin="claude", timeout=5,
+        ctx.resolution, project_root, run_id, lambda: provider, claude_bin="claude", timeout=5,
         say=lambda line: None, run_session=lambda argv, cwd, log, timeout, env=None: 0,
     )
 
@@ -257,7 +257,7 @@ def test_ctrl_c_stops_cleanly_after_the_child_was_dealt_with(tmp_path):
         raise KeyboardInterrupt
 
     result = sprintrun.run_sprint(
-        ctx.resolution, project_root, run_id, provider, claude_bin="claude", timeout=5,
+        ctx.resolution, project_root, run_id, lambda: provider, claude_bin="claude", timeout=5,
         say=lambda line: None, run_session=interrupted,
     )
 
@@ -406,3 +406,50 @@ def test_sigterm_ends_the_runner_like_ctrl_c_with_a_summary_and_exit_130(tmp_pat
 
     assert process.returncode == 130
     assert "stopped: interrupted" in out
+
+
+class _ListingCachingProvider:
+    """Wraps a provider like the tracker one behaves: `list_items` is cached for the
+    life of the instance (dropped only by the instance's own writes); `get_item` is live.
+    """
+
+    def __init__(self, inner):
+        self._inner = inner
+        self._listing = None
+
+    def list_items(self, **filters):
+        if self._listing is None:
+            self._listing = self._inner.list_items()
+        return [i for i in self._listing if all(getattr(i.fields, k) == v for k, v in filters.items() if v is not None)]
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+
+def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_pick_a_done_item_again(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    ctx = context.build_context(project_root / ".ccpr", project=str(project_root))
+    out_of_band = workitems.get_provider(ctx.project_root, ctx.config.work_items)
+
+    def session_that_builds_and_accepts(argv, cwd, log, timeout, env=None):
+        for step in (["checkout", "-q", "-b", f"item/{item}"], ["commit", "-q", "--allow-empty", "-m", "feat: work"],
+                     ["checkout", "-q", "-"], ["merge", "-q", "--no-ff", "-m", f"feat: A ({item})", f"item/{item}"]):
+            git(project_root, *step)
+        out_of_band.update_item(item, state="done")
+        return 0
+
+    created = []
+
+    def make_provider():
+        created.append(_ListingCachingProvider(workitems.get_provider(ctx.project_root, ctx.config.work_items)))
+        return created[-1]
+
+    result = sprintrun.run_sprint(
+        ctx.resolution, project_root, run_id, make_provider, claude_bin="claude", timeout=5,
+        say=lambda line: None, run_session=session_that_builds_and_accepts,
+    )
+
+    assert result.done == [item]
+    assert "loop guard" not in (result.stopped or "")
+    assert len(created) >= 2  # a fresh provider for each read, not one for the whole run
