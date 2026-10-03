@@ -78,6 +78,7 @@ Resolution rules, the same for every subcommand:
 | `runs` | List open runs (invalid run files as issues). |
 | `runs start <recipe> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."] [--take-over]` | Start a run; `--at-phase` starts later, only at a phase boundary, with a mandatory reason. Binds the session if `CCPR_SESSION_ID` is set. A work item is set `in-progress` and assigned to your tracker login. The start is refused (exit `4`, nothing written) when the item is `in-progress` with no open run in this clone, or assigned to someone else; `--take-over` overrides that, only after a human confirmed. |
 | `runs select <run-id>` | Bind the session to an open run. |
+| `runs abandon <run-id> --reason <text>` | Human only (a permission prompt in the main session, denied to subagents). Ends a run without completing it (wrong recipe, changed mind). An open run is closed like an abort: one commit with the reason, its work item back to `open` under the abort rules, bindings removed; an already closed run is refused. A run file that does not load or cannot be trusted (old format, schema error, conflict markers, differs from `HEAD`, never committed) is deleted instead, in one commit with the reason (an untracked file is just removed); the tracker is not touched, and a work item still visible in the file is named with the `ccpr item set <id> --state open` to run by hand. |
 | `runs bind <item-id> [--take-over]` | Give a run of a `work_item.mode: later` recipe its work item (typically the epic) once it exists; one-time, then mirrored like a work item given at start, with the same claim check and `--take-over`. |
 | `sprint start` | In a phase with `repeat: per-sprint`: create the next sprint (`<KEY> Sprint <N>`, N one above the highest existing number for that key) and record it for the current iteration. Idempotent within an iteration (also after its gate passed); a new iteration or phase resets it. Refused, when none is recorded yet, after the gate passed or while a decision is open. Main session only. |
 | `sprint list` | Read-only: the project's sprints. |
@@ -94,7 +95,9 @@ Resolution rules, the same for every subcommand:
 
 There is deliberately no `runs close`: a run closes only when `gate`
 passes a definition of done or a phase with an `end:...`/`handoff:...`
-outcome, or via `decide ... abort`.
+outcome, or via `decide ... abort`. `runs abandon` is the human-only exception:
+it ends a run without completing it and is the way out of a run file that no
+longer loads; it sets no field to a value of the caller's choosing.
 
 Exit codes: `0` ok, `1` engine/validation error or a recorded `failed`
 verdict, `2` usage error (incl. a partial or misdirected `gate --judge`), `3` nothing to do (e.g. no open run),
@@ -376,9 +379,9 @@ input blocks rather than allows) and context hooks (they never block):
   command naming `.ccpr-state`, `.ccpr/`, `.git` and the like is denied
   outright, reads included (use Read/Grep or `ccpr status`); invoking
   `.ccpr/bin/ccpr` is exempt. It also keeps engine
-  transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind`,
+  transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind|abandon`,
   `inbox ingest|mark-seen|resolve`) with the main session: a subagent's attempt is denied.
-  In the main session, `ccpr decide` and `ccpr gate --judge` on a `manual`
+  In the main session, `ccpr decide`, `ccpr runs abandon` and `ccpr gate --judge` on a `manual`
   criterion (or one whose type cannot be determined) raise a permission
   prompt for the human instead of running. The confirmation needs a
   permission prompt: `bypassPermissions` and `dontAsk` cannot show one and

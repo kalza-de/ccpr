@@ -123,7 +123,15 @@ commit: its failure raises `WorkItemMirrorError` naming the fix (`ccpr item
 set <id> --state ...`), and the commit body names the item and the mirror. There is
 deliberately no `ccpr runs close`; a direct close would be the raw state
 setter the CLI must not expose (`tests/test_cli_engine_no_backdoor.py`
-checks this statically).
+checks this statically). The one exception is `ccpr runs abandon <run>
+--reason`, human only (a permission prompt in the main session, denied to
+subagents like `decide`): a run may need to end without completing (wrong
+recipe, changed mind), and a run file written by an older ccpr or otherwise
+broken no longer loads, so nothing else could end it. It is not a raw state
+setter: it takes no field value from the caller, only ever writes `closed`
+(an open, trusted run, mirrored back like an abort) or deletes the file
+(anything that cannot be trusted; HEAD's history keeps it), never goes through
+the tamper check it is the way out of, and records the reason in its commit.
 
 **The inbox collects; it blocks a gate only where a recipe asks for it.** Agents file out-of-scope
 findings as new files in `.ccpr-state/inbox/incoming/`. `ccpr inbox
