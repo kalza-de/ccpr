@@ -154,3 +154,12 @@ def test_no_tool_may_write_the_item_file_directly(tmp_path, tool_name, agent_typ
 @pytest.mark.parametrize("agent_type", [MAIN, "project-planner", "senior-developer"])
 def test_bash_may_not_edit_the_item_file_even_through_a_glob_of_the_state_dir(tmp_path, agent_type):
     assert not _allowed(tmp_path, "sed -i 's/state: open/state: ready/' .ccpr-state/workitems/*.md", agent_type).allowed
+
+
+@pytest.mark.parametrize("agent_type", [MAIN, *AGENTS])
+def test_every_role_may_ask_which_item_is_next(tmp_path, agent_type):
+    assert _allowed(tmp_path, "ccpr sprint next-item --json", agent_type).allowed
+
+
+def test_starting_a_sprint_stays_the_main_sessions(tmp_path):
+    assert not _allowed(tmp_path, "ccpr sprint start", "senior-developer").allowed

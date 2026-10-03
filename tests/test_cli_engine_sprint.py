@@ -139,3 +139,72 @@ def test_sprint_without_a_subcommand_is_a_usage_error(tmp_path):
 
     assert result.returncode == 2
     assert "start" in result.stderr and "list" in result.stderr
+
+
+# -- sprint next-item ---------------------------------------------------------
+
+
+def _add_item(project_root, title, *args):
+    added = run_ccpr(project_root, "item", "add", "--title", title, "--type", "story", "--priority", "medium", "--json", *args)
+    assert added.returncode == 0, added.stderr
+    return json.loads(added.stdout)["fields"]["id"]
+
+
+def test_sprint_next_item_names_the_next_ready_item_and_exits_zero(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path)
+    run_ccpr(project_root, "sprint", "start")
+    item = _add_item(project_root, "Build me", "--state", "ready", "--sprint", "project Sprint 1")
+
+    result = run_ccpr(project_root, "sprint", "next-item", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["sprint"] == "project Sprint 1"
+    assert payload["item"]["id"] == item and payload["item"]["title"] == "Build me"
+    assert payload["remaining"] == []
+
+
+def test_sprint_next_item_exits_three_and_says_why_when_nothing_is_pickable(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path)
+    run_ccpr(project_root, "sprint", "start")
+    waiting = _add_item(project_root, "Not ready", "--sprint", "project Sprint 1")
+
+    result = run_ccpr(project_root, "sprint", "next-item", "--json")
+
+    assert result.returncode == 3, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["item"] is None
+    assert payload["remaining"][0]["id"] == waiting and "not ready" in payload["remaining"][0]["reason"]
+
+
+def test_sprint_next_item_in_text_names_the_item_or_the_reasons(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path)
+    run_ccpr(project_root, "sprint", "start")
+    waiting = _add_item(project_root, "Not ready", "--sprint", "project Sprint 1")
+
+    nothing = run_ccpr(project_root, "sprint", "next-item")
+    ready = _add_item(project_root, "Go", "--state", "ready", "--sprint", "project Sprint 1")
+    picked = run_ccpr(project_root, "sprint", "next-item")
+
+    assert nothing.returncode == 3 and "nothing pickable" in nothing.stdout and waiting in nothing.stdout
+    assert picked.returncode == 0 and picked.stdout.splitlines()[0].startswith(f"next: {ready}")
+
+
+def test_sprint_next_item_without_a_started_sprint_is_an_error_pointing_to_sprint_start(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path)
+
+    result = run_ccpr(project_root, "sprint", "next-item")
+
+    assert result.returncode == 1
+    assert "sprint start" in result.stderr
+
+
+def test_sprint_next_item_changes_nothing(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path)
+    run_ccpr(project_root, "sprint", "start")
+    _add_item(project_root, "Go", "--state", "ready", "--sprint", "project Sprint 1")
+    before = run_ccpr(project_root, "item", "list", "--json").stdout
+
+    run_ccpr(project_root, "sprint", "next-item")
+
+    assert run_ccpr(project_root, "item", "list", "--json").stdout == before
