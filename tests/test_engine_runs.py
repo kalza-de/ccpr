@@ -1987,3 +1987,20 @@ def test_a_run_file_with_a_stray_separator_line_is_not_taken_for_a_conflict(proj
         runs.load_run(project, state.run)
 
     assert "merge conflict" not in str(caught.value)
+
+
+def test_start_sprint_names_the_created_sprint_when_recording_it_in_the_run_fails(project, ccpr_root, monkeypatch):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    real_commit_only = gitops.commit_only
+
+    def _reject_the_run_commit(repo_root, path, message):
+        if f"{state.run} sprint" in message:
+            raise gitops.GitError("simulated git-hook rejection")
+        return real_commit_only(repo_root, path, message)
+
+    monkeypatch.setattr(runs.gitops, "commit_only", _reject_the_run_commit)
+
+    with pytest.raises(runs.SprintNotRecordedError, match="APP Sprint 1"):
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert runs.load_run(project, state.run).sprint is None

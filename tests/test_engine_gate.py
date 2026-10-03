@@ -1169,6 +1169,42 @@ def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_tw
     assert len(calls) == 1
 
 
+def test_pass_with_conditions_names_the_created_items_when_recording_the_decision_itself_fails(
+    project, ccpr_root, monkeypatch
+):
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, work_item_mode="optional",
+        dod=[CommandCriterion(type="command", run="checks")],
+    )
+    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    config_fail = _config(commands={"checks": "false"})
+    record_verdict(resolution, project, state.run, config_fail, judgements={})
+    decision = _fail_three_times(resolution, project, state.run, config_fail)
+    real_commit_only = gitops.commit_only
+
+    def _reject_the_decision_commit(repo_root, path, message):
+        if "gate-decision" in message:
+            raise gitops.GitError("simulated git-hook rejection")
+        return real_commit_only(repo_root, path, message)
+
+    monkeypatch.setattr(runs.gitops, "commit_only", _reject_the_decision_commit)
+
+    with pytest.raises(gate.DeferredItemCreationError) as excinfo:
+        gate.decide(
+            resolution, project, state.run, decision.id, "pass-with-conditions",
+            defer=["fix the check before shipping"], config=config_fail,
+        )
+
+    [created] = [i.fields.id for i in FilesWorkItemProvider(project).list_items() if i.fields.id != item.fields.id]
+    assert created in str(excinfo.value)
+    assert "--item" in str(excinfo.value)
+    assert next(d for d in runs.load_run(project, state.run).decisions if d.id == decision.id).state == "open"
+
+
 @pytest.mark.parametrize(
     "failure",
     [gitops.GitError("simulated git-hook rejection"), OSError("simulated full disk"), runs.RunFileError("simulated")],
