@@ -135,3 +135,28 @@ def test_an_answered_question_is_history_not_a_blocker_in_the_reasons(provider):
 
     reason = {r.id: r.reason for r in result.remaining}[item_id]
     assert "not ready" in reason and "open question" not in reason
+
+
+def test_a_dependency_missing_from_the_projects_listing_blocks_without_being_fetched(provider):
+    class _Listing:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def list_items(self, **filters):
+            return self._inner.list_items(**filters)
+
+        def get_item(self, item_id):
+            raise AssertionError(f"{item_id} must not be fetched")
+
+    item_id = _add(provider, "needs another project's issue", state="ready")
+    stored = provider.get_item(item_id)
+    stored.fields.depends_on = ["OTHER-7"]  # as a tracker link to another project reads back
+
+    class _WithForeignDependency(_Listing):
+        def list_items(self, **filters):
+            return [stored if i.fields.id == item_id else i for i in self._inner.list_items(**filters)]
+
+    result = sprintitems.next_item(_WithForeignDependency(provider), SPRINT)
+
+    assert result.item is None
+    assert result.remaining[0].reason == "depends on OTHER-7 (unknown: not an item of this project)"

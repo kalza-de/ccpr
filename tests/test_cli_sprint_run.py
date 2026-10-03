@@ -531,3 +531,18 @@ def test_a_step_a_session_marked_done_while_items_are_still_pickable_stops_the_r
 
     assert result.returncode == 1
     assert "was marked done by a session while" in result.stdout
+
+
+def test_the_runner_refuses_up_front_when_the_tracker_cannot_set_resolved(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    ctx = context.build_context(project_root / ".ccpr", project=str(project_root))
+
+    class _NoResolved:
+        def check_states_settable(self, states):
+            raise workitems.WorkItemValidationError("state_map has no entry for resolved")
+
+    with pytest.raises(workitems.WorkItemValidationError, match="resolved"):
+        sprintrun.run_sprint(
+            ctx.resolution, project_root, run_id, _NoResolved, claude_bin="claude", timeout=5,
+            say=lambda line: None, run_session=lambda *a, **k: pytest.fail("no session may start"),
+        )

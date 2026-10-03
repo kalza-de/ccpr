@@ -2492,3 +2492,14 @@ def test_youtrack_also_refuses_ready_while_the_ticket_has_an_open_question(fake,
         mapped.create_item(title="Y", type="story", priority="low", state="ready", body=asked)
     answered = "T.\n\n## Answered Questions\n\n- 2026-10-04: Which? -- Answer: this\n"
     assert mapped.update_item(item.fields.id, body=answered, state="ready").fields.state == "ready"
+
+
+def test_a_youtrack_project_without_a_resolved_mapping_cannot_set_the_runner_states(provider, fake, tmp_path):
+    with pytest.raises(WorkItemValidationError) as excinfo:
+        provider.check_states_settable(("open", "in-progress", "resolved", "done"))
+
+    assert "resolved" in str(excinfo.value) and "work_items.youtrack.state_map" in str(excinfo.value)
+    mapped = YouTrackWorkItemProvider(
+        tmp_path, make_config(state_map={**STATE_MAP, "resolved": "Verified"}), token=fake.token, request_json=fake
+    )
+    mapped.check_states_settable(("open", "in-progress", "resolved", "done"))
