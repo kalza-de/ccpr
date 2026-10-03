@@ -1892,6 +1892,8 @@ def test_setup_commit_exemption_allows_the_fixed_forms_for_the_main_session(
         "git add -- .ccpr | cat",
         "git add -- .ccpr || true",
         "git add -- .ccpr\n.gitmodules",
+        "git add -- .ccpr .ccpr/bin/ccpr",
+        "git commit -m 'chore: set up ccpr' -- .ccpr .ccpr/bin/ccpr",
         "git add -- .ccpr $(whoami)",
         "git add -- .ccpr `whoami`",
         "git add -- .ccpr > out.txt",
@@ -1923,3 +1925,34 @@ def test_setup_commit_exemption_does_not_lift_anything_else(tmp_path, command):
     )
 
     assert not result.allowed
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git show HEAD:.ccpr/bin/ccpr",
+        "git ls-tree HEAD:.ccpr/",
+        "git restore :.ccpr/x",
+        "git checkout -- :.ccpr/bin/x",
+        "git -C.ccpr/ checkout -- x",
+        "make -C.ccpr/phases",
+        "git add :.ccpr",
+        "git restore :^.ccpr",
+    ],
+)
+def test_bash_ccpr_directory_in_pathspec_or_option_glued_forms_is_denied(tmp_path, command):
+    result = _decide(_payload(tool_name="Bash", tool_input={"command": command}), project_root=tmp_path)
+
+    assert not result.allowed
+
+
+def test_setup_commit_exemption_is_off_in_an_unattended_session(tmp_path):
+    commands, _ = _setup_commit_commands()
+
+    for command in commands:
+        result = decide(
+            _payload(tool_name="Bash", tool_input={"command": command}),
+            ccpr_root=REPO_ROOT,
+            env={"CLAUDE_PROJECT_DIR": str(tmp_path), "CCPR_UNATTENDED": "1"},
+        )
+        assert not result.allowed, command
