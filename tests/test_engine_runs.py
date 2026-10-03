@@ -1235,22 +1235,102 @@ def test_start_removes_its_run_file_again_when_its_commit_fails(project, ccpr_ro
     assert git(project, "status", "--porcelain", "--untracked-files=all").strip() == ""
 
 
-def test_an_update_whose_commit_fails_leaves_the_new_state_uncommitted_and_the_next_read_names_the_fix(
-    project, ccpr_root
-):
+def test_an_update_whose_commit_is_rejected_by_a_hook_restores_the_previous_file(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
-    run_file = f".ccpr-state/runs/{state.run}.md"
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    before = run_file.read_text()
     _reject_commits_with_a_hook(project)
 
     with pytest.raises(gitops.GitError, match="hookrejected"):
         runs.update(project, state.run, "test", milestone="write-tests")
 
-    assert git(project, "diff", "--cached", "--name-only") == ""  # unstaged: checkout reaches HEAD's version
-    with pytest.raises(runs.RunTamperedError, match=f"git checkout -- {run_file}"):
-        runs.load_run(project, state.run)
-    git(project, "checkout", "--", run_file)
+    assert run_file.read_text() == before
+    assert git(project, "status", "--porcelain").strip() == ""
     assert runs.load_run(project, state.run).milestone is None
+
+
+def test_an_update_whose_commit_meets_an_index_lock_that_appeared_after_the_idle_check_restores_the_file(
+    project, ccpr_root, monkeypatch
+):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    before = run_file.read_text()
+    lock = project / ".git" / "index.lock"
+    real_commit_only = gitops.commit_only
+
+    def _lock_then_commit(*args, **kwargs):
+        lock.write_text("")
+        return real_commit_only(*args, **kwargs)
+
+    monkeypatch.setattr(runs.gitops, "commit_only", _lock_then_commit)
+
+    with pytest.raises(gitops.GitIndexLockedError):
+        runs.update(project, state.run, "test", milestone="write-tests")
+
+    lock.unlink()
+    assert run_file.read_text() == before
+    assert git(project, "status", "--porcelain").strip() == ""
+
+
+def test_an_update_while_git_is_busy_is_refused_before_the_file_is_written(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    before = run_file.read_text()
+    (project / ".git" / "index.lock").write_text("")
+
+    with pytest.raises(gitops.GitIndexLockedError):
+        runs.update(project, state.run, "test", milestone="write-tests")
+
+    assert run_file.read_text() == before
+
+
+def test_a_failing_restore_does_not_hide_the_commit_error(project, ccpr_root, monkeypatch):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    def _commit_fails(*args, **kwargs):
+        raise gitops.GitError("the commit error")
+
+    def _restore_fails(*args, **kwargs):
+        raise OSError("the restore error")
+
+    monkeypatch.setattr(runs.gitops, "commit_only", _commit_fails)
+    monkeypatch.setattr(runs.atomic, "write_atomic", lambda path, text, *a, **k: _restore_fails() if "milestone: null" in text else None)
+
+    with pytest.raises(gitops.GitError, match="the commit error"):
+        runs.update(project, state.run, "test", milestone="write-tests")
+
+
+def test_a_start_interrupted_after_its_commit_went_through_keeps_the_committed_run_file(project, ccpr_root, monkeypatch):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    real_commit_only = gitops.commit_only
+
+    def _commit_then_interrupt(*args, **kwargs):
+        real_commit_only(*args, **kwargs)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(runs.gitops, "commit_only", _commit_then_interrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        runs.start(resolution, "bugfix", project, ccpr_root)
+
+    [run_file] = (project / ".ccpr-state" / "runs").glob("*.md")
+    assert git(project, "status", "--porcelain").strip() == ""
+    assert runs.load_run(project, run_file.stem).status == "open"
+
+
+def test_a_crlf_working_copy_of_a_run_file_under_autocrlf_still_verifies(project, ccpr_root):
+    git(project, "config", "core.autocrlf", "true")
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    run_file.write_bytes(run_file.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+
+    assert runs.load_run(project, state.run).run == state.run
+    assert runs.update(project, state.run, "test", milestone="write-tests").milestone == "write-tests"
 
 
 def test_close_uses_git_rm_so_a_tracked_file_is_deleted_and_staged_atomically(project, ccpr_root):
