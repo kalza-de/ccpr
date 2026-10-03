@@ -230,7 +230,7 @@ def test_bugfix_recipe_change_request_outcome_ends_the_run(tmp_path):
     # A non-`continue` outcome's target ends the run: `gate_passed()`
     # closes it as soon as this phase's own exit criteria pass (see
     # `ccpr.engine.flow.gate_passed()`'s docstring), and this same
-    # `ccpr gate` call reports it -- the run file is gone, so there is
+    # `ccpr gate` call reports it -- the run is closed, so there is
     # nothing left to check status of.
     assert gate_report["closed"] is True
     assert gate_report["result"] == "change-request"

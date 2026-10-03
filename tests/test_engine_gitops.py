@@ -180,67 +180,6 @@ def test_commit_only_raises_git_error_when_not_a_repo(tmp_path):
         gitops.commit_only(plain, "f.txt", "chore(ccpr): test")
 
 
-def test_commit_deletion_deletes_and_commits_a_tracked_clean_file(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    target = repo / "state" / "run.md"
-    target.parent.mkdir(parents=True)
-    target.write_text("content\n")
-    gitops.commit_only(repo, "state/run.md", "chore(ccpr): create")
-
-    gitops.commit_deletion(repo, "state/run.md", "chore(ccpr): delete")
-
-    assert not target.exists()
-    assert _git(repo, "status", "--porcelain").strip() == ""
-    show = _git(repo, "show", "--stat", "HEAD")
-    assert "deletion(-)" in show
-
-
-def test_commit_deletion_deletes_a_tracked_file_with_local_modifications(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    target = repo / "state" / "run.md"
-    target.parent.mkdir(parents=True)
-    target.write_text("content\n")
-    gitops.commit_only(repo, "state/run.md", "chore(ccpr): create")
-    target.write_text("uncommitted-local-change\n")
-
-    gitops.commit_deletion(repo, "state/run.md", "chore(ccpr): delete")
-
-    assert not target.exists()
-    assert _git(repo, "status", "--porcelain").strip() == ""
-
-
-def test_commit_deletion_raises_git_error_for_an_untracked_file(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    target = repo / "state" / "run.md"
-    target.parent.mkdir(parents=True)
-    target.write_text("content\n")
-
-    with pytest.raises(gitops.GitError):
-        gitops.commit_deletion(repo, "state/run.md", "chore(ccpr): delete")
-
-    assert target.is_file()  # untouched -- nothing for git to lose, but also nothing lost
-
-
-def test_commit_deletion_leaves_unrelated_staged_change_staged(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    unrelated = repo / "unrelated.txt"
-    unrelated.write_text("base\n")
-    _git(repo, "add", "unrelated.txt")
-    _git(repo, "commit", "-q", "-m", "base")
-    unrelated.write_text("staged-change\n")
-    _git(repo, "add", "unrelated.txt")
-
-    target = repo / "state" / "run.md"
-    target.parent.mkdir(parents=True)
-    target.write_text("content\n")
-    gitops.commit_only(repo, "state/run.md", "chore(ccpr): create")
-
-    gitops.commit_deletion(repo, "state/run.md", "chore(ccpr): delete")
-
-    status = _git(repo, "status", "--porcelain")
-    assert "M  unrelated.txt" in status
-
-
 def test_show_head_content_returns_the_committed_blob(tmp_path):
     repo = _init_repo(tmp_path / "repo")
     target = repo / "state" / "run.md"
@@ -374,35 +313,6 @@ def test_a_path_with_a_space_and_a_non_ascii_character_is_committed(tmp_path):
     assert _git(repo, "-c", "core.quotepath=off", "ls-files") == "grüne [datei].txt\nmain.txt\n"
 
 
-def test_a_failed_commit_deletion_restores_the_file_with_its_local_changes_and_touches_no_index(tmp_path):
-    repo = _repo_with_tracked(tmp_path, "main.txt")
-    (repo / "main.txt").write_text("uncommitted local change\n")
-    _fail_commits_with_a_hook(repo)
-
-    with pytest.raises(gitops.GitError, match="hookrejected"):
-        gitops.commit_deletion(repo, "main.txt", "msg")
-
-    assert (repo / "main.txt").read_text() == "uncommitted local change\n"
-    assert _git(repo, "diff", "--cached", "--name-only") == ""
-    assert not (repo / "main.txt.closing.tmp").exists()
-
-
-def test_an_interrupted_commit_deletion_restores_the_file(tmp_path, monkeypatch):
-    repo = _repo_with_tracked(tmp_path, "main.txt")
-    (repo / "main.txt").write_text("local\n")
-
-    def _interrupt(*args, **kwargs):
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr(gitops, "_commit_only_paths", _interrupt)
-
-    with pytest.raises(KeyboardInterrupt):
-        gitops.commit_deletion(repo, "main.txt", "msg")
-
-    assert (repo / "main.txt").read_text() == "local\n"
-    assert not (repo / "main.txt.closing.tmp").exists()
-
-
 # -- git must be idle before the engine writes (IC-122) ------------------------------
 
 
@@ -472,26 +382,6 @@ def test_commit_only_refuses_during_a_merge_before_staging_anything(tmp_path):
         gitops.commit_only(repo, "state/run.md", "chore(ccpr): boundary")
 
     assert _git(repo, "ls-files", "-s") == staged_before
-
-
-def test_commit_deletion_refuses_during_a_merge_and_leaves_the_file_in_place(tmp_path):
-    repo = _conflicting_repo(tmp_path)
-    (repo / "state").mkdir()
-    (repo / "state" / "run.md").write_text("content\n")
-    gitops.commit_only(repo, "state/run.md", "chore(ccpr): create")
-    _git(repo, "checkout", "-q", "-b", "side")
-    (repo / "c.txt").write_text("side\n")
-    _git(repo, "commit", "-q", "-am", "side")
-    _git(repo, "checkout", "-q", "-")
-    (repo / "c.txt").write_text("main2\n")
-    _git(repo, "commit", "-q", "-am", "main2")
-    subprocess.run(["git", "-C", str(repo), "merge", "side"], capture_output=True)
-
-    with pytest.raises(gitops.GitOperationInProgressError):
-        gitops.commit_deletion(repo, "state/run.md", "chore(ccpr): close")
-
-    assert (repo / "state" / "run.md").read_text() == "content\n"
-    assert not (repo / "state" / "run.md.closing.tmp").exists()
 
 
 def test_a_commit_that_fails_on_a_lock_appearing_midway_reports_the_named_lock(tmp_path, monkeypatch):

@@ -274,19 +274,6 @@ def test_a_binding_to_a_missing_run_file_is_not_overwritten_by_the_auto_bind(tmp
     assert f"run: {hidden}" in status.stdout
 
 
-def test_an_interrupted_close_shows_the_recovery_hint_not_no_open_run(tmp_path):
-    project_root = make_project(tmp_path)
-    run_id = _start_run(project_root, "closing-session")
-    run_path = project_root / ".ccpr-state" / "runs" / f"{run_id}.md"
-    run_path.rename(run_path.with_name(run_path.name + ".closing.tmp"))
-
-    result = run_ccpr(project_root, "status", env=_session_env("closing-session"))
-
-    assert result.returncode == 1
-    assert "close was interrupted" in result.stderr
-    assert "no open run" not in result.stderr
-
-
 def test_a_failing_auto_bind_is_a_warning_and_the_command_still_runs(tmp_path, monkeypatch, capsys):
     from ccpr.commands import context
     from ccpr.engine import session

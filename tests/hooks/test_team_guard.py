@@ -454,14 +454,3 @@ def test_guard_call_is_well_within_the_harness_deadline(tmp_path):
     assert elapsed < 5.0, f"team_guard.py took {elapsed:.3f}s, uncomfortably close to the 10s deadline"
 
 
-def test_interrupted_close_blocks_with_the_recovery_hint_instead_of_reading_as_unbound(tmp_path):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
-    session.bind(project, "sess-interrupted", run_state.run)
-    run_path = project / ".ccpr-state" / "runs" / f"{run_state.run}.md"
-    run_path.rename(run_path.with_name(run_path.name + ".closing.tmp"))
-
-    result = _run(_payload("sess-interrupted", subagent_type="project-guide"), project_dir=project)
-
-    assert result.returncode == 2
-    assert "close was interrupted" in result.stderr

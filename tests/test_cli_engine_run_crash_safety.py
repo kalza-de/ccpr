@@ -100,3 +100,38 @@ def test_a_run_file_committed_by_hand_loads_with_the_unverified_commit_warning(t
 
     assert state.gate_attempts == 2
     assert [w.category for w in caught if issubclass(w.category, integrity.UnverifiedRunCommitWarning)]
+
+
+KILLED_BEFORE_THE_MIRROR = """
+import os, sys
+sys.path.insert(0, {scripts!r})
+from ccpr.engine import runs
+runs._mirror_close = lambda *args, **kwargs: os._exit(137)  # the close is committed, the tracker never hears of it
+from ccpr.cli import main
+sys.exit(main({argv!r}))
+"""
+
+
+def test_a_close_killed_between_its_commit_and_the_tracker_mirror_names_the_item_and_the_mirror_in_git_log(tmp_path):
+    project_root = make_project(tmp_path)
+    added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium", "--json")
+    item = json.loads(added.stdout)["fields"]["id"]
+    started = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item, "--json")
+    assert started.returncode == 0, started.stderr
+    run_id = json.loads(started.stdout)["run"]
+    assert run_ccpr(project_root, "step", "done", "investigate").returncode == 0
+    assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
+    code = KILLED_BEFORE_THE_MIRROR.format(
+        scripts=str(project_root / ".ccpr" / "scripts"), argv=["gate", "--judge", "exit[0]=pass"]
+    )
+
+    killed = subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)
+
+    assert killed.returncode == 137, killed.stderr
+    assert runs.load_run(project_root, run_id).status == "closed"
+    body = git(project_root, "log", "-1", "--format=%B")
+    assert f"work-item: {item}" in body
+    assert "mirror: open" in body
+    assert git(project_root, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
+    shown = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)
+    assert shown["fields"]["state"] == "in-progress"  # the lost mirror, readable from the commit above

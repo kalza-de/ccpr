@@ -39,7 +39,6 @@ FORBIDDEN_PATTERNS = (
     "dataclasses.replace(run",
     "atomic.write_atomic(",
     "gitops.commit_only(",
-    "gitops.commit_deletion(",
     "._write(",
     "._render(",
 )

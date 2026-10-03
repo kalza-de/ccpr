@@ -66,21 +66,6 @@ def test_start_writes_a_valid_run_file(project, ccpr_root):
     assert state.work_item is None
 
 
-def test_a_missing_run_file_with_an_interrupted_close_aside_says_where_the_state_is(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["p5-implementation"])
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
-    aside = run_file.with_name(run_file.name + gitops.CLOSING_SUFFIX)
-    run_file.rename(aside)
-
-    with pytest.raises(runs.RunNotFoundError, match="close was interrupted") as excinfo:
-        runs.load_run(project, state.run)
-
-    assert str(aside) in str(excinfo.value)
-    aside.rename(run_file)
-    assert runs.load_run(project, state.run).run == state.run
-
-
 def test_start_in_a_read_only_phase_commits_the_run_file_with_its_baseline_in_one_write(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     resolution.recipe("bugfix").phases[0].manifest.read_only = True
@@ -731,32 +716,6 @@ def test_update_leaves_an_unrelated_staged_change_staged(project, ccpr_root):
     assert "A  unrelated.txt" in git(project, "status", "--porcelain")
 
 
-def test_close_deletes_the_run_file(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["p5-implementation"])
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
-
-    runs.close(project, state.run, "done")
-
-    assert not run_file.exists()
-
-
-def test_close_commits_the_deletion(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["p5-implementation"])
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-    log_before = git(project, "log", "--oneline").strip().splitlines()
-
-    runs.close(project, state.run, "done")
-
-    log_after = git(project, "log", "--oneline").strip().splitlines()
-    assert len(log_after) == len(log_before) + 1
-    show = git(project, "show", "--stat", "HEAD")
-    assert f".ccpr-state/runs/{state.run}.md" in show
-    assert "deletion" in show
-    status = git(project, "status", "--porcelain")
-    assert status.strip() == ""
-
-
 def test_close_commit_message_includes_run_id_recipe_and_result(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
@@ -1025,8 +984,7 @@ def test_close_raises_a_loud_mirror_error_when_updating_the_work_item_fails(proj
     with pytest.raises(runs.WorkItemMirrorError) as excinfo:
         runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
 
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
     # Regression (IC-17 fix pass, L3): same concrete fix suggestion as
     # start()'s own mirror-failure message.
     assert f"ccpr item set {item_id}" in str(excinfo.value)
@@ -1331,18 +1289,6 @@ def test_a_crlf_working_copy_of_a_run_file_under_autocrlf_still_verifies(project
 
     assert runs.load_run(project, state.run).run == state.run
     assert runs.update(project, state.run, "test", milestone="write-tests").milestone == "write-tests"
-
-
-def test_close_uses_git_rm_so_a_tracked_file_is_deleted_and_staged_atomically(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["p5-implementation"])
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-    runs.update(project, state.run, "test", milestone="write-tests")  # uncommitted local change
-
-    runs.close(project, state.run, "done")
-
-    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
-    assert not run_file.exists()
-    assert git(project, "status", "--porcelain").strip() == ""
 
 
 def test_start_without_mid_flow_params_records_no_entry_declaration(project, ccpr_root):
@@ -1902,11 +1848,10 @@ def test_start_sprint_is_refused_in_a_phase_that_does_not_repeat(project, ccpr_r
 
 
 def test_start_sprint_is_refused_for_a_closed_run(project, ccpr_root):
-    # Closing deletes the run file, so a closed run is simply not found.
     resolution, state = _start_sprint_run(project, ccpr_root)
     runs.close(project, state.run, "done")
 
-    with pytest.raises(runs.RunNotFoundError):
+    with pytest.raises(runs.RunNotOpenError):
         _start_sprint(resolution, project, state.run)
 
 

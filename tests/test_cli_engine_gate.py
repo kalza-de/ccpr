@@ -222,10 +222,14 @@ def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_pa
     assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
     assert steps_cmd.run_outcome(["not_reproducible"], ccpr_root) == 0
 
-    def _boom(*args, **kwargs):
-        raise gitops.GitError("simulated git-hook rejection")
+    real_commit_only = gitops.commit_only
 
-    monkeypatch.setattr(runs_mod.gitops, "commit_deletion", _boom)
+    def _boom(repo_root, path, message):
+        if " close" in message.splitlines()[0]:
+            raise gitops.GitError("simulated git-hook rejection")
+        return real_commit_only(repo_root, path, message)
+
+    monkeypatch.setattr(runs_mod.gitops, "commit_only", _boom)
     capsys.readouterr()
 
     exit_code = gate_cmd.run(["--judge", "exit[0]=pass"], ccpr_root)

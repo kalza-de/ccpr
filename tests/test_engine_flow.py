@@ -488,10 +488,7 @@ def test_gate_passed_with_an_end_outcome_closes_the_run(project, ccpr_root):
     # RunFinished it would otherwise have only reported, since the run
     # backing the RunState it might have returned no longer exists.
     assert result == flow.RunFinished(result="rejected", handoff=None)
-    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
-    assert not run_file.exists()
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
 
 
 def test_gate_passed_with_an_end_outcome_closes_the_run_in_one_commit_that_records_phase_and_outcome(
@@ -548,8 +545,7 @@ def test_a_failing_close_leaves_the_run_open_and_the_gate_re_runnable(project, c
 
     hook.unlink()
     assert flow.gate_passed(resolution, project, state.run) == flow.RunFinished(result="rejected", handoff=None)
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
 
 
 def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_target(project, ccpr_root):
@@ -566,8 +562,7 @@ def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_targe
     result = flow.gate_passed(resolution, project, state.run)
 
     assert result == flow.RunFinished(result="handoff", handoff="incident-response")
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
     close_message = git(project, "log", "-1", "--format=%B")
     assert "handoff" in close_message
     assert "incident-response" in close_message
@@ -769,8 +764,7 @@ def test_gate_passed_with_an_end_outcome_leaves_the_run_untouched_when_the_mirro
     result = flow.gate_passed(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert result == flow.RunFinished(result="rejected", handoff=None)
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
     provider = workitems.FilesWorkItemProvider(project)
     assert provider.get_item(item_id).fields.state == "open"
 
@@ -837,8 +831,7 @@ def test_gate_passed_prefers_an_ending_outcome_over_opening_a_repeat_decision(pr
     # (nothing is left to check that would show it, since the run file
     # itself is gone once gate_passed() closes it).
     assert result == flow.RunFinished(result="aborted", handoff=None)
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
 
 
 # ---------------------------------------------------------------------------
@@ -1039,8 +1032,7 @@ def test_bugfix_walk_change_request_outcome_ends_the_run(project):
     result = flow.gate_passed(resolution, project, state.run)
 
     assert result == flow.RunFinished(result="change-request", handoff=None)
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
 
 
 def test_bugfix_walk_not_reproducible_outcome_ends_the_run(project):

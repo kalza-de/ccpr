@@ -77,14 +77,10 @@ def test_bind_rejects_a_nonexistent_run(project):
 
 
 def test_bind_rejects_a_closed_run(project, open_run):
-    # close() deletes the run file entirely (git history is the
-    # archive), so the only way a run file can carry `status: closed`
-    # is a hand-edited/foreign one -- exactly the case bind() must
-    # still reject rather than trust blindly. As of the tamper-check
-    # layer (ccpr.engine.integrity), a hand-edited frontmatter is
-    # caught even earlier than the status check below: load_run()
-    # itself raises RunTamperedError before bind() ever sees a `status`
-    # field to inspect -- still a rejection, just a stricter one.
+    # A hand-edited (uncommitted) `status: closed` is caught by the tamper
+    # check (ccpr.engine.integrity) before bind() ever sees the status --
+    # still a rejection, just a stricter one. A genuinely closed run is
+    # covered in test_engine_run_close.py.
     run_file = project / ".ccpr-state" / "runs" / f"{open_run.run}.md"
     run_file.write_text(run_file.read_text().replace("status: open", "status: closed"))
 
@@ -216,15 +212,6 @@ def test_bound_open_run_raises_for_an_invalid_run_file(project, open_run):
     (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").write_text("garbage\n")
 
     with pytest.raises(runs.RunFileError):
-        session.bound_open_run(project, "session-1")
-
-
-def test_bound_open_run_raises_for_an_interrupted_close(project, open_run):
-    session.bind(project, "session-1", open_run.run)
-    run_path = project / ".ccpr-state" / "runs" / f"{open_run.run}.md"
-    run_path.rename(run_path.with_name(run_path.name + gitops.CLOSING_SUFFIX))
-
-    with pytest.raises(runs.RunCloseInterruptedError, match="close was interrupted"):
         session.bound_open_run(project, "session-1")
 
 

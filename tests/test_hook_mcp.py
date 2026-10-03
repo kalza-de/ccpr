@@ -104,7 +104,7 @@ def test_decide_denies_when_neither_claude_project_dir_nor_cwd_is_available():
 
 
 def test_decide_is_unrestricted_when_the_bound_run_file_is_absent(tmp_path):
-    """A binding whose run file is gone (teammate closed, you pulled) reads as unbound."""
+    """A binding whose run file is gone (a branch switch hides it) reads as unbound."""
     project_root = init_repo(Path(str(tmp_path)) / "project")
     sessions_dir = gitops.common_dir(project_root) / "ccpr" / "sessions"
     sessions_dir.mkdir(parents=True)

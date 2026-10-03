@@ -733,8 +733,7 @@ def test_dod_pass_closes_the_run(project, ccpr_root):
     assert final.closed is True
     assert final.result == "done"
     assert final.handoff is None
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
 
 
 def test_dod_pass_mirrors_the_work_item_to_done(project, ccpr_root):
@@ -823,8 +822,7 @@ def test_a_dod_close_that_fails_its_own_preflight_leaves_the_run_file_committed_
 
     assert report.closed is True
     assert report.result == "done"
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
     assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "done"
 
 
@@ -854,8 +852,7 @@ def test_record_verdict_with_an_end_outcome_closes_the_run_and_reports_it(projec
     assert report.closed is True
     assert report.result == "rejected"
     assert report.handoff is None
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
 
 
 def test_record_verdict_with_a_handoff_outcome_reports_the_handoff_target(project, ccpr_root):
@@ -1128,8 +1125,7 @@ def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(projec
         defer=["fix the check before shipping"], config=config_fail,
     )
 
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
 
 
 def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_twice(
@@ -1208,10 +1204,14 @@ def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_clos
     record_verdict(resolution, project, state.run, config_fail, judgements={})
     decision = _fail_three_times(resolution, project, state.run, config_fail)
 
-    def _boom(*args, **kwargs):
-        raise failure
+    real_commit_only = gitops.commit_only
 
-    monkeypatch.setattr(runs.gitops, "commit_deletion", _boom)
+    def _boom(repo_root, path, message):
+        if " close" in message.splitlines()[0]:
+            raise failure
+        return real_commit_only(repo_root, path, message)
+
+    monkeypatch.setattr(runs.gitops, "commit_only", _boom)
 
     with pytest.raises(gate.PassWithConditionsRunNotClosedError) as excinfo:
         gate.decide(
@@ -1235,8 +1235,7 @@ def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_clos
     report = record_verdict(resolution, project, state.run, config_pass, judgements={})
 
     assert report.closed is True
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
     assert FilesWorkItemProvider(project).get_item(created_id).fields.state == "open"
 
 
@@ -1528,8 +1527,7 @@ def test_abort_closes_the_run(project, ccpr_root):
 
     gate.decide(resolution, project, state.run, decision.id, "abort")
 
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
 
 
 def test_abort_mirrors_the_work_item_back_to_open(project, ccpr_root):
@@ -1634,8 +1632,7 @@ def test_abort_leaves_the_decision_open_and_the_run_untouched_when_the_mirror_pr
     (project / ".ccpr-state" / "workitems" / "wi-badbad.md").unlink()
     gate.decide(resolution, project, state.run, decision.id, "abort", config=config)
 
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
     assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "open"
 
 
@@ -2765,14 +2762,14 @@ def test_criterion_types_includes_regulatory_pack_criteria(project, ccpr_root):
     assert types == {"regulatory:gdpr[0]": "manual"}
 
 
-def test_criterion_types_raises_for_a_run_that_no_longer_exists(project, ccpr_root):
+def test_criterion_types_raises_for_a_closed_run(project, ccpr_root):
     build = _manifest("build")
     two = _manifest("two")
     resolution = _resolution("pb", ["build", "two"], {"build": build, "two": two})
     state = runs.start(resolution, "pb", project, ccpr_root)
     runs.close(project, state.run, "done")
 
-    with pytest.raises(runs.RunNotFoundError):
+    with pytest.raises(runs.RunNotOpenError):
         gate.criterion_types(resolution, project, state.run, None)
 
 
@@ -3270,8 +3267,7 @@ def test_a_second_cycle_decision_can_be_decided_with_abort(project, ccpr_root):
 
     gate.decide(resolution, project, state.run, second.id, "abort", config=config)
 
-    with pytest.raises(runs.RunNotFoundError):  # a closed run's file is removed
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
 
 
 def _per_sprint_gate_setup(project, ccpr_root):
@@ -3391,7 +3387,6 @@ def test_an_abort_whose_close_fails_leaves_the_decision_open_and_the_abort_re_ru
     assert runs.load_run(project, state.run) == before
     hook.unlink()
     gate.decide(resolution, project, state.run, decision.id, "abort", config=config)
-    with pytest.raises(runs.RunNotFoundError):
-        runs.load_run(project, state.run)
+    assert runs.load_run(project, state.run).status == "closed"
     close_message = git(project, "log", "-1", "--format=%B")
     assert f"decision: {decision.id} -> abort" in close_message

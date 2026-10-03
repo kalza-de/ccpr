@@ -113,7 +113,7 @@ def test_a_project_root_that_is_not_a_git_repository_blocks(tmp_path):
 
 
 def test_a_binding_whose_run_file_is_gone_reads_as_unbound_and_stays(tmp_path):
-    """A teammate closed the run and you pulled: the run file is gone. The binding
+    """A branch switch hides the run file: it is gone. The binding
     is kept (a branch switch can hide a still-open run), hooks stay read-only."""
     project, run_state = _project_with_a_bound_run(tmp_path)
     (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").unlink()
@@ -159,10 +159,3 @@ def test_a_binding_to_a_tampered_run_file_still_blocks(tmp_path):
         load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={})
 
 
-def test_a_binding_whose_close_was_interrupted_blocks_with_the_recovery_hint(tmp_path):
-    project, run_state = _project_with_a_bound_run(tmp_path)
-    run_path = project / ".ccpr-state" / "runs" / f"{run_state.run}.md"
-    run_path.rename(run_path.with_name(run_path.name + ".closing.tmp"))
-
-    with pytest.raises(BoundPhaseBlock, match="close was interrupted"):
-        load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={})
