@@ -1636,8 +1636,9 @@ def test_ready_is_written_with_its_configured_tracker_value_and_needs_a_mapping(
     created = mapped.create_item(title="X", type="story", priority="low")
 
     assert mapped.set_state(created.fields.id, "ready").fields.state == "ready"
+    unmapped_item = provider.create_item(title="Y", type="story", priority="low")
     with pytest.raises(WorkItemValidationError, match="ready.*state_map"):
-        provider.set_state(created.fields.id, "ready")
+        provider.set_state(unmapped_item.fields.id, "ready")
 
 
 def test_propose_mappings_places_ready_on_an_exact_match(fake, filed_token):
