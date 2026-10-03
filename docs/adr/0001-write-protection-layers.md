@@ -69,7 +69,7 @@ denies writes into protected zones:
   form (quotes, backslashes and `${...}` expansions removed), like the
   transitions below.
 - Engine run transitions (`ccpr gate`, `step`, `outcome`, `decide`,
-  `runs start|select|bind`, `sprint start`, `inbox ingest|mark-seen`): the main
+  `runs start|select|bind`, `sprint start`, `inbox ingest|mark-seen|resolve`): the main
   session only. A subagent could otherwise judge its own gate or advance a
   run; the orchestrator is the single caller. Read-only commands (`status`,
   `next`, `roadmap`, `runs`, `inbox`, `check`) stay open to subagents: `ccpr

@@ -125,7 +125,7 @@ deliberately no `ccpr runs close`; a direct close would be the raw state
 setter the CLI must not expose (`tests/test_cli_engine_no_backdoor.py`
 checks this statically).
 
-**The inbox collects, it does not block.** Agents file out-of-scope
+**The inbox collects; it blocks a gate only where a recipe asks for it.** Agents file out-of-scope
 findings as new files in `.ccpr-state/inbox/incoming/`. `ccpr inbox
 ingest` (the orchestrator runs it; `ccpr inbox` itself only reads)
 validates each, deduplicates by a fingerprint over kind, location and
@@ -144,6 +144,8 @@ only counts, never entry text, which may be agent- or attacker-written.
 
 - A `review` criterion is only as good as its judge; `fresh: true`
   forces a new session, not a different opinion.
-- The inbox does not gate anything in v1; findings can sit unread.
+- The inbox gates nothing by itself; findings can sit unread. It blocks only
+  a gate whose recipe or phase declares the `inbox` criterion (`- type: inbox`),
+  which fails while an entry is `open` or a finding still waits in `incoming/`.
 - `command` criteria are only as trustworthy as the reviewed
   `ccpr.config.yml` (ADR 0003).

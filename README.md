@@ -18,7 +18,8 @@ git submodule add <url> .ccpr && .ccpr/bin/ccpr init
 `init` is technical setup only, safe to run on every clone and in CI:
 
 - copies `agents/*.md` into `.claude/agents/` (plain files, never
-  symlinks, tracked in a managed `.gitignore` block; a project's own
+  symlinks, each listed in a managed `.gitignore` block so they are not
+  committed and every clone re-creates them with `init`; a project's own
   agents stay untouched, and a file that isn't a previous `init` copy
   is reported as a conflict, not overwritten),
 - creates `.ccpr-local/recipes/` and `.ccpr-state/{runs,inbox/incoming}/`,
@@ -425,6 +426,23 @@ read-only commands keep working. Finish or abort the git operation, resolve the
 conflicts, or have the human delete a stale lock (in Claude Code:
 `! rm .git/index.lock`; the guard keeps agents away from `.git`), then repeat
 the command. `ccpr init` creates `.ccpr-state/.gitignore` (lock and temp files); in a project from before that, re-run it.
+`ccpr init` commits the `.ccpr-state` scaffold it creates (`.gitkeep` files and
+that `.gitignore`) as `chore(ccpr): init state directories`; it commits nothing
+else (not `.claude/settings.json`, the root `.gitignore` or `.ccpr-local/`).
+`ccpr config write` writes `ccpr.config.yml` but does not commit it: the
+project configuration is the human's to review and commit.
+
+Two separate rules decide what runs when. The git-busy guard asks "does this
+command write?" and works by command name: `cli.py` has an explicit read-only
+list (`check`, `start`, `status`, `next`, `roadmap`, `runs` list, `runs select`,
+`inbox` list, `inbox mark-seen`, `item show|list`, `milestone list`, `sprint
+list`, `config detect|show|propose-mappings`, and any `--help`); every other
+command is refused during a git operation, even if a given call would have
+written nothing (`gate` with only pending criteria, `config write --dry-run`).
+The hook rules ask "who may run it?" (main session, subagent, human prompt).
+They are independent: `runs select` and `inbox mark-seen` only write local
+state under `.git` and so run during a merge, yet subagents still may not
+run them.
 
 Where two branches meet, three files can conflict:
 
