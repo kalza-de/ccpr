@@ -436,6 +436,14 @@ def test_provider_rejects_a_type_map_with_duplicate_tracker_values():
         )
 
 
+def test_provider_rejects_resolved_mapped_to_the_tracker_value_of_done():
+    bad_map = {**STATE_MAP, "resolved": "Fixed"}  # done is "Fixed"
+    with pytest.raises(WorkItemValidationError, match="state_map"):
+        YouTrackWorkItemProvider(
+            "/proj", make_config(state_map=bad_map), token="t", request_json=lambda *a, **k: None
+        )
+
+
 # -- list-valued map entries (manual-check finding F3) --------------------
 
 
@@ -1723,6 +1731,19 @@ def test_propose_mappings_matches_tracker_values_case_insensitively(fake, filed_
     assert proposal["type_map"] == {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "task"}
     assert proposal["state_map"] == {"open": "Open", "in-progress": "in-progress"}
     assert proposal["priority_map"] == {"critical": "Critical", "high": "High", "low": "Low"}
+
+
+def test_propose_mappings_never_places_resolved_it_is_mapped_on_purpose(fake, filed_token):
+    # A tracker state called "Resolved" is often terminal; `resolved` must be a
+    # non-terminal "waiting for acceptance" state the human picks deliberately.
+    fake.bundle_values["Type"] = []
+    fake.bundle_values["State"] = [{"name": "Open"}, {"name": "Resolved"}]
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["state_map"] == {"open": "Open"}
+    assert "Resolved" in proposal["unmatched"]["state_map"]
 
 
 def test_propose_mappings_reports_the_tracker_values_it_did_not_place(fake, filed_token):
