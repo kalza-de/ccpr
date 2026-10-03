@@ -780,8 +780,22 @@ def test_an_item_without_dependencies_has_no_depends_on_key_in_its_file(project,
 
 
 def test_create_item_refuses_a_dependency_on_an_unknown_item(provider):
-    with pytest.raises(workitems.WorkItemValidationError, match="wi-000000"):
+    with pytest.raises(workitems.WorkItemValidationError, match="unknown work item 'wi-000000'") as excinfo:
         provider.create_item(title="X", type="task", priority="low", depends_on=["wi-000000"])
+
+    assert "other projects are not supported" in str(excinfo.value)
+
+
+def test_a_real_item_with_the_old_placeholder_id_can_be_depended_on(project, provider):
+    directory = project / ".ccpr-state" / "workitems"
+    directory.mkdir(parents=True)
+    (directory / "wi-000000.md").write_text(
+        "---\nid: wi-000000\ntitle: T\ntype: task\nstate: open\npriority: low\n---\n", encoding="utf-8"
+    )
+
+    item = provider.create_item(title="X", type="task", priority="low", depends_on=["wi-000000"])
+
+    assert item.fields.depends_on == ["wi-000000"]
 
 
 def test_update_item_replaces_and_clears_dependencies(provider):

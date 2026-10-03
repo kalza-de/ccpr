@@ -52,6 +52,11 @@ for"). An unknown id, a self-dependency and a cycle are refused on every
 write; for `files`, `ccpr check` reports them too, since a hand edit or a
 merge can introduce them.
 
+Dependencies on another project's items are out of scope. A `Depend` link
+to another project's issue reads back as an id this project cannot resolve;
+a `set` that keeps it is refused (the message names this cause), and the
+sprint runner treats such a dependency as not done.
+
 **Conditional passes.** After three consecutive gate failures the
 engine opens a decision (`retry`, `pass-with-conditions`, `abort`). `pass-with-conditions` needs at least one
 condition, and each becomes a work item:

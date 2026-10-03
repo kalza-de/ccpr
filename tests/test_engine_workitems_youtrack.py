@@ -2401,3 +2401,38 @@ def test_the_assignee_cap_is_the_credentials_login_limit():
     from ccpr.schema.credentials import MAX_LOGIN_LENGTH
 
     assert youtrack.MAX_LOGIN_LENGTH == MAX_LOGIN_LENGTH
+
+
+def test_update_item_names_what_was_applied_and_the_repair_when_a_dependency_command_fails_midway(fake, tmp_path):
+    for n in (1, 2, 3):
+        fake.seed_issue(f"TEST-{n}", **_basic_fields())
+    failing = _provider_failing_when(
+        fake, tmp_path, lambda url, method, body: bool(body) and body.get("query") == "depends on TEST-3"
+    )
+
+    with pytest.raises(WorkItemError) as excinfo:
+        failing.update_item("TEST-2", depends_on=["TEST-1", "TEST-3"])
+
+    message = str(excinfo.value)
+    assert "after applying depends on TEST-1" in message
+    assert "ccpr item set TEST-2 --depends-on TEST-1 --depends-on TEST-3" in message
+
+
+def test_a_dependency_cycle_elsewhere_in_the_project_neither_blocks_nor_hides_a_write(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(links=[_depend_link("INWARD", "TEST-2")]))
+    fake.seed_issue("TEST-2", **_basic_fields(links=[_depend_link("INWARD", "TEST-1")]))
+    fake.seed_issue("TEST-3", **_basic_fields())
+    fake.seed_issue("TEST-4", **_basic_fields())
+
+    provider.update_item("TEST-4", depends_on=["TEST-3"])
+
+    assert _depends_on_of(provider, "TEST-4") == ["TEST-3"]
+    with pytest.raises(WorkItemValidationError, match="cycle"):
+        provider.update_item("TEST-3", depends_on=["TEST-4"])
+
+
+def test_an_unresolvable_cross_project_dependency_is_refused_and_the_message_says_why(provider, fake):
+    fake.seed_issue("TEST-1", **_basic_fields(links=[_depend_link("INWARD", "OTHER-7")]))
+
+    with pytest.raises(WorkItemValidationError, match="other projects are not supported"):
+        provider.update_item("TEST-1", depends_on=["OTHER-7"])

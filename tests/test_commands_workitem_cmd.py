@@ -635,3 +635,13 @@ def test_item_show_and_list_print_the_sprint(project, capsys):
 
     assert "sprint: APP Sprint 1" in shown
     assert "sprint=APP Sprint 1" in listed
+
+
+def test_item_add_with_an_unknown_dependency_is_an_engine_error_naming_it(project, capsys):
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--depends-on", "wi-000000"
+    )
+
+    assert exit_code == 1
+    err = capsys.readouterr().err
+    assert "unknown work item 'wi-000000'" in err and "other projects" in err
