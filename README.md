@@ -113,9 +113,8 @@ issue holding more than one value in that field is refused, and because
 the project is listed as a whole, such an issue blocks listing for the
 entire project until the tracker is fixed (trim it to one value). Changing the
 key (`project.key`, the folder name or the tracker's short name) restarts the
-numbering under the new prefix. `sprint start` does not commit
-`.ccpr-state/sprints.yml` (like `milestones.yml`); the engine commits it with
-its next boundary commit. Two `workitems`
+numbering under the new prefix. `sprint start` commits
+`.ccpr-state/sprints.yml` itself (like `milestones.yml`: the engine commits every state write at once). Two `workitems`
 gate checks read the sprint of the current iteration: `sprint-planned` (at
 least one item of the run's epic carries it) and `sprint-done` (every such
 item is `done` or `wont-do`; the report lists each with its state).
@@ -410,7 +409,7 @@ adversarial agent.
 | `scripts/ccpr/` | The engine, CLI, schemas and hook logic |
 | `schemas/*.schema.json` | JSON Schemas per file kind |
 | `docs/adr/` | Design decisions, see the [index](docs/adr/README.md) |
-| `.ccpr-state/` (in the project) | `runs/`, `inbox/`, `workitems/`, `milestones.yml`, `sprints.yml` (tracked in the project repository; the engine commits all of it with its boundary commits, other runs' run files excepted) |
+| `.ccpr-state/` (in the project) | `runs/`, `inbox/`, `workitems/`, `milestones.yml`, `sprints.yml` (tracked in the project repository; the engine commits each of its writes itself, at once, and only the files it wrote; ccpr never pushes) |
 | `.ccpr-local/` (in the project) | The project's own recipes and phases |
 | `.claude/agent-memory/` (in the project) | The agents' project memory, tracked project content. `specialize` writes a delimited block of stack rules at the top of an agent's `MEMORY.md`; the rest of the file belongs to the agent and the retro |
 

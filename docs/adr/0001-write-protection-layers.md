@@ -208,8 +208,8 @@ dirty run file by itself.
 
 The engine's own commits (run start, every update, close) contain the run
 file and nothing else. Other state files (work items, sprints, milestones,
-inbox entries) are not committed by run writes (from pass 4 on their own
-writes commit them), and another run's run file is never touched: it would reach `HEAD`, which
+inbox entries) are never committed by run writes: each is committed at once by
+its own write (the files provider, the inbox), and another run's run file is never touched: it would reach `HEAD`, which
 the check accepts, under this run's subject.
 
 ## Consequences
