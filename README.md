@@ -84,6 +84,7 @@ Resolution rules, the same for every subcommand:
 | `runs abandon <run-id> --reason <text>` | Human only (a permission prompt in the main session, denied to subagents). Ends a run without completing it (wrong recipe, changed mind). An open run is closed like an abort: one commit with the reason, its work item back to `open` under the abort rules, bindings removed; an already closed run is refused. A run file that does not load or cannot be trusted (old format, schema error, conflict markers, differs from `HEAD`, never committed) is deleted instead, in one commit with the reason (an untracked file is just removed); the tracker is not touched, and a work item still visible in the file is named with the `ccpr item set <id> --state open` to run by hand. Abandoning a loadable run with a work item needs the tracker reachable, because it mirrors the item back to `open` (a down tracker or missing `work_items` config refuses: fix that first); a closed run whose file differs from `HEAD` goes down the delete path. |
 | `runs bind <item-id> [--take-over]` | Give a run of a `work_item.mode: later` recipe its work item (typically the epic) once it exists; one-time, then mirrored like a work item given at start, with the same claim check and `--take-over`. |
 | `sprint start` | In a phase with `repeat: per-sprint`: create the next sprint (`<KEY> Sprint <N>`, N one above the highest existing number for that key) and record it for the current iteration. Idempotent within an iteration (also after its gate passed); a new iteration or phase resets it. Refused, when none is recorded yet, after the gate passed or while a decision is open. Main session only. |
+| `sprint next-item [--json]` | Read-only, open to every role: the next pickable item of the run's current sprint (in the sprint, `ready`, every `depends_on` item `done`; priority, then id), exit `0`; or exit `3` with the reason each unfinished item waits (open with questions, not ready, depends on X, in-progress, resolved). |
 | `sprint list` | Read-only: the project's sprints. |
 | `step done <step-id>` | Mark a step of the current phase done. |
 | `outcome <name>` | Record the phase's declared outcome. |
@@ -175,6 +176,11 @@ ids is an error. A step file's frontmatter `id` must equal its file name
 without `.md`. A local step `review` and a referenced `holistic-review/review`
 in the same phase are two independent steps, each needing its own
 `ccpr step done`.
+
+A step file may declare `unattended: true` (default `false`): the step needs no
+human while it runs, as one headless session per unit of work. Only an
+`orchestrator` step may; recipes cannot declare it. `ccpr next` lists such
+steps (`"unattended"` in `--json`). Today only `p5-sprint/build` does.
 
 Every step's agent, local or reused, must be `orchestrator` or a member of the
 phase's effective team (the recipe entry's `team` override, else the

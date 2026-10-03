@@ -926,7 +926,7 @@ def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
 
 SPRINT = "docs/project/sprint.md"
 SPRINT_SECTIONS = ["Sprint Goal", "Proposal", "Items", "Implementation", "Review", "Sprint Decision", "Open Questions"]
-P5_STEPS = ["plan", "start", "implement", "review", "close-stories", "retro/reflect", "holistic-review/review"]
+P5_STEPS = ["plan", "start", "build", "close-stories", "retro/reflect", "holistic-review/review"]
 
 
 def _write_sprint(project_root, sections=SPRINT_SECTIONS):
@@ -1163,16 +1163,34 @@ def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_re
 def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     start = (REPO_ROOT / "phases/p5-sprint/start.md").read_text(encoding="utf-8")
     close = (REPO_ROOT / "phases/p5-sprint/close-stories.md").read_text(encoding="utf-8")
-    implement = (REPO_ROOT / "phases/p5-sprint/implement.md").read_text(encoding="utf-8")
+    build = " ".join((REPO_ROOT / "phases/p5-sprint/build.md").read_text(encoding="utf-8").split())
+    plan = (REPO_ROOT / "phases/p5-sprint/plan.md").read_text(encoding="utf-8")
 
     assert "ccpr sprint start" in start
-    assert "ccpr item set" in start
+    assert "--state ready" in start and "--depends-on" in start
     assert "--clear-sprint" in close
-    assert "git add <paths>" in implement
-    assert "You cannot change work items" in implement
-    review = (REPO_ROOT / "phases/p5-sprint/review.md").read_text(encoding="utf-8")
-    assert "No Write tool" in review
-    assert "git add <paths>" in review
+    assert "--state done" not in close, "done comes from `ccpr item accept` during build"
+    assert "depends_on" in plan and "Open Questions" in plan
+    # the rules that keep the engine's commits on main and the worktree's state copy unused
+    assert "stays on `main`" in build
+    assert "item/<id>" in build
+    assert "must never be used" in build
+    assert "ccpr sprint next-item" in build
+    assert "ccpr item resolve <id>" in build and "ccpr item accept <id>" in build
+    assert "ccpr item reject <id>" in build and "ccpr item ask <id>" in build
+    assert "git add <paths>" in build
+    assert "at most 3" in build
+
+
+def test_the_implement_and_review_steps_are_gone_and_build_is_the_one_unattended_step():
+    phase = REPO_ROOT / "phases" / "p5-sprint"
+    assert not (phase / "implement.md").exists() and not (phase / "review.md").exists()
+    unattended = []
+    for path in sorted((REPO_ROOT / "phases").glob("*/*.md")):
+        text = path.read_text(encoding="utf-8")
+        if text.startswith("---\n") and "unattended: true" in text.split("\n---", 1)[0]:
+            unattended.append(f"{path.parent.name}/{path.name}")
+    assert unattended == ["p5-sprint/build.md"]
 
 
 def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_report(tmp_path):
