@@ -306,7 +306,7 @@ def test_corrupt_run_file_blocks(tmp_path):
     result = _run(_payload("sess-corrupt", subagent_type="debugger"), project_dir=project)
 
     assert result.returncode == 2
-    assert "is invalid" in result.stderr
+    assert "could not be loaded" in result.stderr
 
 
 def test_hand_edited_run_file_blocks_via_the_tamper_check(tmp_path):
@@ -452,3 +452,16 @@ def test_guard_call_is_well_within_the_harness_deadline(tmp_path):
     # back, not pinned, since CI/dev-box noise makes a tight bound
     # flaky.
     assert elapsed < 5.0, f"team_guard.py took {elapsed:.3f}s, uncomfortably close to the 10s deadline"
+
+
+def test_interrupted_close_blocks_with_the_recovery_hint_instead_of_reading_as_unbound(tmp_path):
+    project = _new_project(tmp_path)
+    run_state = _start_run(project)
+    session.bind(project, "sess-interrupted", run_state.run)
+    run_path = project / ".ccpr-state" / "runs" / f"{run_state.run}.md"
+    run_path.rename(run_path.with_name(run_path.name + ".closing.tmp"))
+
+    result = _run(_payload("sess-interrupted", subagent_type="project-guide"), project_dir=project)
+
+    assert result.returncode == 2
+    assert "close was interrupted" in result.stderr

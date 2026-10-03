@@ -146,7 +146,7 @@ def test_a_binding_to_an_invalid_run_file_still_blocks(tmp_path):
     project, run_state = _project_with_a_bound_run(tmp_path)
     (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").write_text("garbage\n", encoding="utf-8")
 
-    with pytest.raises(BoundPhaseBlock, match="invalid"):
+    with pytest.raises(BoundPhaseBlock, match="could not be loaded"):
         load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={})
 
 
@@ -156,4 +156,13 @@ def test_a_binding_to_a_tampered_run_file_still_blocks(tmp_path):
     path.write_text(path.read_text(encoding="utf-8").replace("gate_passed: false", "gate_passed: true"), encoding="utf-8")
 
     with pytest.raises(RunTamperedError):
+        load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={})
+
+
+def test_a_binding_whose_close_was_interrupted_blocks_with_the_recovery_hint(tmp_path):
+    project, run_state = _project_with_a_bound_run(tmp_path)
+    run_path = project / ".ccpr-state" / "runs" / f"{run_state.run}.md"
+    run_path.rename(run_path.with_name(run_path.name + ".closing.tmp"))
+
+    with pytest.raises(BoundPhaseBlock, match="close was interrupted"):
         load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={})

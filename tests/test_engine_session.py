@@ -193,25 +193,6 @@ def test_close_still_mirrors_when_a_binding_file_is_not_utf8(project, ccpr_root)
     assert not (sessions_dir / "good").exists()
 
 
-def test_unbind_session_removes_only_that_sessions_binding(project, open_run):
-    session.bind(project, "session-1", open_run.run)
-    session.bind(project, "session-2", open_run.run)
-
-    bindings.unbind_session(project, "session-1")
-
-    assert bindings.bound_run(project, "session-1") is None
-    assert bindings.bound_run(project, "session-2") == open_run.run
-
-
-def test_unbind_session_of_an_unbound_session_is_a_no_op(project):
-    bindings.unbind_session(project, "session-1")
-
-
-def test_unbind_session_rejects_an_unsafe_session_id(project):
-    with pytest.raises(UnsafeSessionId):
-        bindings.unbind_session(project, "not safe!")
-
-
 def test_bound_open_run_is_the_state_of_an_open_bound_run(project, open_run):
     session.bind(project, "session-1", open_run.run)
 
@@ -238,18 +219,21 @@ def test_bound_open_run_raises_for_an_invalid_run_file(project, open_run):
         session.bound_open_run(project, "session-1")
 
 
-def test_drop_binding_to_closed_run_removes_it_and_names_the_run(project, open_run):
+def test_bound_open_run_raises_for_an_interrupted_close(project, open_run):
     session.bind(project, "session-1", open_run.run)
-    mark_run_closed(project, open_run.run)
+    run_path = project / ".ccpr-state" / "runs" / f"{open_run.run}.md"
+    run_path.rename(run_path.with_name(run_path.name + gitops.CLOSING_SUFFIX))
 
-    assert session.drop_binding_to_closed_run(project, "session-1") == open_run.run
-    assert bindings.bound_run(project, "session-1") is None
+    with pytest.raises(runs.RunCloseInterruptedError, match="close was interrupted"):
+        session.bound_open_run(project, "session-1")
 
 
-def test_drop_binding_to_closed_run_keeps_open_and_missing_run_bindings(project, open_run):
+def test_bound_run_state_tells_a_missing_run_file_from_no_binding(project, open_run):
+    assert session.bound_run_state(project, "session-1") == (None, None)
+
     session.bind(project, "session-1", open_run.run)
-    assert session.drop_binding_to_closed_run(project, "session-1") is None
+    run_id, run_state = session.bound_run_state(project, "session-1")
+    assert (run_id, run_state.run) == (open_run.run, open_run.run)
 
     (project / ".ccpr-state" / "runs" / f"{open_run.run}.md").unlink()
-    assert session.drop_binding_to_closed_run(project, "session-1") is None
-    assert bindings.bound_run(project, "session-1") == open_run.run
+    assert session.bound_run_state(project, "session-1") == (open_run.run, None)

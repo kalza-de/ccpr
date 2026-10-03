@@ -235,7 +235,7 @@ def test_several_open_runs_stay_an_error_and_bind_nothing(tmp_path):
     assert _bound(project_root, "third-session") is None
 
 
-def test_a_binding_to_a_closed_run_is_removed_and_status_reports_it(tmp_path):
+def test_a_binding_to_a_closed_run_is_replaced_by_the_auto_bind(tmp_path):
     from _engine_test_helpers import mark_run_closed
 
     project_root = make_project(tmp_path)
@@ -246,9 +246,63 @@ def test_a_binding_to_a_closed_run_is_removed_and_status_reports_it(tmp_path):
     result = run_ccpr(project_root, "status", env=_session_env("stale-session"))
 
     assert result.returncode == 0
-    assert f"removed stale binding to closed run {closed}" in result.stderr
     assert f"run: {live}" in result.stdout
-    assert _bound(project_root, "stale-session") == live  # re-bound to the one open run
+    assert _bound(project_root, "stale-session") == live
+
+
+def test_a_binding_to_a_missing_run_file_is_not_overwritten_by_the_auto_bind(tmp_path):
+    """Bound to A on a branch, switched to a branch with exactly one open run B: the
+    CLI may act on B but must not rebind the session, or a later gate/step would
+    silently advance the wrong run once A is back.
+    """
+    project_root = make_project(tmp_path)
+    hidden = _start_run(project_root, "branch-session")
+    run_path = project_root / ".ccpr-state" / "runs" / f"{hidden}.md"
+    content = run_path.read_bytes()
+    run_path.unlink()
+    other = _start_run(project_root, "other-session")
+
+    status = run_ccpr(project_root, "status", env=_session_env("branch-session"))
+    assert f"run: {other}" in status.stdout
+    assert _bound(project_root, "branch-session") == hidden
+
+    run_path.write_bytes(content)
+    other_path = project_root / ".ccpr-state" / "runs" / f"{other}.md"
+    other_path.unlink()  # back on the first branch only A is open
+
+    status = run_ccpr(project_root, "status", env=_session_env("branch-session"))
+    assert f"run: {hidden}" in status.stdout
+
+
+def test_an_interrupted_close_shows_the_recovery_hint_not_no_open_run(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root, "closing-session")
+    run_path = project_root / ".ccpr-state" / "runs" / f"{run_id}.md"
+    run_path.rename(run_path.with_name(run_path.name + ".closing.tmp"))
+
+    result = run_ccpr(project_root, "status", env=_session_env("closing-session"))
+
+    assert result.returncode == 1
+    assert "close was interrupted" in result.stderr
+    assert "no open run" not in result.stderr
+
+
+def test_a_failing_auto_bind_is_a_warning_and_the_command_still_runs(tmp_path, monkeypatch, capsys):
+    from ccpr.commands import context
+    from ccpr.engine import session
+
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+
+    def _boom(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(session, "bind", _boom)
+    ctx = context.build_context(project_root / ".ccpr", project=project_root, env={"CCPR_SESSION_ID": "s-1"})
+
+    assert context.resolve_run_id(ctx, None) == run_id
+    assert _bound(project_root, "s-1") is None
+    assert "warning: could not bind this session" in capsys.readouterr().err
 
 
 def test_a_binding_to_a_missing_run_file_survives_a_branch_switch(tmp_path):

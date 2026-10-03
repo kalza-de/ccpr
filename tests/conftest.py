@@ -36,3 +36,6 @@ def _isolate_ccpr_config_dir(monkeypatch, tmp_path):
     fixture wins.
     """
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / ".ccpr-config-dir-autouse"))
+    # An ambient session id (a test run started from inside a Claude Code
+    # session) must not leak into the CLI subprocesses of tests that pass no env.
+    monkeypatch.delenv("CCPR_SESSION_ID", raising=False)
