@@ -26,7 +26,6 @@ WRITING_COMMANDS = [
     ("decide", "d-1", "abort"),
     ("runs", "bind", "ITEM"),
     ("sprint", "start"),
-    ("inbox", "mark-seen"),
     ("inbox", "resolve", "0123456789abcdef", "--reject", "no"),
     ("config", "write", "--answers", "answers.yml"),
     ("init", "--non-interactive"),
@@ -88,7 +87,7 @@ def test_a_read_only_command_still_works_during_a_merge(project_with_run):
     project_root, item = project_with_run
     start_stopped_operation(project_root, "merge")
 
-    for command in (("status",), ("next",), ("runs",), ("inbox",), ("item", "list"), ("item", "show", item), ("milestone", "list"), ("sprint", "list"), ("roadmap",)):
+    for command in (("status",), ("next",), ("runs",), ("inbox",), ("inbox", "mark-seen"), ("item", "list"), ("item", "show", item), ("milestone", "list"), ("sprint", "list"), ("roadmap",)):
         result = run_ccpr(project_root, *command)
 
         assert result.returncode == 0, (command, result.stderr)
@@ -197,7 +196,7 @@ def test_the_last_of_repeated_project_flags_is_the_one_checked_like_argparse_doe
         (["sprint", "start"], False),
         (["sprint", "list"], True),
         (["milestone", "add"], False),
-        (["inbox", "mark-seen"], False),
+        (["inbox", "mark-seen"], True),
         (["inbox", "ingest"], False),
         (["config", "detect"], True),
         (["config", "propose-mappings"], True),
