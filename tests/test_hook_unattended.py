@@ -51,7 +51,7 @@ def test_the_rest_of_the_project_stays_writable_in_an_unattended_session(tmp_pat
 
 @pytest.mark.parametrize(
     "command",
-    ["ccpr decide d-1 abort", "ccpr runs abandon r-1 --reason x", "ccpr sprint run", ".ccpr/bin/ccpr 'sprint' run"],
+    ["ccpr decide d-1 abort", "ccpr runs abandon r-1 --reason x"],
 )
 def test_every_human_only_ask_is_a_plain_denial_in_an_unattended_session(tmp_path, command):
     asked = _bash(tmp_path, command)

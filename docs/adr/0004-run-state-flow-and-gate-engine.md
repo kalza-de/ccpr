@@ -143,7 +143,7 @@ only counts, never entry text, which may be agent- or attacker-written.
 
 **The sprint runner.** A step file may declare `unattended: true` (only an
 `orchestrator` step; a recipe cannot). `ccpr sprint run`, started by a human
-from a terminal (denied to every subagent, a prompt in the main session),
+from a terminal (denied in every Claude Code session, the main one included),
 works only while the run's current step declares it. It is a loop in the
 engine, not a model: per pickable item (`sprintitems`) it starts one fresh
 `claude -p --permission-mode acceptEdits --add-dir <worktrees dir>` session

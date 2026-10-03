@@ -171,8 +171,8 @@ def test_no_subagent_may_run_the_sprint_runner(tmp_path, agent_type):
         assert not _allowed(tmp_path, command, agent_type).allowed, command
 
 
-def test_the_main_session_is_asked_before_running_the_sprint_runner(tmp_path):
-    for command in ("ccpr sprint run", ".ccpr/bin/ccpr sprint run --timeout 60", "ccpr 'sprint' run"):
+def test_the_main_session_may_not_run_the_sprint_runner_either_it_belongs_in_a_terminal(tmp_path):
+    for command in ("ccpr sprint run", ".ccpr/bin/ccpr sprint run --timeout 60", "ccpr 'sprint' run", "ccpr sprint r''un"):
         result = _allowed(tmp_path, command, MAIN)
-        assert result.asks_human, command
-        assert "sprint run" in result.reason
+        assert not result.allowed and not result.asks_human, command
+        assert "terminal" in result.reason

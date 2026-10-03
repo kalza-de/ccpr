@@ -166,7 +166,8 @@ reset/clean residual below.
 **Unattended sessions.** `ccpr sprint run` sets `CCPR_UNATTENDED=1` for the
 sessions it starts; the hooks inherit it and nothing a session runs can change it.
 Then no human can answer an `ask`, so every human-only action (`decide`,
-`runs abandon`, `sprint run`, a manual gate judgement) is a plain denial; the
+`runs abandon`, a manual gate judgement) is a plain denial (`sprint run` is denied
+in every Claude Code session, ask or not); the
 main session may not write `ccpr.config.yml`, `.claude/settings*.json`,
 `.claude/rules/**` or `.ccpr-local/**` (nor name them in Bash, like a subagent);
 and `item add|set --state` takes only `open` or `in-progress` (`done` comes
@@ -186,6 +187,11 @@ Residuals of the work-item rules (`item add|set`, `ask`, `resolve`, `accept|reje
   and `git stash` can still revert it, like the config edit above (the
   reset/clean residual of the `.claude` rule below).
 - A `--state` value given through a variable (`--state "$S"`) is not read.
+- The sprint runner trusts an engine commit by its subject prefix (`chore(ccpr):`),
+  which a session could forge; the unattended hooks deny the writes themselves.
+- From inside an unattended session, `env -u CCPR_UNATTENDED claude -p ...` would
+  start a session without the hard mode. It needs Bash permission for `claude`,
+  which the runner's allow list does not give.
 
 Residuals of the `.claude` rule, all because the match is on literal
 path text: commands that never name it and still damage it, such as
