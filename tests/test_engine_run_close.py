@@ -233,3 +233,20 @@ def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrit
     assert [r.run for r in result.runs] == [state.run]
     assert result.issues == []
     assert runs.load_run(project, state.run).run == state.run  # the very same verdict from the verified read
+
+
+def test_a_git_failure_while_checking_the_run_files_fails_closed_as_a_scan_issue(project, ccpr_root, resolution, monkeypatch):
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    def _boom(*args, **kwargs):
+        raise gitops.GitError("git status failed")
+
+    monkeypatch.setattr(runs.gitops, "uncommitted_paths", _boom)
+
+    result = runs.list_open(project)
+
+    assert result.runs == []
+    [issue] = result.issues
+    assert "git status failed" in issue.format()
+    assert issue in result.doubts
+    assert state.run  # the run exists, it is just not vouched for

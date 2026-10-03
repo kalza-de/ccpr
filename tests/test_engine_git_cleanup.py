@@ -77,3 +77,47 @@ def test_commit_changes_that_fails_carries_the_paths_it_tried_to_commit(repo):
         gitops.commit_changes(repo, ["a.txt"], "msg")
 
     assert excinfo.value.paths == ["a.txt"]
+
+
+def test_an_interrupt_whose_cleanup_also_fails_stays_the_interrupt(repo, monkeypatch, capsys):
+    (repo / "a.txt").write_text("b\n")
+    real_stage = gitops._stage_existing
+    real_run_literal = gitops.run_literal
+
+    def _stage_then_lock_the_index(repo_root, paths):
+        real_stage(repo_root, paths)
+        (repo / ".git" / "index.lock").write_text("")
+
+    def _interrupt_the_commit(repo_root, args):
+        if args[0] == "commit":
+            raise KeyboardInterrupt
+        return real_run_literal(repo_root, args)
+
+    monkeypatch.setattr(gitops, "_stage_existing", _stage_then_lock_the_index)
+    monkeypatch.setattr(gitops, "run_literal", _interrupt_the_commit)
+
+    with pytest.raises(KeyboardInterrupt):
+        gitops.commit_only(repo, "a.txt", "msg")
+
+    assert "git reset -- a.txt" in capsys.readouterr().err
+
+
+def test_a_non_utf8_conflicted_path_does_not_break_the_idle_check(repo):
+    name = b"conflict-\xff.txt"
+    try:
+        (repo / name.decode("utf-8", errors="surrogateescape")).write_text("base\n")
+    except OSError:
+        pytest.skip("the filesystem refuses non-UTF-8 file names")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "add")
+    git(repo, "checkout", "-q", "-b", "other")
+    (repo / name.decode("utf-8", errors="surrogateescape")).write_text("other\n")
+    git(repo, "commit", "-q", "-am", "other")
+    git(repo, "checkout", "-q", "-")
+    (repo / name.decode("utf-8", errors="surrogateescape")).write_text("mine\n")
+    git(repo, "commit", "-q", "-am", "mine")
+    subprocess.run(["git", "-C", str(repo), "merge", "other"], capture_output=True)
+    (repo / ".git" / "MERGE_HEAD").unlink()
+
+    with pytest.raises(gitops.GitConflictsUnresolvedError):
+        gitops.ensure_git_idle(repo)
