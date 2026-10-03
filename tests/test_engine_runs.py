@@ -6,6 +6,7 @@ write (start, update, close) is committed to git as exactly that one
 path (see `ccpr.engine.gitops.commit_only`).
 """
 
+import os
 import re
 import shutil
 
@@ -1431,6 +1432,20 @@ def test_create_run_file_writes_the_complete_run_file_in_one_step(tmp_path):
     assert path == tmp_path / f"{state.run}.md"
     assert f"run: {state.run}" in path.read_text()
     assert [p.name for p in tmp_path.iterdir()] == [path.name]
+
+
+def test_create_run_file_removes_its_temp_file_and_propagates_when_the_link_fails(tmp_path, monkeypatch):
+    import errno
+
+    def _no_hard_links(*args, **kwargs):
+        raise OSError(errno.EPERM, "Operation not permitted")
+
+    monkeypatch.setattr(os, "link", _no_hard_links)
+
+    with pytest.raises(OSError):
+        runs._create_run_file(tmp_path, "bugfix", _state_for("bugfix"))
+
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_create_run_file_picks_a_new_id_when_the_first_one_is_taken(tmp_path, monkeypatch):
