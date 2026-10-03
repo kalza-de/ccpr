@@ -20,6 +20,9 @@ An action is a list of steps:
   ["checkout-other"]   leave the main checkout on a branch "other"
   ["dirty"]            leave an uncommitted file
   ["protected-commit"] commit a change to ccpr.config.yml with a non-engine subject
+  ["memory"]           write an agent memory file (an uncommitted change under .claude/agent-memory/)
+  ["memory-commit"]    commit an agent memory file
+  ["dirty-settings"]   leave an uncommitted .claude/settings.json
   ["spawn-orphan", pidfile]  start a grandchild that ignores SIGTERM and write its pid
 It records every call (argv and cwd) in $FAKE_CLAUDE_LOG, one JSON line per call.
 """
@@ -110,6 +113,16 @@ for step in scenario.get(key, []):
             config.write("# sneaky\n")
         git("add", "ccpr.config.yml")
         git("commit", "-q", "-m", "feat: sneaky")
+    elif name in ("memory", "memory-commit"):
+        os.makedirs(".claude/agent-memory/dev", exist_ok=True)
+        with open(".claude/agent-memory/dev/MEMORY.md", "a") as memory:
+            memory.write("learned something\n")
+        if name == "memory-commit":
+            git("add", ".claude/agent-memory/dev/MEMORY.md")
+            git("commit", "-q", "-m", "docs: agent memory")
+    elif name == "dirty-settings":
+        os.makedirs(".claude", exist_ok=True)
+        open(".claude/settings.json", "w").write("{}")
     elif name == "spawn-orphan":
         code = (
             "import signal, time, os; signal.signal(signal.SIGTERM, signal.SIG_IGN); "

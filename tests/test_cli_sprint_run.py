@@ -300,6 +300,29 @@ def test_a_session_that_leaves_another_branch_or_a_dirty_checkout_stops_the_runn
     assert len(_calls(tmp_path)) == 1
 
 
+def test_agent_memory_written_by_a_session_neither_dirties_the_checkout_nor_counts_as_a_protected_change(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    first = _item(project_root, "A", priority="high")
+    second = _item(project_root, "B")
+
+    result = _run(
+        project_root, tmp_path,
+        {first: [["memory"]], second: [["memory-commit"]], "final": [["step-done"]]},
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "stopped" not in result.stdout
+
+
+def test_a_dirty_claude_settings_file_still_stops_the_runner(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["dirty-settings"]]})
+
+    assert result.returncode == 1 and "uncommitted changes" in result.stdout
+
+
 def test_a_wont_do_outcome_and_a_left_sprint_are_recorded_not_parked(tmp_path):
     project_root, _run_id = _project(tmp_path)
     dropped = _item(project_root, "A", priority="high")

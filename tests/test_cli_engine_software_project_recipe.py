@@ -1177,6 +1177,7 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "git diff --name-only <integration-branch>...item/<id>" in build and "protected-path check" in build
     assert "finds the project root from its own location" in build
     assert "Before each item" in build and "needs a human" in build and "Never repair" in build
+    assert "apart from `.claude/agent-memory/`" in build
     assert "stop the whole step" in build and "failed `ccpr` write" in build
     assert "separate rejection counter" in build and "is not reset by a rejection" in build
     assert 'git merge --no-ff -m "' in build and "git worktree remove --force" in build
