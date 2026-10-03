@@ -53,6 +53,7 @@ TRANSITIONS = [
     "ccpr runs start bugfix",
     "ccpr runs select run-1",
     "ccpr runs bind EPIC-1",
+    "ccpr runs abandon bugfix-ab12 --reason x",
     "ccpr sprint start",
     "ccpr sprint start --json --run run-1",
     "ccpr inbox mark-seen",
@@ -304,6 +305,34 @@ def test_the_main_session_is_asked_before_every_decision(command):
 
     assert result.asks_human
     assert "human" in result.reason
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ccpr runs abandon bugfix-ab12 --reason 'wrong recipe'",
+        ".ccpr/bin/ccpr runs abandon bugfix-ab12 --reason x",
+        "ls; ccpr RUNS ABANDON bugfix-ab12 --reason x",
+        "ccpr 'runs' 'abandon' bugfix-ab12 --reason x",
+    ],
+)
+def test_the_main_session_is_asked_before_a_run_is_abandoned(command):
+    result = _decide(command)
+
+    assert result.asks_human
+    assert "human" in result.reason
+
+
+def test_a_subagent_is_denied_abandoning_a_run():
+    result = _decide("ccpr runs abandon bugfix-ab12 --reason x", agent_type="senior-developer")
+
+    assert not result.allowed
+    assert not result.asks_human
+
+
+@pytest.mark.parametrize("command", ["ccpr runs", "ccpr runs select bugfix-ab12", "ccpr status"])
+def test_the_runs_commands_that_do_not_end_a_run_are_not_asked_about(command):
+    assert not _decide(command).asks_human
 
 
 @pytest.mark.parametrize("command", ["ccpr status", "ccpr step done investigate", "ccpr outcome bug", "ccpr runs start bugfix"])
