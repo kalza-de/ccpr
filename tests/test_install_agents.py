@@ -289,3 +289,20 @@ def test_agent_memory_is_tracked_project_content_and_never_gitignored(ccpr_root,
     ignored = subprocess.run(["git", "-C", str(project_root), "check-ignore", "-q", str(memory)])
 
     assert ignored.returncode == 1  # 1 = not ignored
+
+
+def test_a_sync_killed_while_copying_an_agent_leaves_no_partial_file_and_a_rerun_converges(
+    ccpr_root, project_root, monkeypatch
+):
+    with monkeypatch.context() as patched:
+        patched.setattr(os, "replace", lambda *args, **kwargs: (_ for _ in ()).throw(KeyboardInterrupt()))
+        with pytest.raises(KeyboardInterrupt):
+            sync_agents(ccpr_root, project_root)
+    assert list(_dest_agents_dir(project_root).iterdir()) == []
+
+    result = sync_agents(ccpr_root, project_root)
+
+    assert result.ok
+    assert sorted(result.created) == [".claude/agents/agent-one.md", ".claude/agents/agent-two.md"]
+    for src in (ccpr_root / "agents").glob("*.md"):
+        assert (_dest_agents_dir(project_root) / src.name).read_bytes() == src.read_bytes()

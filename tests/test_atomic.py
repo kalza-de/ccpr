@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+from ccpr import atomic
 from ccpr.atomic import write_atomic
 
 
@@ -121,3 +122,22 @@ def test_without_mode_the_umask_governs_permissions(tmp_path):
         os.umask(previous_umask)
 
     assert (target.stat().st_mode & 0o777) == 0o644
+
+
+def test_write_atomic_writes_raw_bytes_unchanged(tmp_path):
+    target = tmp_path / "sub" / "blob.md"
+    data = b"line\r\nsecond \xff\xfe\n"
+
+    atomic.write_atomic(target, data)
+
+    assert target.read_bytes() == data
+
+
+def test_create_exclusive_creates_a_missing_file_and_leaves_an_existing_one_alone(tmp_path):
+    target = tmp_path / "entry.md"
+
+    assert atomic.create_exclusive(target, "first") is True
+    assert atomic.create_exclusive(target, "second") is False
+
+    assert target.read_text() == "first"
+    assert [p.name for p in tmp_path.iterdir()] == ["entry.md"]
