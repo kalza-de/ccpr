@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 from ccpr._vendor import yaml
-from ccpr.engine import flow, gate, gitops, inbox, integrity, runs, workitems
+from ccpr.engine import flow, gate, gitops, inbox, runs, workitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Resolution, Source
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
@@ -34,7 +34,7 @@ from ccpr.schema.phase import PhaseManifest
 from ccpr.schema.recipe import MilestonePolicy, PhaseEntry, Recipe, WorkItemPolicy
 from ccpr.schema.run import Decision
 
-from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, decide_repeat, evaluate_report, git, init_repo, record_verdict
+from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, commit_run_file_as_engine, decide_repeat, evaluate_report, git, init_repo, record_verdict
 
 
 @pytest.fixture
@@ -1838,8 +1838,8 @@ def test_gate_evaluate_rejects_a_run_file_with_a_pre_ic_75_read_only_baseline_sh
     frontmatter = yaml.safe_load(extract_frontmatter(raw).text)
     frontmatter["read_only_baseline"] = {"phase": state.phase, "head": "deadbeef", "status_hash": "abc123"}
     frontmatter_text = yaml.safe_dump(frontmatter, sort_keys=False, default_flow_style=False)
-    integrity.record_write(project, state.run, frontmatter_text)
     run_file.write_text(f"---\n{frontmatter_text}---\n", encoding="utf-8")
+    commit_run_file_as_engine(project, state.run)
 
     with pytest.raises(runs.RunFileError, match="read_only_baseline"):
         evaluate_report(resolution, project, state.run, None)

@@ -14,11 +14,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _engine_test_helpers import init_repo, make_resolution, make_resolved_recipe, mark_run_closed  # noqa: E402
+from _engine_test_helpers import commit_run_file_as_engine, init_repo, make_resolution, make_resolved_recipe, mark_run_closed  # noqa: E402
 
 from ccpr import credentials  # noqa: E402
 from ccpr._vendor import yaml  # noqa: E402
-from ccpr.engine import flow, inbox, integrity, runs, session  # noqa: E402
+from ccpr.engine import flow, inbox, runs, session  # noqa: E402
 from ccpr.hooks import context  # noqa: E402
 from ccpr.hooks.context_harness import ContextResult  # noqa: E402
 from ccpr.resolver import Resolution, resolve  # noqa: E402
@@ -366,10 +366,9 @@ def test_bound_run_line_degrades_gracefully_for_a_corrupt_run_file(tmp_path):
 
 
 def test_bound_run_line_flags_a_tampered_run_files_integrity_failure(tmp_path):
-    """A hand-edited run file with well-formed frontmatter fences, but
-    never re-recorded via `ccpr.engine.integrity.record_write()`,
-    matches neither this engine's own last recorded write nor the last
-    git-committed version -- `runs.RunTamperedError`, the tamper-check
+    """A hand-edited run file with well-formed frontmatter fences, never
+    committed, differs from the last git-committed version --
+    `runs.RunTamperedError`, the tamper-check
     layer underneath the state guard (defense in depth: see that
     module's docstring). This is exactly the signal a human should
     see as such, not conflated with an ordinary corrupt/missing file
@@ -394,9 +393,8 @@ def test_bound_run_line_flags_a_tampered_run_files_integrity_failure(tmp_path):
 
 
 def test_bound_run_line_sanitizes_and_caps_a_schema_invalid_run_files_error_message(tmp_path):
-    """A run file whose frontmatter matches this engine's own last
-    recorded write (`ccpr.engine.integrity.record_write()`) passes the
-    tamper check -- but can still fail ordinary schema validation
+    """A run file whose frontmatter matches the last commit made under the
+    engine's subject passes the tamper check -- but can still fail ordinary schema validation
     (disk corruption after a legitimate write, a future schema change
     applied to an old file, ...). Must degrade to the *other*,
     distinct "could not be loaded" wording, not the tamper-check one --
@@ -408,10 +406,10 @@ def test_bound_run_line_sanitizes_and_caps_a_schema_invalid_run_files_error_mess
     run_state = runs.start(resolution, "fixture-recipe", project, REPO_ROOT)
     session.bind(project, "sess-1", run_state.run)
     malicious = "status: 'open\x1b[31mnotes: " + ("x" * 500) + "\ncontrol\x07chars"
-    integrity.record_write(project, run_state.run, malicious)
     (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").write_text(
         f"---\n{malicious}\n---\n", encoding="utf-8"
     )
+    commit_run_file_as_engine(project, run_state.run)
 
     line = context.bound_run_line(resolution, project, "sess-1")
 

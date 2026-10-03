@@ -2,10 +2,9 @@
 pytest itself -- imported explicitly, hence the leading underscore).
 """
 
-import dataclasses
 import subprocess
 
-from ccpr.engine import runs
+from ccpr.engine import gitops, runs
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Resolution, Source
 from ccpr.schema.config import WorkItemsConfig
@@ -37,8 +36,14 @@ def mark_run_closed(project, run_id):
     """Rewrite an open run's file with `status: closed` through the engine's own
     writer (closing normally deletes the file, so no engine path leaves one).
     """
-    run_state, body = runs._read(project, run_id)
-    runs._write(project, run_id, dataclasses.replace(run_state, status="closed"), body)
+    runs.update(project, run_id, "close-fixture", status="closed")
+
+
+def commit_run_file_as_engine(project, run_id, event="test"):
+    """Commit the run file as it is on disk under the engine's subject, so a test
+    that edits the file by hand gets it past the integrity check.
+    """
+    gitops.commit_only(project, f".ccpr-state/runs/{run_id}.md", f"chore(ccpr): {run_id} {event}")
 
 
 def commit_all(root, message):

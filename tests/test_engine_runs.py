@@ -2,7 +2,7 @@
 
 Every run of a recipe has exactly one file,
 `.ccpr-state/runs/<run>.md`; the engine is the only writer, and every
-boundary (start, gate, close) is committed to git as exactly that one
+write (start, update, close) is committed to git as exactly that one
 path (see `ccpr.engine.gitops.commit_only`).
 """
 
@@ -1216,36 +1216,41 @@ def test_body_with_dashdashdash_lines_round_trips(project, ccpr_root):
     assert run_file.read_text().endswith(body)
 
 
-def test_close_removes_a_run_file_that_was_never_committed(project, ccpr_root, monkeypatch):
-    """Regression test: `start()`'s own boundary commit can fail (bad
-    git config, a rejecting hook, ...) after the run file was already
-    written to disk -- the file then exists but was never `git add`ed.
-    `close()` must not blindly `git add` + `git rm` such a path (which
-    used to raise only *after* an unconditional `path.unlink()` had
-    already destroyed the file); it must detect "never tracked" first
-    and just remove it locally, since git never had anything to lose.
-    """
+def _reject_commits_with_a_hook(repo):
+    hooks = repo / ".git" / "hooks"
+    git(repo, "config", "core.hooksPath", str(hooks))
+    hook = hooks / "pre-commit"
+    hook.write_text("#!/bin/sh\necho hookrejected >&2\nexit 1\n")
+    hook.chmod(0o755)
+
+
+def test_start_removes_its_run_file_again_when_its_commit_fails(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
+    _reject_commits_with_a_hook(project)
 
-    def _boom(*args, **kwargs):
-        raise gitops.GitError("simulated boundary-commit failure")
+    with pytest.raises(gitops.GitError, match="hookrejected"):
+        runs.start(resolution, "bugfix", project, ccpr_root)
 
-    with monkeypatch.context() as patched:
-        patched.setattr(runs.gitops, "commit_only", _boom)
-        with pytest.raises(gitops.GitError):
-            runs.start(resolution, "bugfix", project, ccpr_root)
+    assert list((project / ".ccpr-state" / "runs").iterdir()) == []
+    assert git(project, "status", "--porcelain", "--untracked-files=all").strip() == ""
 
-    runs_dir = project / ".ccpr-state" / "runs"
-    orphan_paths = list(runs_dir.glob("*.md"))
-    assert len(orphan_paths) == 1
-    run_id = orphan_paths[0].stem
 
-    assert "??" in git(project, "status", "--porcelain")
+def test_an_update_whose_commit_fails_leaves_the_new_state_uncommitted_and_the_next_read_names_the_fix(
+    project, ccpr_root
+):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_file = f".ccpr-state/runs/{state.run}.md"
+    _reject_commits_with_a_hook(project)
 
-    runs.close(project, run_id, "abandoned")
+    with pytest.raises(gitops.GitError, match="hookrejected"):
+        runs.update(project, state.run, "test", milestone="write-tests")
 
-    assert not orphan_paths[0].exists()
-    assert git(project, "status", "--porcelain").strip() == ""
+    assert git(project, "diff", "--cached", "--name-only") == ""  # unstaged: checkout reaches HEAD's version
+    with pytest.raises(runs.RunTamperedError, match=f"git checkout -- {run_file}"):
+        runs.load_run(project, state.run)
+    git(project, "checkout", "--", run_file)
+    assert runs.load_run(project, state.run).milestone is None
 
 
 def test_close_uses_git_rm_so_a_tracked_file_is_deleted_and_staged_atomically(project, ccpr_root):

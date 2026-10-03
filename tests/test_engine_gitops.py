@@ -180,22 +180,6 @@ def test_commit_only_raises_git_error_when_not_a_repo(tmp_path):
         gitops.commit_only(plain, "f.txt", "chore(ccpr): test")
 
 
-def test_is_tracked_false_for_an_untracked_file(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    (repo / "f.txt").write_text("x\n")
-
-    assert gitops.is_tracked(repo, "f.txt") is False
-
-
-def test_is_tracked_true_after_a_commit(tmp_path):
-    repo = _init_repo(tmp_path / "repo")
-    (repo / "f.txt").write_text("x\n")
-    _git(repo, "add", "f.txt")
-    _git(repo, "commit", "-q", "-m", "base")
-
-    assert gitops.is_tracked(repo, "f.txt") is True
-
-
 def test_commit_deletion_deletes_and_commits_a_tracked_clean_file(tmp_path):
     repo = _init_repo(tmp_path / "repo")
     target = repo / "state" / "run.md"
