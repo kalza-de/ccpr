@@ -74,5 +74,26 @@ def test_steps_without_constraints_or_outputs_carry_empty_lists():
     assert infos[0].outputs == []
 
 
+def test_unattended_is_carried_and_defaults_to_false(tmp_path):
+    root = tmp_path / "src"
+    (root / "phases" / "build").mkdir(parents=True)
+    (root / "recipes").mkdir()
+    (root / "agents").mkdir()
+    (root / "recipes" / "r.md").write_text(
+        "---\nid: r\nversion: 1\ntitle: R\nsummary: s\nwork_item:\n  mode: none\nphases:\n  - use: build\n---\nbody\n"
+    )
+    (root / "phases" / "build" / "manifest.md").write_text(
+        "---\nid: build\ntitle: B\ntags: []\nteam: [dev]\ninputs: []\noutputs: []\nsteps: [one, two]\n"
+        "exit:\n  - type: manual\n    check: ok\n---\nbody\n"
+    )
+    (root / "phases" / "build" / "one.md").write_text("---\nid: one\nagent: orchestrator\nunattended: true\n---\nbody\n")
+    (root / "phases" / "build" / "two.md").write_text("---\nid: two\nagent: orchestrator\n---\nbody\n")
+    resolved = resolve(root).recipe("r")
+
+    infos = stepdocs.current_steps(resolved, flow.RunSteps(phase="build", steps=["one", "two"]), root)
+
+    assert [i.unattended for i in infos] == [True, False]
+
+
 def test_other_actions_have_no_current_steps():
     assert stepdocs.current_steps(_resolved(), flow.GateDue(phase="build"), FIXTURES) == []

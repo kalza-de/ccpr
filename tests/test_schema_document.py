@@ -154,6 +154,32 @@ def test_step_with_prompt_body_passes(tmp_path):
     assert result.ok
 
 
+def test_a_step_is_attended_unless_it_declares_unattended(tmp_path):
+    plain = load_step_document(write(tmp_path, "one.md", "---\nid: one\nagent: orchestrator\n---\nDo it.\n"))
+    declared = load_step_document(
+        write(tmp_path, "two.md", "---\nid: two\nagent: orchestrator\nunattended: true\n---\nDo it.\n")
+    )
+
+    assert plain.ok and plain.document.unattended is False
+    assert declared.ok and declared.document.unattended is True
+
+
+def test_only_a_step_of_the_orchestrator_may_be_unattended(tmp_path):
+    # An unattended run is one headless session, which is the orchestrator.
+    path = write(tmp_path, "one.md", "---\nid: one\nagent: senior-developer\nunattended: true\n---\nDo it.\n")
+
+    result = load_step_document(path)
+
+    assert not result.ok
+    assert any("unattended" in i.reason and "orchestrator" in i.reason for i in result.issues)
+
+
+def test_unattended_must_be_a_boolean(tmp_path):
+    path = write(tmp_path, "one.md", "---\nid: one\nagent: orchestrator\nunattended: sometimes\n---\nDo it.\n")
+
+    assert not load_step_document(path).ok
+
+
 def test_step_id_must_equal_filename_stem(tmp_path):
     path = write(tmp_path, "implement.md", "---\nid: other\nagent: senior-developer\n---\nImplement.\n")
 

@@ -5,7 +5,24 @@ through the CLI command tests that call it.
 """
 
 from ccpr.commands import render
+from ccpr.engine import flow
 from ccpr.engine.gate import CriterionResult
+
+
+def test_a_run_steps_payload_lists_the_unattended_steps_only_when_there_are_any():
+    from ccpr.engine import stepdocs
+
+    action = flow.RunSteps(phase="p", steps=["a", "b"])
+    infos = [
+        stepdocs.StepInfo(id="a", agent="orchestrator", document="a.md", unattended=True),
+        stepdocs.StepInfo(id="b", agent="orchestrator", document="b.md"),
+    ]
+
+    with_flag = render.action_to_dict(action, {"a": "orchestrator", "b": "orchestrator"}, infos)
+    without = render.action_to_dict(action, {"a": "orchestrator", "b": "orchestrator"}, infos[1:])
+
+    assert with_flag["unattended"] == ["a"]
+    assert "unattended" not in without
 
 
 def test_criterion_line_neutralises_a_hostile_detail():

@@ -62,6 +62,9 @@
         }
       ],
       "description": "rules the agent must follow while executing this step"
+    },
+    "unattended": {
+      "type": "boolean"
     }
   },
   "additionalProperties": false,
