@@ -1338,7 +1338,7 @@ def test_pass_with_conditions_rejects_a_linked_item_that_is_not_open(project, cc
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
-    with pytest.raises(gate.LinkedWorkItemNotOpenError):
+    with pytest.raises(gate.LinkedWorkItemNotOpenError, match="open/ready/in-progress/resolved"):
         gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
             items=[finished.fields.id], config=config,
