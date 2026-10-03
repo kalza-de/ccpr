@@ -186,6 +186,7 @@ def test_a_failing_commit_of_the_deletion_puts_the_file_back(tmp_path):
     assert path.read_bytes() == dirty
 
 
+@pytest.mark.filterwarnings("ignore::ccpr.engine.integrity.UnverifiedRunCommitWarning")  # the scenario hand-commits a run file
 def test_every_refusal_of_a_run_file_that_cannot_be_trusted_or_loaded_names_abandon_as_a_way_out(tmp_path):
     project_root = make_project(tmp_path)
     run_id = _start(project_root)
@@ -213,3 +214,30 @@ def test_every_refusal_of_a_run_file_that_cannot_be_trusted_or_loaded_names_aban
 
     for error in (differs, conflicted, invalid, untracked):
         assert way_out in str(error.value)
+
+
+def test_a_staged_but_never_committed_run_file_leaves_no_index_entry_behind(tmp_path):
+    project_root = make_project(tmp_path)
+    (project_root / ".ccpr-state" / "runs").mkdir(parents=True)
+    run_id = "bugfix-abcd"
+    (project_root / _file(run_id)).write_text("garbage\n")
+    git(project_root, "add", "--", _file(run_id))
+
+    result = _abandon(project_root, run_id)
+
+    assert result.returncode == 0, result.stderr
+    assert git(project_root, "status", "--short", "--", ".ccpr-state") == ""
+
+
+def test_a_run_file_deleted_by_hand_but_still_in_head_is_abandoned_with_a_deletion_commit(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+    (project_root / _file(run_id)).unlink()
+
+    result = _abandon(project_root, run_id, "gone")
+
+    assert result.returncode == 0, result.stderr
+    assert git(project_root, "status", "--short", "--", ".ccpr-state") == ""
+    assert git(project_root, "ls-tree", "HEAD", "--", _file(run_id)) == ""
+    assert "reason: gone" in git(project_root, "log", "-1", "--format=%B")
+    assert _binding_files(project_root) == []
