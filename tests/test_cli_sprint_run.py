@@ -482,16 +482,6 @@ def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_p
     assert len(created) >= 2  # a fresh provider for each read, not one for the whole run
 
 
-def test_the_allowed_tools_cover_the_ccpr_wrapper_the_git_subcommands_of_build_and_the_test_command():
-    rules = sprintrun.allowed_tools("pytest -q")
-
-    for command in ("ccpr", ".ccpr/bin/ccpr", "git status", "git diff", "git log", "git add", "git commit", "git worktree",
-                    "git merge", "git rebase", "git branch", "git rev-parse", "git merge-base", "git -C", "pytest -q"):
-        assert f"Bash({command})" in rules and f"Bash({command} *)" in rules, command
-    assert not any("git push" in rule or "git reset" in rule or "rm " in rule for rule in rules)
-    assert "Bash(None)" not in sprintrun.allowed_tools(None)
-
-
 def test_a_park_text_says_whether_the_items_branch_is_merged(tmp_path):
     project_root, _run_id = _project(tmp_path)
     merged = _item(project_root, "A", priority="high")

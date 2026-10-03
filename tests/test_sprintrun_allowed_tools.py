@@ -1,0 +1,93 @@
+"""The runner's `--allowedTools` rules are exactly what `phases/p5-sprint/build.md` needs.
+
+`_matches` is OUR approximation of Claude Code's Bash rule matching as `claude --help` and
+its documentation describe it: `Bash(cmd)` matches exactly `cmd`; a trailing ` *` matches
+`cmd` and `cmd <anything>` (a word boundary, so `git diff *` does not match `git diffx`);
+a `*` elsewhere matches any text. Claude Code additionally splits a compound command
+(`&&`, `;`, `|`) and checks each part on its own, which is why the tests look at single
+commands. If a real session disagrees, the live smoke test is the judge.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from ccpr.engine import sprintrun
+
+BUILD_MD = Path(__file__).resolve().parent.parent / "phases" / "p5-sprint" / "build.md"
+_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+_PLACEHOLDER = re.compile(r"<[^>\n]+>")
+# Negative examples in build.md ("never `git add -A`"): mentioned to be forbidden.
+_NEGATIVE_EXAMPLES = {"git add -A", "git add ."}
+
+
+def _matches(rule, command):
+    pattern = rule.removeprefix("Bash(").removesuffix(")")
+    if pattern.endswith(" *"):
+        base = re.escape(pattern[:-2]).replace(r"\*", ".*")
+        return re.fullmatch(base + r"( .*)?", command, re.DOTALL) is not None
+    return re.fullmatch(re.escape(pattern).replace(r"\*", ".*"), command, re.DOTALL) is not None
+
+
+def _allowed(command, rules):
+    return any(_matches(rule, command) for rule in rules)
+
+
+def _build_md_commands():
+    """Every command of build.md that a session runs: the `git ...` spans, and the commands
+    after `&&` in a `cd <worktree> && ...` span, placeholders filled in.
+    """
+    commands = []
+    for span in _CODE_SPAN.findall(BUILD_MD.read_text(encoding="utf-8")):
+        if span in _NEGATIVE_EXAMPLES:
+            continue
+        for part in span.split(" && "):
+            part = _PLACEHOLDER.sub("x", part.strip())
+            if part.startswith(("git ", "cd ")):
+                commands.append(part)
+    return commands
+
+
+def test_build_md_still_names_the_git_commands_the_rules_are_derived_from():
+    commands = _build_md_commands()
+
+    assert len(commands) >= 15
+    assert any(c.startswith("git merge --no-ff") for c in commands)
+    assert any(c.startswith("git worktree add") for c in commands)
+    assert any(c.startswith("git rebase") for c in commands)
+
+
+@pytest.mark.parametrize("command", _build_md_commands())
+def test_every_git_command_of_build_md_is_allowed(command):
+    assert _allowed(command, sprintrun.allowed_tools("pytest -q")), command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push", "git push origin main", "git push --force", "git reset --hard", "git reset --hard HEAD~1",
+        "git clean -fd", "git config user.name x", "git config --global x y", "git branch -D item/x",
+        "git branch -f main HEAD~1", "git branch -m a b", "git worktree prune", "git worktree lock x",
+        "git -C x push", "git -C x status", "git checkout main", "git stash", "git diffx", "git statusx",
+        "git rev-parse HEAD", "git merge-base a b", "git tag -d x", "git remote add x y", "rm -rf x", "curl x",
+    ],
+)
+def test_nothing_wider_than_the_build_flow_is_allowed(command):
+    assert not _allowed(command, sprintrun.allowed_tools("pytest -q")), command
+
+
+def test_the_test_command_is_allowed_exactly_and_with_arguments_and_only_when_configured():
+    rules = sprintrun.allowed_tools("pytest -q")
+
+    assert _allowed("pytest -q", rules) and _allowed("pytest -q tests/x.py", rules)
+    assert not _allowed("pytest", rules)
+    assert not any("pytest" in rule for rule in sprintrun.allowed_tools(None))
+    assert not any("pytest" in rule for rule in sprintrun.allowed_tools("  "))
+
+
+def test_the_ccpr_wrapper_and_cd_are_allowed():
+    rules = sprintrun.allowed_tools()
+
+    for command in ("ccpr item resolve x", ".ccpr/bin/ccpr sprint next-item", "cd ../project.worktrees/x"):
+        assert _allowed(command, rules), command
