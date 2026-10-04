@@ -3,7 +3,8 @@
 The handbook is the human-facing manual for ccpr: how to set it up, what each
 recipe does, what the commands do and where things live. It describes the
 current behaviour of the code. For the short pitch and the install line, see
-the [repository README](../../README.md).
+the [repository README](../../README.md); for why ccpr is built this way,
+see the [concept](../concept.md).
 
 ## Start here
 

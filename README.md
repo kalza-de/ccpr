@@ -10,7 +10,8 @@ what `init` merges (below). You talk to Claude in natural language; a
 small `ccpr` CLI exists for install/update and as an escape hatch.
 
 **Full documentation: the [handbook](docs/handbook/README.md)** (storage,
-command reference, ending a run, one guide per recipe). Design decisions:
+command reference, ending a run, one guide per recipe). Vision, principles
+and terms: [concept](docs/concept.md). Design decisions:
 [docs/adr](docs/adr/README.md).
 
 ## Install
