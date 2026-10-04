@@ -961,8 +961,7 @@ def test_build_prompt_status_line_shows_the_documented_format_when_bound(tmp_pat
     assert "impl-phase" in line
     assert "iter 0" in line
     assert "next:" in line
-    assert "team:" in line
-    assert "debugger" in line
+    assert "team: debugger, senior-developer + core pack" in line
 
 
 def test_build_prompt_status_line_recomputes_after_a_phase_change_from_another_session(tmp_path):

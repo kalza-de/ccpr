@@ -45,7 +45,7 @@ def test_tutor_recipe_walks_start_to_close_via_the_cli(tmp_path):
 
     status = run_ccpr(project_root, "status")
     assert status.returncode == 0
-    assert "team: (none)" in status.stdout
+    assert "team: (none) + core pack" in status.stdout
     assert "explain (orchestrator)" in status.stdout
 
     step_done = run_ccpr(project_root, "step", "done", "explain")

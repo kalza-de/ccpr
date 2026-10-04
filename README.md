@@ -235,7 +235,7 @@ criteria and only judges the result.
 ## Shipped recipes and phases
 
 - **`tutor`**: explain code or concepts; nothing is shipped. One
-  read-only phase, no subagents; the orchestrator explains directly
+  read-only phase, no phase team (the always-available core pack aside); the orchestrator explains directly
   (step `agent: orchestrator`, a reserved value that needs no agent file).
 - **`bugfix`**: fix one known bug, test-first. Phases: `triage`
   (`debugger`; outcome `bug` continues, `change_request` or

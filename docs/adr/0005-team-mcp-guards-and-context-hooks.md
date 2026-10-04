@@ -55,7 +55,7 @@ Claude Code hooks documentation (24.09.2026).
 - `UserPromptSubmit` injects one line, recomputed from the run file on
   every prompt (never cached, so a phase change or `/compact` shows up
   at once):
-  `[ccpr] <recipe> · <phase> iter <n> · next: <action> · team: <agents>`
+  `[ccpr] <recipe> · <phase> iter <n> · next: <action> · team: <agents> + core pack`
   Roughly 110 characters (~28 tokens) and under 150 ms; the session
   brief is ~2.5-3 KB once per session.
 
