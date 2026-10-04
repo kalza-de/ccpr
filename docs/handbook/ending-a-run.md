@@ -1,0 +1,305 @@
+# Interrupting and ending a run
+
+What happens when a ccpr command is interrupted or fails, how a run ends, and
+what the sprint runner leaves behind when it stops. Written for the person
+who runs ccpr in a project.
+
+- Command syntax, flags, exit codes, who may run what: [commands](commands.md).
+- Where the files live and how they are protected: [storage](storage.md).
+
+## 1. The model
+
+ccpr is built so that an interruption normally leaves nothing to clean up.
+
+- **Every write to run files, work items, milestones, sprints and the inbox
+  commits its own files at once**, and only those files. Anything else you
+  staged or changed stays as it was. `ccpr config write` never commits.
+  Subjects look like `chore(ccpr): <run id> <event>` and
+  `chore(ccpr): item <id> set`; see [storage](storage.md).
+- **One exception to "only state files".** `ccpr step done` and a passing
+  `ccpr gate` first commit the output documents the step or phase declares
+  (`docs(ccpr): <run id> <step> outputs` or `<phase> outputs`), by explicit
+  path, then the run file.
+- **`HEAD` is the trust anchor.** The engine reads a run file only if its
+  frontmatter equals the frontmatter at `HEAD`. Edits to the Markdown body do
+  not count. A run file is therefore never "dirty" between two commands. If the
+  last commit that touched it does not carry the engine's subject
+  (`chore(ccpr): <run id> <event>`), the file is still accepted, but every read
+  warns, so a hand-committed run file shows up.
+- **A failed or interrupted commit undoes itself.** The previous content is
+  written back and the paths leave the index. "Nothing happened" is the normal
+  outcome of Ctrl-C or a rejected commit.
+- **ccpr never pushes** and never skips your commit hooks (no `--no-verify`).
+- **A writing command refuses while git is busy** (merge, rebase, cherry-pick,
+  revert, `am`, `index.lock`, unmerged paths) **or while an `item/<id>` branch
+  is checked out** in the project directory, and changes nothing. Every command not on
+  the not-guarded list in [commands](commands.md) is guarded.
+- **A hard kill is the case the model cannot clean up.** It leaves a run file
+  that differs from `HEAD`, or a new file never committed. The engine does not
+  guess whether an interrupted command or a hand edit caused it; it refuses to
+  trust the file (section 2.1).
+- **Version drift.** A run pins the ccpr checkout it started under. If the
+  checkout moved, commands that advance the run refuse with exit 4 (2.3).
+
+**Who runs a repair.** Inside Claude Code, repairs that touch protected paths
+need the `!` prefix, for example
+`! git checkout -- .ccpr-state/runs/bugfix-3f2a.md`; see
+[storage](storage.md#protection). In a normal terminal no prefix is needed.
+
+## 2. What happens in which situation
+
+A run id looks like `bugfix-3f2a`; its file is `.ccpr-state/runs/bugfix-3f2a.md`.
+
+### 2.1 Interrupted or failed writes
+
+| Situation | What you see | What to do |
+| --- | --- | --- |
+| **Ctrl-C or an exception during a write** | A `KeyboardInterrupt` or `ccpr <cmd>: error: ...`. Previous content is back; a new run file `runs start` had not committed is deleted. `ccpr gate` evaluates before it writes, so an interrupt there writes nothing. | Nothing to clean up. Repeat the command. (The exit code after Ctrl-C is Python's default, not set by ccpr, except for `sprint run`.) |
+| **Hard kill between writing and committing a run file** | Every command reading this run stops: `run file .ccpr-state/runs/<id>.md differs from the last commit (an interrupted ccpr command, or a hand edit)`. `ccpr runs` lists it as an issue; if it was the only open run: `no open run can be trusted:`. | `git diff -- <file>`, then `git checkout -- <file>`, then repeat the command. Or commit the file if its content is legitimate. Or abandon the run (3.4). |
+| **Hard kill during `runs start`, before the run commit** | `run file ... is not committed`. The file is complete or missing, never partial. | `rm <file>` and start again, commit it if legitimate, or `ccpr runs abandon <id> --reason <why>` (removes it without a commit). |
+| **Kill between the outputs commit and the run commit** (`step done`, passing gate) | Documents are committed, the step or pass is not recorded. No error. | Repeat the command; the engine now records it. With a `fresh_head` gate the outputs commit counts as a change after the review, so the repeated gate needs a new review. |
+| **Failed commit** (hook rejects, disk full) | `ccpr ...: error:` with git's message; content restored, nothing staged. | Fix the cause, repeat. |
+| **Failed commit because of `index.lock`** | `git index is locked: <path>. If no git process is running, the human deletes it`. | Make sure no git process runs, then `rm .git/index.lock`. ccpr never removes a lock. |
+| **Failed commit and the index could not be reset** | `... the index could not be put back (...) -- the human runs git reset -- <paths>` | Run that `git reset`. Files on disk keep their state. Repeat. |
+| **Kill during `init`, `config write`, `item ...`, `milestone add`** | Files are replaced atomically, so none is half-written, but a written, uncommitted file can remain. | Check `git status`. Repeat the command. Specifics: `init` can leave `.gitkeep` files, `.ccpr-state/.gitignore` and `.ccpr-state/inbox/incoming/.gitignore` untracked (a second run does not commit them; commit them yourself; an empty `.ccpr-state/.gitignore` must be deleted and `init` run again, it needs `*.lock` and `*.tmp`). `config write` may leave the new config without the credentials entry; `ccpr config show` says whether one exists, and you commit `ccpr.config.yml` yourself. A new item file stays untracked until you commit it or a later write to it commits it. |
+| **Left-over temp files** `.<name>.<pid>.<uuid>.tmp` | Ignored inside `.ccpr-state/` (`*.tmp`, `*.lock`). Elsewhere they show in `git status`. | Safe to delete. |
+
+### 2.2 git is busy, or the wrong branch is checked out
+
+| Situation | What you see | What to do |
+| --- | --- | --- |
+| Merge, rebase, cherry-pick, revert or `am` in progress | `a merge is in progress in <dir> -- finish it (...) or abort it (...) first; ccpr writes nothing until then` | Finish or abort it, repeat. Read-only commands work meanwhile. |
+| Unmerged paths without an operation marker (after `git stash pop`) | `unresolved conflicts in <files> -- ...` | Resolve, `git add`, repeat. |
+| Conflict markers in a run file | `resolve the merge conflict in <path>` from every command naming the run | Resolve the file, keeping the frontmatter of the branch whose run is further along. `git add`, finish the merge. |
+| Conflict in `milestones.yml`, `sprints.yml` or an inbox entry | Ordinary git conflict. | YAML files: keep the entries of both lists. Inbox entries with the same fingerprint: keep one file, set `occurrences` to the sum. |
+| Writing command with an `item/<id>` branch checked out (or `--project <worktree>`) | `branch item/<id> is checked out in <dir> -- ccpr commits its state on the checked-out branch, so run ccpr in the main checkout, never in an item's worktree` | Check out the integration branch in the main checkout, or run ccpr from there. |
+
+### 2.3 The ccpr checkout moved (drift)
+
+`ccpr status` and the session start show `ccpr drift:`. `step done`,
+`outcome`, `gate`, `decide`, `runs bind`, `sprint start` and `sprint run`
+refuse with exit 4 and write nothing:
+
+```
+ccpr is at <sha> but run '<id>' was started under <sha>: a human confirms that the run continues under the current ccpr with `ccpr runs upgrade --run <id>`, or ends it with `ccpr runs abandon <id> --reason <why>` and continues with `ccpr runs start <recipe> [--work-item <id>] --at-phase <phase> --reason <why>`
+```
+
+- **Continue:** `ccpr runs upgrade --run <id>` re-pins `ccpr_ref` and
+  `recipe_version` in one commit (`chore(ccpr): <run> upgrade`). Exit 3
+  (`no drift`) when there is nothing to do.
+- **Give up:** abandon, then `ccpr runs start <recipe> --work-item <id>
+  --at-phase <phase> --reason <why>` (also `--iteration` for a
+  `repeat: per-sprint` phase).
+- **Recipe or phase gone from the current ccpr:** `runs upgrade` refuses too
+  (exit 1, nothing written); the message names abandon plus `--at-phase`. If
+  the recipe is gone, pick an existing one.
+- A closed run never drifts.
+
+### 2.4 Tracker and work-item gaps
+
+The run file is committed before the tracker is updated, so a kill in between
+leaves a run and a work item that disagree. The run is authoritative.
+
+| Situation | What you see | What to do |
+| --- | --- | --- |
+| **Kill during the start update** (`runs start`, `runs bind`) | The run is open and committed. If the item is still `open` or `ready`, `ccpr status` says: `work item <id> is open, not in-progress -- the start may have been interrupted before the tracker was updated; fix it with ccpr item set <id> --state in-progress`. No hint for other states or an item held by someone else. A kill after the state update but before the assignee update leaves the item `in-progress` and unassigned, and `status` shows nothing. A tracker error gives `run ... was created, but claiming work item ...` (`runs start`) or `was updated, but claiming work item ...` (`runs bind`) with the repair. | `ccpr item set <id> --state in-progress` (main session or a human terminal; subagents cannot set it, planning agents may set only `open`). Add `--take-over` only after a human confirmed. Do not start a second run for the item; the same command also sets the assignee when the tracker knows your login. |
+| **Kill between the close commit and the tracker update** (gate close, `end:`/`handoff:` outcome, `decide ... abort`, `runs abandon`) | The run says `status: closed`; the item keeps its old state. `status` shows no hint for a closed run. The close commit body records the intention as `work-item: <id>` and `mirror: done` or `open`. | `git log -1 --format=%B -- .ccpr-state/runs/<id>.md`, then `ccpr item set <id> --state done` (main session or human) or `--state open`. After `open`, clear the assignee in the tracker by hand; `item set` has no assignee option. |
+| **`decide ... pass-with-conditions --defer` fails** | Messages (class names are not printed). *Creation failed partway:* `failed to create a deferred work item after already creating [...]`, no advice. *Recording failed:* `work item(s) [...] were created ..., but recording the decision failed`. *Recorded, close failed:* `pass-with-conditions ... was recorded ..., but closing the run failed`. The tracker cannot be rolled back. | Never repeat `--defer` for the same follow-up work. First two: check the tracker, then decide again with `--item <id>` for the items created. Last: retry with an ordinary `ccpr gate`. After a hard kill in these windows no rule covers it: look in the tracker first. |
+
+### 2.5 Other commands
+
+| Situation | What you see | What to do |
+| --- | --- | --- |
+| **Kill during `sprint start`** | Two commits in this order: the sprint in `sprints.yml`, then the run file. A kill between leaves a sprint no run holds; a kill before the first leaves `sprints.yml` modified. | Run `sprint start` again; it creates the next sprint, one number is skipped (harmless). A modified `sprints.yml` is committed by the next sprint write. Remove an unwanted sprint from `sprints.yml` by hand before the next start; with the tracker provider delete it in the tracker. |
+| **Kill during `inbox ingest`** | The entry is written before the incoming file is removed. `ccpr inbox` shows `N incoming, not yet ingested -- run ccpr inbox ingest`. | Run `ccpr inbox ingest` again. It converges to one entry per finding and commits what is uncommitted under `entries/` and `rejected/`. `occurrences` may be one too high. |
+| **Kill during `inbox resolve`** | Like any write; after a hard kill the entry file differs from `HEAD`. Entries have no tamper check. | `git status`; if the entry shows the new status, commit it, else repeat. A resolved entry is final. |
+
+### 2.6 A session binding points at a run file that is gone
+
+A pull, branch switch, stash or clean can hide the run file a session was bound
+to. That is not an error; the session reads as unbound.
+
+- One run open: commands select it for that call without binding again, so the
+  binding survives if the file returns.
+- Several open: `multiple open runs (...) -- pass --run <id> to disambiguate`.
+  The orchestrator asks which to continue.
+- A binding to a closed run is replaced by the next automatic bind or
+  `runs select`. A binding to a missing run file stays until `runs select` or
+  `runs start`. A colleague's close does not remove your binding.
+
+Use `ccpr runs`, then `ccpr runs select <run-id>` (main session; needs
+`CCPR_SESSION_ID`, exported by the session-start hook), or `--run <id>`.
+
+## 3. Ending a run
+
+A run ends in exactly one of the ways below. There is deliberately no
+`ccpr runs close`. A session cannot end a run on its own: `decide`,
+`runs abandon` and `runs upgrade` are human-only (a permission prompt in the
+main session, denied for subagents and unattended sessions; see
+[commands](commands.md)). Whether a headless `claude -p` session outside the
+runner shows or denies that prompt is not verified live.
+
+### 3.1 The ways a run ends
+
+| Way | Trigger | Recorded result | Work item |
+| --- | --- | --- | --- |
+| Definition of done passes | `ccpr gate` on the last phase; also `decide <id> pass-with-conditions` on that gate | `done` | `done` |
+| Phase passes with an ending outcome | `ccpr outcome <name>` (the recipe maps it to `end:<reason>` or `handoff:<recipe>`), then the phase gate passes | `<reason>`, or `handoff` with `handoff: <recipe>` | `end:` back to `open`; `handoff:` unchanged |
+| Abort | `ccpr decide <decision-id> abort` | `aborted` | back to `open` |
+| Abandon | `ccpr runs abandon <run-id> --reason <text>` | `abandoned`; a run file that cannot be trusted is deleted instead (3.4) | back to `open` (not for a deleted file) |
+
+- Result and handoff are recorded in the close commit body (`recipe:`,
+  `result:`, `handoff:`, `work-item:`, `mirror:`), not in the run file, which
+  only gets `status: closed`. `ccpr gate` prints `run closed: <result>`, with
+  `(handoff: <recipe>)` appended for a handoff.
+- An ending outcome closes the run only once the phase's exit criteria pass.
+  `pass-with-conditions` on such a phase is refused; use `abort` or `retry`.
+- A **handoff only recommends** the follow-up recipe; nothing starts it. The
+  item stays `in-progress`. Start the follow-up with
+  `ccpr runs start <recipe> --work-item <id>`. With a provider that has
+  assignees, the person who started the first run is not asked to confirm.
+  With a provider without assignees (such as `files`) nobody is assigned, no
+  run is open, and the start is refused with exit 4 until a human confirms
+  `--take-over`. No shipped recipe uses handoff; this applies to a project's
+  own recipes.
+
+### 3.2 When abort is offered
+
+`abort` is an option of a gate decision only. It opens after the third failed
+gate attempt in a row (`retry`, `pass-with-conditions`, `abort`). A
+`repeat: per-sprint` phase opens a different decision after its gate passes
+(`next-iteration`, `phase-complete`). To end a run that cannot go on, was
+started with the wrong recipe, or has a broken file, use `runs abandon`.
+
+### 3.3 Interruption of the close itself
+
+If the close commit fails, the previous file is back and the run stays open, so
+`gate` or `decide` can be repeated. After the commit, session bindings are
+removed (best effort) and the tracker is updated. A tracker error at this point
+leaves the run closed and prints the repair (section 2.4).
+
+### 3.4 `ccpr runs abandon` and the item reset
+
+- `--reason` is required and recorded in the commit. It never picks a run for
+  you and ignores `--run`.
+- **Run file loads, is trusted (equals `HEAD`) and is open:** closed like an
+  abort in one commit (`chore(ccpr): <run> abandon`). The work item is reset
+  as described below. The provider is resolved and health-checked before
+  anything is written: for an open, trusted run that has a work item, a
+  missing `work_items` config or a tracker that is down refuses the abandon
+  and changes nothing.
+- **Already closed:** refused.
+- **File does not load or cannot be trusted** (old format, schema error,
+  conflict markers, differs from `HEAD`, never committed): the file is deleted
+  (in a commit with the reason if it was committed, otherwise simply removed;
+  bindings go too). The tracker is not touched. If the text still shows a
+  `work_item:`, a notice names the item and the
+  `ccpr item set <id> --state open` to run by hand if it is still
+  `in-progress` for this run. `HEAD` keeps the history.
+- **Item reset (abandon, abort, `end:` alike):** the item goes back to `open`
+  only if it is `in-progress`, unassigned or assigned to you, no other open run
+  references it, and no run file elsewhere is in doubt. Then the assignee is
+  cleared. Otherwise it stays `in-progress` with a warning (`was left
+  'in-progress'`); repair with `ccpr item set <id> --state open`.
+
+### 3.5 What remains after a run ends
+
+- The run file stays in `.ccpr-state/runs/` with `status: closed`, and in git
+  history. Only a file that abandon had to delete is kept by history alone.
+- `ccpr runs` does not list closed runs. Writers refuse them. A run id is
+  never reused.
+- `ccpr status --run <id>` still shows a closed run; `ccpr next` refuses it.
+- **To work on the same item again, start a new run.** After a passed
+  definition of done the item is `done`, and `ccpr runs start <recipe>
+  --work-item <id>` refuses `done` and `wont-do` items. Reopen it first:
+  `ccpr item set <id> --state open` (main session or human; planning agents may
+  set `open` too). After abort, `end:` or abandon the item is already `open` if
+  the reset ran. `item set --state open` does not clear an assignee; if
+  someone else is assigned, the new run is refused with exit 4 until a human
+  confirms `--take-over`.
+
+## 4. The sprint runner: interruption and stops
+
+`ccpr sprint run` runs one headless `claude` session per item, one after the
+other. A human starts it in a terminal; every Claude Code session is denied it.
+The runner keeps no state between calls. It leaves the item states in the
+tracker, the branches `item/<id>` and worktrees `../<project>.worktrees/<id>`,
+the sprint document, and one log per session under
+`<git common dir>/ccpr/runner/<run id>/` (local, never committed).
+
+A new run takes the next pickable item: `ready`, in the sprint, all
+dependencies `done`. An `open` (parked), `in-progress` or `resolved` item is
+not pickable, so a new run never resumes it.
+
+Each session is a `claude -p` call with `--permission-mode acceptEdits` and an
+allow-list of Bash commands; a command outside it is denied and becomes a
+question in the ticket. How that behaves at runtime (rule matching, hooks in
+headless mode, subagents under `acceptEdits`) is not verified live.
+
+### 4.1 Situations
+
+| Situation | What you see | What to do |
+| --- | --- | --- |
+| **Ctrl-C, SIGTERM or SIGHUP on the runner** (a closed terminal sends SIGHUP) | The session's process group gets SIGTERM, and SIGKILL once the leader exits or after 5 seconds, so no grandchild survives. The summary prints `stopped: interrupted` and, if a session ran, `interrupted while working on <id>: it is left as the session left it (usually in-progress); a human must look`. Exit `130`. | Look at that item, its branch and worktree. Nothing is repaired automatically; a new run leaves the item alone, `sprint next-item` lists it as in progress. An interactive build without an item id parks such leftovers with a question, and `close-stories` shows them. To park it yourself: `ccpr item ask <id> "<question>"` (the item must be in the sprint). |
+| **Hard kill of the runner** (SIGKILL, power loss) | No summary. The session was started in its own process group; a headless session may keep running (inferred from the code, not verified live). | Check for a running `claude` process and the checkout before restarting. The runner refuses a dirty checkout, a git operation in progress, or an `item/*` branch. |
+| **A session exceeds `--timeout`** (default 10800 s) | Its process group is killed. The runner judges the item like any other: usually `session ended without result (exit timeout, state in-progress); <branch note>; log: <path>`, and parks it with `item ask`. | Read the log. The item is `open` with this question. |
+| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. | The note tells whether the work landed. |
+| **A session died between `git merge` and `item accept`** | The runner parks it: `session ended without result ... branch item/<id> is merged into <branch>`. The item is now `open` with that question. | `close-stories` names it. If the human decides the work is accepted: `ccpr item set <id> --state resolved`, then `ccpr item accept <id>`. Without their word, leave it. |
+| **A session asks a question** | `<id>: parked with a question`. The item is `open` with a dated line under `## Open Questions`; branch and worktree stay. | The human answers in the next planning and moves the entry to `## Answered Questions`; only then can the item be set `ready` again. |
+| **A session removed the item from the sprint or set it `wont-do`** | Summary: `ended <id>: left the sprint` or `closed by session: wont-do`. | Decide in the next planning. |
+| **The runner stops** | `stopped: <reason>`, exit `1`. | Fix the cause (4.2), run again. |
+
+### 4.2 `stopped:` reasons
+
+The runner stops; it never parks an item because of a bad checkout or a failed
+write.
+
+| Message contains | Cause | Fix |
+| --- | --- | --- |
+| the main checkout has uncommitted changes | A session left it dirty (`.claude/agent-memory/` does not count) | Clean up; read the log named |
+| the main checkout is on '<branch>', the runner started on '<branch>'; on a detached HEAD; branch item/<id> is checked out | A session switched branches | Check out the starting branch |
+| a merge is in progress (or another git operation, index lock) | A session left git busy | Finish or abort it (2.2) |
+| a session changed protected paths (<paths>); a human must look | A non-engine commit touched `.ccpr-state/`, `.claude/` (not agent memory), `.ccpr-local/`, `ccpr.config.yml` or the `.ccpr` pointer, merged-in commits included | `git log -- <path>`, decide. Only a human changes these. |
+| <id> is done but item/<id> is not merged | Set `done` without a merge commit naming `(<id>)` | Check it; `close-stories` can reopen it with `item set <id> --state open` |
+| loop guard: <id> was already started in this run | An item started in this call is pickable again | Find out why it is `ready` again |
+| step 'build' was marked done by a session while <id> is still pickable | A session ran `step done` too early | Read the logs |
+| run '<run>' is 'closed', not open | Closed during the call | Nothing more to run |
+| could not park <id> | The `item ask` write failed | Fix the cause; the item stays as the session left it |
+| step 'build' is not done after the closing session | The closing session did not finish | Read the log, finish the step interactively |
+| <ExceptionType>: <message> | Unexpected error in the runner; the summary still prints | Read the message |
+
+Before starting anything the runner refuses (exit `1`) if: no `claude` binary
+is found (`CCPR_CLAUDE_BIN`, then `PATH`); the run is not open or not at a
+step that declares `unattended: true`; no sprint is recorded; the tracker
+cannot write `open`, `in-progress`, `resolved` and `done` (with `youtrack`:
+missing `state_map` entries, each named); or the checkout is not clean on a
+branch, git is busy, or an `item/*` branch is checked out. A drifted run gives
+exit 4. A non-positive `--timeout` or a missing `ccpr.config.yml` is a usage
+error (exit 2).
+
+## 5. Quick reference: message to repair
+
+| Message contains | Repair |
+| --- | --- |
+| differs from the last commit | `git diff -- <file>`, then `git checkout -- <file>` |
+| is not committed | `rm <file>` or commit it |
+| resolve the merge conflict in | Resolve, `git add`, finish the merge |
+| no open run can be trusted | Repair the listed files as above |
+| to give the run up, ccpr runs abandon | `ccpr runs abandon <id> --reason <why>` ends the run and deletes the file |
+| git index is locked | `rm .git/index.lock` if no git process runs |
+| the index could not be put back | The `git reset -- <paths>` it prints |
+| is in progress (merge, rebase, ...) | Finish or abort the git operation |
+| unresolved conflicts in | Resolve and `git add` |
+| multiple open runs | `ccpr runs select <id>` or `--run <id>` |
+| could not be committed ... run ccpr inbox ingest again | Run `ccpr inbox ingest` again |
+| the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |
+| was created, but claiming work item / was updated, but claiming work item | The repair in the message |
+| closed, but updating work item | Fix the tracker, then `ccpr item set <id> --state done` or `open` |
+| was left 'in-progress' | `ccpr item set <id> --state open` once the cause is cleared |
+| ccpr is at <sha> but run ... was started under <sha> | `ccpr runs upgrade --run <id>`, or abandon and `runs start --at-phase` |
+| is checked out in ... never in an item's worktree | Check out the integration branch in the main checkout |
+| is already closed / not open | The run has ended; start a new one (3.5) |
+| is already 'done' -- cannot start a run against it | `ccpr item set <id> --state open` first |
+| session ended without result | Read the log and branch note; the item is `open` with this question |
+| cannot set 'ready' while the ticket has N open question(s) | Answer each, move it to `## Answered Questions`, then set `ready` |
+| stopped: ... (runner) | See 4.2 |
