@@ -491,9 +491,9 @@ conflicts, or have the human delete a stale lock (in Claude Code:
 the command. A writing command also refuses while an item's branch (`item/*`, see
 `p5-sprint/build`) is checked out in the project root: run ccpr in the main
 checkout, never in an item's worktree. Ordinary branches and linked worktrees are
-unaffected. `ccpr init` creates `.ccpr-state/.gitignore` (lock and temp files); in a project from before that, re-run it.
+unaffected. `ccpr init` creates `.ccpr-state/.gitignore` (lock and temp files) and `.ccpr-state/inbox/incoming/.gitignore` (findings agents file there stay untracked and do not make the checkout look dirty); in a project from before that, re-run it.
 `ccpr init` commits the `.ccpr-state` scaffold it creates (`.gitkeep` files and
-that `.gitignore`) as `chore(ccpr): init state directories`; it commits nothing
+those `.gitignore` files) as `chore(ccpr): init state directories`; it commits nothing
 else (not `.claude/settings.json`, the root `.gitignore` or `.ccpr-local/`).
 `ccpr step done` commits the documents the step declares as its `outputs:` (the
 writers of those documents often have no shell); it never pushes and never takes

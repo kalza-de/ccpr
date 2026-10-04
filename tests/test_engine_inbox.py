@@ -872,3 +872,19 @@ def test_the_retry_also_commits_an_earlier_uncommitted_deletion_of_a_tracked_inc
     inbox.ingest(project)  # nothing left in incoming/
 
     assert git(project, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").strip() == ""
+
+
+def test_an_ignored_untracked_finding_is_ingested_and_committed_without_dirtying_the_checkout(project):
+    from ccpr.install.layout import ensure_layout
+
+    ensure_layout(project)
+    commit_all(project, "scaffold")
+    _write_incoming(project, "finding.md")
+    assert not gitops.has_uncommitted_changes(project)
+
+    result = inbox.ingest(project)
+
+    assert len(result.created) == 1
+    assert len(list(_entries_dir(project).glob("*.md"))) == 1
+    assert not gitops.has_uncommitted_changes(project)
+    assert "chore(ccpr): inbox ingest" in git(project, "log", "-1", "--format=%s")

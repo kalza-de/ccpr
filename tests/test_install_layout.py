@@ -1,5 +1,7 @@
 """Tests for `ccpr.install.layout` -- state directory scaffolding."""
 
+import subprocess
+
 import pytest
 
 from ccpr.install.layout import DIRECTORIES, ensure_layout
@@ -117,3 +119,50 @@ def test_state_gitignore_keeps_the_lock_sentinel_and_temp_files_out_of_git_and_i
     assert (tmp_path / ".ccpr-state" / ".gitignore").read_text() == "*.lock\n*.tmp\n"
     assert ".ccpr-state/.gitignore" in result.files
     assert ensure_layout(tmp_path).files == []
+
+
+# -- incoming/.gitignore: agent-written findings stay out of `git status` -----
+
+
+def _init_git(root):
+    subprocess.run(["git", "-C", str(root), "init", "-q"], check=True, capture_output=True)
+
+
+def test_incoming_gitignore_ignores_agent_findings_but_not_the_layout_files(tmp_path):
+    result = ensure_layout(tmp_path)
+    _init_git(tmp_path)
+    incoming = tmp_path / ".ccpr-state" / "inbox" / "incoming"
+    (incoming / "finding.md").write_text("x", encoding="utf-8")
+
+    status = subprocess.run(
+        ["git", "-C", str(tmp_path), "status", "--porcelain", "--untracked-files=all"],
+        check=True, capture_output=True, text=True,
+    ).stdout
+
+    assert ".ccpr-state/inbox/incoming/.gitignore" in result.files
+    assert "finding.md" not in status
+    assert ".ccpr-state/inbox/incoming/.gitkeep" in status
+    assert ".ccpr-state/inbox/incoming/.gitignore" in status
+
+
+def test_an_existing_incoming_gitignore_is_left_alone(tmp_path):
+    incoming = tmp_path / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True)
+    (incoming / ".gitignore").write_text("custom\n", encoding="utf-8")
+
+    result = ensure_layout(tmp_path)
+
+    assert (incoming / ".gitignore").read_text() == "custom\n"
+    assert ".ccpr-state/inbox/incoming/.gitignore" not in result.files
+
+
+def test_a_symlinked_incoming_gitignore_is_refused(tmp_path):
+    outside = tmp_path.parent / f"{tmp_path.name}-outside"
+    incoming = tmp_path / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True)
+    (incoming / ".gitignore").symlink_to(outside / "pwned")
+
+    with pytest.raises(UnsafeStatePathError, match="symlink"):
+        ensure_layout(tmp_path)
+
+    assert not outside.exists()
