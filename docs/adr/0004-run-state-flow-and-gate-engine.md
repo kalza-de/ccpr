@@ -61,7 +61,16 @@ validated). Transitions that change what comes next:
 `docs(ccpr):` commit, by explicit path, and refuses while one is missing:
 phase documents are written by agents that often have no shell, and nothing
 else would commit them. Doc commit first, run-file commit second, so a crash
-in between only leaves the step unrecorded and `step done` can be repeated);
+in between only leaves the step unrecorded and `step done` can be repeated;
+`gate_passed()` does the same for the phase's outputs, the manifest's plus its
+steps', on every path through it (advance, repeat decision, final phase, close by
+outcome), before the run-file commit, so a document edited after the last step,
+such as evidence brought after the verdict or the holistic report, is committed.
+It skips an output that does not exist, because the artifact criteria check
+existence and a sub-phase's document may not be there, and refuses a directory,
+a symlink and an ignored path. `fresh_head` is evaluated before the pass, and
+the report itself may change after its review, so this commit cannot make a
+report stale);
 `gate_passed()` and `gate.decide()` (the one entry that resolves a decision
 of any kind) cross a boundary and commit it, with a single exception:
 `pass-with-conditions` commits the decision, then the advance or close. A

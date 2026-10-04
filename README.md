@@ -91,7 +91,7 @@ Resolution rules, the same for every subcommand:
 | `sprint list` | Read-only: the project's sprints. |
 | `step done <step-id>` | Mark a step of the current phase done. First commits the files the step declares under `outputs:` (placeholders expanded) as `docs(ccpr): <run> <step> outputs`, by explicit path, so anything else staged stays staged; a declared output that does not exist refuses the step and names the file. An unchanged output makes no commit. |
 | `outcome <name>` | Record the phase's declared outcome. |
-| `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. Reports when the run closed. |
+| `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. A passing verdict first commits the phase's declared documents (the manifest's `outputs:` plus its steps', placeholders expanded) that exist and changed, as `docs(ccpr): <run> <phase> outputs`, by explicit path, so anything else staged stays staged; a missing one is skipped (the artifact criteria check existence), a directory, a symlinked or an ignored one refuses the pass. Reports when the run closed. |
 | `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). All pending criteria of the gate must be judged in one call (one `--judge` each); a partial or non-pending judgement records nothing and exits `2`. A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. Inside Claude Code, judging a `manual` criterion (and `decide`) triggers a permission prompt for the human. |
 | `decide <decision-id> <option> [--defer "<text>" ...] [--item <id> ...] [--milestone <name>]` | Resolve an open decision (repeat-phase choice, or after three gate failures: `retry`, `pass-with-conditions`, `abort`). `--defer`/`--item`/`--milestone` only with `pass-with-conditions`. |
 | `inbox [--all]`, `inbox ingest`, `inbox mark-seen`, `inbox resolve <id> (--ref <ref> \| --reject <reason>)` | `inbox` lists findings (read-only); `ingest` moves the files agents filed in `incoming/` into entries (a summary over 200 characters is truncated, the full text stays in the body) and exits `1` when it rejected a file, naming each with its reason; `mark-seen` resets the "new" count; `resolve` closes an open entry as `converted` (`--ref`: a work-item id or commit hash) or `rejected` (`--reject`: the reason), exactly one of the two. A resolved entry is final; main session only. |
@@ -492,7 +492,7 @@ that `.gitignore`) as `chore(ccpr): init state directories`; it commits nothing
 else (not `.claude/settings.json`, the root `.gitignore` or `.ccpr-local/`).
 `ccpr step done` commits the documents the step declares as its `outputs:` (the
 writers of those documents often have no shell); it never pushes and never takes
-a file the step did not declare. `ccpr config write` writes `ccpr.config.yml` but does not commit it: the
+a file the step did not declare. A passing gate does the same for the phase's declared documents, so an edit made after the last `step done` is committed too. `ccpr config write` writes `ccpr.config.yml` but does not commit it: the
 project configuration is the human's to review and commit.
 
 Two separate rules decide what runs when. The git-busy guard asks "does this
