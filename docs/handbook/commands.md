@@ -1,0 +1,777 @@
+# Command reference
+
+Every `ccpr` command: what it does, its key flags, what it writes and who may
+run it. You rarely type these yourself: the orchestrator (the main Claude Code
+session) drives the engine. The command line is for when it gets stuck, for
+debugging, and for headless or CI use. Inside a Claude Code session `ccpr` is
+on the `PATH` (the session-start hook prepends ccpr's `bin/` directory); in a
+terminal use `.ccpr/bin/ccpr <command>`.
+
+Related: [storage](storage.md) (where files live, who commits what, the
+protection layers), [ending a run](ending-a-run.md) (abandon, end, park, drift,
+runner stops).
+
+## Rules for all commands
+
+### Project, run, config
+
+| What | Rule |
+| --- | --- |
+| Project root | `--project <dir>`, else the parent of the `.ccpr/` directory ccpr runs from. If neither works: usage error, exit `2`. |
+| Run | `--run <id>`, else the open run bound to this session (`CCPR_SESSION_ID`), else the only open run, else an error listing the open runs. Picking the only open run also binds the session, unless `CCPR_SESSION_ID` is unset or the session is bound to a run file that is currently missing (that binding is kept). A binding to a missing or closed run counts as none. |
+| Config | `ccpr.config.yml` in the project root, if present. One that exists but is invalid makes every engine command fail with exit `1`. None at all is fine. |
+| `--json` | Machine-readable output with stable keys, where the flag exists. Not on `check`, `start`, `sprint run` and `config propose-mappings`. |
+
+The session-start hook exports `CCPR_SESSION_ID`; in a plain terminal it is
+not set. `--run` only matters for commands that act on an existing run:
+`status`, `next`, `step done`, `outcome`, `gate`, `decide`, `runs bind`,
+`runs upgrade` and `sprint start|next-item|run`. Everywhere else it is accepted
+and ignored (`runs`, `runs start`, `runs select`, `runs abandon`, `inbox`,
+`item`, `milestone`, `roadmap`, `sprint list`).
+
+### Subcommands
+
+`runs`, `step`, `inbox`, `item`, `milestone`, `sprint` and `config` are groups.
+The subcommand must be the first argument after the group name, spelled in
+full: `ccpr runs --json abandon x` is a usage error, because the hooks look for
+`ccpr runs abandon` in exactly that spelling. Flags may be abbreviated
+(`--proj`). `ccpr runs` and `ccpr inbox` alone list; `sprint`, `item`,
+`milestone`, `step` and `config` alone are usage errors. `ccpr` alone prints the
+help (exit `0`), an unknown command exits `2`, `ccpr --version` prints
+`ccpr <version>`.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | OK. |
+| `1` | Engine or validation error, a recorded `failed` gate verdict, an unexpected error (one line; `CCPR_DEBUG=1` adds the traceback). |
+| `2` | Usage error: bad flags, no project root, several open runs and no `--run`, a partial or misdirected `gate --judge`, `runs select` without `CCPR_SESSION_ID`. |
+| `3` | Nothing to do: no open run, `check` found no files, `runs upgrade` without drift, `sprint next-item` with nothing pickable. |
+| `4` | A human must confirm first (two cases below). |
+| `130` | `sprint run` only: interrupted. |
+
+Exit `4` means one of:
+
+- **Take-over.** The work item is assigned to someone other than you (any
+  state), or it is `in-progress`, not assigned to you, and no open run in this
+  clone works on it. Applies to `runs start`, `runs bind` and
+  `item set --state in-progress` (the last only for the assignee case). Repeat
+  with `--take-over` once a human agreed. Without a configured tracker login
+  the assignee is left unchanged and the command warns.
+- **Drift.** The ccpr checkout is no longer at the commit the run was started
+  under. `step done`, `outcome`, `gate`, `decide`, `runs bind`, `sprint start`
+  and `sprint run` then refuse before writing anything. A human confirms with
+  [`runs upgrade`](#ccpr-runs-upgrade) or ends the run with
+  [`runs abandon`](#ccpr-runs-abandon). See [ending a run](ending-a-run.md).
+
+### Writes, commits and the git guard
+
+A command that writes commits its own files at once as `chore(ccpr): ...`;
+ccpr never pushes. `step done` and a passing `gate` first commit the documents
+a step or phase declares as outputs, by explicit path, as `docs(ccpr): ...`;
+anything else you have staged stays staged. Every command not marked
+read-only below is guarded: it refuses, and changes nothing, when
+
+- a merge, rebase, cherry-pick, revert or `am` is in progress, `.git/index.lock`
+  exists, or paths are unmerged;
+- the branch of a work item (`item/<id>`) is checked out in the project root.
+  The engine commits state on the checked-out branch, so run it in the main
+  checkout. A bare `ccpr` in an item worktree still acts on the main checkout
+  (the wrapper finds the project root from its own location); only
+  `--project <worktree>` hits the refusal.
+
+Not guarded (never refused by the git check): `check`, `start`, `status`, `next`, `roadmap`, `runs`
+(list), `runs select`, `inbox` (list), `inbox mark-seen`, `item show|list`,
+`milestone list`, `sprint list|next-item`, `config detect|show|propose-mappings`
+and `--help`.
+
+### Who may run what
+
+A human in a normal terminal is never restricted by the hooks. In Claude Code
+the state guard decides by the text of the Bash command:
+
+| Commands | Main session | Subagent |
+| --- | --- | --- |
+| `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `inbox ingest\|mark-seen\|resolve` | yes | denied |
+| `decide`, `runs abandon`, `runs upgrade`, `gate --judge` on a `manual` criterion | asks the human (permission prompt) | denied |
+| `sprint run` | denied (every Claude Code session) | denied |
+| `item add`, `item set`, `milestone add` | yes | only `konzeptor` and `project-planner`, and only with `--state open` or no `--state` |
+| `item ask` | yes | every role |
+| `item resolve` | yes | only `senior-developer` |
+| `item accept`, `item reject` | yes | denied |
+| `config write`, `config propose-mappings` | yes | denied |
+| `status`, `next`, `roadmap`, `runs` (list), `inbox` (list), `item show\|list`, `milestone list`, `sprint list\|next-item`, `config detect\|show`, `check` | yes | yes |
+| `init`, `start` | yes | no hook rule names them |
+
+- A permission prompt cannot be shown in the modes `bypassPermissions` and
+  `dontAsk`; the four human-only actions are denied there. For `gate --judge`
+  the guard reads the due gate to see whether a judged criterion is `manual`;
+  if it cannot tell, it asks too. Whether `claude -p` shows a prompt is not
+  verified live.
+- The hooks allow `item ask` to every role and `item resolve` to
+  `senior-developer`, but the sprint build step has the orchestrator run every
+  `ccpr` command itself; subagents report in their result text. See
+  [the software-project recipe](recipes/software-project.md).
+- Matching is over the whole command text, so a quoted mention of an engine
+  command (a commit message, an `item ask` text) can be denied to a subagent.
+  The agent rewords it.
+- A Bash command that names protected state (`.ccpr-state`, `.git`, `.ccpr`,
+  `ccpr/sessions`) is denied, reads included. Read state through ccpr commands
+  or the Read tool. The file and Bash protection rules:
+  [storage](storage.md#protection).
+
+**Unattended sessions.** `sprint run` sets `CCPR_UNATTENDED=1` for every session
+it starts; nothing a session runs can change that for the hooks. Then the four
+human-only actions are denied outright (no prompt; the message says to ask in
+the ticket with `ccpr item ask` and stop with the item), and in the main
+session `item add|set --state` accepts only `open` and `in-progress` (`done`
+comes from `item accept`, `resolved` from `item resolve`, `ready` is a human's
+decision). The additional file and Bash restrictions of this mode are in
+[storage](storage.md#protection).
+
+## Setup and validation
+
+### `ccpr init`
+
+```
+ccpr init [--project <dir>] [--non-interactive] [--json]
+```
+
+Technical setup. Safe on every clone and in CI, idempotent, asks no
+configuration questions (that is the `project-setup` recipe). In order:
+
+1. Needs a git repository; without one it asks `Run git init now? [y/N]` on a
+   terminal, otherwise (or with `--non-interactive`) it fails. An empty `.ccpr/`
+   gets `git submodule update --init`.
+2. Creates `.ccpr-local/recipes/`, `.ccpr-state/runs/` and
+   `.ccpr-state/inbox/incoming/` (with `.gitkeep`) and the `.gitignore` files
+   under `.ccpr-state/`; commits the new `.ccpr-state` files as
+   `chore(ccpr): init state directories`.
+3. Copies `agents/*.md` of ccpr to `.claude/agents/` as plain files and updates
+   the managed block in `.gitignore`. A file that is not an earlier copy is a
+   conflict (exit `1`) and is never overwritten; the copy of an agent ccpr no
+   longer ships is removed.
+4. Merges ccpr's hook registrations and a `SendMessage` deny rule into
+   `.claude/settings.json`; nothing else in the file changes. A file that is not
+   a JSON object, or is a symlink, stops `init`.
+5. Runs a self-test (agent copies, settings and hooks; with a config, its
+   validity and the work-item provider: `youtrack` needs a resolvable token and
+   a request that succeeds; for `files` a missing `.ccpr-state/workitems/` is
+   only a warning).
+
+Exit: `0` ok, `1` a step or the self-test failed, `2` no project root. Only the
+`.ccpr-state` scaffolding is committed; `.claude/settings.json`, `.gitignore`
+and `.ccpr-local/` are left for you.
+
+### `ccpr check`
+
+```
+ccpr check [<path> ...]
+```
+
+Validates recipes, phase manifests, step files and agent definitions against
+their schemas, including cross-field rules (a phase's `gate_by` agent may not
+be in its own `team`).
+
+- **No paths:** the ccpr checkout's `recipes/`, `phases/`, `agents/`, the
+  project's work-item files, the cross-file resolver (unknown `use`/`handoff`/
+  agent references, duplicate ids, missing or orphaned step files, stale
+  `based_on` copies as warnings) and work-item cross-checks (parent not an epic,
+  unknown milestone or sprint, duplicates, a `ready` item with open questions,
+  `depends_on` problems; `files` provider only).
+- **Paths:** exactly those files, or every `.md` under a directory; resolver and
+  work-item cross-checks are skipped.
+- `ccpr.config.yml` is validated only when you name it
+  (`ccpr check path/to/ccpr.config.yml`); a run without paths does not read it.
+
+Output: `path:line: field: reason` per problem (line is best effort), then
+`N file(s) checked, M error(s)`. Exit: `0` valid, `1` errors, `2` a path does not
+exist, `3` no files (deliberately not `0`). No `--project`, no `--json`.
+
+### `ccpr start`
+
+```
+ccpr start [claude-args...]
+```
+
+Opens an interactive Claude Code session in the project root whose first message
+makes the orchestrator report where the project stands. Extra arguments go to
+`claude` unchanged; the process replaces itself with `claude`. Needs a terminal
+(else exit `2`), `claude` on the `PATH` (else `1`) and the `.ccpr/` layout (else
+`2`). Plain `claude` still works; this is a convenience.
+
+## Configuration: `ccpr config`
+
+`ccpr config <detect|write|show|propose-mappings>`. Root as for `init`; no
+`--run`. Credentials: see [storage](storage.md).
+
+### `ccpr config detect`
+
+```
+ccpr config detect [--project <dir>] [--json]
+```
+
+Local, network-free read of the project; writes nothing: languages and
+frameworks, git host guess, whether `docs/` exists, suggested test and lint
+commands, greenfield or not, whether a config exists.
+
+### `ccpr config write`
+
+```
+ccpr config write [--project <dir>] --answers <file.yml> [--dry-run] [--json]
+```
+
+Merges the detected facts and an answers file (shape `SetupAnswers`; the `write`
+step of `project-setup` has a complete example) into `ccpr.config.yml`.
+
+- A given answer wins; an omitted one keeps the existing value; an explicit empty
+  list or dict clears it. `work_items` is replaced whole. An invalid existing
+  config is not carried over (a notice names the first problems).
+- The result is validated (including the shipped regulatory packs), a unified
+  diff is printed, the file is written atomically. A symlinked config is refused.
+- A raw `token` in the answers is rejected. `youtrack_credentials`
+  (`token_env` or `token_file`, optional `login`) goes to the user-local
+  credentials file, never the config, and needs the `youtrack` provider. The
+  exact binding (token source to host) is printed before the token is touched,
+  in dry-run too.
+- `--dry-run` writes nothing but is still refused while git is busy.
+
+Exit: `0` ok; `1` validation error (nothing written) or the credentials file
+could not be written (the config is then already written); `2` answers file
+missing, no project root or `--project` not a directory. The config is written,
+not committed.
+
+### `ccpr config show`
+
+```
+ccpr config show [--project <dir>] [--json]
+```
+
+Prints the config on disk. None is not an error (exit `0`); a symlinked or
+invalid one exits `1`. For `youtrack` it reports whether a credentials entry
+exists and where from, never the token, and warns about plain `http`.
+
+### `ccpr config propose-mappings`
+
+```
+ccpr config propose-mappings [--project <dir>]
+```
+
+For `youtrack`: reads `work_items.youtrack`, resolves the token from the
+credentials file and prints a type, state and priority mapping built from the
+tracker's own values.
+
+- Only exact ASCII name matches, ignoring case; unmatched ccpr values are left
+  out and unplaced tracker values are listed as comment lines.
+- It never proposes `resolved`: a tracker state named "Resolved" is often
+  terminal, while ccpr's `resolved` is non-terminal ("waiting for acceptance"),
+  so you place it yourself. It does propose `ready` when the tracker has such a
+  state.
+- No token or URL argument, writes nothing, exit `1` without a config or with
+  another provider, no `--json`.
+
+## Runs
+
+These act on one run, chosen as in [Project, run, config](#project-run-config).
+
+### `ccpr status`
+
+```
+ccpr status [--project <dir>] [--run <run-id>] [--json]
+```
+
+Snapshot of the run: id, recipe and version, phase and iteration, base commits,
+effective team, status, next action, open decisions, deferred items, gate
+attempts, last verdict, how the run was selected, inbox counters (and a line when
+files wait in `incoming/`), and for a run with an epic the epic, its open items
+and overdue milestones. A tracker problem becomes a one-line notice. A
+`ccpr drift:` line appears when the ccpr checkout moved (`--json`:
+`ccpr_drift`, else `null`); only an open run drifts. Works for a closed run via
+`--run`. Read-only.
+
+### `ccpr next`
+
+```
+ccpr next [--project <dir>] [--run <run-id>] [--json]
+```
+
+Only the next action: steps (with agents and step documents, unattended ones
+marked), an outcome to record, a due gate, a pending decision or the definition
+of done. Exit `1` for a closed run. Names drift only when the run's recipe or
+phase no longer exists. Read-only.
+
+### `ccpr runs`
+
+```
+ccpr runs [--project <dir>] [--json]
+```
+
+Lists open runs. Run files that do not load, are uncommitted, differ from `HEAD`
+or hold merge markers are listed as issues on stderr, most with the way out
+`ccpr runs abandon <id> --reason <why>`. Read-only.
+
+### `ccpr runs start`
+
+```
+ccpr runs start [--work-item <id>] [--milestone <name>]
+                [--at-phase <phase> [--iteration <n>] --reason <text>]
+                [--take-over] <recipe>
+```
+
+Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
+
+| Flag | Meaning |
+| --- | --- |
+| `<recipe>` | Recipe id. |
+| `--work-item <id>` | The item the run belongs to. Required, optional, forbidden or deferred by the recipe's `work_item.mode` (`required`, `optional`, `none`, `later`). |
+| `--milestone <name>` | Must exist; governed by `milestone.mode`. |
+| `--at-phase <phase>` | Start at a later phase, only at a boundary. Needs `--reason`. |
+| `--iteration <n>` | With `--at-phase` on a `repeat: per-sprint` phase: the iteration (`0` or more, required there). Elsewhere omit it or give `0`. Needs `--at-phase`. |
+| `--reason <text>` | Why it starts late. Required with `--at-phase`, refused without. |
+| `--take-over` | Start on an item that is taken (see exit `4`); only after a human confirmed. |
+
+- Creates the run file, pins `recipe_version` and `ccpr_ref` (ccpr's `HEAD`),
+  records the iteration and run base (the project's `HEAD`) and commits
+  `chore(ccpr): <run> start`.
+- A work item is validated first and nothing is written if that fails: it exists,
+  is not `done` or `wont-do`, has a type the recipe allows, and is an epic if a
+  gate criterion needs one. Criteria that need `--work-item` (unless
+  `work_item.mode: later`): `epic-done`, `epic-planned`, `epic-bound`,
+  `sprint-planned`, `sprint-done`; `milestone-done` needs `--milestone`. Only
+  criteria from the start phase onward count.
+- After the commit the item is set `in-progress` and assigned to your tracker
+  login. A tracker failure then is reported with the fix; the run stays open.
+- To run again on a closed item, reopen it first with
+  `ccpr item set <id> --state open`; see [ending a run](ending-a-run.md).
+
+### `ccpr runs select`
+
+```
+ccpr runs select [--project <dir>] [--json] <run-id>
+```
+
+Binds this session to an open run. Needs `CCPR_SESSION_ID` (else exit `2`); an
+unknown or closed run is an error. Writes only the local binding, no commit.
+
+### `ccpr runs bind`
+
+```
+ccpr runs bind [--run <run-id>] [--take-over] <item-id>
+```
+
+Gives a run of a `work_item.mode: later` recipe its work item (typically the
+epic) once it exists. One time only; validated and claim-checked like
+`runs start`. Commits `chore(ccpr): <run> bind`, then sets the item
+`in-progress`; repeating with the same item completes a failed mirror.
+
+### `ccpr runs upgrade`
+
+```
+ccpr runs upgrade [--run <run-id>] [--json]
+```
+
+**Human only.** Confirms that a run continues under the ccpr checkout as it is
+now: sets `ccpr_ref` to the checkout's `HEAD` and `recipe_version` to the recipe
+as it resolves now, in one commit `chore(ccpr): <run> upgrade` (body: old and
+new). It takes effect immediately, not at a phase boundary.
+
+| Case | Result |
+| --- | --- |
+| Run started under the current `HEAD` | Exit `3`, nothing written. |
+| Run is closed | Refused. |
+| Recipe or current phase no longer exists | Exit `1`, nothing written; the message names `runs abandon` and a restart with `runs start ... --at-phase`. |
+
+There is no `ccpr update`: you update ccpr with `git submodule update`, commit
+the pointer, then confirm each drifted open run. A change to a project recipe
+under `.ccpr-local/` is not drift (`recipe_version` is recorded, never
+compared). Drift in general: [ending a run](ending-a-run.md).
+
+### `ccpr runs abandon`
+
+```
+ccpr runs abandon [--project <dir>] --reason <text> <run-id>
+```
+
+**Human only.** Ends a run without completing it. `<run-id>` is required, never
+auto-selected (`--run` is ignored); `--reason` is required, not empty, and goes
+into the commit.
+
+An open run that loads and equals `HEAD` is closed like an abort
+(`chore(ccpr): <run> abandon`, `result: abandoned`), its work item goes back to
+`open` under the abort rules, and session bindings are removed. A run file that
+does not load or cannot be trusted is deleted instead (a commit if tracked, plain
+removal if not) and the tracker is not touched. An already closed run is
+refused. In the first case, a run with a work item needs a configured,
+reachable tracker. What each outcome
+leaves behind: [ending a run](ending-a-run.md).
+
+### `ccpr step done`
+
+```
+ccpr step done [--run <run-id>] [--json] <step-id>
+```
+
+Marks a step of the current phase done (a step reused from another phase is
+`<phase-id>/<step-id>`). First commits the step's declared `outputs:`
+(placeholders expanded) as `docs(ccpr): <run> <step> outputs` (no commit if
+unchanged), then records `step-done`. Refused when the phase's gate already
+passed, the step is not in the phase or is already done, or a declared output is
+missing (the file is named), a directory, behind a symlink or ignored by git.
+
+### `ccpr outcome`
+
+```
+ccpr outcome [--run <run-id>] [--json] <name>
+```
+
+Records the phase's declared outcome. All steps must be done and the name must
+be declared by the phase. Calling again before the gate passes overwrites it. An
+outcome that ends the run (`end:...`, `handoff:...`) takes effect only when the
+gate passes.
+
+### `ccpr gate`
+
+```
+ccpr gate [--run <run-id>] [--json]
+          [--judge <criterion-id>=pass|fail[:note]] [--non-interactive]
+```
+
+Evaluates the due gate: the phase's exit criteria or, after the last phase, the
+definition of done. Machine-checkable criteria (artifacts, `command`,
+`workitems`, `inbox`, `read-only`) run once; `review` and `manual` criteria are
+`pending`, each with its judge.
+
+| Flag | Meaning |
+| --- | --- |
+| `--judge <id>=pass\|fail[:note]` | Judge a pending criterion. Repeatable. |
+| `--non-interactive` | Never prompt, even on a terminal. |
+
+- On a terminal, pending `manual` criteria are prompted `[y/n]` even without
+  `--judge`. If a `review` criterion is still pending afterwards, the answers are
+  discarded and nothing is recorded.
+- No `--judge` and something pending: prints the report, exit `0`, writes nothing.
+- With `--judge`, every pending criterion must be judged in this one call and
+  every judged id must be pending; otherwise nothing is recorded and exit is `2`.
+  A judgement never overrides a machine result.
+- When nothing is pending the verdict is recorded and printed. A pass advances
+  to the next phase (after the last phase the definition of done becomes due). A
+  passed definition of done, or a passed phase whose outcome is `end:...` or
+  `handoff:...`, closes the run. A passed `repeat: per-sprint` phase opens a
+  repeat decision. A failure is counted; the third in a row opens a decision
+  (`retry`, `pass-with-conditions`, `abort`).
+- An unreachable tracker for a `workitems` criterion records nothing and is not a
+  failed attempt. A run with an open decision refuses `gate` until `decide`.
+- A passing verdict first commits the phase's existing declared documents that
+  changed (manifest and step `outputs:`) as `docs(ccpr): <run> <phase> outputs`.
+  A missing one is skipped; a directory, symlink or ignored path refuses the
+  pass. With `fresh_head` set this commit counts as a change after the review.
+  The state commit is `gate-pass`, `gate-fail` or `close` and records the last
+  verdict.
+
+Exit: `0` passed or open report, `1` failed verdict, `2` judge errors, `4` drift.
+
+### `ccpr decide`
+
+```
+ccpr decide [--run <run-id>] [--json] [--defer <text>] [--item <id>]
+            [--milestone <name>] <decision-id> <option>
+```
+
+Resolves an open decision (ids look like `decision-1`).
+
+| Decision | Options |
+| --- | --- |
+| Repeat (after a `repeat: per-sprint` gate passed) | `next-iteration`, `phase-complete` |
+| Phase or definition-of-done gate (after three failures) | `retry`, `pass-with-conditions`, `abort` |
+
+| Flag | Meaning |
+| --- | --- |
+| `--defer <text>` | `pass-with-conditions` only. Creates one new item per flag (`task`, `medium`, `open`). Repeatable. |
+| `--item <id>` | `pass-with-conditions` only. Links an existing item in state `open`, `ready`, `in-progress` or `resolved`; it is not changed. Repeatable. |
+| `--milestone <name>` | `pass-with-conditions` only, needs a `--defer`. Must exist. |
+
+- `retry` clears the decision and resets the attempt counter. `abort` closes the
+  run (`result: aborted`) and sets the work item back to `open` under the same
+  rules as `runs abandon`.
+- `pass-with-conditions` needs at least one `--defer` or `--item`, records them as
+  deferred items, then behaves like a pass. It is refused for a phase whose
+  recorded outcome ends the run (use `abort` or `retry`) and for unusable phase
+  outputs. All validation happens before anything is created. At the
+  definition-of-done gate it closes the run, and created items are not parented
+  to the epic.
+- The flags with any other option exit `2`, and so does `--milestone` without
+  `--defer`.
+- Commit subjects: `decision` (repeat), `gate-decision` (`retry`,
+  `pass-with-conditions`), `close` (`abort`).
+
+How a run ends and what `abort` leaves behind: [ending a run](ending-a-run.md).
+
+## Sprints
+
+### `ccpr sprint start`
+
+```
+ccpr sprint start [--run <run-id>] [--json]
+```
+
+In a `repeat: per-sprint` phase: creates the next sprint, `<KEY> Sprint <N>` (`N`
+one above the highest existing number for that key) and records it for the
+current iteration. The key is `project.key` from the config, else the project
+folder name (`files`) or the tracker project's short name (`youtrack`).
+Idempotent within an iteration, also after its gate passed. Refused when none is
+recorded and the gate has passed or a decision is open, and in a phase that does
+not repeat per sprint. A new iteration or phase resets it. With `files` it
+commits twice (`sprints.yml`, then the run file); with `youtrack` the sprint is
+created in the tracker and only the run file is committed.
+
+### `ccpr sprint list`
+
+```
+ccpr sprint list [--json]
+```
+
+Lists the project's sprints. Needs a config (else exit `2`).
+
+### `ccpr sprint next-item`
+
+```
+ccpr sprint next-item [--run <run-id>] [--json]
+```
+
+Names the next item of the run's current sprint that may be built. Needs a
+config (else exit `2`) and a sprint recorded for the current iteration. An item
+is pickable when it is in the sprint, `ready`, and every `depends_on` item is
+`done`. Order: priority (`critical` first), then id. Exit `0` with the item, or
+exit `3` when nothing is pickable. In both cases it then prints one line per
+waiting item (open, in-progress, resolved, or blocked by a dependency) with the
+reason; further pickable items are not listed. `--json`:
+`{"sprint", "item" (id, title, type, priority, or null), "remaining" (id, title,
+state, reason)}`. Only entries under `## Open Questions` count as open
+questions.
+
+### `ccpr sprint run`
+
+```
+ccpr sprint run [--project <dir>] [--run <run-id>] [--timeout <seconds>]
+```
+
+The sprint runner: one fresh headless session per pickable item, one after the
+other, then a closing session when nothing is pickable. **Human only, in a
+terminal**; denied in every Claude Code session. No `--json`. `--timeout`
+(default `10800` seconds, must be positive) kills a session that runs longer.
+
+It refuses before starting anything unless a `claude` binary is found, a config
+exists (else exit `2`), the run is open at a step that declares
+`unattended: true` (in the shipped recipes, only the software-project build
+step), a sprint is recorded, the tracker can write `open`, `in-progress`,
+`resolved` and `done` (for `youtrack`, `state_map` needs an entry for each;
+`resolved` must be non-terminal), the main checkout is on a branch, clean
+(changes under `.claude/agent-memory/` do not count) with no git operation and no
+`item/*` branch, and there is no drift.
+
+Each session is a headless `claude -p` run in the project root with
+`--permission-mode acceptEdits` (never a bypass mode), an allow-list limited to
+`ccpr`, the git forms the build step uses (no `git push`, `reset`, `clean`,
+`config`, `branch -D` or `worktree prune`), `cd` and the project's test command,
+and `CCPR_UNATTENDED=1`. The runner changes project state in one way only: when
+a session ends without a result it parks the item with the same engine call as
+`ccpr item ask` (question under `## Open Questions`, item back to `open`). It
+also writes a session binding and a log file per session; all other writes come
+from the sessions it starts. It prints progress lines and a summary of done,
+parked and ended items, plus the reason if it stopped early (and the interrupted
+item, if any).
+
+Exit: `0` only if the step is done; `1` stopped early or refused up front; `2`
+usage error; `3` no open run; `4` drift; `130` interrupted. What the runner
+checks after each session, when it stops, and where logs live: [ending a
+run](ending-a-run.md) and [storage](storage.md). Per-item flow:
+[the software-project recipe](recipes/software-project.md).
+
+Not verified live: how a real headless `claude -p` session behaves (how Claude
+Code matches the allow-list rules, whether hooks fire the same way, subagents
+under `acceptEdits`, whether `CCPR_SESSION_ID` reaches the session).
+
+## Inbox
+
+Findings that agents make outside their assignment. Project-wide; no run
+needed. They wait as files in `.ccpr-state/inbox/incoming/` until ingested.
+
+### `ccpr inbox`
+
+```
+ccpr inbox [--all] [--json]
+```
+
+Lists findings and prints `inbox: open=N high=N new=N` (plus a line when files
+wait in `incoming/`). `--all` includes resolved entries. `--json`: `counts`,
+`entries`. Read-only.
+
+### `ccpr inbox ingest`
+
+```
+ccpr inbox ingest [--json]
+```
+
+Turns each `*.md` file in `incoming/` into an entry in one commit
+(`chore(ccpr): inbox ingest`). Each file ends as `created`, `duplicate`,
+`rejected` or `skipped` (not a `*.md` file, or could not be opened).
+
+- Validated first: at most 64 KiB, no symlinks or special files. A faulty file
+  moves to `rejected/` with a `.reason` file.
+- Deduplicated by a fingerprint of kind, location and summary; a duplicate raises
+  `occurrences`. A summary over 200 characters is cut with an ellipsis (the full
+  text stays in the body).
+
+Exits `1` if any file was rejected (each named with its reason). If the commit
+fails, repeat the command.
+
+### `ccpr inbox mark-seen`
+
+```
+ccpr inbox mark-seen [--json]
+```
+
+Resets the "new" counter via a local marker. Not committed.
+
+### `ccpr inbox resolve`
+
+```
+ccpr inbox resolve (--ref <ref> | --reject <reason>) <entry-id>
+```
+
+Closes an open entry. `<entry-id>` is the entry's `fingerprint` from
+`ccpr inbox --json`. Exactly one of `--ref` (the work-item id or commit hash the
+finding became; entry becomes `converted`) or `--reject` (why no action is
+needed; entry becomes `rejected`); an empty value is a usage error. A resolved
+entry is final. Commits `chore(ccpr): inbox <id> <status>`.
+
+## Work items, milestones, roadmap
+
+Project-wide; no run needed. They need a config with `work_items.provider` (else
+exit `2`). Types: `epic|story|bug|task`. Priorities:
+`critical|high|medium|low`. States:
+
+| State | Meaning |
+| --- | --- |
+| `open` | Not ready: new, or sent back with a question. |
+| `ready` | Can be built without a human. Refused while the ticket has entries under `## Open Questions`. |
+| `in-progress` | Being worked on. |
+| `resolved` | Built, reviewed, tests green; waiting for acceptance. |
+| `done`, `wont-do` | Final. |
+
+`ready` and `resolved` still count as open work for gate checks and `roadmap`. A
+`youtrack` project needs `state_map` entries for `ready` and `resolved`; without
+one, setting that state fails with a hint and other states keep working. ccpr
+writes only the first tracker value listed in an entry. `item set --state`
+accepts any state; the narrow transitions below carry the meaning.
+
+Body sections (one list line per entry, `- <date>: <text>`): `## Open Questions`
+(written by `item ask`; only these entries count as open anywhere),
+`## Answered Questions` (moved there by a human or the orchestrator editing the
+body with `item set --body-file`, as `- <date>: <question> -- Answer: <text>`),
+`## Acceptance Log` (written by `item reject`). A heading inside a fenced code
+block is not a heading.
+
+### `ccpr item add`
+
+```
+ccpr item add --title <title> --type <type> --priority <priority>
+              [--state <state>] [--parent <id>] [--milestone <name>]
+              [--sprint <name>] [--source <text>] [--depends-on <id> ...]
+              [--body-file <path>]
+```
+
+Creates an item (`files` provider id: `wi-<6 hex>`) and prints it. `--state`
+defaults to `open`; `ready` is refused with open questions in the body.
+`--parent` must be an existing epic; `--milestone` and `--sprint` must exist
+(`ccpr sprint list`). `--depends-on` (repeatable) means build only after that
+item is `done`; it may cross epics, and the item itself, an unknown id or a cycle
+is refused. `--body-file` is at most 1 MiB, symlinks and special files refused,
+not limited to the project directory. Commits `chore(ccpr): item <id> add`
+(`files`) or calls the tracker (`youtrack`).
+
+### `ccpr item show`, `ccpr item list`
+
+```
+ccpr item show [--json] <id>
+ccpr item list [--epic <id>] [--milestone <name>] [--sprint <name>]
+               [--state <state>] [--json]
+```
+
+`show` prints one item including `depends on:`. `list` combines its filters
+(`--epic`: items whose parent is that epic) and prints `N item(s)` and one line
+per item with type, state, priority and whatever of parent, milestone, sprint
+and depends-on is set. Read-only.
+
+### `ccpr item set`
+
+```
+ccpr item set [--title <title>] [--type <type>] [--state <state>]
+              [--priority <priority>] [--parent <id> | --clear-parent]
+              [--milestone <name> | --clear-milestone]
+              [--sprint <name> | --clear-sprint]
+              [--source <text> | --clear-source]
+              [--depends-on <id> ... | --clear-depends-on]
+              [--body-file <path>] [--take-over] <id>
+```
+
+- Changes only the fields you give; at least one is required. A flag and its
+  `--clear-` twin are mutually exclusive (exit `2`). `--body-file` replaces the
+  body.
+- `--depends-on` **replaces the whole list**; `--clear-depends-on` empties it.
+  Only the effect of this write is judged, so a problem elsewhere in the store
+  neither blocks it nor is hidden by it.
+- Setting `ready` is refused while the body has open questions (checked only on
+  the change to `ready`).
+- Changing an epic to another type is refused while items still have it as
+  parent.
+- `--state in-progress` also assigns the item to your tracker login; refused with
+  exit `4` if assigned to someone else, unless `--take-over` after a human
+  confirmed. Without a login the assignee is unchanged and a warning is printed.
+
+Commits `chore(ccpr): item <id> set` (`files`).
+
+### Narrow transitions
+
+`ask`, `resolve`, `accept` and `reject` each change one thing by rule, so a role
+that may only do that does not get the free setter `item set`. They print the
+updated item (`--json`: `{"fields", "body"}`) and need a config with a provider.
+A wrong state is a validation error (exit `1`) naming the state needed. Who may
+run which: [Who may run what](#who-may-run-what). In the sprint build the
+orchestrator runs all four.
+
+| Command | From, to | What it records |
+| --- | --- | --- |
+| `ccpr item ask <id> "<question>"` | any state but `done`/`wont-do`, to `open` | `- <today>: <question>` under `## Open Questions` (section created at the end if missing). Refused for an item in no sprint. |
+| `ccpr item resolve <id>` | `in-progress` to `resolved` | Nothing in the body. |
+| `ccpr item accept <id>` | `resolved` to `done` | Nothing in the body. |
+| `ccpr item reject <id> "<reason>"` | `resolved` to `in-progress` | `- <today>: <reason>` under `## Acceptance Log`. |
+
+- After a `reject` the item is `in-progress`; it must go through `item resolve`
+  again before `accept`, which takes only `resolved`.
+- The text of `ask` and `reject` is folded to one line, non-empty, at most 2000
+  characters. It is only ever added as one dated list line at the end of its
+  section, so it cannot rewrite the item or start a heading. Two questions asked
+  on the same item at the same instant can lose one.
+- Commit (`files`): `chore(ccpr): item <id> set` for all four.
+
+### `ccpr milestone`
+
+```
+ccpr milestone add [--target <YYYY-MM-DD>] [--description <text>] <name>
+ccpr milestone list [--json]
+```
+
+Project-wide milestones. `add` refuses an existing name and commits
+`chore(ccpr): milestone <name> add` (`files`). `list` is read-only.
+
+### `ccpr roadmap`
+
+```
+ccpr roadmap [--json]
+```
+
+Computed, read-only: per milestone the target date, counts of open, done and
+`wont-do` items, an overdue flag and the open items; then open items without a
+milestone. Nothing is stored.
