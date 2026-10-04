@@ -55,3 +55,11 @@ def test_brief_tells_the_orchestrator_to_ask_the_human_before_a_take_over():
 
     assert "--take-over" in brief
     assert "only after asking" in brief
+
+
+def test_brief_promises_the_orchestrator_only_reads_it_can_do_in_the_main_session():
+    brief = " ".join(BRIEF_PATH.read_text(encoding="utf-8").split())
+
+    assert "read with Read by their known path" in brief
+    assert "ccpr next --json" in brief
+    assert "read with Read/Grep" not in brief

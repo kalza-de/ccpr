@@ -130,7 +130,8 @@ def test_retro_step_says_where_the_run_record_is_and_how_to_read_it():
     text = " ".join(_read("retro", "reflect.md").split())
 
     assert ".ccpr-state/runs/<run>.md" in text
-    assert "Read or Grep" in text
+    assert "with Read on that path" in text
+    assert "Grep" not in text  # the main session has no Grep tool
     assert "denied" in text
 
 

@@ -425,7 +425,7 @@ input blocks rather than allows) and context hooks (they never block):
 - state guard: protects `.ccpr-state/`, `.ccpr-local/`, `.ccpr/`, `.git/`,
   `.claude/rules/` (main session only) and agent memory from writes; a Bash
   command naming `.ccpr-state`, `.ccpr` (as a path word, like `.git`) and the
-  like is denied outright, reads included (use Read/Grep or `ccpr status`);
+  like is denied outright, reads included (use Read, or Grep/Glob if your tools include them, or `ccpr status`);
   invoking `.ccpr/bin/ccpr` and the fixed setup-commit `git add`/`git commit`
   form (main session only) are exempt. It also keeps engine
   transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind|abandon|upgrade`, `sprint start|run`,

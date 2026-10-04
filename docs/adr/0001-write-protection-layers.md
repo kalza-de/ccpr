@@ -335,3 +335,10 @@ Stated plainly, so nobody reads more into these layers than they give:
   present only inside a subagent. `agent_type` alone (a session started with
   `claude --agent <name>`) is a main session, so that orchestrator keeps the
   transitions and gets the human prompts.
+
+## Note 04.10.2026: reads in the main session
+
+The mentions of Read/Grep/Glob above are the tools a reader may have, not what every session has.
+A current Claude Code main session has no Grep or Glob tool (a subagent with an explicit `tools:` line does).
+In the main session a read under `.ccpr` is therefore a Read of a known path (step document paths come from
+`ccpr next --json`). Bash on `.ccpr` stays denied: there is no read allowlist.
