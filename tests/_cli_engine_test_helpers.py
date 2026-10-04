@@ -101,11 +101,13 @@ def run_step_done(project_root, step_id, *args):
     outputs it names are stubbed (empty files, left for the engine to commit)
     and the command is repeated -- the writer having written them.
     """
+    stubbed = set()
     while True:
         result = run_ccpr(project_root, "step", "done", step_id, *args)
         missing = re.findall(r"([^\s;:]+): does not exist", result.stderr)
-        if result.returncode == 0 or not missing:
+        if result.returncode == 0 or not missing or stubbed.issuperset(missing):
             return result
+        stubbed.update(missing)
         for rel in missing:
             path = project_root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
