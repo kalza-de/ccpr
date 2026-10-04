@@ -69,8 +69,10 @@ such as evidence brought after the verdict or the holistic report, is committed.
 It skips an output that does not exist, because the artifact criteria check
 existence and a sub-phase's document may not be there, and refuses a directory,
 a symlink and an ignored path. `fresh_head` is evaluated before the pass, and
-the report itself may change after its review, so this commit cannot make a
-report stale);
+the report itself may change after its review, so on success this commit
+cannot make a report stale; if the run-file commit then fails, it does, and the
+retry needs a new review. `pass-with-conditions` checks the outputs before it
+writes the decision or creates any work item);
 `gate_passed()` and `gate.decide()` (the one entry that resolves a decision
 of any kind) cross a boundary and commit it, with a single exception:
 `pass-with-conditions` commits the decision, then the advance or close. A

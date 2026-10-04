@@ -128,3 +128,76 @@ def test_gate_pass_refuses_a_gitignored_output(tmp_path):
     stderr = _refused(tmp_path, "docs/out.md", prepare)
 
     assert "ignored" in stderr
+
+
+def test_gate_pass_commits_an_output_declared_only_by_a_step(tmp_path):
+    project_root = make_project(tmp_path)
+    step_file = project_root / ".ccpr" / "phases" / "triage" / "investigate.md"
+    step_file.write_text(
+        step_file.read_text(encoding="utf-8").replace("agent: dev\n", "agent: dev\noutputs:\n  - docs/step-only.md\n", 1),
+        encoding="utf-8",
+    )
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    _write(project_root, "docs/step-only.md", "first\n")
+    assert run_ccpr(project_root, "step", "done", "investigate").returncode == 0
+    assert run_ccpr(project_root, "outcome", "bug").returncode == 0
+    _write(project_root, "docs/step-only.md", "edited after the step\n")
+
+    result = _pass_gate(project_root)
+
+    assert result.returncode == 0, result.stderr
+    assert _commits(project_root, 2)[1][1] == ["docs/step-only.md"]
+    assert git(project_root, "status", "--porcelain", "--", "docs").strip() == ""
+
+
+def test_gate_pass_with_fresh_head_commits_a_report_edited_after_the_review(tmp_path):
+    """The holistic report is declared by the manifest only and no step commits it;
+    an edit after its review is still uncommitted when the gate judges, and passes.
+    """
+    project_root = make_project(tmp_path)
+    manifest = project_root / ".ccpr" / "phases" / "triage" / "manifest.md"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8")
+        .replace("outputs: []", "outputs:\n  - docs/report.md", 1)
+        .replace(
+            '  - type: manual\n    check: "the outcome is clear"',
+            "  - type: artifact\n    path: docs/report.md\n    fresh_head: true",
+            1,
+        ),
+        encoding="utf-8",
+    )
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    run_ccpr(project_root, "step", "done", "investigate")
+    run_ccpr(project_root, "outcome", "bug")
+    reviewed = git(project_root, "rev-parse", "HEAD").strip()
+    _write(project_root, "docs/report.md", f"---\nreviewed_head: {reviewed}\n---\nreview\n")
+    _write(project_root, "docs/report.md", f"---\nreviewed_head: {reviewed}\n---\nreview, edited after\n")
+
+    result = run_ccpr(project_root, "gate")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    gate_commit, doc_commit = _commits(project_root, 2)
+    assert doc_commit[1] == ["docs/report.md"] and "docs/report.md" not in gate_commit[1]
+
+
+def test_decide_pass_with_conditions_refuses_an_unusable_output_before_writing_anything(tmp_path):
+    project_root = make_project(tmp_path)
+    _declare_phase_output(project_root, "docs/out.md")
+    _start_run(project_root)
+    run_ccpr(project_root, "step", "done", "investigate")
+    run_ccpr(project_root, "outcome", "bug")
+    for _ in range(3):
+        run_ccpr(project_root, "gate", "--judge", "exit[0]=fail:not ready")
+    [decision] = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"]
+    _write(project_root, ".gitignore", "docs/\n")
+    _write(project_root, "docs/out.md")
+    head = git(project_root, "rev-parse", "HEAD")
+
+    result = run_ccpr(project_root, "decide", decision, "pass-with-conditions", "--defer", "follow-up work")
+
+    assert result.returncode == 1
+    assert "ignored" in result.stderr and "closing the run" not in result.stderr
+    assert git(project_root, "rev-parse", "HEAD") == head
+    assert git(project_root, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").strip() == ""
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    assert status["decisions_open"] == [decision] and status["deferred_items"] == []

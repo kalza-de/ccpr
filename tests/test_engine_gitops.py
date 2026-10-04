@@ -400,3 +400,11 @@ def test_a_commit_that_fails_on_a_lock_appearing_midway_reports_the_named_lock(t
         gitops.commit_only(repo, "run.md", "chore(ccpr): boundary")
 
     assert "git index is locked" in str(caught.value)
+
+
+@pytest.mark.parametrize("no_paths", [[], iter(())])
+def test_uncommitted_paths_of_no_paths_is_empty_not_the_whole_repository(tmp_path, no_paths):
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "dirty.txt").write_text("x\n")
+
+    assert gitops.uncommitted_paths(tmp_path, no_paths) == []
