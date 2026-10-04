@@ -283,6 +283,18 @@ def test_last_gate_round_trips():
     )
 
 
+def test_last_gate_phase_and_iteration_are_optional_and_round_trip():
+    old = {"verdict": "failed", "attempt": 1, "failed": [], "at": "2026-01-01T00:00:00+00:00"}
+    loaded_old, issues = load_dataclass({**VALID, "last_gate": old}, RunState)
+    assert issues == []
+    assert loaded_old.last_gate.phase is None
+    assert loaded_old.last_gate.iteration is None
+
+    loaded, issues = load_dataclass({**VALID, "last_gate": {**old, "phase": "p2", "iteration": 3}}, RunState)
+    assert issues == []
+    assert (loaded.last_gate.phase, loaded.last_gate.iteration) == ("p2", 3)
+
+
 def test_last_gate_verdict_rejects_unknown_value():
     data = {
         **VALID,

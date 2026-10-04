@@ -284,6 +284,28 @@
         "at": {
           "type": "string",
           "description": "ISO 8601 timestamp (with UTC offset) the verdict was recorded"
+        },
+        "phase": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "the phase the verdict was reached in; None in run files written before it was recorded"
+        },
+        "iteration": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "that phase's iteration; None likewise"
         }
       },
       "additionalProperties": false,

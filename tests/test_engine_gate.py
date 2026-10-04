@@ -640,6 +640,7 @@ def test_record_verdict_with_judgements_passes_and_advances_with_one_boundary_co
     assert updated.phase == "done"
     assert updated.last_gate.verdict == "passed"
     assert updated.last_gate.failed == []
+    assert (updated.last_gate.phase, updated.last_gate.iteration) == ("build", 0)
     assert len(_log(project)) == len(log_before) + 1
 
 
@@ -927,6 +928,7 @@ def test_three_failures_open_a_decision_then_pass_with_conditions_defers_a_new_i
     assert updated.phase == "done"
     assert updated.gate_attempts == 0
     assert updated.last_gate.verdict == "passed_with_conditions"
+    assert (updated.last_gate.phase, updated.last_gate.iteration) == ("build", 0)
     assert len(updated.deferred_items) == 1
 
     provider = FilesWorkItemProvider(project)
