@@ -1,0 +1,45 @@
+# ccpr handbook
+
+The handbook is the human-facing manual for ccpr: how to set it up, what each
+recipe does, what the commands do and where things live. It describes the
+current behaviour of the code. For the short pitch and the install line, see
+the [repository README](../../README.md).
+
+## Start here
+
+Three steps for a new project:
+
+1. **Install.** Add ccpr as a submodule and run `init`. See "Install" in the
+   [repository README](../../README.md#install) and
+   [`ccpr init`](commands.md#ccpr-init).
+2. **Configure.** Start a run of the `project-setup` recipe. It writes
+   `ccpr.config.yml`, records the stack and writes the project's rules with
+   you: [project-setup](recipes/project-setup.md).
+3. **Work.** Pick the recipe that fits the job:
+   - a whole project, from discovery to a finished epic:
+     [software-project](recipes/software-project.md)
+   - one known bug: [bugfix](recipes/bugfix.md)
+   - understand code or a concept without changing anything:
+     [tutor](recipes/tutor.md)
+
+## Pages
+
+| Page | Question it answers |
+| --- | --- |
+| [storage](storage.md) | Where do files live, who writes and commits them, what protects them, and what do I do on a merge conflict? |
+| [commands](commands.md) | Which `ccpr` command does what, which flags and exit codes does it have, and who may run it? |
+| [ending a run](ending-a-run.md) | What happens when a run is interrupted, how does a run end or get abandoned, and which message needs which repair? |
+
+### Recipe guides
+
+| Page | Question it answers |
+| --- | --- |
+| [tutor](recipes/tutor.md) | How do I have code or a concept explained without changing the project? |
+| [bugfix](recipes/bugfix.md) | How do I fix one known bug test-first, with review? |
+| [inbox-triage](recipes/inbox-triage.md) | How do I work off the findings agents filed in the inbox? |
+| [project-setup](recipes/project-setup.md) | How do I configure ccpr for my project, and how do I reconfigure it later? |
+| [software-project](recipes/software-project.md) | How does a whole project run from discovery to a finished epic, and what do I decide when? |
+
+## Design decisions
+
+Why ccpr is built the way it is: the [ADR index](../adr/README.md).
