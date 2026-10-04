@@ -89,3 +89,24 @@ def test_the_same_names_in_an_unrelated_repository_are_not_this_projects_state(l
     _git(other, "init", "-q")
 
     assert _write(project, other / ".ccpr-state" / "x.md", agent_type="senior-developer").allowed
+
+
+# -- findings are filed in the main checkout, never in an item worktree (IC-138) --
+
+
+@pytest.mark.parametrize("agent_type", [None, "senior-developer", "qa-tester"])
+def test_a_finding_may_not_be_filed_in_a_linked_worktree_and_the_message_names_the_main_checkout(layout, agent_type):
+    project, worktree = layout
+
+    result = _write(project, worktree / ".ccpr-state" / "inbox" / "incoming" / "f.md", agent_type=agent_type)
+
+    assert not result.allowed
+    assert str(project / ".ccpr-state" / "inbox" / "incoming") in result.reason
+    assert "main checkout" in result.reason
+
+
+def test_a_finding_may_still_be_filed_in_the_main_checkout(layout):
+    project, _worktree = layout
+    (project / ".ccpr-state" / "inbox" / "incoming").mkdir(parents=True)
+
+    assert _write(project, project / ".ccpr-state" / "inbox" / "incoming" / "f.md", agent_type="qa-tester").allowed
