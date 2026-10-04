@@ -233,8 +233,9 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
 - A raw `token` in the answers is rejected. `youtrack_credentials`
   (`token_env` or `token_file`, optional `login`) goes to the user-local
   credentials file, never the config, and needs the `youtrack` provider. The
-  exact binding (token source to host) is printed before the token is touched,
-  in dry-run too.
+  exact binding (token source to host) is printed; the token value itself is
+  never read. Run `--dry-run` first to see the binding before anything is
+  written.
 - `--dry-run` writes nothing but is still refused while git is busy.
 
 Exit: `0` ok; `1` validation error (nothing written) or the credentials file
