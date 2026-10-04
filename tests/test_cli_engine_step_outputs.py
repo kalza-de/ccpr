@@ -121,3 +121,18 @@ def test_step_done_refuses_an_output_outside_the_project(tmp_path):
     stderr = _refused(tmp_path, "../out.md", lambda root: None)
 
     assert "escapes the project root" in stderr
+
+
+def test_step_done_without_declared_outputs_commits_none_of_the_other_dirty_files(tmp_path):
+    project_root = _started_run(tmp_path)
+    _write(project_root, "mine.txt")
+    _write(project_root, "wip.txt")
+    git(project_root, "add", "mine.txt")
+
+    result = run_ccpr(project_root, "step", "done", _STEP)
+
+    assert result.returncode == 0, result.stderr
+    committed = git(project_root, "show", "--name-only", "--format=", "HEAD").split()
+    assert len(committed) == 1 and committed[0].startswith(".ccpr-state/runs/")
+    assert git(project_root, "diff", "--cached", "--name-only").split() == ["mine.txt"]
+    assert git(project_root, "status", "--porcelain", "wip.txt").startswith("??")
