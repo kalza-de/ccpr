@@ -147,7 +147,8 @@ def test_status_and_next_name_the_drift_and_the_way_out_when_the_recipe_or_phase
     assert result.returncode == 1
     assert head[:12] in result.stderr
     assert f"ccpr runs abandon {run_id} --reason <why>" in result.stderr
-    assert "ccpr runs start bugfix --at-phase <phase> --reason <why>" in result.stderr
+    recipe = "<recipe>" if change is _drop_recipe else "bugfix"  # a gone recipe is not named: a start on it fails again
+    assert f"ccpr runs start {recipe} --at-phase <phase> --reason <why>" in result.stderr
     assert "runs upgrade" not in result.stderr
 
 
