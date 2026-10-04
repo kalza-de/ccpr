@@ -172,10 +172,10 @@ def test_the_setup_recipe_asks_the_human_to_confirm_the_memory_blocks_in_its_def
     assert ".claude/agent-memory" in dod[4]["check"]
 
 
-def test_the_readme_lists_agent_memory_as_tracked_project_content():
-    text = _text("README.md")
+def test_the_handbook_lists_agent_memory_as_tracked_project_content():
+    text = _text("docs", "handbook", "storage.md")
 
-    assert re.search(r"\| `\.claude/agent-memory/` \(in the project\) \|", text)
+    assert re.search(r"\| `\.claude/agent-memory/<agent>/MEMORY\.md` \|", text)
 
 
 @pytest.mark.parametrize("name", ["facts", "apply", "manifest"])
