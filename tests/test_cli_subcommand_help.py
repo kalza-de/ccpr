@@ -71,3 +71,12 @@ def test_no_message_sends_the_user_to_a_bare_group_command():
     ]
 
     assert offenders == []
+
+
+def test_sprint_run_help_does_not_advertise_a_json_flag_it_ignores(capsys):
+    out = _help_of(capsys, "sprint", "run", "--help")
+
+    assert "--json" not in out
+    assert "--project" in out
+    assert "--run" in out
+    assert "--timeout" in out

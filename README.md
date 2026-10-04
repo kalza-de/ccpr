@@ -77,8 +77,7 @@ Resolution rules, the same for every subcommand:
   missing or closed run counts as no binding.
 - **Config**: `ccpr.config.yml` if present.
 - `--json` gives stable-key machine output for every subcommand except
-  `sprint run` (it accepts the flag and prints its plain summary) and
-  `config propose-mappings` (no such flag).
+  `sprint run` and `config propose-mappings` (no such flag on either).
 
 | Subcommand | Purpose |
 | --- | --- |
