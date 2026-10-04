@@ -37,6 +37,11 @@ main session and subagents alike. No bound run is the one open case,
 since there is no phase to restrict by; every other inconsistency fails
 closed.
 
+**A block is not routed around.** When a hook, a permission prompt or any
+other guard blocks an action, the orchestrator brief tells the orchestrator
+not to do it itself as a workaround, but to report the block and ask the
+human (`orchestrator/BRIEF.md`). This is a prompt rule; no hook enforces it.
+
 **Context hooks are not guards** (`hooks/context/session_start.py`,
 `prompt_status.py`, `subagent_start.py`, logic `scripts/ccpr/hooks/context.py`, run by
 `context_harness.py`). They never block. Exit 2 blocks a

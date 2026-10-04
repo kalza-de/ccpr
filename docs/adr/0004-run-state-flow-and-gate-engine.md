@@ -12,10 +12,10 @@ gives no guarantee.
 
 ## Decision
 
-**One run file is the source of truth.** `.ccpr-state/runs/<run>.md`:
-YAML frontmatter for structured state, free Markdown for handover
-prose. `ccpr.engine.runs` creates and rewrites it and pins
-`recipe_version` and `ccpr_ref`. Every write is committed at once with
+**One run file is the source of truth.** `.ccpr-state/runs/<run>.md`: the
+run state is its YAML frontmatter, the commit history of that file and the
+work items; nothing else carries state. `ccpr.engine.runs` creates and
+rewrites it and pins `recipe_version` and `ccpr_ref`. Every write is committed at once with
 `gitops.commit_only()`, restricted to the run file (`chore(ccpr): <run id>
 <event>`), so unrelated staged or modified files are never swept in and
 the run file is never dirty between commands. Another run's `runs/*.md` is
@@ -48,6 +48,19 @@ Two recorded commit facts avoid re-deriving bases from git log:
   phases or iterations. Used by scopes like `holistic-review`.
 - `run_base`: `HEAD` when the run started, never changed. Used where the
   scope is everything the run changed (the `bugfix` review phase).
+
+**Version pin and drift.** The run records `ccpr_ref`, the `HEAD` of the
+ccpr checkout when it started (`runs.start()`). While a run is open and the
+checkout's `HEAD` differs, `status` and the session start warn, and every
+command that writes the run or acts for it refuses with exit `4` before it
+writes anything (`runs.refuse_on_ccpr_drift()`). A human then runs `ccpr runs
+upgrade`, which re-pins `ccpr_ref` and `recipe_version` in one commit, or
+abandons the run and restarts it at a phase when its recipe or phase is gone
+from the new checkout. A closed run never drifts. Project-local recipes under
+`.ccpr-local/` are not pinned: editing one is not drift and applies at once.
+`recipe_version` is stored and shown; it never triggers drift or a refusal. How the checkout itself
+is pinned (the submodule pointer) is [ADR 0006](0006-installation-model.md);
+the commands are in the [handbook](../handbook/commands.md#ccpr-runs-upgrade).
 
 **The flow engine computes, it does not judge.** `flow.next_action()` is
 a pure function from a resolved recipe and run state to one of:
@@ -104,11 +117,27 @@ runs every machine-checkable criterion and never writes:
   working tree (excluding `.ccpr-state/` and `.claude/agent-memory/`) must be unchanged since phase
   entry. Content, not commit identity: a failed gate verdict commits the
   run file and moves `HEAD` without changing the tree.
-- `workitems`: a fixed set of checks on the run's epic, milestone and
-  sprint through the configured work-item provider (ADR 0002).
+- `workitems`: a fixed set of seven checks on the run's epic, milestone and
+  sprint through the configured work-item provider (ADR 0002): `epic-done`,
+  `epic-planned`, `epic-bound`, `milestone-done`, `milestone-exists`,
+  `sprint-planned`, `sprint-done`. An unreachable tracker is an error, not a
+  failed attempt.
+- `inbox`: no inbox entry is `open` and no finding waits in `incoming/`.
 - `review`/`manual`: reported `pending` with their judge.
-- Regulatory packs (`regulatory/<name>.md`) add criteria to phases whose
-  `tags` match.
+- Regulatory packs (`regulatory/<name>.md`) are project-wide, listed under
+  `regulatory:` in `ccpr.config.yml`, and add criteria to phases whose `tags`
+  match the criterion's tags. The mechanism is built; no pack is shipped
+  (`regulatory/` holds only a `.gitkeep`).
+
+So there are six declared criterion types (`artifact`, `command`, `review`,
+`manual`, `workitems`, `inbox`) and one derived from the phase, `read-only`.
+
+**Reviews are run by the orchestrator, not the engine.** A `review` criterion
+names its judge; the orchestrator launches that reviewer agent and records the
+verdict with `ccpr gate --judge <id>=pass|fail[:note]`. The engine starts no
+`claude` process for this. The only code that does is the sprint runner
+(below) and `ccpr start`, which opens an interactive session for the human
+(`scripts/ccpr/engine/sprintrun.py`, `scripts/ccpr/commands/start_cmd.py`).
 
 `evaluate()` returns an `Evaluation`; `record(evaluation, config,
 judgements)` records from that same evaluation, so the criteria run once
@@ -186,8 +215,7 @@ verifies. Sessions are bound to the run through the existing session binding
 
 - A `review` criterion is only as good as its judge; `fresh: true`
   forces a new session, not a different opinion.
-- The inbox gates nothing by itself; findings can sit unread. It blocks only
-  a gate whose recipe or phase declares the `inbox` criterion (`- type: inbox`),
-  which fails while an entry is `open` or a finding still waits in `incoming/`.
+- The inbox gates nothing by itself; findings can sit unread unless a recipe
+  or phase declares the `inbox` criterion.
 - `command` criteria are only as trustworthy as the reviewed
   `ccpr.config.yml` (ADR 0003).

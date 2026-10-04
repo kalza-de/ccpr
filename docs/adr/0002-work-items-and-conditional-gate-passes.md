@@ -32,8 +32,7 @@ selected by `work_items.provider` in `ccpr.config.yml`:
 example under a release version. `ccpr item add|show|list|set`,
 `ccpr milestone add|list` and the read-only `ccpr roadmap` work across
 runs; the roadmap is computed fresh from the provider on every call.
-Mutating verbs are restricted to planning agents and the main session
-(see ADR 0001).
+Who may run the mutating verbs is under "Who writes items" below.
 
 **Sprints** follow the milestone pattern: an item carries at most one
 `sprint`, the known sprints are listed and created through the provider
@@ -45,6 +44,33 @@ not used). Names are `<KEY> Sprint <N>` with a project-wide counter.
 sprint of the current iteration in the run file; the `sprint-planned` and
 `sprint-done` gate checks evaluate against it.
 
+Three groupings: an **epic** groups items, and for a run that has one it is
+the run's work item, whose children the gate checks look at. A **milestone**
+is a project-wide version. A **sprint** is a project-wide named batch; a run
+records the sprint of its current iteration.
+
+**Run-to-item coupling.** A recipe declares in its `work_item` block how a
+run ties to the tracker (`scripts/ccpr/schema/recipe.py`):
+
+- `mode`: `required` (a start without an item is refused), `optional`,
+  `later` (the item may be bound after the start) or `none` (a start with an
+  item is refused). `types` optionally limits the item type.
+- At `ccpr runs start` the engine checks the item before it writes anything:
+  it exists, is not closed, has an allowed type, is an epic where a remaining
+  `workitems` criterion needs one, and is not claimed by someone else (see
+  Claiming) (`engine/runs.py`, `start()` and `_validate_work_item()`).
+- With `later`, a start without an item is accepted even though a remaining
+  `workitems` criterion needs an epic; an item given at start is checked as
+  above. `ccpr runs bind` attaches the item once, with the same validation;
+  there is no rebind or unbind. The `epic-bound`
+  check of the `p1-concept` phase is what makes a `software-project` run bind
+  its epic. Commands: [handbook](../handbook/commands.md#ccpr-runs-bind).
+- A separate `milestone` policy (`required`, `optional`, `none`) has the same
+  shape. It defaults to `none`; no shipped recipe sets it.
+- Shipped recipes: `software-project` is `later` with `types: [epic]`,
+  `bugfix` is `optional` with `types: [bug]`, `tutor`, `project-setup` and
+  `inbox-triage` are `none`.
+
 **Narrow transitions.** Besides the free setter `item set`, four commands
 change one thing by rule (`ccpr.engine.itemflow`): `item ask` (a sprint item,
 any unfinished state back to `open`, a dated question under `## Open
@@ -54,6 +80,20 @@ reason dated under `## Acceptance Log`, not `## Acceptance`, which
 holds the criteria). Text goes in as one line at the end of
 its section and never touches another section. Roles are enforced by the
 hooks (ADR 0001), so a role that may only ask or judge needs no `item set`.
+
+**Who writes items.** A human edits items freely in the tracker. Agents go
+through engine commands only, and only as far as their role reaches
+(`scripts/ccpr/hooks/state.py`; table in the
+[handbook](../handbook/commands.md#who-may-run-what)): planning agents
+(`konzeptor`, `project-planner`) create and set items with `--state open` only,
+`item resolve` belongs to `senior-developer`, `item accept` and `item reject`
+to the main session, and `item ask` to every role. So no agent can set an item
+to `done`, and none can close one to get a gate through. The item state in the
+tracker is the only record of "done"; ccpr reads it on every call and keeps no
+copy, so a change made in the tracker is not drift. The overdue flag is
+computed from the milestone target and the open items on each call
+(`scripts/ccpr/commands/workitem_view.py`, used by `status` and `roadmap`),
+never stored.
 
 **Dependencies.** An item may carry `depends_on`, a list of ids of items
 that must be `done` before it is built; they may belong to other epics.
@@ -137,6 +177,25 @@ assignee (it names a tool, not the person who answers for the work);
 deriving the person from the git e-mail (not the tracker login; wrong or
 missing often); the token's owner as assignee (the shared account, the
 very thing that hides the person).
+
+## Alternatives considered
+
+- A `due` field on deferred conditions ("must be done before phase X"):
+  deferred work is a normal work item, parented to the run's epic at phase
+  scope or standalone at definition-of-done scope (see Conditional passes),
+  and a human can move it to a later milestone. With epic and milestone a
+  third due mechanism is not needed, and a date would need its own
+  semantics ("next gate after the date") that are hard to test
+  deterministically. Overdue is computed from the milestone target.
+- A generic "any REST API" adapter: every tracker has its own semantics
+  (custom fields, labels, workflows). Instead a small provider interface with
+  two implementations, `files` and `youtrack`
+  (`scripts/ccpr/engine/workitems/__init__.py` selects between them); a new
+  tracker is a new provider.
+- Queuing a gate evaluation while the tracker is offline: an unreachable
+  tracker yields no verdict and no counted attempt, and the gate is run again
+  once it is back (`scripts/ccpr/engine/gate.py`,
+  `WorkItemsUnavailableError`).
 
 ## Consequences
 
