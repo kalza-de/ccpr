@@ -298,7 +298,18 @@ criteria and only judges the result.
   `devops`, reviewed by `system-architekt`) proposes the backlog, sets up
   build, CI and tests, and with the human's confirmation creates the items
   under the epic and the commands in `ccpr.config.yml`; result
-  `docs/project/plan.md`. See `recipes/software-project.md`.
+  `docs/project/plan.md`. `p5-sprint` repeats once per sprint (the human
+  decides after each whether to run another): it plans the sprint from the
+  backlog, starts it with the human, builds the ready items one by one
+  without a human present (test-first in a worktree per item, reviewed,
+  judged by `qa-tester`, merged, set `done`), closes the sprint with the
+  human, and ends with a retro and a whole-sprint review; result
+  `docs/project/sprint.md`, overwritten by each sprint. `p6-qa` writes and
+  runs test cases for the features and every security control, turns each
+  failure into a bug under the epic, lets the human decide which bugs block
+  the release, fixes the blocking ones test-first, and ends with a retro and
+  a whole-phase review; result `docs/project/qa.md`. See
+  `recipes/software-project.md`.
 
 Reusable phases in `phases/*/manifest.md`, usable by any recipe:
 
