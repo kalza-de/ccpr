@@ -88,3 +88,40 @@ def test_upgrade_takes_the_run_to_act_on_from_the_run_flag(tmp_path):
     assert result.returncode == 0, result.stderr
     assert runs.load_run(project_root, first).ccpr_ref == new_ref
     assert runs.load_run(project_root, second).ccpr_ref != new_ref
+
+
+def _commit_in_ccpr(project_root, message, edit):
+    ccpr_root = project_root / ".ccpr"
+    edit(ccpr_root)
+    git(ccpr_root, "add", "-A")
+    git(ccpr_root, "commit", "-q", "-m", message)
+
+
+def test_upgrade_of_a_closed_run_is_refused_as_not_open_not_as_no_drift(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+    _move_ccpr_head(project_root)
+    assert run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", env=ENV).returncode == 0
+    head = git(project_root, "rev-parse", "HEAD")
+
+    result = run_ccpr(project_root, "runs", "upgrade", "--run", run_id, env=ENV)
+
+    assert result.returncode == 1
+    assert "not open" in result.stderr
+    assert "no drift" not in result.stderr
+    assert git(project_root, "rev-parse", "HEAD") == head
+
+
+def test_upgrade_when_the_recipe_is_gone_names_abandon_and_a_start_at_a_phase_as_the_way_out(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+    _commit_in_ccpr(project_root, "drop the recipe", lambda root: (root / "recipes" / "bugfix.md").unlink())
+    head = git(project_root, "rev-parse", "HEAD")
+
+    result = run_ccpr(project_root, "runs", "upgrade", env=ENV)
+
+    assert result.returncode == 1
+    assert "unknown recipe" in result.stderr
+    assert f"ccpr runs abandon {run_id}" in result.stderr
+    assert "--at-phase" in result.stderr
+    assert git(project_root, "rev-parse", "HEAD") == head

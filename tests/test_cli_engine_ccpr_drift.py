@@ -116,3 +116,45 @@ def test_status_names_head_the_runs_ref_and_the_confirm_command_under_drift(tmp_
     (line,) = [line for line in text.stdout.splitlines() if line.startswith("ccpr drift:")]
     assert head in line and run_ref in line and f"ccpr runs upgrade --run {run_id}" in line
     assert payload["ccpr_drift"] == {"head": head, "run_ref": run_ref, "confirm": f"ccpr runs upgrade --run {run_id}"}
+
+
+def _drop_recipe(root):
+    (root / "recipes" / "bugfix.md").unlink()
+
+
+def _drop_current_phase(root):
+    recipe = root / "recipes" / "bugfix.md"
+    text = recipe.read_text(encoding="utf-8")
+    start = text.index("  - use: triage")
+    end = text.index("  - use: fix")
+    recipe.write_text(text[:start] + text[end:], encoding="utf-8")
+
+
+@pytest.mark.parametrize("command", [["status"], ["next"]])
+@pytest.mark.parametrize("change", [_drop_recipe, _drop_current_phase], ids=["recipe gone", "phase gone"])
+def test_status_and_next_name_the_drift_and_the_way_out_when_the_recipe_or_phase_vanished(tmp_path, command, change):
+    project_root, run_id = _start_and_drift(tmp_path)
+    change(project_root / ".ccpr")
+    git(project_root / ".ccpr", "add", "-A")
+    git(project_root / ".ccpr", "commit", "-q", "-m", "recipe changes")
+    head = git(project_root / ".ccpr", "rev-parse", "HEAD").strip()
+
+    result = run_ccpr(project_root, *command, env=ENV)
+
+    assert result.returncode == 1
+    assert head[:12] in result.stderr
+    assert f"ccpr runs abandon {run_id}" in result.stderr
+    assert "--at-phase" in result.stderr
+    assert "runs upgrade" not in result.stderr
+
+
+def test_status_of_a_vanished_recipe_without_drift_keeps_its_plain_error(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json", env=ENV).stdout)["run"]
+    (project_root / ".ccpr" / "recipes" / "bugfix.md").unlink()  # uncommitted: HEAD unchanged
+
+    result = run_ccpr(project_root, "status", "--run", run_id, env=ENV)
+
+    assert result.returncode == 1
+    assert "unknown recipe" in result.stderr
+    assert "abandon" not in result.stderr

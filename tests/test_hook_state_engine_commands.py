@@ -609,6 +609,18 @@ def test_a_decision_is_denied_in_a_mode_that_cannot_prompt(mode):
 
 
 @pytest.mark.parametrize("mode", ["bypassPermissions", "dontAsk"])
+@pytest.mark.parametrize("command", ["ccpr runs abandon bugfix-ab12 --reason x", "ccpr runs upgrade"])
+def test_abandon_and_upgrade_are_denied_in_a_mode_that_cannot_prompt_without_naming_only_decide(command, mode):
+    result = _decide_in_mode(command, mode)
+
+    assert not result.allowed
+    assert not result.asks_human
+    assert "human-only action" in result.reason
+    assert "ccpr decide" not in result.reason
+    assert "switch to a prompting mode" in result.reason
+
+
+@pytest.mark.parametrize("mode", ["bypassPermissions", "dontAsk"])
 def test_a_manual_judgement_is_denied_in_a_mode_that_cannot_prompt(tmp_path, mode):
     project_root = _project_at_triage_gate(tmp_path)
 
@@ -618,7 +630,7 @@ def test_a_manual_judgement_is_denied_in_a_mode_that_cannot_prompt(tmp_path, mod
 
     assert not result.allowed
     assert not result.asks_human
-    assert "manual gate judgement" in result.reason
+    assert "human-only action" in result.reason
     assert f"'{mode}'" in result.reason
 
 
