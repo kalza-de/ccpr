@@ -70,7 +70,9 @@ Resolution rules, the same for every subcommand:
   without `CCPR_SESSION_ID` it is selected but not bound. A binding to a
   missing or closed run counts as no binding.
 - **Config**: `ccpr.config.yml` if present.
-- `--json` gives stable-key machine output for every subcommand.
+- `--json` gives stable-key machine output for every subcommand except
+  `sprint run` (it accepts the flag and prints its plain summary) and
+  `config propose-mappings` (no such flag).
 
 | Subcommand | Purpose |
 | --- | --- |
@@ -96,7 +98,7 @@ Resolution rules, the same for every subcommand:
 | `item add\|show\|list\|set` | Work items: epic/story/bug/task, state, priority, parent, milestone, sprint. `add` needs `--title --type --priority`; `list` filters by `--epic --milestone --sprint --state`; `--sprint <name>` assigns an existing sprint, `set --clear-sprint` removes it. `--depends-on <id>` (repeatable) on `add` records the items that must be `done` before this one is built; on `set` it replaces the whole list, `--clear-depends-on` empties it; `show` and `list` display it. A ticket keeps unanswered questions under `## Open Questions` and moves an answered one to `## Answered Questions` (`- <date>: <question> -- Answer: <text>`); setting an item `ready` is refused while `## Open Questions` still has entries. Dependencies may cross epics; an unknown id, the item itself or a cycle is refused, and `ccpr check` reports unknown ids and cycles in hand-edited item files. In the `files` provider the list is `depends_on: [ids]` in the item frontmatter, in `youtrack` it is the built-in `Depend` link type ("depends on" / "is required for"), which must exist in the tracker. States: `open`, `ready` (can be built without a human), `in-progress`, `resolved` (built and reviewed, waiting for acceptance), `done`, `wont-do`; `ready` and `resolved` are open work for every gate check. A `youtrack` project that uses `ready` or `resolved` needs an entry for it in `state_map`; without one, setting it fails with a hint and every other state keeps working. `set --state in-progress` assigns the item to your tracker login and is refused (exit `4`) when it is assigned to someone else, unless `--take-over` is given after a human confirmed. |
 | `milestone add\|list` | Project-wide milestones (`add <name> [--target YYYY-MM-DD] [--description ...]`). |
 | `roadmap` | Read-only view: per milestone, target date, counts, overdue flag, open items; plus open items without a milestone. |
-| `config detect\|write\|show` | Project configuration (below). |
+| `config detect\|write\|show\|propose-mappings` | Project configuration (below). |
 
 There is deliberately no `runs close`: a run closes only when `gate`
 passes a definition of done or a phase with an `end:...`/`handoff:...`
@@ -264,7 +266,7 @@ criteria and only judges the result.
   "Project constitution"). Re-running it reconfigures. See
   `recipes/project-setup.md`.
 - **`software-project`**: from discovery to a finished epic. Under
-  construction: P0 to P4 exist so far. `p0-discovery` (`konzeptor` +
+  construction: P0 to P6 exist so far. `p0-discovery` (`konzeptor` +
   `system-architekt`, reviewed by `business-analyst`) interviews the human,
   reviews existing code and tickets, and writes
   `docs/project/discovery.md`; outcome `go` continues, `no_go` ends the run
@@ -421,8 +423,9 @@ input blocks rather than allows) and context hooks (they never block):
   like is denied outright, reads included (use Read/Grep or `ccpr status`);
   invoking `.ccpr/bin/ccpr` and the fixed setup-commit `git add`/`git commit`
   form (main session only) are exempt. It also keeps engine
-  transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind|abandon`,
+  transitions (`gate`, `step`, `outcome`, `decide`, `runs start|select|bind|abandon`, `sprint start|run`,
   `inbox ingest|mark-seen|resolve`) with the main session: a subagent's attempt is denied.
+  `ccpr sprint run` is denied in the main session too (a human starts it in a terminal).
   In the main session, `ccpr decide`, `ccpr runs abandon` and `ccpr gate --judge` on a `manual`
   criterion (or one whose type cannot be determined) raise a permission
   prompt for the human instead of running. The confirmation needs a
@@ -496,7 +499,7 @@ Two separate rules decide what runs when. The git-busy guard asks "does this
 command write?" and works by command name: `cli.py` has an explicit read-only
 list (`check`, `start`, `status`, `next`, `roadmap`, `runs` list, `runs select`,
 `inbox` list, `inbox mark-seen`, `item show|list`, `milestone list`, `sprint
-list`, `config detect|show|propose-mappings`, and any `--help`); every other
+list|next-item`, `config detect|show|propose-mappings`, and any `--help`); every other
 command is refused during a git operation, even if a given call would have
 written nothing (`gate` with only pending criteria, `config write --dry-run`).
 The hook rules ask "who may run it?" (main session, subagent, human prompt).
