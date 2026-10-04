@@ -307,3 +307,16 @@ def test_a_binding_to_a_missing_run_file_survives_a_branch_switch(tmp_path):
     status = run_ccpr(project_root, "status", "--json", env=_session_env("branch-session"))
     assert status.returncode == 0
     assert f'"run": "{hidden}"' in status.stdout
+
+
+def test_resolve_run_names_how_the_run_was_selected(tmp_path):
+    from ccpr.commands import context
+
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+    bound_ctx = context.build_context(project_root / ".ccpr", project=project_root, env={"CCPR_SESSION_ID": "s-1"})
+    no_session_ctx = context.build_context(project_root / ".ccpr", project=project_root, env={})
+
+    assert context.resolve_run(no_session_ctx, run_id) == (run_id, "flag")
+    assert context.resolve_run(bound_ctx, None) == (run_id, "sole-open")  # binds the session as it selects
+    assert context.resolve_run(bound_ctx, None) == (run_id, "session")
