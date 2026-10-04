@@ -56,7 +56,12 @@ Any open decision comes first, whatever raised it. A decision has a
 `kind` (`repeat`, `phase-gate`, `dod-gate`) and a counter id
 (`decision-<n>`, unique within the run, checked when the run file is
 validated). Transitions that change what comes next:
-`step_done()` and `record_outcome()` accumulate facts, one commit each;
+`step_done()` and `record_outcome()` accumulate facts, one commit each
+(`step_done()` first commits the step's declared `outputs:` as a separate
+`docs(ccpr):` commit, by explicit path, and refuses while one is missing:
+phase documents are written by agents that often have no shell, and nothing
+else would commit them. Doc commit first, run-file commit second, so a crash
+in between only leaves the step unrecorded and `step done` can be repeated);
 `gate_passed()` and `gate.decide()` (the one entry that resolves a decision
 of any kind) cross a boundary and commit it, with a single exception:
 `pass-with-conditions` commits the decision, then the advance or close. A

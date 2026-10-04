@@ -87,7 +87,7 @@ Resolution rules, the same for every subcommand:
 | `sprint next-item [--json]` | Read-only, open to every role: the next pickable item of the run's current sprint (in the sprint, `ready`, every `depends_on` item `done`; priority, then id), exit `0`; or exit `3` with the reason each unfinished item waits (open with questions, not ready, depends on X, in-progress, resolved). |
 | `sprint run [--run <id>] [--timeout <seconds>]` | Human only, in a terminal: denied in every Claude Code session, main session included, because it runs headless sessions for hours. The sprint runner. Works only while the run's current step declares `unattended: true` (today `p5-sprint/build`; recipes without such a step cannot use it). See "The sprint runner" below. |
 | `sprint list` | Read-only: the project's sprints. |
-| `step done <step-id>` | Mark a step of the current phase done. |
+| `step done <step-id>` | Mark a step of the current phase done. First commits the files the step declares under `outputs:` (placeholders expanded) as `docs(ccpr): <run> <step> outputs`, by explicit path, so anything else staged stays staged; a declared output that does not exist refuses the step and names the file. An unchanged output makes no commit. |
 | `outcome <name>` | Record the phase's declared outcome. |
 | `gate` | Evaluate the current gate (phase exit criteria or the definition of done); lists pending review/manual criteria with their judge; records the verdict once nothing is pending. Reports when the run closed. |
 | `gate --judge <criterion-id>=pass\|fail[:note]` | Supply a judgement (repeatable). All pending criteria of the gate must be judged in one call (one `--judge` each); a partial or non-pending judgement records nothing and exits `2`. A pending `manual` criterion is prompted y/n on a TTY unless `--non-interactive`; a `review` criterion needs an agent's judgement. Inside Claude Code, judging a `manual` criterion (and `decide`) triggers a permission prompt for the human. |
@@ -487,7 +487,9 @@ unaffected. `ccpr init` creates `.ccpr-state/.gitignore` (lock and temp files); 
 `ccpr init` commits the `.ccpr-state` scaffold it creates (`.gitkeep` files and
 that `.gitignore`) as `chore(ccpr): init state directories`; it commits nothing
 else (not `.claude/settings.json`, the root `.gitignore` or `.ccpr-local/`).
-`ccpr config write` writes `ccpr.config.yml` but does not commit it: the
+`ccpr step done` commits the documents the step declares as its `outputs:` (the
+writers of those documents often have no shell); it never pushes and never takes
+a file the step did not declare. `ccpr config write` writes `ccpr.config.yml` but does not commit it: the
 project configuration is the human's to review and commit.
 
 Two separate rules decide what runs when. The git-busy guard asks "does this
