@@ -387,3 +387,32 @@ def test_gate_attempts_left_never_goes_below_zero(tmp_path):
     payload = json.loads(run_ccpr(project_root, "status", "--json").stdout)
 
     assert payload["gate_attempts_left"] == 0
+
+
+def test_gate_attempts_left_is_null_once_the_gate_has_passed(tmp_path):
+    import json
+
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+    _edit_run_file(project_root, run_id, "gate_attempts: 0", "gate_attempts: 3")
+    _edit_run_file(project_root, run_id, "gate_passed: false", "gate_passed: true")
+
+    payload = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+
+    assert payload["gate_attempts"] == 3
+    assert payload["gate_attempts_left"] is None
+    assert "gate attempts: 3 (gate passed)" in run_ccpr(project_root, "status").stdout
+
+
+def test_gate_attempts_left_is_null_for_a_closed_run(tmp_path):
+    import json
+
+    from test_cli_engine_closed_run import _closed_run
+
+    project_root, run_id = _closed_run(tmp_path)
+
+    payload = json.loads(run_ccpr(project_root, "status", "--run", run_id, "--json").stdout)
+    text = run_ccpr(project_root, "status", "--run", run_id).stdout
+
+    assert payload["gate_attempts_left"] is None
+    assert f"gate attempts: {payload['gate_attempts']}\n" in text
