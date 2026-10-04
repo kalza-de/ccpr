@@ -90,6 +90,7 @@ def test_the_checker_ignores_imports_that_stay_inside_the_package_or_use_neutral
 # Top-level modules every layer may use: they must stay at the bottom, importing none of the layers.
 NEUTRAL_MODULES = (
     "errors",
+    "teamdisplay",
     "sessionid",
     "atomic",
     "saferead",
