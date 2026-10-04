@@ -17,7 +17,7 @@ failing without touching any real project source.
 import json
 import subprocess
 
-from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import REPO_ROOT, git, make_project, run_ccpr, run_step_done
 
 _TESTS_PASS = "python3 -c 'import sys; sys.exit(0)'"
 _TESTS_FAIL = "python3 -c 'import sys; sys.exit(1)'"
@@ -202,6 +202,9 @@ def test_bugfix_recipe_retro_gate_fails_without_the_report(tmp_path):
     _reach_fix_phase(project_root, run_id)
     _reach_retro_phase(project_root, run_id)
     assert run_step_done(project_root, "reflect").returncode == 0
+    report = f"docs/retros/{run_id}-retro-0.md"
+    git(project_root, "rm", "-q", report)
+    git(project_root, "commit", "-q", "-m", "remove the report")
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
 

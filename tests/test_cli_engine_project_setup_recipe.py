@@ -7,7 +7,7 @@ test_cli_engine_tutor_recipe.py's approach for `tutor`.
 import json
 import re
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, git, make_project, run_ccpr, run_step_done
 
 
 SETUP_STEPS = (
@@ -240,8 +240,22 @@ def test_dod_fails_without_the_constitution_file(tmp_path):
     for step_id in SETUP_STEPS:
         assert run_step_done(project_root, step_id).returncode == 0
     assert run_ccpr(project_root, "gate", "--json").returncode == 0
+    git(project_root, "rm", "-q", CONSTITUTION)
+    git(project_root, "commit", "-q", "-m", "remove the constitution")
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
 
     by_id = {c["id"]: c for c in json.loads(gate.stdout)["criteria"]}
     assert by_id["dod[5]"]["status"] == "fail"
+
+
+def test_step_done_of_a_step_referenced_from_another_phase_commits_its_outputs(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    assert run_ccpr(project_root, "runs", "start", "project-setup").returncode == 0
+    for step_id in ("detect", "ask", "write", "check", "specialize/facts"):
+        assert run_step_done(project_root, step_id).returncode == 0
+
+    subjects = git(project_root, "log", "--format=%s").splitlines()
+
+    assert any(s.startswith("docs(ccpr):") and "specialize/facts" in s for s in subjects)
+    assert git(project_root, "ls-files", "docs/project/stack.md").strip() == "docs/project/stack.md"
