@@ -7,7 +7,7 @@ test_cli_engine_tutor_recipe.py's approach for `tutor`.
 import json
 import re
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr
+from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr, run_step_done
 
 
 SETUP_STEPS = (
@@ -57,7 +57,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
     }
 
     for step_id in SETUP_STEPS:
-        step_done = run_ccpr(project_root, "step", "done", step_id)
+        step_done = run_step_done(project_root, step_id)
         assert step_done.returncode == 0, step_done.stderr
     _write_constitution(project_root)
 
@@ -160,13 +160,13 @@ def test_check_is_followed_by_the_shared_specialize_steps_then_the_constitution_
     project_root = _make_real_project(tmp_path)
     assert run_ccpr(project_root, "runs", "start", "project-setup").returncode == 0
     for step_id in ("detect", "ask", "write", "check"):
-        assert run_ccpr(project_root, "step", "done", step_id).returncode == 0
+        assert run_step_done(project_root, step_id).returncode == 0
 
     seen = []
     for step_id in ("specialize/facts", "specialize/apply", "constitution", "commit"):
         action = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
         seen.append(action["agents"])
-        assert run_ccpr(project_root, "step", "done", step_id).returncode == 0
+        assert run_step_done(project_root, step_id).returncode == 0
 
     assert seen == [
         {"specialize/facts": "system-architekt"},
@@ -238,7 +238,7 @@ def test_dod_fails_without_the_constitution_file(tmp_path):
     project_root = _make_real_project(tmp_path)
     assert run_ccpr(project_root, "runs", "start", "project-setup").returncode == 0
     for step_id in SETUP_STEPS:
-        assert run_ccpr(project_root, "step", "done", step_id).returncode == 0
+        assert run_step_done(project_root, step_id).returncode == 0
     assert run_ccpr(project_root, "gate", "--json").returncode == 0
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")

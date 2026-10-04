@@ -12,6 +12,7 @@ the ccpr root must be git repositories with at least one commit
 `ccpr_ref`).
 """
 
+import re
 import shutil
 import subprocess
 import sys
@@ -92,3 +93,20 @@ def run_ccpr(project_root, *args, env=None):
         text=True,
         env=env,
     )
+
+
+def run_step_done(project_root, step_id, *args):
+    """`ccpr step done <step_id>` for a test that does not care about the step's
+    documents: `step done` refuses while a declared output is missing, so the
+    outputs it names are stubbed (empty files, left for the engine to commit)
+    and the command is repeated -- the writer having written them.
+    """
+    while True:
+        result = run_ccpr(project_root, "step", "done", step_id, *args)
+        missing = re.findall(r"([^\s;:]+): does not exist", result.stderr)
+        if result.returncode == 0 or not missing:
+            return result
+        for rel in missing:
+            path = project_root / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()

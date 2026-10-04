@@ -11,7 +11,7 @@ import json
 import subprocess
 import sys
 
-from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr
+from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr, run_step_done
 from ccpr._vendor import yaml
 from ccpr.schema.frontmatter import extract_frontmatter
 
@@ -53,7 +53,7 @@ def _start(project_root):
 
 def _do_all_steps(project_root):
     for step in STEPS:
-        assert run_ccpr(project_root, "step", "done", step).returncode == 0
+        assert run_step_done(project_root, step).returncode == 0
 
 
 def _judge_p0(project_root):
@@ -202,7 +202,7 @@ def _add_epic(project_root, milestone="v1.0 MVP"):
 
 def _p1_steps_done(project_root):
     for step in P1_STEPS:
-        assert run_ccpr(project_root, "step", "done", step).returncode == 0
+        assert run_step_done(project_root, step).returncode == 0
 
 
 def _judge_p1(project_root):
@@ -387,7 +387,7 @@ def _walk_into_p2(project_root):
 
 def _p2_steps_done(project_root):
     for step in P2_STEPS:
-        assert run_ccpr(project_root, "step", "done", step).returncode == 0
+        assert run_step_done(project_root, step).returncode == 0
 
 
 def _walk_p2_to_proceed(project_root):
@@ -529,7 +529,7 @@ def _write_security(project_root, sections=SECURITY_SECTIONS):
 
 def _steps_done(project_root, steps):
     for step in steps:
-        assert run_ccpr(project_root, "step", "done", step).returncode == 0
+        assert run_step_done(project_root, step).returncode == 0
 
 
 def _phase_of(project_root):
@@ -669,7 +669,7 @@ def test_software_project_p3_architecture_specializes_the_agents_after_the_infra
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
     assert status["steps"] == ["specialize/facts"]
     assert status["agents"] == {"specialize/facts": "system-architekt"}
-    assert run_ccpr(project_root, "step", "done", "specialize/facts").returncode == 0
+    assert run_step_done(project_root, "specialize/facts").returncode == 0
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
     assert status["agents"] == {"specialize/apply": "orchestrator"}
 

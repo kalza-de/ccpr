@@ -17,7 +17,7 @@ failing without touching any real project source.
 import json
 import subprocess
 
-from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr
+from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr, run_step_done
 
 _TESTS_PASS = "python3 -c 'import sys; sys.exit(0)'"
 _TESTS_FAIL = "python3 -c 'import sys; sys.exit(1)'"
@@ -76,7 +76,7 @@ def _reach_fix_phase(project_root, run_id):
     _write_sections(
         project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
     )
-    assert run_ccpr(project_root, "step", "done", "reproduce").returncode == 0
+    assert run_step_done(project_root, "reproduce").returncode == 0
     assert run_ccpr(project_root, "outcome", "bug").returncode == 0
 
     gate = _judge(project_root, "exit[1]")
@@ -92,7 +92,7 @@ def _reach_retro_phase(project_root, run_id):
     # -- fix: exit[0] (command: tests) is machine-checked against the
     # configured command; exit[1] (a review by debugger) needs a
     # judgement. --
-    assert run_ccpr(project_root, "step", "done", "implement").returncode == 0
+    assert run_step_done(project_root, "implement").returncode == 0
 
     gate = _judge(project_root, "exit[1]")
     assert gate.returncode == 0
@@ -106,8 +106,8 @@ def _reach_retro_phase(project_root, run_id):
     _write_sections(
         project_root, f"docs/reviews/{run_id}-review.md", ["Critical", "Important", "Notes", "Verdict"]
     )
-    assert run_ccpr(project_root, "step", "done", "review").returncode == 0
-    assert run_ccpr(project_root, "step", "done", "address-findings").returncode == 0
+    assert run_step_done(project_root, "review").returncode == 0
+    assert run_step_done(project_root, "address-findings").returncode == 0
 
     gate = _judge(project_root, "exit[1]", "exit[2]")
     assert gate.returncode == 0
@@ -133,7 +133,7 @@ def _reach_dod_due(project_root, run_id, instinct_commit=None):
         instinct.write_text("- an instinct\n", encoding="utf-8")
         subprocess.run(["git", "add", "--", instinct_commit], cwd=project_root, check=True)
         subprocess.run(["git", "commit", "-q", "-m", "docs: an instinct", "--", instinct_commit], cwd=project_root, check=True)
-    assert run_ccpr(project_root, "step", "done", "reflect").returncode == 0
+    assert run_step_done(project_root, "reflect").returncode == 0
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
     assert gate.returncode == 0
@@ -201,7 +201,7 @@ def test_bugfix_recipe_retro_gate_fails_without_the_report(tmp_path):
     run_id = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json").stdout)["run"]
     _reach_fix_phase(project_root, run_id)
     _reach_retro_phase(project_root, run_id)
-    assert run_ccpr(project_root, "step", "done", "reflect").returncode == 0
+    assert run_step_done(project_root, "reflect").returncode == 0
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
 
@@ -219,7 +219,7 @@ def test_bugfix_recipe_change_request_outcome_ends_the_run(tmp_path):
     _write_sections(
         project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
     )
-    run_ccpr(project_root, "step", "done", "reproduce")
+    run_step_done(project_root, "reproduce")
     assert run_ccpr(project_root, "outcome", "change_request").returncode == 0
 
     gate = _judge(project_root, "exit[1]")
@@ -252,7 +252,7 @@ def test_bugfix_recipe_not_reproducible_outcome_ends_the_run(tmp_path):
     _write_sections(
         project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
     )
-    run_ccpr(project_root, "step", "done", "reproduce")
+    run_step_done(project_root, "reproduce")
     assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
 
     gate = _judge(project_root, "exit[1]")
@@ -281,7 +281,7 @@ def test_bugfix_recipe_fix_phase_command_criterion_failing_blocks_progress(tmp_p
     run_id = json.loads(started.stdout)["run"]
 
     _reach_fix_phase(project_root, run_id)
-    assert run_ccpr(project_root, "step", "done", "implement").returncode == 0
+    assert run_step_done(project_root, "implement").returncode == 0
 
     gate = run_ccpr(project_root, "gate", "--judge", "exit[1]=pass", "--non-interactive", "--json")
     assert gate.returncode == 1
@@ -383,7 +383,7 @@ def test_bugfix_recipe_mirrors_the_work_item_to_open_on_an_end_outcome(tmp_path)
     _write_sections(
         project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
     )
-    assert run_ccpr(project_root, "step", "done", "reproduce").returncode == 0
+    assert run_step_done(project_root, "reproduce").returncode == 0
     assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
     gate = _judge(project_root, "exit[1]")
     assert json.loads(gate.stdout)["verdict"] == "passed"

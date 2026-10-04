@@ -8,7 +8,7 @@ dod[5], the constitution file).
 
 import json
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr
+from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr, run_step_done
 
 
 def _project_at_dod_gate(tmp_path):
@@ -24,9 +24,9 @@ def _project_at_dod_gate(tmp_path):
         "constitution",
         "commit",
     ):
-        run_ccpr(project_root, "step", "done", step_id)
+        run_step_done(project_root, step_id)
     constitution = project_root / ".claude" / "rules" / "constitution.md"
-    constitution.parent.mkdir(parents=True)
+    constitution.parent.mkdir(parents=True, exist_ok=True)
     constitution.write_text("## Must\n\n## Should\n", encoding="utf-8")
     assert run_ccpr(project_root, "gate").returncode == 0  # phase gate, passes trivially
     return project_root
