@@ -1,0 +1,267 @@
+# Recipe: project-setup
+
+Configures a project with you: it writes `ccpr.config.yml`, records the stack,
+gives the agents their stack rules and writes the project's constitution. It
+is the first recipe a new project runs, and you run it again whenever the
+configuration changes.
+
+`ccpr init` is the technical install. Apart from offering `git init` in a
+directory that is not a repository, it asks nothing. Everything that needs a
+decision from you happens here.
+
+Related pages: [commands](../commands.md#configuration-ccpr-config) (the
+`ccpr config` commands, who may run what), [storage](../storage.md) (what
+lives where, protection), [ending a run](../ending-a-run.md).
+
+## When to use it
+
+- A new project after `ccpr init`. A session without `ccpr.config.yml` says so
+  at start and points here.
+- A later change: another tracker, new test or lint commands, a changed state
+  mapping, new stack rules, a revised constitution. Running it again is a
+  reconfigure, see [Re-running it](#re-running-it-to-reconfigure).
+
+Other recipes depend on it. `software-project` needs a work-item provider
+from P1 on, and its sprint flow needs the state mapping described below.
+
+## Starting the run
+
+Ask the orchestrator to run project setup, or start it yourself:
+
+```
+ccpr runs start project-setup
+```
+
+The recipe has no work item (`work_item.mode: none`). It has one phase,
+`setup`, with eight steps. The orchestrator does every step itself except
+`specialize/facts`, which the `system-architekt` runs.
+
+## The steps
+
+| Step | What happens | You |
+| --- | --- | --- |
+| `detect` | `ccpr config detect`: languages, git host guess, greenfield or not, suggested test and lint commands, whether a config already exists. Local, no network. | Read the summary |
+| `ask` | Asks only what detection could not know, in one round (see below). | Answer |
+| `write` | Writes your answers to a scratch file outside the repo and runs `ccpr config write --dry-run`, shows the diff, then writes for real. With `youtrack` it writes twice (see below). | Confirm each diff |
+| `check` | `ccpr config show` and a full `ccpr init` self-test. | Confirm the printed summary |
+| `specialize/facts` | The `system-architekt` reads the code and writes `docs/project/stack.md`. | Nothing |
+| `specialize/apply` | Shows each agent's stack rules draft and writes the confirmed ones into the agents' project memory. | Confirm or drop per agent |
+| `constitution` | Writes the project's rules with you. | Answer four questions, confirm each rule |
+| `commit` | Commits the setup paths by explicit path. | Confirm the list |
+
+The orchestrator never edits `ccpr.config.yml` by hand. Every change goes
+through `ccpr config write`, which validates the result and refuses an invalid
+one without writing anything.
+
+## What `ask` covers
+
+| Question | Notes |
+| --- | --- |
+| Project type | `web-app`, `service`, `library`, `cli`, `mobile` or `other`. Never guessed. |
+| Work-item provider | `files` (items under `.ccpr-state/workitems/`, nothing to configure) or `youtrack`. |
+| Companion level | `step`, `phase` or `exceptions`: how often the orchestrator checks in with you. Unrelated to Claude Code's own plan mode, which ccpr never sets. |
+| Regulatory | Names of packs under the ccpr checkout's `regulatory/`. A name with no pack file is refused at write time. The checkout ships no pack, so leave this empty. |
+| Git host | Only if detection found no remote or an unknown one. Needs the project type. |
+| Test and lint commands | Confirm or correct the suggestions; asked outright if there are none. |
+
+The test and lint answers become the `commands` mapping (name to shell
+command), which the sprint runner and gate checks use by name.
+
+For `youtrack` the orchestrator also asks for the tracker URL, the project key
+(the short name, for example `CT`, or the internal id) and `milestone_mode`:
+`engine` lets ccpr create a new Fix version itself and needs project-admin
+rights, `human` only reads existing ones. If you do not answer it, the default
+is `engine`.
+
+## Credentials
+
+The token never goes into `ccpr.config.yml` and never into the conversation.
+You name where it comes from:
+
+- `token_env`: the name of an environment variable that holds it, or
+- `token_file`: the path of a file that holds it. Give exactly one.
+
+`ccpr config write` files that source outside the project, bound to the
+tracker URL. The dry run prints the binding line (`binding <source> to <url>
+in <path>`) and writes nothing. Read it there, before you confirm the real
+write. A raw token in the answers is rejected. An optional `login` is your
+tracker login, the person work items are assigned to.
+
+Location, permissions, the https rule and the rest:
+[storage](../storage.md#credentials-and-security).
+
+## Tracker mappings (`youtrack` only)
+
+ccpr states, types and priorities are mapped to the tracker's own values in
+`type_map`, `state_map` and `priority_map`. A tracker could name them anything,
+so ccpr never types them for you.
+
+The flow, because the token may not pass through the conversation:
+
+1. The first write has no maps, but includes the credentials.
+2. The orchestrator runs `ccpr config propose-mappings`. It reads the
+   tracker's own values with your token and prints a proposal.
+3. You complete the gaps. The orchestrator writes again with the confirmed
+   maps (and without the credentials, which stay filed).
+
+The proposal matches only exact names, so expect to place some values
+yourself: a tracker state `In Progress` does not match `in-progress`, and
+`Won't fix` does not match `wont-do`. It never proposes `resolved`: map it to a
+non-terminal "waiting for acceptance" state, not to one that closes the issue.
+Details: [`ccpr config propose-mappings`](../commands.md#ccpr-config-propose-mappings).
+
+Which states must be mapped, and when:
+
+| State | Needed when |
+| --- | --- |
+| `open`, `in-progress`, `done` | Whenever items change state |
+| `ready` | **Before the first sprint.** The sprint flow's start step sets every confirmed item `ready`; without a mapping that fails with a hint. |
+| `resolved` | **Before the first sprint.** `ccpr sprint run` refuses to start unless `open`, `in-progress`, `resolved` and `done` are mapped, and `ccpr item set --state resolved` needs it too. |
+| `wont-do` | When an item is closed that way |
+
+Every map must be present for the provider to start. A state with no entry
+fails when something tries to write it, so a missing `ready` or `resolved`
+shows up late, at the first sprint, unless you map it now.
+
+A ccpr value may map to a list of tracker values (for example a tracker with
+five priorities against ccpr's four). Reading accepts every listed value;
+writing always uses the first one, so put the value ccpr should write first.
+The proposal itself offers one value per entry; add lists by hand in the
+answers. A tracker value may not appear under two ccpr values.
+
+## The stack step
+
+`specialize/facts` and `specialize/apply` record what the project is built on
+and hand the agents rules for it.
+
+- **Facts.** The `system-architekt` reads dependency manifests, language
+  version files and build, CI and linter configuration, and writes
+  `docs/project/stack.md`: every fact with its source path, and a draft of
+  rules for each of `senior-developer`, `code-reviewer`, `qa-tester`,
+  `debugger`, `devops` and `security-master`. Anything it could not verify in a
+  file is marked `verify`. An agent with nothing stack-specific gets the line
+  "nothing stack-specific for this agent".
+- **Greenfield.** A project with no code gets a stack file with one line,
+  "greenfield -- no existing code", and nothing is asked. An existing stack
+  file that already has facts from an earlier architecture phase is left as
+  it is.
+- **Apply.** You see each draft next to the facts it rests on, and confirm or
+  drop it per agent (or for all at once). A draft over 40 lines is shortened
+  with you before it is written. A confirmed draft goes into
+  `.claude/agent-memory/<agent>/MEMORY.md` between
+  `<!-- ccpr:stack:begin -->` and `<!-- ccpr:stack:end -->`, at most 40 lines
+  including the markers: inserted at the top of the file on first write,
+  replaced in place on a re-run. The step commits those files itself
+  (`docs: give the agents stack rules`). `ccpr step done specialize/facts`
+  commits `docs/project/stack.md`.
+- A declined draft is written nowhere; an existing block of that agent stays
+  untouched. If a memory file has only one of the two markers, or a second
+  pair, the orchestrator stops and asks you rather than guess.
+
+The same two steps run again in the architecture phase of `software-project`,
+from the architecture document instead of the code.
+
+## The constitution step
+
+The constitution is the short list of rules **this project** decides on top of
+the law: where data may live, what it may run on, which licences are
+acceptable, which security practices are non-negotiable. A legal regime such
+as GDPR is not a rule; it belongs under `regulatory:` in the configuration
+(once the ccpr checkout ships a pack for it; the checkout ships no pack).
+
+- **Must** rules are never broken; a review that finds one broken fails.
+  **Should** rules are advice a review may note.
+- The orchestrator derives candidates from the code, dependency manifests,
+  `docs/project/stack.md` and existing ADRs, and shows each with its source.
+  A candidate is a suggestion, never a rule.
+- It then asks four fixed questions, one at a time: data protection, hosting,
+  licensing, security ("is there anything this project must or should always
+  or never do about this, beyond what the law requires?"). "Nothing" is a valid
+  answer to each.
+- You confirm each rule one by one as one sentence (at most 200 characters,
+  checkable by reading a diff or a commit message): Must, Should, edit or drop
+  (on a re-run, for each existing rule too).
+  Nothing you did not confirm is written.
+- The result is `.claude/rules/constitution.md`, with the headings `Must` and
+  `Should` and one bullet per rule, `- C<n>: <one sentence>`. If you chose no
+  rules, the file still exists with both headings empty, so "decided: none"
+  differs from "never asked". `ccpr step done constitution` commits it.
+- Rule ids never change and are never reused, not even the id of a rule you
+  removed.
+
+Agents see the rules: Claude Code loads the file for the orchestrator, and
+every subagent gets the rules at start. Review steps check that no Must rule
+is broken. Only you change the file; subagents cannot write it.
+
+## How it ends
+
+After the last step the orchestrator runs `ccpr gate`. The phase has no exit
+criteria of its own, so it passes, and the definition of done is due. It has
+six criteria, which you meet or confirm:
+
+1. `ccpr.config.yml` exists on disk (checked by the engine).
+2. `ccpr config show` and a full `ccpr init` self-test are green: no failing
+   check, the configured provider is actually reachable, no silent fallback to
+   another provider (manual).
+3. You confirmed that the printed configuration summary is what you want
+   (manual).
+4. The setup is committed: none of `.ccpr`, `.gitmodules`, `ccpr.config.yml`,
+   `.claude/settings.json`, `.gitignore` or `.ccpr-local` is listed as
+   untracked or modified in the `git status --short` the orchestrator pasted.
+   Entries under `.ccpr-state/` are expected and do not count (manual).
+5. The stack step is settled: `docs/project/stack.md` is committed and either
+   records a greenfield project, or you confirmed or declined each agent's
+   draft and every confirmed one is committed (manual).
+6. `.claude/rules/constitution.md` exists with both headings (checked by the
+   engine).
+
+The orchestrator asks you for the manual ones (see
+[`ccpr gate`](../commands.md#ccpr-gate)). A passed definition of done closes
+the run. If a gate keeps failing, [ending a run](../ending-a-run.md) shows how
+to retry or abort.
+
+## What it leaves behind
+
+| Result | Where |
+| --- | --- |
+| Project configuration | `ccpr.config.yml` |
+| Tracker token source | The user-local credentials file, outside the repo |
+| Stack facts and rule drafts | `docs/project/stack.md` |
+| Stack rules per agent | `.claude/agent-memory/<agent>/MEMORY.md` |
+| Constitution | `.claude/rules/constitution.md` |
+| Setup commit | `chore: set up ccpr`, covering the setup paths the `commit` step lists (criterion 4 names them, plus `.claude/agent-memory` when something under it is still uncommitted) |
+
+## Re-running it to reconfigure
+
+Start the recipe again. `detect` notes that a config exists, and every `write`
+shows the diff against the current file before it changes anything.
+
+- An answer you give wins. An answer you omit keeps the existing value. An
+  explicit empty list or mapping clears the value.
+- **`work_items` is replaced as a whole.** Restate its full block, including
+  the three maps, or a write drops them. If `ccpr config show` already lists
+  all three maps and neither the tracker nor the project changed, restate them
+  and skip the proposal.
+- An invalid existing config is not carried over; a notice names the first
+  problems and the write starts from your answers.
+- The stack step writes the stack file again and replaces the managed block in
+  each confirmed agent's memory. Text outside the markers stays as it is.
+- The constitution step shows the current rules, keeps their ids and asks you
+  about each one again. A rule you remove is deleted from the file.
+- A config with a `default_recipe` line is refused; delete the line.
+
+## Pitfalls
+
+- **Map `ready` and `resolved` now.** Without them the first sprint fails at
+  its start step, long after you finished setup.
+- **A token in the config is rejected.** `token_env` or `token_file` in
+  `ccpr.config.yml` fails validation. The source belongs to the credentials
+  answer, not the config.
+- **A broken token or an unreachable tracker fails the `check` step.** The
+  full `ccpr init` self-test makes a real authenticated request and reports a
+  failure instead of falling back to "no tracker". `ccpr config show` says
+  whether a credentials entry exists, never the token.
+- **Some commands are main-session only.** `config write` and
+  `config propose-mappings` are denied to subagents, and the state guard
+  limits shell commands that name protected paths. See
+  [who may run what](../commands.md#who-may-run-what).
