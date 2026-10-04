@@ -89,3 +89,28 @@ def test_after_the_upgrade_the_run_goes_on(tmp_path):
     result = run_step_done(project_root, "investigate")
 
     assert result.returncode == 0, result.stderr
+
+
+def test_status_says_nothing_and_has_a_null_field_without_drift(tmp_path):
+    project_root = make_project(tmp_path)
+    assert run_ccpr(project_root, "runs", "start", "bugfix", env=ENV).returncode == 0
+
+    text = run_ccpr(project_root, "status", env=ENV)
+    payload = json.loads(run_ccpr(project_root, "status", "--json", env=ENV).stdout)
+
+    assert "drift" not in text.stdout
+    assert payload["ccpr_drift"] is None
+
+
+def test_status_names_head_the_runs_ref_and_the_confirm_command_under_drift(tmp_path):
+    project_root, run_id = _start_and_drift(tmp_path)
+    head = git(project_root / ".ccpr", "rev-parse", "HEAD").strip()
+    run_ref = runs.load_run(project_root, run_id).ccpr_ref
+
+    text = run_ccpr(project_root, "status", env=ENV)
+    payload = json.loads(run_ccpr(project_root, "status", "--json", env=ENV).stdout)
+
+    assert text.returncode == 0, text.stderr
+    (line,) = [line for line in text.stdout.splitlines() if line.startswith("ccpr drift:")]
+    assert head in line and run_ref in line and f"ccpr runs upgrade --run {run_id}" in line
+    assert payload["ccpr_drift"] == {"head": head, "run_ref": run_ref, "confirm": f"ccpr runs upgrade --run {run_id}"}

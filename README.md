@@ -78,7 +78,7 @@ Resolution rules, the same for every subcommand:
 | --- | --- |
 | `init` | Install (see above). |
 | `check [PATH...]` | Validate recipes, phases, steps, agents and `ccpr.config.yml` (below). |
-| `status` | Run, recipe@version, phase, iteration, base commits, next action, effective team, open decisions, deferred work items, last verdict, inbox counts. |
+| `status` | Run, recipe@version, phase, iteration, base commits, next action, effective team, open decisions, deferred work items, last verdict, inbox counts; a `ccpr drift:` line (and a `ccpr_drift` field in `--json`, `null` otherwise) when the ccpr checkout moved since the run started. |
 | `next` | Just the next action. |
 | `runs` | List open runs (invalid run files as issues). |
 | `runs start <recipe> [--work-item <id>] [--at-phase <phase> --iteration <n> --reason "..."] [--take-over]` | Start a run; `--at-phase` starts later, only at a phase boundary, with a mandatory reason. Binds the session if `CCPR_SESSION_ID` is set. A work item is set `in-progress` and assigned to your tracker login. The start is refused (exit `4`, nothing written) when the item is `in-progress` with no open run in this clone, or assigned to someone else; `--take-over` overrides that, only after a human confirmed. |
