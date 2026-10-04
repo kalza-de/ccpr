@@ -333,7 +333,11 @@ tracker (`base_url`, `project`), never a secret. Tokens live in the
 user-local credentials file (location under [C. Local only](#c-local-only)),
 keyed by the normalised `base_url`. An entry names the token source
 (`token_env` or `token_file`) and may carry `login`, the person the engine
-assigns work items to. A raw token in the answers file is rejected. A config
+assigns work items to. Logins are compared ignoring case. The login is not
+checked when it is stored: an unknown login makes the tracker reject the
+assignment with an error naming it, and on `runs start` that error arrives
+after the run exists, so fix the login and assign the item by hand. Re-running
+`config write` keeps a filed login and shows it in the binding line. A raw token in the answers file is rejected. A config
 cannot choose which secret is read, because the token source lives outside
 the repo.
 
@@ -363,6 +367,10 @@ The work item provider is set in `ccpr.config.yml` under
 With `youtrack`, token source and login come from the local credentials file,
 run files still hold the work item id and are committed as usual, and a
 dependency on an issue of another project counts as unknown and blocks.
+An issue with more than one value in the sprint field is refused (ccpr only
+ever writes one); because listing reads the whole project, one such issue
+blocks every listing until it is trimmed to one value. The tracker's agile
+board is not used.
 
 `state_map` in `ccpr.config.yml` maps ccpr states to tracker states. A state
 with no `state_map` entry cannot be written. `ccpr sprint run` needs `open`,

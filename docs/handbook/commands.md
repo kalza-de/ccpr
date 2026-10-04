@@ -340,7 +340,9 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
   gate criterion needs one. Criteria that need `--work-item` (unless
   `work_item.mode: later`): `epic-done`, `epic-planned`, `epic-bound`,
   `sprint-planned`, `sprint-done`; `milestone-done` needs `--milestone`. Only
-  criteria from the start phase onward count.
+  criteria from the start phase onward count. `sprint-planned` holds when at
+  least one item of the run's epic carries the sprint, `sprint-done` when every
+  such item is `done` or `wont-do` (a `resolved` one still fails).
 - After the commit the item is set `in-progress` and assigned to your tracker
   login. A tracker failure then is reported with the fix; the run stays open.
 - To run again on a closed item, reopen it first with
@@ -520,6 +522,7 @@ In a `repeat: per-sprint` phase: creates the next sprint, `<KEY> Sprint <N>` (`N
 one above the highest existing number for that key) and records it for the
 current iteration. The key is `project.key` from the config, else the project
 folder name (`files`) or the tracker project's short name (`youtrack`).
+Changing the key restarts the numbering under the new prefix.
 Idempotent within an iteration, also after its gate passed. Refused when none is
 recorded and the gate has passed or a decision is open, and in a phase that does
 not repeat per sprint. A new iteration or phase resets it. With `files` it

@@ -83,7 +83,9 @@ the concept in a new run.
 
 If the project has a constitution in `.claude/rules/constitution.md` (written
 by you), the architecture gate and the gates of P5 and P6
-check that no **Must** rule is broken. Without the file that check passes.
+check that no **Must** rule is broken. Without the file that check passes. The
+architecture review may also propose Must rules the architecture shows to be
+missing; you decide, it never writes them.
 
 ## P4 planning
 
