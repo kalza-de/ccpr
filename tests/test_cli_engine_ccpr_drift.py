@@ -79,7 +79,9 @@ def test_a_closed_run_is_not_reported_as_drifted(tmp_path):
 
     result = run_ccpr(project_root, "step", "done", "investigate", "--run", run_id, env=ENV)
 
-    assert result.returncode != 4
+    assert result.returncode == 1
+    assert "is not open" in result.stderr
+    assert "runs upgrade" not in result.stderr
 
 
 def test_after_the_upgrade_the_run_goes_on(tmp_path):
