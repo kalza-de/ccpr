@@ -49,8 +49,8 @@ repo (C).
 ### How the project points at it
 
 - **By location.** The project root is the parent of a directory named
-  exactly `.ccpr`. With any other layout, pass `--project <dir>` to every
-  command.
+  exactly `.ccpr`. With any other layout, pass `--project <dir>` to the
+  commands that act on a project.
 - **By hooks.** `init` writes entries of the form
   `python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/<script>"` into
   `.claude/settings.json`.
