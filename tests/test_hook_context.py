@@ -590,6 +590,82 @@ def test_build_session_start_context_still_shows_the_brief_when_insecure_http_wa
 
 
 # ---------------------------------------------------------------------------
+# ccpr_drift_line
+# ---------------------------------------------------------------------------
+
+_STALE_REF = "0123456789abcdef0123456789abcdef01234567"
+
+
+def _start_runs(tmp_path, count, *, stale):
+    """`count` open runs in a fresh project; the first `stale` of them were started under another ccpr ref."""
+    resolution, project = _resolution_and_project(tmp_path)
+    started = [runs.start(resolution, "fixture-recipe", project, REPO_ROOT) for _ in range(count)]
+    for run_state in started[:stale]:
+        runs.update(project, run_state.run, "test", ccpr_ref=_STALE_REF)
+    return project, sorted(r.run for r in started[:stale])
+
+
+def test_ccpr_drift_line_is_none_when_every_open_run_was_started_under_the_current_ccpr(tmp_path):
+    project, _ = _start_runs(tmp_path, 2, stale=0)
+
+    assert context.ccpr_drift_line(project, REPO_ROOT) is None
+
+
+def test_ccpr_drift_line_lists_every_drifted_run_in_one_line_with_the_confirm_command(tmp_path):
+    project, drifted = _start_runs(tmp_path, 3, stale=2)
+
+    line = context.ccpr_drift_line(project, REPO_ROOT)
+
+    assert "\n" not in line
+    assert all(run_id in line for run_id in drifted)
+    assert "ccpr runs upgrade" in line
+
+
+def test_ccpr_drift_line_ignores_a_closed_run(tmp_path):
+    project, drifted = _start_runs(tmp_path, 1, stale=1)
+    mark_run_closed(project, drifted[0])
+
+    assert context.ccpr_drift_line(project, REPO_ROOT) is None
+
+
+def test_ccpr_drift_line_sanitizes_a_hand_edited_run_id(tmp_path):
+    project, drifted = _start_runs(tmp_path, 1, stale=1)
+    runs.update(project, drifted[0], "test", run="evil\x07run\nid injected")
+
+    line = context.ccpr_drift_line(project, REPO_ROOT)
+
+    assert "\x07" not in line
+    assert "\n" not in line
+
+
+def test_session_start_context_carries_the_ccpr_drift_line(tmp_path):
+    project, drifted = _start_runs(tmp_path, 1, stale=1)
+
+    result = context.build_session_start_context(
+        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert drifted[0] in result.text
+    assert "ccpr runs upgrade" in result.text
+
+
+def test_session_start_context_degrades_the_ccpr_drift_section_to_one_line_when_it_raises(tmp_path, monkeypatch):
+    project, _ = _start_runs(tmp_path, 1, stale=1)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "ccpr_drift_line", _boom)
+
+    result = context.build_session_start_context(
+        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert "ccpr drift unavailable: boom" in result.text
+    assert "orchestrator" in result.text.lower()
+
+
+# ---------------------------------------------------------------------------
 # self_test_warning_lines
 # ---------------------------------------------------------------------------
 

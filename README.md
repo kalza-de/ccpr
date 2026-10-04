@@ -440,7 +440,7 @@ input blocks rather than allows) and context hooks (they never block):
   needs Claude Code v2.1.211 or newer,
 - MCP tool guard: limits MCP tools per phase (`mcp_tools`),
 - SessionStart and UserPromptSubmit context hooks: inject the
-  orchestrator brief, open runs and a one-line status,
+  orchestrator brief, open runs (SessionStart adds one line listing the open runs started under another ccpr `HEAD`) and a one-line status,
 - SubagentStart context hook: gives every new subagent the project
   constitution's rules (see "Project constitution") and tells a subagent
   named by a current step of the bound run which step document to read first.
