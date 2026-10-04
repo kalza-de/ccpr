@@ -114,7 +114,7 @@ repeat with `--take-over` once they agreed; without a configured login it leaves
 Exit `4` is also what a run-affecting command (`step done`, `outcome`, `gate`, `decide`, `runs bind`,
 `sprint start|run`) answers when the ccpr checkout's `HEAD` is not the `ccpr_ref` the run was started under:
 it refuses before anything is written, and a human confirms with `runs upgrade` (or ends the run with
-`runs abandon`). `status`, `next` and the other read-only commands only warn.
+`runs abandon`). `status` warns; the other read-only commands work unchanged (`next` names the drift only when the recipe or phase is gone).
 
 Work-item mutation (`item add|set`, `milestone add`) is restricted to
 the planning agents and the main session; a subagent may give an item the state `open` only (`--state ready`,

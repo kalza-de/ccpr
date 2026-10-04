@@ -122,6 +122,18 @@ def test_upgrade_when_the_recipe_is_gone_names_abandon_and_a_start_at_a_phase_as
 
     assert result.returncode == 1
     assert "unknown recipe" in result.stderr
-    assert f"ccpr runs abandon {run_id}" in result.stderr
-    assert "--at-phase" in result.stderr
+    assert f"ccpr runs abandon {run_id} --reason <why>" in result.stderr
+    assert "ccpr runs start bugfix --at-phase <phase> --reason <why>" in result.stderr
     assert git(project_root, "rev-parse", "HEAD") == head
+
+
+def test_the_way_out_of_a_run_with_a_work_item_restarts_it_on_the_same_item(tmp_path):
+    project_root = make_project(tmp_path)
+    added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium", "--json")
+    item = json.loads(added.stdout)["fields"]["id"]
+    _start(project_root, "--work-item", item)
+    _commit_in_ccpr(project_root, "drop the recipe", lambda root: (root / "recipes" / "bugfix.md").unlink())
+
+    result = run_ccpr(project_root, "runs", "upgrade", env=ENV)
+
+    assert f"ccpr runs start bugfix --work-item {item} --at-phase <phase> --reason <why>" in result.stderr

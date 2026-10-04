@@ -47,6 +47,8 @@ def test_a_run_affecting_command_is_refused_with_exit_4_before_anything_is_writt
 
     assert result.returncode == 4, result.stderr
     assert f"ccpr runs upgrade --run {run_id}" in result.stderr
+    assert f"ccpr runs abandon {run_id} --reason <why>" in result.stderr
+    assert "ccpr runs start bugfix --at-phase <phase> --reason <why>" in result.stderr
     assert git(project_root, "rev-parse", "HEAD") == head
     assert git(project_root, "status", "--porcelain", "--", ".ccpr-state") == ""
 
@@ -114,7 +116,8 @@ def test_status_names_head_the_runs_ref_and_the_confirm_command_under_drift(tmp_
 
     assert text.returncode == 0, text.stderr
     (line,) = [line for line in text.stdout.splitlines() if line.startswith("ccpr drift:")]
-    assert head in line and run_ref in line and f"ccpr runs upgrade --run {run_id}" in line
+    assert head[:12] in line and run_ref[:12] in line and head not in line and run_ref not in line
+    assert f"ccpr runs upgrade --run {run_id}" in line
     assert payload["ccpr_drift"] == {"head": head, "run_ref": run_ref, "confirm": f"ccpr runs upgrade --run {run_id}"}
 
 
@@ -143,8 +146,8 @@ def test_status_and_next_name_the_drift_and_the_way_out_when_the_recipe_or_phase
 
     assert result.returncode == 1
     assert head[:12] in result.stderr
-    assert f"ccpr runs abandon {run_id}" in result.stderr
-    assert "--at-phase" in result.stderr
+    assert f"ccpr runs abandon {run_id} --reason <why>" in result.stderr
+    assert "ccpr runs start bugfix --at-phase <phase> --reason <why>" in result.stderr
     assert "runs upgrade" not in result.stderr
 
 
