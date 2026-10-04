@@ -138,3 +138,27 @@ def test_the_way_out_of_a_run_with_a_work_item_restarts_it_on_the_same_item(tmp_
     result = run_ccpr(project_root, "runs", "upgrade", env=ENV)
 
     assert f"ccpr runs start <recipe> --work-item {item} --at-phase <phase> --reason <why>" in result.stderr
+
+
+def test_upgrade_when_the_current_phase_is_gone_refuses_names_the_way_out_and_writes_nothing(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+
+    def drop_current_phase(root):
+        recipe = root / "recipes" / "bugfix.md"
+        text = recipe.read_text(encoding="utf-8")
+        start, end = text.index("  - use: triage"), text.index("  - use: fix")
+        recipe.write_text(text[:start] + text[end:], encoding="utf-8")
+
+    _commit_in_ccpr(project_root, "drop the phase", drop_current_phase)
+    head = git(project_root, "rev-parse", "HEAD")
+    before = (project_root / _run_file(run_id)).read_text(encoding="utf-8")
+
+    result = run_ccpr(project_root, "runs", "upgrade", env=ENV)
+
+    assert result.returncode == 1
+    assert "phase 'triage' no longer exists in recipe 'bugfix'" in result.stderr
+    assert f"ccpr runs abandon {run_id} --reason <why>" in result.stderr
+    assert "ccpr runs start bugfix --at-phase <phase> --reason <why>" in result.stderr
+    assert git(project_root, "rev-parse", "HEAD") == head
+    assert (project_root / _run_file(run_id)).read_text(encoding="utf-8") == before
