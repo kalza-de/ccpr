@@ -55,8 +55,9 @@ message asks for the project state. It needs a terminal.
 ## Commands
 
 Humans rarely need these: the orchestrator (the main Claude session)
-drives the engine itself. `.ccpr/bin/ccpr <subcommand>` is for when it
-is stuck, for debugging, and for headless/CI use. Every subcommand calls
+drives the engine itself; a session has `ccpr` on its `PATH`, from any
+directory. `.ccpr/bin/ccpr <subcommand>` is the same wrapper for a terminal
+outside a session, for when it is stuck, for debugging, and for headless/CI use. Every subcommand calls
 only the engine's legal transitions, never a raw field setter.
 
 Resolution rules, the same for every subcommand:
