@@ -74,6 +74,7 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     for rel in (
         ".ccpr-local/recipes/.gitkeep",
         ".ccpr-state/runs/.gitkeep",
+        ".ccpr-state/inbox/incoming/.gitignore",
         ".ccpr-state/inbox/incoming/.gitkeep",
     ):
         assert (project / rel).is_file()
@@ -265,6 +266,7 @@ def test_init_commits_the_state_placeholders_and_the_ignore_for_transient_files_
     assert shown[0] == "chore(ccpr): init state directories"
     assert sorted(p for p in shown[1:] if p) == [
         ".ccpr-state/.gitignore",
+        ".ccpr-state/inbox/incoming/.gitignore",
         ".ccpr-state/inbox/incoming/.gitkeep",
         ".ccpr-state/runs/.gitkeep",
     ]
