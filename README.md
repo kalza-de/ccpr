@@ -111,6 +111,10 @@ Exit codes: `0` ok, `1` engine/validation error or a recorded `failed`
 verdict, `2` usage error (incl. a partial or misdirected `gate --judge`), `3` nothing to do (e.g. no open run),
 `4` a human must confirm first (`runs start`/`runs bind`/`item set --state in-progress` on an item that may be taken;
 repeat with `--take-over` once they agreed; without a configured login it leaves the assignee unchanged and warns).
+Exit `4` is also what a run-affecting command (`step done`, `outcome`, `gate`, `decide`, `runs bind`,
+`sprint start|run`) answers when the ccpr checkout's `HEAD` is not the `ccpr_ref` the run was started under:
+it refuses before anything is written, and a human confirms with `runs upgrade` (or ends the run with
+`runs abandon`). `status`, `next` and the other read-only commands only warn.
 
 Work-item mutation (`item add|set`, `milestone add`) is restricted to
 the planning agents and the main session; a subagent may give an item the state `open` only (`--state ready`,
