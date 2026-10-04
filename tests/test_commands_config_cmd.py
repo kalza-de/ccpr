@@ -327,7 +327,7 @@ def test_write_reconfigure_preserves_existing_commands_when_answers_omit_them(ca
     assert "my-custom-test-runner" in text
 
 
-def test_write_reconfigure_preserves_regulatory_and_default_recipe_when_omitted(capsys, project):
+def test_write_reconfigure_preserves_regulatory_when_omitted(capsys, project):
     ccpr_root = project.parent / "ccpr-root"
     (ccpr_root / "regulatory").mkdir(parents=True)
     (ccpr_root / "regulatory" / "gdpr.md").write_text(
@@ -335,7 +335,7 @@ def test_write_reconfigure_preserves_regulatory_and_default_recipe_when_omitted(
     )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
-        "default_recipe: bugfix\nregulatory:\n  - gdpr\n",
+        "regulatory:\n  - gdpr\n",
         encoding="utf-8",
     )
     answers = _write_answers(project, MINIMAL_ANSWERS)
@@ -346,7 +346,6 @@ def test_write_reconfigure_preserves_regulatory_and_default_recipe_when_omitted(
 
     assert code == 0, err
     text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
-    assert "default_recipe: bugfix" in text
     assert "- gdpr" in text
 
 
@@ -360,8 +359,7 @@ def test_write_reconfigure_treats_a_config_with_a_removed_youtrack_token_field_l
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    base_url: https://youtrack.invalid\n    project: CCP\n"
         "    token_env: OLD_LEGACY_TOKEN\n"
-        "companion_level: phase\n"
-        "default_recipe: bugfix\n",
+        "companion_level: phase\n",
         encoding="utf-8",
     )
     answers = _write_answers(project, YOUTRACK_ANSWERS)
@@ -370,7 +368,6 @@ def test_write_reconfigure_treats_a_config_with_a_removed_youtrack_token_field_l
 
     assert code == 0, err
     text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
-    assert "default_recipe" not in text
     assert "token_env" not in text
     assert "ccpr.config.yml" in err and "nothing is carried over" in err
     assert "token_env" in err
@@ -1281,7 +1278,7 @@ def test_config_group_help_lists_propose_mappings(capsys):
 @pytest.mark.parametrize("extra_args", [["--dry-run"], []])
 def test_write_over_an_invalid_existing_config_says_nothing_is_carried_over(capsys, project, extra_args):
     (project / "ccpr.config.yml").write_text(
-        "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\ndefault_recipe: bugfix\n",
+        "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\n",
         encoding="utf-8",
     )
     answers = _write_answers(project, MINIMAL_ANSWERS)
@@ -1296,7 +1293,7 @@ def test_write_over_an_invalid_existing_config_says_nothing_is_carried_over(caps
 
 def test_write_over_an_invalid_existing_config_caps_a_long_issue_list(capsys, project):
     (project / "ccpr.config.yml").write_text(
-        "version: x\nwork_items: 5\ncompanion_level: 7\ndefault_recipe: [1]\nregulatory: 3\n"
+        "version: x\nwork_items: 5\ncompanion_level: 7\nregulatory: 3\n"
         "commands: 4\nrecipe_sources: 5\nproject: 6\n",
         encoding="utf-8",
     )
@@ -1316,3 +1313,17 @@ def test_write_prints_no_notice_for_a_valid_or_an_absent_existing_config(capsys,
 
     assert "nothing is carried over" not in err_absent
     assert "nothing is carried over" not in err_valid
+
+
+def test_write_over_a_config_still_carrying_default_recipe_says_the_field_was_removed(capsys, project):
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\ndefault_recipe: bugfix\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "default_recipe" in err and "removed" in err
+    assert "default_recipe" not in (project / "ccpr.config.yml").read_text(encoding="utf-8")

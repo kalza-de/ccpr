@@ -640,8 +640,26 @@ def test_playbook_config_keys_are_rejected_as_renamed_to_recipe():
 
     assert instance is None
     reasons = {i.field_path: i.reason for i in issues}
-    assert "renamed to 'default_recipe'" in reasons["default_playbook"]
+    assert "removed" in reasons["default_playbook"]
     assert "renamed to 'recipe_sources'" in reasons["playbook_sources"]
+
+
+@pytest.mark.parametrize("cls", [ProjectConfig, SetupAnswers])
+def test_default_recipe_is_rejected_as_removed(cls):
+    data = {
+        "work_items": {"provider": "files"},
+        "companion_level": "phase",
+        "default_recipe": "bugfix",
+    }
+    if cls is ProjectConfig:
+        data["version"] = 1
+
+    instance, issues = load_dataclass(data, cls)
+
+    assert instance is None
+    reasons = {i.field_path: i.reason for i in issues}
+    assert "removed" in reasons["default_recipe"]
+    assert "ccpr runs start" in reasons["default_recipe"]
 
 
 def test_youtrack_config_sprint_field_defaults_to_sprints_and_is_configurable():

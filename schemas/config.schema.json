@@ -18,17 +18,6 @@
       ],
       "description": "how often the companion checks in"
     },
-    "default_recipe": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "recipe id used when none is specified"
-    },
     "regulatory": {
       "anyOf": [
         {
