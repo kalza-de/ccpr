@@ -20,7 +20,12 @@ git submodule add <url> .ccpr && .ccpr/bin/ccpr init
 - copies `agents/*.md` into `.claude/agents/` (plain files, never
   symlinks, each listed in a managed `.gitignore` block so they are not
   committed and every clone re-creates them with `init`; a project's own
-  agents stay untouched, and a file that isn't a previous `init` copy
+  agents stay untouched in `.claude/agents/`, but ccpr cannot use them: recipes
+  can only name ccpr's own agents, the team guard blocks any other subagent
+  (project-own or a built-in such as `general-purpose`; with no run bound only
+  `project-guide`, `wingman`, `Explore` and `claude-code-guide` start), and
+  the state guard denies every file write by a subagent it has no ccpr agent
+  definition for. A file that isn't a previous `init` copy
   is reported as a conflict, not overwritten),
 - creates `.ccpr-local/recipes/` and `.ccpr-state/{runs,inbox/incoming}/`,
 - merges its hook registrations plus a `SendMessage` deny rule into
