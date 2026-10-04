@@ -320,3 +320,70 @@ def test_resolve_run_names_how_the_run_was_selected(tmp_path):
     assert context.resolve_run(no_session_ctx, run_id) == (run_id, "flag")
     assert context.resolve_run(bound_ctx, None) == (run_id, "sole-open")  # binds the session as it selects
     assert context.resolve_run(bound_ctx, None) == (run_id, "session")
+
+
+def _edit_run_file(project_root, run_id, old, new):
+    import subprocess
+
+    path = project_root / ".ccpr-state" / "runs" / f"{run_id}.md"
+    path.write_text(path.read_text().replace(old, new, 1))
+    subprocess.run(["git", "-C", str(project_root), "commit", "-q", "-m", "hand edit", "--", str(path)], check=True)
+
+
+def _fail_gate_in_run_file(project_root, run_id, *, with_phase):
+    extra = "\n  phase: triage\n  iteration: 0" if with_phase else ""
+    last_gate = f"last_gate:\n  verdict: failed\n  attempt: 1\n  failed: []\n  at: '2026-01-01T00:00:00+00:00'{extra}"
+    _edit_run_file(project_root, run_id, "gate_attempts: 0", "gate_attempts: 1")
+    _edit_run_file(project_root, run_id, "last_gate: null", last_gate)
+
+
+def test_status_json_reports_gate_attempts_and_how_the_run_was_selected(tmp_path):
+    import json
+
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+    _fail_gate_in_run_file(project_root, run_id, with_phase=True)
+
+    payload = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+
+    assert payload["gate_attempts"] == 1
+    assert payload["gate_attempts_left"] == 2
+    assert payload["selected_by"] == "sole-open"
+    assert payload["last_gate"]["phase"] == "triage"
+    assert payload["last_gate"]["iteration"] == 0
+    flagged = json.loads(run_ccpr(project_root, "status", "--json", "--run", run_id).stdout)
+    assert flagged["selected_by"] == "flag"
+
+
+def test_status_text_shows_attempts_left_the_last_gate_with_its_phase_and_the_selection(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+    _fail_gate_in_run_file(project_root, run_id, with_phase=True)
+
+    out = run_ccpr(project_root, "status").stdout
+
+    assert "gate attempts: 1 (2 left before a decision opens)" in out
+    assert "last gate: failed in triage (iteration 0), attempt 1" in out
+    assert "run selected by: sole-open" in out
+
+
+def test_status_text_for_an_old_last_gate_without_a_phase_and_for_none(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+    assert "last gate: none" in run_ccpr(project_root, "status").stdout
+
+    _fail_gate_in_run_file(project_root, run_id, with_phase=False)
+
+    assert "last gate: failed, attempt 1" in run_ccpr(project_root, "status").stdout
+
+
+def test_gate_attempts_left_never_goes_below_zero(tmp_path):
+    import json
+
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+    _edit_run_file(project_root, run_id, "gate_attempts: 0", "gate_attempts: 5")
+
+    payload = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+
+    assert payload["gate_attempts_left"] == 0
