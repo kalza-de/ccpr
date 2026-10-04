@@ -54,6 +54,7 @@ TRANSITIONS = [
     "ccpr runs select run-1",
     "ccpr runs bind EPIC-1",
     "ccpr runs abandon bugfix-ab12 --reason x",
+    "ccpr runs upgrade",
     "ccpr sprint start",
     "ccpr sprint start --json --run run-1",
     "ccpr inbox mark-seen",
@@ -328,6 +329,23 @@ def test_a_subagent_is_denied_abandoning_a_run():
 
     assert not result.allowed
     assert not result.asks_human
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ccpr runs upgrade",
+        "ccpr runs upgrade --run bugfix-ab12",
+        ".ccpr/bin/ccpr runs upgrade",
+        "ls; ccpr RUNS UPGRADE",
+        "ccpr 'runs' 'upgrade'",
+    ],
+)
+def test_the_main_session_is_asked_before_a_run_is_upgraded_to_the_current_ccpr(command):
+    result = _decide(command)
+
+    assert result.asks_human
+    assert "human" in result.reason
 
 
 @pytest.mark.parametrize("command", ["ccpr runs", "ccpr runs select bugfix-ab12", "ccpr status"])

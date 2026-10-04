@@ -11,7 +11,7 @@ from ccpr.hooks import engine_commands
 GROUPS = {
     "config": ["detect", "write", "show", "propose-mappings"],
     "inbox": ["ingest", "mark-seen", "resolve"],
-    "runs": ["start", "select", "bind", "abandon"],
+    "runs": ["start", "select", "bind", "abandon", "upgrade"],
     "sprint": ["start", "list", "run", "next-item"],
     "item": ["add", "show", "list", "set", "ask", "resolve", "accept", "reject"],
     "milestone": ["add", "list"],

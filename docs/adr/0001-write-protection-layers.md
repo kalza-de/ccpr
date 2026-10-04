@@ -186,7 +186,7 @@ reset/clean residual below.
 **Unattended sessions.** `ccpr sprint run` sets `CCPR_UNATTENDED=1` for the
 sessions it starts; the hooks inherit it and nothing a session runs can change it.
 Then no human can answer an `ask`, so every human-only action (`decide`,
-`runs abandon`, a manual gate judgement) is a plain denial (`sprint run` is denied
+`runs abandon`, `runs upgrade`, a manual gate judgement) is a plain denial (`sprint run` is denied
 in every Claude Code session, ask or not); the
 main session may not write `ccpr.config.yml`, `.claude/settings*.json`,
 `.claude/rules/**` or `.ccpr-local/**` (nor name them in Bash, like a subagent);
