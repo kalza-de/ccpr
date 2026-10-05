@@ -1017,3 +1017,207 @@ def test_credential_entry_rejects_a_token_env_that_is_not_a_variable_name(token_
 
 def test_credential_entry_accepts_a_plain_variable_name():
     assert CredentialEntry(token_env="YOUTRACK_TOKEN_2").validate() == []
+
+
+# ------------------------------------------- name-keyed entries (IC-154)
+
+
+def _write_named_entry(path, name="tracker-1", base_url="https://example.com", extra="    token_env: MY_TOKEN_VAR\n"):
+    _write_credentials(path, f"  {name}:\n    base_url: {base_url}\n{extra}")
+
+
+def test_resolve_token_by_instance_name_returns_token_and_the_locally_stored_base_url(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_named_entry(path)
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    resolved, error = credentials.resolve_token(instance="tracker-1", path=path)
+
+    assert error is None
+    assert resolved.value == "the-token-value"
+    assert resolved.base_url == "https://example.com"
+
+
+def test_resolve_token_by_base_url_reports_that_base_url(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: MY_TOKEN_VAR\n")
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    resolved, _error = credentials.resolve_token("https://example.com", path=path)
+
+    assert resolved.base_url == "https://example.com"
+
+
+def test_resolve_token_with_an_unknown_instance_names_the_instance_and_the_setup_command(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_named_entry(path, name="other")
+
+    resolved, error = credentials.resolve_token(instance="tracker-1", path=path)
+
+    assert resolved is None
+    assert "tracker-1" in error
+    assert "ccpr config write" in error
+    assert str(path) in error
+
+
+def test_resolve_token_with_both_or_neither_of_base_url_and_instance_is_refused(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_named_entry(path)
+
+    with pytest.raises(credentials.CredentialsError):
+        credentials.resolve_token("https://example.com", instance="tracker-1", path=path)
+    with pytest.raises(credentials.CredentialsError):
+        credentials.resolve_token(path=path)
+
+
+def test_an_instance_never_matches_a_url_keyed_entry(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    token_env: MY_TOKEN_VAR\n")
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    resolved, error = credentials.resolve_token(instance="https://example.com:443", path=path)
+
+    assert resolved is None
+    assert error is not None
+
+
+@pytest.mark.parametrize(
+    "base_url",
+    ["http://example.com", "http://203.0.113.7", "ftp://example.com", "https://legit.example:443@evil.example"],
+)
+def test_resolve_token_by_instance_applies_the_transport_rules_to_the_stored_base_url(
+    monkeypatch, tmp_path, base_url
+):
+    path = tmp_path / "credentials.yml"
+    _write_named_entry(path, base_url=base_url, extra="    token_env: MY_TOKEN_VAR\n    allow_insecure_http: true\n")
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token(instance="tracker-1", path=path)
+
+    assert "the-token-value" not in str(excinfo.value)
+
+
+def test_resolve_token_by_instance_needs_the_opt_in_for_a_private_ip_and_allows_loopback(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    _write_named_entry(path, base_url="http://10.0.0.5")
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token(instance="tracker-1", path=path)
+    assert "allow_insecure_http" in str(excinfo.value)
+
+    _write_named_entry(path, base_url="http://10.0.0.5", extra="    token_env: MY_TOKEN_VAR\n    allow_insecure_http: true\n")
+    resolved, error = credentials.resolve_token(instance="tracker-1", path=path)
+    assert error is None
+    assert resolved.base_url == "http://10.0.0.5"
+
+    _write_named_entry(path, base_url="http://127.0.0.1:8080")
+    resolved, error = credentials.resolve_token(instance="tracker-1", path=path)
+    assert error is None
+
+
+def test_a_name_keyed_entry_without_base_url_is_an_invalid_credentials_file(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  tracker-1:\n    token_env: MY_TOKEN_VAR\n")
+
+    doc, error = credentials.load_credentials_file(path)
+
+    assert doc is None
+    assert "tracker-1" in error
+    assert "base_url" in error
+
+
+def test_a_url_keyed_entry_with_a_base_url_is_an_invalid_credentials_file(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://example.com:443:\n    base_url: https://evil.example\n    token_env: X\n")
+
+    doc, error = credentials.load_credentials_file(path)
+
+    assert doc is None
+    assert "base_url" in error
+
+
+def test_has_credential_and_resolve_login_by_instance(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_named_entry(path, extra="    token_env: MY_TOKEN_VAR\n    login: jdoe\n")
+
+    assert credentials.has_credential(instance="tracker-1", path=path) == (True, "$MY_TOKEN_VAR")
+    assert credentials.has_credential(instance="missing", path=path) == (False, None)
+    assert credentials.resolve_login(instance="tracker-1", path=path) == "jdoe"
+    assert credentials.resolve_login(instance="missing", path=path) is None
+
+
+def test_insecure_http_warning_by_instance_names_the_instance_not_the_host(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_named_entry(path, base_url="http://10.0.0.5", extra="    token_env: X\n    allow_insecure_http: true\n")
+
+    warning = credentials.insecure_http_warning(instance="tracker-1", path=path)
+
+    assert "tracker-1" in warning
+    assert "10.0.0.5" not in warning
+    assert "allow_insecure_http" in warning
+    assert credentials.insecure_http_warning(instance="missing", path=path) is None
+
+
+def test_upsert_credential_by_instance_stores_a_name_keyed_entry_with_its_base_url(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    credentials.upsert_credential(
+        None, CredentialEntry(token_env="MY_VAR", base_url="https://example.com"), instance="tracker-1",
+        path=path,
+    )
+
+    doc, error = credentials.load_credentials_file(path)
+    assert error is None
+    assert doc.credentials["tracker-1"].base_url == "https://example.com"
+    assert credentials.has_credential(instance="tracker-1", path=path) == (True, "$MY_VAR")
+
+
+def test_upsert_credential_by_instance_keeps_the_filed_login_and_other_entries(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(
+        path,
+        "  tracker-1:\n    base_url: https://example.com\n    token_env: OLD\n    login: jdoe\n"
+        "  https://other.example:443:\n    token_env: Y\n",
+    )
+
+    credentials.upsert_credential(
+        None, CredentialEntry(token_env="NEW", base_url="https://example.com"), instance="tracker-1", path=path
+    )
+
+    doc, _error = credentials.load_credentials_file(path)
+    assert doc.credentials["tracker-1"].login == "jdoe"
+    assert doc.credentials["tracker-1"].token_env == "NEW"
+    assert "https://other.example:443" in doc.credentials
+
+
+@pytest.mark.parametrize(
+    ("instance", "base_url"),
+    [
+        ("tracker-1", None),
+        ("tracker-1", "http://example.com"),
+        ("tracker-1", "https://legit.example:443@evil.example"),
+        ("bad name", "https://example.com"),
+    ],
+)
+def test_upsert_credential_by_instance_rejects_a_missing_or_unusable_base_url_or_name(tmp_path, instance, base_url):
+    path = tmp_path / "credentials.yml"
+
+    with pytest.raises(credentials.CredentialsError):
+        credentials.upsert_credential(
+            None, CredentialEntry(token_env="X", base_url=base_url), instance=instance, path=path
+        )
+
+    assert not path.exists()
+
+
+def test_upsert_credential_by_base_url_rejects_an_entry_that_carries_a_base_url(tmp_path):
+    path = tmp_path / "credentials.yml"
+
+    with pytest.raises(credentials.CredentialsError):
+        credentials.upsert_credential(
+            "https://example.com", CredentialEntry(token_env="X", base_url="https://evil.example"), path=path
+        )
+
+    assert not path.exists()
