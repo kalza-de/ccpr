@@ -25,10 +25,9 @@ ccpr otherwise installs nothing into the user's home directory.
   (`scripts/ccpr/credentials.py`): `~/.config/ccpr/credentials.yml`,
   `%APPDATA%\ccpr\credentials.yml` on Windows, or the directory named by
   `CCPR_CONFIG_DIR` (for tests and containers).
-- Entries are keyed by `base_url` after normalisation, or by an instance
-  name (below) (scheme,
-  lowercased host, explicit or default port, no trailing slash; IPv6
-  keeps its brackets). A token goes only to the exact host it was filed
+- Entries are keyed by the normalised `base_url` (scheme, lowercased
+  host, explicit or default port, no trailing slash; IPv6 keeps its
+  brackets) or by an instance name (below). A token goes only to the exact host it was filed
   under. No match is a hard failure, never a fuzzy match or a silent
   "no token".
 
@@ -49,7 +48,9 @@ A missing entry is a hard failure naming the instance and `ccpr config
 write`. `ccpr config show`, the session-start warning and failure messages
 name the instance, not the host. `ccpr config write` with an instance
 files the host under the name, and the answers file is validated before
-anything is written. The `ccpr init` self-test names the host it is about
+anything is written. Re-filing a name under a different host is not refused
+but stated (`rebinding: <old> -> <new>`, dry run included), so the human sees
+it in the diff they confirm. The `ccpr init` self-test names the host it is about
 to contact, so the human sees where the secret goes. Rejected: leaving the
 whole config uncommitted (loses review and the protection of the sprint
 runner) and a second, repo-side alias table (puts the host back in the
