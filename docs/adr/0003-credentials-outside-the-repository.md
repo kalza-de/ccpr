@@ -50,7 +50,7 @@ name the instance, not the host. `ccpr config write` with an instance
 files the host under the name, and the answers file is validated before
 anything is written. Re-filing a name under a different host is not refused
 but stated (`rebinding: <old> -> <new>`, dry run included), so the human sees
-it in the diff they confirm. The `ccpr init` self-test names the host it is about
+it in the command output they confirm. The `ccpr init` self-test names the host it is about
 to contact, so the human sees where the secret goes. Rejected: leaving the
 whole config uncommitted (loses review and the protection of the sprint
 runner) and a second, repo-side alias table (puts the host back in the
