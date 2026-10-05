@@ -245,3 +245,36 @@ phases:
         assert result.returncode == 1
         assert "nonexistent-phase" in result.stdout
         assert str(local_recipe) in result.stdout
+
+
+def test_check_in_a_project_whose_config_has_no_commands_yet_exits_zero():
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        project = Path(tmp)
+        root = _make_ccpr_root(project / ".ccpr")
+        _write(project / "ccpr.config.yml", "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n")
+        # `commands` stays empty until the planning phase writes it, so a
+        # phase that runs the `tests` command must not fail the check.
+        _write(
+            root / "phases" / "p1" / "manifest.md",
+            """---
+id: p1
+title: P1
+tags: []
+team: []
+inputs: []
+outputs: []
+steps: []
+exit:
+  - type: command
+    run: tests
+---
+# P1
+""",
+        )
+
+        result = _run_ccpr_check(root)
+
+        assert result.returncode == 0, result.stdout
+        assert "0 error(s)" in result.stdout

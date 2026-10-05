@@ -183,7 +183,11 @@ be in its own `team`).
 - **Paths:** exactly those files, or every `.md` under a directory; resolver and
   work-item cross-checks are skipped.
 - `ccpr.config.yml` is validated only when you name it
-  (`ccpr check path/to/ccpr.config.yml`); a run without paths does not read it.
+  (`ccpr check path/to/ccpr.config.yml`). A run without paths reads it only to
+  find `recipe_sources`; an invalid config is ignored there, and `commands` is
+  never cross-checked, because it stays empty until planning writes it. A
+  `command` criterion naming a command that is not configured is reported by
+  `ccpr gate`, when the criterion runs.
 
 Output: `path:line: field: reason` per problem (line is best effort), then
 `N file(s) checked, M error(s)`. Exit: `0` valid, `1` errors, `2` a path does not

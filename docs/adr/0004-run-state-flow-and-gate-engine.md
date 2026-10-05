@@ -112,7 +112,9 @@ runs every machine-checkable criterion and never writes:
   old and new path. Any other changed path, a non-ancestor or an unknown
   commit makes the report stale.
 - `command`: a command named in `ccpr.config.yml`, run as an argument
-  list, never through a shell.
+  list, never through a shell. A name the config lacks is an `error` at the
+  gate, not a `ccpr check` failure: `commands` stays empty until planning
+  writes it, so a static check could not tell a typo from "not yet configured".
 - `read-only`, from a phase's `read_only: true`: the git tree hash of the
   working tree (excluding `.ccpr-state/` and `.claude/agent-memory/`) must be unchanged since phase
   entry. Content, not commit identity: a failed gate verdict commits the

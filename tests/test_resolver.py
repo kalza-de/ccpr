@@ -289,17 +289,25 @@ def test_based_on_current_or_newer_version_has_no_warning():
     assert not any(e.file in (current_path, newer_path) for e in resolution.errors)
 
 
-def test_command_criterion_with_unknown_command_and_config_is_an_error():
+def test_command_criterion_naming_a_command_the_config_lacks_is_not_a_resolver_error():
+    # `commands` is empty until the planning phase writes it; the gate reports
+    # a missing command when the criterion runs, the resolver does not.
     resolution = resolve(FIXTURES / "command_criterion", config=_config(commands={"tests": "pytest"}))
 
-    assert any("unknown-cmd" in e.reason for e in resolution.errors)
+    assert not any("unknown-cmd" in e.reason for e in resolution.errors)
 
 
-def test_command_criterion_without_config_is_skipped_and_noted():
+def test_command_criterion_without_any_commands_configured_is_not_a_resolver_error():
+    resolution = resolve(FIXTURES / "command_criterion", config=_config())
+
+    assert resolution.errors == []
+
+
+def test_command_criterion_without_config_has_no_warning():
     resolution = resolve(FIXTURES / "command_criterion", config=None)
 
-    assert not any("unknown-cmd" in e.reason for e in resolution.errors)
-    assert any("command" in w.field or "command" in w.reason for w in resolution.warnings)
+    assert resolution.errors == []
+    assert resolution.warnings == []
 
 
 def test_nonexistent_recipe_sources_path_is_an_error():
