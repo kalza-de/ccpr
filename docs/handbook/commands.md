@@ -240,7 +240,9 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
   With `instance: <name>` instead of `base_url` in `work_items.youtrack`, the
   credentials answer also carries the `base_url` (and without an instance it
   must not): the host is filed under the name and the config gets only the
-  name. The answers file is validated before anything is written. The
+  name. The answers file is validated before anything is written. If the name is already filed under another host, the output adds
+  `rebinding: <old> -> <new>` (dry run too, and `credentials_previous_base_url`
+  in `--json`); read it before you confirm. The
   exact binding (token source to host) is printed; the token value itself is
   never read. Run `--dry-run` first to see the binding before anything is
   written.

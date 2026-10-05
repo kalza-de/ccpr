@@ -1221,3 +1221,19 @@ def test_upsert_credential_by_base_url_rejects_an_entry_that_carries_a_base_url(
         )
 
     assert not path.exists()
+
+
+def test_filed_instance_base_url_returns_the_stored_address_or_none(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_named_entry(path, base_url="https://example.com")
+
+    assert credentials.filed_instance_base_url("tracker-1", path=path) == "https://example.com"
+    assert credentials.filed_instance_base_url("missing", path=path) is None
+
+
+def test_filed_instance_base_url_raises_on_a_broken_credentials_file(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_private_file(path, "credentials:\n  x: [unterminated\n")
+
+    with pytest.raises(credentials.CredentialsError):
+        credentials.filed_instance_base_url("tracker-1", path=path)

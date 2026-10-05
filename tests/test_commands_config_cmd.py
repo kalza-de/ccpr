@@ -1517,3 +1517,55 @@ def test_write_with_a_base_url_config_rejects_a_credentials_base_url(capsys, pro
     assert code == 1
     assert not (project / "ccpr.config.yml").exists()
     assert not credentials.credentials_path().exists()
+
+
+def _file_instance_at(base_url):
+    credentials.upsert_credential(
+        None, credentials.CredentialEntry(token_env="OLD", base_url=base_url), instance="tracker-1"
+    )
+
+
+def test_write_with_an_instance_states_a_rebinding_to_a_different_host(capsys, project, credentials_dir):
+    _file_instance_at("https://old.example.com")
+    answers = _write_answers(project, INSTANCE_ANSWERS + INSTANCE_CREDENTIALS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "rebinding: https://old.example.com -> https://youtrack.invalid" in out
+    assert credentials.filed_instance_base_url("tracker-1") == "https://youtrack.invalid"
+
+
+def test_write_with_an_instance_dry_run_states_the_rebinding_and_changes_nothing(capsys, project, credentials_dir):
+    _file_instance_at("https://old.example.com")
+    answers = _write_answers(project, INSTANCE_ANSWERS + INSTANCE_CREDENTIALS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run")
+
+    assert code == 0, err
+    assert "rebinding: https://old.example.com -> https://youtrack.invalid" in out
+    assert credentials.filed_instance_base_url("tracker-1") == "https://old.example.com"
+
+
+def test_write_with_an_instance_json_carries_the_previous_base_url(capsys, project, credentials_dir):
+    _file_instance_at("https://old.example.com")
+    answers = _write_answers(project, INSTANCE_ANSWERS + INSTANCE_CREDENTIALS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json")
+
+    payload = json.loads(out)
+    assert payload["credentials_previous_base_url"] == "https://old.example.com"
+    assert payload["credentials_base_url"] == "https://youtrack.invalid"
+
+
+@pytest.mark.parametrize("filed", [None, "https://youtrack.invalid", "https://YouTrack.invalid:443/"])
+def test_write_with_an_instance_says_nothing_about_rebinding_for_a_new_or_same_host(
+    capsys, project, credentials_dir, filed
+):
+    if filed is not None:
+        _file_instance_at(filed)
+    answers = _write_answers(project, INSTANCE_ANSWERS + INSTANCE_CREDENTIALS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json")
+
+    assert json.loads(out)["credentials_previous_base_url"] is None
