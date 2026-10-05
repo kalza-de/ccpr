@@ -696,3 +696,94 @@ def test_quick_mode_still_reports_config_validity(ccpr_root, tmp_path):
 
     assert _result(results, "config-valid").status == "ok"
     assert _result(results, "workitems-files") is None
+
+
+# ------------------------------------------------ symbolic instance (IC-154)
+
+
+def _instance_config_text(instance):
+    return _youtrack_config_text("X").replace("    base_url: X", f"    instance: {instance}")
+
+
+def _write_named_credentials(directory, instance, base_url, token_env="CCPR_TEST_YT_TOKEN"):
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / "credentials.yml"
+    path.write_text(
+        f"credentials:\n  {instance}:\n    base_url: {base_url}\n    token_env: {token_env}\n", encoding="utf-8"
+    )
+    if credentials.sys.platform != "win32":
+        path.chmod(0o600)
+        directory.chmod(0o700)
+
+
+def test_youtrack_instance_reaches_the_locally_stored_host_with_its_token(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _instance_config_text("tracker-1"))
+    _write_named_credentials(credentials_dir, "tracker-1", _base_url(youtrack_server))
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+
+    results = self_test(project_root, ccpr_root)
+
+    assert _fails(results) == []
+    assert _result(results, "workitems-youtrack-reachable").status == "ok"
+    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"]
+    checking = _result(results, "workitems-youtrack-checking")
+    assert "tracker-1" in checking.message
+    assert _base_url(youtrack_server) in checking.message
+    assert "$CCPR_TEST_YT_TOKEN" in checking.message
+
+
+def test_youtrack_instance_failure_messages_name_the_instance_not_the_host(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _instance_config_text("tracker-1"))
+    _write_named_credentials(credentials_dir, "tracker-1", _base_url(youtrack_server))
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+    _YoutrackTestHandler.response_code = 401
+
+    results = self_test(project_root, ccpr_root)
+
+    failure = _result(results, "workitems-youtrack-reachable")
+    assert failure.status == "fail"
+    assert "tracker-1" in failure.message
+    assert "127.0.0.1" not in failure.message
+
+
+def test_youtrack_instance_without_a_local_entry_is_a_fail_naming_the_instance(
+    ccpr_root, tmp_path, credentials_dir
+):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _instance_config_text("tracker-1"))
+
+    results = self_test(project_root, ccpr_root)
+
+    token_result = _result(results, "workitems-youtrack-token")
+    assert token_result.status == "fail"
+    assert "tracker-1" in token_result.message
+    assert "ccpr config write" in token_result.message
+    assert _result(results, "workitems-youtrack-reachable") is None
+
+
+def test_youtrack_instance_with_a_stored_plain_http_public_host_is_a_fail(
+    ccpr_root, tmp_path, monkeypatch, credentials_dir
+):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _instance_config_text("tracker-1"))
+    _write_named_credentials(credentials_dir, "tracker-1", "http://youtrack.example.invalid")
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+
+    results = self_test(project_root, ccpr_root)
+
+    assert _result(results, "workitems-youtrack-token").status == "fail"
+    assert _result(results, "workitems-youtrack-reachable") is None
