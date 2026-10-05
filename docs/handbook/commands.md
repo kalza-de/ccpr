@@ -236,7 +236,11 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
   diff is printed, the file is written atomically. A symlinked config is refused.
 - A raw `token` in the answers is rejected. `youtrack_credentials`
   (`token_env` or `token_file`, optional `login`) goes to the user-local
-  credentials file, never the config, and needs the `youtrack` provider. The
+  credentials file, never the config, and needs the `youtrack` provider.
+  With `instance: <name>` instead of `base_url` in `work_items.youtrack`, the
+  credentials answer also carries the `base_url` (and without an instance it
+  must not): the host is filed under the name and the config gets only the
+  name. The answers file is validated before anything is written. The
   exact binding (token source to host) is printed; the token value itself is
   never read. Run `--dry-run` first to see the binding before anything is
   written.
@@ -255,7 +259,8 @@ ccpr config show [--project <dir>] [--json]
 
 Prints the config on disk. None is not an error (exit `0`); a symlinked or
 invalid one exits `1`. For `youtrack` it reports whether a credentials entry
-exists and where from, never the token, and warns about plain `http`.
+exists and where from, never the token, and warns about plain `http`. With an
+`instance` it names the instance, never the host from the credentials file.
 
 ### `ccpr config propose-mappings`
 

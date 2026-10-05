@@ -17,19 +17,43 @@ ccpr otherwise installs nothing into the user's home directory.
 
 **Split which tracker from which secret.**
 
-- `ccpr.config.yml` names the provider and, for YouTrack, `base_url`,
-  `project`, the value maps, `milestone_mode` and `sprint_field`, never a
+- `ccpr.config.yml` names the provider and, for YouTrack, `base_url` (or
+  an `instance`, see below), `project`, the value maps, `milestone_mode` and `sprint_field`, never a
   token source. A `token_env`/`token_file` there is rejected by the schema
   loader (no compatibility shim).
 - Tokens live in a user-local credentials file
   (`scripts/ccpr/credentials.py`): `~/.config/ccpr/credentials.yml`,
   `%APPDATA%\ccpr\credentials.yml` on Windows, or the directory named by
   `CCPR_CONFIG_DIR` (for tests and containers).
-- Entries are keyed by `base_url` after normalisation (scheme,
+- Entries are keyed by `base_url` after normalisation, or by an instance
+  name (below) (scheme,
   lowercased host, explicit or default port, no trailing slash; IPv6
   keeps its brackets). A token goes only to the exact host it was filed
   under. No match is a hard failure, never a fuzzy match or a silent
   "no token".
+
+**Instance names.** A committed config of a public repository must not
+carry an internal tracker host. As an alternative to `base_url`, the
+config may name a symbolic `instance` (letters, digits, `_`, `-`; exactly
+one of the two). The credentials file then holds an entry keyed by that
+name, which carries the `base_url` itself next to the token source; a
+`base_url`-keyed entry must not carry one. The security property is kept
+in another form: the config can no longer name a host at all, it can only
+pick among the user's own local entries, so a tampered config cannot send
+a token anywhere the user did not file it. Every transport rule above and
+the shape check apply to the locally stored `base_url` in the same
+`resolve_token()` call that clears the token for it, which also returns that
+`base_url`, so address and secret cannot come from different reads. A name
+never reaches a `base_url`-keyed entry (names cannot contain `:` or `/`).
+A missing entry is a hard failure naming the instance and `ccpr config
+write`. `ccpr config show`, the session-start warning and failure messages
+name the instance, not the host. `ccpr config write` with an instance
+files the host under the name, and the answers file is validated before
+anything is written. The `ccpr init` self-test names the host it is about
+to contact, so the human sees where the secret goes. Rejected: leaving the
+whole config uncommitted (loses review and the protection of the sprint
+runner) and a second, repo-side alias table (puts the host back in the
+repo).
 
 This is a **deliberate exception** to the rule that ccpr installs
 nothing into the home directory: secrets must not be versioned, so the

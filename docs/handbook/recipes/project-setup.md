@@ -67,7 +67,8 @@ one without writing anything.
 The test and lint answers become the `commands` mapping (name to shell
 command), which the sprint runner and gate checks use by name.
 
-For `youtrack` the orchestrator also asks for the tracker URL, the project key
+For `youtrack` the orchestrator also asks for the tracker URL (or an instance
+name, see [Credentials](#credentials)), the project key
 (the short name, for example `CT`, or the internal id) and `milestone_mode`:
 `engine` lets ccpr create a new Fix version itself and needs project-admin
 rights, `human` only reads existing ones. If you do not answer it, the default
@@ -86,6 +87,14 @@ tracker URL. The dry run prints the binding line (`binding <source> to <url>
 in <path>`) and writes nothing. Read it there, before you confirm the real
 write. A raw token in the answers is rejected. An optional `login` is your
 tracker login, the person work items are assigned to.
+
+**Keeping the host out of the repo.** If the config is committed to a public
+repository, name an instance instead of the URL: the config then holds
+`instance: <name>`, and the credentials answer carries the URL next to the
+token source (`base_url:`). The URL is filed under that name in the credentials
+file and never reaches `ccpr.config.yml`; the dry run's binding line shows it
+together with the name. The full `ccpr init` check later names the host it
+contacts.
 
 Location, permissions, the https rule and the rest:
 [storage](../storage.md#credentials-and-security).

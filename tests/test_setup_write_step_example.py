@@ -49,8 +49,18 @@ def test_the_write_step_example_names_every_answer_key(tmp_path):
 
     for field in dataclasses.fields(SetupAnswers):
         assert getattr(document, field.name) is not None, field.name
+    # `instance` is the alternative to `base_url` (exactly one), described in the step's prose.
     for field in dataclasses.fields(YouTrackConfig):
-        assert getattr(document.work_items.youtrack, field.name) is not None, field.name
+        if field.name != "instance":
+            assert getattr(document.work_items.youtrack, field.name) is not None, field.name
+
+
+def test_the_write_step_describes_the_instance_form_of_the_answers():
+    text = " ".join(WRITE_STEP.read_text(encoding="utf-8").split())
+
+    assert "instance: <name>" in text
+    assert "youtrack_credentials" in text
+    assert "base_url" in text.split("instance: <name>", 1)[1]
 
 
 def test_the_write_step_says_the_example_values_are_examples_not_defaults():
