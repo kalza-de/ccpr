@@ -2583,6 +2583,7 @@ def test_provider_with_an_instance_refuses_plain_http_to_a_public_host_without_l
     health = provider.health_check()
 
     assert health.ok is False
+    assert "plain http" in health.detail
     assert "super-secret-token-value" not in health.detail
     assert fake.seen_urls == []
 

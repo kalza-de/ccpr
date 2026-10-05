@@ -785,5 +785,7 @@ def test_youtrack_instance_with_a_stored_plain_http_public_host_is_a_fail(
 
     results = self_test(project_root, ccpr_root)
 
-    assert _result(results, "workitems-youtrack-token").status == "fail"
+    token_result = _result(results, "workitems-youtrack-token")
+    assert token_result.status == "fail"
+    assert "plain http" in token_result.message
     assert _result(results, "workitems-youtrack-reachable") is None
