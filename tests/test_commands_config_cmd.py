@@ -1409,3 +1409,111 @@ def test_propose_mappings_with_an_instance_uses_the_stored_host_and_token(
     assert all(url.startswith("https://youtrack.invalid/api/") for url, _ in tracker)
     assert "instance 'tracker-1'" in err
     assert "youtrack.invalid" not in err
+
+
+INSTANCE_ANSWERS = (
+    "work_items:\n"
+    "  provider: youtrack\n"
+    "  youtrack:\n"
+    "    instance: tracker-1\n"
+    "    project: CCP\n"
+    "companion_level: phase\n"
+)
+INSTANCE_CREDENTIALS = "youtrack_credentials:\n  base_url: https://youtrack.invalid\n  token_env: YOUTRACK_TOKEN\n"
+
+
+def test_write_with_an_instance_puts_the_host_in_the_credentials_file_and_only_the_name_in_the_config(
+    capsys, project, credentials_dir
+):
+    answers = _write_answers(project, INSTANCE_ANSWERS + INSTANCE_CREDENTIALS + "  login: jdoe\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    config_text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "instance: tracker-1" in config_text
+    assert "youtrack.invalid" not in config_text
+    assert "base_url" not in config_text
+    assert credentials.has_credential(instance="tracker-1") == (True, "$YOUTRACK_TOKEN")
+    assert credentials.resolve_login(instance="tracker-1") == "jdoe"
+    assert f"binding $YOUTRACK_TOKEN to https://youtrack.invalid (instance 'tracker-1') in {credentials.credentials_path()}" in out
+
+
+def test_write_with_an_instance_json_reports_instance_and_bound_host(capsys, project, credentials_dir):
+    answers = _write_answers(project, INSTANCE_ANSWERS + INSTANCE_CREDENTIALS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json")
+
+    payload = json.loads(out)
+    assert payload["credentials_instance"] == "tracker-1"
+    assert payload["credentials_base_url"] == "https://youtrack.invalid"
+    assert "youtrack.invalid" not in json.dumps(payload["config"])
+
+
+def test_write_with_an_instance_dry_run_writes_no_credentials(capsys, project, credentials_dir):
+    answers = _write_answers(project, INSTANCE_ANSWERS + INSTANCE_CREDENTIALS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run")
+
+    assert code == 0, err
+    assert not credentials.credentials_path().exists()
+    assert "dry run" in out
+
+
+def test_write_with_an_instance_but_no_credentials_answer_leaves_a_filed_entry_untouched(
+    capsys, project, credentials_dir
+):
+    credentials.upsert_credential(
+        None, credentials.CredentialEntry(token_env="OTHER", base_url="https://youtrack.invalid"), instance="tracker-1"
+    )
+    answers = _write_answers(project, INSTANCE_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert credentials.has_credential(instance="tracker-1") == (True, "$OTHER")
+
+
+def test_write_with_an_instance_keeps_the_login_already_filed_for_it(capsys, project, credentials_dir):
+    credentials.upsert_credential(
+        None,
+        credentials.CredentialEntry(token_env="OLD", base_url="https://youtrack.invalid", login="jdoe"),
+        instance="tracker-1",
+    )
+    answers = _write_answers(project, INSTANCE_ANSWERS + INSTANCE_CREDENTIALS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "login jdoe" in out
+    assert credentials.resolve_login(instance="tracker-1") == "jdoe"
+
+
+@pytest.mark.parametrize(
+    "credentials_answer",
+    [
+        "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n",
+        "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n  base_url: http://youtrack.example.invalid\n",
+        "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n  base_url: 'https://legit.example:443@evil.example'\n",
+    ],
+)
+def test_write_with_an_instance_rejects_missing_or_unusable_credentials_base_url_before_writing_anything(
+    capsys, project, credentials_dir, credentials_answer
+):
+    answers = _write_answers(project, INSTANCE_ANSWERS + credentials_answer)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert not (project / "ccpr.config.yml").exists()
+    assert not credentials.credentials_path().exists()
+
+
+def test_write_with_a_base_url_config_rejects_a_credentials_base_url(capsys, project, credentials_dir):
+    answers = _write_answers(project, YOUTRACK_ANSWERS + INSTANCE_CREDENTIALS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert not (project / "ccpr.config.yml").exists()
+    assert not credentials.credentials_path().exists()
