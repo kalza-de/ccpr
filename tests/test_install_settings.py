@@ -1,6 +1,9 @@
 """Tests for `ccpr.install.settings` -- `.claude/settings.json` merge."""
 
 import json
+import os
+import subprocess
+import sys
 
 import pytest
 
@@ -21,6 +24,13 @@ TWO_ENTRY_REGISTRY = HookRegistry(
 )
 
 EMPTY_REGISTRY = HookRegistry(hooks=[])
+
+GUARD_COMMAND_TEMPLATE = (
+    "command -v python3 >/dev/null 2>&1 || "
+    '{{ echo "ccpr guard {script}: python3 not found -- failed closed" >&2; exit 2; }}; '
+    'exec python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/{script}"'
+)
+LEGACY_COMMAND_TEMPLATE = 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/{script}"'
 
 
 def _settings_path(project_root):
@@ -43,7 +53,7 @@ def test_fresh_settings_json_is_created_with_exact_hook_shape(tmp_path):
             "hooks": [
                 {
                     "type": "command",
-                    "command": 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/fixture_guard.py"',
+                    "command": GUARD_COMMAND_TEMPLATE.format(script="fixture_guard.py"),
                     "timeout": 15,
                 }
             ],
@@ -54,7 +64,7 @@ def test_fresh_settings_json_is_created_with_exact_hook_shape(tmp_path):
             "hooks": [
                 {
                     "type": "command",
-                    "command": 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/fixture_stop_guard.py"',
+                    "command": GUARD_COMMAND_TEMPLATE.format(script="fixture_stop_guard.py"),
                     "timeout": 30,
                 }
             ],
@@ -294,3 +304,76 @@ def test_a_command_with_a_trailing_newline_is_not_treated_as_ccprs_own(tmp_path)
     data = _read_settings(tmp_path)
     commands = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
     assert almost_own_command in commands
+
+
+def _run_hook_command(command, project_dir, path_dir):
+    env = {"PATH": str(path_dir), "CLAUDE_PROJECT_DIR": str(project_dir)}
+    return subprocess.run(["/bin/sh", "-c", command], env=env, capture_output=True, text=True, timeout=30)
+
+
+def test_guard_command_fails_closed_with_exit_2_when_python3_is_missing(tmp_path):
+    empty_path = tmp_path / "empty-path"
+    empty_path.mkdir()
+
+    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, empty_path)
+
+    assert completed.returncode == 2
+    assert "ccpr guard fixture_guard.py: python3 not found -- failed closed" in completed.stderr
+
+
+def test_guard_command_still_runs_the_script_when_python3_is_present(tmp_path):
+    hooks_dir = tmp_path / ".ccpr" / "hooks"
+    hooks_dir.mkdir(parents=True)
+    (hooks_dir / "fixture_guard.py").write_text(
+        "import sys\nsys.stderr.write('script reached')\nsys.exit(7)\n", encoding="utf-8"
+    )
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    os.symlink(sys.executable, bin_dir / "python3")
+
+    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, bin_dir)
+
+    assert completed.returncode == 7
+    assert "script reached" in completed.stderr
+
+
+def test_context_hook_command_stays_a_bare_python3_invocation():
+    assert hook_command("context/session_start.py") == LEGACY_COMMAND_TEMPLATE.format(
+        script="context/session_start.py"
+    )
+
+
+def test_rerun_replaces_legacy_bare_guard_entry_instead_of_duplicating_it(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    legacy = LEGACY_COMMAND_TEMPLATE.format(script="fixture_guard.py")
+    original = {
+        "hooks": {
+            "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": legacy, "timeout": 15}]}]
+        }
+    }
+    settings_path.write_text(json.dumps(original) + "\n", encoding="utf-8")
+
+    result = merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    data = _read_settings(tmp_path)
+    commands = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
+    assert commands == [hook_command("fixture_guard.py")]
+    assert result.hooks_unchanged == ["PreToolUse/fixture_guard.py"]
+    assert result.hooks_added == ["Stop/fixture_stop_guard.py"]
+
+
+def test_guard_command_with_a_mismatched_script_in_the_message_is_not_ccprs_own(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    odd = GUARD_COMMAND_TEMPLATE.format(script="a.py").replace("hooks/a.py", "hooks/b.py")
+    original = {
+        "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": odd, "timeout": 5}]}]}
+    }
+    settings_path.write_text(json.dumps(original) + "\n", encoding="utf-8")
+
+    merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    data = _read_settings(tmp_path)
+    commands = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
+    assert odd in commands
