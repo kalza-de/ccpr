@@ -763,3 +763,46 @@ def test_youtrack_base_url_that_url_parsers_read_differently_is_rejected(base_ur
     config = YouTrackConfig(base_url=base_url, project="CCP")
 
     assert any("base_url" in issue for issue in config.validate())
+
+
+# ------------------------------------------------- symbolic instance (IC-154)
+
+
+def _youtrack_config_data(**youtrack_fields):
+    return {
+        "version": 1,
+        "work_items": {"provider": "youtrack", "youtrack": {"project": "CCP", **youtrack_fields}},
+        "companion_level": "phase",
+    }
+
+
+def test_youtrack_instance_without_base_url_passes():
+    instance, issues = load_dataclass(_youtrack_config_data(instance="tracker-1"), ProjectConfig)
+
+    assert issues == []
+    assert instance.work_items.youtrack.instance == "tracker-1"
+    assert instance.work_items.youtrack.base_url is None
+
+
+def test_youtrack_with_both_base_url_and_instance_is_rejected():
+    data = _youtrack_config_data(base_url="https://example.invalid", instance="tracker-1")
+
+    instance, issues = load_dataclass(data, ProjectConfig)
+
+    assert instance is None
+    assert any("exactly one of" in i.reason and "base_url" in i.reason for i in issues)
+
+
+def test_youtrack_with_neither_base_url_nor_instance_is_rejected():
+    instance, issues = load_dataclass(_youtrack_config_data(), ProjectConfig)
+
+    assert instance is None
+    assert any("exactly one of" in i.reason and "instance" in i.reason for i in issues)
+
+
+@pytest.mark.parametrize("name", ["", "has space", "https://example.invalid", "a/b", "x\n", "name:1"])
+def test_youtrack_instance_rejects_a_name_that_could_be_an_address(name):
+    instance, issues = load_dataclass(_youtrack_config_data(instance=name), ProjectConfig)
+
+    assert instance is None
+    assert any("instance" in i.reason for i in issues)

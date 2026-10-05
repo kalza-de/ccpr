@@ -112,13 +112,31 @@
     "YouTrackConfig": {
       "type": "object",
       "properties": {
-        "base_url": {
-          "type": "string",
-          "description": "base URL of the tracker instance"
-        },
         "project": {
           "type": "string",
           "description": "project key/id within the tracker"
+        },
+        "base_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "base URL of the tracker instance; exactly one of base_url/instance"
+        },
+        "instance": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "name of an entry in the user-local credentials file that holds the base URL"
         },
         "type_map": {
           "anyOf": [
@@ -205,10 +223,9 @@
       },
       "additionalProperties": false,
       "required": [
-        "base_url",
         "project"
       ],
-      "description": "Connection details for the youtrack work-item provider.\n\n    Deliberately carries no credential fields. `ccpr.config.yml` is\n    versioned and reviewed like any other repo file, so a config that\n    could name an environment variable or file path as a token source\n    would let a tampered config send that content as a bearer token to\n    whatever `base_url` it named. The token source lives in a\n    user-local credentials file instead (see `ccpr.credentials`),\n    bound to this exact `base_url` after normalisation;\n    `token_env`/`token_file` are rejected hard here, with no\n    compatibility shim, via `_removed_fields` below."
+      "description": "Connection details for the youtrack work-item provider.\n\n    Deliberately carries no credential fields. `ccpr.config.yml` is\n    versioned and reviewed like any other repo file, so a config that\n    could name an environment variable or file path as a token source\n    would let a tampered config send that content as a bearer token to\n    whatever `base_url` it named. The token source lives in a\n    user-local credentials file instead (see `ccpr.credentials`),\n    bound to this exact `base_url` after normalisation;\n    `token_env`/`token_file` are rejected hard here, with no\n    compatibility shim, via `_removed_fields` below.\n\n    Instead of a `base_url`, a config may name a symbolic `instance`: the\n    host then lives only in the user-local credentials file, under that\n    name, so the versioned config holds no tracker host and can only pick\n    among the user's own local entries."
     },
     "ProjectMeta": {
       "type": "object",
