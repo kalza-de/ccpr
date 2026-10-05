@@ -4,4 +4,22 @@ __pycache__/
 .pytest_cache/
 .venv/
 .idea/
-.claude/
+.claude/settings.local.json
+
+# >>> ccpr managed >>>
+.claude/agents/business-analyst.md
+.claude/agents/code-reviewer.md
+.claude/agents/debugger.md
+.claude/agents/devops.md
+.claude/agents/konzeptor.md
+.claude/agents/pentester.md
+.claude/agents/project-guide.md
+.claude/agents/project-planner.md
+.claude/agents/qa-tester.md
+.claude/agents/security-master.md
+.claude/agents/senior-developer.md
+.claude/agents/system-architekt.md
+.claude/agents/tech-writer.md
+.claude/agents/ux-designer.md
+.claude/agents/wingman.md
+# <<< ccpr managed <<<
