@@ -1105,3 +1105,24 @@ def test_build_session_start_context_puts_the_ccpr_bin_dir_on_the_session_path(t
     )
 
     assert result.path_prepend == (str(REPO_ROOT / "bin"),)
+
+
+def test_insecure_http_warning_line_with_an_instance_names_the_instance(tmp_path, monkeypatch):
+    project = tmp_path / "project"
+    init_repo(project)
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+        "    instance: tracker-1\n    project: CCP\ncompanion_level: step\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))
+    credentials.upsert_credential(
+        None,
+        credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080", allow_insecure_http=True),
+        instance="tracker-1",
+    )
+
+    line = context.insecure_http_warning_line(project, REPO_ROOT)
+
+    assert "tracker-1" in line
+    assert "10.0.0.5" not in line

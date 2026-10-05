@@ -1327,3 +1327,85 @@ def test_write_over_a_config_still_carrying_default_recipe_says_the_field_was_re
     assert code == 0, err
     assert "default_recipe" in err and "removed" in err
     assert "default_recipe" not in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+# ------------------------------------------------ symbolic instance (IC-154)
+
+INSTANCE_CONFIG = (
+    "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
+    "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n"
+)
+
+
+def _file_instance_credentials(base_url="https://youtrack.invalid", **entry_fields):
+    entry_fields.setdefault("token_env", "YOUTRACK_TOKEN")
+    credentials.upsert_credential(
+        None, credentials.CredentialEntry(base_url=base_url, **entry_fields), instance="tracker-1"
+    )
+
+
+def test_show_with_an_instance_reports_the_found_credential_and_never_prints_the_stored_host(
+    capsys, project, credentials_dir
+):
+    _file_instance_credentials()
+    (project / "ccpr.config.yml").write_text(INSTANCE_CONFIG, encoding="utf-8")
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "instance: tracker-1" in out
+    assert "youtrack credentials: found ($YOUTRACK_TOKEN)" in out
+    assert "youtrack.invalid" not in out + err
+
+
+def test_show_with_an_instance_without_a_local_entry_names_the_instance(capsys, project, credentials_dir):
+    (project / "ccpr.config.yml").write_text(INSTANCE_CONFIG, encoding="utf-8")
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "not found for instance 'tracker-1'" in out
+    assert "ccpr config write" in out
+
+
+def test_show_json_with_an_instance_reports_credentials_existence_and_the_instance(
+    capsys, project, credentials_dir
+):
+    _file_instance_credentials()
+    (project / "ccpr.config.yml").write_text(INSTANCE_CONFIG, encoding="utf-8")
+
+    code, out, err = _run(capsys, "show", "--project", str(project), "--json")
+
+    payload = json.loads(out)
+    assert payload["config"]["work_items"]["youtrack"]["instance"] == "tracker-1"
+    assert payload["youtrack_credentials"] == {"exists": True, "source": "$YOUTRACK_TOKEN"}
+    assert "youtrack.invalid" not in out
+
+
+def test_show_warns_about_a_private_ip_instance_by_name_not_by_host(capsys, project, credentials_dir):
+    _file_instance_credentials(base_url="http://10.0.0.5:8080", allow_insecure_http=True)
+    (project / "ccpr.config.yml").write_text(INSTANCE_CONFIG, encoding="utf-8")
+
+    code, out, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 0, err
+    assert "unencrypted" in out.lower()
+    assert "tracker-1" in out
+    assert "10.0.0.5" not in out
+
+
+def test_propose_mappings_with_an_instance_uses_the_stored_host_and_token(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    monkeypatch.setenv("YOUTRACK_TOKEN", "super-secret-token-value")
+    _file_instance_credentials()
+    (project / "ccpr.config.yml").write_text(INSTANCE_CONFIG, encoding="utf-8")
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 0, err
+    assert "epic: Epic" in out
+    assert {token for _, token in tracker} == {"super-secret-token-value"}
+    assert all(url.startswith("https://youtrack.invalid/api/") for url, _ in tracker)
+    assert "instance 'tracker-1'" in err
+    assert "youtrack.invalid" not in err
