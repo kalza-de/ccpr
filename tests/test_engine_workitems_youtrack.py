@@ -2514,3 +2514,122 @@ def test_check_states_settable_names_every_missing_state_and_advises_waiting_for
     assert "ready, resolved" in str(both.value) and "waiting for acceptance" in str(both.value)
     assert "`ready: <tracker state>`" in str(both.value) and "`resolved: <tracker state>`" in str(both.value)
     assert "ready" in str(ready_only.value) and "waiting for acceptance" not in str(ready_only.value)
+
+
+# -- symbolic instance (IC-154) -----------------------------------------------
+
+
+@pytest.fixture
+def instance_credentials(fake, tmp_path, monkeypatch):
+    """A name-keyed entry holding the fake's host and a token source for the fake's token."""
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setenv("CCPR_TEST_INSTANCE_TOKEN", fake.token)
+    upsert_credential(
+        None,
+        CredentialEntry(base_url="https://youtrack.invalid", token_env="CCPR_TEST_INSTANCE_TOKEN", login="jdoe"),
+        instance="tracker-1",
+    )
+    return tmp_path / "project"
+
+
+def _instance_config(**overrides):
+    return make_config(base_url=None, instance="tracker-1", **overrides)
+
+
+def test_provider_with_an_instance_sends_the_requests_to_the_locally_stored_host(fake, instance_credentials):
+    provider = YouTrackWorkItemProvider(instance_credentials, _instance_config(), request_json=fake)
+
+    health = provider.health_check()
+
+    assert health.ok is True
+    assert fake.seen_urls
+    assert all(url.startswith("https://youtrack.invalid/api/") for url in fake.seen_urls)
+
+
+def test_constructing_a_provider_with_an_instance_needs_no_credentials(tmp_path, monkeypatch):
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "empty-cfg"))
+
+    YouTrackWorkItemProvider(tmp_path / "project", _instance_config())
+
+
+def test_provider_with_an_unknown_instance_reports_not_ok_naming_the_instance(fake, tmp_path, monkeypatch):
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "empty-cfg"))
+    provider = YouTrackWorkItemProvider(tmp_path / "project", _instance_config(), request_json=fake)
+
+    health = provider.health_check()
+
+    assert health.ok is False
+    assert "tracker-1" in health.detail
+    assert "ccpr config write" in health.detail
+    assert fake.seen_urls == []
+
+
+def test_provider_with_an_instance_refuses_plain_http_to_a_public_host_without_leaking_the_token(
+    fake, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setenv("CCPR_TEST_INSTANCE_TOKEN", "super-secret-token-value")
+    cfg = tmp_path / "cfg"
+    cfg.mkdir(mode=0o700)
+    credentials_file = cfg / "credentials.yml"
+    credentials_file.write_text(
+        "credentials:\n  tracker-1:\n    base_url: http://youtrack.example.invalid\n"
+        "    token_env: CCPR_TEST_INSTANCE_TOKEN\n    allow_insecure_http: true\n",
+        encoding="utf-8",
+    )
+    credentials_file.chmod(0o600)
+    provider = YouTrackWorkItemProvider(tmp_path / "project", _instance_config(), request_json=fake)
+
+    health = provider.health_check()
+
+    assert health.ok is False
+    assert "super-secret-token-value" not in health.detail
+    assert fake.seen_urls == []
+
+
+def test_provider_with_an_instance_refuses_a_stored_base_url_without_a_hostname(fake, tmp_path, monkeypatch):
+    cfg = tmp_path / "cfg"
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(cfg))
+    monkeypatch.setenv("CCPR_TEST_INSTANCE_TOKEN", fake.token)
+    cfg.mkdir(mode=0o700)
+    credentials_file = cfg / "credentials.yml"
+    credentials_file.write_text(
+        "credentials:\n  tracker-1:\n    base_url: 'https:10.0.0.5'\n    token_env: CCPR_TEST_INSTANCE_TOKEN\n",
+        encoding="utf-8",
+    )
+    credentials_file.chmod(0o600)
+    provider = YouTrackWorkItemProvider(tmp_path / "project", _instance_config(), request_json=fake)
+
+    with pytest.raises(WorkItemValidationError):
+        provider.bundle_value_names("Type")
+
+    assert fake.seen_urls == []
+
+
+def test_acting_login_and_the_missing_login_hint_with_an_instance(fake, instance_credentials, tmp_path):
+    provider = YouTrackWorkItemProvider(instance_credentials, _instance_config(), request_json=fake)
+    assert provider.acting_login() == "jdoe"
+    assert provider.missing_login_hint() is None
+
+    # Re-filing an entry without a login keeps the filed one, so drop it by hand.
+    credentials_file = tmp_path / "cfg" / "credentials.yml"
+    credentials_file.write_text(
+        "credentials:\n  tracker-1:\n    base_url: https://youtrack.invalid\n    token_env: CCPR_TEST_INSTANCE_TOKEN\n",
+        encoding="utf-8",
+    )
+    credentials_file.chmod(0o600)
+
+    hint = provider.missing_login_hint()
+    assert "tracker-1" in hint
+    assert "youtrack.invalid" not in hint
+
+
+def test_propose_mappings_with_an_instance_uses_the_locally_stored_host(fake, instance_credentials):
+    fake.bundle_values["Type"] = [{"name": "Epic"}]
+    fake.bundle_values["State"] = []
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(instance_credentials, _instance_config(type_map=None, state_map=None, priority_map=None), request_json=fake)
+
+    assert proposal["type_map"] == {"epic": "Epic"}
+    assert all(url.startswith("https://youtrack.invalid/api/") for url in fake.seen_urls)
