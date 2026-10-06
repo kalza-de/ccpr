@@ -30,7 +30,9 @@ git submodule add <url> .ccpr && .ccpr/bin/ccpr init
 - creates `.ccpr-local/recipes/` and `.ccpr-state/{runs,inbox/incoming}/`,
 - merges its hook registrations plus the deny, ask and allow rules of
   `PERMISSION_RULES` into `.claude/settings.json`, appending only what is
-  missing and keeping every existing entry; it never sets
+  missing and keeping every existing entry; it never touches a project's
+  own hooks (a hook counts as ccpr's only if its command exactly matches
+  the generated form) or any other existing entry, and never sets
   `permissions.defaultMode`,
 - ends with a self-test of its own writes and exits non-zero if
   anything looks off.
