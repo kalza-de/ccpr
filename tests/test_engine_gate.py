@@ -3781,6 +3781,16 @@ def test_a_dod_unchanged_criterion_ignores_an_edit_present_at_run_start(project,
     assert _unchanged_result(resolution, project, state.run, "dod[0]").status == "fail"
 
 
+def test_the_changed_paths_in_the_detail_carry_no_terminal_control_characters(project, ccpr_root):
+    resolution, state = _unchanged_run(project, ccpr_root)
+    (project / "guarded" / "evil\x1b[31mred.md").write_text("x\n")
+
+    result = _unchanged_result(resolution, project, state.run)
+
+    assert result.status == "fail"
+    assert "\x1b" not in result.detail
+
+
 def test_a_glob_exception_lets_the_phase_add_a_nested_file_but_keeps_the_other_paths_protected(project, ccpr_root):
     resolution, state = _default_unchanged_run(project, ccpr_root, may_change=[".claude/rules/**"])
     (project / ".claude" / "rules" / "deep").mkdir()
