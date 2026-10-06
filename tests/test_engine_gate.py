@@ -27,6 +27,7 @@ from ccpr.schema.criteria import (
     InboxCriterion,
     ManualCriterion,
     ReviewCriterion,
+    UnchangedCriterion,
     WorkItemsCriterion,
 )
 from ccpr.schema.frontmatter import extract_frontmatter
@@ -3496,3 +3497,104 @@ def test_an_abort_whose_close_fails_leaves_the_decision_open_and_the_abort_re_ru
     assert runs.load_run(project, state.run).status == "closed"
     close_message = git(project, "log", "-1", "--format=%B")
     assert f"decision: {decision.id} -> abort" in close_message
+
+
+# ---------------------------------------------------------------------------
+# unchanged criterion
+# ---------------------------------------------------------------------------
+
+
+def _unchanged_run(project, ccpr_root, paths=("guarded/",), *, dod=None, exit_criteria=True):
+    (project / "guarded").mkdir(exist_ok=True)
+    (project / "guarded" / "keep.md").write_text("keep\n")
+    commit_all(project, "guarded fixtures")
+    criterion = UnchangedCriterion(type="unchanged", paths=list(paths))
+    manifest = _manifest("build", exit=[criterion] if exit_criteria else [])
+    resolution = _resolution("pb", ["build"], {"build": manifest}, dod=dod)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    return resolution, state
+
+
+def _unchanged_result(resolution, project, run_id, criterion_id="exit[0]"):
+    report = evaluate_report(resolution, project, run_id, None)
+    return next(c for c in report.criteria if c.id == criterion_id)
+
+
+def test_unchanged_criterion_passes_when_nothing_under_its_paths_changed(project, ccpr_root):
+    resolution, state = _unchanged_run(project, ccpr_root)
+
+    result = _unchanged_result(resolution, project, state.run)
+
+    assert (result.type, result.status) == ("unchanged", "pass")
+
+
+def test_unchanged_criterion_fails_on_a_modified_file_and_names_it(project, ccpr_root):
+    resolution, state = _unchanged_run(project, ccpr_root)
+    (project / "guarded" / "keep.md").write_text("edited\n")
+
+    result = _unchanged_result(resolution, project, state.run)
+
+    assert result.status == "fail"
+    assert "guarded/keep.md" in result.detail
+
+
+def test_unchanged_criterion_fails_on_a_deleted_file(project, ccpr_root):
+    resolution, state = _unchanged_run(project, ccpr_root)
+    (project / "guarded" / "keep.md").unlink()
+
+    assert _unchanged_result(resolution, project, state.run).status == "fail"
+
+
+def test_unchanged_criterion_fails_on_a_new_untracked_file(project, ccpr_root):
+    resolution, state = _unchanged_run(project, ccpr_root)
+    (project / "guarded" / "new.md").write_text("new\n")
+
+    result = _unchanged_result(resolution, project, state.run)
+
+    assert result.status == "fail"
+    assert "guarded/new.md" in result.detail
+
+
+def test_unchanged_criterion_fails_on_a_change_committed_during_the_phase(project, ccpr_root):
+    resolution, state = _unchanged_run(project, ccpr_root)
+    (project / "guarded" / "keep.md").write_text("edited\n")
+    commit_all(project, "edit during the phase")
+
+    assert _unchanged_result(resolution, project, state.run).status == "fail"
+
+
+def test_unchanged_criterion_ignores_a_change_outside_its_paths(project, ccpr_root):
+    resolution, state = _unchanged_run(project, ccpr_root)
+    (project / "README.md").write_text("changed\n")
+    (project / "other.md").write_text("new\n")
+
+    assert _unchanged_result(resolution, project, state.run).status == "pass"
+
+
+def test_unchanged_criterion_errors_when_the_run_recorded_no_base(project, ccpr_root):
+    resolution, state = _unchanged_run(project, ccpr_root)
+    runs.update(project, state.run, "test", iteration_base=None)
+
+    result = _unchanged_result(resolution, project, state.run)
+
+    assert result.status == "error"
+    assert "base" in result.detail
+
+
+def test_unchanged_criterion_in_the_dod_is_measured_from_the_run_base(project, ccpr_root):
+    dod = [UnchangedCriterion(type="unchanged", paths=["guarded/"])]
+    resolution, state = _unchanged_run(project, ccpr_root, exit_criteria=False, dod=dod)
+    (project / "guarded" / "keep.md").write_text("edited\n")
+    commit_all(project, "edit during the run")
+    runs.update(project, state.run, "test", iteration_base=gitops.rev_parse_head(project))
+    flow.gate_passed(resolution, project, state.run)
+
+    result = _unchanged_result(resolution, project, state.run, "dod[0]")
+
+    assert result.status == "fail"
+
+
+def test_unchanged_criterion_is_known_to_criterion_types_as_unchanged(project, ccpr_root):
+    resolution, state = _unchanged_run(project, ccpr_root)
+
+    assert gate.criterion_types(resolution, project, state.run, None)["exit[0]"] == "unchanged"
