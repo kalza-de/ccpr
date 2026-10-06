@@ -66,8 +66,8 @@ class _Gate:
         (criterion,) = [c for c in self.artifacts if c.path == path]
         return criterion
 
-    def write(self, path, sections, front_matter=""):
-        full = self.project / path.format(run=self.run, phase=self.phase_id, iteration=self.iteration)
+    def write(self, path, sections, front_matter="", phase=None):
+        full = self.project / path.format(run=self.run, phase=phase or self.phase_id, iteration=self.iteration)
         full.parent.mkdir(parents=True, exist_ok=True)
         body = "\n\n".join(f"## {section}\n\ncontent." for section in sections)
         full.write_text(f"{front_matter}# Document\n\n{body}\n", encoding="utf-8")
@@ -135,9 +135,7 @@ def test_the_shipped_gate_fails_while_a_required_document_does_not_exist(
 def test_the_shipped_gate_does_not_accept_the_retro_of_another_phase(shipped_phases, project, ccpr_root, phase_id):
     gate = _gate(shipped_phases, phase_id, project, ccpr_root)
     retro = gate.criterion(RETRO_PATH)
-    gate.phase_id = "p4-planning"
-    gate.write(RETRO_PATH, retro.sections)
-    gate.phase_id = phase_id
+    gate.write(RETRO_PATH, retro.sections, phase="p4-planning")
 
     result = gate.result(RETRO_PATH)
 
