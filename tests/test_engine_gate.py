@@ -3781,6 +3781,21 @@ def test_a_dod_unchanged_criterion_ignores_an_edit_present_at_run_start(project,
     assert _unchanged_result(resolution, project, state.run, "dod[0]").status == "fail"
 
 
+def test_a_glob_exception_lets_the_phase_add_a_nested_file_but_keeps_the_other_paths_protected(project, ccpr_root):
+    resolution, state = _default_unchanged_run(project, ccpr_root, may_change=[".claude/rules/**"])
+    (project / ".claude" / "rules" / "deep").mkdir()
+    (project / ".claude" / "rules" / "deep" / "new.md").write_text("new nested rule\n")
+    (project / ".claude" / "rules" / "one.md").write_text("one, edited\n")
+    assert _default_result(resolution, project, state.run).status == "pass"
+
+    (project / "ccpr.config.yml").write_text("version: 2\n")
+
+    result = _default_result(resolution, project, state.run)
+    assert result.status == "fail"
+    assert "ccpr.config.yml" in result.detail
+    assert ".claude/rules" not in result.detail
+
+
 def test_the_default_check_is_listed_by_criterion_types(project, ccpr_root):
     resolution, state = _default_unchanged_run(project, ccpr_root)
 
