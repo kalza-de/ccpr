@@ -43,9 +43,9 @@ def _manifest_artifact_criteria():
 
 def _review_report_criteria():
     return [
-        pytest.param(criterion, id=f"{phase}:{criterion['path']}")
+        pytest.param(criterion, id=f"{phase}:{criterion.get('path', '')}")
         for phase, criterion in _manifest_artifact_criteria()
-        if criterion["path"].startswith("docs/reviews/")
+        if criterion.get("path", "").startswith("docs/reviews/")
     ]
 
 
