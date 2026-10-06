@@ -231,3 +231,98 @@ def test_compute_baseline_raises_when_git_add_fails(project, monkeypatch):
 
     with pytest.raises(gitops.GitError):
         readonly.compute_baseline(project)
+
+
+# ---------------------------------------------------------------------------
+# changed_paths: the paths under a scope that differ from a base commit
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def scoped_project(project):
+    (project / "docs").mkdir()
+    (project / "docs" / "a.md").write_text("a\n")
+    (project / "rules").mkdir()
+    (project / "rules" / "one.md").write_text("one\n")
+    (project / "rules" / "nested").mkdir()
+    (project / "rules" / "nested" / "two.md").write_text("two\n")
+    commit_all(project, "scope fixtures")
+    return project
+
+
+def test_changed_paths_is_empty_when_nothing_changed(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+
+    assert readonly.changed_paths(scoped_project, base, ["docs/"]) == []
+
+
+def test_changed_paths_names_a_modified_file(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "docs" / "a.md").write_text("a, edited\n")
+
+    assert readonly.changed_paths(scoped_project, base, ["docs/"]) == ["docs/a.md"]
+
+
+def test_changed_paths_names_a_deleted_file(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "docs" / "a.md").unlink()
+
+    assert readonly.changed_paths(scoped_project, base, ["docs/"]) == ["docs/a.md"]
+
+
+def test_changed_paths_names_a_new_untracked_file(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "docs" / "new.md").write_text("new\n")
+
+    assert readonly.changed_paths(scoped_project, base, ["docs/"]) == ["docs/new.md"]
+
+
+def test_changed_paths_names_a_change_committed_since_the_base(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "docs" / "a.md").write_text("a, edited\n")
+    commit_all(scoped_project, "edit inside the scope")
+
+    assert readonly.changed_paths(scoped_project, base, ["docs/"]) == ["docs/a.md"]
+
+
+def test_changed_paths_ignores_a_change_outside_the_scope(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "README.md").write_text("changed\n")
+    (scoped_project / "elsewhere.txt").write_text("new\n")
+
+    assert readonly.changed_paths(scoped_project, base, ["docs/"]) == []
+
+
+def test_changed_paths_matches_a_glob_recursively(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "rules" / "nested" / "two.md").write_text("two, edited\n")
+    (scoped_project / "docs" / "a.md").write_text("a, edited\n")
+
+    assert readonly.changed_paths(scoped_project, base, ["rules/**"]) == ["rules/nested/two.md"]
+
+
+def test_changed_paths_with_several_paths_reports_each_change_once(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "docs" / "a.md").write_text("a, edited\n")
+    (scoped_project / "rules" / "one.md").write_text("one, edited\n")
+
+    assert readonly.changed_paths(scoped_project, base, ["docs/", "rules/"]) == ["docs/a.md", "rules/one.md"]
+
+
+def test_changed_paths_skips_the_engine_state_and_agent_memory_even_under_the_whole_project(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / ".ccpr-state" / "runs").mkdir(parents=True)
+    (scoped_project / ".ccpr-state" / "runs" / "r.md").write_text("x\n")
+    (scoped_project / ".claude" / "agent-memory" / "dev").mkdir(parents=True)
+    (scoped_project / ".claude" / "agent-memory" / "dev" / "MEMORY.md").write_text("x\n")
+
+    assert readonly.changed_paths(scoped_project, base, ["."]) == []
+
+
+def test_changed_paths_leaves_the_callers_index_alone(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "docs" / "new.md").write_text("new\n")
+
+    readonly.changed_paths(scoped_project, base, ["docs/"])
+
+    assert git(scoped_project, "diff", "--cached", "--name-only") == ""
