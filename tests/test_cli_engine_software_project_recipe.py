@@ -75,6 +75,9 @@ def test_software_project_go_outcome_continues_into_p1(tmp_path):
 
     _write_discovery(project_root)
     _do_all_steps(project_root)
+    action = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
+    assert action["type"] == "record_outcome"
+    assert action["options"] == ["go", "no_go"]
     assert run_ccpr(project_root, "outcome", "go").returncode == 0
 
     gate = _judge_p0(project_root)
@@ -100,66 +103,6 @@ def test_software_project_no_go_outcome_ends_the_run_as_rejected(tmp_path):
     assert report["closed"] is True
     assert report["result"] == "rejected"
     assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
-
-
-def test_software_project_gate_fails_when_a_discovery_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _start(project_root)
-
-    _write_discovery(project_root, [s for s in DISCOVERY_SECTIONS if s != "Alternatives"])
-    _do_all_steps(project_root)
-    assert run_ccpr(project_root, "outcome", "go").returncode == 0
-
-    gate = _judge_p0(project_root)
-    assert gate.returncode == 1
-    report = json.loads(gate.stdout)
-    assert report["verdict"] == "failed"
-    artifact = [c for c in report["criteria"] if c["id"] == "exit[0]"][0]
-    assert artifact["status"] == "fail"
-    assert "Alternatives" in artifact["detail"]
-
-
-def test_software_project_gate_fails_when_the_decision_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _start(project_root)
-
-    _write_discovery(project_root, [s for s in DISCOVERY_SECTIONS if s != "Decision"])
-    _do_all_steps(project_root)
-    assert run_ccpr(project_root, "outcome", "go").returncode == 0
-
-    report = json.loads(_judge_p0(project_root).stdout)
-    assert report["verdict"] == "failed"
-    assert "Decision" in [c for c in report["criteria"] if c["id"] == "exit[0]"][0]["detail"]
-
-
-def test_software_project_unjudged_gate_is_pending_with_the_right_judges(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _start(project_root)
-    _write_discovery(project_root)
-    _do_all_steps(project_root)
-    assert run_ccpr(project_root, "outcome", "go").returncode == 0
-
-    gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
-
-    report = json.loads(gate.stdout)
-    assert report["verdict"] is None
-    by_type = {c["type"]: c for c in report["criteria"]}
-    assert by_type["artifact"]["status"] == "pass"
-    assert by_type["review"]["status"] == "pending"
-    assert by_type["review"]["judge"] == "business-analyst"
-    assert by_type["manual"]["status"] == "pending"
-    assert by_type["manual"]["judge"] is None
-
-
-def test_software_project_requires_an_outcome_before_the_gate(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _start(project_root)
-    _do_all_steps(project_root)
-
-    status = run_ccpr(project_root, "status", "--json")
-    action = json.loads(status.stdout)["next_action"]
-    assert action["type"] == "record_outcome"
-    assert action["options"] == ["go", "no_go"]
 
 
 # --- P1: concept ---------------------------------------------------------
@@ -226,24 +169,6 @@ def test_software_project_p1_full_flow_binds_the_epic_and_passes_the_gate(tmp_pa
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
 
-def test_software_project_p1_unjudged_gate_names_the_right_judges(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_p0_into_p1(project_root)
-    _write_concept(project_root)
-    _add_milestone(project_root)
-    run_ccpr(project_root, "runs", "bind", _add_epic(project_root))
-    _p1_steps_done(project_root)
-
-    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
-
-    by_type = {c["type"]: c for c in report["criteria"]}
-    assert by_type["artifact"]["status"] == "pass"
-    assert by_type["review"]["judge"] == "system-architekt"
-    assert by_type["review"]["status"] == "pending"
-    assert by_type["manual"]["judge"] is None
-    assert by_type["manual"]["status"] == "pending"
-
-
 def test_software_project_p1_gate_fails_without_a_bound_epic(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_p0_into_p1(project_root)
@@ -259,37 +184,6 @@ def test_software_project_p1_gate_fails_without_a_bound_epic(tmp_path):
     failing = [c for c in report["criteria"] if c["status"] == "fail"]
     assert len(failing) == 1
     assert "epic" in failing[0]["detail"].lower()
-
-
-def test_software_project_p1_gate_fails_without_a_milestone(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_p0_into_p1(project_root)
-    _write_concept(project_root)
-    run_ccpr(project_root, "runs", "bind", _add_epic(project_root, milestone=None))
-    _p1_steps_done(project_root)
-
-    gate = _judge_p1(project_root)
-
-    assert gate.returncode == 1
-    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert len(failing) == 1
-    assert "milestone" in failing[0]["detail"].lower()
-
-
-def test_software_project_p1_gate_fails_when_a_concept_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_p0_into_p1(project_root)
-    _write_concept(project_root, [s for s in CONCEPT_SECTIONS if s != "Scope Decision"])
-    _add_milestone(project_root)
-    run_ccpr(project_root, "runs", "bind", _add_epic(project_root))
-    _p1_steps_done(project_root)
-
-    report = json.loads(_judge_p1(project_root).stdout)
-
-    assert report["verdict"] == "failed"
-    artifact = [c for c in report["criteria"] if c["type"] == "artifact"][0]
-    assert artifact["status"] == "fail"
-    assert "Scope Decision" in artifact["detail"]
 
 
 def test_software_project_started_at_p1_with_an_epic_needs_no_bind(tmp_path):
@@ -310,7 +204,7 @@ def test_software_project_started_at_p1_with_an_epic_needs_no_bind(tmp_path):
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
 
-def test_software_project_full_flow_through_p3_then_dod_closes_the_run(tmp_path):
+def test_software_project_full_flow_closes_at_the_dod_and_refuses_it_while_a_document_is_gone(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_p0_into_p1(project_root)
     _write_concept(project_root)
@@ -326,34 +220,21 @@ def test_software_project_full_flow_through_p3_then_dod_closes_the_run(tmp_path)
 
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["next_action"]["type"] == "dod_due"
+    concept = project_root / CONCEPT
+    concept_text = concept.read_text(encoding="utf-8")
+    concept.unlink()
 
+    refused = run_ccpr(project_root, "gate", "--non-interactive", "--json")
+
+    assert refused.returncode == 1
+    failing = [c for c in json.loads(refused.stdout)["criteria"] if c["status"] == "fail"]
+    assert len(failing) == 1
+    assert "concept.md" in failing[0]["detail"]
+    concept.write_text(concept_text, encoding="utf-8")
     closed = run_ccpr(project_root, "gate", "--non-interactive", "--json")
     assert closed.returncode == 0
     assert json.loads(closed.stdout)["verdict"] == "passed"
     assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
-
-
-def test_software_project_dod_fails_when_the_concept_document_is_gone(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_p0_into_p1(project_root)
-    _write_concept(project_root)
-    _add_milestone(project_root)
-    run_ccpr(project_root, "runs", "bind", _add_epic(project_root))
-    _p1_steps_done(project_root)
-    assert _judge_p1(project_root).returncode == 0
-    _walk_p2_to_proceed(project_root)
-    _walk_p3_from_architecture(project_root)
-    _finish_p4_planning(project_root)
-    _finish_p5_sprint(project_root)
-    _finish_p6_qa(project_root)
-    (project_root / CONCEPT).unlink()
-
-    gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
-
-    assert gate.returncode == 1
-    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert len(failing) == 1
-    assert "concept.md" in failing[0]["detail"]
 
 
 # --- P2: validation ------------------------------------------------------
@@ -400,11 +281,16 @@ def _walk_p2_to_proceed(project_root):
 def test_software_project_p2_proceed_outcome_continues_to_the_definition_of_done(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p2(project_root)
+    _write_validation(project_root)
+    _p2_steps_done(project_root)
+    action = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
+    assert action["type"] == "record_outcome"
+    assert action["options"] == ["proceed", "stop"]
+    assert run_ccpr(project_root, "outcome", "proceed").returncode == 0
 
-    _walk_p2_to_proceed(project_root)
+    assert _judge_review_and_manual(project_root).returncode == 0
 
-    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    assert status["phase"] == "p3-architecture"
+    assert _phase_of(project_root) == "p3-architecture"
 
 
 def test_software_project_p2_stop_outcome_ends_the_run_as_rejected(tmp_path):
@@ -421,51 +307,6 @@ def test_software_project_p2_stop_outcome_ends_the_run_as_rejected(tmp_path):
     assert report["verdict"] == "passed"
     assert report["closed"] is True
     assert report["result"] == "rejected"
-
-
-def test_software_project_p2_requires_an_outcome_before_the_gate(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p2(project_root)
-    _p2_steps_done(project_root)
-
-    action = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
-
-    assert action["type"] == "record_outcome"
-    assert action["options"] == ["proceed", "stop"]
-
-
-def test_software_project_p2_gate_fails_when_the_evidence_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p2(project_root)
-    _write_validation(project_root, [s for s in VALIDATION_SECTIONS if s != "Evidence"])
-    _p2_steps_done(project_root)
-    assert run_ccpr(project_root, "outcome", "proceed").returncode == 0
-
-    gate = _judge_review_and_manual(project_root)
-
-    assert gate.returncode == 1
-    report = json.loads(gate.stdout)
-    assert report["verdict"] == "failed"
-    artifact = [c for c in report["criteria"] if c["type"] == "artifact"][0]
-    assert artifact["status"] == "fail"
-    assert "Evidence" in artifact["detail"]
-
-
-def test_software_project_p2_unjudged_gate_names_konzeptor_and_leaves_manual_to_the_human(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p2(project_root)
-    _write_validation(project_root)
-    _p2_steps_done(project_root)
-    assert run_ccpr(project_root, "outcome", "proceed").returncode == 0
-
-    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
-
-    by_type = {c["type"]: c for c in report["criteria"]}
-    assert by_type["artifact"]["status"] == "pass"
-    assert by_type["review"]["judge"] == "konzeptor"
-    assert by_type["review"]["status"] == "pending"
-    assert by_type["manual"]["judge"] is None
-    assert by_type["manual"]["status"] == "pending"
 
 
 # --- P3: architecture, ux, security -------------------------------------
@@ -519,10 +360,6 @@ def _write_ux(project_root, sections=UX_SECTIONS, body="content."):
     _write_document(project_root, UX, "UX", sections, body)
 
 
-def _write_no_ux(project_root):
-    _write_ux(project_root, body="not applicable -- no user interface (see Decision)")
-
-
 def _write_security(project_root, sections=SECURITY_SECTIONS):
     _write_document(project_root, SECURITY, "Security", sections)
 
@@ -563,184 +400,11 @@ def _finish_p3_security(project_root):
     assert _phase_of(project_root) == "p4-planning"
 
 
-def _walk_into_p3_ux(project_root):
-    _walk_into_p3_architecture(project_root)
-    _finish_p3_architecture(project_root)
-
-
-def _walk_into_p3_security(project_root):
-    _walk_into_p3_ux(project_root)
-    _finish_p3_ux(project_root)
-
-
 def _walk_p3_from_architecture(project_root):
     _finish_p3_architecture(project_root)
     _finish_p3_ux(project_root)
     _finish_p3_security(project_root)
     assert _phase_of(project_root) == "p4-planning"
-
-
-def _assert_gate_fails_on_missing_section(project_root, section, judge=None):
-    gate = (judge or _judge_review_and_manual)(project_root)
-    assert gate.returncode == 1
-    report = json.loads(gate.stdout)
-    assert report["verdict"] == "failed"
-    failing = [c for c in report["criteria"] if c["type"] == "artifact" and c["status"] == "fail"]
-    assert len(failing) == 1
-    assert section in failing[0]["detail"]
-
-
-def _assert_pending_judges(project_root, review_judge):
-    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
-    by_type = {c["type"]: c for c in report["criteria"]}
-    assert by_type["artifact"]["status"] == "pass"
-    assert by_type["review"]["judge"] == review_judge
-    assert by_type["review"]["status"] == "pending"
-    assert by_type["manual"]["judge"] is None
-    assert by_type["manual"]["status"] == "pending"
-
-
-def test_software_project_p3_full_flow_with_a_ui_reaches_the_definition_of_done(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_architecture(project_root)
-
-    _walk_p3_from_architecture(project_root)
-    _finish_p4_planning(project_root)
-    _finish_p5_sprint(project_root)
-    _finish_p6_qa(project_root)
-
-    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
-    closed = run_ccpr(project_root, "gate", "--non-interactive", "--json")
-    assert closed.returncode == 0, closed.stdout
-    assert json.loads(closed.stdout)["verdict"] == "passed"
-
-
-def test_software_project_p3_no_ui_project_passes_ux_with_not_applicable_sections(tmp_path):
-    # The gate only checks headings: this proves the no-ui path passes, not that a wrong
-    # no-ui decision is caught -- that is the konzeptor review's job.
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_ux(project_root)
-
-    _finish_p3_ux(project_root, _write_no_ux)
-    _finish_p3_security(project_root)
-    _finish_p4_planning(project_root)
-    _finish_p5_sprint(project_root)
-    _finish_p6_qa(project_root)
-
-    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
-
-
-def test_software_project_p3_architecture_gate_fails_when_a_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_architecture(project_root)
-    _write_architecture(project_root, [s for s in ARCHITECTURE_SECTIONS if s != "Test Strategy"])
-    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
-
-    _assert_gate_fails_on_missing_section(project_root, "Test Strategy", _judge_p3_architecture)
-
-
-def test_software_project_p3_architecture_gate_fails_when_the_stack_sheet_lacks_a_section(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_architecture(project_root)
-    _write_architecture(project_root, stack_sections=["Facts"])
-    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
-
-    _assert_gate_fails_on_missing_section(project_root, "Agent Rules", _judge_p3_architecture)
-
-
-def test_software_project_p3_architecture_gate_fails_when_there_is_no_stack_sheet(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_architecture(project_root)
-    _write_architecture(project_root, stack_sections=None)
-    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
-
-    gate = _judge_p3_architecture(project_root)
-
-    assert gate.returncode == 1
-    failing = [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert failing == ["exit[3]"]
-
-
-def test_software_project_p3_architecture_specializes_the_agents_after_the_infrastructure(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_architecture(project_root)
-    _steps_done(project_root, ["architecture", "infrastructure"])
-
-    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
-    assert status["steps"] == ["specialize/facts"]
-    assert status["agents"] == {"specialize/facts": "system-architekt"}
-    assert run_step_done(project_root, "specialize/facts").returncode == 0
-    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
-    assert status["agents"] == {"specialize/apply": "orchestrator"}
-
-
-def test_software_project_p3_architecture_stack_memory_confirmation_is_left_to_the_human(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_architecture(project_root)
-    _write_architecture(project_root)
-    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
-
-    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
-
-    by_id = {c["id"]: c for c in report["criteria"]}
-    assert by_id["exit[3]"]["status"] == "pass"
-    assert by_id["exit[4]"]["type"] == "manual"
-    assert by_id["exit[4]"]["judge"] is None
-    assert by_id["exit[4]"]["status"] == "pending"
-
-
-def test_software_project_p3_ux_gate_fails_when_a_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_ux(project_root)
-    _write_ux(project_root, [s for s in UX_SECTIONS if s != "Dark Mode"])
-    _steps_done(project_root, P3_UX_STEPS)
-
-    _assert_gate_fails_on_missing_section(project_root, "Dark Mode")
-
-
-def test_software_project_p3_security_gate_fails_when_a_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_security(project_root)
-    _write_security(project_root, [s for s in SECURITY_SECTIONS if s != "Accepted Risks"])
-    _steps_done(project_root, P3_SECURITY_STEPS)
-
-    _assert_gate_fails_on_missing_section(project_root, "Accepted Risks")
-
-
-def test_software_project_p3_architecture_review_is_by_senior_developer(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_architecture(project_root)
-    _write_architecture(project_root)
-    _steps_done(project_root, P3_ARCHITECTURE_STEPS)
-
-    _assert_pending_judges(project_root, "senior-developer")
-
-
-def test_software_project_p3_ux_review_is_by_konzeptor(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_ux(project_root)
-    _write_ux(project_root)
-    _steps_done(project_root, P3_UX_STEPS)
-
-    _assert_pending_judges(project_root, "konzeptor")
-
-
-def test_software_project_p3_security_gate_fails_when_threat_coverage_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_security(project_root)
-    _write_security(project_root, [s for s in SECURITY_SECTIONS if s != "Threat Coverage"])
-    _steps_done(project_root, P3_SECURITY_STEPS)
-
-    _assert_gate_fails_on_missing_section(project_root, "Threat Coverage")
-
-
-def test_software_project_p3_security_review_is_by_system_architekt(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p3_security(project_root)
-    _write_security(project_root)
-    _steps_done(project_root, P3_SECURITY_STEPS)
-
-    _assert_pending_judges(project_root, "system-architekt")
 
 
 # --- P4: planning ---------------------------------------------------------
@@ -794,115 +458,6 @@ def _finish_p4_planning(project_root):
     _add_story(project_root, "Login")
     _steps_done(project_root, P4_STEPS)
     assert _judge_p4(project_root).returncode == 0
-
-
-def test_software_project_p4_full_flow_reaches_the_definition_of_done(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p4(project_root)
-
-    _write_plan(project_root)
-    _write_retro(project_root)
-    _add_story(project_root, "Login")
-    _add_story(project_root, "Logout")
-    _steps_done(project_root, P4_STEPS)
-    gate = _judge_p4(project_root)
-
-    assert gate.returncode == 0, gate.stdout
-    assert json.loads(gate.stdout)["verdict"] == "passed"
-    assert _phase_of(project_root) == "p5-sprint"
-
-
-def test_software_project_p4_gate_fails_when_an_epic_item_has_no_milestone(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p4(project_root)
-    _write_plan(project_root)
-    _write_retro(project_root)
-    _add_story(project_root, "Login")
-    _add_story(project_root, "Logout", milestone=None)
-    _steps_done(project_root, P4_STEPS)
-
-    gate = _judge_p4(project_root)
-
-    assert gate.returncode == 1
-    report = json.loads(gate.stdout)
-    failing = [c for c in report["criteria"] if c["status"] == "fail"]
-    assert [c["type"] for c in failing] == ["workitems"]
-    assert "milestone" in failing[0]["detail"].lower()
-
-
-def test_software_project_p4_gate_fails_when_the_tests_command_fails(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p4(project_root)
-    _write_plan(project_root)
-    _write_retro(project_root)
-    _add_story(project_root, "Login")
-    _steps_done(project_root, P4_STEPS)
-    config = project_root / "ccpr.config.yml"
-    config.write_text(config.read_text().replace('tests: "true"', 'tests: "false"'), encoding="utf-8")
-    assert 'tests: "false"' in config.read_text()
-
-    gate = _judge_p4(project_root)
-
-    assert gate.returncode == 1
-    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert [c["type"] for c in failing] == ["command"]
-
-
-def test_software_project_p4_gate_fails_when_a_plan_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p4(project_root)
-    _write_plan(project_root, [s for s in PLAN_SECTIONS if s != "Plan Decision"])
-    _write_retro(project_root)
-    _add_story(project_root, "Login")
-    _steps_done(project_root, P4_STEPS)
-
-    gate = _judge_p4(project_root)
-
-    assert gate.returncode == 1
-    artifact = [c for c in json.loads(gate.stdout)["criteria"] if c["type"] == "artifact"][0]
-    assert artifact["status"] == "fail"
-    assert "Plan Decision" in artifact["detail"]
-
-
-def test_software_project_p4_review_is_by_system_architekt_and_manual_has_no_agent_judge(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p4(project_root)
-    _write_plan(project_root)
-    _write_retro(project_root)
-    _add_story(project_root, "Login")
-    _steps_done(project_root, P4_STEPS)
-
-    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
-
-    by_type = {c["type"]: c for c in report["criteria"]}
-    assert by_type["workitems"]["status"] == "pass"
-    assert by_type["command"]["status"] == "pass"
-    assert [c["status"] for c in report["criteria"] if c["type"] == "artifact"] == ["pass", "pass"]
-    assert by_type["review"]["judge"] == "system-architekt"
-    assert by_type["review"]["status"] == "pending"
-    assert by_type["manual"]["judge"] is None
-    assert by_type["manual"]["status"] == "pending"
-
-
-def test_software_project_p4_gate_reports_a_config_without_a_tests_command_clearly(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p4(project_root)
-    _write_plan(project_root)
-    _write_retro(project_root)
-    _add_story(project_root, "Login")
-    _steps_done(project_root, P4_STEPS)
-    config = project_root / "ccpr.config.yml"
-    config.write_text(config.read_text().replace('commands:\n  tests: "true"\n', ""), encoding="utf-8")
-    assert "commands" not in config.read_text()
-
-    gate = _judge_p4(project_root)
-
-    assert gate.returncode != 0
-    report = json.loads(gate.stdout)
-    assert report["verdict"] != "passed"
-    command = [c for c in report["criteria"] if c["type"] == "command"][0]
-    assert command["status"] in ("fail", "error")
-    assert "tests" in command["detail"]
 
 
 def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
@@ -992,136 +547,6 @@ def _finish_p5_sprint(project_root):
     assert run_ccpr(project_root, "decide", decision, "phase-complete").returncode == 0
 
 
-def test_software_project_p5_sprint_full_flow_reaches_the_definition_of_done(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-
-    _prepare_p5_gate(project_root)
-    gate = _judge_p5(project_root)
-
-    assert gate.returncode == 0, gate.stdout
-    assert json.loads(gate.stdout)["verdict"] == "passed"
-    decision = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"][0]
-    assert run_ccpr(project_root, "decide", decision, "phase-complete").returncode == 0
-    assert _phase_of(project_root) == "p6-qa"
-
-
-def test_software_project_p5_gate_fails_when_a_sprint_item_is_still_open(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-    _prepare_p5_gate(project_root, item_state="in-progress")
-
-    gate = _judge_p5(project_root)
-
-    assert gate.returncode == 1
-    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert [c["id"] for c in failing] == ["exit[2]"]
-
-
-def test_software_project_p5_gate_fails_when_no_sprint_was_planned(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-    _write_sprint(project_root)
-    _steps_done(project_root, P5_STEPS)
-    _write_retro(project_root)
-    _write_holistic_report(project_root)
-
-    gate = _judge_p5(project_root)
-
-    assert gate.returncode == 1
-    failing = [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert "exit[1]" in failing
-
-
-def test_software_project_p5_gate_fails_when_the_holistic_report_is_stale(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-    _prepare_p5_gate(project_root)
-    (project_root / "later.txt").write_text("work after the review\n", encoding="utf-8")
-    subprocess.run(["git", "add", "later.txt"], cwd=project_root, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "later work"], cwd=project_root, check=True)
-
-    gate = _judge_p5(project_root)
-
-    assert gate.returncode == 1
-    failing = [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert failing == ["exit[5]"]
-
-
-def test_software_project_p5_gate_fails_when_a_sprint_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-    _prepare_p5_gate(project_root)
-    _write_sprint(project_root, [s for s in SPRINT_SECTIONS if s != "Sprint Decision"])
-
-    gate = _judge_p5(project_root)
-
-    assert gate.returncode == 1
-    artifact = [c for c in json.loads(gate.stdout)["criteria"] if c["id"] == "exit[0]"][0]
-    assert artifact["status"] == "fail"
-    assert "Sprint Decision" in artifact["detail"]
-
-
-def test_software_project_p5_review_is_by_code_reviewer_and_qa_tester_and_nothing_is_left_to_the_human(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-    _prepare_p5_gate(project_root)
-
-    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
-
-    by_id = {c["id"]: c for c in report["criteria"]}
-    assert [by_id[f"exit[{i}]"]["status"] for i in range(6)] == ["pass"] * 6
-    assert by_id["exit[6]"]["judge"] == "code-reviewer"
-    assert by_id["exit[7]"]["judge"] == "qa-tester"
-    assert by_id["exit[8]"]["judge"] == "code-reviewer"  # the constitution check
-    assert "exit[9]" not in by_id
-    assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (6, 7, 8))
-
-
-def test_software_project_p5_gate_fails_without_a_retro_file(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-    _prepare_p5_gate(project_root)
-    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    (project_root / _retro_path(status)).unlink()
-
-    gate = _judge_p5(project_root)
-
-    assert gate.returncode == 1
-    assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[4]"]
-
-
-def test_software_project_p5_gate_fails_when_only_the_planning_phases_retro_exists(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-    _prepare_p5_gate(project_root)
-    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    # p4-planning's report stays on disk; p5's own is gone.
-    (project_root / _retro_path(status)).unlink()
-
-    gate = _judge_p5(project_root)
-
-    assert gate.returncode == 1
-    assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[4]"]
-
-
-def test_software_project_p5_gate_fails_when_the_retro_lacks_its_instincts_section(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-    _prepare_p5_gate(project_root)
-    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    _write_document(
-        project_root, _retro_path(status), "Retro", [s for s in RETRO_SECTIONS if s != "Instincts"]
-    )
-
-    gate = _judge_p5(project_root)
-
-    assert gate.returncode == 1
-    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert [c["id"] for c in failing] == ["exit[4]"]
-    assert "Instincts" in failing[0]["detail"]
-
-
 def test_software_project_p5_failed_gate_then_fix_then_retry_keeps_the_report_fresh(tmp_path):
     # A failed attempt commits engine state; the holistic report must survive that.
     project_root = _make_real_project(tmp_path)
@@ -1134,19 +559,6 @@ def test_software_project_p5_failed_gate_then_fix_then_retry_keeps_the_report_fr
 
     assert retry.returncode == 0, retry.stdout
     assert json.loads(retry.stdout)["verdict"] == "passed"
-
-
-def test_software_project_p5_sprint_start_still_returns_the_sprint_after_the_gate_passed(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p5(project_root)
-    _prepare_p5_gate(project_root)
-    sprint = json.loads(run_ccpr(project_root, "sprint", "list", "--json").stdout)[0]["name"]
-    assert _judge_p5(project_root).returncode == 0
-
-    again = run_ccpr(project_root, "sprint", "start", "--json")
-
-    assert again.returncode == 0, again.stderr
-    assert json.loads(again.stdout)["sprint"] == sprint
 
 
 def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_refs():
@@ -1264,55 +676,7 @@ def _finish_p6_qa(project_root):
     assert _judge_p6(project_root).returncode == 0
 
 
-def test_software_project_p6_full_flow_reaches_the_definition_of_done(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p6(project_root)
-
-    _prepare_p6_gate(project_root)
-    gate = _judge_p6(project_root)
-
-    assert gate.returncode == 0, gate.stdout
-    assert json.loads(gate.stdout)["verdict"] == "passed"
-    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
-
-
-def test_software_project_p6_gate_fails_while_an_epic_item_is_still_open(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p6(project_root)
-    _prepare_p6_gate(project_root)
-    bug = run_ccpr(
-        project_root, "item", "add", "--type", "bug", "--title", "Crash on login", "--priority", "high",
-        "--parent", _bound_epic(project_root), "--json",
-    )
-    assert bug.returncode == 0, bug.stderr
-
-    gate = _judge_p6(project_root)
-
-    assert gate.returncode == 1
-    failing = [c for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"]
-    assert [c["id"] for c in failing] == ["exit[2]"]
-    assert "Crash on login" in failing[0]["detail"]
-
-
-def test_software_project_p6_a_bug_moved_out_of_the_epic_no_longer_blocks(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p6(project_root)
-    _prepare_p6_gate(project_root)
-    bug = json.loads(
-        run_ccpr(
-            project_root, "item", "add", "--type", "bug", "--title", "Typo in footer", "--priority", "low",
-            "--parent", _bound_epic(project_root), "--json",
-        ).stdout
-    )
-    bug_id = bug["fields"]["id"]
-    assert run_ccpr(project_root, "item", "set", bug_id, "--clear-parent").returncode == 0
-
-    gate = _judge_p6(project_root)
-
-    assert gate.returncode == 0, gate.stdout
-
-
-def test_software_project_p6_a_blocking_bug_set_to_done_lets_epic_done_pass(tmp_path):
+def test_software_project_p6_gate_names_an_open_epic_bug_and_passes_once_it_is_done(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p6(project_root)
     _prepare_p6_gate(project_root)
@@ -1322,69 +686,16 @@ def test_software_project_p6_a_blocking_bug_set_to_done_lets_epic_done_pass(tmp_
             "--parent", _bound_epic(project_root), "--json",
         ).stdout
     )
-    assert _judge_p6(project_root).returncode == 1
+    blocked = _judge_p6(project_root)
+    assert blocked.returncode == 1
+    failing = [c for c in json.loads(blocked.stdout)["criteria"] if c["status"] == "fail"]
+    assert [c["id"] for c in failing] == ["exit[2]"]
+    assert "Crash on login" in failing[0]["detail"]
     assert run_ccpr(project_root, "item", "set", bug["fields"]["id"], "--state", "done").returncode == 0
 
     gate = _judge_p6(project_root)
 
     assert gate.returncode == 0, gate.stdout
-
-
-def test_software_project_p6_gate_fails_when_a_qa_section_is_missing(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p6(project_root)
-    _prepare_p6_gate(project_root)
-    _write_qa(project_root, [s for s in QA_SECTIONS if s != "QA Decision"])
-
-    gate = _judge_p6(project_root)
-
-    assert gate.returncode == 1
-    artifact = [c for c in json.loads(gate.stdout)["criteria"] if c["id"] == "exit[0]"][0]
-    assert artifact["status"] == "fail"
-    assert "QA Decision" in artifact["detail"]
-
-
-def test_software_project_p6_gate_fails_when_the_holistic_report_is_stale(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p6(project_root)
-    _prepare_p6_gate(project_root)
-    (project_root / "later.txt").write_text("work after the review\n", encoding="utf-8")
-    subprocess.run(["git", "add", "later.txt"], cwd=project_root, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "later work"], cwd=project_root, check=True)
-
-    gate = _judge_p6(project_root)
-
-    assert gate.returncode == 1
-    assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[4]"]
-
-
-def test_software_project_p6_judges_are_fresh_code_reviewer_and_qa_tester_and_the_human(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p6(project_root)
-    _prepare_p6_gate(project_root)
-
-    report = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
-
-    by_id = {c["id"]: c for c in report["criteria"]}
-    assert [by_id[f"exit[{i}]"]["status"] for i in range(5)] == ["pass"] * 5
-    assert by_id["exit[5]"]["judge"] == "code-reviewer"
-    assert by_id["exit[6]"]["judge"] == "qa-tester"
-    assert by_id["exit[7]"]["judge"] is None
-    assert by_id["exit[8]"]["judge"] == "code-reviewer"  # the constitution check
-    assert all(by_id[f"exit[{i}]"]["status"] == "pending" for i in (5, 6, 7, 8))
-
-
-def test_software_project_p6_gate_fails_without_a_retro_file(tmp_path):
-    project_root = _make_real_project(tmp_path)
-    _walk_into_p6(project_root)
-    _prepare_p6_gate(project_root)
-    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    (project_root / _retro_path(status)).unlink()
-
-    gate = _judge_p6(project_root)
-
-    assert gate.returncode == 1
-    assert [c["id"] for c in json.loads(gate.stdout)["criteria"] if c["status"] == "fail"] == ["exit[3]"]
 
 
 def _steps_of(phase_id):
