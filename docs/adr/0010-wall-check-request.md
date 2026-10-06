@@ -48,22 +48,31 @@ protect files.
 
 - **Team guard**: only the core pack, the phase team and the judges may
   start ([ADR 0005](0005-team-mcp-guards-and-context-hooks.md)).
-- **Human-decision prompt**: `ccpr decide`, judging a `manual` criterion
-  with `ccpr gate --judge` and `ccpr runs abandon` raise a permission prompt.
-  This needs to recognise ccpr's own commands, not arbitrary paths in
-  arbitrary Bash lines. Whether `decide` and `abandon` can use Claude Code
-  `ask` rules instead of the hook is verified live; judging needs the hook,
-  because it must know the criterion's type.
-- Both run inside the fail-closed harness of ADR 0001 (every failure blocks,
-  including a missing `ccpr` executable,
+- **Human-decision prompt for judging**: judging a `manual` criterion with
+  `ccpr gate --judge` raises a permission prompt. This stays a hook because
+  it must know the criterion's type; it recognises ccpr's own command, not
+  arbitrary paths in arbitrary Bash lines.
+- Both guards run inside the fail-closed harness of ADR 0001 (every failure
+  blocks, including a missing `ccpr` executable,
   [ADR 0009](0009-installation-as-a-python-package.md)).
 
 **Walls (Claude Code built-ins, no code of ccpr's own)**
 
 - The `SendMessage` deny.
-- Deny rules for writes to run files (`.ccpr-state/runs/**`) and to
-  `.claude/settings*.json` (this also covers the gitignored
-  `settings.local.json`, which git cannot check).
+- **Human-decision prompt for `decide` and `abandon`**: `ask` rules
+  `Bash(ccpr decide:*)` and `Bash(ccpr runs abandon:*)`. Verified live: they
+  prompt interactively, also in auto mode, and are a denial in every headless
+  mode, `bypassPermissions` included.
+- Deny rules for writes to run files and to the settings files, written as
+  `Edit(...)` rules: `Edit(.ccpr-state/runs/**)`,
+  `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)` (the
+  latter is gitignored, so git cannot check it). Verified live: an `Edit`
+  rule blocks the Write tool, a Bash redirect into the path and a subagent's
+  write, in every mode including `bypassPermissions`; a `Write(...)` rule
+  does **not** block the Write tool.
+- An allow rule `Bash(ccpr:*)`, so ccpr runs without a prompt in whatever
+  mode the human picked. Deny and ask rules win over it; a compound command
+  (`ccpr status && …`, `cd sub && ccpr decide …`) is judged per part.
 - In the sprint runner: the allow-list of the headless sessions (no
   `git push`, only the commands the build step names), `acceptEdits` with
   `--add-dir` limiting writes to the project and its worktrees.
@@ -129,14 +138,29 @@ read-only baseline for read-only phases).
 ## Accepted risks
 
 - **An agent learns at the gate, not at the attempt**, that it touched
-  something protected. A `sed` on a run file through Bash goes through and is
-  caught by the next engine check.
+  something protected. A Bash redirect into a run file is denied by the
+  `Edit` rule (verified live); other Bash writers such as `sed -i` were not
+  tested and are caught by the next engine check.
 - **Guard rails, not a sandbox.** The remaining walls stop an over-eager
   agent, not a deliberate one. File protection is a check, not a ban.
-- **Built-in behaviour must hold.** Deny rules in subagents and headless
-  sessions, the hook-timeout behaviour and ask rules in auto mode are
-  verified live (with the Claude Code version recorded) before the state
-  guard is removed.
+- **A hook timeout fails open.** Verified live: a `PreToolUse` hook that runs
+  past its registered `timeout` is killed and the tool call goes through. The
+  harness's own deadline, well below the registered timeout, keeps a guard
+  inside it once the guard runs; a hang before that (interpreter start-up,
+  imports) is not covered.
+- **Allow rules need a trusted directory.** Verified live: in a directory
+  whose trust dialog was never confirmed, the project's allow rules are
+  ignored while its deny rules hold. A fresh clone therefore prompts for
+  ccpr's commands until trust is confirmed; the sprint runner passes its
+  allow-list as a flag and is not affected.
+- **A hard stop of the sprint runner leaves its session running.** Verified
+  live: only an interrupt (Ctrl+C) ends the session with the runner; after
+  `SIGTERM`, `SIGHUP` or `SIGKILL` the headless session finishes on its own,
+  without the runner's post-session checks. A follow-up work item addresses
+  this.
+- **Built-in behaviour must hold.** The statements above were verified with
+  Claude Code 2.1.291 on 06.10.2026; they are re-checked when Claude Code
+  changes hook or permission behaviour.
 
 ## Alternatives considered
 
