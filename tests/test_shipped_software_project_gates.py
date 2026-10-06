@@ -188,8 +188,7 @@ EXPECTED_JUDGES = {
 def test_each_shipped_phase_names_its_judges_and_leaves_the_manual_criteria_to_the_human(shipped_phases, phase_id):
     entry = shipped_phases[phase_id]
 
-    assert _judges(entry)[: len(EXPECTED_JUDGES[phase_id])] == EXPECTED_JUDGES[phase_id]
-    assert len(_judges(entry)) == len(EXPECTED_JUDGES[phase_id])
+    assert _judges(entry) == EXPECTED_JUDGES[phase_id]
     assert entry.gate_by is None
 
 
