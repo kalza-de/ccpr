@@ -54,6 +54,9 @@
               },
               {
                 "$ref": "#/$defs/InboxCriterion"
+              },
+              {
+                "$ref": "#/$defs/UnchangedCriterion"
               }
             ]
           }
@@ -389,6 +392,31 @@
         "type"
       ],
       "description": "Checks that no inbox entry is `open` (every finding was converted or\n    rejected with `ccpr inbox resolve`) and no finding waits in `incoming/`\n    (not yet ingested). Needs no work-item provider; the detail lists the open\n    entry ids and the number waiting."
+    },
+    "UnchangedCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "unchanged"
+          ],
+          "description": "discriminator for the criteria union"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "pathspecs, relative to the project root, that must not change"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "paths"
+      ],
+      "description": "Checks that the given paths are unchanged since the phase started: no\n    file under them differs from the phase's base commit, and no new file\n    appeared under them (see `ccpr.engine.gate`).\n\n    Each path is a git pathspec relative to the project root (a directory, a\n    file or a glob such as `docs/**`); `.` is the whole project."
     }
   }
 }

@@ -13,6 +13,7 @@ from ccpr.schema.criteria import (
     InboxCriterion,
     ManualCriterion,
     ReviewCriterion,
+    UnchangedCriterion,
     WorkItemsCriterion,
     workitems_check_requires_epic_work_item,
     workitems_check_requires_milestone,
@@ -159,6 +160,7 @@ def test_criterion_union_dispatches_on_type_field():
             {"type": "manual", "check": "z"},
             {"type": "workitems", "check": "milestone-exists"},
             {"type": "inbox"},
+            {"type": "unchanged", "paths": ["docs/"]},
         ]
     }
 
@@ -172,7 +174,32 @@ def test_criterion_union_dispatches_on_type_field():
         "ManualCriterion",
         "WorkItemsCriterion",
         "InboxCriterion",
+        "UnchangedCriterion",
     ]
+
+
+def test_unchanged_criterion_loads_with_its_paths():
+    data = {"type": "unchanged", "paths": ["docs/", "setup.cfg"]}
+
+    instance, issues = load_dataclass(data, UnchangedCriterion)
+
+    assert issues == []
+    assert instance == UnchangedCriterion(type="unchanged", paths=["docs/", "setup.cfg"])
+
+
+def test_unchanged_criterion_requires_at_least_one_path():
+    instance, issues = load_dataclass({"type": "unchanged", "paths": []}, UnchangedCriterion)
+
+    assert instance is None
+    assert any("paths" in i.reason for i in issues)
+
+
+@pytest.mark.parametrize("path", ["", "/etc", "../outside", "docs/../../x"])
+def test_unchanged_criterion_rejects_a_path_that_leaves_the_project(path):
+    instance, issues = load_dataclass({"type": "unchanged", "paths": [path]}, UnchangedCriterion)
+
+    assert instance is None
+    assert any("paths" in i.reason for i in issues)
 
 
 @pytest.mark.parametrize("check", ["sprint-planned", "sprint-done"])
