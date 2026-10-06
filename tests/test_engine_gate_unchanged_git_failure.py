@@ -48,3 +48,35 @@ def test_default_check_with_an_unusable_base_gives_an_error_result(project):
     result = gate._evaluate_default_unchanged(run_state, entry, project)
 
     assert result.status == "error"
+
+
+def _raise_os_error(*args, **kwargs):
+    raise OSError(28, "No space left on device")
+
+
+@pytest.mark.parametrize("criterion_type", ["unchanged", "read-only"])
+def test_a_filesystem_failure_while_hashing_the_tree_gives_an_error_result(project, monkeypatch, criterion_type):
+    monkeypatch.setattr("ccpr.engine.readonly.shutil.copyfile", _raise_os_error)
+
+    result = gate._evaluate_unchanged("c", criterion_type, "HEAD", ["."], project)
+
+    assert result.status == "error"
+    assert result.type == criterion_type
+
+
+def test_an_unexpected_failure_gives_an_error_result(project, monkeypatch):
+    monkeypatch.setattr("ccpr.engine.readonly.changed_paths", lambda *a, **k: 1 / 0)
+
+    result = gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
+
+    assert result.status == "error"
+
+
+def test_a_keyboard_interrupt_is_not_swallowed(project, monkeypatch):
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("ccpr.engine.readonly.changed_paths", interrupt)
+
+    with pytest.raises(KeyboardInterrupt):
+        gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
