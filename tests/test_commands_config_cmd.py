@@ -169,18 +169,13 @@ def _make_fifo(path):
     os.mkfifo(path)
 
 
-def test_show_text_names_the_fallback_config_it_prints_but_not_the_project_one(capsys, project, tmp_path):
+def test_show_prints_the_project_config_without_a_path_header(capsys, project):
     text = "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
-    ccpr_root = tmp_path / "standalone"
-    ccpr_root.mkdir()
-    (ccpr_root / "ccpr.config.yml").write_text(text, encoding="utf-8")
-
-    _, fallback_out, _ = _run(capsys, "show", "--project", str(project), ccpr_root=ccpr_root)
     (project / "ccpr.config.yml").write_text(text, encoding="utf-8")
-    _, project_out, _ = _run(capsys, "show", "--project", str(project), ccpr_root=ccpr_root)
 
-    assert fallback_out.startswith(f"# {ccpr_root / 'ccpr.config.yml'}\n")
-    assert project_out == text
+    _, out, _ = _run(capsys, "show", "--project", str(project))
+
+    assert out == text
 
 
 @pytest.mark.parametrize("make_broken_config", [_make_directory, _make_fifo])
@@ -197,7 +192,7 @@ def test_a_config_that_is_not_a_regular_file_is_an_error_not_an_absent_config(
     assert "no ccpr.config.yml found" not in out
 
 
-def test_show_prints_the_ccpr_root_config_the_engine_falls_back_to(capsys, project, tmp_path):
+def test_show_ignores_a_config_under_the_ccpr_root(capsys, project, tmp_path):
     ccpr_root = tmp_path / "standalone"
     ccpr_root.mkdir()
     (ccpr_root / "ccpr.config.yml").write_text(
@@ -208,8 +203,8 @@ def test_show_prints_the_ccpr_root_config_the_engine_falls_back_to(capsys, proje
 
     assert code == 0, err
     payload = json.loads(out)
-    assert payload["exists"] is True
-    assert payload["path"] == str(ccpr_root / "ccpr.config.yml")
+    assert payload["exists"] is False
+    assert payload["path"] == str(project / "ccpr.config.yml")
 
 
 # ---------------------------------------------------------------- write

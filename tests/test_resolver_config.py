@@ -1,6 +1,5 @@
 """`resolver.load_config()`: the one lookup for `ccpr.config.yml` (project root
-first, then `ccpr_root` for a standalone checkout), distinguishing no config
-from a present-but-invalid one.
+only), distinguishing no config from a present-but-invalid one.
 """
 
 from ccpr.resolver import load_config
@@ -47,12 +46,16 @@ def test_the_project_config_wins_over_the_ccpr_root_one(tmp_path):
     assert load_config(ccpr_root, project_root).config.companion_level == "phase"
 
 
-def test_a_standalone_checkout_falls_back_to_the_ccpr_root_config(tmp_path):
+def test_the_ccpr_root_config_is_never_applied_to_a_project_without_its_own(tmp_path):
     ccpr_root, project_root = _dirs(tmp_path)
     (ccpr_root / CONFIG_FILENAME).write_text(VALID, encoding="utf-8")
 
-    assert load_config(ccpr_root, project_root).path == ccpr_root / CONFIG_FILENAME
-    assert load_config(ccpr_root, None).path == ccpr_root / CONFIG_FILENAME
+    with_project = load_config(ccpr_root, project_root)
+    without_project = load_config(ccpr_root, None)
+
+    assert with_project.path is None
+    assert with_project.config is None
+    assert without_project.path is None
 
 
 def test_an_invalid_config_has_no_config_but_names_the_file_and_the_error(tmp_path):

@@ -175,13 +175,10 @@ what a command does, a subagent's `ccpr config write` and `ccpr config
 propose-mappings` (which writes the config, or calls the tracker with a token) are
 denied as commands too; `config show` and `config detect` stay open.
 
-Two accepted residuals of the config protection: the config looked up under
-`ccpr_root` is protected only in the `.ccpr/` layout, so with ccpr outside the
-project or under another directory name a subagent could create
-`ccpr_root/ccpr.config.yml`, which only matters for a project without its own
-config; and bulk git commands such as `git checkout .`, `git restore .` or `git
-stash` can revert an uncommitted config edit, which falls under the existing
-reset/clean residual below.
+One accepted residual of the config protection: bulk git commands such as `git
+checkout .`, `git restore .` or `git stash` can revert an uncommitted config
+edit, which falls under the existing reset/clean residual below. Only the
+project root's config is ever loaded, so a file under `ccpr_root` has no effect.
 
 **Unattended sessions.** `ccpr sprint run` sets `CCPR_UNATTENDED=1` for the
 sessions it starts; the hooks inherit it and nothing a session runs can change it.
