@@ -35,10 +35,10 @@ def _make_real_project(tmp_path):
     return make_project(tmp_path, config=_CONFIG, source_root=REPO_ROOT)
 
 
-def _write_discovery(project_root, sections=DISCOVERY_SECTIONS):
+def _write_discovery(project_root):
     path = project_root / DISCOVERY
     path.parent.mkdir(parents=True, exist_ok=True)
-    body = "\n\n".join(f"## {section}\n\ncontent." for section in sections)
+    body = "\n\n".join(f"## {section}\n\ncontent." for section in DISCOVERY_SECTIONS)
     path.write_text(f"# Discovery\n\n{body}\n", encoding="utf-8")
 
 
@@ -112,10 +112,10 @@ CONCEPT_SECTIONS = ["Features", "User Journeys", "Out of Scope", "Business Case"
 P1_STEPS = ["features", "business-case", "scope"]
 
 
-def _write_concept(project_root, sections=CONCEPT_SECTIONS):
+def _write_concept(project_root):
     path = project_root / CONCEPT
     path.parent.mkdir(parents=True, exist_ok=True)
-    body = "\n\n".join(f"## {section}\n\ncontent." for section in sections)
+    body = "\n\n".join(f"## {section}\n\ncontent." for section in CONCEPT_SECTIONS)
     path.write_text(f"# Concept\n\n{body}\n", encoding="utf-8")
 
 
@@ -134,10 +134,10 @@ def _add_milestone(project_root, name="v1.0 MVP"):
     assert result.returncode == 0, result.stderr
 
 
-def _add_epic(project_root, milestone="v1.0 MVP"):
-    milestone_args = ["--milestone", milestone] if milestone else []
+def _add_epic(project_root):
     result = run_ccpr(
-        project_root, "item", "add", "--type", "epic", "--title", "MVP", "--priority", "high", *milestone_args, "--json"
+        project_root, "item", "add", "--type", "epic", "--title", "MVP", "--priority", "high",
+        "--milestone", "v1.0 MVP", "--json",
     )
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)["fields"]["id"]
@@ -244,10 +244,10 @@ VALIDATION_SECTIONS = ["Assumptions", "Technical Checks", "Evidence", "Verdict",
 P2_STEPS = ["assumptions", "technical-check", "evidence", "verdict"]
 
 
-def _write_validation(project_root, sections=VALIDATION_SECTIONS):
+def _write_validation(project_root):
     path = project_root / VALIDATION
     path.parent.mkdir(parents=True, exist_ok=True)
-    body = "\n\n".join(f"## {section}\n\ncontent." for section in sections)
+    body = "\n\n".join(f"## {section}\n\ncontent." for section in VALIDATION_SECTIONS)
     path.write_text(f"# Validation\n\n{body}\n", encoding="utf-8")
 
 
@@ -330,17 +330,16 @@ SECURITY_SECTIONS = [
 P3_SECURITY_STEPS = ["threats", "controls"]
 
 
-def _write_document(project_root, relative_path, title, sections, body="content."):
+def _write_document(project_root, relative_path, title, sections):
     path = project_root / relative_path
     path.parent.mkdir(parents=True, exist_ok=True)
-    text = "\n\n".join(f"## {section}\n\n{body}" for section in sections)
+    text = "\n\n".join(f"## {section}\n\ncontent." for section in sections)
     path.write_text(f"# {title}\n\n{text}\n", encoding="utf-8")
 
 
-def _write_architecture(project_root, sections=ARCHITECTURE_SECTIONS, stack_sections=STACK_SECTIONS):
-    _write_document(project_root, ARCHITECTURE, "Architecture", sections)
-    if stack_sections is not None:
-        _write_document(project_root, STACK, "Stack", stack_sections)
+def _write_architecture(project_root):
+    _write_document(project_root, ARCHITECTURE, "Architecture", ARCHITECTURE_SECTIONS)
+    _write_document(project_root, STACK, "Stack", STACK_SECTIONS)
 
 
 def _judge_p3_architecture(project_root):
@@ -356,12 +355,12 @@ def _judge_p3_architecture(project_root):
     )
 
 
-def _write_ux(project_root, sections=UX_SECTIONS, body="content."):
-    _write_document(project_root, UX, "UX", sections, body)
+def _write_ux(project_root):
+    _write_document(project_root, UX, "UX", UX_SECTIONS)
 
 
-def _write_security(project_root, sections=SECURITY_SECTIONS):
-    _write_document(project_root, SECURITY, "Security", sections)
+def _write_security(project_root):
+    _write_document(project_root, SECURITY, "Security", SECURITY_SECTIONS)
 
 
 def _steps_done(project_root, steps):
@@ -386,8 +385,8 @@ def _finish_p3_architecture(project_root):
     assert _phase_of(project_root) == "p3-ux"
 
 
-def _finish_p3_ux(project_root, write=_write_ux):
-    write(project_root)
+def _finish_p3_ux(project_root):
+    _write_ux(project_root)
     _steps_done(project_root, P3_UX_STEPS)
     assert _judge_review_and_manual(project_root).returncode == 0
     assert _phase_of(project_root) == "p3-security"
@@ -426,19 +425,18 @@ def _write_retro(project_root):
     _write_document(project_root, _retro_path(status), f"Retro: {status['run']}", RETRO_SECTIONS)
 
 
-def _write_plan(project_root, sections=PLAN_SECTIONS):
-    _write_document(project_root, PLAN, "Plan", sections)
+def _write_plan(project_root):
+    _write_document(project_root, PLAN, "Plan", PLAN_SECTIONS)
 
 
 def _bound_epic(project_root):
     return json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"][0]["work_item"]
 
 
-def _add_story(project_root, title, milestone="v1.0 MVP"):
-    milestone_args = ["--milestone", milestone] if milestone else []
+def _add_story(project_root, title):
     result = run_ccpr(
         project_root, "item", "add", "--type", "story", "--title", title, "--priority", "high",
-        "--parent", _bound_epic(project_root), *milestone_args, "--json",
+        "--parent", _bound_epic(project_root), "--milestone", "v1.0 MVP", "--json",
     )
     assert result.returncode == 0, result.stderr
 
@@ -484,8 +482,8 @@ SPRINT_SECTIONS = ["Sprint Goal", "Proposal", "Items", "Implementation", "Review
 P5_STEPS = ["plan", "start", "build", "close-stories", "retro/reflect", "holistic-review/review"]
 
 
-def _write_sprint(project_root, sections=SPRINT_SECTIONS):
-    _write_document(project_root, SPRINT, "Sprint", sections)
+def _write_sprint(project_root):
+    _write_document(project_root, SPRINT, "Sprint", SPRINT_SECTIONS)
 
 
 def _epic_items(project_root):
@@ -647,8 +645,8 @@ QA_SECTIONS = ["Test Plan", "Results", "Findings", "Fixes", "QA Decision", "Open
 P6_STEPS = ["plan", "test", "triage", "fix", "close-fixes", "retro/reflect", "holistic-review/review"]
 
 
-def _write_qa(project_root, sections=QA_SECTIONS):
-    _write_document(project_root, QA, "QA", sections)
+def _write_qa(project_root):
+    _write_document(project_root, QA, "QA", QA_SECTIONS)
 
 
 def _judge_p6(project_root):
