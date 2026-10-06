@@ -412,3 +412,49 @@ def test_changed_paths_leaves_the_callers_index_alone(scoped_project):
     readonly.changed_paths(scoped_project, base, ["docs/"])
 
     assert git(scoped_project, "diff", "--cached", "--name-only") == ""
+
+
+def _added_paths(monkeypatch):
+    """Record the paths every `git add` of the throwaway index is asked to add."""
+    added = []
+    real_run = gitops.run
+
+    def recording_run(repo_root, args, **kwargs):
+        if args[0] == "add":
+            added.extend(args[args.index("--") + 1 :])
+        return real_run(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run", recording_run)
+    return added
+
+
+def test_changed_paths_only_stages_the_paths_it_checks(scoped_project, monkeypatch):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "docs" / "new.md").write_text("new\n")
+    (scoped_project / "elsewhere.txt").write_text("outside the checked paths\n")
+    added = _added_paths(monkeypatch)
+
+    assert readonly.changed_paths(scoped_project, base, ["docs/"]) == ["docs/new.md"]
+
+    assert "docs/new.md" in added
+    assert not [path for path in added if not path.startswith("docs/")]
+
+
+def test_changed_paths_with_paths_that_match_nothing_is_empty_not_an_error(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+
+    assert readonly.changed_paths(scoped_project, base, ["missing/", "missing.yml", "none/**"]) == []
+
+
+def test_changed_paths_names_a_deleted_file_when_only_its_scope_is_staged(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "rules" / "one.md").unlink()
+
+    assert readonly.changed_paths(scoped_project, base, ["rules/**"]) == ["rules/one.md"]
+
+
+def test_changed_paths_stages_a_file_whose_name_looks_like_a_glob_literally(scoped_project):
+    base = gitops.rev_parse_head(scoped_project)
+    (scoped_project / "docs" / "[odd]*.md").write_text("odd\n")
+
+    assert readonly.changed_paths(scoped_project, base, ["docs/"]) == ["docs/[odd]*.md"]
