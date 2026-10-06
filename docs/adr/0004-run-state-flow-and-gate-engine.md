@@ -120,7 +120,9 @@ runs every machine-checkable criterion and never writes:
 - `read-only`, from a phase's `read_only: true`: the git tree hash of the
   working tree (excluding `.ccpr-state/` and `.claude/agent-memory/`) must be unchanged since phase
   entry. Content, not commit identity: a failed gate verdict commits the
-  run file and moves `HEAD` without changing the tree.
+  run file and moves `HEAD` without changing the tree. It now runs as the
+  special case of the `unchanged` criterion with the whole project as its path
+  (see ADR 0010).
 - `workitems`: a fixed set of seven checks on the run's epic, milestone and
   sprint through the configured work-item provider (ADR 0002): `epic-done`,
   `epic-planned`, `epic-bound`, `milestone-done`, `milestone-exists`,

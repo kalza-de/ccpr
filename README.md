@@ -184,7 +184,8 @@ authors:
   team gets it implicitly over `.ccpr-local/`, `ccpr.config.yml` and
   `.claude/rules/**`; a phase that legitimately writes one of them lists it
   under `may_change:` in its manifest. A `read_only` phase is the same check
-  over the whole project.
+  over the whole project. Files ignored by git are invisible to the check, so
+  a project that git-ignores e.g. `.ccpr-local/` gets no protection for it.
 - Only `senior-developer`, `debugger`, `devops` and `pentester` carry `Bash`;
   other agents rely on the engine to run checks as `command` criteria.
 

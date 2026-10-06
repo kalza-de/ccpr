@@ -486,6 +486,31 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
 
 Exit: `0` passed or open report, `1` failed verdict, `2` judge errors, `4` drift.
 
+#### The default `unchanged` check and `may_change`
+
+A phase with a non-empty effective team gets an `unchanged` criterion
+implicitly over `.ccpr-local/`, `ccpr.config.yml` and `.claude/rules/**`
+(a `read_only` phase is the same check over the whole project). A phase that
+legitimately writes one of them lists it under `may_change:` in its
+`manifest.md`:
+
+```yaml
+may_change:
+  - .claude/rules/
+```
+
+- Entries are project-relative git pathspecs, excluded from the default
+  `unchanged` check only; they do not widen any other criterion.
+- Validation (`ccpr check`): every entry must be non-empty, must not be
+  absolute, must not contain a `..` component and must not start with `:`
+  (pathspec magic).
+- It belongs to the phase manifest, not the recipe: a recipe cannot grant the
+  exception to a phase it uses.
+- Files ignored by git are invisible to the check, so a project that
+  git-ignores e.g. `.ccpr-local/` gets no protection for it.
+- If git cannot do the comparison (for example an unknown base commit), the
+  criterion is an `error`, never a `pass`.
+
 ### `ccpr decide`
 
 ```
