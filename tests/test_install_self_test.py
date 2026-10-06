@@ -12,7 +12,7 @@ import pytest
 
 from ccpr import credentials
 from ccpr.install.self_test import CheckResult, self_test
-from ccpr.install.settings import DENIED_TOOL, hook_command
+from ccpr.install.settings import PERMISSION_RULES, hook_command
 
 FIXTURE_CCPR_ROOT = Path(__file__).resolve().parent / "fixtures" / "ccpr_root"
 
@@ -39,7 +39,7 @@ def _healthy_settings():
                 {"hooks": [{"type": "command", "command": hook_command("fixture_stop_guard.py"), "timeout": 30}]}
             ],
         },
-        "permissions": {"deny": [DENIED_TOOL]},
+        "permissions": {kind: list(rules) for kind, rules in PERMISSION_RULES.items()},
     }
 
 
@@ -147,6 +147,24 @@ def test_missing_sendmessage_deny_is_a_fail(ccpr_root, tmp_path):
     results = self_test(project_root, ccpr_root)
 
     assert any("SendMessage" in r.message for r in _fails(results))
+
+
+@pytest.mark.parametrize(
+    ("kind", "rule"),
+    [(kind, rule) for kind, rules in PERMISSION_RULES.items() for rule in rules],
+)
+def test_each_missing_permission_rule_is_a_fail(ccpr_root, tmp_path, kind, rule):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    settings_path = project_root / ".claude" / "settings.json"
+    data = json.loads(settings_path.read_text())
+    data["permissions"][kind].remove(rule)
+    settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+    results = self_test(project_root, ccpr_root)
+
+    assert any(rule in r.message for r in _fails(results))
 
 
 def test_missing_settings_json_is_a_fail_not_a_crash(ccpr_root, tmp_path):

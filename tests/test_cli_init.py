@@ -50,7 +50,9 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     assert copied_agents == shipped_agents
 
     settings = json.loads((project / ".claude" / "settings.json").read_text())
-    assert settings["permissions"]["deny"] == ["SendMessage"]
+    assert settings["permissions"]["deny"][0] == "SendMessage"
+    assert "Edit(.ccpr-state/runs/**)" in settings["permissions"]["deny"]
+    assert settings["permissions"]["allow"] == ["Bash(ccpr:*)"]
     assert "defaultMode" not in settings["permissions"]
     # hooks/registry.yml registers team_guard.py (IC-20), state_guard.py
     # (IC-22) and mcp_guard.py (IC-46) for PreToolUse.

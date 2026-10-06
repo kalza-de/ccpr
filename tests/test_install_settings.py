@@ -10,6 +10,7 @@ import pytest
 from ccpr.install import settings as settings_module
 from ccpr.install.settings import (
     DENIED_TOOL,
+    PERMISSION_RULES,
     InvalidSettingsError,
     hook_command,
     merge_settings,
@@ -79,8 +80,62 @@ def test_fresh_settings_json_denies_sendmessage_and_sets_no_default_mode(tmp_pat
     merge_settings(tmp_path, EMPTY_REGISTRY)
 
     data = _read_settings(tmp_path)
-    assert data["permissions"]["deny"] == [DENIED_TOOL]
+    assert data["permissions"]["deny"][0] == DENIED_TOOL
     assert "defaultMode" not in data["permissions"]
+
+
+def test_fresh_settings_json_gets_exactly_the_permission_rules(tmp_path):
+    merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    permissions = _read_settings(tmp_path)["permissions"]
+    assert permissions["deny"] == [
+        "SendMessage",
+        "Edit(.ccpr-state/runs/**)",
+        "Edit(.claude/settings.json)",
+        "Edit(.claude/settings.local.json)",
+    ]
+    assert permissions["ask"] == ["Bash(ccpr decide:*)", "Bash(ccpr runs abandon:*)"]
+    assert permissions["allow"] == ["Bash(ccpr:*)"]
+
+
+def test_permission_rules_keep_user_entries_and_never_duplicate(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    settings_path.write_text(
+        json.dumps(
+            {
+                "permissions": {
+                    "deny": ["Bash(rm -rf /)", "Edit(.claude/settings.json)"],
+                    "ask": ["Bash(git push:*)"],
+                    "allow": ["Bash(ls:*)"],
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    merge_settings(tmp_path, EMPTY_REGISTRY)
+    first = settings_path.read_text(encoding="utf-8")
+    result = merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    assert result.changed is False
+    assert settings_path.read_text(encoding="utf-8") == first
+    permissions = json.loads(first)["permissions"]
+    for kind, rules in PERMISSION_RULES.items():
+        for rule in rules:
+            assert permissions[kind].count(rule) == 1
+    assert "Bash(rm -rf /)" in permissions["deny"]
+    assert "Bash(git push:*)" in permissions["ask"]
+    assert "Bash(ls:*)" in permissions["allow"]
+
+
+def test_permission_list_that_is_not_an_array_is_rejected(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    settings_path.write_text(json.dumps({"permissions": {"ask": "x"}}), encoding="utf-8")
+
+    with pytest.raises(InvalidSettingsError):
+        merge_settings(tmp_path, EMPTY_REGISTRY)
 
 
 def test_empty_registry_creates_no_hooks_key(tmp_path):

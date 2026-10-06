@@ -152,7 +152,8 @@ configuration questions (that is the `project-setup` recipe). In order:
    the managed block in `.gitignore`. A file that is not an earlier copy is a
    conflict (exit `1`) and is never overwritten; the copy of an agent ccpr no
    longer ships is removed.
-4. Merges ccpr's hook registrations and a `SendMessage` deny rule into
+4. Merges ccpr's hook registrations and its permission rules (`deny`, `ask` and `allow`:
+   `SendMessage`, run and settings files, `ccpr decide`, `ccpr runs abandon`, `ccpr`) into
    `.claude/settings.json`; nothing else in the file changes. A file that is not
    a JSON object, or is a symlink, stops `init`.
 5. Runs a self-test (agent copies, settings and hooks; with a config, its
