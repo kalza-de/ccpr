@@ -143,6 +143,39 @@ def test_start_records_the_working_tree_as_the_iteration_and_run_content_base(pr
     assert state.run_content_base == tree_before_start
 
 
+def _pinned_refs(project):
+    return git(project, "for-each-ref", "--format=%(refname)", "refs/ccpr/").splitlines()
+
+
+def test_start_keeps_the_content_base_reachable_until_the_run_closes(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    (project / "dirty.txt").write_text("uncommitted at start\n")
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    git(project, "gc", "--prune=now", "-q")
+
+    assert git(project, "cat-file", "-t", state.iteration_content_base).strip() == "tree"
+    assert _pinned_refs(project) != []
+
+    runs.close(project, state.run, "done")
+
+    assert _pinned_refs(project) == []
+
+
+def test_a_failed_start_commit_leaves_no_pinned_refs(project, ccpr_root, monkeypatch):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+
+    def failing_commit(*args, **kwargs):
+        raise gitops.GitError("commit failed")
+
+    monkeypatch.setattr(gitops, "commit_only", failing_commit)
+
+    with pytest.raises(gitops.GitError):
+        runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert _pinned_refs(project) == []
+
+
 def test_start_writes_a_file_that_round_trips_through_the_schema(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
 

@@ -262,6 +262,49 @@ def test_content_tree_hash_removes_its_throwaway_index_when_git_fails(project, m
     assert sorted(p.name for p in git_dir.iterdir()) == before
 
 
+def _object_exists(project, object_id):
+    return subprocess.run(["git", "-C", str(project), "cat-file", "-e", object_id], capture_output=True).returncode == 0
+
+
+def test_an_unpinned_baseline_tree_is_lost_to_a_pruning_gc(project):
+    (project / "dirty.txt").write_text("uncommitted\n")
+    tree = readonly.compute_content_base(project)
+
+    git(project, "gc", "--prune=now", "-q")
+
+    assert not _object_exists(project, tree)
+
+
+def test_a_pinned_baseline_tree_survives_a_pruning_gc(project):
+    (project / "dirty.txt").write_text("uncommitted\n")
+    tree = readonly.compute_content_base(project)
+    readonly.pin(project, "run-1", tree)
+
+    git(project, "gc", "--prune=now", "-q")
+
+    assert _object_exists(project, tree)
+    assert readonly.changed_paths(project, tree, ["."]) == []
+
+
+def test_releasing_a_run_unpins_its_trees_and_leaves_other_runs_alone(project):
+    (project / "dirty.txt").write_text("uncommitted\n")
+    tree = readonly.compute_content_base(project)
+    (project / "other.txt").write_text("more\n")
+    other_tree = readonly.compute_content_base(project)
+    readonly.pin(project, "run-1", tree)
+    readonly.pin(project, "run-2", other_tree)
+
+    readonly.release(project, "run-1")
+    git(project, "gc", "--prune=now", "-q")
+
+    assert not _object_exists(project, tree)
+    assert _object_exists(project, other_tree)
+
+
+def test_releasing_a_run_without_pins_is_a_no_op(project):
+    readonly.release(project, "run-without-pins")
+
+
 def test_compute_baseline_raises_when_git_add_fails(project, monkeypatch):
     real_run = subprocess.run
 

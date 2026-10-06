@@ -439,6 +439,22 @@ def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_conte
     assert updated.run_content_base == state.run_content_base
 
 
+def test_the_new_phases_content_base_survives_a_pruning_gc(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["fix", "review"],
+        step_groups={"fix": [["implement"]], "review": [["code-review"]]},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "implement")
+    (project / "CHANGE.md").write_text("uncommitted work from the fix phase\n")
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    git(project, "gc", "--prune=now", "-q")
+
+    assert git(project, "cat-file", "-t", updated.iteration_content_base).strip() == "tree"
+
+
 def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint(project, ccpr_root):
     resolution = make_resolution(
         "bugfix",

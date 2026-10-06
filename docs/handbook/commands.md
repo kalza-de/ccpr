@@ -513,6 +513,8 @@ may_change:
   commit: an edit that was already uncommitted at that moment does not count,
   committing it later does not either, but a further edit after it does. A run
   file written before this was recorded falls back to the commit it records.
+  The recorded trees are kept reachable by refs under `refs/ccpr/baselines/<run>/`
+  inside the git dir (so `git gc --prune` cannot remove them) until the run ends.
 - Files ignored by git are invisible to the check, so a project that
   git-ignores e.g. `.ccpr-local/` gets no protection for it.
 - If git cannot do the comparison (for example an unknown base commit), the
