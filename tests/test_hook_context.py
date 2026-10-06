@@ -489,14 +489,14 @@ def test_config_status_line_is_none_when_a_valid_config_exists(tmp_path):
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n", encoding="utf-8"
     )
 
-    assert context.config_status_line(project, REPO_ROOT) is None
+    assert context.config_status_line(project) is None
 
 
 def test_config_status_line_offers_the_project_setup_recipe_when_missing(tmp_path):
     project = tmp_path / "project"
     init_repo(project)
 
-    line = context.config_status_line(project, REPO_ROOT)
+    line = context.config_status_line(project)
 
     assert line is not None
     assert "ccpr.config.yml" in line
@@ -519,7 +519,7 @@ def test_insecure_http_warning_line_is_none_without_a_config(tmp_path):
     project = tmp_path / "project"
     init_repo(project)
 
-    assert context.insecure_http_warning_line(project, REPO_ROOT) is None
+    assert context.insecure_http_warning_line(project) is None
 
 
 def test_insecure_http_warning_line_is_none_for_a_files_provider(tmp_path):
@@ -529,7 +529,7 @@ def test_insecure_http_warning_line_is_none_for_a_files_provider(tmp_path):
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n", encoding="utf-8"
     )
 
-    assert context.insecure_http_warning_line(project, REPO_ROOT) is None
+    assert context.insecure_http_warning_line(project) is None
 
 
 def test_insecure_http_warning_line_is_none_without_the_opt_in(tmp_path, monkeypatch):
@@ -539,7 +539,7 @@ def test_insecure_http_warning_line_is_none_without_the_opt_in(tmp_path, monkeyp
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))
     credentials.upsert_credential("http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X"))
 
-    assert context.insecure_http_warning_line(project, REPO_ROOT) is None
+    assert context.insecure_http_warning_line(project) is None
 
 
 def test_insecure_http_warning_line_shown_with_the_opt_in(tmp_path, monkeypatch):
@@ -551,7 +551,7 @@ def test_insecure_http_warning_line_shown_with_the_opt_in(tmp_path, monkeypatch)
         "http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X", allow_insecure_http=True)
     )
 
-    line = context.insecure_http_warning_line(project, REPO_ROOT)
+    line = context.insecure_http_warning_line(project)
 
     assert line is not None
     assert "http://10.0.0.5:8080" in line
@@ -1122,7 +1122,7 @@ def test_insecure_http_warning_line_with_an_instance_names_the_instance(tmp_path
         instance="tracker-1",
     )
 
-    line = context.insecure_http_warning_line(project, REPO_ROOT)
+    line = context.insecure_http_warning_line(project)
 
     assert "tracker-1" in line
     assert "10.0.0.5" not in line
