@@ -14,6 +14,11 @@ from _engine_test_helpers import commit_all, git, init_repo
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+def _baseline_changed(project, baseline):
+    """What a read-only phase's gate asks: anything under the whole project differs from the baseline."""
+    return bool(readonly.changed_paths(project, baseline.tree, ["."]))
+
+
 @pytest.fixture
 def project(tmp_path):
     root = tmp_path / "project"
@@ -33,14 +38,14 @@ def test_compute_baseline_returns_a_phase_and_a_tree_hash(project):
 def test_baseline_unchanged_when_nothing_changes(project):
     baseline = readonly.compute_baseline(project)
 
-    assert readonly.baseline_changed(project, baseline) is False
+    assert _baseline_changed(project, baseline) is False
 
 
 def test_baseline_changed_by_a_file_outside_ccpr_state(project):
     baseline = readonly.compute_baseline(project)
     (project / "src.py").write_text("print('hi')\n")
 
-    assert readonly.baseline_changed(project, baseline) is True
+    assert _baseline_changed(project, baseline) is True
 
 
 def test_baseline_unchanged_by_a_file_inside_ccpr_state(project):
@@ -50,7 +55,7 @@ def test_baseline_unchanged_by_a_file_inside_ccpr_state(project):
 
     (state_dir / "some-run.md").write_text("---\nrun: x\n---\n")
 
-    assert readonly.baseline_changed(project, baseline) is False
+    assert _baseline_changed(project, baseline) is False
 
 
 def test_baseline_unchanged_by_a_tracked_change_inside_ccpr_state(project):
@@ -67,7 +72,7 @@ def test_baseline_unchanged_by_a_tracked_change_inside_ccpr_state(project):
 
     (state_dir / "some-run.md").write_text("---\nrun: x\nphase: p2\n---\n")
 
-    assert readonly.baseline_changed(project, baseline) is False
+    assert _baseline_changed(project, baseline) is False
 
 
 def test_baseline_unchanged_by_an_agent_writing_its_own_memory(project):
@@ -77,7 +82,7 @@ def test_baseline_unchanged_by_an_agent_writing_its_own_memory(project):
 
     (memory_dir / "MEMORY.md").write_text("- an instinct\n")
 
-    assert readonly.baseline_changed(project, baseline) is False
+    assert _baseline_changed(project, baseline) is False
 
 
 def test_baseline_unchanged_by_a_tracked_change_inside_agent_memory(project):
@@ -89,7 +94,7 @@ def test_baseline_unchanged_by_a_tracked_change_inside_agent_memory(project):
 
     (memory_dir / "MEMORY.md").write_text("- an instinct\n- another\n")
 
-    assert readonly.baseline_changed(project, baseline) is False
+    assert _baseline_changed(project, baseline) is False
 
 
 def test_baseline_changed_by_a_change_under_the_directory_an_agent_memory_symlink_points_to(project):
@@ -102,7 +107,7 @@ def test_baseline_changed_by_a_change_under_the_directory_an_agent_memory_symlin
 
     (project / "src" / "app.py").write_text("x = 2\n")
 
-    assert readonly.baseline_changed(project, baseline) is True
+    assert _baseline_changed(project, baseline) is True
 
 
 @pytest.mark.parametrize(
@@ -122,7 +127,7 @@ def test_baseline_changed_by_a_file_that_only_looks_like_agent_memory(project, r
 
     target.write_text("x\n")
 
-    assert readonly.baseline_changed(project, baseline) is True
+    assert _baseline_changed(project, baseline) is True
 
 
 def test_baseline_changed_by_a_new_commit_touching_a_project_file(project):
@@ -130,7 +135,7 @@ def test_baseline_changed_by_a_new_commit_touching_a_project_file(project):
     (project / "README.md").write_text("project, updated\n")
     commit_all(project, "a commit made during a read-only phase")
 
-    assert readonly.baseline_changed(project, baseline) is True
+    assert _baseline_changed(project, baseline) is True
 
 
 def test_baseline_unchanged_by_a_commit_touching_only_ccpr_state(project):
@@ -149,7 +154,7 @@ def test_baseline_unchanged_by_a_commit_touching_only_ccpr_state(project):
     run_file.write_text("---\nrun: x\n---\n")
     gitops.commit_only(project, ".ccpr-state/runs/some-run.md", "chore(ccpr): gate-fail boundary")
 
-    assert readonly.baseline_changed(project, baseline) is False
+    assert _baseline_changed(project, baseline) is False
 
 
 def test_regression_gate_retry_passes_after_a_gate_fail_commit_and_a_revert(project):
@@ -161,7 +166,7 @@ def test_regression_gate_retry_passes_after_a_gate_fail_commit_and_a_revert(proj
     baseline = readonly.compute_baseline(project)
 
     (project / "orchestrator-edit.md").write_text("oops\n")
-    assert readonly.baseline_changed(project, baseline) is True
+    assert _baseline_changed(project, baseline) is True
 
     (project / "orchestrator-edit.md").unlink()
     state_dir = project / ".ccpr-state" / "runs"
@@ -170,14 +175,14 @@ def test_regression_gate_retry_passes_after_a_gate_fail_commit_and_a_revert(proj
     run_file.write_text("---\nrun: x\nlast_gate: failed\n---\n")
     gitops.commit_only(project, ".ccpr-state/runs/some-run.md", "chore(ccpr): gate-fail boundary")
 
-    assert readonly.baseline_changed(project, baseline) is False
+    assert _baseline_changed(project, baseline) is False
 
 
 def test_baseline_changed_by_a_new_untracked_file(project):
     baseline = readonly.compute_baseline(project)
     (project / "new-untracked.txt").write_text("surprise\n")
 
-    assert readonly.baseline_changed(project, baseline) is True
+    assert _baseline_changed(project, baseline) is True
 
 
 def test_baseline_unchanged_by_a_new_ignored_file(project):
@@ -187,7 +192,7 @@ def test_baseline_unchanged_by_a_new_ignored_file(project):
 
     (project / "noisy.log").write_text("ignored\n")
 
-    assert readonly.baseline_changed(project, baseline) is False
+    assert _baseline_changed(project, baseline) is False
 
 
 def test_baseline_changed_by_further_edits_to_a_file_already_modified_at_phase_start(project):
@@ -203,7 +208,7 @@ def test_baseline_changed_by_further_edits_to_a_file_already_modified_at_phase_s
 
     (project / "README.md").write_text("edited further during the read-only phase\n")
 
-    assert readonly.baseline_changed(project, baseline) is True
+    assert _baseline_changed(project, baseline) is True
 
 
 def test_compute_baseline_does_not_modify_the_real_index(project):

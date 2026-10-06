@@ -1806,6 +1806,18 @@ def test_read_only_phase_gate_fails_on_a_change_outside_ccpr_state(project, ccpr
     assert result.status == "fail"
 
 
+def test_read_only_phase_gate_failure_names_the_changed_file(project, ccpr_root):
+    ro = _manifest("review", read_only=True)
+    resolution = _resolution("pb", ["review"], {"review": ro})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    (project / "orchestrator-edit.md").write_text("oops\n")
+
+    report = evaluate_report(resolution, project, state.run, None)
+    result = next(c for c in report.criteria if c.id == "read-only")
+    assert "orchestrator-edit.md" in result.detail
+
+
 def test_read_only_phase_gate_passes_on_a_change_inside_ccpr_state(project, ccpr_root):
     ro = _manifest("review", read_only=True)
     resolution = _resolution("pb", ["review"], {"review": ro})
@@ -2151,7 +2163,7 @@ def test_evaluate_read_only_criterion_reports_the_full_criterion_result(project,
 
     result = next(c for c in report.criteria if c.id == "read-only")
     assert result == gate.CriterionResult(
-        "read-only", "read-only", "pass", detail="working tree unchanged since the phase began"
+        "read-only", "read-only", "pass", detail="unchanged since the phase began"
     )
 
 
