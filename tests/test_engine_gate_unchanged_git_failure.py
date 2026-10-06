@@ -72,6 +72,27 @@ def test_an_unexpected_failure_gives_an_error_result(project, monkeypatch):
     assert result.status == "error"
 
 
+def test_the_error_detail_of_a_git_failure_names_no_absolute_path(project):
+    result = gate._evaluate_unchanged("c", "unchanged", UNKNOWN_BASE, ["."], project)
+
+    assert result.status == "error"
+    assert str(project) not in result.detail
+    assert str(project.parent) not in result.detail
+    assert "git" in result.detail
+
+
+def test_the_error_detail_of_a_filesystem_failure_names_no_absolute_path(project, monkeypatch):
+    def fail_with_path(*args, **kwargs):
+        raise OSError(13, "Permission denied", str(project / "somewhere" / "index"))
+
+    monkeypatch.setattr("ccpr.engine.readonly.shutil.copyfile", fail_with_path)
+
+    result = gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
+
+    assert str(project) not in result.detail
+    assert "Permission denied" in result.detail
+
+
 def test_a_keyboard_interrupt_is_not_swallowed(project, monkeypatch):
     def interrupt(*args, **kwargs):
         raise KeyboardInterrupt
