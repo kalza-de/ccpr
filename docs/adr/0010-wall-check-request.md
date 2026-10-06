@@ -106,10 +106,11 @@ read-only baseline for read-only phases).
   under the paths. A diff alone does not see new files.
 - **Default paths** for every phase that has subagents: `.ccpr-local/`,
   `ccpr.config.yml`, `.claude/rules/**`.
-- **Exceptions are declared by the phase in its recipe.** `project-setup`
-  writes the config and the constitution, `retro` writes instincts into
-  `.claude/rules/`; such phases name the paths they may change. A human
-  confirmation is also possible.
+- **Exceptions are declared by the phase in its manifest (`may_change`).**
+  `project-setup` writes the config and the constitution, `retro` writes
+  instincts into `.claude/rules/`; such phases name the paths they may change.
+  The exception belongs to what the phase does, so recipes that share a phase
+  do not repeat it. A human confirmation is also possible.
 - **Ignored files** are invisible to git: the settings are covered by the
   deny rule, the agent copies by the session-start comparison
   ([ADR 0009](0009-installation-as-a-python-package.md)).

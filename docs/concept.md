@@ -125,7 +125,7 @@ concerned (who works, who decides), not to protect files.
 on the commit the run file records for the phase, covering the diff and new
 untracked files. Default paths for phases with subagents: `.ccpr-local/`,
 `ccpr.config.yml`, `.claude/rules/**`. A phase that has to change one of them
-(`project-setup`, `retro`) declares it in its recipe.
+(`project-setup`, `retro`) declares it in its manifest (`may_change`).
 
 **Engine commits.** Every engine command commits its state at once; the run
 file is never dirty between two commands. A run file that differs from `HEAD`
