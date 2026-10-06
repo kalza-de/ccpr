@@ -454,7 +454,7 @@ ccpr gate [--run <run-id>] [--json]
 
 Evaluates the due gate: the phase's exit criteria or, after the last phase, the
 definition of done. Machine-checkable criteria (artifacts, `command`,
-`workitems`, `inbox`, `read-only`) run once; `review` and `manual` criteria are
+`workitems`, `inbox`, `unchanged`, `read-only`) run once; `review` and `manual` criteria are
 `pending`, each with its judge.
 
 | Flag | Meaning |

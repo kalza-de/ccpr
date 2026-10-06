@@ -176,6 +176,15 @@ authors:
   no inbox entry is `open` and no finding waits in `incoming/` (not yet
   ingested), and otherwise lists the open entry ids and the number waiting.
   It reads only the inbox, so it needs no work-item provider.
+- The `unchanged` gate criterion (`- type: unchanged`, `paths: [...]` as git
+  pathspecs relative to the project root) passes when nothing under those
+  paths differs from the phase's start (`iteration_base` in the run file; a
+  DoD criterion uses `run_base`): modified, deleted and new untracked files
+  all count, and a failure names them. Every phase with a non-empty effective
+  team gets it implicitly over `.ccpr-local/`, `ccpr.config.yml` and
+  `.claude/rules/**`; a phase that legitimately writes one of them lists it
+  under `may_change:` in its manifest. A `read_only` phase is the same check
+  over the whole project.
 - Only `senior-developer`, `debugger`, `devops` and `pentester` carry `Bash`;
   other agents rely on the engine to run checks as `command` criteria.
 
