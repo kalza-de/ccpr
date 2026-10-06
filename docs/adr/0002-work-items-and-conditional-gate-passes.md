@@ -1,7 +1,9 @@
 # 0002 Work items, milestones, and conditional gate passes
 
-- Status: Accepted
+- Status: Accepted, partly superseded by [ADR 0011](0011-less-engine-machinery.md) (target state, not yet implemented)
 - Date: 29.09.2026
+
+> **Partly superseded.** [ADR 0011](0011-less-engine-machinery.md) removes claiming, makes the reset to `open` unconditional, limits `pass-with-conditions` to `--item` and puts the providers behind an interface in the core. The data model, milestones, sprints and run-to-item coupling stay.
 
 ## Context
 

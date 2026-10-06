@@ -1,0 +1,147 @@
+# 0010 Wall, check, request: the protection model
+
+- Status: Accepted, not yet implemented (target state)
+- Date: 06.10.2026
+- Supersedes: [ADR 0001](0001-write-protection-layers.md); the guard parts
+  of [ADR 0005](0005-team-mcp-guards-and-context-hooks.md) (MCP tool guard)
+
+## Context
+
+[ADR 0001](0001-write-protection-layers.md) followed one rule: a prompt is a
+request, a hook is a wall, so whatever must hold is enforced by a hook. That
+rule is the largest single source of complexity in ccpr. Every wall needed:
+
+- a model of the world (engine state, roles, paths),
+- protection against being bypassed (more walls: Bash text rules over paths,
+  symlink, case-folding and worktree hardening),
+- fail-closed machinery, escape hatches and consistency between them.
+
+The state guard alone grew to roughly 37 KB of rules, much of it regular
+expressions over Bash command text. Those rules are bypassable by design
+(ADR 0001 lists the residual forms), kept producing fix series and also
+blocked harmless reads.
+
+Yet the threat model was always an **over-eager agent, not an attacker**.
+Many rules were built against an attacker. And what an agent changes inside
+the project lands in git, where it is visible and can be repaired.
+
+## Decision
+
+**Trust the agents, but check before a mistake gets expensive.** Every
+protection mechanism is assigned one of three levels:
+
+| Level | When | Means |
+| --- | --- | --- |
+| **Wall** | A mistake is expensive, irreversible or invisible | A hook or a Claude Code permission rule; blocks at once |
+| **Check** | A mistake is visible and repairable | A deterministic check at the gate (usually git since the phase started, schema, run file) |
+| **Request** | A mistake is cheap | Prompt, rule, agent text |
+
+Extra rule: **a wall must be cheap.** If a wall needs another wall so it
+cannot be bypassed, it is really a check.
+
+Walls remain only where roles are concerned (who works, who decides), not to
+protect files.
+
+### What remains
+
+**Walls (hooks)**
+
+- **Team guard**: only the core pack, the phase team and the judges may
+  start ([ADR 0005](0005-team-mcp-guards-and-context-hooks.md)).
+- **Human-decision prompt**: `ccpr decide`, judging a `manual` criterion
+  with `ccpr gate --judge` and `ccpr runs abandon` raise a permission prompt.
+  This needs to recognise ccpr's own commands, not arbitrary paths in
+  arbitrary Bash lines. Whether `decide` and `abandon` can use Claude Code
+  `ask` rules instead of the hook is verified live; judging needs the hook,
+  because it must know the criterion's type.
+- Both run inside the fail-closed harness of ADR 0001 (every failure blocks,
+  including a missing `ccpr` executable,
+  [ADR 0009](0009-installation-as-a-python-package.md)).
+
+**Walls (Claude Code built-ins, no code of ccpr's own)**
+
+- The `SendMessage` deny.
+- Deny rules for writes to run files (`.ccpr-state/runs/**`) and to
+  `.claude/settings*.json` (this also covers the gitignored
+  `settings.local.json`, which git cannot check).
+- In the sprint runner: the allow-list of the headless sessions (no
+  `git push`, only the commands the build step names), `acceptEdits` with
+  `--add-dir` limiting writes to the project and its worktrees.
+
+**Checks**
+
+- The new gate criterion **`unchanged`** (below).
+- Read-only phases: the working tree is unchanged (the existing check; it
+  becomes the special case of `unchanged` with the whole project as path).
+- Schema check of all frontmatter, including invisible characters.
+- The run file is schema-valid and equal to `HEAD`.
+- Inbox validation on ingest.
+- The sprint runner's check of protected paths before each merge, and `done`
+  only with a merge.
+- Version mismatch ([ADR 0009](0009-installation-as-a-python-package.md)).
+
+**Requests**
+
+Everything else, for example: engine transitions only by the orchestrator;
+no subagent sets an item to `done` or `wont-do`; agent definitions are not
+adapted; `sprint run` is not started from inside a session; nothing writes
+to `.git/`.
+
+### The `unchanged` criterion
+
+"These paths are unchanged since the phase started." The base is the commit
+the run file already records for the phase (`iteration_base`, and the
+read-only baseline for read-only phases).
+
+- **Scope:** the git diff since the base commit **plus** new untracked files
+  under the paths. A diff alone does not see new files.
+- **Default paths** for every phase that has subagents: `.ccpr-local/`,
+  `ccpr.config.yml`, `.claude/rules/**`.
+- **Exceptions are declared by the phase in its recipe.** `project-setup`
+  writes the config and the constitution, `retro` writes instincts into
+  `.claude/rules/`; such phases name the paths they may change. A human
+  confirmation is also possible.
+- **Ignored files** are invisible to git: the settings are covered by the
+  deny rule, the agent copies by the session-start comparison
+  ([ADR 0009](0009-installation-as-a-python-package.md)).
+
+### What goes away
+
+| Mechanism | Becomes |
+| --- | --- |
+| State guard as a whole (path zones, Bash text rules over paths, work-item roles by regular expression) | deny rules, `unchanged`, run-file check, requests |
+| Symlink, lexical, case-folding and worktree hardening; symlink check of the `.ccpr-state` chain | removed (built against an attacker) |
+| MCP tool guard | removed: no shipped recipe or phase declares `mcp_tools` |
+| Unattended mode of the hooks (`CCPR_UNATTENDED`) | removed: the runner's allow-list protects headless sessions |
+| `.ccpr/**` protection, `.ccpr` banned as a path word, main session without Grep/Glob | removed with the submodule ([ADR 0009](0009-installation-as-a-python-package.md)) |
+| Subagents may not run engine transitions or `config write` | request; every transition is a visible engine commit, a config change fails `unchanged` |
+| Exit `4` on a version pin mismatch | check ([ADR 0009](0009-installation-as-a-python-package.md)) |
+| Run file differing from `HEAD` stops every command | warning plus gate failure ([ADR 0011](0011-less-engine-machinery.md)) |
+
+## Consequences
+
+- Two guards remain instead of four; the largest hook module disappears with
+  its tests.
+- Harmless commands (reads, `grep` over the project) are no longer blocked
+  by path words.
+- The protection model can be explained in one table.
+
+## Accepted risks
+
+- **An agent learns at the gate, not at the attempt**, that it touched
+  something protected. A `sed` on a run file through Bash goes through and is
+  caught by the next engine check.
+- **Guard rails, not a sandbox.** The remaining walls stop an over-eager
+  agent, not a deliberate one. File protection is a check, not a ban.
+- **Built-in behaviour must hold.** Deny rules in subagents and headless
+  sessions, the hook-timeout behaviour and ask rules in auto mode are
+  verified live (with the Claude Code version recorded) before the state
+  guard is removed.
+
+## Alternatives considered
+
+- **Keep the state guard and fix its gaps.** Rejected: each fix added text
+  matching that can be bypassed again; the fix series showed the treadmill.
+- **Claude Code sandboxing for Bash.** Postponed: new prerequisites (on Linux
+  bubblewrap and socat) and an open question about worktrees. Reconsidered
+  when the runner's allow-list no longer suffices.

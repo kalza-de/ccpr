@@ -1,0 +1,167 @@
+# 0009 Installation as a Python package
+
+- Status: Accepted, not yet implemented (target state)
+- Date: 06.10.2026
+- Supersedes: [ADR 0006](0006-installation-model.md)
+
+## Context
+
+[ADR 0006](0006-installation-model.md) put ccpr into each project as a git
+submodule at `.ccpr/`. In practice that model cost more than it gave:
+
+- Setup is several steps per project and per clone (submodule add or
+  `update --init`, then `.ccpr/bin/ccpr init`), and an update is a submodule
+  bump plus `init` plus `runs upgrade` for every open run.
+- The checkout inside the project needs its own protection: a `.ccpr/**`
+  zone in the state guard, `.ccpr` banned as a path word in Bash commands, a
+  main session without Grep and Glob. Each of these produced follow-up
+  defects (setup steps that the guard then denied, reads that were blocked).
+- The project root is derived from a directory named exactly `.ccpr`, so any
+  other layout needs `--project`.
+- Developing ccpr with ccpr needs a nested copy of itself.
+
+The goals behind 0006 still hold: everything a project learns stays in the
+project, ccpr writes nothing into `~/.claude`, and the version a project
+expects is recorded.
+
+## Decision
+
+**ccpr is a Python package (Python 3.10 or newer), installed once per
+machine.** It is installed as a tool, preferably with `uv`, `pipx` works the
+same way:
+
+```sh
+# while ccpr is not published: from git, pinned to a tag
+uv tool install "git+ssh://git@<git-host>/<org>/ccpr.git@v0.4.0"
+# once published
+uv tool install ccpr==0.4.0
+```
+
+One command, one package. Both work-item providers (`files`, `youtrack`)
+ship in it ([ADR 0011](0011-less-engine-machinery.md)). The source of the
+package is a user-local matter and never appears in a project file.
+
+- **Version from the git tag only** (`hatch-vcs`); development builds get a
+  unique dev version.
+- **Runtime data ships as package data** (agents, recipes, phases,
+  regulatory packs, orchestrator brief, hook registry, schemas), read through
+  `importlib.resources`.
+- **Hooks are subcommands** (`ccpr hook <name>`). The `bin/` wrapper and the
+  per-hook entry scripts go away.
+- **Project root** comes from `CLAUDE_PROJECT_DIR`, `--project` or
+  `git rev-parse --show-toplevel`, not from a `.ccpr` directory.
+
+**Global framework, project knowledge.** What is the same for every project
+lives in the installed package; what belongs to one project stays versioned
+in that project:
+
+| Global (installed package) | In the project (versioned) |
+| --- | --- |
+| Engine, CLI, hooks | `ccpr.config.yml` (provider, gate commands, companion level, expected ccpr version) |
+| Agent definitions (generic roles) | Agent memory `.claude/agent-memory/<agent>/` |
+| Recipes, phases, steps | Rules `.claude/rules/` (constitution, instincts) |
+| Schemas, regulatory packs, baseline rules | Own recipes `.ccpr-local/` |
+| | State `.ccpr-state/` (runs, inbox, work items of the `files` provider) |
+
+ccpr still writes nothing into `~/.claude`. The only file outside the
+project is the user-local credentials file
+([ADR 0003](0003-credentials-outside-the-repository.md)), plus the sibling
+`<project>.worktrees/` directory of the sprint runner.
+
+**Agent definitions are never adapted in a project.** Agent knowledge goes
+into agent memory, rules into `.claude/rules/`, processes into
+`.ccpr-local/`.
+
+**`ccpr init` stays technical**: no questions, idempotent, safe on every
+clone and in CI. It creates the directories, copies the agents into
+`.claude/agents/` (gitignored), merges hook registrations and permission
+rules into `.claude/settings.json` without overwriting other entries,
+maintains `.gitignore`/`.gitattributes` and ends with a self-test. It
+recognises and replaces hook entries of the submodule layout. Configuration
+is the job of the `project-setup` recipe. Two changes to today's `init`:
+
+- A locally modified agent copy is not overwritten silently: `init` shows
+  the diff, says the local change is dropped, then overwrites. The session
+  start warns when a copy differs from the installed definition.
+- The permission rules it merges: the `SendMessage` deny, deny rules for
+  writes to run files and to `.claude/settings*.json`, and a narrow allow
+  rule for ccpr's own commands ([ADR 0010](0010-wall-check-request.md)).
+
+**Open: a Claude Code plugin.** A thin plugin could register agents and
+hooks natively, which would remove the agent copies, the settings merge and
+the copy-drift warning. A spike answers this before `init` is rebuilt
+(agent names in hook payloads, private installation, keeping plugin and
+package versions together, what remains of `init`). The package stays in
+either case, because `ccpr sprint run` runs in the human's terminal and the
+hooks call `ccpr`. Until the spike's result, this ADR's `init` section
+applies.
+
+**Hooks fail closed even when `ccpr` is missing.** A guard's registered
+command carries its own failure message, because a missing executable
+cannot report anything:
+
+```json
+{ "type": "command", "command": "ccpr hook team-guard || { echo 'ccpr guard failed or ccpr is not on PATH, see the ccpr README' >&2; exit 2; }", "timeout": 30 }
+```
+
+Context hooks (status line, session start) are registered without this
+suffix, so a failure there never blocks a session. `ccpr` must be on `PATH`
+for every way Claude Code is started (terminal, IDE, desktop app); no
+absolute path goes into the committed `settings.json`.
+
+**Permission mode.** ccpr never changes the permission mode on its own and
+never globally. `init` adds the allow rule for ccpr's own commands, so ccpr
+works in the mode the human picked; deny and ask rules keep precedence over
+allow. The `project-setup` recipe asks whether to change the mode for this
+project (no change by default, accept edits, auto) and, only on request,
+writes it through the engine into `.claude/settings.local.json` (per person
+and project, gitignored). Never into `~/.claude`, never into the committed
+`settings.json`, since a mode can behave differently for a colleague.
+
+**Versions.** `ccpr.config.yml` records `ccpr_version`, the version the
+project expects; a run file records the version it started with (this
+replaces `ccpr_ref`; closed run files that still carry `ccpr_ref` stay
+valid). Updates are meant to happen between runs.
+
+- Installed version newer than expected: a warning (status line), work
+  continues. A command for an open run is refused only when its recipe or
+  current phase no longer exists; the way out is `runs abandon` plus
+  `runs start --at-phase`.
+- Installed version older than expected: refused, so an older engine never
+  writes run files of a newer schema.
+- Messages name the expected and the installed version, never a source or
+  URL.
+
+**In the ccpr repository itself** the installed, tagged ccpr is the tool and
+the working tree is the workpiece. ccpr is never installed in editable mode
+there: a guard broken in the working tree would fail closed and block the
+very session that should repair it. Tests run against the working tree in a
+virtual environment.
+
+## Consequences
+
+- One install per machine; every project and clone then only needs
+  `ccpr init`.
+- Updating is a package update, not a change in each project.
+- No `.ccpr/` zone to protect, no `.ccpr` path word to ban, no special
+  project-root detection.
+- PyYAML becomes a normal dependency instead of a vendored copy.
+
+## Accepted drawbacks
+
+- `ccpr` must be on `PATH`, including for IDE and desktop launches.
+- The version applies per machine, not per project. Two projects that need
+  different versions need `uvx` or separate tool environments.
+- More setup per machine and in CI while the package is not published (git
+  access to the repository, a deploy key in CI).
+- Agent copies stay in the project (gitignored) until the plugin spike says
+  otherwise.
+
+## Alternatives considered
+
+- **Keep the submodule** ([ADR 0006](0006-installation-model.md)). Rejected
+  for the costs listed under Context.
+- **Install into `~/.claude`.** Still rejected: ccpr does not write there.
+- **Editable install in the ccpr repository.** Rejected, see above.
+- **A separate package per tracker provider.** Rejected for now, see
+  [ADR 0011](0011-less-engine-machinery.md).

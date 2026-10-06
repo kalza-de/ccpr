@@ -1,7 +1,9 @@
 # 0005 Team guard, MCP tool guard, and context hooks
 
-- Status: Accepted
+- Status: Accepted, partly superseded by [ADR 0010](0010-wall-check-request.md) (target state, not yet implemented)
 - Date: 29.09.2026
+
+> **Partly superseded.** [ADR 0010](0010-wall-check-request.md) removes the MCP tool guard and the state-guard protection of `.claude/settings.json` (replaced by a Claude Code deny rule). The team guard, the human-decision prompt and the context hooks stay; hooks become `ccpr hook <name>` subcommands ([ADR 0009](0009-installation-as-a-python-package.md)).
 
 ## Context
 

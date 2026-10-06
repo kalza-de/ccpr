@@ -1,7 +1,9 @@
 # 0001 Write protection for engine state: layers and their limits
 
-- Status: Accepted
+- Status: Superseded by [ADR 0010](0010-wall-check-request.md) (target state, not yet implemented)
 - Date: 29.09.2026
+
+> **Superseded.** [ADR 0010](0010-wall-check-request.md) replaces this protection model: the state guard, the path hardening and the unattended mode go away; the fail-closed harness stays for the remaining guards. This record describes the current code until that change lands and is kept as history afterwards.
 
 ## Context
 

@@ -1,7 +1,9 @@
 # 0004 Run state, flow engine and gate engine
 
-- Status: Accepted
+- Status: Accepted, partly superseded by [ADR 0009](0009-installation-as-a-python-package.md) and [ADR 0011](0011-less-engine-machinery.md) (target state, not yet implemented)
 - Date: 29.09.2026
+
+> **Partly superseded.** Version pin and drift: `ccpr_version` replaces `ccpr_ref`, a newer installed version warns, an older one is refused ([ADR 0009](0009-installation-as-a-python-package.md)). Run-file trust: a run file that differs from `HEAD` is a warning and a gate failure instead of a stop, and the doubt logic goes away ([ADR 0011](0011-less-engine-machinery.md)). Immediate engine commits stay.
 
 ## Context
 
