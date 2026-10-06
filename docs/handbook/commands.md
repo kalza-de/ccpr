@@ -498,7 +498,7 @@ legitimately writes one of them lists it under `may_change:` in its
 
 ```yaml
 may_change:
-  - .claude/rules/
+  - .claude/rules/**
 ```
 
 - Entries are project-relative git pathspecs, excluded from the default
