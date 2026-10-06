@@ -28,9 +28,10 @@ git submodule add <url> .ccpr && .ccpr/bin/ccpr init
   isn't a previous `init` copy is reported as a conflict, not
   overwritten),
 - creates `.ccpr-local/recipes/` and `.ccpr-state/{runs,inbox/incoming}/`,
-- merges its hook registrations plus a `SendMessage` deny rule into
-  `.claude/settings.json`, never touching a project's own hooks, deny
-  rules, `permissions.defaultMode` or any other entry,
+- merges its hook registrations plus the deny, ask and allow rules of
+  `PERMISSION_RULES` into `.claude/settings.json`, appending only what is
+  missing and keeping every existing entry; it never sets
+  `permissions.defaultMode`,
 - ends with a self-test of its own writes and exits non-zero if
   anything looks off.
 
