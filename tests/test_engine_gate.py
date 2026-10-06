@@ -2317,6 +2317,24 @@ def test_evaluate_workitems_epic_done_ignores_items_moved_to_another_epic(projec
     assert report.criteria[0].status == "pass"
 
 
+def test_evaluate_workitems_epic_done_ignores_an_item_whose_parent_was_cleared(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    child = provider.create_item(title="Detached later", type="story", priority="medium", parent=epic.fields.id)
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
+    state = runs.start(
+        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    assert evaluate_report(resolution, project, state.run, _config()).criteria[0].status == "fail"
+
+    provider.update_item(child.fields.id, parent=None)
+
+    report = evaluate_report(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "pass"
+
+
 def test_evaluate_workitems_epic_planned_passes_when_every_item_has_a_milestone(project, ccpr_root):
     provider = FilesWorkItemProvider(project)
     provider.create_milestone("release-1")
