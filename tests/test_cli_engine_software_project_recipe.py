@@ -278,7 +278,7 @@ def _walk_p2_to_proceed(project_root):
     assert _judge_review_and_manual(project_root).returncode == 0
 
 
-def test_software_project_p2_proceed_outcome_continues_to_the_definition_of_done(tmp_path):
+def test_software_project_p2_proceed_outcome_continues_into_p3(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p2(project_root)
     _write_validation(project_root)
