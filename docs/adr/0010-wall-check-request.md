@@ -98,12 +98,17 @@ to `.git/`.
 
 ### The `unchanged` criterion
 
-"These paths are unchanged since the phase started." The base is the commit
-the run file already records for the phase (`iteration_base`, and the
-read-only baseline for read-only phases).
+"These paths are unchanged since the phase started." The base is the content
+of the working tree when the phase began: a git tree the run file records at
+phase entry (`iteration_content_base`; the `run_content_base` taken when the
+run started for the definition of done; the read-only baseline for read-only
+phases). Content, not a commit, so an edit that was already in the working
+tree at entry is not counted as a change of the phase. A run file written
+before the content bases existed falls back to the commit it records
+(`iteration_base`, `run_base`).
 
-- **Scope:** the git diff since the base commit **plus** new untracked files
-  under the paths. A diff alone does not see new files.
+- **Scope:** the difference between that tree and the working tree now,
+  including new untracked files under the paths and changes committed since.
 - **Default paths** for every phase that has subagents: `.ccpr-local/`,
   `ccpr.config.yml`, `.claude/rules/**`.
 - **Exceptions are declared by the phase in its manifest (`may_change`).**

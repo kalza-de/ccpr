@@ -13,7 +13,7 @@ import shutil
 import pytest
 
 from ccpr._vendor import yaml
-from ccpr.engine import gitops, runs, workitems
+from ccpr.engine import gitops, readonly, runs, workitems
 from ccpr.errors import EngineError
 from ccpr.schema.criteria import WorkItemsCriterion
 from ccpr.schema.frontmatter import extract_frontmatter
@@ -130,6 +130,17 @@ def test_start_on_a_project_with_no_commits_yet_leaves_run_base_unset(tmp_path, 
     state = runs.start(resolution, "bugfix", project, ccpr_root)
 
     assert state.run_base is None
+
+
+def test_start_records_the_working_tree_as_the_iteration_and_run_content_base(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    (project / "dirty.txt").write_text("uncommitted at start\n")
+    tree_before_start = readonly.compute_baseline(project).tree
+
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    assert state.iteration_content_base == tree_before_start
+    assert state.run_content_base == tree_before_start
 
 
 def test_start_writes_a_file_that_round_trips_through_the_schema(project, ccpr_root):

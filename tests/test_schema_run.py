@@ -379,6 +379,24 @@ def test_run_base_round_trips():
     assert instance.run_base == "cafef00d5678"
 
 
+def test_content_bases_default_to_none_for_run_files_written_before_them():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.iteration_content_base is None
+    assert instance.run_content_base is None
+
+
+def test_content_bases_round_trip():
+    data = {**VALID, "iteration_content_base": "a" * 40, "run_content_base": "b" * 40}
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.iteration_content_base == "a" * 40
+    assert instance.run_content_base == "b" * 40
+
+
 def test_work_item_defaults_to_none():
     instance, issues = load_dataclass(VALID, RunState)
 

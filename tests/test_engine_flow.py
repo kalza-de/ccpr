@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.engine import flow, gate, gitops, runs, workitems
+from ccpr.engine import flow, gate, gitops, readonly, runs, workitems
 from ccpr.resolver import resolve
 from ccpr.schema.run import Decision
 
@@ -419,6 +419,24 @@ def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_base(
     updated = flow.gate_passed(resolution, project, state.run)
 
     assert updated.iteration_base == new_head
+
+
+def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_content_base(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["fix", "review"],
+        step_groups={"fix": [["implement"]], "review": [["code-review"]]},
+    )
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "implement")
+    (project / "CHANGE.md").write_text("uncommitted work from the fix phase\n")
+    tree_now = readonly.compute_baseline(project).tree
+    assert tree_now != state.iteration_content_base
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.iteration_content_base == tree_now
+    assert updated.run_content_base == state.run_content_base
 
 
 def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint(project, ccpr_root):
@@ -898,6 +916,23 @@ def test_decide_next_iteration_records_a_fresh_iteration_base(project, ccpr_root
     updated = decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
 
     assert updated.iteration_base == new_head
+
+
+def test_decide_next_iteration_records_a_fresh_iteration_content_base(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project, ccpr_root)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+    (project / "SPRINT-1.md").write_text("uncommitted sprint 1 work\n")
+    tree_now = readonly.compute_baseline(project).tree
+
+    updated = decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
+
+    assert updated.iteration_content_base == tree_now
+    assert updated.run_content_base == state.run_content_base
 
 
 def test_decide_next_iteration_leaves_run_base_unchanged(project, ccpr_root):

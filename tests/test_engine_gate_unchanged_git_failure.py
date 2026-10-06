@@ -42,7 +42,7 @@ def test_read_only_check_with_an_unusable_baseline_gives_an_error_result(project
 
 
 def test_default_check_with_an_unusable_base_gives_an_error_result(project):
-    run_state = SimpleNamespace(iteration_base=UNKNOWN_BASE)
+    run_state = SimpleNamespace(iteration_base=None, iteration_content_base=UNKNOWN_BASE)
     entry = SimpleNamespace(manifest=SimpleNamespace(may_change=()))
 
     result = gate._evaluate_default_unchanged(run_state, entry, project)

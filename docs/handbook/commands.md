@@ -345,7 +345,9 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
 | `--take-over` | Start on an item that is taken (see exit `4`); only after a human confirmed. |
 
 - Creates the run file, pins `recipe_version` and `ccpr_ref` (ccpr's `HEAD`),
-  records the iteration and run base (the project's `HEAD`) and commits
+  records the iteration and run base (the project's `HEAD`) and the content
+  tree of the working tree at that moment (what `unchanged` compares
+  against), and commits
   `chore(ccpr): <run> start`.
 - A work item is validated first and nothing is written if that fails: it exists,
   is not `done` or `wont-do`, has a type the recipe allows, and is an epic if a
@@ -506,6 +508,11 @@ may_change:
   (pathspec magic).
 - It belongs to the phase manifest, not the recipe: a recipe cannot grant the
   exception to a phase it uses.
+- The check compares the working tree with a content tree recorded when the
+  phase began (when the run started, for the definition of done), not with a
+  commit: an edit that was already uncommitted at that moment does not count,
+  committing it later does not either, but a further edit after it does. A run
+  file written before this was recorded falls back to the commit it records.
 - Files ignored by git are invisible to the check, so a project that
   git-ignores e.g. `.ccpr-local/` gets no protection for it.
 - If git cannot do the comparison (for example an unknown base commit), the

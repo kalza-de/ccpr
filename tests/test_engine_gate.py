@@ -3586,7 +3586,7 @@ def test_unchanged_criterion_ignores_a_change_outside_its_paths(project, ccpr_ro
 
 def test_unchanged_criterion_errors_when_the_run_recorded_no_base(project, ccpr_root):
     resolution, state = _unchanged_run(project, ccpr_root)
-    runs.update(project, state.run, "test", iteration_base=None)
+    runs.update(project, state.run, "test", iteration_base=None, iteration_content_base=None)
 
     result = _unchanged_result(resolution, project, state.run)
 
@@ -3700,6 +3700,85 @@ def test_an_exception_for_one_file_keeps_its_siblings_protected(project, ccpr_ro
     (project / ".claude" / "rules" / "one.md").write_text("one, edited\n")
 
     assert _default_result(resolution, project, state.run).status == "fail"
+
+
+def _start_with_edits_before_entry(project, ccpr_root, **kwargs):
+    """A team phase started while a protected file is modified and another one is untracked."""
+    (project / "ccpr.config.yml").write_text("version: 1\n")
+    commit_all(project, "config")
+    (project / "ccpr.config.yml").write_text("version: 1\nedited: before entry\n")
+    (project / ".claude" / "rules").mkdir(parents=True)
+    (project / ".claude" / "rules" / "x.md").write_text("untracked before entry\n")
+    manifest = _manifest("build", team=["senior-developer"], **kwargs)
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    return resolution, runs.start(resolution, "pb", project, ccpr_root)
+
+
+def test_edits_already_present_at_phase_entry_do_not_fail_the_default_check(project, ccpr_root):
+    resolution, state = _start_with_edits_before_entry(project, ccpr_root)
+
+    assert _default_result(resolution, project, state.run).status == "pass"
+
+
+def test_a_further_edit_after_phase_entry_still_fails_the_default_check(project, ccpr_root):
+    resolution, state = _start_with_edits_before_entry(project, ccpr_root)
+    (project / ".claude" / "rules" / "x.md").write_text("edited during the phase\n")
+
+    result = _default_result(resolution, project, state.run)
+
+    assert result.status == "fail"
+    assert ".claude/rules/x.md" in result.detail
+
+
+def test_committing_an_edit_present_at_entry_does_not_fail_the_default_check(project, ccpr_root):
+    resolution, state = _start_with_edits_before_entry(project, ccpr_root)
+    commit_all(project, "commit what was edited before the phase")
+
+    assert _default_result(resolution, project, state.run).status == "pass"
+
+
+def test_a_run_file_without_a_content_base_falls_back_to_the_commit_base(project, ccpr_root):
+    resolution, state = _start_with_edits_before_entry(project, ccpr_root)
+    runs.update(project, state.run, "test", iteration_content_base=None)
+
+    result = _default_result(resolution, project, state.run)
+
+    assert result.status == "fail"
+    assert "ccpr.config.yml" in result.detail
+
+
+def test_an_explicit_unchanged_criterion_ignores_an_edit_present_at_phase_entry(project, ccpr_root):
+    (project / "guarded").mkdir()
+    (project / "guarded" / "keep.md").write_text("keep\n")
+    commit_all(project, "guarded fixtures")
+    (project / "guarded" / "keep.md").write_text("edited before entry\n")
+    manifest = _manifest("build", exit=[UnchangedCriterion(type="unchanged", paths=["guarded/"])])
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project, ccpr_root)
+
+    assert _unchanged_result(resolution, project, state.run).status == "pass"
+
+    (project / "guarded" / "keep.md").write_text("edited during the phase\n")
+
+    assert _unchanged_result(resolution, project, state.run).status == "fail"
+
+
+def test_a_dod_unchanged_criterion_ignores_an_edit_present_at_run_start(project, ccpr_root):
+    (project / "guarded").mkdir()
+    (project / "guarded" / "keep.md").write_text("keep\n")
+    commit_all(project, "guarded fixtures")
+    (project / "guarded" / "keep.md").write_text("edited before the run\n")
+    dod = [UnchangedCriterion(type="unchanged", paths=["guarded/"])]
+    manifest = _manifest("build", exit=[])
+    resolution = _resolution("pb", ["build"], {"build": manifest}, dod=dod)
+    state = runs.start(resolution, "pb", project, ccpr_root)
+    flow.gate_passed(resolution, project, state.run)
+
+    assert _unchanged_result(resolution, project, state.run, "dod[0]").status == "pass"
+
+    (project / "guarded" / "keep.md").write_text("edited during the run\n")
+
+    assert _unchanged_result(resolution, project, state.run, "dod[0]").status == "fail"
 
 
 def test_the_default_check_is_listed_by_criterion_types(project, ccpr_root):
