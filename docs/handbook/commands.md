@@ -506,6 +506,14 @@ may_change:
 - Validation (`ccpr check`): every entry must be non-empty, must not be
   absolute, must not contain a `..` component and must not start with `:`
   (pathspec magic).
+- `may_change` on a `read_only` phase is a validation error: that phase leaves
+  the whole project alone.
+- Entries are git pathspecs, and `*` matches `/` there: an entry such as
+  `*.md` or `.` switches off large parts of the default check (`.` all of it).
+  Name the narrowest path or glob the phase really writes.
+- A phase that declares `team: []` (the `retro` phase) has no default check of
+  its own; its `may_change` only takes effect through the phases that reference
+  its steps and have a team.
 - It belongs to the phase manifest, not the recipe: a recipe cannot grant the
   exception to a phase it uses.
 - The check compares the working tree with a content tree recorded when the

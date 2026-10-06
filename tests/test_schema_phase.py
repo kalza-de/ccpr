@@ -50,6 +50,23 @@ def test_may_change_rejects_a_path_outside_the_project():
     assert any("may_change" in i.reason for i in issues)
 
 
+def test_may_change_on_a_read_only_phase_is_rejected():
+    data = {**VALID_MANIFEST, "read_only": True, "may_change": ["docs/**"]}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert instance is None
+    assert any("may_change" in i.reason and "read_only" in i.reason for i in issues)
+
+
+def test_a_read_only_phase_without_may_change_is_valid():
+    data = {**VALID_MANIFEST, "read_only": True}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert issues == []
+
+
 def test_gate_by_must_not_be_in_team():
     data = {**VALID_MANIFEST, "gate_by": "senior-developer"}
 
