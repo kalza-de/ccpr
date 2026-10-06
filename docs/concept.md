@@ -139,10 +139,10 @@ Summary of [ADR 0009](adr/0009-installation-as-a-python-package.md).
 - One install per machine (`uv tool install`, from a git tag while ccpr is
   not published). Both work-item providers ship in the package.
 - `ccpr init` per project and clone: technical, no questions, idempotent.
-  It creates the directories, copies the agents (gitignored), merges hook
-  registrations and permission rules into `.claude/settings.json` and runs a
-  self-test. Whether a Claude Code plugin replaces the agent copies and the
-  settings merge is decided by a spike before `init` is rebuilt.
+  It creates the directories, copies the agents (gitignored, always
+  overwritten), merges hook registrations and permission rules into
+  `.claude/settings.json` and runs a self-test. A Claude Code plugin is not
+  used: it could not set the permission rules, so `init` would stay anyway.
 - The `project-setup` recipe does the configuration: provider, gate
   commands, constitution, and on request the permission mode for this
   person and project (`.claude/settings.local.json`, never global, never

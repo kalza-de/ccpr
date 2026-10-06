@@ -80,21 +80,23 @@ maintains `.gitignore`/`.gitattributes` and ends with a self-test. It
 recognises and replaces hook entries of the submodule layout. Configuration
 is the job of the `project-setup` recipe. Two changes to today's `init`:
 
-- A locally modified agent copy is not overwritten silently: `init` shows
-  the diff, says the local change is dropped, then overwrites. The session
-  start warns when a copy differs from the installed definition.
-- The permission rules it merges: the `SendMessage` deny, deny rules for
-  writes to run files and to `.claude/settings*.json`, and a narrow allow
-  rule for ccpr's own commands ([ADR 0010](0010-wall-check-request.md)).
+- `init` always overwrites the gitignored agent copies with the installed
+  definitions and names each copy that differed, one line per agent, with
+  no diff and no prompt. The session start warns when a copy differs from
+  the installed definition.
+- The permission rules it merges: the `SendMessage` deny, `Edit(...)` deny
+  rules for run files and the settings files, `ask` rules for `decide` and
+  `abandon`, and a narrow allow rule for ccpr's own commands
+  ([ADR 0010](0010-wall-check-request.md)).
 
-**Open: a Claude Code plugin.** A thin plugin could register agents and
-hooks natively, which would remove the agent copies, the settings merge and
-the copy-drift warning. A spike answers this before `init` is rebuilt
-(agent names in hook payloads, private installation, keeping plugin and
-package versions together, what remains of `init`). The package stays in
-either case, because `ccpr sprint run` runs in the human's terminal and the
-hooks call `ccpr`. Until the spike's result, this ADR's `init` section
-applies.
+**No Claude Code plugin.** A thin plugin could register agents and hooks
+natively, but it would not replace `init`: plugins cannot set permission
+rules, and those rules are the core of what `init` writes. A plugin would
+add a second install step and a coupling between plugin and package
+versions, against the goal of a simpler setup, and its namespaced agent
+names would ripple through recipes, the team guard and tests. The problem
+it would solve, drifting agent copies, is handled by overwriting them.
+Reconsidered only if maintaining `init` turns out to hurt.
 
 **Hooks fail closed even when `ccpr` is missing.** A guard's registered
 command carries its own failure message, because a missing executable
@@ -154,8 +156,8 @@ virtual environment.
   different versions need `uvx` or separate tool environments.
 - More setup per machine and in CI while the package is not published (git
   access to the repository, a deploy key in CI).
-- Agent copies stay in the project (gitignored) until the plugin spike says
-  otherwise.
+- Agent copies stay in the project (gitignored); every clone needs
+  `ccpr init`, and a local edit to a copy is overwritten on the next `init`.
 
 ## Alternatives considered
 
@@ -165,3 +167,5 @@ virtual environment.
 - **Editable install in the ccpr repository.** Rejected, see above.
 - **A separate package per tracker provider.** Rejected for now, see
   [ADR 0011](0011-less-engine-machinery.md).
+- **A Claude Code plugin for agents and hooks.** Rejected, see "No Claude
+  Code plugin" above.
