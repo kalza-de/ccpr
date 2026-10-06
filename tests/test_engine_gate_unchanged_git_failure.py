@@ -93,6 +93,41 @@ def test_the_error_detail_of_a_filesystem_failure_names_no_absolute_path(project
     assert "Permission denied" in result.detail
 
 
+def _fail_copyfile_with(path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr("ccpr.engine.readonly.shutil.copyfile", fail)
+
+
+def test_a_path_with_a_space_under_the_home_directory_leaves_no_user_name_or_tail(project, tmp_path, monkeypatch):
+    home = tmp_path / "olivia-home"
+    monkeypatch.setenv("HOME", str(home))
+    _fail_copyfile_with(home / "My Documents" / "secret notes.txt", monkeypatch)
+
+    result = gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
+
+    assert "olivia" not in result.detail
+    assert str(home) not in result.detail
+    assert "Documents" not in result.detail
+    assert "notes.txt" not in result.detail
+    assert "Permission denied" in result.detail
+
+
+def test_a_project_root_containing_a_space_leaves_no_fragment_of_it(tmp_path, monkeypatch):
+    root = tmp_path / "olivia work" / "my project"
+    init_repo(root)
+    (root / "README.md").write_text("project\n")
+    commit_all(root, "initial project state")
+    _fail_copyfile_with(root / "somewhere" / "index", monkeypatch)
+
+    result = gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], root)
+
+    assert "olivia" not in result.detail
+    assert "project" not in result.detail
+    assert "Permission denied" in result.detail
+
+
 def test_a_keyboard_interrupt_is_not_swallowed(project, monkeypatch):
     def interrupt(*args, **kwargs):
         raise KeyboardInterrupt
