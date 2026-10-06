@@ -62,13 +62,13 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
     _write_constitution(project_root)
 
     # The phase itself has no exit criteria (`exit: []`) -- the gate
-    # passes trivially and the run moves straight to the recipe's
-    # definition of done.
+    # passes on the default unchanged check alone and the run moves
+    # straight to the recipe's definition of done.
     gate = run_ccpr(project_root, "gate", "--json")
     assert gate.returncode == 0, gate.stderr
     report = json.loads(gate.stdout)
     assert report["scope"] == "phase"
-    assert report["criteria"] == []
+    assert [(c["id"], c["status"]) for c in report["criteria"]] == [("unchanged", "pass")]
     assert report["verdict"] == "passed"
 
     dod_due = run_ccpr(project_root, "status", "--json")

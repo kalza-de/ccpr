@@ -48,7 +48,7 @@ def test_with_a_valid_config_the_gate_includes_the_regulatory_criterion(tmp_path
 
     assert result.returncode == 0
     ids = [criterion["id"] for criterion in json.loads(result.stdout)["criteria"]]
-    assert ids == ["exit[0]", "regulatory:test-pack[0]"]
+    assert ids == ["exit[0]", "regulatory:test-pack[0]", "unchanged"]
 
 
 def test_gate_refuses_an_invalid_config_instead_of_dropping_its_regulatory_criteria(tmp_path):

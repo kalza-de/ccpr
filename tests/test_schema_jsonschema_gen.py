@@ -81,6 +81,7 @@ def test_tagged_union_becomes_anyof_of_refs():
         "#/$defs/ManualCriterion",
         "#/$defs/WorkItemsCriterion",
         "#/$defs/InboxCriterion",
+        "#/$defs/UnchangedCriterion",
     }
 
 

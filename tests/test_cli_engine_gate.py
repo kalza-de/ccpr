@@ -37,7 +37,7 @@ def test_gate_bare_reports_a_pending_manual_criterion(tmp_path):
     assert report["verdict"] is None
     assert report["scope"] == "phase"
     assert report["phase"] == "triage"
-    [criterion] = report["criteria"]
+    [criterion] = [c for c in report["criteria"] if c["id"] != "unchanged"]
     assert criterion["status"] == "pending"
     assert criterion["type"] == "manual"
 
@@ -280,7 +280,7 @@ def test_gate_non_interactive_flag_skips_the_prompt_even_with_a_tty(tmp_path, mo
     assert exit_code == 0
     report = json.loads(capsys.readouterr().out)
     assert report["verdict"] is None
-    [criterion] = report["criteria"]
+    [criterion] = [c for c in report["criteria"] if c["id"] != "unchanged"]
     assert criterion["status"] == "pending"
 
 
