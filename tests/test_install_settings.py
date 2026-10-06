@@ -26,9 +26,10 @@ TWO_ENTRY_REGISTRY = HookRegistry(
 EMPTY_REGISTRY = HookRegistry(hooks=[])
 
 GUARD_COMMAND_TEMPLATE = (
-    "command -v python3 >/dev/null 2>&1 || "
-    '{{ echo "ccpr guard {script}: python3 not found -- failed closed" >&2; exit 2; }}; '
-    'exec python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/{script}"'
+    'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/{script}"; rc=$?; '
+    '[ "$rc" -eq 0 ] || [ "$rc" -eq 2 ] || '
+    '{{ echo "ccpr guard {script}: exited $rc -- failed closed" >&2; exit 2; }}; '
+    'exit "$rc"'
 )
 LEGACY_COMMAND_TEMPLATE = 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/{script}"'
 
@@ -311,6 +312,28 @@ def _run_hook_command(command, project_dir, path_dir):
     return subprocess.run(["/bin/sh", "-c", command], env=env, capture_output=True, text=True, timeout=30)
 
 
+def _install_script(project_dir, body):
+    hooks_dir = project_dir / ".ccpr" / "hooks"
+    hooks_dir.mkdir(parents=True)
+    (hooks_dir / "fixture_guard.py").write_text(body, encoding="utf-8")
+
+
+def _python3_bin_dir(tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    os.symlink(sys.executable, bin_dir / "python3")
+    return bin_dir
+
+
+def _python3_stub_dir(tmp_path, exit_code):
+    bin_dir = tmp_path / "stub-bin"
+    bin_dir.mkdir()
+    stub = bin_dir / "python3"
+    stub.write_text(f"#!/bin/sh\necho 'pyenv: python3: command not found' >&2\nexit {exit_code}\n")
+    stub.chmod(0o755)
+    return bin_dir
+
+
 def test_guard_command_fails_closed_with_exit_2_when_python3_is_missing(tmp_path):
     empty_path = tmp_path / "empty-path"
     empty_path.mkdir()
@@ -318,23 +341,62 @@ def test_guard_command_fails_closed_with_exit_2_when_python3_is_missing(tmp_path
     completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, empty_path)
 
     assert completed.returncode == 2
-    assert "ccpr guard fixture_guard.py: python3 not found -- failed closed" in completed.stderr
+    assert "ccpr guard fixture_guard.py: exited 127 -- failed closed" in completed.stderr
 
 
-def test_guard_command_still_runs_the_script_when_python3_is_present(tmp_path):
-    hooks_dir = tmp_path / ".ccpr" / "hooks"
-    hooks_dir.mkdir(parents=True)
-    (hooks_dir / "fixture_guard.py").write_text(
-        "import sys\nsys.stderr.write('script reached')\nsys.exit(7)\n", encoding="utf-8"
+@pytest.mark.parametrize("launcher_exit", [1, 126, 127, 139])
+def test_guard_command_fails_closed_when_python3_exists_but_cannot_run_the_script(tmp_path, launcher_exit):
+    stub_dir = _python3_stub_dir(tmp_path, launcher_exit)
+
+    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, stub_dir)
+
+    assert completed.returncode == 2
+    assert f"ccpr guard fixture_guard.py: exited {launcher_exit} -- failed closed" in completed.stderr
+
+
+def test_guard_command_passes_exit_0_through_unchanged(tmp_path):
+    _install_script(tmp_path, "import sys\nsys.stdout.write('{\"ok\": true}')\n")
+
+    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, _python3_bin_dir(tmp_path))
+
+    assert completed.returncode == 0
+    assert completed.stdout == '{"ok": true}'
+    assert "failed closed" not in completed.stderr
+
+
+def test_guard_command_passes_exit_2_through_unchanged(tmp_path):
+    _install_script(tmp_path, "import sys\nsys.stderr.write('script blocked')\nsys.exit(2)\n")
+
+    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, _python3_bin_dir(tmp_path))
+
+    assert completed.returncode == 2
+    assert completed.stderr == "script blocked"
+
+
+def test_guard_command_maps_any_other_script_exit_to_2(tmp_path):
+    _install_script(tmp_path, "import sys\nsys.exit(7)\n")
+
+    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, _python3_bin_dir(tmp_path))
+
+    assert completed.returncode == 2
+    assert "ccpr guard fixture_guard.py: exited 7 -- failed closed" in completed.stderr
+
+
+def test_guard_command_delivers_stdin_to_the_script(tmp_path):
+    _install_script(tmp_path, "import sys\nsys.stdout.write(sys.stdin.read())\n")
+    env = {"PATH": str(_python3_bin_dir(tmp_path)), "CLAUDE_PROJECT_DIR": str(tmp_path)}
+
+    completed = subprocess.run(
+        ["/bin/sh", "-c", hook_command("fixture_guard.py")],
+        env=env,
+        input='{"tool_name": "Bash"}',
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    os.symlink(sys.executable, bin_dir / "python3")
 
-    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, bin_dir)
-
-    assert completed.returncode == 7
-    assert "script reached" in completed.stderr
+    assert completed.returncode == 0
+    assert completed.stdout == '{"tool_name": "Bash"}'
 
 
 def test_context_hook_command_stays_a_bare_python3_invocation():
