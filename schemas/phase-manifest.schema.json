@@ -109,6 +109,12 @@
         }
       ],
       "description": "allowed MCP tool glob patterns (e.g. \"mcp__github__*\"); None = unrestricted"
+    },
+    "may_change": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
   "additionalProperties": false,

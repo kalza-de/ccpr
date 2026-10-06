@@ -64,7 +64,7 @@ def _config(**kwargs):
     return ProjectConfig(version=1, work_items=WorkItemsConfig(provider="files"), companion_level="phase", **kwargs)
 
 
-def _manifest(phase_id, *, exit=None, gate_by=None, read_only=False, tags=None, team=None):
+def _manifest(phase_id, *, exit=None, gate_by=None, read_only=False, tags=None, team=None, may_change=None):
     return PhaseManifest(
         id=phase_id,
         title=phase_id.title(),
@@ -76,6 +76,7 @@ def _manifest(phase_id, *, exit=None, gate_by=None, read_only=False, tags=None, 
         exit=exit or [],
         gate_by=gate_by,
         read_only=read_only,
+        may_change=may_change or [],
     )
 
 
@@ -3598,3 +3599,98 @@ def test_unchanged_criterion_is_known_to_criterion_types_as_unchanged(project, c
     resolution, state = _unchanged_run(project, ccpr_root)
 
     assert gate.criterion_types(resolution, project, state.run, None)["exit[0]"] == "unchanged"
+
+
+# ---------------------------------------------------------------------------
+# default unchanged check for phases with subagents
+# ---------------------------------------------------------------------------
+
+
+def _default_unchanged_run(project, ccpr_root, *, team=("senior-developer",), read_only=False, may_change=None):
+    (project / ".ccpr-local").mkdir()
+    (project / ".ccpr-local" / "recipe.md").write_text("recipe\n")
+    (project / ".claude" / "rules").mkdir(parents=True)
+    (project / ".claude" / "rules" / "one.md").write_text("one\n")
+    (project / "ccpr.config.yml").write_text("version: 1\n")
+    commit_all(project, "protected fixtures")
+    manifest = _manifest("build", team=list(team), read_only=read_only, may_change=may_change)
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    return resolution, runs.start(resolution, "pb", project, ccpr_root)
+
+
+def _default_result(resolution, project, run_id):
+    report = evaluate_report(resolution, project, run_id, None)
+    return next((c for c in report.criteria if c.id == "unchanged"), None)
+
+
+def test_a_phase_with_subagents_passes_the_default_check_when_the_protected_paths_are_untouched(project, ccpr_root):
+    resolution, state = _default_unchanged_run(project, ccpr_root)
+
+    assert _default_result(resolution, project, state.run).status == "pass"
+
+
+@pytest.mark.parametrize(
+    "relative_path",
+    [
+        ".ccpr-local/recipe.md",
+        ".ccpr-local/new/phase.md",
+        "ccpr.config.yml",
+        ".claude/rules/one.md",
+        ".claude/rules/deep/new.md",
+    ],
+)
+def test_a_phase_with_subagents_fails_the_default_check_when_a_protected_path_changes(project, ccpr_root, relative_path):
+    resolution, state = _default_unchanged_run(project, ccpr_root)
+    target = project / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("changed\n")
+
+    result = _default_result(resolution, project, state.run)
+
+    assert result.status == "fail"
+    assert relative_path in result.detail
+
+
+def test_the_default_check_does_not_cover_other_files(project, ccpr_root):
+    resolution, state = _default_unchanged_run(project, ccpr_root)
+    (project / "src.py").write_text("x = 1\n")
+    (project / "docs").mkdir()
+    (project / "docs" / "note.md").write_text("note\n")
+
+    assert _default_result(resolution, project, state.run).status == "pass"
+
+
+def test_a_phase_without_subagents_has_no_default_check(project, ccpr_root):
+    resolution, state = _default_unchanged_run(project, ccpr_root, team=())
+    (project / "ccpr.config.yml").write_text("version: 2\n")
+
+    assert _default_result(resolution, project, state.run) is None
+
+
+def test_a_read_only_phase_has_no_separate_default_check(project, ccpr_root):
+    resolution, state = _default_unchanged_run(project, ccpr_root, read_only=True)
+
+    assert _default_result(resolution, project, state.run) is None
+
+
+def test_a_declared_exception_lets_the_phase_change_that_path(project, ccpr_root):
+    resolution, state = _default_unchanged_run(project, ccpr_root, may_change=["ccpr.config.yml"])
+    (project / "ccpr.config.yml").write_text("version: 2\n")
+
+    assert _default_result(resolution, project, state.run).status == "pass"
+
+
+def test_an_exception_for_one_file_keeps_its_siblings_protected(project, ccpr_root):
+    resolution, state = _default_unchanged_run(project, ccpr_root, may_change=[".claude/rules/constitution.md"])
+    (project / ".claude" / "rules" / "constitution.md").write_text("rules\n")
+    assert _default_result(resolution, project, state.run).status == "pass"
+
+    (project / ".claude" / "rules" / "one.md").write_text("one, edited\n")
+
+    assert _default_result(resolution, project, state.run).status == "fail"
+
+
+def test_the_default_check_is_listed_by_criterion_types(project, ccpr_root):
+    resolution, state = _default_unchanged_run(project, ccpr_root)
+
+    assert gate.criterion_types(resolution, project, state.run, None)["unchanged"] == "unchanged"

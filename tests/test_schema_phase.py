@@ -25,6 +25,31 @@ def test_valid_manifest_loads_without_issues():
     assert instance.steps[1] == ParallelStep(parallel=["review", "test"])
 
 
+def test_may_change_defaults_to_empty():
+    instance, issues = load_dataclass(VALID_MANIFEST, PhaseManifest)
+
+    assert issues == []
+    assert instance.may_change == []
+
+
+def test_may_change_loads_a_list_of_paths():
+    data = {**VALID_MANIFEST, "may_change": ["ccpr.config.yml", "docs/**"]}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert issues == []
+    assert instance.may_change == ["ccpr.config.yml", "docs/**"]
+
+
+def test_may_change_rejects_a_path_outside_the_project():
+    data = {**VALID_MANIFEST, "may_change": ["../elsewhere"]}
+
+    instance, issues = load_dataclass(data, PhaseManifest)
+
+    assert instance is None
+    assert any("may_change" in i.reason for i in issues)
+
+
 def test_gate_by_must_not_be_in_team():
     data = {**VALID_MANIFEST, "gate_by": "senior-developer"}
 
