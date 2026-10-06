@@ -3,6 +3,7 @@ phase's gate compares against to detect whether anything changed.
 """
 
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -222,6 +223,43 @@ def test_compute_baseline_does_not_modify_the_real_index(project):
     assert after == before
     # the staged addition itself must still be staged afterwards
     assert "staged.txt" in after
+
+
+def test_content_tree_hash_writes_nothing_to_the_system_temp_directory(project, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("the content tree hash must not use the system temp directory")
+
+    for name in ("TemporaryDirectory", "NamedTemporaryFile", "mkdtemp", "mkstemp", "gettempdir"):
+        monkeypatch.setattr(tempfile, name, refuse)
+
+    readonly.compute_baseline(project)
+
+
+def test_content_tree_hash_leaves_no_throwaway_index_in_the_git_dir(project):
+    git_dir = project / ".git"
+    before = sorted(p.name for p in git_dir.iterdir())
+
+    readonly.compute_baseline(project)
+
+    assert sorted(p.name for p in git_dir.iterdir()) == before
+
+
+def test_content_tree_hash_removes_its_throwaway_index_when_git_fails(project, monkeypatch):
+    git_dir = project / ".git"
+    before = sorted(p.name for p in git_dir.iterdir())
+    real_run = gitops.run
+
+    def failing_write_tree(repo_root, args, **kwargs):
+        if args[0] == "write-tree":
+            raise gitops.GitError("write-tree failed")
+        return real_run(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run", failing_write_tree)
+
+    with pytest.raises(gitops.GitError):
+        readonly.compute_baseline(project)
+
+    assert sorted(p.name for p in git_dir.iterdir()) == before
 
 
 def test_compute_baseline_raises_when_git_add_fails(project, monkeypatch):
