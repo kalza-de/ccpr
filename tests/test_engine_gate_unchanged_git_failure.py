@@ -136,3 +136,72 @@ def test_a_keyboard_interrupt_is_not_swallowed(project, monkeypatch):
 
     with pytest.raises(KeyboardInterrupt):
         gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
+
+
+def _fail_comparison_naming(path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise OSError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr("ccpr.engine.readonly.changed_paths", fail)
+
+
+def _assert_error_without_private_paths(result, *paths):
+    assert result.status == "error"
+    assert result.detail
+    for path in paths:
+        assert str(path) not in result.detail
+
+
+def test_an_undeterminable_home_directory_still_gives_an_error_result(project, tmp_path, monkeypatch):
+    def no_home(*args, **kwargs):
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr("pathlib.Path.home", no_home)
+    _fail_comparison_naming(tmp_path / "elsewhere" / "file", monkeypatch)
+
+    result = gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
+
+    _assert_error_without_private_paths(result, project, tmp_path)
+    assert "Permission denied" in result.detail
+
+
+def test_an_undeterminable_temp_directory_still_gives_an_error_result(project, monkeypatch):
+    def no_temp():
+        raise FileNotFoundError("No usable temporary directory found")
+
+    monkeypatch.setattr("tempfile.gettempdir", no_temp)
+    _fail_comparison_naming(project / "somewhere" / "index", monkeypatch)
+
+    result = gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
+
+    _assert_error_without_private_paths(result, project)
+    assert "Permission denied" in result.detail
+
+
+def test_a_path_that_cannot_be_resolved_still_gives_an_error_result(project, monkeypatch):
+    _fail_comparison_naming(project / "somewhere" / "index", monkeypatch)
+
+    def cannot_resolve(self, *args, **kwargs):
+        raise OSError(40, "Too many levels of symbolic links")
+
+    monkeypatch.setattr("pathlib.Path.resolve", cannot_resolve)
+
+    result = gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
+
+    _assert_error_without_private_paths(result, project)
+    assert "Permission denied" in result.detail
+
+
+def test_a_failing_detail_construction_gives_a_fixed_path_free_error_detail(project, monkeypatch):
+    _fail_comparison_naming(project / "somewhere" / "index", monkeypatch)
+
+    def broken(*args, **kwargs):
+        raise ValueError(f"broken near {project}")
+
+    monkeypatch.setattr(gate, "_without_absolute_paths", broken)
+
+    result = gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
+
+    _assert_error_without_private_paths(result, project)
+    assert "PermissionError" in result.detail
+    assert "ValueError" not in result.detail
