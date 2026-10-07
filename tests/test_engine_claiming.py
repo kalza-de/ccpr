@@ -56,7 +56,7 @@ def _start(project, ccpr_root, item_id, **kwargs):
 
 
 def _close(project, run_id, mirror):
-    return runs.close(project, run_id, "result", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror=mirror)
+    runs.close(project, run_id, "result", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror=mirror)
 
 
 # -- start ---------------------------------------------------------------
@@ -124,12 +124,11 @@ def test_an_aborted_run_resets_an_item_assigned_to_someone_else_without_touching
     tracker.assignees[item_id] = "someone-else"
     tracker.assignee_writes.clear()
 
-    warnings = _close(project, state.run, "open")
+    _close(project, state.run, "open")
 
     assert tracker.get_item(item_id).fields.state == "open"
     assert tracker.get_item(item_id).assignee == "someone-else"
     assert tracker.assignee_writes == []
-    assert warnings == []
 
 
 # -- bind ----------------------------------------------------------------

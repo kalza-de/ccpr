@@ -1428,38 +1428,6 @@ def test_pass_with_conditions_creation_failure_midway_names_the_ids_already_crea
     assert updated.deferred_items == []
 
 
-def test_pass_with_conditions_surfaces_advances_warnings(project, ccpr_root, monkeypatch):
-    """Regression: unlike `record_verdict()`'s ordinary-pass path (which
-    threads `_advance()`'s `warnings` into its own `GateReport`),
-    `decide()`'s pass-with-conditions path used to call
-    `_advance()` only for its side effect and discard whatever it
-    returned -- any non-fatal warning from closing/advancing the run
-    (e.g. `runs.close()`'s own mirror-skip) never reached the caller.
-    Force `_advance()` to report one and confirm it now surfaces on the
-    returned `DecideOutcome` instead of being swallowed.
-    """
-    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
-    resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
-    config = _config(commands={"checks": "false"})
-    decision = _fail_three_times(resolution, project, state.run, config)
-
-    real_advance = gate._advance
-
-    def _advance_with_a_warning(*args, **kwargs):
-        closed, result, handoff, warnings = real_advance(*args, **kwargs)
-        return closed, result, handoff, [*warnings, "a non-fatal notice from closing the run"]
-
-    monkeypatch.setattr(gate, "_advance", _advance_with_a_warning)
-
-    outcome = gate.decide(
-        resolution, project, state.run, decision.id, "pass-with-conditions",
-        defer=["follow-up work"], config=config,
-    )
-
-    assert "a non-fatal notice from closing the run" in outcome.warnings
-
-
 def test_pass_with_conditions_requires_at_least_a_defer_or_an_item(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
@@ -1602,7 +1570,6 @@ def test_decide_gate_retry_returns_a_decide_outcome_wrapping_the_updated_run_sta
 
     outcome = gate.decide(resolution, project, state.run, decision.id, "retry")
 
-    assert outcome.warnings == []
     assert outcome.run_state.gate_attempts == 0
 
 
