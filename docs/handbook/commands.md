@@ -88,47 +88,40 @@ and `--help`.
 
 ### Who may run what
 
-A human in a normal terminal is never restricted by the hooks. In Claude Code
-the state guard decides by the text of the Bash command:
+A human in a normal terminal is never restricted. In Claude Code the
+permission rules and the human-decision hook decide; everything else is a
+request in the agent and step texts, not enforced:
 
-| Commands | Main session | Subagent |
+| Commands | Who | How |
 | --- | --- | --- |
-| `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `inbox ingest\|mark-seen\|resolve` | yes | denied |
-| `decide`, `runs abandon`, `runs upgrade`, `gate --judge` on a `manual` criterion | asks the human (permission prompt) | denied |
-| `sprint run` | denied (every Claude Code session) | denied |
-| `item add`, `item set`, `milestone add` | yes | only `konzeptor` and `project-planner`, and only with `--state open` or no `--state` |
-| `item ask` | yes | every role |
-| `item resolve` | yes | only `senior-developer` |
-| `item accept`, `item reject` | yes | denied |
-| `config write`, `config propose-mappings` | yes | denied |
-| `status`, `next`, `roadmap`, `runs` (list), `inbox` (list), `item show\|list`, `milestone list`, `sprint list\|next-item`, `config detect\|show`, `check` | yes | yes |
-| `init`, `start` | yes | no hook rule names them |
+| `decide`, `runs abandon`, `runs upgrade`, `gate --judge` on a `manual` criterion | the human only | permission prompt (`ask` rules plus the human-decision hook) |
+| `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
+| `sprint run` | the human, in a terminal | request: never from a Claude Code session |
+| `item add`, `item set`, `milestone add` | main session and the planning agents (`konzeptor`, `project-planner`), a planning agent only with `--state open` | request |
+| `item ask` | every role | request |
+| `item resolve` | `senior-developer` and the main session | request |
+| `item accept`, `item reject` | main session | request |
+| `config write`, `config propose-mappings` | main session | request; a config change fails the gate criterion `unchanged` |
+| `status`, `next`, `roadmap`, `runs` (list), `inbox` (list), `item show\|list`, `milestone list`, `sprint list\|next-item`, `config detect\|show`, `check`, `init`, `start` | everyone | open |
 
 - A permission prompt cannot be shown in the modes `bypassPermissions` and
   `dontAsk`; the four human-only actions are denied there. For `gate --judge`
-  the guard reads the due gate to see whether a judged criterion is `manual`;
-  if it cannot tell, it asks too. Whether `claude -p` shows a prompt is not
-  verified live.
-- The hooks allow `item ask` to every role and `item resolve` to
-  `senior-developer`, but the sprint build step has the orchestrator run every
-  `ccpr` command itself; subagents report in their result text. See
+  the hook reads the due gate to see whether a judged criterion is `manual`;
+  if it cannot tell, it asks too. The hook recognises the command by the
+  basename `ccpr` at command position, after env assignments, in every part of
+  a compound command, so `.ccpr/bin/ccpr decide ...` and `FOO=1 ccpr decide ...`
+  ask like `ccpr decide ...`; variables, `eval` and `sh -c` are not followed
+  ([ADR 0010](../adr/0010-wall-check-request.md)).
+- The sprint build step has the orchestrator run every `ccpr` command itself;
+  subagents report in their result text. See
   [the software-project recipe](recipes/software-project.md).
-- Matching is over the whole command text, so a quoted mention of an engine
-  command (a commit message, an `item ask` text) can be denied to a subagent.
-  The agent rewords it.
-- A Bash command that names protected state (`.ccpr-state`, `.git`, `.ccpr`,
-  `ccpr/sessions`) is denied, reads included. Read state through ccpr commands
-  or the Read tool. The file and Bash protection rules:
-  [storage](storage.md#protection).
+- The permission rules `init` merges into `.claude/settings.json`, and what
+  they protect: [storage](storage.md#protection).
 
-**Unattended sessions.** `sprint run` sets `CCPR_UNATTENDED=1` for every session
-it starts; nothing a session runs can change that for the hooks. Then the four
-human-only actions are denied outright (no prompt; the message says to ask in
-the ticket with `ccpr item ask` and stop with the item), and in the main
-session `item add|set --state` accepts only `open` and `in-progress` (`done`
-comes from `item accept`, `resolved` from `item resolve`, `ready` is a human's
-decision). The additional file and Bash restrictions of this mode are in
-[storage](storage.md#protection).
+**Unattended sessions.** The headless sessions of `sprint run` run with the
+runner's allow-list (below). A prompt cannot be answered there, so the
+human-only actions are denied; ask in the ticket with `ccpr item ask` and stop
+with the item.
 
 ## Setup and validation
 
@@ -616,7 +609,7 @@ ccpr sprint run [--project <dir>] [--run <run-id>] [--timeout <seconds>]
 
 The sprint runner: one fresh headless session per pickable item, one after the
 other, then a closing session when nothing is pickable. **Human only, in a
-terminal**; denied in every Claude Code session. No `--json`. `--timeout`
+terminal**, never from a Claude Code session. No `--json`. `--timeout`
 (default `10800` seconds, must be positive) kills a session that runs longer.
 
 It refuses before starting anything unless a `claude` binary is found, a config
@@ -631,8 +624,8 @@ step), a sprint is recorded, the tracker can write `open`, `in-progress`,
 Each session is a headless `claude -p` run in the project root with
 `--permission-mode acceptEdits` (never a bypass mode), an allow-list limited to
 `ccpr`, the git forms the build step uses (no `git push`, `reset`, `clean`,
-`config`, `branch -D` or `worktree prune`), `cd` and the project's test command,
-and `CCPR_UNATTENDED=1`. The runner changes project state in one way only: when
+`config`, `branch -D` or `worktree prune`), `cd` and the project's test command.
+The runner changes project state in one way only: when
 a session ends without a result it parks the item with the same engine call as
 `ccpr item ask` (question under `## Open Questions`, item back to `open`). It
 also writes a session binding and a log file per session; all other writes come

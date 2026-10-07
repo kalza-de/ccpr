@@ -70,12 +70,13 @@ message asks for the project state. It needs a terminal.
   that must exist, a review by another agent, a confirmation by the human)
   and passes only when all hold. After three failures the human decides:
   retry, pass with conditions, or abort.
-- **Guards.** Hooks block what a recipe does not allow: a subagent outside
-  the phase's team, writes by subagents to the engine's state, rules and
-  configuration (the engine's own state and `.ccpr/` are denied to the main
-  session too), and engine transitions by anyone but the main session. They are guard rails
-  against mistakes, not a sandbox against a hostile agent. See
-  [protection](docs/handbook/storage.md#protection).
+- **Guards.** Two hooks block what a recipe does not allow: a subagent
+  outside the phase's team, and a decision only the human may take (a gate
+  decision, abandoning a run, confirming a manual criterion) without a
+  permission prompt. Permission rules deny writes to the run files and the
+  settings; the gate checks that rules, config and local recipes stay
+  unchanged. They are guard rails against mistakes, not a sandbox against a
+  hostile agent. See [protection](docs/handbook/storage.md#protection).
 
 You rarely type `ccpr` commands yourself: the orchestrator drives the
 engine. The terminal is for when a run is stuck, for debugging and for

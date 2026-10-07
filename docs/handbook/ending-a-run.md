@@ -41,8 +41,9 @@ ccpr is built so that an interruption normally leaves nothing to clean up.
 - **Version drift.** A run pins the ccpr checkout it started under. If the
   checkout moved, commands that advance the run refuse with exit 4 (2.3).
 
-**Who runs a repair.** Inside Claude Code, repairs that touch protected paths
-need the `!` prefix, for example
+**Who runs a repair.** Inside Claude Code, the deny rule on
+`.ccpr-state/runs/**` can refuse a repair that writes a run file; run it with
+the `!` prefix, for example
 `! git checkout -- .ccpr-state/runs/bugfix-3f2a.md`; see
 [storage](storage.md#protection). In a normal terminal no prefix is needed.
 
@@ -135,7 +136,7 @@ Use `ccpr runs`, then `ccpr runs select <run-id>` (main session; needs
 A run ends in exactly one of the ways below. There is deliberately no
 `ccpr runs close`. A session cannot end a run on its own: `decide`,
 `runs abandon` and `runs upgrade` are human-only (a permission prompt in the
-main session, denied for subagents and unattended sessions; see
+main session, denied where no prompt can be shown, such as the runner's headless sessions; see
 [commands](commands.md)). Whether a headless `claude -p` session outside the
 runner shows or denies that prompt is not verified live.
 
@@ -221,7 +222,7 @@ leaves the run closed and prints the repair (section 2.4).
 ## 4. The sprint runner: interruption and stops
 
 `ccpr sprint run` runs one headless `claude` session per item, one after the
-other. A human starts it in a terminal; every Claude Code session is denied it.
+other. A human starts it in a terminal, never a Claude Code session.
 The runner keeps no state between calls. It leaves the item states in the
 tracker, the branches `item/<id>` and worktrees `../<project>.worktrees/<id>`,
 the sprint document, and one log per session under

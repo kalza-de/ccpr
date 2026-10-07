@@ -48,10 +48,15 @@ protect files.
 
 - **Team guard**: only the core pack, the phase team and the judges may
   start ([ADR 0005](0005-team-mcp-guards-and-context-hooks.md)).
-- **Human-decision prompt for judging**: judging a `manual` criterion with
-  `ccpr gate --judge` raises a permission prompt. This stays a hook because
-  it must know the criterion's type; it recognises ccpr's own command, not
-  arbitrary paths in arbitrary Bash lines.
+- **Human-decision prompt** (`human_guard`): judging a `manual` criterion with
+  `ccpr gate --judge` raises a permission prompt. This is a hook because it
+  must know the criterion's type. The same hook asks for `ccpr decide`,
+  `ccpr runs abandon` and `ccpr runs upgrade` when they are called in a form
+  the `ask` rules below do not match (see
+  [Decide and abandon through a path or an env prefix](#decide-and-abandon-through-a-path-or-an-env-prefix)).
+  It reads the Bash line per part of a compound command and recognises the
+  basename `ccpr` at command position; it does not follow variables, `eval`
+  or `sh -c`.
 - Both guards run inside the fail-closed harness of ADR 0001 (every failure
   blocks, including a missing `ccpr` executable,
   [ADR 0009](0009-installation-as-a-python-package.md)).
@@ -62,7 +67,8 @@ protect files.
 - **Human-decision prompt for `decide` and `abandon`**: `ask` rules
   `Bash(ccpr decide:*)` and `Bash(ccpr runs abandon:*)`. Verified live: they
   prompt interactively, also in auto mode, and are a denial in every headless
-  mode, `bypassPermissions` included.
+  mode, `bypassPermissions` included. They only match a call that starts with
+  the word `ccpr`; the hook above covers the other spellings.
 - Deny rules for writes to run files and to the settings files, written as
   `Edit(...)` rules: `Edit(.ccpr-state/runs/**)`,
   `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)` (the
@@ -119,6 +125,27 @@ before the content bases existed falls back to the commit it records
 - **Ignored files** are invisible to git: the settings are covered by the
   deny rule, the agent copies by the session-start comparison
   ([ADR 0009](0009-installation-as-a-python-package.md)).
+
+### Decide and abandon through a path or an env prefix
+
+The `ask` rules match a call only when it starts with the word `ccpr`.
+`.ccpr/bin/ccpr decide ...`, an absolute path or `FOO=1 ccpr decide ...` match
+neither an `ask` nor an `allow` rule. In default mode that prompts anyway; in
+auto mode, the human's normal mode, it probably does not.
+
+Decided 07.10.2026: **the human-decision hook also covers `ccpr decide` and
+`ccpr runs abandon` in these forms** (and `runs upgrade`, which it already
+asked for). It recognises the basename `ccpr` at command position, after any
+leading env assignments, per part of a compound command, and raises the
+permission prompt like for judging; in a mode that cannot prompt it denies.
+Any error in the guard blocks (constitution C4). The plain `ask` rules stay.
+
+Why a hook, and not accepting the gap: auto mode is the human's normal mode,
+and an over-eager agent whose `ccpr decide` was refused will try the path form
+next. The human-only decisions are exactly where the wall must hold, and
+command position is cheap to recognise. Accepted residual: variable
+indirection, `eval`, `sh -c '...'` and `python -m ccpr.cli decide` are not
+seen. This is a guard rail for an over-eager agent, not a sandbox.
 
 ### What goes away
 

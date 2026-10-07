@@ -271,6 +271,6 @@ shows the diff against the current file before it changes anything.
   failure instead of falling back to "no tracker". `ccpr config show` says
   whether a credentials entry exists, never the token.
 - **Some commands are main-session only.** `config write` and
-  `config propose-mappings` are denied to subagents, and the state guard
-  limits shell commands that name protected paths. See
+  `config propose-mappings` are for the main session only (a request to
+  subagents; a config change fails the gate criterion `unchanged`). See
   [who may run what](../commands.md#who-may-run-what).

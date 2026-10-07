@@ -265,7 +265,7 @@ back to pick the same item again.
 ## The unattended runner
 
 `ccpr sprint run` is human-only. Start it in a terminal after the start step,
-outside any Claude Code session (it is denied there), and leave the checkout
+outside any Claude Code session, and leave the checkout
 alone while it runs. It works only while the run's current step is the
 `build` step, the only step that declares itself unattended. Flags, exit
 codes, preconditions and logs: [commands](../commands.md#ccpr-sprint-run).
@@ -299,8 +299,7 @@ parked (open with questions, each question shown) and anything else
 
 The orchestrator writes `## Sprint Decision` and commits what the agents
 learned during the build (`.claude/agent-memory/`), each file by explicit
-path; this step stays interactive because an unattended session may not name
-`.claude` in a command. Then come the
+path; this step stays interactive. Then come the
 retro, the whole-sprint holistic review and the gate. If the holistic review
 says "changes required", the developer fixes the findings and the review is
 repeated; the retro is not repeated.

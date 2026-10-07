@@ -73,8 +73,8 @@ In this order: the ccpr checkout, every path under `recipe_sources` in
 project. A project may add new recipe and phase ids but never redefine an
 existing one. Agents load only from the checkout's `agents/`; `.ccpr-local/`
 can refer to existing agents but cannot add new ones. Put process changes in
-`.ccpr-local/`, never inside `.ccpr/`: the state guard denies every write
-there.
+`.ccpr-local/`, never inside `.ccpr/`: it is a git submodule, updated with
+`git submodule`, never edited by hand.
 
 ## B. The project repo
 
@@ -143,8 +143,8 @@ else you staged stays staged):
 
 `.ccpr-state/inbox/incoming/` has its own `.gitignore`, so filed findings stay
 untracked and do not make the checkout look dirty. File findings in the main
-checkout, never in an item worktree: the state guard denies it, because the
-copy is lost when the worktree is removed.
+checkout, never in an item worktree: a copy there is lost when the
+worktree is removed.
 
 The sprint runner and the build step recognise a merged item by the merge
 commit naming it as `(<id>)`, not by branch ancestry, because a fresh branch
@@ -159,9 +159,8 @@ with no commits of its own looks merged.
 
 A file in `.claude/agents/` that is not a previous `init` copy is reported as
 a conflict and never overwritten. A project's own agents stay untouched, but
-ccpr cannot use them: recipes can only name ccpr's own agents, the team guard
-blocks any other subagent, and the state guard denies every file write by a
-subagent it has no ccpr agent definition for.
+ccpr cannot use them: recipes can only name ccpr's own agents, and the team
+guard blocks any other subagent.
 
 `init` commits only its `.ccpr-state` scaffold (the `.gitkeep` files and the
 two `.gitignore` files in `.ccpr-state/` and `.ccpr-state/inbox/incoming/`) as
@@ -195,7 +194,6 @@ worktrees. These files are personal and machine-local.
 | --- | --- | --- |
 | `CCPR_SESSION_ID` | The session id. Without it a run is selected but not bound, and `runs select` fails with exit 2. | Session-start hook |
 | `CCPR_CONFIG_DIR` | Overrides the credentials directory | You |
-| `CCPR_UNATTENDED=1` | Marks a session started by the sprint runner; the hooks switch to the stricter mode under [Protection](#protection) | `ccpr sprint run`, for every session it starts |
 
 The session-start hook also puts the checkout's `bin/` on the session's `PATH`
 (via `CLAUDE_ENV_FILE`), so a session runs a bare `ccpr` from any directory.
@@ -228,10 +226,13 @@ metadata under `<git common dir>/worktrees/`.
 
 ## Protection
 
-Several independent layers keep agents away from state. They are guard rails
-against mistakes, not a sandbox against a deliberately hostile agent. Design
-and limits: [write protection layers](../adr/0001-write-protection-layers.md)
-and [team and MCP guards](../adr/0005-team-mcp-guards-and-context-hooks.md).
+Three levels keep agents away from state: a **wall** (a hook or a Claude Code
+permission rule that blocks at once), a **check** (a deterministic test at the
+gate) and a **request** (prompt text). They are guard rails against an
+over-eager agent, not a sandbox against a deliberately hostile one. Design and
+limits: [wall, check, request](../adr/0010-wall-check-request.md). The
+earlier hook-based model is in
+[write protection layers](../adr/0001-write-protection-layers.md).
 
 ### Hooks that `init` registers
 
@@ -242,77 +243,35 @@ Context hooks never block. Who may run which `ccpr` command is in
 | Hook | Protects or provides |
 | --- | --- |
 | Team guard | Which subagents may start: the run's current team, its gate and review judges (including the definition-of-done judges once that is due) and a small core pack (`project-guide`, `wingman`, `Explore`, `claude-code-guide`). With no run bound, only the core pack. |
-| State guard | Files and Bash, as described below |
+| Human-decision guard | Asks the human before `ccpr decide`, `ccpr runs abandon`, `ccpr runs upgrade` and `ccpr gate --judge` on a `manual` criterion, in every spelling of the command (a path, an env prefix, one part of a compound command) |
 | MCP guard | Limits MCP tools per phase (`mcp_tools`) |
 | Session start, prompt submit | Inject the orchestrator brief, open runs and a one-line status |
 | Subagent start | Gives each subagent the constitution rules and points it to its step document |
 
-### Who may write what (Claude tools)
+### Permission rules
 
-Applies to `Write`/`Edit` calls in Claude Code. Humans in a normal terminal
-are not affected.
+`init` merges these rules into `.claude/settings.json`:
 
-| Path | Main session | Subagent |
-| --- | --- | --- |
-| `.ccpr-state/runs/**` | denied | denied |
-| `.ccpr-state/inbox/incoming/<name>.md` | create only (`Write`) | create only, if the agent has `Write` |
-| Rest of `.ccpr-state/**` | denied | denied |
-| `.ccpr/**` | denied | denied |
-| `.git/**` and the git common dir | denied | denied |
-| `.ccpr-local/**`, `ccpr.config.yml`, `.claude/settings*.json`, `.claude/rules/**` | allowed | denied |
-| `.claude/agent-memory/**` | allowed | own directory only |
-| Anything else in the project | allowed | agents with `Write`/`Edit` only; a read-only agent may write just its own agent memory |
+- deny: `SendMessage`, `Edit(.ccpr-state/runs/**)`,
+  `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)` (an
+  `Edit` rule also stops the Write tool and a Bash redirect into the path);
+- ask: `Bash(ccpr decide:*)`, `Bash(ccpr runs abandon:*)`;
+- allow: `Bash(ccpr:*)`.
 
-A subagent with no ccpr agent definition is denied every write. Paths are
-resolved (symlinks, `..`) and compared case-insensitively; a protected path
-that is itself a symlink elsewhere stays protected.
-
-### Bash
-
-A Bash command that names `.ccpr-state`, `.ccpr`, `ccpr/sessions` or `.git` is
-denied, reads included. `.ccpr` and `.git` count as whole path words: `cd
-.ccpr`, `git -C .ccpr` and `ls .ccpr` are denied; `.ccpr-local`, `.gitignore`
-and `my.ccpr` are not. The main session reads these files with `Read` by their
-known path (step document paths come from `ccpr next --json`), or uses
-`ccpr status`. A current Claude Code main session has no `Grep` or `Glob`; a
-subagent whose tools list includes them may use them.
-
-Two exemptions: invoking `.ccpr/bin/ccpr`, and the fixed setup commit
-(`git add -- <paths>` and `git commit -m "chore: set up ccpr" -- <paths>`,
-main session only, not unattended). A subagent's Bash may additionally not
-name `.ccpr-local`, `ccpr.config.yml` or `.claude`.
+Everything else in the project is not blocked by a hook. A change to
+`.ccpr-local/`, `ccpr.config.yml` or `.claude/rules/**` by a phase with
+subagents is caught by the gate criterion `unchanged`; a run file that differs
+from `HEAD` is caught at the gate. Which role may run which `ccpr` command,
+and that nothing writes to `.git/`, are requests in the agent and step texts.
 
 ### Item worktrees
 
-A path inside a linked worktree of the project, even one outside the project
-folder, gets the same zone rules relative to that worktree's root, and the
-stricter decision wins. The worktree is not an unprotected copy of
-`.ccpr-state/`, `.claude/rules/` and the rest. Any other path outside the
-project and its linked worktrees is not restricted by the state guard, except
-the git common dir.
-
-Beyond the guard:
-
-- The build step tells the main session not to merge a branch that touches
-  `.ccpr-state/`, `.claude/` (except `.claude/agent-memory/`), `.ccpr-local/`,
-  `ccpr.config.yml` or the `.ccpr` pointer, and to ask a human instead.
-- The sprint runner stops if a commit that is not an engine commit
-  (`chore(ccpr): ...`) changed any of those paths. Agent memory is exempt and
-  never counts as a dirty checkout. See [ending a run](ending-a-run.md).
-
-### Unattended sessions
-
-Sessions started by `ccpr sprint run` carry `CCPR_UNATTENDED=1`, and the main
-session's rules get stricter:
-
-- `.ccpr-local/**`, `ccpr.config.yml`, `.claude/settings*.json` and
-  `.claude/rules/**` are denied as for a subagent.
-- A Bash command may not name `.ccpr-local`, `.claude` or `ccpr.config.yml`.
-- `.claude/agent-memory/**` stays writable with `Write`/`Edit`.
-- The setup commit is not allowed.
-
-Not verified live: whether the hooks receive this variable inside a headless
-`claude -p` session.
+The build step tells the main session not to merge a branch that touches
+`.ccpr-state/`, `.claude/` (except `.claude/agent-memory/`), `.ccpr-local/`,
+`ccpr.config.yml` or the `.ccpr` pointer, and to ask a human instead. The
+sprint runner stops if a commit that is not an engine commit
+(`chore(ccpr): ...`) changed any of those paths. Agent memory is exempt and
+never counts as a dirty checkout. See [ending a run](ending-a-run.md).
 
 ## Merge conflicts
 
