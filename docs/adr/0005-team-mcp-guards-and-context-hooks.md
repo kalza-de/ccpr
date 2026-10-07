@@ -3,7 +3,7 @@
 - Status: Accepted, partly superseded by [ADR 0010](0010-wall-check-request.md) (target state, not yet implemented)
 - Date: 29.09.2026
 
-> **Partly superseded.** [ADR 0010](0010-wall-check-request.md) removes the MCP tool guard and the state-guard protection of `.claude/settings.json` (replaced by a Claude Code deny rule). The team guard, the human-decision prompt and the context hooks stay; hooks become `ccpr hook <name>` subcommands ([ADR 0009](0009-installation-as-a-python-package.md)).
+> **Partly superseded.** [ADR 0010](0010-wall-check-request.md) removes the MCP tool guard and the state-guard protection of `.claude/settings.json` (replaced by a Claude Code deny rule). The team guard and the context hooks stay; the human-decision prompt is an `ask` rule, no longer a hook; hooks become `ccpr hook <name>` subcommands ([ADR 0009](0009-installation-as-a-python-package.md)).
 
 ## Context
 
@@ -104,7 +104,7 @@ stays, and the session must not be locked out. Per reader:
 
 - Team guard: core pack only (blocks other agents: "no run is bound").
 - MCP guard: unrestricted. There is no phase to restrict by; deliberate.
-- `gate --judge` from the main session: no run, so a human confirms.
+- `gate-manual`: an `ask` rule, so a human always confirms, bound or not.
 - Status line and `SessionStart`: shown as unbound; `SubagentStart`: nothing.
 
 Only a close in this checkout deletes bindings (every session's binding to
@@ -144,7 +144,7 @@ normal/degrades-gracefully tests (`tests/test_hook_context_coverage.py`).
 
 ## Accepted risks
 
-- Both guards inherit the limits in ADR 0001; they judge intent at
+- The team guard and the MCP guard inherit the limits in ADR 0001; they judge intent at
   decision time.
 - The team guard decides on the requested `tool_input.subagent_type`, not on
   who is calling: it never reads `agent_type` or `agent_id`, so the main

@@ -15,5 +15,5 @@ until then the records they supersede describe the current code.
 - [0007](0007-recipe-and-phase-model.md): recipe and phase format, fixed order, extension by new names
 - [0008](0008-project-knowledge-and-instincts.md): instincts as reviewed commits in native Claude Code locations
 - [0009](0009-installation-as-a-python-package.md): ccpr as a Python package installed per machine, project knowledge stays in the project, versions, permission mode
-- [0010](0010-wall-check-request.md): the protection model: wall, check, request; two guards left, the `unchanged` gate criterion
+- [0010](0010-wall-check-request.md): the protection model: wall, check, request; one guard left, the `unchanged` gate criterion
 - [0011](0011-less-engine-machinery.md): no claiming, unconditional resets, conditional passes only with an existing item, soft run-file trust, provider interface in the core
