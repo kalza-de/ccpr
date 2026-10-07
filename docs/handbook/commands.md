@@ -33,7 +33,7 @@ and ignored (`runs`, `runs start`, `runs select`, `runs abandon`, `inbox`,
 
 `runs`, `step`, `inbox`, `item`, `milestone`, `sprint` and `config` are groups.
 The subcommand must be the first argument after the group name, spelled in
-full: `ccpr runs --json abandon x` is a usage error, because the hooks look for
+full: `ccpr runs --json abandon x` is a usage error, because the ask rules match
 `ccpr runs abandon` in exactly that spelling. Flags may be abbreviated
 (`--proj`). `ccpr runs` and `ccpr inbox` alone list; `sprint`, `item`,
 `milestone`, `step` and `config` alone are usage errors. `ccpr` alone prints the
@@ -89,12 +89,12 @@ and `--help`.
 ### Who may run what
 
 A human in a normal terminal is never restricted. In Claude Code the
-permission rules and the human-decision hook decide; everything else is a
+permission rules decide; everything else is a
 request in the agent and step texts, not enforced:
 
 | Commands | Who | How |
 | --- | --- | --- |
-| `decide`, `runs abandon`, `runs upgrade`, `gate --judge` on a `manual` criterion | the human only | permission prompt (`ask` rules plus the human-decision hook) |
+| `decide`, `runs abandon`, `runs upgrade`, `gate-manual` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
 | `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
 | `item add`, `item set`, `milestone add` | main session and the planning agents (`konzeptor`, `project-planner`), a planning agent only with `--state open` | request |
@@ -105,12 +105,9 @@ request in the agent and step texts, not enforced:
 | `status`, `next`, `roadmap`, `runs` (list), `inbox` (list), `item show\|list`, `milestone list`, `sprint list\|next-item`, `config detect\|show`, `check`, `init`, `start` | everyone | open |
 
 - A permission prompt cannot be shown in the modes `bypassPermissions` and
-  `dontAsk`; the four human-only actions are denied there. For `gate --judge`
-  the hook reads the due gate to see whether a judged criterion is `manual`;
-  if it cannot tell, it asks too. The hook recognises the command by the
-  basename `ccpr` at command position, after env assignments, in every part of
-  a compound command, so `.ccpr/bin/ccpr decide ...` and `FOO=1 ccpr decide ...`
-  ask like `ccpr decide ...`; variables, `eval` and `sh -c` are not followed
+  `dontAsk`; the four human-only actions are denied there. `init` writes one
+  `ask` rule per action and one for the `.ccpr/bin/ccpr` form. An env prefix, an
+  absolute path, a variable or `eval` can get around a rule; that is accepted
   ([ADR 0010](../adr/0010-wall-check-request.md)).
 - The sprint build step has the orchestrator run every `ccpr` command itself;
   subagents report in their result text. See
@@ -120,7 +117,7 @@ request in the agent and step texts, not enforced:
 
 **Unattended sessions.** The headless sessions of `sprint run` run with the
 runner's allow-list (below). A prompt cannot be answered there, so the
-human-only actions are expected to be refused (the hook's `ask` in a headless
+human-only actions are expected to be refused (the `ask` rule in a headless
 session, since the allow-list does not make them exempt); to be verified live
 (IC-186), in particular for the path form `.ccpr/bin/ccpr decide`. Ask in the ticket with `ccpr item ask` and stop with the item.
 
@@ -455,7 +452,7 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
 
 | Flag | Meaning |
 | --- | --- |
-| `--judge <id>=pass\|fail[:note]` | Judge a pending criterion. Repeatable. |
+| `--judge <id>=pass\|fail[:note]` | Judge a pending criterion other than a `manual` one (that is `ccpr gate-manual`). Repeatable. |
 | `--non-interactive` | Never prompt, even on a terminal. |
 
 - On a terminal, pending `manual` criteria are prompted `[y/n]` even without
@@ -481,6 +478,14 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
   verdict.
 
 Exit: `0` passed or open report, `1` failed verdict, `2` judge errors, `4` drift.
+`--judge` on a `manual` criterion is a judge error that names `ccpr gate-manual`.
+
+#### `ccpr gate-manual`
+
+The same command and flags as `ccpr gate`, except that `--judge` also takes
+`manual` criteria: all pending criteria of the gate, manual and others, in one
+call. It stores no verdict beforehand and adds no run state. It has its own
+`ask` rule, so Claude Code puts the question to the human.
 
 #### The default `unchanged` check and `may_change`
 

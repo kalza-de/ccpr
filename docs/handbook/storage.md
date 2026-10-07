@@ -243,7 +243,6 @@ Context hooks never block. Who may run which `ccpr` command is in
 | Hook | Protects or provides |
 | --- | --- |
 | Team guard | Which subagents may start: the run's current team, its gate and review judges (including the definition-of-done judges once that is due) and a small core pack (`project-guide`, `wingman`, `Explore`, `claude-code-guide`). With no run bound, only the core pack. |
-| Human-decision guard | Asks the human before `ccpr decide`, `ccpr runs abandon`, `ccpr runs upgrade` and `ccpr gate --judge` on a `manual` criterion, in every spelling of the command (a path, an env prefix, one part of a compound command) |
 | MCP guard | Limits MCP tools per phase (`mcp_tools`) |
 | Session start, prompt submit | Inject the orchestrator brief, open runs and a one-line status |
 | Subagent start | Gives each subagent the constitution rules and points it to its step document |

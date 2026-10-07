@@ -48,7 +48,7 @@ Each principle comes with the reason for it.
   and repetitions, so the process is data that can be validated, not habit.
 - **The orchestrator leads, the human decides.** You talk in natural
   language. Human-only actions (`ccpr decide`, `ccpr runs abandon` and
-  judging a `manual` criterion with `ccpr gate --judge`) raise a permission
+  judging a `manual` criterion with `ccpr gate-manual`) raise a permission
   prompt, so an agent cannot decide for you
   ([ADR 0010](adr/0010-wall-check-request.md)).
 - **Fixed order, no deviations.** Someone who needs another process uses or
@@ -184,7 +184,7 @@ Summary of [ADR 0009](adr/0009-installation-as-a-python-package.md).
 | Work item, epic, milestone, sprint | A work item is a tracked unit of work (epic, story, bug, task). An epic groups items and, for a run that has one, is the run's work item; a milestone is a project-wide version; a sprint is a project-wide named batch ([ADR 0002](adr/0002-work-items-and-conditional-gate-passes.md)). |
 | Provider | The module that connects a work-item tracker (`files`, `youtrack`), behind an interface in the core ([ADR 0011](adr/0011-less-engine-machinery.md)). |
 | Inbox | Where agents file findings outside their own step ([ADR 0004](adr/0004-run-state-flow-and-gate-engine.md)). |
-| Guard | A hook that enforces a wall. Two remain: the team guard and the human-decision prompt ([ADR 0010](adr/0010-wall-check-request.md)). |
+| Guard | A hook that enforces a wall. One remains: the team guard ([ADR 0010](adr/0010-wall-check-request.md)). |
 | Check | A deterministic check at the gate that makes a deviation visible instead of forbidding it beforehand ([ADR 0010](adr/0010-wall-check-request.md)). |
 | Retro | The shared phase in which the orchestrator reflects on the run and records instincts. |
 | Instinct | A lesson from a run, recorded as a reviewed commit with an `Instinct:` trailer ([ADR 0008](adr/0008-project-knowledge-and-instincts.md)). |

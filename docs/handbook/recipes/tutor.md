@@ -82,8 +82,8 @@ Two gates, one after the other:
    concept is understood"**. Only you can confirm it.
    - In a terminal, `ccpr gate` asks `[y/n]`.
    - In a Claude Code session the orchestrator runs
-     `ccpr gate --judge 'dod[0]=pass'`. The hooks turn this into a permission
-     prompt for you. Approve it only if you really understood. If your
+     `ccpr gate-manual --judge 'dod[0]=pass'`. An `ask` rule turns this into a
+     permission prompt for you. Approve it only if you really understood. If your
      session mode cannot show a permission prompt, answer in a terminal; see
      [commands](../commands.md#who-may-run-what).
 

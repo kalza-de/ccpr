@@ -1,6 +1,6 @@
-"""The ask rules and the human-decision hook match subcommand names literally
-(`ccpr runs abandon`), so the parsers must too: a prefix argparse resolved to the
-real subcommand (`runs aband`) would run a guarded action without them seeing its name.
+"""The ask rules match subcommand names literally (`ccpr runs abandon`), so the
+parsers must too: a prefix argparse resolved to the real subcommand
+(`runs aband`) would run a guarded action without a rule seeing its name.
 """
 
 import pytest

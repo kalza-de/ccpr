@@ -48,27 +48,19 @@ protect files.
 
 - **Team guard**: only the core pack, the phase team and the judges may
   start ([ADR 0005](0005-team-mcp-guards-and-context-hooks.md)).
-- **Human-decision prompt** (`human_guard`): judging a `manual` criterion with
-  `ccpr gate --judge` raises a permission prompt. This is a hook because it
-  must know the criterion's type. The same hook asks for `ccpr decide`,
-  `ccpr runs abandon` and `ccpr runs upgrade` when they are called in a form
-  the `ask` rules below do not match (see
-  [Decide and abandon through a path or an env prefix](#decide-and-abandon-through-a-path-or-an-env-prefix)).
-  It reads the Bash line per part of a compound command and recognises the
-  basename `ccpr` at command position; it does not follow variables, `eval`
-  or `sh -c`.
-- Both guards run inside the fail-closed harness of ADR 0001 (every failure
+- The guard runs inside the fail-closed harness of ADR 0001 (every failure
   blocks, including a missing `ccpr` executable,
   [ADR 0009](0009-installation-as-a-python-package.md)).
 
 **Walls (Claude Code built-ins, no code of ccpr's own)**
 
 - The `SendMessage` deny.
-- **Human-decision prompt for `decide` and `abandon`**: `ask` rules
-  `Bash(ccpr decide:*)` and `Bash(ccpr runs abandon:*)`. Verified live: they
-  prompt interactively, also in auto mode, and are a denial in every headless
-  mode, `bypassPermissions` included. They only match a call that starts with
-  the word `ccpr`; the hook above covers the other spellings.
+- **Human-decision prompt**: `ask` rules for `ccpr decide`, `ccpr runs abandon`,
+  `ccpr runs upgrade` and `ccpr gate-manual`, and the same four as
+  `.ccpr/bin/ccpr ...` while ccpr is a submodule. Verified live for the plain
+  `ccpr decide` and `ccpr runs abandon`: they prompt interactively, also in
+  auto mode, and are a denial in every headless mode, `bypassPermissions`
+  included.
 - Deny rules for writes to run files and to the settings files, written as
   `Edit(...)` rules: `Edit(.ccpr-state/runs/**)`,
   `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)` (the
@@ -126,69 +118,23 @@ before the content bases existed falls back to the commit it records
   deny rule, the agent copies by the session-start comparison
   ([ADR 0009](0009-installation-as-a-python-package.md)).
 
-### Decide and abandon through a path or an env prefix
+### Human-only actions: ask rules and `gate-manual`
 
-The `ask` rules match a call only when it starts with the word `ccpr`.
-`.ccpr/bin/ccpr decide ...`, an absolute path or `FOO=1 ccpr decide ...` match
-neither an `ask` nor an `allow` rule. In default mode that prompts anyway; in
-auto mode, the human's normal mode, it probably does not.
+Decided 07.10.2026: the human-only actions rest on the `ask` rules above and
+nothing else; there is no hook for them. `decide`, `runs abandon` and
+`runs upgrade` each end in a visible engine commit that git can revert, so a
+form that slips past a rule is not a finding (constitution C6).
 
-Decided 07.10.2026: **the human-decision hook also covers `ccpr decide` and
-`ccpr runs abandon` in these forms** (and `runs upgrade`, which it already
-asked for), and it raises the permission prompt like for judging; in a mode
-that cannot prompt it denies. Any error in the guard blocks (constitution C4);
-for C4 an `ask` counts as non-allow: uncertainty falls toward the human, and
-in `bypassPermissions` or `dontAsk` it is a denial. The plain `ask` rules stay.
+A `manual` criterion is judged with `ccpr gate-manual`, the same command as
+`ccpr gate` that also takes `--judge` for `manual` criteria, with the full
+verdict set in one call; it stores no verdict beforehand and adds no run
+state. `ccpr gate --judge` refuses a `manual` criterion and names
+`gate-manual`, so the ask rule on `gate-manual` is the prompt.
 
-Why a hook, and not accepting the gap: auto mode is the human's normal mode,
-and an over-eager agent whose `ccpr decide` was refused will try the path form
-next. The human-only decisions are exactly where the wall must hold.
-
-**The burden of proof is inverted (decided 07.10.2026).** A first version
-recognised `ccpr` at command position with a small bash scanner. Review showed
-that every bash construct the scanner did not model (comments, here-documents,
-`$'...'`, `$( )` in double quotes, redirects, wrapper commands) let a quote
-state drift or hid the command, and each error fell toward *allow*. Extending
-the scanner per construct would grow a bash parser whose errors still fall
-that way. So the hook now asks by default:
-
-- **Mention asks.** A Bash line in which the word `ccpr` (also as a path
-  basename, also directly followed by shell punctuation) is followed later in
-  the text by `decide`, `abandon`, `upgrade` or `--ju...` is a candidate. This
-  text-level net is generous on purpose; false positives are accepted.
-- **Exemption only when proven.** A candidate does not ask only if the scanner
-  proves every mention is either quoted data (`git commit -m "... ccpr decide
-  ..."`, `grep 'ccpr decide' f`) or a plain `ccpr` call at command position
-  (after env assignments and `time`, `exec`, `command`, `env`, `nohup` and
-  control-flow words) that is judged precisely as before: `decide`,
-  `runs abandon`, `runs upgrade` ask; `gate --judge` asks for a `manual` or
-  unknown criterion only. The scanner models quotes, backslashes and the
-  separators `; & | newline ( )` and the backtick. A line with anything else
-  has no proof and asks: an unquoted `#`, `<` or `>` (comments, here-documents,
-  redirects), `$'`, `$(` or a backtick inside double quotes, an unterminated
-  quote, a backslash-escaped quote, a command word that runs text (`sh`,
-  `bash`, `eval`, `xargs`, `sudo`, ...), and any unquoted mention that is not
-  the command word: `timeout 60 ccpr decide`, `command -p ccpr decide`,
-  `echo ccpr decide`, `C=ccpr; $C decide`.
-
-Because the net is textual, these now ask too: `ccpr${IFS}decide`,
-`ccpr $'decide'`, `python -m ccpr.cli decide` and calling
-`scripts/ccpr/cli.py` directly (the line contains `ccpr` and `decide`).
-
-Accepted residual, what the hook still does not see: a line that does not
-contain the word `ccpr` followed by a human-only form, namely variable
-indirection that hides either word (`$C decide`, `ccpr $SUB`), `eval "$x"` and
-`sh -c` with a string built at run time, text read from a file or a pipe, and
-the case-sensitive basename (`CCPR` on a case-insensitive filesystem). This is
-a guard rail for an over-eager agent, not a sandbox.
-
-Cost of the rule: a harmless line that merely mentions `ccpr` and a human-only
-word and also uses an unmodelled construct (a here-document with such text,
-`ccpr gate --judge ... 2>&1`) asks once more than needed.
-
-The live check of the path and env forms with `tools/live-checks/harness.py`
-is done during dogfooding (IC-186), because the new hook only runs in a
-session after the submodule bump.
+Accepted residual risk: an env prefix, an absolute path, a variable or `eval`
+can get around an `ask` rule, and whether `FOO=1 ccpr decide` matches one is
+unverified. Likewise, git-excluded, skip-worktree or assume-unchanged files
+under protected paths are not seen by `unchanged`.
 
 ### What goes away
 
@@ -205,7 +151,7 @@ session after the submodule bump.
 
 ## Consequences
 
-- Two guards remain instead of four; the largest hook module disappears with
+- One guard remains instead of four; the largest hook module disappears with
   its tests.
 - Harmless commands (reads, `grep` over the project) are no longer blocked
   by path words.
