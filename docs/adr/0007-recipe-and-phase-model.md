@@ -24,14 +24,14 @@ stays small.**
 - A recipe's frontmatter (`scripts/ccpr/schema/recipe.py`) holds an id,
   version, title and summary, the work-item and milestone policy, an
   ordered `phases` list, an optional `dod` and `based_on`. Each phase
-  entry may override the `team`, restrict `mcp_tools`, map `outcomes` to
+  entry may override the `team`, map `outcomes` to
   `continue`, `end:<reason>` or `handoff:<recipe-id>`, and set
   `repeat: per-sprint`. There are no conditions, no variables and no
   nesting. The Markdown body is prose for the orchestrator.
 - A phase is a manifest plus step files (`schema/phase.py`,
   `schema/step.py`). The manifest holds team, ordered `steps` (with
   `parallel` groups; `<phase-id>/<step-id>` reuses a step file of another
-  phase), `exit` criteria, `gate_by`, `read_only` and `mcp_tools`. A step
+  phase), `exit` criteria, `gate_by` and `read_only`. A step
   file names its agent and carries the prompt template. A step may
   declare `unattended` (only for the orchestrator's own steps, so one
   headless session per unit of work); a recipe cannot.

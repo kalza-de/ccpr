@@ -4,8 +4,8 @@ parsing, exit codes, --json output), not just `ccpr.install.run`
 directly (see test_install_run.py for the deeper orchestration cases).
 
 Most tests here run against this repo's own real content (15 shipped
-agents, the shipped hooks/registry.yml -- two production guards,
-team_guard.py/mcp_guard.py) via `--project <tmp>`. The auto-detection
+agents, the shipped hooks/registry.yml -- one production guard,
+team_guard.py) via `--project <tmp>`. The auto-detection
 tests use a standalone fixture ccpr root laid out as a real `.ccpr/`
 submodule would be, so no-project-root and git-submodule-adoption
 behaviour can be exercised without touching this repo's own git
@@ -54,17 +54,11 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     assert "Edit(.ccpr-state/runs/**)" in settings["permissions"]["deny"]
     assert settings["permissions"]["allow"] == ["Bash(ccpr:*)"]
     assert "defaultMode" not in settings["permissions"]
-    # hooks/registry.yml registers team_guard.py and mcp_guard.py
-    # for PreToolUse.
+    # hooks/registry.yml registers team_guard.py for PreToolUse.
     pretooluse_groups = settings["hooks"]["PreToolUse"]
     assert any(
         group.get("matcher") == "Agent|Task"
         and any(h["command"] == hook_command("team_guard.py") for h in group["hooks"])
-        for group in pretooluse_groups
-    )
-    assert any(
-        group.get("matcher") == "mcp__.*"
-        and any(h["command"] == hook_command("mcp_guard.py") for h in group["hooks"])
         for group in pretooluse_groups
     )
 
@@ -91,20 +85,6 @@ def test_team_guard_hook_registration_passes_the_init_self_test(tmp_path):
     assert hook_check["status"] == "ok"
 
 
-def test_mcp_guard_hook_registration_passes_the_init_self_test(tmp_path):
-    project = tmp_path / "project"
-    project.mkdir()
-    _init_git_repo(project)
-
-    result = run_ccpr("init", "--project", str(project), "--non-interactive", "--json")
-
-    assert result.returncode == 0, result.stderr
-    payload = json.loads(result.stdout)
-    assert payload["ok"] is True
-    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/mcp_guard.py")
-    assert hook_check["status"] == "ok"
-
-
 def test_init_removes_the_hook_entries_of_the_removed_guards(tmp_path):
     project = tmp_path / "project"
     (project / ".claude").mkdir(parents=True)
@@ -114,7 +94,7 @@ def test_init_removes_the_hook_entries_of_the_removed_guards(tmp_path):
             "matcher": "Bash",
             "hooks": [{"type": "command", "command": hook_command(script), "timeout": 30}],
         }
-        for script in ("state_guard.py", "human_guard.py")
+        for script in ("state_guard.py", "human_guard.py", "mcp_guard.py")
     ]
     (project / ".claude" / "settings.json").write_text(
         json.dumps({"hooks": {"PreToolUse": old_entries}}), encoding="utf-8"
@@ -127,6 +107,7 @@ def test_init_removes_the_hook_entries_of_the_removed_guards(tmp_path):
     commands = [h["command"] for group in settings["hooks"]["PreToolUse"] for h in group["hooks"]]
     assert not any("state_guard.py" in command for command in commands)
     assert not any("human_guard.py" in command for command in commands)
+    assert not any("mcp_guard.py" in command for command in commands)
     assert hook_command("team_guard.py") in commands
 
 

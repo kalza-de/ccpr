@@ -199,7 +199,7 @@ Residuals of the work-item rules (`item add|set`, `ask`, `resolve`, `accept|reje
 `--state` limit), all because the match is on the command text:
 
 - A tracker MCP server, if the user installs one, lets a subagent change item
-  states past these rules: `mcp_guard` has no role rule for it, and ccpr ships
+  states past these rules: the `ask` rules do not cover it, and ccpr ships
   no tracker MCP server.
 - An `item ask` text (or any command) that quotes a guarded command, such as
   `ccpr item accept`, can be denied to a subagent; this fails safe, the agent

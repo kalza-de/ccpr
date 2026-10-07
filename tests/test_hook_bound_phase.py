@@ -1,4 +1,4 @@
-"""`hooks.bound_phase.load_bound_phase()`: the team and MCP guards' shared
+"""`hooks.bound_phase.load_bound_phase()`: the team guard's
 "find the phase of the run bound to this session" step, failing closed with a
 reason on every inconsistency.
 """

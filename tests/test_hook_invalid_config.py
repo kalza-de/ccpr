@@ -12,7 +12,7 @@ from _engine_test_helpers import init_repo  # noqa: E402
 import pytest  # noqa: E402
 
 from ccpr.engine import runs, session  # noqa: E402
-from ccpr.hooks import mcp, team  # noqa: E402
+from ccpr.hooks import team  # noqa: E402
 from ccpr.resolver import resolve  # noqa: E402
 from ccpr.schema.check import CONFIG_FILENAME  # noqa: E402
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig  # noqa: E402
@@ -84,7 +84,6 @@ def _payload(project, tool_name, tool_input):
 
 GUARDS = [
     pytest.param(team.decide, "Agent", {"subagent_type": "debugger"}, id="team"),
-    pytest.param(mcp.decide, "mcp__srv__tool", {}, id="mcp"),
 ]
 
 
