@@ -1008,6 +1008,27 @@ def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(projec
     assert runs.load_run(project, state.run).status == "closed"
 
 
+def test_pass_with_conditions_at_dod_scope_marks_the_runs_epic_done(project, ccpr_root):
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb", ["build"], {"build": build}, dod=[CommandCriterion(type="command", run="checks")],
+        work_item_mode="optional",
+    )
+    config = _config(commands={"checks": "false"})
+    provider = FilesWorkItemProvider(project)
+    epic = provider.create_item(title="Ship v2", type="epic", priority="high")
+    state = runs.start(resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=config.work_items)
+    record_verdict(resolution, project, state.run, config, judgements={})
+    decision = _fail_three_times(resolution, project, state.run, config)
+    linked = _open_item(project)
+
+    gate.decide(resolution, project, state.run, decision.id, "pass-with-conditions", items=[linked], config=config)
+
+    assert runs.load_run(project, state.run).status == "closed"
+    assert provider.get_item(epic.fields.id).fields.state == "done"
+    assert provider.get_item(linked).fields.state == "open"
+
+
 def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_twice(
     project, ccpr_root, monkeypatch
 ):
