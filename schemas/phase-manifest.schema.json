@@ -96,20 +96,6 @@
       "type": "boolean",
       "description": "the phase's working tree must not change; gate adds a \"read-only\" criterion"
     },
-    "mcp_tools": {
-      "anyOf": [
-        {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "description": "allowed MCP tool glob patterns (e.g. \"mcp__github__*\"); None = unrestricted"
-    },
     "may_change": {
       "type": "array",
       "items": {
