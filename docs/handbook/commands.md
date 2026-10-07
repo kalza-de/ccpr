@@ -120,8 +120,9 @@ request in the agent and step texts, not enforced:
 
 **Unattended sessions.** The headless sessions of `sprint run` run with the
 runner's allow-list (below). A prompt cannot be answered there, so the
-human-only actions are denied; ask in the ticket with `ccpr item ask` and stop
-with the item.
+human-only actions are expected to be refused (the hook's `ask` in a headless
+session, since the allow-list does not make them exempt); to be verified live
+(IC-186), in particular for the path form `.ccpr/bin/ccpr decide`. Ask in the ticket with `ccpr item ask` and stop with the item.
 
 ## Setup and validation
 
