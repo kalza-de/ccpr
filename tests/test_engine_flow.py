@@ -659,32 +659,6 @@ def test_gate_passed_with_an_end_outcome_mirrors_the_work_item_to_open(project, 
     assert provider.get_item(item_id).fields.state == "open"
 
 
-def test_gate_passed_with_an_end_outcome_leaves_the_work_item_alone_when_another_run_is_still_open(
-    project, ccpr_root
-):
-    resolution = make_resolution(
-        "bugfix",
-        ["triage"],
-        step_groups={"triage": [["investigate"]]},
-        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
-        work_item_mode="optional",
-    )
-    item_id = make_work_item(project, state="open")
-    first = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    flow.step_done(resolution, project, first.run, "investigate")
-    flow.record_outcome(resolution, project, first.run, "not_reproducible")
-
-    flow.gate_passed(resolution, project, first.run, work_items_config=FILES_WORK_ITEMS_CONFIG)
-
-    provider = workitems.FilesWorkItemProvider(project)
-    assert provider.get_item(item_id).fields.state == "in-progress"
-
-
 def test_gate_passed_with_a_handoff_outcome_does_not_mirror_the_work_item(project, ccpr_root):
     """The follow-up run a handoff recommends continues working the
     same item -- mirroring it back to "open" here would be wrong (see

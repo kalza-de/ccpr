@@ -845,31 +845,20 @@ def test_close_with_mirror_open_resets_the_work_item_to_open(project, ccpr_root)
     assert provider.get_item(item_id).fields.state == "open"
 
 
-def test_close_with_mirror_open_leaves_the_work_item_alone_when_another_run_is_still_open(project, ccpr_root):
-    """PO decision: `mirror="open"` resets the item only if no other
-    open run still references it -- two runs sharing a work item (e.g.
-    a bugfix run and a project run both referencing the same tracked
-    item) must not have one run's close yank the item out from under
-    the other.
+def test_ending_one_of_two_runs_on_the_same_item_opens_the_item(project, ccpr_root):
+    """Accepted: the reset is unconditional, so ending one run without a result
+    opens the item although the other run is still running.
     """
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
     first = runs.start(
         resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
-    provider = workitems.FilesWorkItemProvider(project)
-    second = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    assert first.run != second.run
+    runs.start(resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     runs.close(project, first.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
 
-    assert provider.get_item(item_id).fields.state == "in-progress"
-
-    runs.close(project, second.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
-
-    assert provider.get_item(item_id).fields.state == "open"
+    assert workitems.FilesWorkItemProvider(project).get_item(item_id).fields.state == "open"
 
 
 def test_close_with_mirror_open_never_reopens_an_item_already_marked_done(project, ccpr_root):
@@ -879,9 +868,8 @@ def test_close_with_mirror_open_never_reopens_an_item_already_marked_done(projec
     item while it's still open; run A later passes its DoD and mirrors
     the item to `done`; run B (started earlier, so `runs.start()`'s
     own already-closed check never saw a reason to refuse it) is then
-    aborted and requests `mirror="open"` -- before this fix, since no
-    *other* run was still open, `_mirror_close()` reset the item back
-    to `open`, silently undoing run A's completed work.
+    aborted and requests `mirror="open"`; a reset of the `done` item
+    would silently undo run A's completed work.
     """
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")

@@ -106,7 +106,7 @@ leaves a run and a work item that disagree. The run is authoritative.
 | Situation | What you see | What to do |
 | --- | --- | --- |
 | **Kill during the start update** (`runs start`, `runs bind`) | The run is open and committed. If the item is still `open` or `ready`, `ccpr status` says: `work item <id> is open, not in-progress -- the start may have been interrupted before the tracker was updated; fix it with ccpr item set <id> --state in-progress`. No hint for other states or an item held by someone else. A kill after the state update but before the assignee update leaves the item `in-progress` and unassigned, and `status` shows nothing. A tracker error gives `run ... was created, but claiming work item ...` (`runs start`) or `was updated, but claiming work item ...` (`runs bind`) with the repair. | `ccpr item set <id> --state in-progress` (main session or a human terminal; subagents are asked not to set it, planning agents only `open`). Add `--take-over` only after a human confirmed. Do not start a second run for the item; the same command also sets the assignee when the tracker knows your login. |
-| **Kill between the close commit and the tracker update** (gate close, `end:`/`handoff:` outcome, `decide ... abort`, `runs abandon`) | The run says `status: closed`; the item keeps its old state. `status` shows no hint for a closed run. The close commit body records the intention as `work-item: <id>` and `mirror: done` or `open`. | `git log -1 --format=%B -- .ccpr-state/runs/<id>.md`, then `ccpr item set <id> --state done` (main session or human) or `--state open`. After `open`, clear the assignee in the tracker by hand; `item set` has no assignee option. |
+| **Kill between the close commit and the tracker update** (gate close, `end:`/`handoff:` outcome, `decide ... abort`, `runs abandon`) | The run says `status: closed`; the item keeps its old state. `status` shows no hint for a closed run. The close commit body records the intention as `work-item: <id>` and `mirror: done` or `open`. | `git log -1 --format=%B -- .ccpr-state/runs/<id>.md`, then `ccpr item set <id> --state done` (main session or human) or `--state open`. |
 | **`decide ... pass-with-conditions --defer` fails** | Messages (class names are not printed). *Creation failed partway:* `failed to create a deferred work item after already creating [...]`, no advice. *Recording failed:* `work item(s) [...] were created ..., but recording the decision failed`. *Recorded, close failed:* `pass-with-conditions ... was recorded ..., but closing the run failed`. The tracker cannot be rolled back. | Never repeat `--defer` for the same follow-up work. First two: check the tracker, then decide again with `--item <id>` for the items created. Last: retry with an ordinary `ccpr gate`. After a hard kill in these windows no rule covers it: look in the tracker first. |
 
 ### 2.5 Other commands
@@ -198,11 +198,9 @@ leaves the run closed and prints the repair (section 2.4).
   `work_item:`, a notice names the item and the
   `ccpr item set <id> --state open` to run by hand if it is still
   `in-progress` for this run. `HEAD` keeps the history.
-- **Item reset (abandon, abort, `end:` alike):** the item goes back to `open`
-  only if it is `in-progress`, unassigned or assigned to you, and no other open
-  run references it. Then the assignee is
-  cleared. Otherwise it stays `in-progress` with a warning (`was left
-  'in-progress'`); repair with `ccpr item set <id> --state open`.
+- **Item reset (abandon, abort, `end:` alike):** an `in-progress` item goes back
+  to `open`, whoever is assigned and whatever other runs reference it. The
+  assignee stays. An item in any other state is left alone.
 
 ### 3.5 What remains after a run ends
 
@@ -296,7 +294,6 @@ error (exit 2).
 | the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |
 | was created, but claiming work item / was updated, but claiming work item | The repair in the message |
 | closed, but updating work item | Fix the tracker, then `ccpr item set <id> --state done` or `open` |
-| was left 'in-progress' | `ccpr item set <id> --state open` once the cause is cleared |
 | ccpr is at <sha> but run ... was started under <sha> | `ccpr runs upgrade --run <id>`, or abandon and `runs start --at-phase` |
 | is checked out in ... never in an item's worktree | Check out the integration branch in the main checkout |
 | is already closed / not open | The run has ended; start a new one (3.5) |

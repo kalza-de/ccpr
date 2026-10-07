@@ -106,17 +106,17 @@ def test_a_run_closed_with_the_dod_passed_leaves_the_assignee(project, ccpr_root
     assert tracker.get_item(item_id).assignee == "me"
 
 
-def test_an_aborted_run_clears_the_assignee_when_it_is_still_the_acting_login(project, ccpr_root, tracker):
+def test_an_aborted_run_resets_the_item_to_open_and_leaves_the_assignee(project, ccpr_root, tracker):
     item_id = make_work_item(project, state="open")
     state = _start(project, ccpr_root, item_id)
 
     _close(project, state.run, "open")
 
     assert tracker.get_item(item_id).fields.state == "open"
-    assert tracker.get_item(item_id).assignee is None
+    assert tracker.get_item(item_id).assignee == "me"
 
 
-def test_an_aborted_run_leaves_state_and_assignee_alone_when_someone_else_holds_the_item(
+def test_an_aborted_run_resets_an_item_assigned_to_someone_else_without_touching_assignees(
     project, ccpr_root, tracker
 ):
     item_id = make_work_item(project, state="open")
@@ -126,93 +126,10 @@ def test_an_aborted_run_leaves_state_and_assignee_alone_when_someone_else_holds_
 
     warnings = _close(project, state.run, "open")
 
-    assert tracker.get_item(item_id).fields.state == "in-progress"
+    assert tracker.get_item(item_id).fields.state == "open"
     assert tracker.get_item(item_id).assignee == "someone-else"
     assert tracker.assignee_writes == []
-    assert len(warnings) == 1
-    assert item_id in warnings[0]
-    assert "left 'in-progress'" in warnings[0]
-    assert "assigned to 'someone-else'" in warnings[0]
-
-
-def test_an_aborted_run_recognises_its_own_login_ignoring_case(project, ccpr_root, tracker):
-    item_id = make_work_item(project, state="open")
-    state = _start(project, ccpr_root, item_id)
-    tracker.assignees[item_id] = "ME"
-
-    _close(project, state.run, "open")
-
-    assert tracker.get_item(item_id).fields.state == "open"
-    assert tracker.get_item(item_id).assignee is None
-
-
-def test_an_aborted_run_resets_an_unassigned_item(project, ccpr_root, tracker):
-    item_id = make_work_item(project, state="open")
-    state = _start(project, ccpr_root, item_id)
-    tracker.assignees.pop(item_id)
-
-    _close(project, state.run, "open")
-
-    assert tracker.get_item(item_id).fields.state == "open"
-
-
-def test_an_abort_reads_the_login_before_it_writes_anything(project, ccpr_root, tracker, monkeypatch):
-    item_id = make_work_item(project, state="open")
-    state = _start(project, ccpr_root, item_id)
-
-    def _broken():
-        raise workitems.WorkItemError("credentials file is broken")
-
-    monkeypatch.setattr(tracker, "acting_login", _broken)
-
-    with pytest.raises(runs.WorkItemMirrorError):
-        _close(project, state.run, "open")
-
-    assert tracker.get_item(item_id).fields.state == "in-progress"
-    assert tracker.get_item(item_id).assignee == "me"
-
-
-def test_an_abort_names_the_assignee_step_when_only_clearing_it_fails(project, ccpr_root, tracker):
-    item_id = make_work_item(project, state="open")
-    state = _start(project, ccpr_root, item_id)
-    tracker.rejected_logins = {None}
-
-    with pytest.raises(runs.WorkItemMirrorError) as excinfo:
-        _close(project, state.run, "open")
-
-    message = str(excinfo.value)
-    assert "clear the assignee" in message
-    assert item_id in message
-    assert "ccpr item set" not in message
-    assert tracker.get_item(item_id).fields.state == "open"
-
-
-def test_an_aborted_run_leaves_the_assignee_while_another_run_is_still_open(project, ccpr_root, tracker):
-    item_id = make_work_item(project, state="open")
-    first = _start(project, ccpr_root, item_id)
-    second = _start(project, ccpr_root, item_id)
-
-    _close(project, first.run, "open")
-
-    assert tracker.get_item(item_id).assignee == "me"
-
-    _close(project, second.run, "open")
-
-    assert tracker.get_item(item_id).assignee is None
-
-
-def test_an_aborted_run_without_a_login_clears_nothing(project, ccpr_root, tracker):
-    item_id = make_work_item(project, state="open")
-    state = _start(project, ccpr_root, item_id)
-    tracker.login = None
-    tracker.assignee_writes.clear()
-
-    warnings = _close(project, state.run, "open")
-
-    assert tracker.assignee_writes == []
-    assert tracker.get_item(item_id).fields.state == "in-progress"
-    assert len(warnings) == 1
-    assert "'me'" in warnings[0]
+    assert warnings == []
 
 
 # -- bind ----------------------------------------------------------------
