@@ -7,6 +7,7 @@ docs/adr/0010-wall-check-request.md.
 import io
 import json
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -122,6 +123,17 @@ def test_a_subagent_is_asked_too(command):
 )
 def test_other_commands_run_without_asking(command):
     assert _decide(command).allowed
+
+
+def test_a_megabyte_sized_quoted_word_is_scanned_well_inside_the_watchdog():
+    command = "echo 'ccpr decide " + "a" * 1_000_000 + "'"
+
+    started = time.monotonic()
+    result = _decide(command)
+    elapsed = time.monotonic() - started
+
+    assert result.allowed
+    assert elapsed < 2
 
 
 def test_a_tool_that_is_not_bash_is_allowed():
