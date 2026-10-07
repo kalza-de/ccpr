@@ -53,7 +53,7 @@ def test_unresolved_conflicts_without_an_operation_marker_refuse_writes_and_name
     assert "a.txt" in str(excinfo.value) and "resolve" in str(excinfo.value)
 
 
-def test_uncommitted_paths_lists_conflicted_paths_only_on_request(repo):
+def test_uncommitted_paths_leaves_out_conflicted_paths(repo):
     git(repo, "checkout", "-q", "-b", "other")
     (repo / "a.txt").write_text("other\n")
     git(repo, "commit", "-q", "-am", "other")
@@ -63,7 +63,6 @@ def test_uncommitted_paths_lists_conflicted_paths_only_on_request(repo):
     subprocess.run(["git", "-C", str(repo), "merge", "other"], capture_output=True)
 
     assert gitops.uncommitted_paths(repo, ["a.txt"]) == []
-    assert gitops.uncommitted_paths(repo, ["a.txt"], include_conflicted=True) == ["a.txt"]
 
 
 def test_commit_changes_that_fails_carries_the_paths_it_tried_to_commit(repo):

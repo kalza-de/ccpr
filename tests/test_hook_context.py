@@ -365,39 +365,10 @@ def test_bound_run_line_degrades_gracefully_for_a_corrupt_run_file(tmp_path):
     assert "could not be loaded" in line
 
 
-def test_bound_run_line_flags_a_tampered_run_files_integrity_failure(tmp_path):
-    """A hand-edited run file with well-formed frontmatter fences, never
-    committed, differs from the last git-committed version --
-    `runs.RunTamperedError`, the tamper-check
-    layer underneath the deny rule on the run files (defense in depth). This is exactly the signal a human should
-    see as such, not conflated with an ordinary corrupt/missing file
-    -- and the forged content itself must still never reach hook
-    output unsanitized.
-    """
-    resolution, project = _resolution_and_project(tmp_path)
-    run_state = runs.start(resolution, "fixture-recipe", project, REPO_ROOT)
-    session.bind(project, "sess-1", run_state.run)
-    malicious = "status: 'open\x1b[31mnotes: " + ("x" * 500) + "\ncontrol\x07chars"
-    (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").write_text(
-        f"---\n{malicious}\n---\n", encoding="utf-8"
-    )
-
-    line = context.bound_run_line(resolution, project, "sess-1")
-
-    assert "failed its integrity check" in line
-    assert "\x1b" not in line
-    assert "\x07" not in line
-    assert "\n" not in line
-    assert len(line) < 300
-
-
 def test_bound_run_line_sanitizes_and_caps_a_schema_invalid_run_files_error_message(tmp_path):
-    """A run file whose frontmatter matches the last commit made under the
-    engine's subject passes the tamper check -- but can still fail ordinary schema validation
-    (disk corruption after a legitimate write, a future schema change
-    applied to an old file, ...). Must degrade to the *other*,
-    distinct "could not be loaded" wording, not the tamper-check one --
-    and the schema error's own message (which can echo back a
+    """A run file can fail schema validation (disk corruption after a legitimate
+    write, a future schema change applied to an old file, ...). Must degrade to
+    the "could not be loaded" wording, and the schema error's own message (which can echo back a
     fragment of the bad content, see `ccpr.schema.document`'s issue
     formatting) must still be sanitized/capped.
     """
@@ -413,7 +384,6 @@ def test_bound_run_line_sanitizes_and_caps_a_schema_invalid_run_files_error_mess
     line = context.bound_run_line(resolution, project, "sess-1")
 
     assert "could not be loaded" in line
-    assert "failed its integrity check" not in line
     assert "\x1b" not in line
     assert "\x07" not in line
     assert "\n" not in line

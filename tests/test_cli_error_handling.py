@@ -31,16 +31,6 @@ def test_runs_start_in_a_directory_that_is_not_a_git_repository_is_an_engine_err
     _assert_clean_failure(result, 1)
 
 
-def test_gate_on_a_hand_edited_run_file_is_an_engine_error_not_a_traceback(tmp_path):
-    project_root = _project_with_a_run_at_the_triage_gate(tmp_path)
-    [run_file] = (project_root / ".ccpr-state" / "runs").glob("*.md")
-    run_file.write_text(run_file.read_text(encoding="utf-8").replace("gate_passed: false", "gate_passed: true", 1), encoding="utf-8")
-
-    result = run_ccpr(project_root, "gate")
-
-    _assert_clean_failure(result, 1)
-
-
 def test_gate_when_git_state_is_gone_is_an_engine_error_not_a_traceback(tmp_path):
     import shutil
 

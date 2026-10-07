@@ -127,20 +127,6 @@ def test_a_run_file_with_conflict_markers_is_deleted(tmp_path):
     assert git(project_root, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
 
 
-def test_a_run_file_that_differs_from_head_is_deleted_and_head_records_the_deletion(tmp_path):
-    project_root = make_project(tmp_path)
-    run_id = _start(project_root)
-    path = project_root / _file(run_id)
-    path.write_text(path.read_text().replace("gate_attempts: 0", "gate_attempts: 2"))
-
-    result = _abandon(project_root, run_id)
-
-    assert result.returncode == 0, result.stderr
-    assert not path.exists()
-    assert git(project_root, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
-    assert git(project_root, "ls-tree", "HEAD", "--", _file(run_id)) == ""
-
-
 def test_an_untracked_run_file_is_removed_without_a_commit(tmp_path):
     project_root = make_project(tmp_path)
     (project_root / ".ccpr-state" / "runs").mkdir(parents=True)
@@ -186,17 +172,12 @@ def test_a_failing_commit_of_the_deletion_puts_the_file_back(tmp_path):
     assert path.read_bytes() == dirty
 
 
-@pytest.mark.filterwarnings("ignore::ccpr.engine.integrity.UnverifiedRunCommitWarning")  # the scenario hand-commits a run file
-def test_every_refusal_of_a_run_file_that_cannot_be_trusted_or_loaded_names_abandon_as_a_way_out(tmp_path):
+def test_every_refusal_of_a_run_file_that_cannot_be_loaded_names_abandon_as_a_way_out(tmp_path):
     project_root = make_project(tmp_path)
     run_id = _start(project_root)
     path = project_root / _file(run_id)
     way_out = f"ccpr runs abandon {run_id} --reason"
     original = path.read_text()
-
-    path.write_text(original.replace("gate_attempts: 0", "gate_attempts: 2"))  # differs from HEAD
-    with pytest.raises(runs.RunTamperedError) as differs:
-        runs.load_run(project_root, run_id)
 
     path.write_text(f"<<<<<<< a\n{original}=======\nb\n>>>>>>> c\n")
     with pytest.raises(runs.RunFileError) as conflicted:
@@ -207,12 +188,7 @@ def test_every_refusal_of_a_run_file_that_cannot_be_trusted_or_loaded_names_aban
     with pytest.raises(runs.RunFileError) as invalid:
         runs.load_run(project_root, run_id)
 
-    git(project_root, "rm", "-q", "--cached", "--", _file(run_id))
-    git(project_root, "commit", "-q", "-m", "untrack")
-    with pytest.raises(runs.RunTamperedError) as untracked:
-        runs.load_run(project_root, run_id)
-
-    for error in (differs, conflicted, invalid, untracked):
+    for error in (conflicted, invalid):
         assert way_out in str(error.value)
 
 

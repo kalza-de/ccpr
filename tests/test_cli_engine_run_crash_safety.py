@@ -1,7 +1,5 @@
-"""A run file is trusted only if it equals what `HEAD` holds (IC-122). A process
-killed between the run-file write and its commit therefore leaves a file that
-every engine read refuses with the way out named, and `git checkout` of that
-file is all it takes to carry on.
+"""A process killed between the run-file write and its commit leaves a run file
+that differs from `HEAD`; the next engine command warns about it and carries on.
 """
 
 import json
@@ -9,7 +7,6 @@ import subprocess
 import sys
 import warnings
 
-import pytest
 from _cli_engine_test_helpers import git, make_project, run_ccpr
 from ccpr.engine import integrity, runs
 
@@ -39,53 +36,24 @@ def _run_file(run_id):
     return f".ccpr-state/runs/{run_id}.md"
 
 
-@pytest.mark.parametrize(
-    "command",
-    [("step", "done", "investigate")],
-    ids=["step-done"],
-)
-def test_a_command_killed_between_the_write_and_the_commit_locks_the_run_with_the_fix_named_and_checkout_unlocks_it(
-    tmp_path, command
+def test_a_command_killed_between_the_write_and_the_commit_leaves_a_run_file_the_next_command_warns_about_and_commits(
+    tmp_path,
 ):
     project_root, run_id = _started_run(tmp_path)
 
-    killed = _run_killed_before_the_commit(project_root, *command)
+    killed = _run_killed_before_the_commit(project_root, "step", "done", "investigate")
 
     assert killed.returncode == 137, killed.stderr
     assert git(project_root, "status", "--porcelain", "--", ".ccpr-state/runs").strip() == f"M {_run_file(run_id)}"
-    with pytest.raises(runs.RunTamperedError) as excinfo:
-        runs.load_run(project_root, run_id)
-    assert f"git checkout -- {_run_file(run_id)}" in str(excinfo.value)
-    assert run_ccpr(project_root, "status").returncode != 0
-
-    git(project_root, "checkout", "--", _run_file(run_id))
-
-    assert runs.load_run(project_root, run_id).steps_done == []
-    commits_before = git(project_root, "rev-list", "--count", "HEAD")
-    retried = run_ccpr(project_root, *command)
-    assert retried.returncode == 0, retried.stderr
-    assert int(git(project_root, "rev-list", "--count", "HEAD")) == int(commits_before) + 1
+    commits_before = int(git(project_root, "rev-list", "--count", "HEAD"))
+    status = run_ccpr(project_root, "status")
+    assert status.returncode == 0, status.stderr
+    assert "differs from the last commit" in status.stderr
+    outcome = run_ccpr(project_root, "outcome", "bug")  # the next writing command commits the leftover with it
+    assert outcome.returncode == 0, outcome.stderr
+    assert int(git(project_root, "rev-list", "--count", "HEAD")) == commits_before + 1
+    assert git(project_root, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
     assert runs.load_run(project_root, run_id).steps_done == ["investigate"]
-
-
-def test_a_start_killed_between_the_write_and_the_commit_leaves_an_uncommitted_run_file_that_is_refused_and_says_so(tmp_path):
-    project_root = make_project(tmp_path)
-
-    killed = _run_killed_before_the_commit(project_root, "runs", "start", "bugfix")
-
-    assert killed.returncode == 137, killed.stderr
-    [run_file] = (project_root / ".ccpr-state" / "runs").glob("*.md")
-    with pytest.raises(runs.RunTamperedError, match="is not committed"):
-        runs.load_run(project_root, run_file.stem)
-
-
-def test_a_run_file_edited_by_hand_and_not_committed_is_refused(tmp_path):
-    project_root, run_id = _started_run(tmp_path)
-    path = project_root / _run_file(run_id)
-    path.write_text(path.read_text().replace("gate_attempts: 0", "gate_attempts: 2"))
-
-    with pytest.raises(runs.RunTamperedError, match="differs from the last commit"):
-        runs.load_run(project_root, run_id)
 
 
 def test_a_run_file_committed_by_hand_loads_with_the_unverified_commit_warning(tmp_path):
@@ -249,3 +217,33 @@ def test_the_mirror_notice_also_fires_for_a_ready_item_the_start_did_not_move_on
     notice = status_cmd._mirror_notice(SimpleNamespace(status="open"), ready, provider)
 
     assert "X-1 is ready, not in-progress" in notice
+
+
+def test_a_run_file_edited_by_hand_gives_a_warning_and_stops_no_command(tmp_path):
+    project_root, run_id = _started_run(tmp_path)
+    path = project_root / _run_file(run_id)
+    path.write_text(path.read_text().replace("gate_attempts: 0", "gate_attempts: 2"))
+
+    status = run_ccpr(project_root, "status")
+    stepped = run_ccpr(project_root, "step", "done", "investigate")
+
+    assert status.returncode == 0, status.stderr
+    assert "differs from the last commit" in status.stderr
+    assert stepped.returncode == 0, stepped.stderr
+    assert "differs from the last commit" in stepped.stderr
+    assert runs.load_run(project_root, run_id).gate_attempts == 2  # committed as it is, with the step
+    assert git(project_root, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
+
+
+def test_an_unloadable_run_file_is_reported_and_blocks_no_other_command(tmp_path):
+    project_root, run_id = _started_run(tmp_path)
+    path = project_root / _run_file(run_id)
+    path.write_text(path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"))
+    git(project_root, "commit", "-q", "-m", "hand edit", "--", _run_file(run_id))
+
+    status = run_ccpr(project_root, "status")
+    started = run_ccpr(project_root, "runs", "start", "bugfix")
+
+    assert "can be trusted" not in status.stderr
+    assert "legacy_field" in status.stderr  # the unloadable file is reported
+    assert started.returncode == 0, started.stderr

@@ -12,7 +12,6 @@ from _engine_test_helpers import init_repo, mark_run_closed  # noqa: E402
 import pytest  # noqa: E402
 
 from ccpr.engine import bindings, runs, session  # noqa: E402
-from ccpr.engine.integrity import RunTamperedError  # noqa: E402
 from ccpr.hooks.bound_phase import BoundPhaseBlock, load_bound_phase  # noqa: E402
 from ccpr.resolver import resolve  # noqa: E402
 
@@ -148,14 +147,4 @@ def test_a_binding_to_an_invalid_run_file_still_blocks(tmp_path):
 
     with pytest.raises(BoundPhaseBlock, match="could not be loaded"):
         load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={})
-
-
-def test_a_binding_to_a_tampered_run_file_still_blocks(tmp_path):
-    project, run_state = _project_with_a_bound_run(tmp_path)
-    path = project / ".ccpr-state" / "runs" / f"{run_state.run}.md"
-    path.write_text(path.read_text(encoding="utf-8").replace("gate_passed: false", "gate_passed: true"), encoding="utf-8")
-
-    with pytest.raises(RunTamperedError):
-        load_bound_phase(_payload(project), ccpr_root=REPO_ROOT, env={})
-
 

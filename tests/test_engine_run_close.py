@@ -166,29 +166,6 @@ def _edit_uncommitted(project, run_id, old, new):
     path.write_text(path.read_text().replace(old, new))
 
 
-def test_a_run_file_edited_to_closed_but_not_committed_is_reported_as_an_issue_with_the_fix_named(
-    project, ccpr_root, resolution
-):
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-    _edit_uncommitted(project, state.run, "status: open", "status: closed")
-
-    for result in (runs.list_open(project), runs.runs_for_work_item(project, "x")):
-        assert result.runs == []
-        [issue] = result.issues
-        assert state.run in issue.format()
-        assert f"git checkout -- .ccpr-state/runs/{state.run}.md" in issue.format()
-
-
-def test_an_uncommitted_new_run_file_is_reported_as_an_issue(project, ccpr_root, resolution):
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-    git(project, "reset", "-q", "--soft", "HEAD~1")
-    git(project, "rm", "-q", "--cached", f".ccpr-state/runs/{state.run}.md")
-
-    [issue] = runs.list_open(project).issues
-
-    assert "is not committed" in issue.format()
-
-
 def test_a_second_run_on_the_item_of_a_run_closed_only_in_the_working_tree_is_refused(project, ccpr_root):
     resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
     item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
@@ -203,26 +180,6 @@ def test_a_second_run_on_the_item_of_a_run_closed_only_in_the_working_tree_is_re
         )
 
 
-def test_the_mirror_reset_leaves_the_item_alone_while_another_run_file_is_in_doubt(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
-    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
-    first = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    second = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG,
-        take_over=True,
-    )
-    _edit_uncommitted(project, first.run, "status: open", "status: closed")
-
-    warnings = runs.close(
-        project, second.run, "abort", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open"
-    )
-
-    assert warnings and "could not be trusted" in warnings[0]
-    assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "in-progress"
-
-
 def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(project, ccpr_root, resolution):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
     path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
@@ -234,41 +191,3 @@ def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrit
     assert result.issues == []
     assert runs.load_run(project, state.run).run == state.run  # the very same verdict from the verified read
 
-
-def test_a_git_failure_while_checking_the_run_files_fails_closed_as_a_scan_issue(project, ccpr_root, resolution, monkeypatch):
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
-
-    def _boom(*args, **kwargs):
-        raise gitops.GitError("git status failed")
-
-    monkeypatch.setattr(runs.gitops, "uncommitted_paths", _boom)
-
-    result = runs.list_open(project)
-
-    assert result.runs == []
-    [issue] = result.issues
-    assert "git status failed" in issue.format()
-    assert issue in result.doubts
-    assert state.run  # the run exists, it is just not vouched for
-
-
-def _two_runs_on_one_item(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
-    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
-    start = lambda: runs.start(  # noqa: E731
-        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id,
-        work_items_config=FILES_WORK_ITEMS_CONFIG, take_over=True,
-    )
-    return item.fields.id, start(), start()
-
-
-def test_a_committed_closed_run_file_that_fails_validation_does_not_block_the_reset_to_open(project, ccpr_root):
-    item, first, second = _two_runs_on_one_item(project, ccpr_root)
-    runs.close(project, first.run, "done")
-    _edit_uncommitted(project, first.run, "iteration: 0", "iteration: -1")
-    git(project, "commit", "-q", "-m", "hand edit", "--", f".ccpr-state/runs/{first.run}.md")
-
-    warnings = runs.close(project, second.run, "abort", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
-
-    assert warnings == []
-    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"

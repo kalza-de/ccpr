@@ -125,32 +125,6 @@ def test_gate_judge_pass_on_an_end_outcome_prints_the_closed_result_as_text(tmp_
     assert "rejected" in result.stdout
 
 
-def test_gate_prints_a_warning_when_the_close_mirror_is_conservatively_skipped(tmp_path):
-    """Regression (IC-17 fix pass #2, item 3): `ccpr gate` must surface
-    (never fail on) the conservative work-item mirror skip a corrupt
-    sibling run file forces -- see runs._mirror_close()'s docstring.
-    """
-    project_root = make_project(tmp_path)
-    item_result = run_ccpr(
-        project_root, "item", "add", "--title", "shared", "--type", "task", "--priority", "medium", "--json"
-    )
-    item_id = json.loads(item_result.stdout)["fields"]["id"]
-    run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id)
-    second = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id, "--json")
-    second_run_id = json.loads(second.stdout)["run"]
-    (project_root / ".ccpr-state" / "runs" / f"{second_run_id}.md").write_text(
-        "not a valid run file at all", encoding="utf-8"
-    )
-    run_ccpr(project_root, "step", "done", "investigate")
-    run_ccpr(project_root, "outcome", "not_reproducible")
-
-    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")
-
-    assert result.returncode == 0
-    assert item_id in result.stderr
-    assert f"{second_run_id}.md" in result.stderr
-
-
 def test_gate_judge_pass_with_a_continuing_outcome_reports_not_closed(tmp_path):
     project_root = make_project(tmp_path)
     _start_and_reach_triage_gate(project_root)

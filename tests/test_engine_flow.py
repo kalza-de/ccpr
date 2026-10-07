@@ -685,42 +685,6 @@ def test_gate_passed_with_an_end_outcome_leaves_the_work_item_alone_when_another
     assert provider.get_item(item_id).fields.state == "in-progress"
 
 
-def test_gate_passed_with_an_end_outcome_surfaces_a_warning_for_an_unreadable_sibling_run(
-    project, ccpr_root
-):
-    """Regression (IC-17 fix pass #2, item 3): the conservative
-    open-mirror skip an unreadable run-store file forces (see
-    runs._mirror_close()) must not be silent -- gate_passed() surfaces
-    it on the RunFinished it returns.
-    """
-    resolution = make_resolution(
-        "bugfix",
-        ["triage"],
-        step_groups={"triage": [["investigate"]]},
-        outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
-        work_item_mode="optional",
-    )
-    item_id = make_work_item(project, state="open")
-    first = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    second = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    (project / ".ccpr-state" / "runs" / f"{second.run}.md").write_text(
-        "not a valid run file at all", encoding="utf-8"
-    )
-    flow.step_done(resolution, project, first.run, "investigate")
-    flow.record_outcome(resolution, project, first.run, "not_reproducible")
-
-    result = flow.gate_passed(resolution, project, first.run, work_items_config=FILES_WORK_ITEMS_CONFIG)
-
-    [warning] = result.warnings
-    assert item_id in warning
-    provider = workitems.FilesWorkItemProvider(project)
-    assert provider.get_item(item_id).fields.state == "in-progress"
-
-
 def test_gate_passed_with_a_handoff_outcome_does_not_mirror_the_work_item(project, ccpr_root):
     """The follow-up run a handoff recommends continues working the
     same item -- mirroring it back to "open" here would be wrong (see

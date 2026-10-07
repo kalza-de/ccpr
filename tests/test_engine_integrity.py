@@ -1,11 +1,6 @@
-"""Tests for `ccpr.engine.integrity`: tamper detection for run files.
-
-Defense in depth alongside the deny rule on `.ccpr-state/runs/**` (a
-tool-call layer): even if a write somehow bypasses that rule, the
-engine itself must refuse to trust a run file whose content it cannot
-account for. See `ccpr.engine.integrity`'s module docstring: `HEAD` is the
-only trust anchor, and only the YAML frontmatter text is in scope, never the
-free-form body.
+"""Tests for `ccpr.engine.integrity`: the warning for a run file `HEAD` does not
+vouch for. See its module docstring: `HEAD` is the only anchor, and only the
+YAML frontmatter text is in scope, never the free-form body.
 """
 
 import subprocess
@@ -43,35 +38,6 @@ def test_verify_accepts_frontmatter_matching_the_committed_head(project):
     _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "chore(ccpr): run-abcd start")
 
     integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\n")
-
-
-def test_verify_raises_for_a_run_file_that_differs_from_the_last_commit_and_names_the_way_out(project):
-    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "chore(ccpr): run-abcd start")
-
-    with pytest.raises(integrity.RunTamperedError) as excinfo:
-        integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\ngate_passed: true\n")
-
-    message = str(excinfo.value)
-    assert "state/runs/run-abcd.md differs from the last commit" in message
-    assert "git diff -- state/runs/run-abcd.md" in message
-    assert "git checkout -- state/runs/run-abcd.md" in message
-    assert "human" in message  # the Bash guard blocks .ccpr-state for the agent: the human runs the commands
-
-
-def test_verify_raises_for_a_run_file_that_was_never_committed_and_says_so(project):
-    with pytest.raises(integrity.RunTamperedError) as excinfo:
-        integrity.verify(project, "run-never", "state/runs/run-never.md", "phase: p5\n")
-
-    assert "state/runs/run-never.md is not committed" in str(excinfo.value)
-    assert "human" in str(excinfo.value)
-
-
-def test_verify_raises_for_a_hand_edit_of_a_previously_committed_run_file(project):
-    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p5\n", "chore(ccpr): run-abcd start")
-    _write_and_commit_run_file(project, "state/runs/run-abcd.md", "phase: p6\n", "chore(ccpr): run-abcd gate-pass")
-
-    with pytest.raises(integrity.RunTamperedError):
-        integrity.verify(project, "run-abcd", "state/runs/run-abcd.md", "phase: p5\n")  # an older version is no witness
 
 
 def test_verify_ignores_a_body_only_edit_of_the_committed_run_file(project):
@@ -187,13 +153,6 @@ def test_verify_does_not_warn_for_a_fast_forwarded_teammate_commit(project):
     assert _verify_collecting_warnings(project) == []
 
 
-def test_verify_still_raises_for_a_forgery_that_matches_nothing_committed(project):
-    _write_and_commit_run_file(project, RUN_PATH, "phase: p5\n", "wip")
-
-    with pytest.raises(integrity.RunTamperedError):
-        integrity.verify(project, "run-abcd", RUN_PATH, "phase: p5\ngate_passed: true\n")
-
-
 def test_last_commit_subject_treats_glob_characters_in_the_path_literally(project):
     _write_and_commit_run_file(project, "state/runs/run-[a]*.md", "phase: p5\n", "chore(ccpr): run-x start")
     _write_and_commit_run_file(project, "state/runs/run-ab.md", "phase: p5\n", "other")
@@ -205,3 +164,34 @@ def test_last_commit_subject_is_none_in_a_repository_without_commits(tmp_path):
     root = init_repo(tmp_path / "empty")
 
     assert gitops.last_commit_subject(root, RUN_PATH) is None
+
+
+def _verify_collecting_all_warnings(project, frontmatter_text, run_path=RUN_PATH):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        integrity.verify(project, "run-abcd", run_path, frontmatter_text)
+    return [w for w in caught if issubclass(w.category, integrity.UnverifiedRunCommitWarning)]
+
+
+def test_verify_warns_instead_of_raising_for_a_run_file_that_differs_from_head(project):
+    _write_and_commit_run_file(project, RUN_PATH, "phase: p5\n", "chore(ccpr): run-abcd start")
+
+    caught = _verify_collecting_all_warnings(project, "phase: p5\ngate_passed: true\n")
+
+    assert len(caught) == 1
+    assert f"{RUN_PATH} differs from the last commit" in str(caught[0].message)
+
+
+def test_verify_warns_instead_of_raising_for_a_run_file_that_was_never_committed(project):
+    caught = _verify_collecting_all_warnings(project, "phase: p5\n", run_path="state/runs/run-never.md")
+
+    assert len(caught) == 1
+    assert "state/runs/run-never.md is not committed" in str(caught[0].message)
+
+
+def test_verify_does_not_raise_for_a_differing_run_file_when_warnings_are_errors(project):
+    _write_and_commit_run_file(project, RUN_PATH, "phase: p5\n", "chore(ccpr): run-abcd start")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        integrity.verify(project, "run-abcd", RUN_PATH, "phase: p6\n")

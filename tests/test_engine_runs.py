@@ -900,49 +900,6 @@ def test_close_with_mirror_open_never_reopens_an_item_already_marked_done(projec
     assert provider.get_item(item_id).fields.state == "done"
 
 
-def test_close_with_mirror_open_treats_an_unreadable_same_store_run_as_conservatively_still_open(
-    project, ccpr_root
-):
-    """Regression (IC-17 fix pass, M2): `runs_for_work_item()` reports a
-    corrupt/unreadable run file as an `Issue`, not as a loaded `RunState`
-    -- `_mirror_close()`'s old `still_open` check only ever looked at
-    `.runs`, so a run this store can't even parse right now silently
-    didn't count as "still open" at all. Since a corrupt run's own
-    `work_item`/`status` can't be read, there's no way to know whether
-    it's actually still open and referencing this same item -- the safe
-    (if conservative) choice is to treat *any* run-store read issue as
-    "something might still be open", refusing to mirror rather than
-    risking clobbering a state a still-active (just unreadable) run
-    depends on.
-    """
-    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
-    item_id = make_work_item(project, state="open")
-    first = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    # Corrupt the *other* run's file directly -- unreadable, but still
-    # present, so a naive `.runs`-only scan silently drops it.
-    runs_dir = project / ".ccpr-state" / "runs"
-    other_run_path = next(p for p in runs_dir.glob("*.md") if p.name != f"{first.run}.md")
-    other_run_path.write_text("not a valid run file at all", encoding="utf-8")
-
-    warnings = runs.close(project, first.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
-
-    provider = workitems.FilesWorkItemProvider(project)
-    assert provider.get_item(item_id).fields.state == "in-progress"
-    # Regression (IC-17 fix pass #2, item 3): the conservative skip
-    # above must not be silent -- close() surfaces it as a non-fatal
-    # warning naming the unreadable file and the item left untouched,
-    # the same "return the problem, don't fail the call" shape
-    # RunQueryResult.issues already uses elsewhere in this module.
-    [warning] = warnings
-    assert item_id in warning
-    assert other_run_path.name in warning
-
-
 def test_close_does_not_mirror_a_run_with_no_work_item(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)
@@ -1690,16 +1647,6 @@ def test_bind_for_an_unknown_run_raises_run_not_found(project, ccpr_root):
 
     with pytest.raises(runs.RunNotFoundError):
         _bind(resolution, project, "planning-ffff", "EPIC-1")
-
-
-def test_bind_keeps_the_tamper_check_intact(project, ccpr_root):
-    resolution, state = _start_later_run(project, ccpr_root)
-    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
-    run_file.write_text(run_file.read_text().replace("iteration: 0", "iteration: 7"))
-    item_id = make_work_item(project, type="epic")
-
-    with pytest.raises(runs.RunTamperedError):
-        _bind(resolution, project, state.run, item_id)
 
 
 def test_bind_raises_a_loud_mirror_error_but_keeps_the_binding_when_the_tracker_fails(

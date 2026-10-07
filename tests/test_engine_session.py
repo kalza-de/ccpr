@@ -76,18 +76,6 @@ def test_bind_rejects_a_nonexistent_run(project):
         session.bind(project, "session-1", "bugfix-0000")
 
 
-def test_bind_rejects_a_closed_run(project, open_run):
-    # A hand-edited (uncommitted) `status: closed` is caught by the tamper
-    # check (ccpr.engine.integrity) before bind() ever sees the status --
-    # still a rejection, just a stricter one. A genuinely closed run is
-    # covered in test_engine_run_close.py.
-    run_file = project / ".ccpr-state" / "runs" / f"{open_run.run}.md"
-    run_file.write_text(run_file.read_text().replace("status: open", "status: closed"))
-
-    with pytest.raises(runs.RunTamperedError):
-        session.bind(project, "session-1", open_run.run)
-
-
 def test_bind_writes_under_the_git_common_dir_not_the_working_tree(project, open_run):
     session.bind(project, "session-1", open_run.run)
 
