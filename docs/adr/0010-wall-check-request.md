@@ -147,6 +147,20 @@ command position is cheap to recognise. Accepted residual: variable
 indirection, `eval`, `sh -c '...'` and `python -m ccpr.cli decide` are not
 seen. This is a guard rail for an over-eager agent, not a sandbox.
 
+The old state guard saw some forms the new hook does not. They are accepted
+under the same threat model, and the scanner in `scripts/ccpr/hooks/human.py`
+is not extended for them:
+
+- calling `scripts/ccpr/cli.py` directly (the basename is not `ccpr`);
+- `ccpr${IFS}decide` and `ccpr $'decide'` (the subcommand word is not literal);
+- `env -u VAR ccpr decide` (the operand of `-u` is taken as the command);
+- a `sudo` or `xargs` prefix in front of `ccpr`;
+- the case-sensitive basename: `CCPR` on a case-insensitive filesystem.
+
+The live check of the path and env forms with `tools/live-checks/harness.py`
+is done during dogfooding (IC-186), because the new hook only runs in a
+session after the submodule bump.
+
 ### What goes away
 
 | Mechanism | Becomes |

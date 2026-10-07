@@ -191,8 +191,8 @@ When `qa-tester` does not accept an item, `item reject` sends it back to
 build runs `item resolve` again and asks `qa-tester` again; `item accept`
 works only on a `resolved` item.
 
-You can set any state interactively with `ccpr item set`. In an unattended
-session only `open` and `in-progress` can be set by hand.
+You can set any state interactively with `ccpr item set`. Agents do not set
+`done` or `wont-do`; that is a request in the agent and step texts.
 
 ## Questions and dependencies
 

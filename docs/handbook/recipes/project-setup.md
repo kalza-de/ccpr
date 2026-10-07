@@ -200,7 +200,7 @@ as GDPR is not a rule; it belongs under `regulatory:` in the configuration
 
 Agents see the rules: Claude Code loads the file for the orchestrator, and
 every subagent gets the rules at start. Review steps check that no Must rule
-is broken. Only you change the file; subagents cannot write it.
+is broken. Only you change the file; subagents are asked not to write it, and a change by a phase with subagents fails the gate criterion `unchanged`.
 
 ## How it ends
 
