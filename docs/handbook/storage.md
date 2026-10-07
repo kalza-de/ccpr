@@ -254,7 +254,9 @@ Context hooks never block. Who may run which `ccpr` command is in
 - deny: `SendMessage`, `Edit(.ccpr-state/runs/**)`,
   `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)` (an
   `Edit` rule also stops the Write tool and a Bash redirect into the path);
-- ask: `Bash(ccpr decide:*)`, `Bash(ccpr runs abandon:*)`;
+- ask: `decide`, `runs abandon`, `runs upgrade` and `gate-manual`, each as
+  `Bash(ccpr <action>:*)` and as `Bash(.ccpr/bin/ccpr <action>:*)` (eight
+  rules);
 - allow: `Bash(ccpr:*)`.
 
 Everything else in the project is not blocked by a hook. A change to
