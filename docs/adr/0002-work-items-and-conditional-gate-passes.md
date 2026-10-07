@@ -112,19 +112,17 @@ sprint runner treats such a dependency as not done.
 
 **Conditional passes.** After three consecutive gate failures the
 engine opens a decision (`retry`, `pass-with-conditions`, `abort`). `pass-with-conditions` needs at least one
-condition, and each becomes a work item:
+condition, and each is an existing work item:
 
-- `--defer "<text>"` creates one new `task`/`medium`/`open` item per
-  occurrence; `--item <id>` links an existing open item (never modified);
-  `--milestone` applies to the created ones.
+- `--item <id>` links an existing open item (never modified). The gate
+  creates no items: whoever wants follow-up work creates the item first
+  (`ccpr item add`) and links it.
 - Everything is validated before anything is written (tracker reachable,
-  milestone exists, linked items open). A tracker outage leaves the
-  decision open.
-- Phase scope: created items are parented to the run's epic if it has
-  one. Definition-of-done scope: the run closes in the same call and its
-  epic goes to `done`, so items are created unparented and name the epic
-  in their body instead, which yields standalone backlog items and no
-  open child under a done epic.
+  linked items open). A tracker outage leaves the decision open.
+- Definition-of-done scope: the run closes in the same call and its epic
+  goes to `done`, so the follow-up item is created without `--parent` on
+  that epic, which yields a standalone backlog item and no open child under
+  a done epic. This is documented only; ccpr does not check it.
 - Phase scope with an `end:`/`handoff:` outcome is refused, since the run
   would close; use `abort`.
 - The ids are recorded on the run's `deferred_items`.
@@ -161,9 +159,8 @@ very thing that hides the person).
 ## Alternatives considered
 
 - A `due` field on deferred conditions ("must be done before phase X"):
-  deferred work is a normal work item, parented to the run's epic at phase
-  scope or standalone at definition-of-done scope (see Conditional passes),
-  and a human can move it to a later milestone. With epic and milestone a
+  deferred work is a normal work item created beforehand and linked with
+  `--item` (see Conditional passes), and a human can move it to a later milestone. With epic and milestone a
   third due mechanism is not needed, and a date would need its own
   semantics ("next gate after the date") that are hard to test
   deterministically. Overdue is computed from the milestone target.
@@ -187,9 +184,9 @@ very thing that hides the person).
 
 ## Accepted risks
 
-- If creating items fails partway, the ones already created stay; ccpr
-  does not roll back or retry. The error names them so a rerun does not
-  duplicate them.
+- If closing the run fails after a `pass-with-conditions` was recorded, the
+  decision stays recorded; ccpr does not roll back or retry. The error names
+  the linked items.
 - The `youtrack` provider updates read-then-write without a remote
   lock: concurrent edits to the same field are last-writer-wins.
 - The `files` provider has no tamper check by design (hand-editing is a

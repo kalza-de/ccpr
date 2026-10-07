@@ -87,14 +87,13 @@ a symlink and an ignored path. `fresh_head` is evaluated before the pass, and
 the report itself may change after its review, so on success this commit
 cannot make a report stale; if the run-file commit then fails, it does, and the
 retry needs a new review. `pass-with-conditions` checks the outputs before it
-writes the decision or creates any work item);
+writes the decision);
 `gate_passed()` and `gate.decide()` (the one entry that resolves a decision
 of any kind) cross a boundary and commit it, with a single exception:
 `pass-with-conditions` commits the decision, then the advance or close. A
 gate result is one commit: `last_gate` rides in the commit of the advance or
 of the recorded failure, and a run that closes records none.
-It creates work items in the tracker first, which no rollback can undo, so
-a failure in the second step raises an error naming the created items
+A failure in the second step raises an error naming the linked items
 rather than pretending nothing happened. `bind` and `sprint start` commit
 their own run-file change. Phase order comes from the recipe, so skipping or going
 back is structurally unreachable. A run may start at a later phase, only at a

@@ -521,8 +521,7 @@ may_change:
 ### `ccpr decide`
 
 ```
-ccpr decide [--run <run-id>] [--json] [--defer <text>] [--item <id>]
-            [--milestone <name>] <decision-id> <option>
+ccpr decide [--run <run-id>] [--json] [--item <id>] <decision-id> <option>
 ```
 
 Resolves an open decision (ids look like `decision-1`).
@@ -534,21 +533,21 @@ Resolves an open decision (ids look like `decision-1`).
 
 | Flag | Meaning |
 | --- | --- |
-| `--defer <text>` | `pass-with-conditions` only. Creates one new item per flag (`task`, `medium`, `open`). Repeatable. |
 | `--item <id>` | `pass-with-conditions` only. Links an existing item in state `open`, `ready`, `in-progress` or `resolved`; it is not changed. Repeatable. |
-| `--milestone <name>` | `pass-with-conditions` only, needs a `--defer`. Must exist. |
 
 - `retry` clears the decision and resets the attempt counter. `abort` closes the
   run (`result: aborted`) and sets the work item back to `open` under the same
   rules as `runs abandon`.
-- `pass-with-conditions` needs at least one `--defer` or `--item`, records them as
-  deferred items, then behaves like a pass. It is refused for a phase whose
-  recorded outcome ends the run (use `abort` or `retry`) and for unusable phase
-  outputs. All validation happens before anything is created. At the
-  definition-of-done gate it closes the run, and created items are not parented
-  to the epic.
-- The flags with any other option exit `2`, and so does `--milestone` without
-  `--defer`.
+- `pass-with-conditions` needs at least one `--item`, records the ids as
+  deferred items, then behaves like a pass. The gate creates no items: create
+  the follow-up first (`ccpr item add`), then link it with `--item`. It is
+  refused for a phase whose recorded outcome ends the run (use `abort` or
+  `retry`) and for unusable phase outputs. All validation happens before
+  anything is written. At the definition-of-done gate it closes the run and
+  marks the run's epic `done`, so create the follow-up without `--parent` on
+  that epic (not checked by ccpr).
+- `--item` with any other option exits `2`, and so do the removed `--defer` and
+  `--milestone`.
 - Commit subjects: `decision` (repeat), `gate-decision` (`retry`,
   `pass-with-conditions`), `close` (`abort`).
 
