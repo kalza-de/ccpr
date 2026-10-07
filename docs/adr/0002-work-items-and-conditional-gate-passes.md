@@ -59,8 +59,8 @@ run ties to the tracker (`scripts/ccpr/schema/recipe.py`):
   item is refused). `types` optionally limits the item type.
 - At `ccpr runs start` the engine checks the item before it writes anything:
   it exists, is not closed, has an allowed type, is an epic where a remaining
-  `workitems` criterion needs one, and is not claimed by someone else (see
-  Claiming) (`engine/runs.py`, `start()` and `_validate_work_item()`).
+  `workitems` criterion needs one (`engine/runs.py`, `start()` and
+  `_validate_work_item()`).
 - With `later`, a start without an item is accepted even though a remaining
   `workitems` criterion needs an epic; an item given at start is checked as
   above. `ccpr runs bind` attaches the item once, with the same validation;
@@ -133,9 +133,9 @@ The tracker is the single source of truth from then on. The gate does
 not re-check the conditions, and the run does not track their progress.
 `ccpr status` lists the ids.
 
-**Claiming.** A tracker is reached with a shared token, so the API user
-is not the person. Work is claimed by *visibility plus a warning*, not by
-a lock:
+**Assignee.** A tracker is reached with a shared token, so the API user
+is not the person. Visibility is all there is: no claim is checked and
+nothing is refused ([ADR 0011](0011-less-engine-machinery.md)).
 
 - The person is the optional `login` of the tracker's entry in the
   user-local credentials file (ADR 0003). Without it the engine sets no
@@ -144,34 +144,15 @@ a lock:
   with any other shape (e.g. multi-user) items read as unassigned and
   assigning fails with the tracker's own error. The `files` provider has no
   owner field: its assignee is always none and setting one is a no-op.
-- Following the state mirror: a run start (and `ccpr item set --state
-  in-progress`) sets the assignee to the person; the DoD pass and an abort
-  leave it.
-- `ccpr runs start` and `ccpr runs bind` are refused without writing
-  anything (exit `4`) when the item is assigned to a login other than the
-  person's, or is `in-progress` with no open run in this clone bound to it.
-  An open run here never excuses a foreign assignee: run files arrive by
-  `git pull`, so it may be a colleague's. An item assigned to the person,
-  or an unassigned `in-progress` item with an open run here, goes ahead
-  (with no login every assignee counts as someone else). Logins are
-  compared ignoring case, as the tracker does. `--take-over` overrides the
-  refusal and overwrites the assignee. `item set --state in-progress`
-  applies only the assignee rule. Nothing enforces that the override
-  follows a human's confirmation; the orchestrator brief says it must.
-- A take-over without a known login cannot assign anyone: it goes ahead,
-  leaves the assignee untouched and says so, with the hint how to add the
-  login.
-- An abort resets an `in-progress` item to `open` without conditions; the
-  assignee stays.
+- Following the state mirror: a run start, a first `ccpr runs bind` and
+  `ccpr item set --state in-progress` set the item `in-progress` and its
+  assignee to the person, whoever held it before; the DoD pass and an abort
+  leave the assignee. An abort resets an `in-progress` item to `open`
+  without conditions. Logins are compared ignoring case, as the tracker
+  does.
 
-This is a warning, not a lock: two people starting at the same moment can
-both pass (last write wins). Without a configured login, and with the
-`files` provider, the check cannot tell a colleague's pulled open run from
-one's own, so it fires only while the tracker already shows `in-progress`
-and the run file has not been pulled yet.
-
-Rejected: a lock (the `files` provider cannot enforce one across clones,
-and a take-over would need an override anyway); an agent or recipe as
+Rejected: a lock or a refusal when someone else holds the item (the `files`
+provider cannot enforce one across clones); an agent or recipe as
 assignee (it names a tool, not the person who answers for the work);
 deriving the person from the git e-mail (not the tracker login; wrong or
 missing often); the token's owner as assignee (the shared account, the

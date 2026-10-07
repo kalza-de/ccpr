@@ -247,26 +247,11 @@ def _add_in_progress_bug(project_root):
     return json.loads(result.stdout)["fields"]["id"]
 
 
-def test_runs_start_on_an_item_nobody_here_works_on_needs_a_human_and_writes_nothing(tmp_path):
+def test_runs_start_on_an_item_already_in_progress_exits_zero_and_starts_the_run(tmp_path):
     project_root = make_project(tmp_path)
     item_id = _add_in_progress_bug(project_root)
 
-    result = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id)
-
-    assert result.returncode == 4
-    assert item_id in result.stderr
-    assert "in-progress" in result.stderr
-    assert "human must confirm" in result.stderr
-    assert "--take-over" in result.stderr
-    assert "Traceback" not in result.stderr
-    assert "no open runs" in run_ccpr(project_root, "runs").stdout
-
-
-def test_runs_start_with_take_over_starts_on_that_item(tmp_path):
-    project_root = make_project(tmp_path)
-    item_id = _add_in_progress_bug(project_root)
-
-    result = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id, "--take-over", "--json")
+    result = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id, "--json")
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["work_item"] == item_id

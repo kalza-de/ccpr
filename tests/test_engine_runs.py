@@ -1130,21 +1130,6 @@ def test_list_open_reports_a_leaf_symlinked_run_file_as_an_issue_without_raising
     assert any("symlink" in issue.reason.lower() for issue in result.issues)
 
 
-def test_runs_for_work_item_filters_by_work_item(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
-    item_a = make_work_item(project)
-    item_b = make_work_item(project)
-    match = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_a, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    runs.start(resolution, "bugfix", project, ccpr_root, work_item=item_b, work_items_config=FILES_WORK_ITEMS_CONFIG)
-    runs.start(resolution, "bugfix", project, ccpr_root)
-
-    result = runs.runs_for_work_item(project, item_a)
-
-    assert [r.run for r in result.runs] == [match.run]
-
-
 def test_body_with_dashdashdash_lines_round_trips(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project, ccpr_root)

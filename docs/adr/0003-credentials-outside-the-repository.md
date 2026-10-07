@@ -96,7 +96,7 @@ one file outside the repo is the point.
 
 **The person's login.** An entry may carry `login`: the person's own
 tracker login, which the engine uses as the assignee of work items they
-claim (ADR 0002). It lives in this file, never in `ccpr.config.yml`: it
+start (ADR 0002). It lives in this file, never in `ccpr.config.yml`: it
 identifies a person, not the project, and a committed value would name
 the same person for everyone. It is not a secret and not checked against
 the tracker when stored, so a wrong login shows up as the tracker's

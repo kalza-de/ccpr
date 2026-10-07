@@ -48,22 +48,14 @@ help (exit `0`), an unknown command exits `2`, `ccpr --version` prints
 | `1` | Engine or validation error, a recorded `failed` gate verdict, an unexpected error (one line; `CCPR_DEBUG=1` adds the traceback). |
 | `2` | Usage error: bad flags, no project root, several open runs and no `--run`, a partial or misdirected `gate --judge`, `runs select` without `CCPR_SESSION_ID`. |
 | `3` | Nothing to do: no open run, `check` found no files, `runs upgrade` without drift, `sprint next-item` with nothing pickable. |
-| `4` | A human must confirm first (two cases below). |
+| `4` | A human must confirm first: the ccpr checkout moved since the run started (below). |
 | `130` | `sprint run` only: interrupted. |
 
-Exit `4` means one of:
-
-- **Take-over.** The work item is assigned to someone other than you (any
-  state), or it is `in-progress`, not assigned to you, and no open run in this
-  clone works on it. Applies to `runs start`, `runs bind` and
-  `item set --state in-progress` (the last only for the assignee case). Repeat
-  with `--take-over` once a human agreed. Without a configured tracker login
-  the assignee is left unchanged and the command warns.
-- **Drift.** The ccpr checkout is no longer at the commit the run was started
-  under. `step done`, `outcome`, `gate`, `decide`, `runs bind`, `sprint start`
-  and `sprint run` then refuse before writing anything. A human confirms with
-  [`runs upgrade`](#ccpr-runs-upgrade) or ends the run with
-  [`runs abandon`](#ccpr-runs-abandon). See [ending a run](ending-a-run.md).
+Exit `4` means **drift**: the ccpr checkout is no longer at the commit the run
+was started under. `step done`, `outcome`, `gate`, `decide`, `runs bind`,
+`sprint start` and `sprint run` then refuse before writing anything. A human
+confirms with [`runs upgrade`](#ccpr-runs-upgrade) or ends the run with
+[`runs abandon`](#ccpr-runs-abandon). See [ending a run](ending-a-run.md).
 
 ### Writes, commits and the git guard
 
@@ -320,7 +312,7 @@ or hold merge markers are listed as issues on stderr, most with the way out
 ```
 ccpr runs start [--work-item <id>] [--milestone <name>]
                 [--at-phase <phase> [--iteration <n>] --reason <text>]
-                [--take-over] <recipe>
+                <recipe>
 ```
 
 Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
@@ -333,7 +325,6 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
 | `--at-phase <phase>` | Start at a later phase, only at a boundary. Needs `--reason`. |
 | `--iteration <n>` | With `--at-phase` on a `repeat: per-sprint` phase: the iteration (`0` or more, required there). Elsewhere omit it or give `0`. Needs `--at-phase`. |
 | `--reason <text>` | Why it starts late. Required with `--at-phase`, refused without. |
-| `--take-over` | Start on an item that is taken (see exit `4`); only after a human confirmed. |
 
 - Creates the run file, pins `recipe_version` and `ccpr_ref` (ccpr's `HEAD`),
   records the iteration and run base (the project's `HEAD`) and the content
@@ -365,13 +356,13 @@ unknown or closed run is an error. Writes only the local binding, no commit.
 ### `ccpr runs bind`
 
 ```
-ccpr runs bind [--run <run-id>] [--take-over] <item-id>
+ccpr runs bind [--run <run-id>] <item-id>
 ```
 
 Gives a run of a `work_item.mode: later` recipe its work item (typically the
-epic) once it exists. One time only; validated and claim-checked like
-`runs start`. Commits `chore(ccpr): <run> bind`, then sets the item
-`in-progress`; repeating with the same item completes a failed mirror.
+epic) once it exists. One time only; validated like `runs start`. Commits
+`chore(ccpr): <run> bind`, then sets the item `in-progress` and assigns it to
+your tracker login; repeating with the same item completes a failed mirror.
 
 ### `ccpr runs upgrade`
 
@@ -770,7 +761,7 @@ ccpr item set [--title <title>] [--type <type>] [--state <state>]
               [--sprint <name> | --clear-sprint]
               [--source <text> | --clear-source]
               [--depends-on <id> ... | --clear-depends-on]
-              [--body-file <path>] [--take-over] <id>
+              [--body-file <path>] <id>
 ```
 
 - Changes only the fields you give; at least one is required. A flag and its
@@ -783,9 +774,8 @@ ccpr item set [--title <title>] [--type <type>] [--state <state>]
   the change to `ready`).
 - Changing an epic to another type is refused while items still have it as
   parent.
-- `--state in-progress` also assigns the item to your tracker login; refused with
-  exit `4` if assigned to someone else, unless `--take-over` after a human
-  confirmed. Without a login the assignee is unchanged and a warning is printed.
+- `--state in-progress` also assigns the item to your tracker login. Without a
+  login the assignee is unchanged and a hint is printed.
 
 Commits `chore(ccpr): item <id> set` (`files`).
 

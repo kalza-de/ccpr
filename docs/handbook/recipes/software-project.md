@@ -234,9 +234,7 @@ worktree on the branch `item/<id>`: [item worktrees](../storage.md#d-item-worktr
    or accepted: it is parked with a question that says whether its branch is
    merged. When the runner gives a session one item, the runner does this
    parking itself.
-2. **Take it.** The item becomes `in-progress`. (An item assigned to another
-   tracker login is refused with exit 4; the build stops there until a human
-   confirms a take-over, see [commands](../commands.md#ccpr-item-set).) The worktree is created
+2. **Take it.** The item becomes `in-progress`. The worktree is created
    fresh, or the branch of a parked item is reused and rebased onto the
    integration branch. A dirty or inconsistent worktree or a rebase conflict
    becomes a question.

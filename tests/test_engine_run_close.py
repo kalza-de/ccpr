@@ -129,7 +129,7 @@ def test_every_writer_refuses_a_closed_run_and_changes_nothing(project, ccpr_roo
     assert git(project, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
 
 
-def test_listings_count_only_open_runs_and_a_closed_run_no_longer_blocks_its_work_item(project, ccpr_root):
+def test_listings_count_only_open_runs(project, ccpr_root):
     resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
     item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
     first = runs.start(
@@ -141,10 +141,6 @@ def test_listings_count_only_open_runs_and_a_closed_run_no_longer_blocks_its_wor
     )
 
     assert [r.run for r in runs.list_open(project).runs] == [second.run]
-    assert {r.run: r.status for r in runs.runs_for_work_item(project, item.fields.id).runs} == {
-        first.run: "closed",
-        second.run: "open",
-    }
 
 
 def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resolution, closed_run, monkeypatch):
@@ -164,20 +160,6 @@ def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resoluti
 def _edit_uncommitted(project, run_id, old, new):
     path = project / ".ccpr-state" / "runs" / f"{run_id}.md"
     path.write_text(path.read_text().replace(old, new))
-
-
-def test_a_second_run_on_the_item_of_a_run_closed_only_in_the_working_tree_is_refused(project, ccpr_root):
-    resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
-    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
-    first = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    _edit_uncommitted(project, first.run, "status: open", "status: closed")
-
-    with pytest.raises(runs.WorkItemClaimedError):
-        runs.start(
-            resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
-        )
 
 
 def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(project, ccpr_root, resolution):

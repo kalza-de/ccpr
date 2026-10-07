@@ -55,11 +55,9 @@ The work item is optional:
 | | With `--work-item <id>` | Without |
 | --- | --- | --- |
 | Checks at start | The item must exist, have type `bug` and not be `done` or `wont-do`. A work-item provider must be configured in `ccpr.config.yml`. | none |
-| Item state | Set to `in-progress` and assigned to you. An item that is taken makes the start exit `4`; repeat with `--take-over` once a human agreed. | no item |
+| Item state | Set to `in-progress` and assigned to you. | no item |
 | Commits | The `senior-developer` is told to reference the item id in the commit body. | no reference |
 | Flow | identical | identical |
-
-Details on exit `4` and `--take-over`: [commands](../commands.md#ccpr-runs-start).
 
 Before you start, set `commands.tests` in `ccpr.config.yml` (via the `commands`
 key of the answers file, see [commands](../commands.md#ccpr-config-write)).

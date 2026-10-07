@@ -36,7 +36,7 @@ session per run (`runs select` can bind a second session to a run; doing so
 concurrently is outside the contract). (They used to hold a per-run lock file; it only guarded two concurrent
 writers of one run, a case the convention rules out, and it was the only code
 that needed lock-file cleanup on close.) The work-item store keeps its lock
-(`.ccpr-state/workitems.lock`, never committed): claiming an item is genuinely
+(`.ccpr-state/workitems.lock`, never committed): writing an item is genuinely
 cross-session, and any session may write the store. Session-to-run
 bindings live under the git common dir, never in the tree, so they are
 local and never committed. Tamper handling: ADR 0001.

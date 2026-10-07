@@ -1,4 +1,4 @@
-"""Claiming a work item: the run's state mirror also sets and releases the
+"""Assigning a work item: the run's state mirror also sets the
 assignee (see docs/adr/0002-work-items-and-conditional-gate-passes.md).
 
 The tracker is an in-memory stand-in on top of the `files` provider, which
@@ -155,38 +155,16 @@ def test_bind_assigns_an_unassigned_item_to_the_acting_login(project, ccpr_root,
     assert tracker.get_item(item_id).assignee == "me"
 
 
-def test_bind_on_an_item_assigned_to_someone_else_is_refused_without_writing(project, ccpr_root, tracker):
-    item_id = make_work_item(project, type="epic", state="open")
-    tracker.assignees[item_id] = "someone-else"
-    resolution, state = _later_run(project, ccpr_root)
-    head_before = _head(project)
-
-    with pytest.raises(runs.WorkItemClaimedError):
-        _bind(resolution, project, state.run, item_id)
-
-    assert runs.load_run(project, state.run).work_item is None
-    assert _head(project) == head_before
-    assert tracker.get_item(item_id).fields.state == "open"
-    assert tracker.get_item(item_id).assignee == "someone-else"
-
-
-def test_bind_with_take_over_takes_the_item_over(project, ccpr_root, tracker):
+def test_a_first_bind_on_an_item_in_progress_by_someone_else_assigns_the_acting_login(project, ccpr_root, tracker):
     item_id = make_work_item(project, type="epic", state="in-progress")
     tracker.assignees[item_id] = "someone-else"
     resolution, state = _later_run(project, ccpr_root)
 
-    _bind(resolution, project, state.run, item_id, take_over=True)
+    _bind(resolution, project, state.run, item_id)
 
     assert runs.load_run(project, state.run).work_item == item_id
+    assert tracker.get_item(item_id).fields.state == "in-progress"
     assert tracker.get_item(item_id).assignee == "me"
-
-
-def test_bind_on_an_in_progress_item_nobody_here_works_on_is_refused(project, ccpr_root, tracker):
-    item_id = make_work_item(project, type="epic", state="in-progress")
-    resolution, state = _later_run(project, ccpr_root)
-
-    with pytest.raises(runs.WorkItemClaimedError):
-        _bind(resolution, project, state.run, item_id)
 
 
 def test_bind_reads_the_login_before_it_writes_anything(project, ccpr_root, tracker, monkeypatch):
@@ -206,7 +184,7 @@ def test_bind_reads_the_login_before_it_writes_anything(project, ccpr_root, trac
     assert _head(project) == head_before
 
 
-# -- the warning on start ---------------------------------------------------
+# -- start ---------------------------------------------------
 
 
 def _seed(project, tracker, *, state, assignee=None):
@@ -216,134 +194,40 @@ def _seed(project, tracker, *, state, assignee=None):
     return item_id
 
 
-def _assert_refused_without_writing(project, ccpr_root, tracker, item_id, **kwargs):
+@pytest.mark.parametrize(
+    ("state", "assignee"),
+    [
+        ("open", None),
+        ("open", "me"),
+        ("in-progress", "me"),
+        ("open", "someone-else"),
+        ("in-progress", "someone-else"),
+        ("in-progress", None),
+    ],
+)
+def test_start_goes_ahead_and_assigns_the_acting_login(project, ccpr_root, tracker, state, assignee):
+    item_id = _seed(project, tracker, state=state, assignee=assignee)
+
+    _start(project, ccpr_root, item_id)
+
+    assert tracker.get_item(item_id).fields.state == "in-progress"
+    assert tracker.get_item(item_id).assignee == "me"
+
+
+def test_start_reads_the_login_before_it_writes_anything(project, ccpr_root, tracker, monkeypatch):
+    item_id = make_work_item(project, state="open")
     head_before = _head(project)
-    open_before = runs.list_open(project).runs
-    state_before = tracker.get_item(item_id).fields.state
-    tracker.assignee_writes.clear()
 
-    with pytest.raises(runs.WorkItemClaimedError) as excinfo:
-        _start(project, ccpr_root, item_id, **kwargs)
+    def _broken():
+        raise workitems.WorkItemError("credentials file is broken")
 
-    assert runs.list_open(project).runs == open_before
+    monkeypatch.setattr(tracker, "acting_login", _broken)
+
+    with pytest.raises(workitems.WorkItemError):
+        _start(project, ccpr_root, item_id)
+
+    assert runs.list_open(project).runs == []
     assert _head(project) == head_before
-    assert tracker.get_item(item_id).fields.state == state_before
-    assert tracker.assignee_writes == []
-    return str(excinfo.value)
-
-
-@pytest.mark.parametrize(
-    ("state", "assignee"),
-    [("open", None), ("open", "me"), ("in-progress", "me")],
-)
-def test_start_goes_ahead_without_a_question(project, ccpr_root, tracker, state, assignee):
-    item_id = _seed(project, tracker, state=state, assignee=assignee)
-
-    _start(project, ccpr_root, item_id)
-
-    assert tracker.get_item(item_id).fields.state == "in-progress"
-    assert tracker.get_item(item_id).assignee == "me"
-
-
-def test_start_on_an_open_item_assigned_to_someone_else_is_refused(project, ccpr_root, tracker):
-    item_id = _seed(project, tracker, state="open", assignee="someone-else")
-
-    message = _assert_refused_without_writing(project, ccpr_root, tracker, item_id)
-
-    assert item_id in message
-    assert "open" in message
-    assert "'someone-else'" in message
-    assert "human must confirm" in message
-    assert "--take-over" in message
-
-
-@pytest.mark.parametrize("assignee", [None, "someone-else"])
-def test_start_on_an_in_progress_item_no_run_here_works_on_is_refused(project, ccpr_root, tracker, assignee):
-    item_id = _seed(project, tracker, state="in-progress", assignee=assignee)
-
-    message = _assert_refused_without_writing(project, ccpr_root, tracker, item_id)
-
-    assert "in-progress" in message
-    assert "--take-over" in message
-    if assignee is None:
-        assert "assigned" not in message
-
-
-@pytest.mark.parametrize(("assignee", "expected"), [(None, "me"), ("me", "me")])
-def test_start_on_an_in_progress_item_a_local_open_run_works_on_goes_ahead(
-    project, ccpr_root, tracker, assignee, expected
-):
-    item_id = _seed(project, tracker, state="open")
-    _start(project, ccpr_root, item_id)
-    if assignee is None:
-        tracker.assignees.pop(item_id, None)
-    else:
-        tracker.assignees[item_id] = assignee
-
-    second = _start(project, ccpr_root, item_id)
-
-    assert len(runs.list_open(project).runs) == 2
-    assert second.work_item == item_id
-    assert tracker.get_item(item_id).assignee == expected
-
-
-def test_a_local_open_run_does_not_let_a_start_through_on_an_item_assigned_to_someone_else(
-    project, ccpr_root, tracker
-):
-    item_id = _seed(project, tracker, state="open")
-    _start(project, ccpr_root, item_id)
-    tracker.assignees[item_id] = "someone-else"
-
-    _assert_refused_without_writing(project, ccpr_root, tracker, item_id)
-
-    assert tracker.get_item(item_id).assignee == "someone-else"
-
-
-def test_the_assignee_comparison_ignores_case(project, ccpr_root, tracker):
-    item_id = _seed(project, tracker, state="in-progress", assignee="ME")
-
-    _start(project, ccpr_root, item_id)
-
-    assert tracker.get_item(item_id).fields.state == "in-progress"
-    assert len(runs.list_open(project).runs) == 1
-
-
-def test_a_closed_run_no_longer_counts_as_working_on_the_item(project, ccpr_root, tracker):
-    item_id = _seed(project, tracker, state="open")
-    state = _start(project, ccpr_root, item_id)
-    runs.close(project, state.run, "result")
-    tracker.assignees.pop(item_id)
-
-    _assert_refused_without_writing(project, ccpr_root, tracker, item_id)
-
-
-@pytest.mark.parametrize(
-    ("state", "assignee"),
-    [("open", "someone-else"), ("in-progress", "someone-else"), ("in-progress", None)],
-)
-def test_take_over_starts_and_assigns_the_acting_login(project, ccpr_root, tracker, state, assignee):
-    item_id = _seed(project, tracker, state=state, assignee=assignee)
-
-    _start(project, ccpr_root, item_id, take_over=True)
-
-    assert tracker.get_item(item_id).fields.state == "in-progress"
-    assert tracker.get_item(item_id).assignee == "me"
-
-
-def test_without_a_login_every_assignee_counts_as_someone_else(project, ccpr_root, tracker):
-    tracker.login = None
-    item_id = _seed(project, tracker, state="open", assignee="me")
-
-    _assert_refused_without_writing(project, ccpr_root, tracker, item_id)
-
-
-def test_without_a_login_an_unassigned_open_item_starts(project, ccpr_root, tracker):
-    tracker.login = None
-    item_id = _seed(project, tracker, state="open")
-
-    _start(project, ccpr_root, item_id)
-
-    assert tracker.get_item(item_id).fields.state == "in-progress"
 
 
 def test_start_on_a_done_item_is_still_refused_as_a_closed_item(project, ccpr_root, tracker):
@@ -363,18 +247,9 @@ def _bound_run_whose_item_changed_hands(project, ccpr_root, tracker):
     return resolution, state, item_id
 
 
-def test_a_repeated_bind_does_not_overwrite_an_assignee_who_is_someone_else(project, ccpr_root, tracker):
+def test_a_repeated_bind_after_the_claim_was_undone_assigns_the_acting_login(project, ccpr_root, tracker):
     resolution, state, item_id = _bound_run_whose_item_changed_hands(project, ccpr_root, tracker)
 
     _bind(resolution, project, state.run, item_id)
-
-    assert tracker.get_item(item_id).fields.state == "in-progress"
-    assert tracker.get_item(item_id).assignee == "someone-else"
-
-
-def test_a_repeated_bind_with_take_over_overwrites_the_assignee(project, ccpr_root, tracker):
-    resolution, state, item_id = _bound_run_whose_item_changed_hands(project, ccpr_root, tracker)
-
-    _bind(resolution, project, state.run, item_id, take_over=True)
 
     assert tracker.get_item(item_id).assignee == "me"

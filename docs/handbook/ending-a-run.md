@@ -105,7 +105,7 @@ leaves a run and a work item that disagree. The run is authoritative.
 
 | Situation | What you see | What to do |
 | --- | --- | --- |
-| **Kill during the start update** (`runs start`, `runs bind`) | The run is open and committed. If the item is still `open` or `ready`, `ccpr status` says: `work item <id> is open, not in-progress -- the start may have been interrupted before the tracker was updated; fix it with ccpr item set <id> --state in-progress`. No hint for other states or an item held by someone else. A kill after the state update but before the assignee update leaves the item `in-progress` and unassigned, and `status` shows nothing. A tracker error gives `run ... was created, but claiming work item ...` (`runs start`) or `was updated, but claiming work item ...` (`runs bind`) with the repair. | `ccpr item set <id> --state in-progress` (main session or a human terminal; subagents are asked not to set it, planning agents only `open`). Add `--take-over` only after a human confirmed. Do not start a second run for the item; the same command also sets the assignee when the tracker knows your login. |
+| **Kill during the start update** (`runs start`, `runs bind`) | The run is open and committed. If the item is still `open` or `ready`, `ccpr status` says: `work item <id> is open, not in-progress -- the start may have been interrupted before the tracker was updated; fix it with ccpr item set <id> --state in-progress`. No hint for other states or an item held by someone else. A kill after the state update but before the assignee update leaves the item `in-progress` and unassigned, and `status` shows nothing. A tracker error gives `run ... was created, but marking work item ... in-progress and assigning it to you failed` (`runs start`) or `was updated, but marking work item ...` (`runs bind`) with the repair. | `ccpr item set <id> --state in-progress` (main session or a human terminal; subagents are asked not to set it, planning agents only `open`). Do not start a second run for the item; the same command also sets the assignee when the tracker knows your login. |
 | **Kill between the close commit and the tracker update** (gate close, `end:`/`handoff:` outcome, `decide ... abort`, `runs abandon`) | The run says `status: closed`; the item keeps its old state. `status` shows no hint for a closed run. The close commit body records the intention as `work-item: <id>` and `mirror: done` or `open`. | `git log -1 --format=%B -- .ccpr-state/runs/<id>.md`, then `ccpr item set <id> --state done` (main session or human) or `--state open`. |
 | **`decide ... pass-with-conditions --defer` fails** | Messages (class names are not printed). *Creation failed partway:* `failed to create a deferred work item after already creating [...]`, no advice. *Recording failed:* `work item(s) [...] were created ..., but recording the decision failed`. *Recorded, close failed:* `pass-with-conditions ... was recorded ..., but closing the run failed`. The tracker cannot be rolled back. | Never repeat `--defer` for the same follow-up work. First two: check the tracker, then decide again with `--item <id>` for the items created. Last: retry with an ordinary `ccpr gate`. After a hard kill in these windows no rule covers it: look in the tracker first. |
 
@@ -159,12 +159,8 @@ runner shows or denies that prompt is not verified live.
   `pass-with-conditions` on such a phase is refused; use `abort` or `retry`.
 - A **handoff only recommends** the follow-up recipe; nothing starts it. The
   item stays `in-progress`. Start the follow-up with
-  `ccpr runs start <recipe> --work-item <id>`. With a provider that has
-  assignees, the person who started the first run is not asked to confirm.
-  With a provider without assignees (such as `files`) nobody is assigned, no
-  run is open, and the start is refused with exit 4 until a human confirms
-  `--take-over`. No shipped recipe uses handoff; this applies to a project's
-  own recipes.
+  `ccpr runs start <recipe> --work-item <id>`. No shipped recipe uses
+  handoff; this applies to a project's own recipes.
 
 ### 3.2 When abort is offered
 
@@ -214,9 +210,8 @@ leaves the run closed and prints the repair (section 2.4).
   --work-item <id>` refuses `done` and `wont-do` items. Reopen it first:
   `ccpr item set <id> --state open` (main session or human; planning agents may
   set `open` too). After abort, `end:` or abandon the item is already `open` if
-  the reset ran. `item set --state open` does not clear an assignee; if
-  someone else is assigned, the new run is refused with exit 4 until a human
-  confirms `--take-over`.
+  the reset ran. Neither the reset nor `item set --state open` clears the
+  assignee; the new run assigns the item to the person who starts it.
 
 ## 4. The sprint runner: interruption and stops
 
@@ -292,7 +287,7 @@ error (exit 2).
 | multiple open runs | `ccpr runs select <id>` or `--run <id>` |
 | could not be committed ... run ccpr inbox ingest again | Run `ccpr inbox ingest` again |
 | the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |
-| was created, but claiming work item / was updated, but claiming work item | The repair in the message |
+| was created, but marking work item / was updated, but marking work item | The repair in the message |
 | closed, but updating work item | Fix the tracker, then `ccpr item set <id> --state done` or `open` |
 | ccpr is at <sha> but run ... was started under <sha> | `ccpr runs upgrade --run <id>`, or abandon and `runs start --at-phase` |
 | is checked out in ... never in an item's worktree | Check out the integration branch in the main checkout |

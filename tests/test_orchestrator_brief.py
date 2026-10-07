@@ -50,11 +50,8 @@ def test_out_of_scope_findings_example_ingests_cleanly(tmp_path):
     assert outcome.status == "created", outcome.reason
 
 
-def test_brief_tells_the_orchestrator_to_ask_the_human_before_a_take_over():
-    brief = BRIEF_PATH.read_text(encoding="utf-8")
-
-    assert "--take-over" in brief
-    assert "only after asking" in brief
+def test_brief_no_longer_mentions_a_take_over():
+    assert "--take-over" not in BRIEF_PATH.read_text(encoding="utf-8")
 
 
 def test_brief_promises_the_orchestrator_only_reads_it_can_do_in_the_main_session():
