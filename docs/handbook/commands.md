@@ -24,7 +24,7 @@ runner stops).
 
 The session-start hook exports `CCPR_SESSION_ID`; in a plain terminal it is
 not set. `--run` only matters for commands that act on an existing run:
-`status`, `next`, `step done`, `outcome`, `gate`, `decide`, `runs bind`,
+`status`, `next`, `step done`, `outcome`, `gate`, `gate-manual`, `decide`, `runs bind`,
 `runs upgrade` and `sprint start|next-item|run`. Everywhere else it is accepted
 and ignored (`runs`, `runs start`, `runs select`, `runs abandon`, `inbox`,
 `item`, `milestone`, `roadmap`, `sprint list`).
