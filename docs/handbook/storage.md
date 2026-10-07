@@ -98,8 +98,9 @@ for work items (with the `files` provider `ask`, `resolve`, `accept` and
 `reject` also commit as `set`), and similar lines for milestones, sprints and
 inbox changes; `git log` shows them.
 
-A run file is accepted only if its frontmatter equals `HEAD`; a hand edit or a
-file left by a killed command is refused. Removing or repairing a run file:
+A run file whose frontmatter differs from `HEAD` (a hand edit, or a file left
+by a killed command) is accepted with a warning; the next writing command
+commits it as it is. Removing or repairing a run file:
 [ending a run](ending-a-run.md).
 
 **Work item files.** Frontmatter: `id`, `title`, `type` (`epic`, `story`,

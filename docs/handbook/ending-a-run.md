@@ -20,12 +20,13 @@ ccpr is built so that an interruption normally leaves nothing to clean up.
   `ccpr gate` first commit the output documents the step or phase declares
   (`docs(ccpr): <run id> <step> outputs` or `<phase> outputs`), by explicit
   path, then the run file.
-- **`HEAD` is the trust anchor.** The engine reads a run file only if its
-  frontmatter equals the frontmatter at `HEAD`. Edits to the Markdown body do
-  not count. A run file is therefore never "dirty" between two commands. If the
-  last commit that touched it does not carry the engine's subject
-  (`chore(ccpr): <run id> <event>`), the file is still accepted, but every read
-  warns, so a hand-committed run file shows up.
+- **`HEAD` is the reference, not a lock.** The engine compares a run file's
+  frontmatter with the frontmatter at `HEAD`. Edits to the Markdown body do
+  not count. A run file is therefore never "dirty" between two commands. If it
+  differs, was never committed, or the last commit that touched it does not
+  carry the engine's subject (`chore(ccpr): <run id> <event>`), the file is
+  still accepted, but every read warns. The next writing command commits the
+  whole file, so after that only the git history records a hand edit.
 - **A failed or interrupted commit undoes itself.** The previous content is
   written back and the paths leave the index. "Nothing happened" is the normal
   outcome of Ctrl-C or a rejected commit.
@@ -36,8 +37,9 @@ ccpr is built so that an interruption normally leaves nothing to clean up.
   the not-guarded list in [commands](commands.md) is guarded.
 - **A hard kill is the case the model cannot clean up.** It leaves a run file
   that differs from `HEAD`, or a new file never committed. The engine does not
-  guess whether an interrupted command or a hand edit caused it; it refuses to
-  trust the file (section 2.1).
+  guess whether an interrupted command or a hand edit caused it; it warns on
+  every read and the next writing command commits the file as it is
+  (section 2.1).
 - **Version drift.** A run pins the ccpr checkout it started under. If the
   checkout moved, commands that advance the run refuse with exit 4 (2.3).
 
@@ -56,8 +58,8 @@ A run id looks like `bugfix-3f2a`; its file is `.ccpr-state/runs/bugfix-3f2a.md`
 | Situation | What you see | What to do |
 | --- | --- | --- |
 | **Ctrl-C or an exception during a write** | A `KeyboardInterrupt` or `ccpr <cmd>: error: ...`. Previous content is back; a new run file `runs start` had not committed is deleted. `ccpr gate` evaluates before it writes, so an interrupt there writes nothing. | Nothing to clean up. Repeat the command. (The exit code after Ctrl-C is Python's default, not set by ccpr, except for `sprint run`.) |
-| **Hard kill between writing and committing a run file** | Every command reading this run stops: `run file .ccpr-state/runs/<id>.md differs from the last commit (an interrupted ccpr command, or a hand edit)`. `ccpr runs` lists it as an issue; if it was the only open run: `no open run can be trusted:`. | `git diff -- <file>`, then `git checkout -- <file>`, then repeat the command. Or commit the file if its content is legitimate. Or abandon the run (3.4). |
-| **Hard kill during `runs start`, before the run commit** | `run file ... is not committed`. The file is complete or missing, never partial. | `rm <file>` and start again, commit it if legitimate, or `ccpr runs abandon <id> --reason <why>` (removes it without a commit). |
+| **Hard kill between writing and committing a run file** | Every command reading this run warns and carries on: `run file .ccpr-state/runs/<id>.md differs from the last commit; the next ccpr command commits it as it is`. | `git diff -- <file>` to look. `git checkout -- <file>` drops the change; otherwise the next writing command commits it. Or abandon the run (3.4). |
+| **Hard kill during `runs start`, before the run commit** | Reads warn `run file ... is not committed; the next ccpr command commits it as it is`. The file is complete or missing, never partial. | Carry on (the next writing command commits it), `rm <file>` and start again, or `ccpr runs abandon <id> --reason <why>` (removes it without a commit). |
 | **Kill between the outputs commit and the run commit** (`step done`, passing gate) | Documents are committed, the step or pass is not recorded. No error. | Repeat the command; the engine now records it. With a `fresh_head` gate the outputs commit counts as a change after the review, so the repeated gate needs a new review. |
 | **Failed commit** (hook rejects, disk full) | `ccpr ...: error:` with git's message; content restored, nothing staged. | Fix the cause, repeat. |
 | **Failed commit because of `index.lock`** | `git index is locked: <path>. If no git process is running, the human deletes it`. | Make sure no git process runs, then `rm .git/index.lock`. ccpr never removes a lock. |
@@ -147,7 +149,7 @@ runner shows or denies that prompt is not verified live.
 | Definition of done passes | `ccpr gate` on the last phase; also `decide <id> pass-with-conditions` on that gate | `done` | `done` |
 | Phase passes with an ending outcome | `ccpr outcome <name>` (the recipe maps it to `end:<reason>` or `handoff:<recipe>`), then the phase gate passes | `<reason>`, or `handoff` with `handoff: <recipe>` | `end:` back to `open`; `handoff:` unchanged |
 | Abort | `ccpr decide <decision-id> abort` | `aborted` | back to `open` |
-| Abandon | `ccpr runs abandon <run-id> --reason <text>` | `abandoned`; a run file that cannot be trusted is deleted instead (3.4) | back to `open` (not for a deleted file) |
+| Abandon | `ccpr runs abandon <run-id> --reason <text>` | `abandoned`; a run file that does not load is deleted instead (3.4) | back to `open` (not for a deleted file) |
 
 - Result and handoff are recorded in the close commit body (`recipe:`,
   `result:`, `handoff:`, `work-item:`, `mirror:`), not in the run file, which
@@ -183,23 +185,22 @@ leaves the run closed and prints the repair (section 2.4).
 
 - `--reason` is required and recorded in the commit. It never picks a run for
   you and ignores `--run`.
-- **Run file loads, is trusted (equals `HEAD`) and is open:** closed like an
+- **Run file loads and is open:** closed like an
   abort in one commit (`chore(ccpr): <run> abandon`). The work item is reset
   as described below. The provider is resolved and health-checked before
-  anything is written: for an open, trusted run that has a work item, a
+  anything is written: for an open run that has a work item, a
   missing `work_items` config or a tracker that is down refuses the abandon
   and changes nothing.
 - **Already closed:** refused.
-- **File does not load or cannot be trusted** (old format, schema error,
-  conflict markers, differs from `HEAD`, never committed): the file is deleted
+- **File does not load** (old format, schema error, conflict markers): the file is deleted
   (in a commit with the reason if it was committed, otherwise simply removed;
   bindings go too). The tracker is not touched. If the text still shows a
   `work_item:`, a notice names the item and the
   `ccpr item set <id> --state open` to run by hand if it is still
   `in-progress` for this run. `HEAD` keeps the history.
 - **Item reset (abandon, abort, `end:` alike):** the item goes back to `open`
-  only if it is `in-progress`, unassigned or assigned to you, no other open run
-  references it, and no run file elsewhere is in doubt. Then the assignee is
+  only if it is `in-progress`, unassigned or assigned to you, and no other open
+  run references it. Then the assignee is
   cleared. Otherwise it stays `in-progress` with a warning (`was left
   'in-progress'`); repair with `ccpr item set <id> --state open`.
 
@@ -282,10 +283,9 @@ error (exit 2).
 
 | Message contains | Repair |
 | --- | --- |
-| differs from the last commit | `git diff -- <file>`, then `git checkout -- <file>` |
-| is not committed | `rm <file>` or commit it |
+| differs from the last commit (warning) | `git diff -- <file>`; `git checkout -- <file>` drops the change |
+| is not committed (warning) | Nothing: the next writing command commits it; or `rm <file>` |
 | resolve the merge conflict in | Resolve, `git add`, finish the merge |
-| no open run can be trusted | Repair the listed files as above |
 | to give the run up, ccpr runs abandon | `ccpr runs abandon <id> --reason <why>` ends the run and deletes the file |
 | git index is locked | `rm .git/index.lock` if no git process runs |
 | the index could not be put back | The `git reset -- <paths>` it prints |

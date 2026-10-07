@@ -57,8 +57,10 @@ in `abandon`). `integrity.verify()` only warns.
   against losing state through `git stash` or `git reset`. Committing only at
   step and gate boundaries was considered and rejected, since it would break
   all four.
-- A run file that differs from `HEAD` is a **warning and a failed gate
-  check**, not a stop of every command.
+- A run file that differs from `HEAD` is a **warning**, not a stop of every
+  command. There is no gate check for it: every engine command commits the
+  whole run file, so a hand edit is committed by the next command and only the
+  warning and the git history record it.
 - A command with several changes commits once; `project-setup` produces one
   setup commit instead of many.
 - The engine's git guard stays small: no writes during a merge or rebase,

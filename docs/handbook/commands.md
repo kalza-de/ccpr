@@ -405,10 +405,10 @@ ccpr runs abandon [--project <dir>] --reason <text> <run-id>
 auto-selected (`--run` is ignored); `--reason` is required, not empty, and goes
 into the commit.
 
-An open run that loads and equals `HEAD` is closed like an abort
+An open run that loads is closed like an abort
 (`chore(ccpr): <run> abandon`, `result: abandoned`), its work item goes back to
 `open` under the abort rules, and session bindings are removed. A run file that
-does not load or cannot be trusted is deleted instead (a commit if tracked, plain
+does not load is deleted instead (a commit if tracked, plain
 removal if not) and the tracker is not touched. An already closed run is
 refused. In the first case, a run with a work item needs a configured,
 reachable tracker. What each outcome
