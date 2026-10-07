@@ -135,27 +135,56 @@ auto mode, the human's normal mode, it probably does not.
 
 Decided 07.10.2026: **the human-decision hook also covers `ccpr decide` and
 `ccpr runs abandon` in these forms** (and `runs upgrade`, which it already
-asked for). It recognises the basename `ccpr` at command position, after any
-leading env assignments, per part of a compound command, and raises the
-permission prompt like for judging; in a mode that cannot prompt it denies.
-Any error in the guard blocks (constitution C4). The plain `ask` rules stay.
+asked for), and it raises the permission prompt like for judging; in a mode
+that cannot prompt it denies. Any error in the guard blocks (constitution C4);
+for C4 an `ask` counts as non-allow: uncertainty falls toward the human, and
+in `bypassPermissions` or `dontAsk` it is a denial. The plain `ask` rules stay.
 
 Why a hook, and not accepting the gap: auto mode is the human's normal mode,
 and an over-eager agent whose `ccpr decide` was refused will try the path form
-next. The human-only decisions are exactly where the wall must hold, and
-command position is cheap to recognise. Accepted residual: variable
-indirection, `eval`, `sh -c '...'` and `python -m ccpr.cli decide` are not
-seen. This is a guard rail for an over-eager agent, not a sandbox.
+next. The human-only decisions are exactly where the wall must hold.
 
-The old state guard saw some forms the new hook does not. They are accepted
-under the same threat model, and the scanner in `scripts/ccpr/hooks/human.py`
-is not extended for them:
+**The burden of proof is inverted (decided 07.10.2026).** A first version
+recognised `ccpr` at command position with a small bash scanner. Review showed
+that every bash construct the scanner did not model (comments, here-documents,
+`$'...'`, `$( )` in double quotes, redirects, wrapper commands) let a quote
+state drift or hid the command, and each error fell toward *allow*. Extending
+the scanner per construct would grow a bash parser whose errors still fall
+that way. So the hook now asks by default:
 
-- calling `scripts/ccpr/cli.py` directly (the basename is not `ccpr`);
-- `ccpr${IFS}decide` and `ccpr $'decide'` (the subcommand word is not literal);
-- `env -u VAR ccpr decide` (the operand of `-u` is taken as the command);
-- a `sudo` or `xargs` prefix in front of `ccpr`;
-- the case-sensitive basename: `CCPR` on a case-insensitive filesystem.
+- **Mention asks.** A Bash line in which the word `ccpr` (also as a path
+  basename, also directly followed by shell punctuation) is followed later in
+  the text by `decide`, `abandon`, `upgrade` or `--ju...` is a candidate. This
+  text-level net is generous on purpose; false positives are accepted.
+- **Exemption only when proven.** A candidate does not ask only if the scanner
+  proves every mention is either quoted data (`git commit -m "... ccpr decide
+  ..."`, `grep 'ccpr decide' f`) or a plain `ccpr` call at command position
+  (after env assignments and `time`, `exec`, `command`, `env`, `nohup` and
+  control-flow words) that is judged precisely as before: `decide`,
+  `runs abandon`, `runs upgrade` ask; `gate --judge` asks for a `manual` or
+  unknown criterion only. The scanner models quotes, backslashes and the
+  separators `; & | newline ( )` and the backtick. A line with anything else
+  has no proof and asks: an unquoted `#`, `<` or `>` (comments, here-documents,
+  redirects), `$'`, `$(` or a backtick inside double quotes, an unterminated
+  quote, a backslash-escaped quote, a command word that runs text (`sh`,
+  `bash`, `eval`, `xargs`, `sudo`, ...), and any unquoted mention that is not
+  the command word: `timeout 60 ccpr decide`, `command -p ccpr decide`,
+  `echo ccpr decide`, `C=ccpr; $C decide`.
+
+Because the net is textual, these now ask too: `ccpr${IFS}decide`,
+`ccpr $'decide'`, `python -m ccpr.cli decide` and calling
+`scripts/ccpr/cli.py` directly (the line contains `ccpr` and `decide`).
+
+Accepted residual, what the hook still does not see: a line that does not
+contain the word `ccpr` followed by a human-only form, namely variable
+indirection that hides either word (`$C decide`, `ccpr $SUB`), `eval "$x"` and
+`sh -c` with a string built at run time, text read from a file or a pipe, and
+the case-sensitive basename (`CCPR` on a case-insensitive filesystem). This is
+a guard rail for an over-eager agent, not a sandbox.
+
+Cost of the rule: a harmless line that merely mentions `ccpr` and a human-only
+word and also uses an unmodelled construct (a here-document with such text,
+`ccpr gate --judge ... 2>&1`) asks once more than needed.
 
 The live check of the path and env forms with `tools/live-checks/harness.py`
 is done during dogfooding (IC-186), because the new hook only runs in a

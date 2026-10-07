@@ -116,6 +116,10 @@ UNPROVEN_FORMS = [
     'git commit -m "say \\"hi\\" ccpr decide"',
     'git commit -m "a" # ccpr decide',
     "echo 'unterminated ccpr decide",
+    "ccpr${IFS}decide x",
+    "ccpr $'decide' x",
+    "python3 -m ccpr.cli decide x",
+    "python3 scripts/ccpr/cli.py decide x",
 ]
 
 
