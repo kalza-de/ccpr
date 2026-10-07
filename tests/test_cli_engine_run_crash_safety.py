@@ -122,7 +122,7 @@ def test_a_close_killed_between_its_commit_and_the_tracker_mirror_names_the_item
     assert run_ccpr(project_root, "step", "done", "investigate").returncode == 0
     assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
     code = KILLED_BEFORE_THE_MIRROR.format(
-        scripts=str(project_root / ".ccpr" / "scripts"), argv=["gate", "--judge", "exit[0]=pass"]
+        scripts=str(project_root / ".ccpr" / "scripts"), argv=["gate-manual", "--judge", "exit[0]=pass"]
     )
 
     killed = subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)

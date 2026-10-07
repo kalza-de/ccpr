@@ -19,7 +19,7 @@ def _fail_triage_gate_three_times(project_root):
     run_ccpr(project_root, "step", "done", "investigate")
     run_ccpr(project_root, "outcome", "bug")
     for _ in range(3):
-        run_ccpr(project_root, "gate", "--judge", "exit[0]=fail:not ready")
+        run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=fail:not ready")
 
 
 def test_gate_fails_three_times_opens_a_decision(tmp_path):
@@ -38,7 +38,7 @@ def test_gate_while_a_gate_decision_is_open_is_rejected(tmp_path):
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)
 
-    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")
 
     assert result.returncode == 1
 
@@ -107,7 +107,7 @@ def test_decide_retry_clears_the_decision_and_resets_attempts(tmp_path):
     assert payload["phase"] == "triage"
 
     # Now judgeable again since the decision was cleared.
-    passed = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")
+    passed = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")
     assert passed.returncode == 0
 
 
@@ -166,7 +166,7 @@ def test_status_in_the_bound_session_after_abort_says_no_open_run(tmp_path):
     run_ccpr(project_root, "step", "done", "investigate", env=env)
     run_ccpr(project_root, "outcome", "bug", env=env)
     for _ in range(3):
-        run_ccpr(project_root, "gate", "--judge", "exit[0]=fail:not ready", env=env)
+        run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=fail:not ready", env=env)
     run_ccpr(project_root, "decide", _open_decision_id(project_root), "abort", env=env)
 
     status = run_ccpr(project_root, "status", env=env)

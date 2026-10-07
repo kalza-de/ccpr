@@ -94,7 +94,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
 
     closed = run_ccpr(
         project_root,
-        "gate",
+        "gate-manual",
         "--judge",
         "dod[1]=pass",
         "--judge",

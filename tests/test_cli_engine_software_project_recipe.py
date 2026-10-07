@@ -59,7 +59,7 @@ def _do_all_steps(project_root):
 def _judge_p0(project_root):
     return run_ccpr(
         project_root,
-        "gate",
+        "gate-manual",
         "--judge",
         "exit[1]=pass",
         "--judge",
@@ -149,7 +149,7 @@ def _p1_steps_done(project_root):
 
 
 def _judge_p1(project_root):
-    return run_ccpr(project_root, "gate", "--judge", "exit[3]=pass", "--judge", "exit[4]=pass", "--non-interactive", "--json")
+    return run_ccpr(project_root, "gate-manual", "--judge", "exit[3]=pass", "--judge", "exit[4]=pass", "--non-interactive", "--json")
 
 
 def test_software_project_p1_full_flow_binds_the_epic_and_passes_the_gate(tmp_path):
@@ -252,7 +252,7 @@ def _write_validation(project_root):
 
 
 def _judge_review_and_manual(project_root):
-    return run_ccpr(project_root, "gate", "--judge", "exit[1]=pass", "--judge", "exit[2]=pass", "--non-interactive", "--json")
+    return run_ccpr(project_root, "gate-manual", "--judge", "exit[1]=pass", "--judge", "exit[2]=pass", "--non-interactive", "--json")
 
 
 def _walk_into_p2(project_root):
@@ -345,7 +345,7 @@ def _write_architecture(project_root):
 def _judge_p3_architecture(project_root):
     return run_ccpr(
         project_root,
-        "gate",
+        "gate-manual",
         "--judge", "exit[1]=pass",
         "--judge", "exit[2]=pass",
         "--judge", "exit[4]=pass",
@@ -442,7 +442,7 @@ def _add_story(project_root, title):
 
 
 def _judge_p4(project_root):
-    return run_ccpr(project_root, "gate", "--judge", "exit[4]=pass", "--judge", "exit[5]=pass", "--non-interactive", "--json")
+    return run_ccpr(project_root, "gate-manual", "--judge", "exit[4]=pass", "--judge", "exit[5]=pass", "--non-interactive", "--json")
 
 
 def _walk_into_p4(project_root):
@@ -529,7 +529,7 @@ def _prepare_p5_gate(project_root, item_state="done"):
 
 
 def _judge_p5(project_root):
-    return run_ccpr(project_root, "gate", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass", "--judge", "exit[8]=pass", "--non-interactive", "--json")
+    return run_ccpr(project_root, "gate-manual", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass", "--judge", "exit[8]=pass", "--non-interactive", "--json")
 
 
 def _walk_into_p5(project_root):
@@ -651,7 +651,7 @@ def _write_qa(project_root):
 
 def _judge_p6(project_root):
     return run_ccpr(
-        project_root, "gate", "--judge", "exit[5]=pass", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass",
+        project_root, "gate-manual", "--judge", "exit[5]=pass", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass",
         "--judge", "exit[8]=pass", "--non-interactive", "--json",
     )
 

@@ -46,7 +46,7 @@ def test_gate_judge_pass_records_the_verdict_and_advances_the_phase(tmp_path):
     project_root = make_project(tmp_path)
     _start_and_reach_triage_gate(project_root)
 
-    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass", "--json")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass", "--json")
 
     assert result.returncode == 0
     report = json.loads(result.stdout)
@@ -60,7 +60,7 @@ def test_gate_judge_fail_records_the_verdict_and_stays_on_the_phase(tmp_path):
     project_root = make_project(tmp_path)
     _start_and_reach_triage_gate(project_root)
 
-    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=fail:not ready yet", "--json")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=fail:not ready yet", "--json")
 
     assert result.returncode == 1
     report = json.loads(result.stdout)
@@ -74,7 +74,7 @@ def test_gate_judge_with_malformed_syntax_is_a_usage_error(tmp_path):
     project_root = make_project(tmp_path)
     _start_and_reach_triage_gate(project_root)
 
-    result = run_ccpr(project_root, "gate", "--judge", "exit[0]-pass")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]-pass")
 
     assert result.returncode == 2
 
@@ -99,7 +99,7 @@ def test_gate_judge_pass_on_an_end_outcome_closes_the_run_and_reports_it(tmp_pat
     run_ccpr(project_root, "step", "done", "investigate")
     run_ccpr(project_root, "outcome", "not_reproducible")
 
-    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass", "--json")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass", "--json")
 
     assert result.returncode == 0
     report = json.loads(result.stdout)
@@ -118,7 +118,7 @@ def test_gate_judge_pass_on_an_end_outcome_prints_the_closed_result_as_text(tmp_
     run_ccpr(project_root, "step", "done", "investigate")
     run_ccpr(project_root, "outcome", "not_reproducible")
 
-    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")
 
     assert result.returncode == 0
     assert "closed" in result.stdout
@@ -144,7 +144,7 @@ def test_gate_prints_a_warning_when_the_close_mirror_is_conservatively_skipped(t
     run_ccpr(project_root, "step", "done", "investigate")
     run_ccpr(project_root, "outcome", "not_reproducible")
 
-    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")
 
     assert result.returncode == 0
     assert item_id in result.stderr
@@ -155,7 +155,7 @@ def test_gate_judge_pass_with_a_continuing_outcome_reports_not_closed(tmp_path):
     project_root = make_project(tmp_path)
     _start_and_reach_triage_gate(project_root)
 
-    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass", "--json")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass", "--json")
 
     assert result.returncode == 0
     report = json.loads(result.stdout)
@@ -167,12 +167,12 @@ def test_gate_judge_pass_with_a_continuing_outcome_reports_not_closed(tmp_path):
 def test_gate_judge_repeatable_flag_covers_multiple_criteria(tmp_path):
     project_root = make_project(tmp_path)
     _start_and_reach_triage_gate(project_root)
-    run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")  # -> fix
+    run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")  # -> fix
     run_ccpr(project_root, "step", "done", "implement")
-    run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")  # -> review
+    run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")  # -> review
     run_ccpr(project_root, "step", "done", "code-review")
 
-    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass", "--json")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass", "--json")
 
     assert result.returncode == 0
     status = run_ccpr(project_root, "status", "--json")
@@ -232,7 +232,7 @@ def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_pa
     monkeypatch.setattr(runs_mod.gitops, "commit_only", _boom)
     capsys.readouterr()
 
-    exit_code = gate_cmd.run(["--judge", "exit[0]=pass"], ccpr_root)
+    exit_code = gate_cmd.run_manual(["--judge", "exit[0]=pass"], ccpr_root)
 
     assert exit_code == context.EXIT_ENGINE_ERROR
     err = capsys.readouterr().err
@@ -311,3 +311,42 @@ def test_a_command_criterion_runs_exactly_once_per_gate_invocation(tmp_path):
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["verdict"] == "passed"
     assert counter.read_text(encoding="utf-8").splitlines() == ["run"]
+
+
+def _add_pathless_artifact_criterion_to_triage(project_root):
+    manifest = project_root / ".ccpr" / "phases" / "triage" / "manifest.md"
+    text = manifest.read_text(encoding="utf-8")
+    manifest.write_text(
+        text.replace(
+            '    check: "the outcome is clear"\n',
+            '    check: "the outcome is clear"\n  - type: artifact\n    check: "a note exists"\n',
+        ),
+        encoding="utf-8",
+    )
+    git(project_root / ".ccpr", "commit", "-qam", "mixed triage gate")
+
+
+def test_gate_judge_refuses_a_manual_criterion_and_names_gate_manual(tmp_path):
+    project_root = make_project(tmp_path)
+    _start_and_reach_triage_gate(project_root)
+
+    result = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass", "--non-interactive")
+
+    assert result.returncode == 2
+    assert "exit[0]" in result.stderr
+    assert "ccpr gate-manual" in result.stderr
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["phase"] == "triage"
+
+
+def test_gate_manual_records_manual_and_other_verdicts_in_one_call(tmp_path):
+    project_root = make_project(tmp_path)
+    _add_pathless_artifact_criterion_to_triage(project_root)
+    _start_and_reach_triage_gate(project_root)
+
+    result = run_ccpr(
+        project_root, "gate-manual", "--judge", "exit[0]=pass", "--judge", "exit[1]=pass", "--non-interactive", "--json"
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["verdict"] == "passed"
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["phase"] == "fix"

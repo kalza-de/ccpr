@@ -22,16 +22,16 @@ def _advance_through_every_phase(project_root, *, work_item=None):
     run_ccpr(project_root, *start_args)
     run_ccpr(project_root, "step", "done", "investigate")
     run_ccpr(project_root, "outcome", "bug")
-    run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")  # triage -> fix
+    run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")  # triage -> fix
 
     run_ccpr(project_root, "step", "done", "implement")
-    run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")  # fix -> review
+    run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")  # fix -> review
 
     run_ccpr(project_root, "step", "done", "code-review")
-    run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")  # review -> retro
+    run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")  # review -> retro
 
     run_ccpr(project_root, "step", "done", "write-retro")
-    run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")  # retro gate -> DoD due
+    run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")  # retro gate -> DoD due
 
 
 def test_full_run_closes_via_the_cli_when_the_dod_command_passes(tmp_path):

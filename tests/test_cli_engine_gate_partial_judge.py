@@ -41,7 +41,7 @@ def _statuses(project_root):
 def test_gate_partial_judge_is_an_error_and_records_nothing(tmp_path):
     project_root = _project_at_dod_gate(tmp_path)
 
-    result = run_ccpr(project_root, "gate", "--judge", "dod[1]=pass:ok", "--non-interactive", "--json")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "dod[1]=pass:ok", "--non-interactive", "--json")
 
     assert result.returncode != 0
     assert "dod[2]" in result.stderr
@@ -56,7 +56,7 @@ def test_gate_judging_all_pending_criteria_records_the_verdict(tmp_path):
 
     result = run_ccpr(
         project_root,
-        "gate",
+        "gate-manual",
         "--judge",
         "dod[1]=pass",
         "--judge",
@@ -87,7 +87,7 @@ def test_gate_judge_for_an_unknown_criterion_is_an_error(tmp_path):
 
     result = run_ccpr(
         project_root,
-        "gate",
+        "gate-manual",
         "--judge",
         "dod[1]=pass",
         "--judge",
@@ -111,7 +111,7 @@ def test_gate_judge_for_a_criterion_that_is_not_pending_is_an_error(tmp_path):
 
     result = run_ccpr(
         project_root,
-        "gate",
+        "gate-manual",
         "--judge",
         "dod[0]=fail",
         "--judge",
@@ -133,7 +133,7 @@ def test_gate_judge_for_a_criterion_that_is_not_pending_is_an_error(tmp_path):
 def test_gate_partial_judge_lists_the_still_pending_criteria_in_criteria_order(tmp_path):
     project_root = _project_at_dod_gate(tmp_path)
 
-    result = run_ccpr(project_root, "gate", "--judge", "dod[3]=pass:ok", "--non-interactive")
+    result = run_ccpr(project_root, "gate-manual", "--judge", "dod[3]=pass:ok", "--non-interactive")
 
     assert result.returncode != 0
     assert "still pending: dod[1], dod[2], dod[4]." in result.stderr

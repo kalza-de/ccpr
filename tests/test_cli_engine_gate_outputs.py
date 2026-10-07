@@ -46,7 +46,7 @@ def _run_at_triage_gate(tmp_path, output=_DOC):
 
 
 def _pass_gate(project_root):
-    return run_ccpr(project_root, "gate", "--judge", "exit[0]=pass")
+    return run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass")
 
 
 def test_gate_pass_commits_a_phase_document_edited_after_the_last_step_done(tmp_path):
@@ -187,7 +187,7 @@ def test_decide_pass_with_conditions_refuses_an_unusable_output_before_writing_a
     run_ccpr(project_root, "step", "done", "investigate")
     run_ccpr(project_root, "outcome", "bug")
     for _ in range(3):
-        run_ccpr(project_root, "gate", "--judge", "exit[0]=fail:not ready")
+        run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=fail:not ready")
     [decision] = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"]
     _write(project_root, ".gitignore", "docs/\n")
     _write(project_root, "docs/out.md")

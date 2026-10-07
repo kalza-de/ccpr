@@ -71,7 +71,7 @@ def test_tutor_recipe_walks_start_to_close_via_the_cli(tmp_path):
     # dod[0] is a manual criterion ("User confirms the concept is
     # understood") -- judged explicitly and non-interactively, as a
     # headless CLI walk-through (this test) must.
-    closed = run_ccpr(project_root, "gate", "--judge", "dod[0]=pass", "--non-interactive", "--json")
+    closed = run_ccpr(project_root, "gate-manual", "--judge", "dod[0]=pass", "--non-interactive", "--json")
     assert closed.returncode == 0
     assert json.loads(closed.stdout)["verdict"] == "passed"
 

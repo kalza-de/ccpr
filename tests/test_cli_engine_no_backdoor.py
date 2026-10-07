@@ -62,7 +62,7 @@ def test_documented_engine_subcommands_are_exactly_these():
     # engine subcommand should be a deliberate, visible edit to this
     # set, not an accidental side effect of some other change.
     assert set(ENGINE_COMMANDS) == {
-        "status", "next", "runs", "step", "outcome", "gate", "decide", "inbox", "item", "milestone", "roadmap", "sprint",
+        "status", "next", "runs", "step", "outcome", "gate", "gate-manual", "decide", "inbox", "item", "milestone", "roadmap", "sprint",
     }
 
 

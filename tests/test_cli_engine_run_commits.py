@@ -9,8 +9,8 @@ import json
 import pytest
 from _cli_engine_test_helpers import git, make_project, run_ccpr
 
-PASS = ("gate", "--judge", "exit[0]=pass")
-FAIL = ("gate", "--judge", "exit[0]=fail:not ready")
+PASS = ("gate-manual", "--judge", "exit[0]=pass")
+FAIL = ("gate-manual", "--judge", "exit[0]=fail:not ready")
 
 # triage -> fix -> review -> retro, each gated; every phase has one step
 TO_FIX = [

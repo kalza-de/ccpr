@@ -45,7 +45,7 @@ def test_step_done_takes_the_qualified_id_and_the_gate_proceeds(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["steps_done"] == ["implement", "audit/check", "audit/second"]
-    gate = run_ccpr(project_root, "gate", "--judge", "exit[0]=pass", "--json")
+    gate = run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass", "--json")
     assert gate.returncode == 0, gate.stderr
     assert json.loads(gate.stdout)["verdict"] == "passed"
 

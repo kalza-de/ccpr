@@ -50,7 +50,7 @@ def _write_retro_report_and_reflect(project_root):
 
 
 def _confirm_phase_gate(project_root):
-    passed = run_ccpr(project_root, "gate", "--judge", "exit[1]=pass", "--non-interactive", "--json")
+    passed = run_ccpr(project_root, "gate-manual", "--judge", "exit[1]=pass", "--non-interactive", "--json")
     assert passed.returncode == 0
     assert json.loads(passed.stdout)["verdict"] == "passed"
 

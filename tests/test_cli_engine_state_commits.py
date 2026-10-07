@@ -158,7 +158,7 @@ def test_decide_pass_with_conditions_commits_the_deferred_item_and_the_run_file(
     _ok(project_root, "step", "done", "investigate")
     _ok(project_root, "outcome", "bug")
     for _ in range(3):
-        run_ccpr(project_root, "gate", "--judge", "exit[0]=fail:not ready")
+        run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=fail:not ready")
     [decision] = json.loads(_ok(project_root, "status", "--json").stdout)["decisions_open"]
 
     _ok(project_root, "decide", decision, "pass-with-conditions", "--defer", "follow-up work")

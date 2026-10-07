@@ -12,7 +12,7 @@ def _closed_run(tmp_path):
     run_id = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json").stdout)["run"]
     assert run_ccpr(project_root, "step", "done", "investigate").returncode == 0
     assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
-    assert run_ccpr(project_root, "gate", "--judge", "exit[0]=pass").returncode == 0
+    assert run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=pass").returncode == 0
     return project_root, run_id
 
 
