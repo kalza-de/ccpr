@@ -1,8 +1,7 @@
 """Tests for `ccpr.engine.integrity`: tamper detection for run files.
 
-Defense in depth alongside the state guard (`hooks/state_guard.py`,
-which denies `Write`/`Edit`/`Bash` writes to `.ccpr-state/runs/**` at
-the tool-call layer): even if a write somehow bypasses that guard, the
+Defense in depth alongside the deny rule on `.ccpr-state/runs/**` (a
+tool-call layer): even if a write somehow bypasses that rule, the
 engine itself must refuse to trust a run file whose content it cannot
 account for. See `ccpr.engine.integrity`'s module docstring: `HEAD` is the
 only trust anchor, and only the YAML frontmatter text is in scope, never the

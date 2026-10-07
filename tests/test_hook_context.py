@@ -369,8 +369,7 @@ def test_bound_run_line_flags_a_tampered_run_files_integrity_failure(tmp_path):
     """A hand-edited run file with well-formed frontmatter fences, never
     committed, differs from the last git-committed version --
     `runs.RunTamperedError`, the tamper-check
-    layer underneath the state guard (defense in depth: see that
-    module's docstring). This is exactly the signal a human should
+    layer underneath the deny rule on the run files (defense in depth). This is exactly the signal a human should
     see as such, not conflated with an ordinary corrupt/missing file
     -- and the forged content itself must still never reach hook
     output unsanitized.

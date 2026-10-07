@@ -132,7 +132,6 @@ def test_retro_step_says_where_the_run_record_is_and_how_to_read_it():
     assert ".ccpr-state/runs/<run>.md" in text
     assert "with Read on that path" in text
     assert "Grep" not in text  # the main session has no Grep tool
-    assert "denied" in text
 
 
 def test_the_holistic_review_loops_do_not_repeat_the_retro_step():

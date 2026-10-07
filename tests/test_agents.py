@@ -152,11 +152,9 @@ def test_every_agent_has_project_scoped_persistent_memory_enabled():
     https://code.claude.com/docs/en/sub-agents, "Enable persistent
     memory" table: `project` -> `.claude/agent-memory/<name-of-agent>/`,
     project-specific and shareable via version control) -- exactly the
-    directory `ccpr.hooks.state`'s state guard scopes a subagent's
-    writes to. Claude Code auto-enables Read/Write/Edit for that one
-    directory once memory is on, even for an agent whose `tools:`
-    frontmatter lists neither -- consistent with, not a bypass of, the
-    state guard's read-only-agent rule.
+    directory an agent writes its memory to. Claude Code auto-enables
+    Read/Write/Edit for that one directory once memory is on, even for an
+    agent whose `tools:` frontmatter lists neither.
     """
     for path in _agent_files():
         agent = _load(path).document

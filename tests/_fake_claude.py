@@ -43,7 +43,6 @@ with open(os.environ["FAKE_CLAUDE_LOG"], "a", encoding="utf-8") as log:
             {
                 "argv": argv,
                 "cwd": os.getcwd(),
-                "unattended": os.environ.get("CCPR_UNATTENDED"),
                 "stdin": sys.stdin.read(),
             }
         )

@@ -88,7 +88,7 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
     calls = _calls(tmp_path)
     assert len(calls) == 2  # one session for the item, one closing session
     assert Path(calls[0]["cwd"]).resolve() == project_root.resolve()
-    assert calls[0]["unattended"] == "1" and calls[0]["stdin"] == ""
+    assert calls[0]["stdin"] == ""
     argv = calls[0]["argv"]
     assert argv[:3] == ["-p", "--permission-mode", "acceptEdits"]
     assert "--add-dir" in argv and argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
@@ -257,7 +257,7 @@ def test_ctrl_c_stops_cleanly_after_the_child_was_dealt_with(tmp_path):
     ctx = context.build_context(project_root / ".ccpr", project=str(project_root))
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
 
-    def interrupted(argv, cwd, log, timeout, env=None):
+    def interrupted(argv, cwd, log, timeout):
         raise KeyboardInterrupt
 
     result = sprintrun.run_sprint(
@@ -459,7 +459,7 @@ def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_p
     ctx = context.build_context(project_root / ".ccpr", project=str(project_root))
     out_of_band = workitems.get_provider(ctx.project_root, ctx.config.work_items)
 
-    def session_that_builds_and_accepts(argv, cwd, log, timeout, env=None):
+    def session_that_builds_and_accepts(argv, cwd, log, timeout):
         for step in (["checkout", "-q", "-b", f"item/{item}"], ["commit", "-q", "--allow-empty", "-m", "feat: work"],
                      ["checkout", "-q", "-"], ["merge", "-q", "--no-ff", "-m", f"feat: A ({item})", f"item/{item}"]):
             git(project_root, *step)

@@ -472,8 +472,7 @@ def test_start_raises_a_loud_mirror_error_when_marking_the_work_item_in_progress
     # docstring's rationale for why this is the accepted trade-off.
     assert len(runs.list_open(project).runs) == 1
     # Regression (IC-17 fix pass, L3): the fix suggestion must name the
-    # actual command (run from the main session -- ccpr item set is
-    # blocked for every other agent by the mutation guard), not a bare
+    # actual command (run from the main session), not a bare
     # "or abort this run" -- there is no way to directly abort a run
     # right after start() (that needs an open gate decision, which a
     # fresh run doesn't have).

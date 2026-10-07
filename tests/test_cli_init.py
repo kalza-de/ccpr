@@ -5,7 +5,7 @@ directly (see test_install_run.py for the deeper orchestration cases).
 
 Most tests here run against this repo's own real content (15 shipped
 agents, the shipped hooks/registry.yml -- three production guards,
-team_guard.py/state_guard.py/mcp_guard.py) via `--project <tmp>`. The auto-detection
+team_guard.py/human_guard.py/mcp_guard.py) via `--project <tmp>`. The auto-detection
 tests use a standalone fixture ccpr root laid out as a real `.ccpr/`
 submodule would be, so no-project-root and git-submodule-adoption
 behaviour can be exercised without touching this repo's own git
@@ -54,8 +54,8 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     assert "Edit(.ccpr-state/runs/**)" in settings["permissions"]["deny"]
     assert settings["permissions"]["allow"] == ["Bash(ccpr:*)"]
     assert "defaultMode" not in settings["permissions"]
-    # hooks/registry.yml registers team_guard.py (IC-20), state_guard.py
-    # (IC-22) and mcp_guard.py (IC-46) for PreToolUse.
+    # hooks/registry.yml registers team_guard.py, human_guard.py and mcp_guard.py
+    # for PreToolUse.
     pretooluse_groups = settings["hooks"]["PreToolUse"]
     assert any(
         group.get("matcher") == "Agent|Task"
@@ -63,8 +63,8 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
         for group in pretooluse_groups
     )
     assert any(
-        group.get("matcher") == "Write|Edit|MultiEdit|NotebookEdit|Bash"
-        and any(h["command"] == hook_command("state_guard.py") for h in group["hooks"])
+        group.get("matcher") == "Bash"
+        and any(h["command"] == hook_command("human_guard.py") for h in group["hooks"])
         for group in pretooluse_groups
     )
     assert any(
@@ -96,7 +96,7 @@ def test_team_guard_hook_registration_passes_the_init_self_test(tmp_path):
     assert hook_check["status"] == "ok"
 
 
-def test_state_guard_hook_registration_passes_the_init_self_test(tmp_path):
+def test_human_guard_hook_registration_passes_the_init_self_test(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     _init_git_repo(project)
@@ -106,7 +106,7 @@ def test_state_guard_hook_registration_passes_the_init_self_test(tmp_path):
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["ok"] is True
-    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/state_guard.py")
+    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/human_guard.py")
     assert hook_check["status"] == "ok"
 
 
@@ -122,6 +122,27 @@ def test_mcp_guard_hook_registration_passes_the_init_self_test(tmp_path):
     assert payload["ok"] is True
     hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/mcp_guard.py")
     assert hook_check["status"] == "ok"
+
+
+def test_init_removes_the_hook_entry_of_the_removed_state_guard(tmp_path):
+    project = tmp_path / "project"
+    (project / ".claude").mkdir(parents=True)
+    _init_git_repo(project)
+    old_entry = {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "hooks": [{"type": "command", "command": hook_command("state_guard.py"), "timeout": 30}],
+    }
+    (project / ".claude" / "settings.json").write_text(
+        json.dumps({"hooks": {"PreToolUse": [old_entry]}}), encoding="utf-8"
+    )
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    settings = json.loads((project / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    commands = [h["command"] for group in settings["hooks"]["PreToolUse"] for h in group["hooks"]]
+    assert not any("state_guard.py" in command for command in commands)
+    assert hook_command("human_guard.py") in commands
 
 
 def test_subagent_start_hook_is_registered_without_a_matcher_and_passes_the_self_test(tmp_path):

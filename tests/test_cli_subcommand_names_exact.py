@@ -1,12 +1,11 @@
-"""The hooks match subcommand names literally (`ccpr runs abandon`), so the
-parsers must too: a prefix argparse resolved to the real subcommand
-(`runs aband`) would run a guarded action without the hook ever seeing its name.
+"""The ask rules and the human-decision hook match subcommand names literally
+(`ccpr runs abandon`), so the parsers must too: a prefix argparse resolved to the
+real subcommand (`runs aband`) would run a guarded action without them seeing its name.
 """
 
 import pytest
 
 from ccpr import cli
-from ccpr.hooks import engine_commands
 
 GROUPS = {
     "config": ["detect", "write", "show", "propose-mappings"],
@@ -36,14 +35,13 @@ def test_an_abbreviated_subcommand_is_a_usage_error(capsys, group, prefix):
     assert "invalid choice" in capsys.readouterr().err
 
 
-def test_every_guarded_subcommand_is_covered_by_the_prefix_test():
-    for group, guarded in engine_commands.TRANSITION_SUBCOMMANDS.items():
-        assert guarded <= set(GROUPS[group])
+def test_the_human_only_subcommands_are_covered_by_the_prefix_test():
+    assert {"abandon", "upgrade"} <= set(GROUPS["runs"])
 
 
 @pytest.mark.parametrize("flag", ["--json", "--project=/x", "--"])
 def test_options_before_the_subcommand_are_refused(capsys, flag):
-    # `ccpr runs --json abandon ...` would run `abandon` without the hook matching `runs abandon`.
+    # `ccpr runs --json abandon ...` would run `abandon` without the rules matching `runs abandon`.
     with pytest.raises(SystemExit) as exc_info:
         cli.main(["runs", flag, "abandon", "run-1", "--reason", "x"])
 
