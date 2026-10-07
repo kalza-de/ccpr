@@ -350,3 +350,13 @@ def test_gate_manual_records_manual_and_other_verdicts_in_one_call(tmp_path):
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["verdict"] == "passed"
     assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["phase"] == "fix"
+
+
+def test_gate_manual_error_messages_start_with_the_gate_manual_prog(tmp_path):
+    project_root = make_project(tmp_path)
+    _start_and_reach_triage_gate(project_root)
+
+    result = run_ccpr(project_root, "gate-manual", "--judge", "no-equals-sign", "--non-interactive")
+
+    assert result.returncode == 2
+    assert result.stderr.startswith("ccpr gate-manual:")
