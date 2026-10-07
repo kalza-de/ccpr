@@ -252,3 +252,13 @@ def test_a_repeated_bind_after_the_claim_was_undone_assigns_the_acting_login(pro
     _bind(resolution, project, state.run, item_id)
 
     assert tracker.get_item(item_id).assignee == "me"
+
+
+def test_a_repeated_bind_leaves_an_in_progress_item_held_by_someone_else_alone(project, ccpr_root, tracker):
+    resolution, state, item_id = _bound_run_whose_item_changed_hands(project, ccpr_root, tracker)
+    tracker.update_item(item_id, state="in-progress")
+
+    _bind(resolution, project, state.run, item_id)
+
+    assert tracker.get_item(item_id).fields.state == "in-progress"
+    assert tracker.get_item(item_id).assignee == "someone-else"
