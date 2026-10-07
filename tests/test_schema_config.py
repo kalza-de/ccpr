@@ -382,7 +382,7 @@ def test_youtrack_base_url_rejects_plain_http_for_a_hostname_even_if_it_looks_li
     # No DNS resolution anywhere in this check -- a hostname that
     # merely embeds an IP-looking prefix must never be treated as the
     # literal IP itself.
-    instance, issues = load_dataclass(_youtrack_data("http://internal.example.invalid.evil.com"), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data("http://10.0.0.5.evil.com"), ProjectConfig)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
