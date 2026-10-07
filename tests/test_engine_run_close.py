@@ -157,11 +157,6 @@ def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resoluti
 # -- a run file that is not what HEAD holds is an issue, not a run ---------------
 
 
-def _edit_uncommitted(project, run_id, old, new):
-    path = project / ".ccpr-state" / "runs" / f"{run_id}.md"
-    path.write_text(path.read_text().replace(old, new))
-
-
 def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(project, ccpr_root, resolution):
     state = runs.start(resolution, "bugfix", project, ccpr_root)
     path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
