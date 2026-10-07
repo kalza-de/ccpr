@@ -43,7 +43,7 @@ def test_gate_while_a_gate_decision_is_open_is_rejected(tmp_path):
     assert result.returncode == 1
 
 
-def test_decide_pass_with_conditions_requires_a_defer_or_item(tmp_path):
+def test_decide_pass_with_conditions_requires_an_item(tmp_path):
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)
 
@@ -54,29 +54,50 @@ def test_decide_pass_with_conditions_requires_a_defer_or_item(tmp_path):
     assert result.returncode == 2
 
 
-def test_decide_rejects_defer_on_an_option_other_than_pass_with_conditions(tmp_path):
+import pytest
+
+
+@pytest.mark.parametrize("flag, value", [("--defer", "follow-up work"), ("--milestone", "sprint-1")])
+def test_decide_pass_with_conditions_rejects_the_removed_creation_flags(tmp_path, flag, value):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+    decision_id = _open_decision_id(project_root)
+
+    result = run_ccpr(project_root, "decide", decision_id, "pass-with-conditions", "--item", "IC-1", flag, value)
+
+    assert result.returncode == 2
+    assert _open_decision_id(project_root) == decision_id
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["deferred_items"] == []
+
+
+def test_decide_rejects_item_on_an_option_other_than_pass_with_conditions(tmp_path):
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)
 
     result = run_ccpr(
-        project_root, "decide", _open_decision_id(project_root), "retry", "--defer", "follow-up work"
+        project_root, "decide", _open_decision_id(project_root), "retry", "--item", "IC-1"
     )
 
     assert result.returncode == 2
-    assert "--defer" in result.stderr
+    assert "--item" in result.stderr
 
 
-def test_decide_pass_with_conditions_advances_and_records_the_deferred_item(tmp_path):
+def test_decide_pass_with_conditions_advances_and_records_the_linked_item(tmp_path):
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)
+    added = run_ccpr(
+        project_root, "item", "add", "--title", "add a regression test", "--type", "task", "--priority", "medium",
+        "--json",
+    )
+    item_id = json.loads(added.stdout)["fields"]["id"]
 
     result = run_ccpr(
         project_root,
         "decide",
         _open_decision_id(project_root),
         "pass-with-conditions",
-        "--defer",
-        "add a regression test",
+        "--item",
+        item_id,
         "--json",
     )
 
@@ -88,10 +109,7 @@ def test_decide_pass_with_conditions_advances_and_records_the_deferred_item(tmp_
     status = run_ccpr(project_root, "status", "--json")
     status_payload = json.loads(status.stdout)
     assert status_payload["phase"] == "fix"
-    assert len(status_payload["deferred_items"]) == 1
-
-    item = run_ccpr(project_root, "item", "show", status_payload["deferred_items"][0], "--json")
-    assert json.loads(item.stdout)["fields"]["title"] == "add a regression test"
+    assert status_payload["deferred_items"] == [item_id]
 
 
 def test_decide_retry_clears_the_decision_and_resets_attempts(tmp_path):

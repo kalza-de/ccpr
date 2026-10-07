@@ -152,7 +152,7 @@ def test_inbox_resolve_commits_the_changed_entry(tmp_path):
     assert _dirty_state(project_root) == []
 
 
-def test_decide_pass_with_conditions_commits_the_deferred_item_and_the_run_file(tmp_path):
+def test_decide_pass_with_conditions_commits_the_run_file(tmp_path):
     project_root = make_project(tmp_path)
     _ok(project_root, "runs", "start", "bugfix")
     _ok(project_root, "step", "done", "investigate")
@@ -161,7 +161,12 @@ def test_decide_pass_with_conditions_commits_the_deferred_item_and_the_run_file(
         run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=fail:not ready")
     [decision] = json.loads(_ok(project_root, "status", "--json").stdout)["decisions_open"]
 
-    _ok(project_root, "decide", decision, "pass-with-conditions", "--defer", "follow-up work")
+    added = _ok(
+        project_root, "item", "add", "--title", "follow-up work", "--type", "task", "--priority", "medium", "--json"
+    )
+    item_id = json.loads(added.stdout)["fields"]["id"]
+
+    _ok(project_root, "decide", decision, "pass-with-conditions", "--item", item_id)
 
     assert _dirty_state(project_root) == []
     assert git(project_root, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").count("workitems/") == 0

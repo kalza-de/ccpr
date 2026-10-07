@@ -899,6 +899,11 @@ def test_record_verdict_with_a_continuing_outcome_does_not_close_the_run(project
 # ---------------------------------------------------------------------------
 
 
+def _open_item(project):
+    item = FilesWorkItemProvider(project).create_item(title="follow-up", type="task", priority="medium")
+    return item.fields.id
+
+
 def _fail_three_times(resolution, project, run_id, config):
     for attempt in (1, 2, 3):
         report = record_verdict(resolution, project, run_id, config, judgements={})
@@ -910,20 +915,21 @@ def _fail_three_times(resolution, project, run_id, config):
     return open_decisions[0]
 
 
-def test_three_failures_open_a_decision_then_pass_with_conditions_defers_a_new_item(project, ccpr_root):
+def test_three_failures_open_a_decision_then_pass_with_conditions_links_an_item(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     done = _manifest("done", exit=[ManualCriterion(type="manual", check="final check")])
     resolution = _resolution("pb", ["build", "done"], {"build": build, "done": done})
     state = runs.start(resolution, "pb", project, ccpr_root)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
+    linked = _open_item(project)
 
     with pytest.raises(gate.GateDecisionPendingError):
         evaluate_report(resolution, project, state.run, config)
 
     gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
-        defer=["fix the check before shipping"], config=config,
+        items=[linked], config=config,
     )
 
     updated = runs.load_run(project, state.run)
@@ -931,58 +937,23 @@ def test_three_failures_open_a_decision_then_pass_with_conditions_defers_a_new_i
     assert updated.gate_attempts == 0
     assert updated.last_gate.verdict == "passed_with_conditions"
     assert (updated.last_gate.phase, updated.last_gate.iteration) == ("build", 0)
-    assert len(updated.deferred_items) == 1
-
-    provider = FilesWorkItemProvider(project)
-    created = provider.get_item(updated.deferred_items[0])
-    assert created.fields.title == "fix the check before shipping"
-    assert created.fields.type == "task"
-    assert created.fields.priority == "medium"
-    assert created.fields.state == "open"
-    assert created.fields.parent is None  # the run has no work item to parent it to
-    assert created.fields.source == decision.id
+    assert updated.deferred_items == [linked]
 
 
-def test_pass_with_conditions_defer_parents_the_new_item_to_the_runs_epic(project, ccpr_root):
-    provider = FilesWorkItemProvider(project)
-    epic = provider.create_item(title="the epic", type="epic", priority="medium", state="open")
-
+def test_pass_with_conditions_records_every_linked_item_in_order(project, ccpr_root):
+    first, second = _open_item(project), _open_item(project)
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
     state = runs.start(resolution, "pb", project, ccpr_root)
-    runs.update(project, state.run, "test", work_item=epic.fields.id)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
     gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
-        defer=["follow-up work"], config=config,
+        items=[second, first], config=config,
     )
 
-    updated = runs.load_run(project, state.run)
-    created = provider.get_item(updated.deferred_items[0])
-    assert created.fields.parent == epic.fields.id
-
-
-def test_pass_with_conditions_defer_does_not_parent_to_a_non_epic_work_item(project, ccpr_root):
-    provider = FilesWorkItemProvider(project)
-    story = provider.create_item(title="a story, not an epic", type="story", priority="medium", state="open")
-
-    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
-    resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
-    runs.update(project, state.run, "test", work_item=story.fields.id)
-    config = _config(commands={"checks": "false"})
-    decision = _fail_three_times(resolution, project, state.run, config)
-
-    gate.decide(
-        resolution, project, state.run, decision.id, "pass-with-conditions",
-        defer=["follow-up work"], config=config,
-    )
-
-    updated = runs.load_run(project, state.run)
-    created = provider.get_item(updated.deferred_items[0])
-    assert created.fields.parent is None
+    assert runs.load_run(project, state.run).deferred_items == [second, first]
 
 
 def test_pass_with_conditions_links_an_existing_open_item_without_modifying_it(project, ccpr_root):
@@ -1006,105 +977,10 @@ def test_pass_with_conditions_links_an_existing_open_item_without_modifying_it(p
     assert unchanged == existing  # decide() never reparents/re-sources a linked item
 
 
-def test_pass_with_conditions_milestone_applies_only_to_created_items(project, ccpr_root):
-    provider = FilesWorkItemProvider(project)
-    provider.create_milestone("sprint-1")
-    existing = provider.create_item(title="already tracked", type="bug", priority="high", state="open")
-
-    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
-    resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
-    config = _config(commands={"checks": "false"})
-    decision = _fail_three_times(resolution, project, state.run, config)
-
-    gate.decide(
-        resolution, project, state.run, decision.id, "pass-with-conditions",
-        defer=["follow-up work"], items=[existing.fields.id], milestone="sprint-1", config=config,
-    )
-
-    updated = runs.load_run(project, state.run)
-    created_id = next(i for i in updated.deferred_items if i != existing.fields.id)
-    assert provider.get_item(created_id).fields.milestone == "sprint-1"
-    assert provider.get_item(existing.fields.id).fields.milestone is None
-
-
-def test_pass_with_conditions_at_dod_scope_does_not_parent_the_deferred_item_to_the_closing_epic(project, ccpr_root):
-    """A DoD-scope pass-with-conditions mirrors the run's epic to
-    `done` in the very same call that creates the `--defer` item(s)
-    (see `_advance()`'s `scope == "dod"` branch, which always closes).
-    Parenting the new item to that epic -- the way a *phase*-scope
-    pass-with-conditions does (see
-    `test_pass_with_conditions_defer_parents_the_new_item_to_the_runs_epic`)
-    -- would leave a `done` epic with a freshly created open child. The
-    item must come out unparented, with the epic named in its body so
-    the link back isn't lost entirely.
-    """
-    provider = FilesWorkItemProvider(project)
-    epic = provider.create_item(title="the epic", type="epic", priority="medium", state="open")
-
-    build = _manifest("build")
-    resolution = _resolution(
-        "pb", ["build"], {"build": build}, work_item_mode="optional",
-        dod=[CommandCriterion(type="command", run="checks")],
-    )
-    state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    config_fail = _config(commands={"checks": "false"})
-    record_verdict(resolution, project, state.run, config_fail, judgements={})
-    decision = _fail_three_times(resolution, project, state.run, config_fail)
-    assert decision.kind == "dod-gate"
-
-    before_ids = {item.fields.id for item in provider.list_items()}
-
-    gate.decide(
-        resolution, project, state.run, decision.id, "pass-with-conditions",
-        defer=["fix the check before shipping"], config=config_fail,
-    )
-
-    after_ids = {item.fields.id for item in provider.list_items()}
-    created = provider.get_item((after_ids - before_ids).pop())
-
-    assert created.fields.parent is None
-    assert epic.fields.id in created.body
-    assert provider.get_item(epic.fields.id).fields.state == "done"
-
-
-def test_pass_with_conditions_at_dod_scope_still_applies_the_milestone_to_the_unparented_item(project, ccpr_root):
-    provider = FilesWorkItemProvider(project)
-    provider.create_milestone("release-1")
-    epic = provider.create_item(title="the epic", type="epic", priority="medium", state="open")
-
-    build = _manifest("build")
-    resolution = _resolution(
-        "pb", ["build"], {"build": build}, work_item_mode="optional",
-        dod=[CommandCriterion(type="command", run="checks")],
-    )
-    state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    config_fail = _config(commands={"checks": "false"})
-    record_verdict(resolution, project, state.run, config_fail, judgements={})
-    decision = _fail_three_times(resolution, project, state.run, config_fail)
-
-    before_ids = {item.fields.id for item in provider.list_items()}
-
-    gate.decide(
-        resolution, project, state.run, decision.id, "pass-with-conditions",
-        defer=["ship the follow-up separately"], milestone="release-1", config=config_fail,
-    )
-
-    after_ids = {item.fields.id for item in provider.list_items()}
-    created = provider.get_item((after_ids - before_ids).pop())
-
-    assert created.fields.parent is None
-    assert created.fields.milestone == "release-1"
-
-
 def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(project, ccpr_root):
     """Regression (fix pass #2 follow-up, found by the full-suite run
     after item 1): `decide()`'s pass-with-conditions resolves a
-    provider unconditionally (for --defer/--item, regardless of
+    provider unconditionally (for --item, regardless of
     whether *this run* has a work_item at all) and now forwards it to
     `_advance()` -> `runs.close(provider=...)`. `close()` used to treat
     "a provider was given" as "a mirror is needed" -- but a run with no
@@ -1126,7 +1002,7 @@ def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(projec
 
     gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
-        defer=["fix the check before shipping"], config=config_fail,
+        items=[_open_item(project)], config=config_fail,
     )
 
     assert runs.load_run(project, state.run).status == "closed"
@@ -1167,46 +1043,10 @@ def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_tw
 
     gate.decide(
         resolution, project, state.run, decision.id, "pass-with-conditions",
-        defer=["fix the check before shipping"], config=config_fail,
+        items=[_open_item(project)], config=config_fail,
     )
 
     assert len(calls) == 1
-
-
-def test_pass_with_conditions_names_the_created_items_when_recording_the_decision_itself_fails(
-    project, ccpr_root, monkeypatch
-):
-    build = _manifest("build")
-    resolution = _resolution(
-        "pb", ["build"], {"build": build}, work_item_mode="optional",
-        dod=[CommandCriterion(type="command", run="checks")],
-    )
-    item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
-    state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    config_fail = _config(commands={"checks": "false"})
-    record_verdict(resolution, project, state.run, config_fail, judgements={})
-    decision = _fail_three_times(resolution, project, state.run, config_fail)
-    real_commit_only = gitops.commit_only
-
-    def _reject_the_decision_commit(repo_root, path, message):
-        if "gate-decision" in message:
-            raise gitops.GitError("simulated git-hook rejection")
-        return real_commit_only(repo_root, path, message)
-
-    monkeypatch.setattr(runs.gitops, "commit_only", _reject_the_decision_commit)
-
-    with pytest.raises(gate.DeferredItemCreationError) as excinfo:
-        gate.decide(
-            resolution, project, state.run, decision.id, "pass-with-conditions",
-            defer=["fix the check before shipping"], config=config_fail,
-        )
-
-    [created] = [i.fields.id for i in FilesWorkItemProvider(project).list_items() if i.fields.id != item.fields.id]
-    assert created in str(excinfo.value)
-    assert "--item" in str(excinfo.value)
-    assert next(d for d in runs.load_run(project, state.run).decisions if d.id == decision.id).state == "open"
 
 
 @pytest.mark.parametrize(
@@ -1214,22 +1054,14 @@ def test_pass_with_conditions_names_the_created_items_when_recording_the_decisio
     [gitops.GitError("simulated git-hook rejection"), OSError("simulated full disk"), runs.RunFileError("simulated")],
     ids=["git-error", "os-error", "engine-error"],
 )
-def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_close_itself_fails(
+def test_pass_with_conditions_at_dod_scope_names_the_linked_items_when_the_close_itself_fails(
     project, ccpr_root, monkeypatch, failure
 ):
-    """Regression (IC-17 fix pass #2, item 1): a DoD-scope pass-with-
-    conditions commits its own "gate-decision" boundary (decision
-    decided, deferred items recorded) *before* `_advance()` attempts to
-    actually close the run. If that close then still fails for a
-    reason the earlier provider preflight can't catch (a git-level
-    failure deleting the run file: a hook rejection, a full disk),
-    the run is left open with the decision already "decided" and
-    `gate_attempts` never reset -- a bare follow-up `ccpr gate` call
-    can immediately reopen a *new* decision (the DoD's real criteria
-    are still genuinely failing, that's why this decision existed at
-    all) whose `--defer` a human unaware of this could re-run for the
-    same follow-up work, duplicating the item. The error raised here
-    must name the item(s) already created and say not to do that.
+    """A DoD-scope pass-with-conditions commits its own "gate-decision"
+    boundary (decision decided, linked items recorded) *before* `_advance()`
+    attempts to actually close the run. If that close then fails (a hook
+    rejection, a full disk), the run is left open with the decision already
+    "decided". The error must name the linked item(s) and say how to recover.
     """
     build = _manifest("build")
     resolution = _resolution(
@@ -1256,7 +1088,7 @@ def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_clos
     with pytest.raises(gate.PassWithConditionsRunNotClosedError) as excinfo:
         gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
-            defer=["fix the check before shipping"], config=config_fail,
+            items=[_open_item(project)], config=config_fail,
         )
 
     updated = runs.load_run(project, state.run)
@@ -1265,11 +1097,11 @@ def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_clos
     assert len(updated.deferred_items) == 1
     created_id = updated.deferred_items[0]
     assert created_id in str(excinfo.value)
-    assert "--defer" in str(excinfo.value)
+    assert "--item" in str(excinfo.value)
 
-    # Recover without duplicating the item: fix the underlying problem
+    # Recover: fix the underlying problem
     # and the DoD criterion for real, then retry with an ordinary
-    # ccpr gate -- never another pass-with-conditions for this decision.
+    # gate call -- never another pass-with-conditions for this decision.
     monkeypatch.undo()
     config_pass = _config(commands={"checks": "true"})
     report = record_verdict(resolution, project, state.run, config_pass, judgements={})
@@ -1277,59 +1109,6 @@ def test_pass_with_conditions_at_dod_scope_names_the_created_items_when_the_clos
     assert report.closed is True
     assert runs.load_run(project, state.run).status == "closed"
     assert FilesWorkItemProvider(project).get_item(created_id).fields.state == "open"
-
-
-def test_pass_with_conditions_rejects_a_milestone_given_without_any_defer(project, ccpr_root):
-    """Regression (IC-17 fix pass, S3): `--milestone` only ever applies
-    to `--defer`-created items (`_create_deferred_items()`'s own
-    `milestone` param) -- given alongside only `--item` (an existing
-    item to link, never modified), it was validated (the milestone must
-    exist) and then silently discarded, doing nothing. Make it a usage
-    error instead of a silent no-op.
-    """
-    provider = FilesWorkItemProvider(project)
-    provider.create_milestone("sprint-1")
-    existing = provider.create_item(title="already tracked", type="bug", priority="high", state="open")
-
-    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
-    resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
-    config = _config(commands={"checks": "false"})
-    decision = _fail_three_times(resolution, project, state.run, config)
-
-    with pytest.raises(gate.PassWithConditionsRequiresConditionsError):
-        gate.decide(
-            resolution, project, state.run, decision.id, "pass-with-conditions",
-            items=[existing.fields.id], milestone="sprint-1", config=config,
-        )
-
-    updated = runs.load_run(project, state.run)
-    assert next(d for d in updated.decisions if d.id == decision.id).state == "open"
-    assert updated.deferred_items == []
-
-
-def test_pass_with_conditions_rejects_an_unknown_milestone(project, ccpr_root):
-    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
-    resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
-    config = _config(commands={"checks": "false"})
-    decision = _fail_three_times(resolution, project, state.run, config)
-
-    # gate.DeferMilestoneNotFoundError (IC-17 fix pass #2, item 5) --
-    # renamed from gate.MilestoneNotFoundError to stop clashing by name
-    # with the unrelated runs.MilestoneNotFoundError (runs.start()'s
-    # own "--milestone doesn't exist" error).
-    with pytest.raises(gate.DeferMilestoneNotFoundError):
-        gate.decide(
-            resolution, project, state.run, decision.id, "pass-with-conditions",
-            defer=["follow-up work"], milestone="does-not-exist", config=config,
-        )
-
-    # Nothing was written, and no item was created either.
-    updated = runs.load_run(project, state.run)
-    assert next(d for d in updated.decisions if d.id == decision.id).state == "open"
-    assert updated.deferred_items == []
-    assert FilesWorkItemProvider(project).list_items() == []
 
 
 def test_pass_with_conditions_rejects_a_linked_item_that_is_not_open(project, ccpr_root):
@@ -1380,7 +1159,7 @@ def test_pass_with_conditions_without_a_work_items_config_leaves_the_decision_op
     with pytest.raises(gate.WorkItemsUnavailableError):
         gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
-            defer=["follow-up work"], config=None,
+            items=[_open_item(project)], config=None,
         )
 
     updated = runs.load_run(project, state.run)
@@ -1388,47 +1167,7 @@ def test_pass_with_conditions_without_a_work_items_config_leaves_the_decision_op
     assert updated.deferred_items == []
 
 
-def test_pass_with_conditions_creation_failure_midway_names_the_ids_already_created(
-    project, ccpr_root, monkeypatch
-):
-    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
-    resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
-    config = _config(commands={"checks": "false"})
-    decision = _fail_three_times(resolution, project, state.run, config)
-
-    real_create_item = FilesWorkItemProvider.create_item
-    calls = []
-
-    def _flaky_create_item(self, **kwargs):
-        calls.append(kwargs["title"])
-        if kwargs["title"] == "second item":
-            raise workitems.WorkItemValidationError("simulated tracker failure")
-        return real_create_item(self, **kwargs)
-
-    monkeypatch.setattr(FilesWorkItemProvider, "create_item", _flaky_create_item)
-
-    with pytest.raises(gate.DeferredItemCreationError) as exc_info:
-        gate.decide(
-            resolution, project, state.run, decision.id, "pass-with-conditions",
-            defer=["first item", "second item", "third item"], config=config,
-        )
-
-    provider = FilesWorkItemProvider(project)
-    created = provider.list_items()
-    assert len(created) == 1  # "first item" landed, "second item" failed, "third item" was never attempted
-    assert created[0].fields.id in str(exc_info.value)
-
-    # Nothing about the run itself was written: the decision is still
-    # open, and the item that did land is not recorded anywhere yet --
-    # a fresh decide() call (e.g. --item <that id> --defer "third
-    # item") is how a human recovers from here.
-    updated = runs.load_run(project, state.run)
-    assert next(d for d in updated.decisions if d.id == decision.id).state == "open"
-    assert updated.deferred_items == []
-
-
-def test_pass_with_conditions_requires_at_least_a_defer_or_an_item(project, ccpr_root):
+def test_pass_with_conditions_requires_at_least_one_item(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
     state = runs.start(resolution, "pb", project, ccpr_root)
@@ -1443,12 +1182,12 @@ def test_pass_with_conditions_requires_at_least_a_defer_or_an_item(project, ccpr
 
 
 def test_pass_with_conditions_on_a_phase_with_an_ending_outcome_is_rejected(project, ccpr_root):
-    """`pass-with-conditions` creates/links work items and then proceeds
+    """`pass-with-conditions` links work items and then proceeds
     exactly like an ordinary pass (see decide()'s docstring) -- but
     for a phase whose recorded outcome targets `end:.../handoff:...`,
     "proceeds like an ordinary pass" means `flow.gate_passed()` closes
     the run in the very same call (IC-47). Reject this combination up
-    front, before anything is created or written.
+    front, before anything is written.
     """
     triage = _manifest("triage", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution(
@@ -1463,14 +1202,12 @@ def test_pass_with_conditions_on_a_phase_with_an_ending_outcome_is_rejected(proj
     with pytest.raises(gate.PassWithConditionsClosesTheRunError):
         gate.decide(
             resolution, project, state.run, decision.id, "pass-with-conditions",
-            defer=["double check before shipping"], config=config,
+            items=[_open_item(project)], config=config,
         )
 
-    # Nothing was written: the decision is still open, the run is still
-    # open, and no work item was created.
+    # Nothing was written: the decision is still open and the run is still open.
     after = runs.load_run(project, state.run)
     assert after == before
-    assert FilesWorkItemProvider(project).list_items() == []
 
 
 def test_retry_resets_attempts_and_stays_in_the_phase(project, ccpr_root):
@@ -1496,29 +1233,6 @@ def test_retry_resets_attempts_and_stays_in_the_phase(project, ccpr_root):
     # test_a_second_three_strikes_cycle_after_retry_opens_a_new_decidable_decision)
     report = record_verdict(resolution, project, state.run, config, judgements={})
     assert report.attempt == 1
-
-
-def test_pass_with_conditions_rejects_a_blank_defer_text(project, ccpr_root):
-    build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
-    resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
-    config = _config(commands={"checks": "false"})
-
-    for _ in (1, 2, 3):
-        record_verdict(resolution, project, state.run, config, judgements={})
-
-    updated = runs.load_run(project, state.run)
-    decision = next(d for d in updated.decisions if d.state == "open")
-
-    with pytest.raises(gate.PassWithConditionsRequiresConditionsError):
-        gate.decide(
-            resolution, project, state.run, decision.id, "pass-with-conditions",
-            defer=["   "], config=config,
-        )
-
-    # nothing was written -- the decision is still open
-    updated = runs.load_run(project, state.run)
-    assert next(d for d in updated.decisions if d.id == decision.id).state == "open"
 
 
 def test_abort_closes_the_run(project, ccpr_root):
@@ -1921,7 +1635,7 @@ def test_pass_with_conditions_tolerates_a_recorded_outcome_when_the_phase_has_no
         state.run,
         decision.id,
         "pass-with-conditions",
-        defer=["double check before shipping"],
+        items=[_open_item(project)],
         config=config,
     )
 

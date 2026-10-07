@@ -189,15 +189,20 @@ def test_decide_pass_with_conditions_refuses_an_unusable_output_before_writing_a
     for _ in range(3):
         run_ccpr(project_root, "gate-manual", "--judge", "exit[0]=fail:not ready")
     [decision] = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"]
+    added = run_ccpr(
+        project_root, "item", "add", "--title", "follow-up work", "--type", "task", "--priority", "medium", "--json"
+    )
+    item_id = json.loads(added.stdout)["fields"]["id"]
     _write(project_root, ".gitignore", "docs/\n")
     _write(project_root, "docs/out.md")
     head = git(project_root, "rev-parse", "HEAD")
 
-    result = run_ccpr(project_root, "decide", decision, "pass-with-conditions", "--defer", "follow-up work")
+    result = run_ccpr(project_root, "decide", decision, "pass-with-conditions", "--item", item_id)
 
     assert result.returncode == 1
     assert "ignored" in result.stderr and "closing the run" not in result.stderr
     assert git(project_root, "rev-parse", "HEAD") == head
-    assert git(project_root, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").strip() == ""
+    dirty = git(project_root, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").splitlines()
+    assert [line for line in dirty if not line.endswith("workitems.lock")] == []
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
     assert status["decisions_open"] == [decision] and status["deferred_items"] == []
