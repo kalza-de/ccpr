@@ -83,6 +83,49 @@ HIDDEN_FORMS = [
     "time ccpr runs upgrade",
 ]
 
+# Forms the scanner does not model (comments, here-documents, `$'...'`, command
+# substitution in double quotes, redirects, wrapper commands, an unquoted mention):
+# a mention of a human-only action that is not proven to be quoted data asks.
+UNPROVEN_FORMS = [
+    "# Let's record the decision\nccpr decide gate-1 retry",
+    "cat > /tmp/n <<'EOF'\nit's done\nEOF\nccpr gate --judge 'exit[0]=pass'",
+    "echo $'it\\'s'; ccpr decide gate-1 retry",
+    'OUT="$(ccpr decide g r)"',
+    'echo "`ccpr runs abandon r`"',
+    'R="$(ccpr gate --judge exit[0]=pass)"',
+    '"$(ccpr decide g r)"; ccpr status',
+    'ccpr status; "$(ccpr decide g r)"',
+    ">out ccpr decide g r",
+    "2>/dev/null ccpr decide g r",
+    "ccpr >log decide g r",
+    "ccpr gate >log --judge exit[0]=pass",
+    "command -p ccpr decide",
+    "exec -a x ccpr decide",
+    "time -p ccpr decide",
+    "exec -- ccpr decide",
+    "timeout 60 ccpr decide g r",
+    "nice ccpr decide",
+    "sudo ccpr decide",
+    "env -u X ccpr decide",
+    "echo ccpr decide",  # an unquoted mention is not proven to be data
+    "ls ccpr; decide",
+    "C=ccpr; $C decide",
+    "sh -c 'ccpr decide g r'",  # quoted, but the quoted text is run
+    'bash -c "ccpr runs upgrade"',
+    'echo \\" ccpr decide',
+    'git commit -m "say \\"hi\\" ccpr decide"',
+    'git commit -m "a" # ccpr decide',
+    "echo 'unterminated ccpr decide",
+]
+
+
+@pytest.mark.parametrize("command", UNPROVEN_FORMS)
+def test_a_mention_that_is_not_proven_to_be_quoted_data_asks_the_human(command):
+    result = _decide(command)
+
+    assert result.asks_human
+    assert "human" in result.reason
+
 
 @pytest.mark.parametrize("command", PLAIN_FORMS + HIDDEN_FORMS)
 def test_a_human_only_action_asks_the_human(command):
@@ -111,13 +154,17 @@ def test_a_subagent_is_asked_too(command):
         "FOO=1 ccpr status",
         ".ccpr/bin/ccpr gate",
         "ccpr gate --json",
-        "echo ccpr decide",  # not at command position
         "grep -rn 'ccpr decide' docs",
+        "grep -n 'ccpr runs abandon' docs/x.md",
         "git commit -m 'ccpr runs abandon'",
+        'git commit -m "docs: explain ccpr decide"',
+        "git commit -m \"docs: ccpr gate --judge, 'quoted' and ccpr runs upgrade\"",
+        "ccpr status && git commit -m 'ccpr decide'",
+        "ccpr gate",
+        "ccpr gate --run bugfix-ab12",
         "FOO='ccpr decide' env",
         "mccpr decide d x",  # basename is not ccpr
         "ccpr-tool decide d x",
-        "ls ccpr; decide",
         "ls",
     ],
 )
