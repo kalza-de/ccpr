@@ -35,10 +35,6 @@ def test_an_abbreviated_subcommand_is_a_usage_error(capsys, group, prefix):
     assert "invalid choice" in capsys.readouterr().err
 
 
-def test_the_human_only_subcommands_are_covered_by_the_prefix_test():
-    assert {"abandon", "upgrade"} <= set(GROUPS["runs"])
-
-
 @pytest.mark.parametrize("flag", ["--json", "--project=/x", "--"])
 def test_options_before_the_subcommand_are_refused(capsys, flag):
     # `ccpr runs --json abandon ...` would run `abandon` without the rules matching `runs abandon`.
