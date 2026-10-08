@@ -174,7 +174,7 @@ set <id> --state ...`), and the commit body names the item and the mirror. There
 deliberately no `ccpr runs close`; a direct close would be the raw state
 setter the CLI must not expose (`tests/test_cli_engine_no_backdoor.py`
 checks this statically). The one exception is `ccpr runs abandon <run>
---reason`, human only (an `ask` rule raises a permission prompt, like `decide`, in a subagent too as observed with Claude Code 2.1.294; [ADR 0010](0010-wall-check-request.md)): a run may need to end without completing (wrong
+--reason`, human only (an `ask` rule raises a permission prompt; inside a subagent this was observed for `decide` only, in auto mode, with Claude Code 2.1.294; [ADR 0010](0010-wall-check-request.md)): a run may need to end without completing (wrong
 recipe, changed mind), and a run file written by an older ccpr or otherwise
 broken no longer loads, so nothing else could end it. It is not a raw state
 setter: it takes no field value from the caller, only ever writes `closed`

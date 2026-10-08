@@ -139,8 +139,8 @@ A run ends in exactly one of the ways below. There is deliberately no
 `ccpr runs close`. A session cannot end a run on its own: `decide`,
 `runs abandon` and `runs upgrade` are human-only (a permission prompt in the
 main session, denied where no prompt can be shown, such as the runner's headless sessions; see
-[commands](commands.md)). With Claude Code 2.1.294 the prompt also appears
-inside a subagent, and headless `claude -p` sessions refused all cases that were
+[commands](commands.md)). For `decide`, in auto mode with Claude Code 2.1.294, the
+prompt was also observed inside a subagent, and headless `claude -p` sessions refused all cases that were
 tried.
 
 ### 3.1 The ways a run ends
