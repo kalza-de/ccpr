@@ -1,9 +1,9 @@
 # 0001 Write protection for engine state: layers and their limits
 
-- Status: Superseded by [ADR 0010](0010-wall-check-request.md) (target state, not yet implemented)
+- Status: Superseded by [ADR 0010](0010-wall-check-request.md) and [ADR 0011](0011-less-engine-machinery.md) (implemented)
 - Date: 29.09.2026
 
-> **Superseded.** [ADR 0010](0010-wall-check-request.md) replaces this protection model: the state guard, the path hardening and the unattended mode go away; the fail-closed harness stays for the remaining guards. This record describes the current code until that change lands and is kept as history afterwards.
+> **Superseded.** [ADR 0010](0010-wall-check-request.md) replaced this protection model and [ADR 0011](0011-less-engine-machinery.md) the run-file trust: the state guard, the path hardening and the unattended mode are gone; the fail-closed harness (layer 1) stays for the remaining guard. This record does not describe the current code; it is kept as history, and the superseded parts below are marked.
 
 ## Context
 
@@ -34,9 +34,14 @@ forbidden and broken input; a meta-test fails the suite otherwise.
 A guard may also return `ask` (exit 0 plus a `permissionDecision: "ask"`
 JSON) for actions only a human may take; block stays exit 2 and any error,
 including a failed delivery of the ask, still exits 2.
+*Superseded: the `ask` outcome is gone from the harness; a guard only allows (exit 0) or blocks (exit 2). Human-only actions rest on Claude Code `ask` rules ([ADR 0010](0010-wall-check-request.md)).*
 
 **2. State guard at the tool-call layer**
-(`hooks/state_guard.py`, logic in `scripts/ccpr/hooks/state.py`). A
+(`hooks/state_guard.py`, logic in `scripts/ccpr/hooks/state.py`).
+
+> **Superseded by [ADR 0010](0010-wall-check-request.md).** The state guard, its path zones, the Bash text rules, the human-only `ask` hook and the unattended mode (`CCPR_UNATTENDED`) are removed. Their replacements: deny rules for run files and settings files, the `unchanged` gate criterion, `ask` rules for the human-only actions, and requests. The text below is kept as history.
+
+A
 `PreToolUse` guard on `Write`/`Edit`/`MultiEdit`/`NotebookEdit`/`Bash`
 denies writes into protected zones:
 
@@ -240,7 +245,11 @@ Trade-off: **reading protected state through Bash is denied too**
 `ccpr status`; the denial message says so.
 
 **3. Run-file tamper check in the engine**
-(`scripts/ccpr/engine/integrity.py`). Every engine write of a run file
+(`scripts/ccpr/engine/integrity.py`).
+
+> **Superseded by [ADR 0011](0011-less-engine-machinery.md).** A run file that differs from `HEAD` is a warning, not a stop: there is no `RunTamperedError` and no doubt logic. The text below is kept as history.
+
+Every engine write of a run file
 commits it at once, so `HEAD` is the only trust anchor: an engine read
 accepts the file only if its frontmatter equals the frontmatter at
 `HEAD`; otherwise `RunTamperedError`, whose message names the way out
@@ -273,6 +282,8 @@ the check accepts, under this run's subject.
 
 ## Consequences
 
+> **Partly superseded.** The second point depends on the tamper check of layer 3 and no longer holds; see [ADR 0011](0011-less-engine-machinery.md).
+
 - A crash, timeout or malformed payload in a guard blocks the action
   instead of allowing it.
 - A hand-edited run file is caught on the next engine read even if the
@@ -292,6 +303,8 @@ the check accepts, under this run's subject.
   not depend on the command.
 
 ## Accepted risks
+
+> **Superseded by [ADR 0010](0010-wall-check-request.md) and [ADR 0011](0011-less-engine-machinery.md).** The risks below belong to the removed state guard and tamper check, including the listings named in the `runs.list_open()` bullet (`runs_for_work_item()` no longer exists). The current risks are in ADR 0010. Kept as history.
 
 Stated plainly, so nobody reads more into these layers than they give:
 
@@ -338,6 +351,7 @@ Stated plainly, so nobody reads more into these layers than they give:
 ## Note 04.10.2026: reads in the main session
 
 The mentions of Read/Grep/Glob above are the tools a reader may have, not what every session has.
-A current Claude Code main session has no Grep or Glob tool (a subagent with an explicit `tools:` line does).
-In the main session a read under `.ccpr` is therefore a Read of a known path (step document paths come from
-`ccpr next --json`). Bash on `.ccpr` stays denied: there is no read allowlist.
+Observation, Claude Code 2.1.294: Grep and Glob are absent at runtime in the main session, in `senior-developer` and in `Explore`
+(the call is rejected with "No such tool available"); they are present in `code-reviewer`. The `tools:` line of `senior-developer` lists both.
+Where they are absent, a read under `.ccpr` is a Read of a known path (step document paths come from
+`ccpr next --json`). The Bash denial on `.ccpr` mentioned here is part of the superseded state guard.
