@@ -980,6 +980,49 @@ def test_close_raises_a_loud_mirror_error_when_updating_the_work_item_fails(proj
     assert "abort" not in str(excinfo.value)
 
 
+def test_start_mirror_error_names_no_planning_agent_as_able_to_run_the_repair(project, ccpr_root, monkeypatch):
+    """Planning agents have no Bash, so the repair message must not
+    offer them as a way to run `ccpr item set`."""
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="open")
+    real_provider = workitems.FilesWorkItemProvider(project)
+
+    def _boom(item_id, state):
+        raise workitems.WorkItemError("simulated tracker failure")
+
+    monkeypatch.setattr(real_provider, "set_state", _boom)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: real_provider)
+
+    with pytest.raises(runs.WorkItemMirrorError) as excinfo:
+        runs.start(
+            resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        )
+
+    assert "in-progress and assigning it to you failed" in str(excinfo.value)
+    assert "planning agent" not in str(excinfo.value)
+
+
+def test_close_mirror_error_names_no_planning_agent_as_able_to_run_the_repair(project, ccpr_root, monkeypatch):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state="open")
+    state = runs.start(
+        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    real_provider = workitems.FilesWorkItemProvider(project)
+
+    def _boom(item_id, new_state):
+        raise workitems.WorkItemError("simulated tracker failure")
+
+    monkeypatch.setattr(real_provider, "set_state", _boom)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: real_provider)
+
+    with pytest.raises(runs.WorkItemMirrorError) as excinfo:
+        runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
+
+    assert "closed, but updating" in str(excinfo.value)
+    assert "planning agent" not in str(excinfo.value)
+
+
 def test_list_open_returns_only_open_runs(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     open_state = runs.start(resolution, "bugfix", project, ccpr_root)
