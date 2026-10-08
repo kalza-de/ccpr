@@ -57,9 +57,8 @@ step `retro/reflect`; the `bugfix` and `inbox-triage` recipes end with the
 instinct the human decided on follows the same rules and commit form
 (`phases/inbox-sight/transfer.md`).
 
-**Write protection.** The state guard covers `.claude/agent-memory/**` and
-`.claude/rules/**`. The zone rules and the limits of unattended sessions are
-in [0001](0001-write-protection-layers.md). The reflect step adds its own:
+**Write protection.** *Superseded by [ADR 0010](0010-wall-check-request.md): the state guard that covered `.claude/agent-memory/**` and
+`.claude/rules/**` ([0001](0001-write-protection-layers.md)) is gone. The gate criterion `unchanged` flags a change to `.claude/rules/**` outside a phase that declares it in `may_change` (`retro` does), and agent memory is a request.* The reflect step adds its own:
 no writing into the managed stack block or any other file of a memory
 directory, and no writing `.claude/rules/constitution.md` (only the human
 changes the constitution).
@@ -111,10 +110,10 @@ requirements stay Python and git ([README](../../README.md), Requirements).
 - Nothing checks that the `Instinct:` trailers survive a squash merge. A
   squash that drops them hides instincts from `git log --grep`. ccpr's
   repository ships no CI configuration to host such a check.
-- No instinct is applied in an unattended session: there the main session
-  cannot write `.claude/rules/**` or name `.claude` in Bash
-  ([0001](0001-write-protection-layers.md)). This does not touch `retro`
-  itself: the only unattended step today is `p5-sprint/build`, and
-  `retro/reflect` runs interactively, outside the build loop.
+- Instincts are written by `retro/reflect`, which runs interactively,
+  outside the build loop: the only unattended step today is
+  `p5-sprint/build`. The limit that once kept an unattended session from
+  writing `.claude/rules/**` (`CCPR_UNATTENDED`,
+  [0001](0001-write-protection-layers.md)) is gone ([ADR 0010](0010-wall-check-request.md)).
 - An instinct that is wrong or too narrow is caught only when a human reads
   the retro list or a later run revokes it.
