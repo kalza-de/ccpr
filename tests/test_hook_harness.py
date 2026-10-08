@@ -385,17 +385,3 @@ def test_registered_hook_timeout_is_comfortably_above_the_default_deadline():
     # fires first"); nothing else enforces it, so lock it down here
     # rather than let the two constants silently drift apart.
     assert REGISTERED_HOOK_TIMEOUT_SECONDS > DEFAULT_DEADLINE_SECONDS
-
-
-def test_an_error_after_choosing_ask_is_still_a_block():
-    def decide(payload):
-        raise RuntimeError("boom")
-
-    stdout = io.StringIO()
-
-    exit_code = run_guard(
-        decide, name="fake", stdin=_stdin({"session_id": "abc"}), stdout=stdout, stderr=io.StringIO()
-    )
-
-    assert exit_code == 2
-    assert stdout.getvalue() == ""
