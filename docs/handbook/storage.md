@@ -237,7 +237,7 @@ earlier hook-based model is in
 
 ### Hooks that `init` registers
 
-Guards block; a crash, timeout or malformed input blocks rather than allows.
+The team guard blocks; a crash, timeout or malformed input blocks rather than allows.
 Context hooks never block. Who may run which `ccpr` command is in
 [commands](commands.md).
 
@@ -262,7 +262,7 @@ Context hooks never block. Who may run which `ccpr` command is in
 Everything else in the project is not blocked by a hook. A change to
 `.ccpr-local/`, `ccpr.config.yml` or `.claude/rules/**` by a phase with
 subagents is caught by the gate criterion `unchanged`; a run file that differs
-from `HEAD` is caught at the gate. Which role may run which `ccpr` command,
+from `HEAD` only warns when it is read. Which role may run which `ccpr` command,
 and that nothing writes to `.git/`, are requests in the agent and step texts.
 
 ### Item worktrees
