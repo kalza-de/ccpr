@@ -85,9 +85,10 @@ is the job of the `project-setup` recipe. Two changes to today's `init`:
   no diff and no prompt. The session start warns when a copy differs from
   the installed definition.
 - The permission rules it merges: the `SendMessage` deny, `Edit(...)` deny
-  rules for run files and the settings files, `ask` rules for `decide` and
-  `abandon`, and a narrow allow rule for ccpr's own commands
-  ([ADR 0010](0010-wall-check-request.md)).
+  rules for run files and the settings files, `ask` rules for the four human
+  actions (`decide`, `runs abandon`, `runs upgrade`, `gate-manual`; eight
+  rules, two command prefixes each) and a narrow allow rule for ccpr's own
+  commands ([ADR 0010](0010-wall-check-request.md)). This part has landed.
 
 **No Claude Code plugin.** A thin plugin could register agents and hooks
 natively, but it would not replace `init`: plugins cannot set permission
