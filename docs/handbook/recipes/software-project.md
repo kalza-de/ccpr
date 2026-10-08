@@ -268,11 +268,11 @@ alone while it runs. It works only while the run's current step is the
 `build` step, the only step that declares itself unattended. Flags, exit
 codes, preconditions and logs: [commands](../commands.md#ccpr-sprint-run).
 
-Per pickable item it starts one fresh headless session with stricter hooks
+Per pickable item it starts one fresh headless session with a narrow allow-list
 and only the commands the build needs; anything else a developer needs must
 be in the project's own allowlist, otherwise it is denied and becomes a
-question in the ticket. Details (and that headless behaviour is not verified
-live): [commands](../commands.md#ccpr-sprint-run).
+question in the ticket. Details (the refusal of human-only actions in headless
+sessions was measured with Claude Code 2.1.294): [commands](../commands.md#ccpr-sprint-run).
 
 Per item the runner counts done, parked or closed, and stops when something
 needs a human; see [ending a
