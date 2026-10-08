@@ -1,9 +1,9 @@
 # 0002 Work items, milestones, and conditional gate passes
 
-- Status: Accepted, partly superseded by [ADR 0011](0011-less-engine-machinery.md) (target state, not yet implemented)
+- Status: Accepted, partly superseded by [ADR 0011](0011-less-engine-machinery.md) (claiming, resets and `--item` implemented; provider interface open)
 - Date: 29.09.2026
 
-> **Partly superseded.** [ADR 0011](0011-less-engine-machinery.md) removes claiming, makes the reset to `open` unconditional, limits `pass-with-conditions` to `--item` and puts the providers behind an interface in the core. The data model, milestones, sprints and run-to-item coupling stay.
+> **Partly superseded.** [ADR 0011](0011-less-engine-machinery.md) removed claiming, made the reset to `open` unconditional and limited `pass-with-conditions` to `--item`; putting the providers behind an interface in the core is still open. The data model, milestones, sprints and run-to-item coupling stay.
 
 ## Context
 
@@ -80,12 +80,11 @@ Questions`), `item resolve` (`in-progress` to `resolved`), `item accept`
 (`resolved` to `done`) and `item reject` (`resolved` to `in-progress`, the
 reason dated under `## Acceptance Log`, not `## Acceptance`, which
 holds the criteria). Text goes in as one line at the end of
-its section and never touches another section. Roles are enforced by the
-hooks (ADR 0001), so a role that may only ask or judge needs no `item set`.
+its section and never touches another section. *Superseded: roles are no longer enforced by hooks; they are requests ([ADR 0010](0010-wall-check-request.md)).* A role that may only ask or judge needs no `item set`.
 
-**Who writes items.** A human edits items freely in the tracker. Agents go
+**Who writes items.** *Superseded by [ADR 0010](0010-wall-check-request.md): the role table below is no longer enforced by a hook (the state guard is gone); it states what each role is asked to do.* A human edits items freely in the tracker. Agents go
 through engine commands only, and only as far as their role reaches
-(`scripts/ccpr/hooks/state.py`; table in the
+(table in the
 [handbook](../handbook/commands.md#who-may-run-what)): planning agents
 (`konzeptor`, `project-planner`) create and set items with `--state open` only,
 `item resolve` belongs to `senior-developer`, `item accept` and `item reject`
