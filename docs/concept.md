@@ -6,10 +6,12 @@ not repeat how things work in detail: for that see the
 [README](../README.md), the [handbook](handbook/README.md) and the
 [design decisions](adr/README.md).
 
-> **Target state.** This page describes where ccpr is going; the rebuild is
-> in progress. Where it differs from the code today, the
-> [handbook](handbook/README.md) and the ADRs that 0009 to 0011 supersede
-> describe current behaviour.
+> **Partly target state.** The protection model (ADR 0010) and the engine
+> simplifications of ADR 0011 are implemented. The installation as a package
+> (ADR 0009) and the provider interface (ADR 0011) are still target state.
+> Where this page differs from the code today, the
+> [handbook](handbook/README.md) and the ADRs that 0009 superseded describe
+> current behaviour.
 
 ## Vision and problem
 
@@ -116,9 +118,9 @@ concerned (who works, who decides), not to protect files.
 
 | Level | Mechanisms |
 | --- | --- |
-| Wall (hooks) | Team guard; permission prompt for human decisions. Both fail closed on any error, including a missing `ccpr` executable |
-| Wall (Claude Code built-ins) | `SendMessage` deny; deny rules for writes to run files and `.claude/settings*.json`; in the autopilot the allow-list of the headless sessions |
-| Check | Gate criterion `unchanged`; read-only phases leave the working tree unchanged; schema check of all frontmatter; run file valid and equal to `HEAD`; inbox validation on ingest; protected paths before each runner merge; version mismatch |
+| Wall (hook) | Team guard, the only hook that blocks; it fails closed on any error, including a missing `ccpr` executable |
+| Wall (Claude Code built-ins) | `SendMessage` deny; `ask` rules for the human decisions (`decide`, `runs abandon`, `runs upgrade`, `gate-manual`); deny rules for writes to run files and `.claude/settings*.json`; in the autopilot the allow-list of the headless sessions |
+| Check | Gate criterion `unchanged`; read-only phases leave the working tree unchanged; schema check of all frontmatter; run file valid (a difference from `HEAD` only warns); inbox validation on ingest; protected paths before each runner merge; version mismatch |
 | Request | Everything else: engine transitions only by the orchestrator, no subagent sets items to `done`, agent definitions are not adapted |
 
 **`unchanged`**: "these paths are unchanged since the phase started", based
@@ -129,7 +131,7 @@ untracked files. Default paths for phases with subagents: `.ccpr-local/`,
 
 **Engine commits.** Every engine command commits its state at once; the run
 file is never dirty between two commands. A run file that differs from `HEAD`
-is a warning and a gate failure, not a stop of every command
+is a warning only, with no gate check and no stop of every command
 ([ADR 0011](adr/0011-less-engine-machinery.md)).
 
 ## Installation and layout
