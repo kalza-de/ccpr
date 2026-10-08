@@ -1,6 +1,6 @@
 # 0011 Less engine machinery: claiming, resets, conditional passes, run-file trust, providers
 
-- Status: Accepted, not yet implemented (target state)
+- Status: Accepted, partly implemented (the provider interface is open)
 - Date: 06.10.2026
 - Amends: [ADR 0002](0002-work-items-and-conditional-gate-passes.md),
   [ADR 0004](0004-run-state-flow-and-gate-engine.md)
