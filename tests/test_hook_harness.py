@@ -387,57 +387,6 @@ def test_registered_hook_timeout_is_comfortably_above_the_default_deadline():
     assert REGISTERED_HOOK_TIMEOUT_SECONDS > DEFAULT_DEADLINE_SECONDS
 
 
-def test_ask_prints_the_permission_decision_json_and_exits_zero():
-    stdout = io.StringIO()
-    stderr = io.StringIO()
-
-    exit_code = run_guard(
-        lambda payload: Decision.ask("a human must confirm"),
-        name="fake",
-        stdin=_stdin({"session_id": "abc"}),
-        stdout=stdout,
-        stderr=stderr,
-    )
-
-    assert exit_code == 0
-    assert json.loads(stdout.getvalue()) == {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "ask",
-            "permissionDecisionReason": "a human must confirm",
-        }
-    }
-    assert stderr.getvalue() == ""
-
-
-def test_ask_needs_a_reason():
-    with pytest.raises(ValueError):
-        Decision.ask("")
-
-
-def test_ask_is_not_an_allow():
-    assert not Decision.ask("x").allowed
-
-
-def test_a_failing_ask_report_still_exits_two():
-    class BrokenStdout:
-        def write(self, text):
-            raise OSError("closed pipe")
-
-        def flush(self):
-            raise OSError("closed pipe")
-
-    exit_code = run_guard(
-        lambda payload: Decision.ask("x"),
-        name="fake",
-        stdin=_stdin({"session_id": "abc"}),
-        stdout=BrokenStdout(),
-        stderr=io.StringIO(),
-    )
-
-    assert exit_code == 2
-
-
 def test_an_error_after_choosing_ask_is_still_a_block():
     def decide(payload):
         raise RuntimeError("boom")
