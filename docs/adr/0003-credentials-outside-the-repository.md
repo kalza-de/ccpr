@@ -136,7 +136,7 @@ credentials directory inside the project is refused, so a project-level
   main session steered by injected text could file `https://evil.example`
   against any local secret, but with Bash it can read and send that
   secret directly, so no gate on `config write` would close the path:
-  every hook text rule is bypassable by indirection, and the credentials
+  every hook text rule is bypassable by indirection (*superseded note: the hook text rule is gone, [ADR 0010](0010-wall-check-request.md); the argument holds for permission rules too*), and the credentials
   file lies outside the project root. Stopping a steered main session is
   the job of Claude Code's own permission prompts, not of ccpr. What
   ccpr does keep is that the token value never enters the conversation:
