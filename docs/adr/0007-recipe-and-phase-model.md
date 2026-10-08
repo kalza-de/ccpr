@@ -31,7 +31,9 @@ stays small.**
 - A phase is a manifest plus step files (`schema/phase.py`,
   `schema/step.py`). The manifest holds team, ordered `steps` (with
   `parallel` groups; `<phase-id>/<step-id>` reuses a step file of another
-  phase), `exit` criteria, `gate_by` and `read_only`. A step
+  phase), `exit` criteria, `gate_by`, `read_only` and `may_change` (paths
+  the phase writes although the gate's default `unchanged` check protects
+  them, [ADR 0010](0010-wall-check-request.md)). A step
   file names its agent and carries the prompt template. A step may
   declare `unattended` (only for the orchestrator's own steps, so one
   headless session per unit of work); a recipe cannot.
