@@ -105,7 +105,7 @@ leaves a run and a work item that disagree. The run is authoritative.
 
 | Situation | What you see | What to do |
 | --- | --- | --- |
-| **Kill during the start update** (`runs start`, `runs bind`) | The run is open and committed. If the item is still `open` or `ready`, `ccpr status` says: `work item <id> is open, not in-progress -- the start may have been interrupted before the tracker was updated; fix it with ccpr item set <id> --state in-progress`. No hint for other states or an item held by someone else. A kill after the state update but before the assignee update leaves the item `in-progress` and unassigned, and `status` shows nothing. A tracker error gives `run ... was created, but marking work item ... in-progress and assigning it to you failed` (`runs start`) or `was updated, but marking work item ...` (`runs bind`) with the repair. | `ccpr item set <id> --state in-progress` (main session or a human terminal; subagents are asked not to set it, planning agents only `open`). Do not start a second run for the item; the same command also sets the assignee when the tracker knows your login. |
+| **Kill during the start update** (`runs start`, `runs bind`) | The run is open and committed. If the item is still `open` or `ready`, `ccpr status` says: `work item <id> is open, not in-progress -- the start may have been interrupted before the tracker was updated; fix it with ccpr item set <id> --state in-progress`. No hint for other states or an item held by someone else. A kill after the state update but before the assignee update leaves the item `in-progress` and unassigned, and `status` shows nothing. A tracker error gives `run ... was created, but marking work item ... in-progress and assigning it to you failed` (`runs start`) or `was updated, but marking work item ...` (`runs bind`) with the repair. | `ccpr item set <id> --state in-progress` (main session or a human terminal; subagents are asked not to set it). Do not start a second run for the item; the same command also sets the assignee when the tracker knows your login. |
 | **Kill between the close commit and the tracker update** (gate close, `end:`/`handoff:` outcome, `decide ... abort`, `runs abandon`) | The run says `status: closed`; the item keeps its old state. `status` shows no hint for a closed run. The close commit body records the intention as `work-item: <id>` and `mirror: done` or `open`. | `git log -1 --format=%B -- .ccpr-state/runs/<id>.md`, then `ccpr item set <id> --state done` (main session or human) or `--state open`. |
 | **`decide ... pass-with-conditions --item` fails after recording** | Message (class name is not printed): `pass-with-conditions ... was recorded ..., but closing the run failed`. The decision is recorded and the linked items are untouched. | Retry with an ordinary `ccpr gate`; link the items again with `--item <id>` if a new gate decision opens. After a hard kill in this window no rule covers it: look at the run file and the tracker first. |
 
@@ -209,8 +209,8 @@ leaves the run closed and prints the repair (section 2.4).
 - **To work on the same item again, start a new run.** After a passed
   definition of done the item is `done`, and `ccpr runs start <recipe>
   --work-item <id>` refuses `done` and `wont-do` items. Reopen it first:
-  `ccpr item set <id> --state open` (main session or human; planning agents may
-  set `open` too). After abort, `end:` or abandon the item is already `open` if
+  `ccpr item set <id> --state open` (main session or human).
+  After abort, `end:` or abandon the item is already `open` if
   the reset ran. Neither the reset nor `item set --state open` clears the
   assignee; the new run assigns the item to the person who starts it.
 
