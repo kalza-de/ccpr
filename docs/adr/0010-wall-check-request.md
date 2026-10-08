@@ -1,6 +1,6 @@
 # 0010 Wall, check, request: the protection model
 
-- Status: Accepted, not yet implemented (target state)
+- Status: Accepted, implemented (E8)
 - Date: 06.10.2026
 - Supersedes: [ADR 0001](0001-write-protection-layers.md); the guard parts
   of [ADR 0005](0005-team-mcp-guards-and-context-hooks.md) (MCP tool guard)
@@ -81,7 +81,7 @@ protect files.
 - Read-only phases: the working tree is unchanged (the existing check; it
   becomes the special case of `unchanged` with the whole project as path).
 - Schema check of all frontmatter, including invisible characters.
-- The run file is schema-valid and equal to `HEAD`.
+- The run file is schema-valid; a difference from `HEAD` is a warning, not a check ([ADR 0011](0011-less-engine-machinery.md)).
 - Inbox validation on ingest.
 - The sprint runner's check of protected paths before each merge, and `done`
   only with a merge.
@@ -131,10 +131,8 @@ verdict set in one call; it stores no verdict beforehand and adds no run
 state. `ccpr gate --judge` refuses a `manual` criterion and names
 `gate-manual`, so the ask rule on `gate-manual` is the prompt.
 
-Accepted residual risk: an env prefix, an absolute path, a variable or `eval`
-can get around an `ask` rule, and whether `FOO=1 ccpr decide` matches one is
-unverified. Likewise, git-excluded, skip-worktree or assume-unchanged files
-under protected paths are not seen by `unchanged`.
+Threat model: an over-eager agent, not an attacker; what it changes inside
+the project lands in git, where it is visible and repairable.
 
 ### What goes away
 
@@ -147,7 +145,7 @@ under protected paths are not seen by `unchanged`.
 | `.ccpr/**` protection, `.ccpr` banned as a path word, main session without Grep/Glob | removed with the submodule ([ADR 0009](0009-installation-as-a-python-package.md)) |
 | Subagents may not run engine transitions or `config write` | request; every transition is a visible engine commit, a config change fails `unchanged` |
 | Exit `4` on a version pin mismatch | check ([ADR 0009](0009-installation-as-a-python-package.md)) |
-| Run file differing from `HEAD` stops every command | warning plus gate failure ([ADR 0011](0011-less-engine-machinery.md)) |
+| Run file differing from `HEAD` stops every command | warning only, no gate check ([ADR 0011](0011-less-engine-machinery.md)) |
 
 ## Consequences
 
