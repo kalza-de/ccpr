@@ -1,9 +1,9 @@
 # 0004 Run state, flow engine and gate engine
 
-- Status: Accepted, partly superseded by [ADR 0009](0009-installation-as-a-python-package.md) and [ADR 0011](0011-less-engine-machinery.md) (target state, not yet implemented)
+- Status: Accepted, partly superseded by [ADR 0009](0009-installation-as-a-python-package.md) and [ADR 0011](0011-less-engine-machinery.md)
 - Date: 29.09.2026
 
-> **Partly superseded.** Version pin and drift: `ccpr_version` replaces `ccpr_ref`, a newer installed version warns, an older one is refused ([ADR 0009](0009-installation-as-a-python-package.md)). Run-file trust: a run file that differs from `HEAD` is a warning and a gate failure instead of a stop, and the doubt logic goes away ([ADR 0011](0011-less-engine-machinery.md)). Immediate engine commits stay.
+> **Partly superseded.** Version pin and drift: `ccpr_version` replaces `ccpr_ref`, a newer installed version warns, an older one is refused ([ADR 0009](0009-installation-as-a-python-package.md)). Run-file trust: a run file that differs from `HEAD` is a warning only, with no gate check and no stop, and the doubt logic is gone ([ADR 0011](0011-less-engine-machinery.md)). Immediate engine commits stay.
 
 ## Context
 
@@ -21,7 +21,7 @@ rewrites it and pins `recipe_version` and `ccpr_ref`. Every write is committed a
 `gitops.commit_only()`, restricted to the run file (`chore(ccpr): <run id>
 <event>`), so unrelated staged or modified files are never swept in and
 the run file is never dirty between commands. Another run's `runs/*.md` is
-never touched: `HEAD` is the only trust anchor (a read accepts a run file
+never touched. *Superseded by [ADR 0011](0011-less-engine-machinery.md): `HEAD` is no longer a gate for reads; a run file that differs from it only warns. The rest of this paragraph is kept as history.* `HEAD` was the only trust anchor (a read accepted a run file
 whose frontmatter equals the one at `HEAD`; the subject of its last commit
 only decides whether a warning is emitted), so committing another run's file
 under this run's subject would launder a tampered file into `HEAD`. A run
@@ -39,7 +39,7 @@ that needed lock-file cleanup on close.) The work-item store keeps its lock
 (`.ccpr-state/workitems.lock`, never committed): writing an item is genuinely
 cross-session, and any session may write the store. Session-to-run
 bindings live under the git common dir, never in the tree, so they are
-local and never committed. Tamper handling: ADR 0001.
+local and never committed. Run-file trust: [ADR 0011](0011-less-engine-machinery.md).
 
 Two recorded commit facts avoid re-deriving bases from git log:
 
@@ -134,8 +134,8 @@ runs every machine-checkable criterion and never writes:
   match the criterion's tags. The mechanism is built; no pack is shipped
   (`regulatory/` holds only a `.gitkeep`).
 
-So there are six declared criterion types (`artifact`, `command`, `review`,
-`manual`, `workitems`, `inbox`) and one derived from the phase, `read-only`.
+So there are seven declared criterion types (`artifact`, `command`, `review`,
+`manual`, `workitems`, `inbox`, `unchanged`) and one derived from the phase, `read-only`.
 
 **Reviews are run by the orchestrator, not the engine.** A `review` criterion
 names its judge; the orchestrator launches that reviewer agent and records the
@@ -174,14 +174,13 @@ set <id> --state ...`), and the commit body names the item and the mirror. There
 deliberately no `ccpr runs close`; a direct close would be the raw state
 setter the CLI must not expose (`tests/test_cli_engine_no_backdoor.py`
 checks this statically). The one exception is `ccpr runs abandon <run>
---reason`, human only (a permission prompt in the main session, denied to
-subagents like `decide`): a run may need to end without completing (wrong
+--reason`, human only (an `ask` rule raises a permission prompt, like `decide`, in a subagent too as observed with Claude Code 2.1.294; [ADR 0010](0010-wall-check-request.md)): a run may need to end without completing (wrong
 recipe, changed mind), and a run file written by an older ccpr or otherwise
 broken no longer loads, so nothing else could end it. It is not a raw state
 setter: it takes no field value from the caller, only ever writes `closed`
 (an open, trusted run, mirrored back like an abort) or deletes the file
 (anything that cannot be trusted; HEAD's history keeps it), never goes through
-the tamper check it is the way out of, and records the reason in its commit.
+the run-file read it is the way out of, and records the reason in its commit.
 
 **The inbox collects; it blocks a gate only where a recipe asks for it.** Agents file out-of-scope
 findings as new files in `.ccpr-state/inbox/incoming/`. `ccpr inbox
@@ -195,7 +194,7 @@ only counts, never entry text, which may be agent- or attacker-written.
 
 **The sprint runner.** A step file may declare `unattended: true` (only an
 `orchestrator` step; a recipe cannot). `ccpr sprint run`, started by a human
-from a terminal (denied in every Claude Code session, the main one included),
+from a terminal (a request: never from a Claude Code session, [ADR 0010](0010-wall-check-request.md)),
 works only while the run's current step declares it. It is a loop in the
 engine, not a model: per pickable item (`sprintitems`) it starts one fresh
 `claude -p --permission-mode acceptEdits --allowedTools <rules> --add-dir <worktrees dir>` session
