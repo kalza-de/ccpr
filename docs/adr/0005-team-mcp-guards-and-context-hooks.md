@@ -1,11 +1,11 @@
 # 0005 Team guard, MCP tool guard, and context hooks
 
-- Status: Accepted, partly superseded by [ADR 0010](0010-wall-check-request.md) (target state, not yet implemented)
+- Status: Accepted, partly superseded by [ADR 0010](0010-wall-check-request.md) (implemented)
 - Date: 29.09.2026
 
 > **MCP tool guard removed (IC-178).** The sections below that describe the MCP tool guard and the `mcp_tools` phase field record the original decision; that code no longer exists. A leftover `mcp_tools` in a phase or recipe is rejected as removed.
 >
-> **Partly superseded.** [ADR 0010](0010-wall-check-request.md) removes the MCP tool guard and the state-guard protection of `.claude/settings.json` (replaced by a Claude Code deny rule). The team guard and the context hooks stay; the human-decision prompt is an `ask` rule, no longer a hook; hooks become `ccpr hook <name>` subcommands ([ADR 0009](0009-installation-as-a-python-package.md)).
+> **Partly superseded.** [ADR 0010](0010-wall-check-request.md) removed the MCP tool guard and the state-guard protection of `.claude/settings.json` (replaced by a Claude Code deny rule). The team guard and the context hooks stay; the human-decision prompt is an `ask` rule, not a hook. Hooks becoming `ccpr hook <name>` subcommands ([ADR 0009](0009-installation-as-a-python-package.md)) is still a target state.
 
 ## Context
 
@@ -16,7 +16,7 @@ injecting context must never block a prompt.
 
 ## Decision
 
-`ccpr init` registers six hooks (`hooks/registry.yml`). Guard
+`ccpr init` registers four hooks (`hooks/registry.yml`): the team guard and three context hooks. Guard
 mechanics are in ADR 0001.
 
 **Team guard** (`hooks/team_guard.py`, logic `scripts/ccpr/hooks/team.py`).
@@ -29,10 +29,9 @@ pack: `project-guide`, `wingman`, and Claude Code's read-only built-ins
 only. Any inconsistency (unresolvable recipe, invalid run file, unsafe
 session id) fails closed. Agents load only from ccpr's own `agents/`.
 `SendMessage` is denied via `.claude/settings.json`, so a subagent cannot
-be continued outside this check. The state guard denies a subagent any
-write to that file (ADR 0001: Write/Edit by path, Bash by naming `.claude`), so the deny cannot be removed by one.
+be continued outside this check. *Superseded by [ADR 0010](0010-wall-check-request.md): the state guard that denied a subagent any write to that file is gone; an `Edit(.claude/settings.json)` deny rule protects it now.*
 
-**MCP tool guard** (`hooks/mcp_guard.py`, logic `scripts/ccpr/hooks/mcp.py`).
+**MCP tool guard** *(superseded: removed, see the note at the top)* (`hooks/mcp_guard.py`, logic `scripts/ccpr/hooks/mcp.py`).
 `PreToolUse` on `mcp__.*`. A phase manifest's optional `mcp_tools` is a
 list of globs over `mcp__<server>__<tool>`, matched case-sensitively; a
 recipe phase entry can override it. Undeclared: unrestricted. Declared,
@@ -105,7 +104,7 @@ A branch switch, stash or clean hides the run file while the local binding
 stays, and the session must not be locked out. Per reader:
 
 - Team guard: core pack only (blocks other agents: "no run is bound").
-- MCP guard: unrestricted. There is no phase to restrict by; deliberate.
+- MCP guard: unrestricted. There is no phase to restrict by; deliberate. *Superseded: the MCP guard is removed.*
 - `gate-manual`: an `ask` rule, so a human always confirms, bound or not.
 - Status line and `SessionStart`: shown as unbound; `SubagentStart`: nothing.
 
@@ -118,8 +117,9 @@ hide an open run for a while, and rebinding to the one open run of the
 other branch would let a later `gate` or `step` advance the wrong run once
 the file is back. A binding to a closed run reads as unbound and is replaced
 by the next auto-bind (a teammate's close arrives as a closed run file, so
-this is the usual case). A run file that exists but is invalid or tampered is
-not unbound: the guards fail closed and the CLI shows the error.
+this is the usual case). A run file that exists but is invalid is
+not unbound: the team guard fails closed and the CLI shows the error. A run file
+that only differs from `HEAD` loads and warns ([ADR 0011](0011-less-engine-machinery.md)).
 
 The CLI and the hooks agree: when there is no binding or it points to a
 closed run, and exactly one run is open, the CLI binds the session to it
@@ -140,13 +140,13 @@ normal/degrades-gracefully tests (`tests/test_hook_context_coverage.py`).
 
 ## Consequences
 
-- Team and MCP limits hold for main session and subagents without
-  relying on agent descriptions.
+- The team limit holds for main session and subagents without
+  relying on agent descriptions. (The MCP limit this record also named is removed.)
 - A broken context hook costs a line of noise, never a blocked prompt.
 
 ## Accepted risks
 
-- The team guard and the MCP guard inherit the limits in ADR 0001; they judge intent at
+- The team guard inherits the limits of the harness in ADR 0001 (layer 1); it judges intent at
   decision time.
 - The team guard decides on the requested `tool_input.subagent_type`, not on
   who is calling: it never reads `agent_type` or `agent_id`, so the main
@@ -154,9 +154,9 @@ normal/degrades-gracefully tests (`tests/test_hook_context_coverage.py`).
   the session's run and phase. A payload it cannot resolve (no
   `subagent_type` on an `Agent` call, no readable run) is blocked; a `Task`
   call without `subagent_type` passes as not being a subagent launch.
-- A git operation that hides the bound run file (switch, stash, clean) makes
-  a phase with `mcp_tools` read as unbound, so MCP is unrestricted until the
-  file is back. Acceptable under the over-eager-agent threat model.
+- *Superseded (the MCP guard is removed):* a git operation that hides the bound run file (switch, stash, clean) made
+  a phase with `mcp_tools` read as unbound, so MCP was unrestricted until the
+  file was back. Acceptable under the over-eager-agent threat model.
 - The live behaviours (status line after a phase change, `SessionStart`
   after `/compact`, `CCPR_SESSION_ID` in the environment) need a manual
   check in a real Claude Code session; only the recompute logic is
