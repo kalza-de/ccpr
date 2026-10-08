@@ -50,8 +50,7 @@ entry, never replaced:
 
 Details, writers and protection per place: [storage](../handbook/storage.md).
 
-- The checkout stays clean. No agent writes `.ccpr/**`; the state guard
-  denies it to everyone ([ADR 0001](0001-write-protection-layers.md)).
+- The checkout stays clean. No agent writes `.ccpr/**`. *Superseded: the state guard that denied it to everyone ([ADR 0001](0001-write-protection-layers.md)) is gone; this is a request now ([ADR 0010](0010-wall-check-request.md)).*
   Because the checkout is never modified inside the project, updating it is
   only a change of the submodule pointer.
 - Rules and agent memory (`.claude/`) and run state (`.ccpr-state/`) are
@@ -71,8 +70,11 @@ through a symlink there. Mechanics, the managed `.gitignore` block and
 conflicts:
 [storage](../handbook/storage.md#written-by-ccpr-init-not-committed).
 
-**ccpr sets no permission mode.** `init` merges its hook registrations and a
-`SendMessage` deny rule into the project's `.claude/settings.json`, leaves
+**ccpr sets no permission mode.** `init` merges its hook registrations and its
+permission rules into the project's `.claude/settings.json`: the `SendMessage`
+deny, `Edit` denies for the run files and the two settings files, `ask` rules
+for the four human actions (eight rules, two command prefixes each) and the
+allow rule `Bash(ccpr:*)`. It leaves
 every other entry as it is (the file is rewritten as indented JSON), and
 never sets `permissions.defaultMode`
 (`scripts/ccpr/install/settings.py`). How often Claude Code asks is the
