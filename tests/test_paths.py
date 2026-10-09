@@ -34,16 +34,20 @@ def test_data_root_is_the_packaged_data_directory():
 
 
 def test_data_root_fails_loudly_when_the_package_data_is_not_a_filesystem_directory(monkeypatch, tmp_path):
-    monkeypatch.setattr(importlib.resources, "files", lambda package: zipfile.Path(_empty_zip(tmp_path)))
+    # The zipped package root has a `data` directory, so only the
+    # "is a real filesystem path" check can refuse it.
+    package_root = zipfile.Path(_zip_with_a_data_directory(tmp_path), at="ccpr/")
+    assert (package_root / "data").is_dir()
+    monkeypatch.setattr(importlib.resources, "files", lambda package: package_root)
 
     with pytest.raises(EngineError, match="not a directory on the filesystem"):
         data_root()
 
 
-def _empty_zip(tmp_path):
+def _zip_with_a_data_directory(tmp_path):
     archive = tmp_path / "ccpr.zip"
     with zipfile.ZipFile(archive, "w") as handle:
-        handle.writestr("ccpr/__init__.py", "")
+        handle.writestr("ccpr/data/x", "")
     return archive
 
 
