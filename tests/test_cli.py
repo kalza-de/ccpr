@@ -5,6 +5,7 @@ exactly what a user invoking `bin/ccpr` would see, including exit codes.
 """
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -30,9 +31,42 @@ def test_version_flag_prints_version_and_exits_zero():
 
     assert result.returncode == 0
     assert "ccpr" in result.stdout.lower()
-    # A version string looks like "0.1.0" -- at least one dotted digit group.
-    assert any(part.count(".") >= 1 and part.replace(".", "").isdigit()
-               for part in result.stdout.split())
+    assert re.fullmatch(r"ccpr \d+(\.\d+)*\S*", result.stdout.strip())
+
+
+def test_version_falls_back_when_package_metadata_is_missing(monkeypatch):
+    import importlib.metadata
+
+    import ccpr
+
+    def missing(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", missing)
+
+    assert ccpr._installed_version() == "0+unknown"
+
+
+def test_main_without_argv_reads_sys_argv(monkeypatch, capsys):
+    from ccpr.cli import main
+
+    monkeypatch.setattr(sys, "argv", ["ccpr", "--version"])
+
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+
+    assert exit_info.value.code == 0
+    assert capsys.readouterr().out.startswith("ccpr ")
+
+
+def test_main_with_explicit_empty_argv_ignores_sys_argv(monkeypatch, capsys):
+    from ccpr.cli import main
+
+    monkeypatch.setattr(sys, "argv", ["ccpr", "--version"])
+
+    main([])
+
+    assert not capsys.readouterr().out.startswith("ccpr ")
 
 
 def test_help_flag_exits_zero():

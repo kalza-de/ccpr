@@ -152,11 +152,13 @@ def build_parser():
     return parser
 
 
-def main(argv):
+def main(argv=None):
     """Run `ccpr <command>` and return its exit code. Engine commands report their own
     failures (`context.guarded`); this catches the rest (check, init, config, start,
     argument handling) with the same mapping, so no command ends in a traceback.
     """
+    if argv is None:
+        argv = sys.argv[1:]
     prog = f"ccpr {argv[0]}" if argv and not argv[0].startswith("-") else "ccpr"
     try:
         return _dispatch(argv)

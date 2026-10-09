@@ -1,3 +1,21 @@
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ccpr"
+dynamic = ["version"]
+requires-python = ">=3.10"
+
+[project.scripts]
+ccpr = "ccpr.cli:main"
+
+[tool.hatch.version]
+source = "vcs"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ccpr"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Parallel by default (pytest-xdist); pass -n0 to run serially, e.g. when debugging one test.
