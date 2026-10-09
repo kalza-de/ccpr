@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import paths as ccpr_paths
-from .._vendor import yaml
+import yaml
 from ..schema import document
 from ..schema.criteria import WorkItemsCriterion, workitems_check_requires_epic_work_item, workitems_check_requires_milestone
 from ..schema.frontmatter import FrontmatterError, extract_frontmatter

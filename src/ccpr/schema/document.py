@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass
 
 from .. import saferead
-from .._vendor import yaml
+import yaml
 from .agent import Agent
 from .frontmatter import FrontmatterError, extract_frontmatter
 from .invisible import find_invisible_characters

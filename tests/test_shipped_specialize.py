@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr._vendor import yaml
+import yaml
 from ccpr.schema.frontmatter import extract_frontmatter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

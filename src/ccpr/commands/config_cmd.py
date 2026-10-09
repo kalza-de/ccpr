@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 from .. import credentials
-from .._vendor import yaml
+import yaml
 from ..engine import gate
 from ..engine.workitems.youtrack import propose_mappings
 from ..atomic import write_atomic

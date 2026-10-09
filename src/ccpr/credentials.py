@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from ._vendor import yaml
+import yaml
 from .atomic import write_atomic
 from .schema.config import base_url_shape_problem, classify_plain_http_host, validate_base_url_scheme
 from .schema.credentials import INSTANCE_NAME_RE, CredentialEntry, CredentialsFile  # noqa: F401 -- re-exported, see module docstring

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr._vendor import yaml
+import yaml
 from ccpr.engine import gate
 from ccpr.schema.criteria import ArtifactCriterion
 from ccpr.schema.frontmatter import extract_frontmatter

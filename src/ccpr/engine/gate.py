@@ -27,7 +27,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import saferead
-from .._vendor import yaml
+import yaml
 from ..schema import document
 from ..schema.criteria import (
     ArtifactCriterion,

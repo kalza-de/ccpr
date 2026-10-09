@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr._vendor import yaml
+import yaml
 from ccpr.engine import gitops, inbox
 from ccpr.schema.inbox import InboxEntry, Source
 

@@ -44,8 +44,6 @@ def _imports_subprocess(tree):
 def test_no_production_module_spawns_a_subprocess_outside_the_git_helper():
     unexpected = []
     for path in sorted(SCRIPTS.rglob("*.py")):
-        if "_vendor" in path.parts:
-            continue
         rel = path.relative_to(SCRIPTS).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"))
         if len(_subprocess_calls(tree)) != ALLOWED_CALLS.get(rel, 0):

@@ -65,7 +65,6 @@ def test_no_message_sends_the_user_to_a_bare_group_command():
     offenders = [
         f"{path.relative_to(scripts)}:{number}"
         for path in scripts.rglob("*.py")
-        if "_vendor" not in path.parts
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
         if re.search(r"(?:run|see) `ccpr (?:config|item|milestone|sprint|step)`", line)
     ]

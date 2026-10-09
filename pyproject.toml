@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 name = "ccpr"
 dynamic = ["version"]
 requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0.2,<7"]
 
 [project.scripts]
 ccpr = "ccpr.cli:main"
@@ -20,9 +21,6 @@ packages = ["src/ccpr"]
 testpaths = ["tests"]
 # Parallel by default (pytest-xdist); pass -n0 to run serially, e.g. when debugging one test.
 addopts = "-n auto"
-
-[tool.ruff]
-extend-exclude = ["src/ccpr/_vendor"]
 
 [tool.ruff.lint]
 select = ["E9", "F"]

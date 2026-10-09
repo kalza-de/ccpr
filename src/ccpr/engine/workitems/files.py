@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ... import paths as ccpr_paths
-from ..._vendor import yaml
+import yaml
 from ...schema import check as schema_check
 from ...schema.loader import dump_dataclass, load_dataclass
 from ...schema.workitem import Milestone, MilestonesFile, Sprint, SprintsFile, WorkItem

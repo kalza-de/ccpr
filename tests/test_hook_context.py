@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _engine_test_helpers import commit_run_file_as_engine, init_repo, make_resolution, make_resolved_recipe, mark_run_closed  # noqa: E402
 
 from ccpr import credentials  # noqa: E402
-from ccpr._vendor import yaml  # noqa: E402
+import yaml  # noqa: E402
 from ccpr.engine import flow, inbox, runs, session  # noqa: E402
 from ccpr.hooks import context  # noqa: E402
 from ccpr.hooks.context_harness import ContextResult  # noqa: E402

@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr, run_step_done
-from ccpr._vendor import yaml
+import yaml
 from ccpr.schema.frontmatter import extract_frontmatter
 
 DISCOVERY = "docs/project/discovery.md"

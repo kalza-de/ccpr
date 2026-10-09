@@ -1238,7 +1238,7 @@ def test_propose_mappings_lists_unmatched_tracker_values_as_comments_that_are_no
 
 def yaml_free_of_unmatched(text):
     """The uncommented part of the output parses to exactly the three maps."""
-    from ccpr._vendor import yaml
+    import yaml
 
     return set(yaml.safe_load(text)) == {"type_map", "state_map", "priority_map"}
 

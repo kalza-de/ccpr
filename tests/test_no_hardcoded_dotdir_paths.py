@@ -17,7 +17,6 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 SCANNED_DIRS = ("bin", "hooks", "src")
-EXCLUDED_PATH_PART = "_vendor"
 
 FORBIDDEN_PATTERNS = (
     "~/.claude",
@@ -41,9 +40,6 @@ def test_no_tracked_file_references_home_claude_or_ccpr_dotdir():
     offenders = []
 
     for relative_path in _tracked_files():
-        if EXCLUDED_PATH_PART in Path(relative_path).parts:
-            continue
-
         content = (REPO_ROOT / relative_path).read_text(encoding="utf-8")
         for pattern in FORBIDDEN_PATTERNS:
             if pattern in content:

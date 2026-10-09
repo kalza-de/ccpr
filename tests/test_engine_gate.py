@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr._vendor import yaml
+import yaml
 from ccpr.engine import flow, gate, gitops, inbox, runs, workitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Resolution, Source

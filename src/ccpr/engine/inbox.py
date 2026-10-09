@@ -47,7 +47,7 @@ from typing import Literal
 
 from .. import paths as ccpr_paths
 from .. import saferead
-from .._vendor import yaml
+import yaml
 from ..schema import document
 from ..schema.inbox import SUMMARY_MAX_LENGTH, InboxEntry
 from ..schema.loader import dump_dataclass

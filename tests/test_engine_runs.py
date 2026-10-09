@@ -12,7 +12,7 @@ import shutil
 
 import pytest
 
-from ccpr._vendor import yaml
+import yaml
 from ccpr.engine import gitops, readonly, runs, workitems
 from ccpr.errors import EngineError
 from ccpr.schema.criteria import WorkItemsCriterion
