@@ -312,5 +312,5 @@ def _run_init(argv):
 
 def _resolver_errors(ccpr_root):
     project_root = detect_project_root(ccpr_root)
-    _, resolution = resolve_project(data_root(), project_root)
+    _, resolution = resolve_project(data_root(), project_root, ccpr_root=ccpr_root)
     return resolution.errors

@@ -416,3 +416,22 @@ def test_resolved_recipe_entry_finds_a_phase_by_id_and_is_none_for_an_unknown_on
 
     assert resolved.entry(phase_id) is resolved.phases[0]
     assert resolved.entry("no-such-phase") is None
+
+
+def test_ccpr_local_resolves_against_the_checkout_when_no_project_root_is_given(tmp_path):
+    old_dir = tmp_path / ".ccpr-local" / "playbooks"
+    old_dir.mkdir(parents=True)
+
+    resolution = resolve(FIXTURES / "happy", ccpr_root=tmp_path)
+
+    assert [e.file for e in _old_layout_errors(resolution)] == [str(old_dir)]
+
+
+def test_project_root_wins_over_the_checkout_for_ccpr_local(tmp_path):
+    project, checkout = tmp_path / "project", tmp_path / "checkout"
+    (checkout / ".ccpr-local" / "playbooks").mkdir(parents=True)
+    project.mkdir()
+
+    resolution = resolve(FIXTURES / "happy", project_root=project, ccpr_root=checkout)
+
+    assert _old_layout_errors(resolution) == []

@@ -153,20 +153,23 @@ class _PhaseRecord:
     steps: dict  # step id -> (Step, Path)
 
 
-def resolve(data_root, project_root=None, config=None):
+def resolve(data_root, project_root=None, config=None, ccpr_root=None):
     """Load and cross-check every recipe/phase across all sources.
 
     `data_root` is the directory holding ccpr's own `agents/`, `recipes/` and
     `phases/` (`ccpr.paths.data_root()`). `config` is an already-parsed
-    `ProjectConfig` or `None`. Returns a `Resolution`.
+    `ProjectConfig` or `None`. `ccpr_root` is the checkout ccpr runs from; it
+    is the base for `recipe_sources` and `.ccpr-local/` when no `project_root`
+    was detected. Returns a `Resolution`.
     """
     data_root = Path(data_root)
     project_root = Path(project_root) if project_root is not None else None
+    ccpr_root = Path(ccpr_root) if ccpr_root is not None else None
 
     errors = []
     warnings = []
 
-    sources, source_errors = _discover_sources(data_root, project_root, config)
+    sources, source_errors = _discover_sources(data_root, project_root, ccpr_root, config)
     errors.extend(source_errors)
 
     agents, agent_errors = _load_agents(data_root)
@@ -206,13 +209,14 @@ def resolve(data_root, project_root=None, config=None):
     )
 
 
-def _discover_sources(data_root, project_root, config):
+def _discover_sources(data_root, project_root, ccpr_root, config):
     sources = [Source("ccpr", "ccpr", data_root)]
     errors = []
 
-    # recipe_sources paths are relative to the project root; when no
-    # project root was detected, data_root is the best available base.
-    base = project_root if project_root is not None else data_root
+    # recipe_sources paths are relative to the project root; when no project
+    # root was detected, the checkout ccpr runs from is the base, and without
+    # one data_root is the best available.
+    base = next(root for root in (project_root, ccpr_root, data_root) if root is not None)
 
     if config is not None and config.recipe_sources:
         for rel in config.recipe_sources:
@@ -650,10 +654,11 @@ def _build_resolved(recipes_by_id, phases_by_id):
     return resolved
 
 
-def resolve_project(data_root, project_root):
+def resolve_project(data_root, project_root, ccpr_root=None):
     """`(config_load, resolution)` for a project: `load_config()` then `resolve()`
     with the loaded config. An invalid config resolves as if absent; the caller
     decides whether `config_load.error` matters.
     """
     config_load = load_config(project_root)
-    return config_load, resolve(data_root, project_root=project_root, config=config_load.config)
+    resolution = resolve(data_root, project_root=project_root, config=config_load.config, ccpr_root=ccpr_root)
+    return config_load, resolution
