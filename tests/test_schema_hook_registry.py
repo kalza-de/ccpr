@@ -1,5 +1,6 @@
 """Tests for the `hooks/registry.yml` schema (`ccpr.schema.hook_registry`)."""
 
+from ccpr.paths import data_root
 from pathlib import Path
 
 import pytest
@@ -169,7 +170,7 @@ def test_non_context_subdirectory_script_stays_rejected(script):
 
 
 def test_shipped_registry_yml_loads_without_issues():
-    result = load_yaml_document(REPO_ROOT / "hooks" / "registry.yml", HookRegistry)
+    result = load_yaml_document(data_root() / "hooks" / "registry.yml", HookRegistry)
 
     assert result.ok, result.issues
     # Production guards (team_guard.py) plus the

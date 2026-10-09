@@ -1,0 +1,68 @@
+---
+id: review
+agent: code-reviewer
+model: opus
+constraints:
+  - "Review the whole run's diff (run_base..HEAD) -- see the orchestrator's prep steps below for the exact range. Do not review the triage note's own commit; it's documentation, not production code."
+  - "No Write tool: return the full report as your result. Do not attempt to write docs/reviews/ yourself."
+---
+Orchestrator, before delegating this step:
+
+1. Run `ccpr status --json` for this run's `run` id and read its
+   `run_base` field (see this phase manifest's "Determining the diff
+   range" section for why this, not `iteration_base`, is the right
+   base here).
+2. Capture the project's current `HEAD` sha (`git rev-parse HEAD`) and
+   produce `git diff <run_base>..<that HEAD>` (or the equivalent
+   changed-file list for a very large diff).
+3. Also produce the commit messages of the range:
+   `git log --format='%h %B' <run_base>..<that HEAD>` (the reviewer has
+   no shell). Say explicitly "no constitution file" if
+   `.claude/rules/constitution.md` does not exist, otherwise hand over its
+   `## Must` rules inline (the reviewer has no shell and must not guess). Brief `code-reviewer` with the diff
+   and those messages.
+
+Agent, review the given diff, using your usual Review Checklist and
+Output Format. In particular:
+- Does the regression test actually reproduce the bug (would it fail
+  without the fix), or is it a trivial assertion that always passes?
+- Is the fix minimal and scoped to the bug's stated root cause, or did
+  a broader change ride along with it?
+- Anything else the diff touches that the fix didn't need to?
+- If the project has a constitution (`.claude/rules/constitution.md`): does
+  the diff or a commit message break one of its Must rules? A broken Must rule
+  is a Critical finding naming the rule id (`C<n>`), a Should rule at most a
+  Note.
+- If the project's constitution (`.claude/rules/constitution.md`) has a filter
+  rule for findings about what an agent could do, judge each such finding
+  against it; one that fails it is listed under Notes as wont-do with one
+  sentence. It does not count toward the verdict and is not an out-of-scope
+  finding, so it is neither fixed nor filed.
+
+Your `### Verdict` line still ends the report: `Approve` or `Approve
+with notes` means nothing found that blocks the gate; `Changes
+required` means it does.
+
+Orchestrator, once the report comes back:
+
+1. Write `docs/reviews/<run>-review.md` (substituting the run id) with
+   YAML frontmatter:
+   - `base_commit`: the `run_base` value read in step 1 above
+   - `verdict`: `passed` if the report's `### Verdict` line is
+     `Approve` or `Approve with notes`, else `failed`
+   followed by the agent's report verbatim (its `### Critical`,
+   `### Important`, `### Notes` and `### Verdict` sections satisfy this
+   phase's `exit[0]` `sections` check).
+2. File any `Out-of-scope findings` the report lists under
+   `.ccpr-state/inbox/incoming/` yourself -- `code-reviewer` never
+   writes there directly.
+
+The phase's constitution criterion (exit[2]) is judged later by a fresh
+`code-reviewer` with no shell: at gate time, brief it with the diff and the
+`git log` messages of `run_base..HEAD` (read fresh, `address-findings`' own
+commits included), and say explicitly "no constitution file" or hand over the
+Must rules inline.
+
+This step produces the report; it does not judge it. Proceed to the
+`address-findings` step next regardless of the verdict -- its own
+instructions are what decide whether there is actually anything to do.

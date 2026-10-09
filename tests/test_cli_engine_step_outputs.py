@@ -3,13 +3,13 @@
 phase document, so the engine does it as part of recording the step.
 """
 
-from _cli_engine_test_helpers import git, make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_data_dir, git, make_project, run_ccpr
 
 _STEP = "investigate"
 
 
 def _declare_outputs(project_root, *outputs):
-    step_file = next((project_root / ".ccpr" / "phases").glob(f"*/{_STEP}.md"))
+    step_file = next((ccpr_data_dir(project_root) / "phases").glob(f"*/{_STEP}.md"))
     text = step_file.read_text(encoding="utf-8")
     listed = "".join(f"  - {output}\n" for output in outputs)
     step_file.write_text(text.replace("agent: dev\n", f"agent: dev\noutputs:\n{listed}", 1), encoding="utf-8")
@@ -72,7 +72,7 @@ def test_step_done_with_a_tracked_unchanged_output_makes_no_doc_commit(tmp_path)
 
 def test_step_done_resolves_the_placeholders_in_a_declared_output(tmp_path):
     project_root = _started_run(tmp_path, "docs/{phase}/{iteration}.md")
-    phase = next((project_root / ".ccpr" / "phases").glob(f"*/{_STEP}.md")).parent.name
+    phase = next((ccpr_data_dir(project_root) / "phases").glob(f"*/{_STEP}.md")).parent.name
     _write(project_root, f"docs/{phase}/0.md")
 
     result = run_ccpr(project_root, "step", "done", _STEP)

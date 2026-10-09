@@ -7,11 +7,12 @@ repo's own `agents/`, `recipes/` and `phases/` directories, so a
 regression in the shipped files themselves fails these tests.
 """
 
+from ccpr.paths import data_root
 import json
 import subprocess
 import sys
 
-from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import REPO_ROOT, SHIPPED_DATA_ROOT, make_project, run_ccpr, run_step_done
 import yaml
 from ccpr.schema.frontmatter import extract_frontmatter
 
@@ -32,7 +33,7 @@ commands:
 
 
 def _make_real_project(tmp_path):
-    return make_project(tmp_path, config=_CONFIG, source_root=REPO_ROOT)
+    return make_project(tmp_path, config=_CONFIG, source_root=SHIPPED_DATA_ROOT)
 
 
 def _write_discovery(project_root):
@@ -462,8 +463,8 @@ def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
     # Prose rules with no mechanical check: the gate runs commands without a shell,
     # devops must not sweep unrelated files into its commit, and the config answers
     # are built from `ccpr config show --json`, not retyped.
-    setup = (REPO_ROOT / "phases/p4-planning/setup.md").read_text(encoding="utf-8")
-    create_items = (REPO_ROOT / "phases/p4-planning/create-items.md").read_text(encoding="utf-8")
+    setup = (data_root() / "phases/p4-planning/setup.md").read_text(encoding="utf-8")
+    create_items = (data_root() / "phases/p4-planning/create-items.md").read_text(encoding="utf-8")
 
     assert "without a shell" in setup
     assert "git add <paths>" in setup
@@ -571,10 +572,10 @@ def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_re
 
 
 def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
-    start = (REPO_ROOT / "phases/p5-sprint/start.md").read_text(encoding="utf-8")
-    close = (REPO_ROOT / "phases/p5-sprint/close-stories.md").read_text(encoding="utf-8")
-    build = " ".join((REPO_ROOT / "phases/p5-sprint/build.md").read_text(encoding="utf-8").split())
-    plan = (REPO_ROOT / "phases/p5-sprint/plan.md").read_text(encoding="utf-8")
+    start = (data_root() / "phases/p5-sprint/start.md").read_text(encoding="utf-8")
+    close = (data_root() / "phases/p5-sprint/close-stories.md").read_text(encoding="utf-8")
+    build = " ".join((data_root() / "phases/p5-sprint/build.md").read_text(encoding="utf-8").split())
+    plan = (data_root() / "phases/p5-sprint/plan.md").read_text(encoding="utf-8")
 
     assert "ccpr sprint start" in start
     assert "--state ready" in start and "--depends-on" in start
@@ -602,10 +603,10 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
 
 
 def test_the_implement_and_review_steps_are_gone_and_build_is_the_one_unattended_step():
-    phase = REPO_ROOT / "phases" / "p5-sprint"
+    phase = data_root() / "phases" / "p5-sprint"
     assert not (phase / "implement.md").exists() and not (phase / "review.md").exists()
     unattended = []
-    for path in sorted((REPO_ROOT / "phases").glob("*/*.md")):
+    for path in sorted((data_root() / "phases").glob("*/*.md")):
         text = path.read_text(encoding="utf-8")
         if text.startswith("---\n") and "unattended: true" in text.split("\n---", 1)[0]:
             unattended.append(f"{path.parent.name}/{path.name}")
@@ -697,7 +698,7 @@ def test_software_project_p6_gate_names_an_open_epic_bug_and_passes_once_it_is_d
 
 
 def _steps_of(phase_id):
-    manifest = REPO_ROOT / "phases" / phase_id / "manifest.md"
+    manifest = data_root() / "phases" / phase_id / "manifest.md"
     return yaml.safe_load(extract_frontmatter(manifest.read_text(encoding="utf-8")).text)["steps"]
 
 
@@ -711,9 +712,9 @@ def test_the_retro_is_the_last_step_of_p4_and_lands_before_the_holistic_review_i
 
 
 def test_p6_step_prompts_carry_the_rules_the_engine_cannot_check():
-    plan = (REPO_ROOT / "phases/p6-qa/plan.md").read_text(encoding="utf-8")
-    triage = (REPO_ROOT / "phases/p6-qa/triage.md").read_text(encoding="utf-8")
-    fix = (REPO_ROOT / "phases/p6-qa/fix.md").read_text(encoding="utf-8")
+    plan = (data_root() / "phases/p6-qa/plan.md").read_text(encoding="utf-8")
+    triage = (data_root() / "phases/p6-qa/triage.md").read_text(encoding="utf-8")
+    fix = (data_root() / "phases/p6-qa/fix.md").read_text(encoding="utf-8")
 
     assert "every control" in plan
     assert "--type bug" in triage
@@ -723,8 +724,8 @@ def test_p6_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "--state done" not in fix
     assert "close-fixes" in fix
     assert "`## Results`" in fix
-    test = (REPO_ROOT / "phases/p6-qa/test.md").read_text(encoding="utf-8")
+    test = (data_root() / "phases/p6-qa/test.md").read_text(encoding="utf-8")
     assert "close-fixes" in test
-    close = (REPO_ROOT / "phases/p6-qa/close-fixes.md").read_text(encoding="utf-8")
+    close = (data_root() / "phases/p6-qa/close-fixes.md").read_text(encoding="utf-8")
     assert "--state done" in close
     assert "ccpr item list --epic" in close

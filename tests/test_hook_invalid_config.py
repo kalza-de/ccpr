@@ -3,6 +3,7 @@ so: name the file and the validation error, not just "recipe could not be
 resolved". An absent config stays a plain "no config" (not an error).
 """
 
+from ccpr.paths import data_root
 import sys
 from pathlib import Path
 
@@ -65,7 +66,7 @@ def _project_with_a_run_from_a_shared_recipe_source(tmp_path):
         recipe_sources=["shared"],
         commands={"tests": "true"},
     )
-    resolution = resolve(REPO_ROOT, project_root=project, config=config)
+    resolution = resolve(data_root(), project_root=project, config=config)
     assert resolution.errors == [], resolution.errors
     run_state = runs.start(resolution, "shared-recipe", project, REPO_ROOT)
     session.bind(project, "sess-invalid-config", run_state.run)
@@ -92,7 +93,7 @@ def test_guard_blocks_naming_the_invalid_config_and_its_error(tmp_path, decide, 
     project = _project_with_a_run_from_a_shared_recipe_source(tmp_path)
     (project / CONFIG_FILENAME).write_text(INVALID_CONFIG, encoding="utf-8")
 
-    result = decide(_payload(project, tool_name, tool_input), ccpr_root=REPO_ROOT, env={})
+    result = decide(_payload(project, tool_name, tool_input), data_root=data_root(), env={})
 
     assert not result.allowed
     assert CONFIG_FILENAME in result.reason
@@ -103,7 +104,7 @@ def test_guard_blocks_naming_the_invalid_config_and_its_error(tmp_path, decide, 
 def test_guard_without_any_config_blocks_without_blaming_a_config_file(tmp_path, decide, tool_name, tool_input):
     project = _project_with_a_run_from_a_shared_recipe_source(tmp_path)
 
-    result = decide(_payload(project, tool_name, tool_input), ccpr_root=REPO_ROOT, env={})
+    result = decide(_payload(project, tool_name, tool_input), data_root=data_root(), env={})
 
     assert not result.allowed
     assert "could not be resolved" in result.reason

@@ -4,6 +4,7 @@ its own (unknown phase/agent/handoff references, duplicate ids,
 orphan/missing step files, based_on staleness, ...).
 """
 
+from ccpr.paths import data_root
 from pathlib import Path
 
 from ccpr.resolver import resolve
@@ -345,7 +346,7 @@ Fixture recipe used by the resolver test suite (IC-26).
 """
     )
 
-    resolution = resolve(REPO_ROOT, project_root=project_root)
+    resolution = resolve(data_root(), project_root=project_root)
 
     assert resolution.errors == []
     recipe = resolution.recipe("release-check")
@@ -357,7 +358,7 @@ def test_resolver_resolves_the_real_bugfix_recipe_from_the_repo_root():
     # Unlike the fixture-based tests above, this resolves ccpr's own
     # shipped `bugfix` recipe (IC-28) -- a regression in the actual
     # shipped files, not just in resolver behaviour, fails this test.
-    resolution = resolve(REPO_ROOT)
+    resolution = resolve(data_root())
 
     assert resolution.errors == []
     recipe = resolution.recipe("bugfix")

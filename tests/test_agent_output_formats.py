@@ -6,6 +6,7 @@ the template heading (`### Critical (Must be fixed)`) is a different name
 than the manifest's `Critical`.
 """
 
+from ccpr.paths import data_root
 import re
 from pathlib import Path
 
@@ -17,8 +18,8 @@ from ccpr.schema.criteria import ArtifactCriterion
 from ccpr.schema.frontmatter import extract_frontmatter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PHASES_DIR = REPO_ROOT / "phases"
-AGENTS_DIR = REPO_ROOT / "agents"
+PHASES_DIR = data_root() / "phases"
+AGENTS_DIR = data_root() / "agents"
 
 _FENCED_MARKDOWN_RE = re.compile(r"```markdown\n(.*?)\n```", re.DOTALL)
 

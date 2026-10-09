@@ -1,0 +1,189 @@
+---
+id: project-setup
+version: 1
+title: Project Setup
+summary: Set up a project's ccpr.config.yml with the human -- detect, ask, write, check, specialize, commit.
+work_item:
+  mode: none
+phases:
+  - use: setup
+    team:
+      - system-architekt
+dod:
+  - type: artifact
+    path: ccpr.config.yml
+    check: "ccpr.config.yml exists on disk"
+  - type: manual
+    check: >-
+      `ccpr config show` and a full (non-quick) `ccpr init` self-test
+      were run and are green -- no failing checks, the configured
+      work-item provider is actually reachable, no silent fallback to
+      a different provider.
+  - type: manual
+    check: "The human confirmed the printed configuration summary matches what they want."
+  - type: manual
+    check: >-
+      The setup is committed: the human confirmed from the pasted
+      `git status --short` output that none of `.ccpr`, `.gitmodules`,
+      `ccpr.config.yml`, `.claude/settings.json`, `.gitignore` or
+      `.ccpr-local` is listed as untracked or modified. Entries under
+      `.ccpr-state/` are expected and do not count.
+  - type: manual
+    check: >-
+      The stack step is settled: `docs/project/stack.md` is committed and
+      either records a greenfield project, or the human confirmed or
+      declined each agent's rule draft and every confirmed one is in
+      `.claude/agent-memory/<agent>/MEMORY.md`, committed, with none of
+      these paths listed in the pasted `git status --short`.
+  - type: artifact
+    path: .claude/rules/constitution.md
+    sections:
+      - Must
+      - Should
+---
+# Project Setup recipe
+
+Technical install (`ccpr init`) never asks a project any questions --
+that is deliberate, so it stays safe to run on every clone and in CI.
+This recipe is where the orchestrator actually configures the
+project *with* the human: detect what it can on its own, ask only what
+it can't, write `ccpr.config.yml` through `ccpr config write` (never
+by hand), then verify the result. A second run against a project that
+already has a config is a **reconfigure**, not a fresh write -- the
+`write` step always shows a diff first.
+
+It also works **headless**: every step's actual work happens through
+`ccpr config detect`/`write`/`show`, the same commands a CI job or a
+future hosted service can call directly with its own `--answers` file,
+without a Claude Code session in the loop at all.
+
+## Phases
+
+One phase, eight ordered steps. The orchestrator does all of it
+directly, same shape as the `tutor` recipe's single `explain` phase,
+except the first of the two shared `specialize` steps, which the
+`system-architekt` runs:
+
+1. **detect** -- `ccpr config detect`: local, network-free facts
+   (languages, git host guess, greenfield-ness, suggested test/lint
+   commands).
+2. **ask** -- the human is asked only what detection couldn't
+   determine (project type, work-item provider, companion level,
+   regulatory, ...). See `phases/setup/ask.md` for the exact list and
+   the companion-level/plan-mode note.
+3. **write** -- `ccpr config write --answers <file>`, `--dry-run`
+   first to show the diff, then for real once confirmed.
+4. **check** -- `ccpr config show` plus a full `ccpr init` self-test,
+   and the human's confirmation of the summary.
+5. **specialize/facts** -- the `system-architekt` reads the code
+   (dependency manifests, language-version files, build/CI/linter
+   configuration) and writes `docs/project/stack.md`: the facts with their
+   source paths and a draft of stack rules per agent. A project without
+   code gets one greenfield line and nothing else.
+6. **specialize/apply** -- the orchestrator shows the drafts, and the
+   confirmed ones are written into the agents' own project memory
+   (`.claude/agent-memory/<agent>/MEMORY.md`, between markers), committed
+   by the step; `docs/project/stack.md` was committed by `specialize/facts`. Shared with `p3-architecture`,
+   see `phases/specialize/manifest.md`.
+7. **constitution** -- the orchestrator derives candidate rules from what
+   exists (code, `docs/project/stack.md`, ADRs), asks four fixed questions
+   (data protection, hosting, licensing, security), the human confirms each
+   rule one by one, and `.claude/rules/constitution.md` is written and
+   committed. A re-run revises it: ids stay, removed rules are deleted and
+   their ids never reused. See `phases/setup/constitution.md`.
+8. **commit** -- the setup paths are committed by explicit path after
+   the human confirmed them, and `git status --short` is shown as
+   evidence. See `phases/setup/commit.md`.
+
+The phase's own `exit` criteria are empty; every real check lives in
+this recipe's `dod` above, evaluated once after the single phase's
+(trivial) gate passes -- the same "criteria live at the DoD, not the
+phase" shape `tutor`/`explain` already uses.
+
+## Definition of done, and why it's shaped this way
+
+Six criteria, deliberately not one `command` criterion running
+something like `ccpr check ccpr.config.yml`: a `command` criterion's
+`run` name must already exist in the config's own `commands` mapping
+(`ccpr.config.yml`'s `commands: {name: shell command}`) -- using it
+here would mean the config being *created* must already declare a
+command that re-validates itself, which is circular and fragile the
+moment a project's own `commands` mapping doesn't happen to include
+ccpr's own tooling. Instead:
+
+- The `artifact` criterion (machine-checked) only confirms the file
+  exists -- schema validity itself is already guaranteed at write time
+  (`ccpr config write` refuses to write an invalid merged config, see
+  `src/ccpr/commands/config_cmd.py`), so this criterion isn't
+  duplicating that check, just recording that the write actually
+  happened.
+- One `manual` criterion covers the two things that need an actual
+  command run and a human/orchestrator judgement, not just a file
+  check: `ccpr config show` printing sane content, and the init
+  self-test being green (including, unlike the quick session-start
+  checks, that a configured work-item provider is actually reachable).
+- A second, separate `manual` criterion is the human's own sign-off on
+  the summary -- kept apart from the technical check above so a gate
+  history distinguishes "the tooling says it's fine" from "the human
+  actually looked at it and agrees".
+- A third `manual` criterion, appended last so the ids of the others
+  stay put, is that the setup is committed. No criterion type checks
+  "is committed", so the human confirms it from the pasted
+  `git status --short`. The list is the setup paths only, not "a clean
+  status": the human's own changes may be in it. Nothing under
+  `.ccpr-state/` is, because the engine commits each of its writes at once.
+
+- A fourth `manual` criterion, again appended so the others keep their
+  ids, is that the stack step is settled: `docs/project/stack.md` is
+  committed and either says greenfield or the human decided on each
+  agent's draft. It is `manual` because whether a rule belongs in an
+  agent's memory is the human's call, and a file check could not tell a
+  confirmed block from a stale one.
+
+- A fifth criterion, appended last for the same reason, is an `artifact`:
+  `.claude/rules/constitution.md` exists and has both headings, `Must` and
+  `Should`. Unlike the stack step, a file check is right here: a human who
+  legitimately chooses no rules ends with the same file, both headings and
+  nothing under them, so "decided: none" and "never asked" differ on disk,
+  and the check never forces an invented rule. Whether each rule was
+  confirmed is the step's job, and `ccpr step done constitution` commits it; no extra `manual` criterion
+  repeats that.
+
+The self-test criterion is `manual` although it states a machine fact:
+no criterion type can run `ccpr init`, and `command` only runs names
+from the project's own config.
+
+## Rules
+
+- **Never hand-write `ccpr.config.yml`.** Every step that touches it
+  goes through `ccpr config detect`/`write`/`show` -- the orchestrator
+  never constructs or edits the YAML itself.
+- **Never write a raw token into the config, the credentials file, or
+  this conversation.** Only `token_env` (an environment variable name)
+  or `token_file` (a path) are ever recorded; both
+  `ccpr.schema.config.SetupAnswers` and the credentials file's own
+  schema reject a literal `token` field outright.
+- **A youtrack token source never goes into `ccpr.config.yml`.** Since
+  IC-45, `ccpr.config.yml`'s `youtrack` block carries `base_url` (or
+  `instance`),
+  `project`, the maps, `milestone_mode` and `sprint_field`, never a token
+  source -- a `token_env`/`token_file` there is rejected
+  hard, with no compatibility shim. The token source instead goes to
+  the answers file's `youtrack_credentials` field; `ccpr config write`
+  sends it to the user-local credentials file (`ccpr.credentials`,
+  `~/.config/ccpr/credentials.yml` by default), bound to the exact
+  `base_url` being configured (or, for an `instance` config, under that
+  name together with the `base_url` the answers give), and reports where
+  that file lives.
+  `ccpr.config.yml` is versioned and reviewed like code -- whoever can
+  edit it can also edit `.ccpr/`, so it must never be able to name an
+  arbitrary secret and host pair on its own.
+- **A reconfigure always shows a diff before writing.** `write`'s
+  `--dry-run` pass is not optional -- see `phases/setup/write.md`.
+- **One subagent, once.** Same as `tutor` otherwise: the orchestrator does
+  the detecting, asking, writing and checking itself. Only
+  `specialize/facts` is the `system-architekt`'s, and it writes nothing but
+  `docs/project/stack.md`.
+- **The constitution holds only what the human confirmed.** The orchestrator
+  proposes, never decides; a legal regime goes to `regulatory:` in
+  `ccpr.config.yml`, not into a rule.

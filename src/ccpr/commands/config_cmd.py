@@ -35,7 +35,7 @@ import yaml
 from ..engine import gate
 from ..engine.workitems.youtrack import propose_mappings
 from ..atomic import write_atomic
-from ..paths import detect_project_root
+from ..paths import data_root, detect_project_root
 from ..resolver import load_config
 from ..schema.check import CONFIG_FILENAME
 from ..schema.config import ProjectConfig, ProjectMeta, SetupAnswers
@@ -335,7 +335,7 @@ def _run_write(args, ccpr_root):
         print("ccpr config write: error: merged config is invalid -- nothing written", file=sys.stderr)
         return context.EXIT_ENGINE_ERROR
 
-    invalid_packs = invalid_regulatory_packs(ccpr_root, merged.regulatory)
+    invalid_packs = invalid_regulatory_packs(data_root(), merged.regulatory)
     if invalid_packs:
         details = "; ".join(f"{name}: {reason}" for name, reason in invalid_packs)
         print(
@@ -497,7 +497,7 @@ def _validate_merged_config(config):
     return issues
 
 
-def invalid_regulatory_packs(ccpr_root, regulatory):
+def invalid_regulatory_packs(data_root, regulatory):
     """`[(pack_name, reason), ...]` for each `regulatory` entry that
     `ccpr.engine.gate.load_regulatory_pack()` can't resolve.
 
@@ -509,7 +509,7 @@ def invalid_regulatory_packs(ccpr_root, regulatory):
     invalid = []
     for name in regulatory:
         try:
-            gate.load_regulatory_pack(ccpr_root, name)
+            gate.load_regulatory_pack(data_root, name)
         except gate.UnknownRegulatoryPackError as exc:
             invalid.append((name, str(exc)))
     return invalid

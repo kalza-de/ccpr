@@ -8,7 +8,7 @@ import sys
 from ccpr.commands import context, gate_cmd, runs_cmd, steps_cmd
 from ccpr.engine import gitops, runs as runs_mod
 
-from _cli_engine_test_helpers import git, make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_data_dir, git, make_project, run_ccpr, use_copy_data
 
 
 def _start_and_reach_triage_gate(project_root):
@@ -191,6 +191,7 @@ def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_pa
     """
     project_root = make_project(tmp_path)
     ccpr_root = project_root / ".ccpr"
+    use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "close-git-error-session")
     assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
     assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
@@ -217,6 +218,7 @@ def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_pa
 def test_gate_prompts_interactively_for_a_pending_manual_criterion(tmp_path, monkeypatch, capsys):
     project_root = make_project(tmp_path)
     ccpr_root = project_root / ".ccpr"
+    use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "interactive-test-session")
     assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
     assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
@@ -236,6 +238,7 @@ def test_gate_prompts_interactively_for_a_pending_manual_criterion(tmp_path, mon
 def test_gate_non_interactive_flag_skips_the_prompt_even_with_a_tty(tmp_path, monkeypatch, capsys):
     project_root = make_project(tmp_path)
     ccpr_root = project_root / ".ccpr"
+    use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "interactive-test-session")
     assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
     assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
@@ -269,7 +272,7 @@ def test_a_command_criterion_runs_exactly_once_per_gate_invocation(tmp_path):
         f"commands:\n  counted: \"{sys.executable} {script}\"\n"
     )
     project_root = make_project(tmp_path, config=config)
-    manifest = project_root / ".ccpr" / "phases" / "triage" / "manifest.md"
+    manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
             "  - type: manual\n    check: \"the outcome is clear\"", "  - type: command\n    run: counted"
@@ -288,7 +291,7 @@ def test_a_command_criterion_runs_exactly_once_per_gate_invocation(tmp_path):
 
 
 def _add_pathless_artifact_criterion_to_triage(project_root):
-    manifest = project_root / ".ccpr" / "phases" / "triage" / "manifest.md"
+    manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
     text = manifest.read_text(encoding="utf-8")
     manifest.write_text(
         text.replace(

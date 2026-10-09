@@ -11,6 +11,7 @@ The recipe walk itself (`test_cli_engine_software_project_recipe.py`) keeps the
 cases that only exist in the interplay.
 """
 
+from ccpr.paths import data_root
 from pathlib import Path
 
 import pytest
@@ -28,7 +29,7 @@ REVIEW_PATH = "docs/reviews/{run}-{phase}-{iteration}.md"
 
 @pytest.fixture(scope="module")
 def shipped_phases():
-    resolution = resolve(REPO_ROOT)
+    resolution = resolve(data_root())
     assert not resolution.errors
     entries = resolution.recipe("software-project").phases
     return {entry.use: entry for entry in entries}

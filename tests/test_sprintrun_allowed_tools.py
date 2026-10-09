@@ -1,4 +1,4 @@
-"""The runner's `--allowedTools` rules are exactly what `phases/p5-sprint/build.md` needs.
+"""The runner's `--allowedTools` rules are exactly what `src/ccpr/data/phases/p5-sprint/build.md` needs.
 
 `_matches` is OUR approximation of Claude Code's Bash rule matching as `claude --help` and
 its documentation describe it: `Bash(cmd)` matches exactly `cmd`; a trailing ` *` matches
@@ -9,13 +9,13 @@ commands. If a real session disagrees, the live smoke test is the judge.
 """
 
 import re
-from pathlib import Path
 
 import pytest
 
 from ccpr.engine import sprintrun
+from ccpr.paths import data_root
 
-BUILD_MD = Path(__file__).resolve().parent.parent / "phases" / "p5-sprint" / "build.md"
+BUILD_MD = data_root() / "phases" / "p5-sprint" / "build.md"
 _CODE_SPAN = re.compile(r"`([^`\n]+)`")
 _PLACEHOLDER = re.compile(r"<[^>\n]+>")
 # Negative examples in build.md ("never `git add -A`"): mentioned to be forbidden.

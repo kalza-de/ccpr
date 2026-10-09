@@ -1,0 +1,51 @@
+---
+id: specialize
+title: Specialize
+tags:
+  - specialize
+team:
+  - system-architekt
+inputs: []
+outputs:
+  - docs/project/stack.md
+steps:
+  - facts
+  - apply
+exit: []
+---
+# Specialize phase
+
+Reusable steps, referenced from the phases that know the project's stack
+(`setup` from the code, `p3-architecture` from the architecture document)
+as `specialize/facts` and `specialize/apply`. Once the stack is known, the
+agents that need it get short, role-specific stack rules in their own
+Claude Code project memory. Agent definition files are never copied or
+edited.
+
+## Where the rules go, and why there
+
+Each rule block goes into `.claude/agent-memory/<agent>/MEMORY.md`. An
+agent with `memory: project` (every shipped agent has it) gets the first
+200 lines / 25 KB of that file loaded into its context when it starts.
+Other files in the directory are not loaded, and whether a subagent reads
+`.claude/rules/` or CLAUDE.md is not documented, so neither is used here.
+The directory is tracked project content, committed with the project.
+
+## Who does what
+
+- `facts` (`system-architekt`) writes the fact sheet `docs/project/stack.md`
+  and, per target agent, a draft block of rules in the same document. It
+  writes no memory file.
+- `apply` (orchestrator) shows the drafts, gets the human's confirmation,
+  writes each confirmed block into the agent's `MEMORY.md` between
+  markers and commits those memory files (`ccpr step done facts` commits
+  `docs/project/stack.md`).
+
+Targets: `senior-developer`, `code-reviewer`, `qa-tester`, `debugger`,
+`devops`, `security-master`. Concept and planning agents get nothing.
+
+## Exit criteria live in the referencing phase
+
+`exit: []` is deliberate: the phase is only ever entered through its steps
+from another phase, so the checks live where the steps are used (the
+`p3-architecture` exit criteria, the `project-setup` definition of done).

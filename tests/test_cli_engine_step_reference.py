@@ -2,9 +2,8 @@
 (`<phase-id>/<step-id>`), and `ccpr check` flags a broken reference."""
 
 import json
-from pathlib import Path
 
-from _cli_engine_test_helpers import REPO_ROOT, make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_data_dir, REPO_ROOT, make_project, run_ccpr
 
 SOURCE = REPO_ROOT / "tests" / "fixtures" / "resolver" / "step_reference"
 
@@ -23,7 +22,7 @@ def test_next_names_the_qualified_steps_and_their_documents(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert "audit/check" in result.stdout and "audit/second" in result.stdout
-    assert ".ccpr/phases/audit/check.md" in result.stdout
+    assert ".ccpr/src/ccpr/data/phases/audit/check.md" in result.stdout
 
 
 def test_status_shows_the_qualified_steps_with_their_agents(tmp_path):
@@ -61,7 +60,7 @@ def test_step_done_rejects_a_reference_that_is_not_part_of_the_phase(tmp_path):
 
 def test_check_flags_a_broken_step_reference(tmp_path):
     project_root = make_project(tmp_path, source_root=SOURCE)
-    manifest = Path(project_root) / ".ccpr" / "phases" / "build" / "manifest.md"
+    manifest = ccpr_data_dir(project_root) / "phases" / "build" / "manifest.md"
     manifest.write_text(manifest.read_text(encoding="utf-8").replace("audit/second", "audit/gone"), encoding="utf-8")
 
     result = run_ccpr(project_root, "check")

@@ -17,6 +17,7 @@ from ..engine import runs as runs_mod
 from ..engine import session as session_mod
 from ..engine.workitems import WorkItemError
 from ..errors import EngineError
+from ..paths import data_root as packaged_data_root
 from ..paths import detect_project_root
 from ..resolver import resolve_project
 from ..sessionid import UnsafeSessionId
@@ -107,9 +108,10 @@ def _safe_session_id(env):
     return session_id
 
 
-def build_context(ccpr_root, *, project=None, env=None):
+def build_context(ccpr_root, *, project=None, env=None, data_root=None):
     """Resolve the project root, load its config, and resolve every
-    recipe/phase across all sources.
+    recipe/phase across all sources. `data_root` is where ccpr's own
+    agents/recipes/phases are read from; default: the packaged data.
 
     Raises `UsageError` if `--project` is not a directory, or if none was given
     and no project root can be auto-detected (not a `.ccpr/` submodule layout),
@@ -131,7 +133,7 @@ def build_context(ccpr_root, *, project=None, env=None):
                 ".ccpr/ submodule layout; pass --project <dir>"
             )
 
-    config_load, resolution = resolve_project(ccpr_root, project_root)
+    config_load, resolution = resolve_project(data_root or packaged_data_root(), project_root)
     if config_load.error:
         raise InvalidConfigError(config_load.error)
     config = config_load.config

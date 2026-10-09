@@ -3,7 +3,8 @@ pytest itself -- imported explicitly, hence the leading underscore).
 
 Builds a real `.ccpr/` submodule layout under a fresh project root: the
 project root is one git repo, `.ccpr/` (this repo's own `bin/` +
-`src/`, plus a fixture `recipes/`/`phases/`/`agents/` tree) is a
+`src/`, with a fixture `recipes/`/`phases/`/`agents/` tree as its packaged
+data) is a
 second, separate git repo nested inside it -- mirroring how ccpr is
 actually deployed (see `ccpr.paths.detect_project_root`) and matching
 what `ccpr.engine.runs.start()` requires: both the project root and
@@ -20,6 +21,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURE_CCPR_ROOT = REPO_ROOT / "tests" / "fixtures" / "engine_cli"
+SHIPPED_DATA_ROOT = REPO_ROOT / "src" / "ccpr" / "data"
 
 DEFAULT_CONFIG = """\
 version: 1
@@ -50,15 +52,39 @@ def commit_all(root, message):
     git(root, "commit", "-q", "-m", message)
 
 
+def ccpr_data_dir_of(ccpr_root):
+    """The packaged data directory inside a ccpr checkout root."""
+    return Path(ccpr_root) / "src" / "ccpr" / "data"
+
+
+def ccpr_data_dir(project_root):
+    """The packaged data directory of the `.ccpr/` copy `make_project()` built."""
+    return ccpr_data_dir_of(Path(project_root) / ".ccpr")
+
+
+def use_copy_data(monkeypatch, project_root):
+    """Make in-process engine commands read the `.ccpr/` copy's data (what its
+    own `bin/ccpr` would read), not this repo's shipped data.
+    """
+    from ccpr.commands import context
+
+    monkeypatch.setattr(context, "packaged_data_root", lambda: ccpr_data_dir(project_root))
+
+
+def _ignore_packaged_data(directory, names):
+    return ["data"] if Path(directory).name == "ccpr" and Path(directory).parent.name == "src" else []
+
+
 def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_ROOT):
     """A fresh `<tmp_path>/project` with a `.ccpr/` submodule layout:
-    this repo's own `bin/` + `src/` (the engine) plus `source_root`'s
-    `recipes/`/`phases/`/`agents/` tree, both the project root and
-    `.ccpr/` committed as their own git repos.
+    this repo's own `bin/` + `src/` (the engine, without its shipped
+    `ccpr/data/`) plus `source_root`'s `recipes/`/`phases/`/`agents/` tree
+    as the copy's `ccpr/data/`, both the project root and `.ccpr/`
+    committed as their own git repos.
 
     `source_root` defaults to `FIXTURE_CCPR_ROOT` (the fixture set every
-    other engine CLI test module uses); pass `REPO_ROOT` to walk this
-    repo's own *real* shipped recipes/phases/agents instead, e.g. for
+    other engine CLI test module uses); pass `SHIPPED_DATA_ROOT` to walk
+    this repo's own *real* shipped recipes/phases/agents instead, e.g. for
     an end-to-end test of a real shipped recipe.
 
     Returns the project root `Path`.
@@ -72,9 +98,9 @@ def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_RO
 
     init_repo(ccpr_root)
     shutil.copytree(REPO_ROOT / "bin", ccpr_root / "bin", dirs_exist_ok=True)
-    shutil.copytree(REPO_ROOT / "src", ccpr_root / "src", dirs_exist_ok=True)
+    shutil.copytree(REPO_ROOT / "src", ccpr_root / "src", dirs_exist_ok=True, ignore=_ignore_packaged_data)
     for name in ("agents", "recipes", "phases"):
-        shutil.copytree(source_root / name, ccpr_root / name, dirs_exist_ok=True)
+        shutil.copytree(source_root / name, ccpr_data_dir(project_root) / name, dirs_exist_ok=True)
     commit_all(ccpr_root, "ccpr base")
 
     return project_root

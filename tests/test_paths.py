@@ -2,11 +2,14 @@
 `.ccpr-state` symlink-ancestor pinning (IC-61).
 """
 
+import importlib.resources
+import zipfile
 from pathlib import Path
 
 import pytest
 
-from ccpr.paths import STATE_DIRNAME, UnsafeStatePathError, detect_project_root, verify_state_dir
+from ccpr.errors import EngineError
+from ccpr.paths import STATE_DIRNAME, UnsafeStatePathError, data_root, detect_project_root, verify_state_dir
 
 
 def test_parent_of_dot_ccpr_is_the_project_root():
@@ -19,6 +22,29 @@ def test_non_dot_ccpr_directory_name_has_no_detected_project_root():
     ccpr_root = Path("/checkouts/ccpr-dev")
 
     assert detect_project_root(ccpr_root) is None
+
+
+def test_data_root_is_the_packaged_data_directory():
+    root = data_root()
+
+    assert root.is_dir()
+    assert root == Path(__file__).resolve().parent.parent / "src" / "ccpr" / "data"
+    for name in ("agents", "recipes", "phases", "orchestrator", "hooks"):
+        assert (root / name).is_dir()
+
+
+def test_data_root_fails_loudly_when_the_package_data_is_not_a_filesystem_directory(monkeypatch, tmp_path):
+    monkeypatch.setattr(importlib.resources, "files", lambda package: zipfile.Path(_empty_zip(tmp_path)))
+
+    with pytest.raises(EngineError, match="not a directory on the filesystem"):
+        data_root()
+
+
+def _empty_zip(tmp_path):
+    archive = tmp_path / "ccpr.zip"
+    with zipfile.ZipFile(archive, "w") as handle:
+        handle.writestr("ccpr/__init__.py", "")
+    return archive
 
 
 # -- verify_state_dir(): read mode (create=False) --------------------------

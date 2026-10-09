@@ -1,0 +1,38 @@
+---
+id: address-findings
+agent: senior-developer
+constraints:
+  - "Read docs/reviews/<run>-review.md first. If its ### Critical and ### Important sections both read 'No findings', this step is a documented no-op -- say so and stop, do not invent work to justify the step."
+  - "Fix only what the report actually flagged. Disagree with a finding? Say so and explain why instead of silently skipping it."
+  - "TDD for every code change: a failing test first wherever the finding is testable, then the minimal change."
+  - "One commit per finding addressed (Conventional Commits: fix: ... or refactor: ..., naming the finding). Reference this run's work item in the commit body if one is set (`ccpr runs --json`'s work_item field for this run id)."
+---
+Read `docs/reviews/<run>-review.md` (the run id is `ccpr status
+--json`'s `run` field).
+
+1. If both `### Critical` and `### Important` read "No findings":
+   state that explicitly and stop here. No commit needed -- this run's
+   fix already passed review as written.
+2. Otherwise, work through the Critical findings first, then Important,
+   in order:
+   a. If the project's constitution (`.claude/rules/constitution.md`) has a
+      filter rule for findings about what an agent could do, judge the
+      finding against it first. One that fails it is not fixed: put one
+      sentence saying why into this step's result (there is no commit for
+      it) and go on to the next finding.
+   b. Understand exactly what was flagged and why.
+   c. Where it's a code issue: write or adjust a test that captures it,
+      confirm the test fails, then make the minimal change that fixes
+      it.
+   d. Run this run's configured `tests` command; everything green
+      before moving to the next finding.
+   e. Commit.
+3. `### Notes` are optional: address one only if it's trivial and
+   squarely in scope of what you just touched; otherwise leave it for
+   a human to triage separately -- this step exists to resolve blocking
+   findings, not to run a second, broader review of your own.
+
+Do not touch anything the report didn't flag. The next thing that
+happens after this step is a *fresh* review of the current diff (this
+phase's `exit[1]`) -- it will not take your word that findings are
+resolved, it re-checks the actual state of the code.

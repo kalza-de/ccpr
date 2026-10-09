@@ -74,7 +74,7 @@ def find_claude(env=None):
 
 
 def check_main_checkout(project_root, expected_branch=None):
-    """The same conditions `phases/p5-sprint/build.md` demands before each item:
+    """The same conditions `src/ccpr/data/phases/p5-sprint/build.md` demands before each item:
     on a branch (the integration branch), not an `item/*` one, clean, no git
     operation in progress; with `expected_branch`, also that very branch (a
     session must leave the checkout on the branch the runner started on).
@@ -159,7 +159,7 @@ def unattended_step(resolution, project_root, run_id):
     return run_state, unattended[0]
 
 
-# Exactly the command forms `phases/p5-sprint/build.md` uses, no wider (a test derives the git
+# Exactly the command forms `src/ccpr/data/phases/p5-sprint/build.md` uses, no wider (a test derives the git
 # commands from build.md and checks every one is covered and that push, reset, clean, config,
 # `branch -D` and `worktree prune` are not). `*` as in `claude --help`: `Bash(git diff *)`.
 _ALLOWED_COMMANDS = (

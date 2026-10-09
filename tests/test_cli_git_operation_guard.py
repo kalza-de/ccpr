@@ -99,7 +99,7 @@ def test_check_and_help_work_during_a_merge(project_with_run):
     start_stopped_operation(project_root, "merge")
 
     assert run_ccpr(project_root, "--help").returncode == 0
-    assert run_ccpr(project_root, "check", ".ccpr/recipes").returncode == 0
+    assert run_ccpr(project_root, "check", ".ccpr/src/ccpr/data/recipes").returncode == 0
 
 
 def test_commands_in_a_project_that_is_not_a_git_repository_get_past_the_check_and_run_their_own_course(tmp_path):

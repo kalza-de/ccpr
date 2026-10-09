@@ -17,7 +17,7 @@ failing without touching any real project source.
 import json
 import subprocess
 
-from _cli_engine_test_helpers import REPO_ROOT, git, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import SHIPPED_DATA_ROOT, git, make_project, run_ccpr, run_step_done
 
 _TESTS_PASS = "python3 -c 'import sys; sys.exit(0)'"
 _TESTS_FAIL = "python3 -c 'import sys; sys.exit(1)'"
@@ -45,7 +45,7 @@ commands:
 
 
 def _make_real_project(tmp_path, *, tests_command=_TESTS_PASS):
-    return make_project(tmp_path, config=_config(tests_command), source_root=REPO_ROOT)
+    return make_project(tmp_path, config=_config(tests_command), source_root=SHIPPED_DATA_ROOT)
 
 
 def _write_sections(project_root, rel_path, sections):

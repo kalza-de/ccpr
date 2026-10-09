@@ -37,12 +37,13 @@ repo (C).
 | --- | --- |
 | `bin/ccpr` | The CLI entry point |
 | `src/ccpr/` | Engine, CLI, schemas, hook logic, installer (PyYAML is a declared dependency) |
-| `agents/*.md` | The 15 shipped subagent definitions. `ccpr init` copies them into the project. |
-| `recipes/*.md` | Shipped recipes: `tutor`, `bugfix`, `inbox-triage`, `project-setup`, `software-project` |
-| `phases/<id>/` | Reusable phases (`manifest.md` plus one file per step) |
+| `src/ccpr/data/agents/*.md` | The 15 shipped subagent definitions. `ccpr init` copies them into the project. |
+| `src/ccpr/data/recipes/*.md` | Shipped recipes: `tutor`, `bugfix`, `inbox-triage`, `project-setup`, `software-project` |
+| `src/ccpr/data/phases/<id>/` | Reusable phases (`manifest.md` plus one file per step) |
 | `regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`. The directory holds only a `.gitkeep`. |
-| `orchestrator/BRIEF.md` | The brief injected at session start |
-| `hooks/*.py`, `hooks/registry.yml` | Hook entry scripts and the list of what `init` registers |
+| `src/ccpr/data/orchestrator/BRIEF.md` | The brief injected at session start |
+| `hooks/*.py` | Hook entry scripts |
+| `src/ccpr/data/hooks/registry.yml` | The list of what `init` registers |
 | `schemas/*.schema.json` | JSON Schemas generated from the code, for editor support |
 | `docs/adr/` | Design decisions, see the [index](../adr/README.md) |
 
@@ -71,7 +72,7 @@ repo (C).
 In this order: the ccpr checkout, every path under `recipe_sources` in
 `ccpr.config.yml` (relative to the project root), then `.ccpr-local/` in the
 project. A project may add new recipe and phase ids but never redefine an
-existing one. Agents load only from the checkout's `agents/`; `.ccpr-local/`
+existing one. Agents load only from the checkout's `src/ccpr/data/agents/`; `.ccpr-local/`
 can refer to existing agents but cannot add new ones. Put process changes in
 `.ccpr-local/`, never inside `.ccpr/`: it is a git submodule, updated with
 `git submodule`, never edited by hand.
@@ -155,7 +156,7 @@ with no commits of its own looks merged.
 
 | Path | Content | Why it is not committed |
 | --- | --- | --- |
-| `.claude/agents/<name>.md` | Plain-file copies of the 15 shipped agents (never symlinks) | They are copies of `.ccpr/agents/`; every clone re-creates them with `init`. `init` also removes a copy whose source agent no longer exists. |
+| `.claude/agents/<name>.md` | Plain-file copies of the 15 shipped agents (never symlinks) | They are copies of `.ccpr/src/ccpr/data/agents/`; every clone re-creates them with `init`. `init` also removes a copy whose source agent no longer exists. |
 | `.gitignore`, managed block | A block between `# >>> ccpr managed >>>` and `# <<< ccpr managed <<<` listing each copied agent file individually | The directory is not ignored as a whole, because a project may keep its own agents there. The block lives in the committed `.gitignore`; `init` rewrites only that block. |
 
 A file in `.claude/agents/` that is not a previous `init` copy is reported as

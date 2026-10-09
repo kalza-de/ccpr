@@ -47,7 +47,7 @@ class ItemBranchCheckedOutError(GitError):
     """The checked-out branch is an item's branch (`item/<id>`): the engine would commit its state on it."""
 
 
-# The branch an item is built on; see `phases/p5-sprint/build.md`.
+# The branch an item is built on; see `src/ccpr/data/phases/p5-sprint/build.md`.
 ITEM_BRANCH_PREFIX = "item/"
 
 

@@ -28,7 +28,7 @@ from ccpr.commands import (
 )
 from ccpr.engine import gitops
 from ccpr.install.run import run_init
-from ccpr.paths import detect_project_root
+from ccpr.paths import data_root, detect_project_root
 from ccpr.resolver import resolve_project
 from ccpr.schema.check import (
     check_file,
@@ -206,7 +206,7 @@ def _run_check(argv):
         "paths",
         nargs="*",
         metavar="<path>",
-        help="files or directories to check (default: recipes/, phases/, agents/)",
+        help="files or directories to check (default: the packaged recipes/, phases/, agents/)",
     )
     args = parser.parse_args(argv)
 
@@ -227,7 +227,7 @@ def _run_check(argv):
         files = list(collected.values())
         work_item_files = []
     else:
-        files = discover_default_files(REPO_ROOT)
+        files = discover_default_files(data_root())
         # .ccpr-state/ is per-project: keyed on the project root (parent of
         # the .ccpr/ submodule, else REPO_ROOT), like _resolver_errors().
         work_item_project_root = detect_project_root(REPO_ROOT) or REPO_ROOT
@@ -297,7 +297,7 @@ def _run_init(argv):
     )
     args = parser.parse_args(argv)
 
-    outcome = run_init(REPO_ROOT, project=args.project, non_interactive=args.non_interactive)
+    outcome = run_init(REPO_ROOT, data_root=data_root(), project=args.project, non_interactive=args.non_interactive)
 
     if args.json:
         print(json.dumps(outcome.as_json_dict(), indent=2))
@@ -312,5 +312,5 @@ def _run_init(argv):
 
 def _resolver_errors(ccpr_root):
     project_root = detect_project_root(ccpr_root)
-    _, resolution = resolve_project(ccpr_root, project_root)
+    _, resolution = resolve_project(data_root(), project_root)
     return resolution.errors

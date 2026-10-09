@@ -21,6 +21,9 @@ packages = ["src/ccpr"]
 testpaths = ["tests"]
 # Parallel by default (pytest-xdist); pass -n0 to run serially, e.g. when debugging one test.
 addopts = "-n auto"
+markers = [
+    "build: builds the wheel with uv and installs it into a venv; needs uv and network, deselect offline with -m \"not build\"",
+]
 
 [tool.ruff.lint]
 select = ["E9", "F"]

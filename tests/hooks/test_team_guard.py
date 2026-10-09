@@ -18,6 +18,7 @@ correctly, plus the read-only and timing properties that only make
 sense against a real subprocess.
 """
 
+from ccpr.paths import data_root
 import hashlib
 import json
 import os
@@ -122,7 +123,7 @@ def _bare_project(tmp_path, name="project"):
 
 
 def _start_run(project_root, recipe_id="guard-test", *, gate_passed=False):
-    resolution = resolve(REPO_ROOT, project_root=project_root, config=None)
+    resolution = resolve(data_root(), project_root=project_root, config=None)
     assert resolution.errors == [], resolution.errors
     run_state = runs.start(resolution, recipe_id, project_root, REPO_ROOT)
     if gate_passed:
@@ -341,7 +342,7 @@ def test_non_agent_tool_call_is_allowed_explicitly(tmp_path):
 
 def test_task_tool_call_without_subagent_type_is_allowed_as_not_a_subagent_launch(tmp_path):
     """`Task` is registered on this guard's matcher alongside `Agent`
-    (see hooks/registry.yml) because it isn't confirmed unreachable
+    (see src/ccpr/data/hooks/registry.yml) because it isn't confirmed unreachable
     for a subagent launch -- but per the docs it's documented as a
     separate, background-task-management tool, whose payload may
     legitimately carry no `subagent_type` at all. Such a call must be

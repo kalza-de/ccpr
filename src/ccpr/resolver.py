@@ -4,12 +4,12 @@ pipeline (`ccpr.schema.check`) can't: unknown `use`/`handoff`/agent
 references, duplicate ids across sources, missing or orphan step files,
 `based_on` staleness.
 
-Source order is fixed: ccpr's own root, each `recipe_sources` entry
+Source order is fixed: ccpr's own data root, each `recipe_sources` entry
 (config order), then the project's `.ccpr-local/`. Sources may only
 *add* recipe/phase ids, never redefine one, so a duplicate id is an
 error, not a merge.
 
-Agents are loaded only from ccpr's own `agents/`: shared sources and
+Agents are loaded only from ccpr's own `agents/` (in the data root): shared sources and
 `.ccpr-local` can reference existing agents but not add new ones.
 
 `resolve()` takes an already-parsed `ProjectConfig` (or `None`); `load_config()`
@@ -153,22 +153,23 @@ class _PhaseRecord:
     steps: dict  # step id -> (Step, Path)
 
 
-def resolve(ccpr_root, project_root=None, config=None):
+def resolve(data_root, project_root=None, config=None):
     """Load and cross-check every recipe/phase across all sources.
 
-    `config` is an already-parsed `ProjectConfig` or `None`. Returns a
-    `Resolution`.
+    `data_root` is the directory holding ccpr's own `agents/`, `recipes/` and
+    `phases/` (`ccpr.paths.data_root()`). `config` is an already-parsed
+    `ProjectConfig` or `None`. Returns a `Resolution`.
     """
-    ccpr_root = Path(ccpr_root)
+    data_root = Path(data_root)
     project_root = Path(project_root) if project_root is not None else None
 
     errors = []
     warnings = []
 
-    sources, source_errors = _discover_sources(ccpr_root, project_root, config)
+    sources, source_errors = _discover_sources(data_root, project_root, config)
     errors.extend(source_errors)
 
-    agents, agent_errors = _load_agents(ccpr_root)
+    agents, agent_errors = _load_agents(data_root)
     errors.extend(agent_errors)
 
     recipe_records = []
@@ -205,13 +206,13 @@ def resolve(ccpr_root, project_root=None, config=None):
     )
 
 
-def _discover_sources(ccpr_root, project_root, config):
-    sources = [Source("ccpr", "ccpr", ccpr_root)]
+def _discover_sources(data_root, project_root, config):
+    sources = [Source("ccpr", "ccpr", data_root)]
     errors = []
 
     # recipe_sources paths are relative to the project root; when no
-    # project root was detected, ccpr_root is the best available base.
-    base = project_root if project_root is not None else ccpr_root
+    # project root was detected, data_root is the best available base.
+    base = project_root if project_root is not None else data_root
 
     if config is not None and config.recipe_sources:
         for rel in config.recipe_sources:
@@ -240,8 +241,8 @@ def _discover_sources(ccpr_root, project_root, config):
     return sources, errors
 
 
-def _load_agents(ccpr_root):
-    agents_dir = Path(ccpr_root) / "agents"
+def _load_agents(data_root):
+    agents_dir = Path(data_root) / "agents"
     agents = {}
     issues = []
     if not agents_dir.is_dir():
@@ -649,10 +650,10 @@ def _build_resolved(recipes_by_id, phases_by_id):
     return resolved
 
 
-def resolve_project(ccpr_root, project_root):
+def resolve_project(data_root, project_root):
     """`(config_load, resolution)` for a project: `load_config()` then `resolve()`
     with the loaded config. An invalid config resolves as if absent; the caller
     decides whether `config_load.error` matters.
     """
     config_load = load_config(project_root)
-    return config_load, resolve(ccpr_root, project_root=project_root, config=config_load.config)
+    return config_load, resolve(data_root, project_root=project_root, config=config_load.config)

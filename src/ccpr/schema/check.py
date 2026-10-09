@@ -100,12 +100,12 @@ def check_file(path):
     return _LOADERS[kind](path).issues
 
 
-def discover_default_files(repo_root):
-    """All Markdown files under recipes/, phases/ and agents/."""
-    repo_root = Path(repo_root)
+def discover_default_files(data_root):
+    """All Markdown files under the data root's recipes/, phases/ and agents/."""
+    data_root = Path(data_root)
     files = []
     for sub in DEFAULT_SCAN_DIRS:
-        base = repo_root / sub
+        base = data_root / sub
         if base.is_dir():
             files.extend(sorted(base.rglob("*.md")))
     return files

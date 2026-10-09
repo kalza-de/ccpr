@@ -6,6 +6,7 @@ against a temp git project with a local recipe/phase/step; the finer output
 cases call the builder directly.
 """
 
+from ccpr.paths import data_root
 import json
 import os
 import sys
@@ -104,7 +105,7 @@ def _new_project(tmp_path, steps=(("draft", "debugger"),), *, plain=False, paral
 
 
 def _start_bound_run(project, session_id="sess-1"):
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
     session.bind(project, session_id, run_state.run)
     return run_state
@@ -122,7 +123,7 @@ def _payload(session_id="sess-1", **extra):
 
 def _build(project, payload=None):
     return context.build_subagent_start_context(
-        payload or _payload(), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        payload or _payload(), data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
 

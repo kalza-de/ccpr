@@ -4,10 +4,11 @@ entry point as a subprocess, mirroring
 test_cli_engine_tutor_recipe.py's approach for `tutor`.
 """
 
+from ccpr.paths import data_root
 import json
 import re
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, git, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import DEFAULT_CONFIG, SHIPPED_DATA_ROOT, git, make_project, run_ccpr, run_step_done
 
 
 SETUP_STEPS = (
@@ -26,7 +27,7 @@ EMPTY_CONSTITUTION = "# Constitution\n\n## Must\n\n## Should\n"
 
 
 def _make_real_project(tmp_path, *, config=DEFAULT_CONFIG):
-    return make_project(tmp_path, config=config, source_root=REPO_ROOT)
+    return make_project(tmp_path, config=config, source_root=SHIPPED_DATA_ROOT)
 
 
 def _write_constitution(project_root, text=EMPTY_CONSTITUTION):
@@ -52,7 +53,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "phase": "setup",
         "steps": ["detect"],
         "agents": {"detect": "orchestrator"},
-        "documents": {"detect": ".ccpr/phases/setup/detect.md"},
+        "documents": {"detect": ".ccpr/src/ccpr/data/phases/setup/detect.md"},
         "constraints": {},
     }
 
@@ -128,7 +129,7 @@ def test_project_setup_recipe_rejects_a_work_item(tmp_path):
 
 
 def test_commit_step_names_every_tracked_setup_path_and_uses_only_explicit_paths():
-    step_text = (REPO_ROOT / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
+    step_text = (data_root() / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
 
     for path in (
         ".ccpr",
@@ -150,7 +151,7 @@ def test_commit_step_names_every_tracked_setup_path_and_uses_only_explicit_paths
 
 
 def test_recipe_dod_asks_the_human_to_confirm_the_setup_is_committed():
-    recipe_text = (REPO_ROOT / "recipes" / "project-setup.md").read_text(encoding="utf-8")
+    recipe_text = (data_root() / "recipes" / "project-setup.md").read_text(encoding="utf-8")
 
     assert "git status --short" in recipe_text
     assert "committed" in recipe_text
@@ -177,17 +178,17 @@ def test_check_is_followed_by_the_shared_specialize_steps_then_the_constitution_
 
 
 def test_commit_step_names_agent_memory_as_a_setup_path_when_present():
-    step_text = (REPO_ROOT / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
+    step_text = (data_root() / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
 
     assert ".claude/agent-memory" in step_text
 
 
 def _constitution_step_text():
-    return " ".join((REPO_ROOT / "phases" / "setup" / "constitution.md").read_text(encoding="utf-8").split())
+    return " ".join((data_root() / "phases" / "setup" / "constitution.md").read_text(encoding="utf-8").split())
 
 
 def test_constitution_step_is_the_orchestrators_and_writes_only_the_constitution_file():
-    text = (REPO_ROOT / "phases" / "setup" / "constitution.md").read_text(encoding="utf-8")
+    text = (data_root() / "phases" / "setup" / "constitution.md").read_text(encoding="utf-8")
 
     assert "agent: orchestrator" in text
     assert f"- {CONSTITUTION}" in text  # the declared output
@@ -227,7 +228,7 @@ def test_constitution_step_explains_the_empty_result_and_the_rerun():
 
 
 def test_dod_checks_that_the_constitution_file_exists_with_both_headings():
-    recipe_text = (REPO_ROOT / "recipes" / "project-setup.md").read_text(encoding="utf-8")
+    recipe_text = (data_root() / "recipes" / "project-setup.md").read_text(encoding="utf-8")
     front = recipe_text.split("---")[1]
 
     assert f"path: {CONSTITUTION}" in front

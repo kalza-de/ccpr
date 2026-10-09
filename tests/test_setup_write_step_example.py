@@ -3,6 +3,7 @@ is fed to the real `ccpr config write --dry-run`, so the doc cannot drift from
 the `SetupAnswers` schema.
 """
 
+from ccpr.paths import data_root
 import dataclasses
 import re
 import subprocess
@@ -13,7 +14,7 @@ from ccpr.schema.config import SetupAnswers, YouTrackConfig
 from ccpr.schema.document import load_yaml_document
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-WRITE_STEP = REPO_ROOT / "phases" / "setup" / "write.md"
+WRITE_STEP = data_root() / "phases" / "setup" / "write.md"
 
 
 def _example_answers():

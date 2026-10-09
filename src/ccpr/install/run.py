@@ -49,8 +49,9 @@ class InitOutcome:
         }
 
 
-def run_init(ccpr_root, *, project=None, non_interactive=False, input_fn=input, stdin_isatty=None):
-    """Run `ccpr init` against `ccpr_root` (the checkout `bin/ccpr` runs from).
+def run_init(ccpr_root, *, data_root, project=None, non_interactive=False, input_fn=input, stdin_isatty=None):
+    """Run `ccpr init` against `ccpr_root` (the checkout `bin/ccpr` runs from), shipping
+    the agents and hook registry found in `data_root`.
     `project` overrides project-root detection; `input_fn`/`stdin_isatty` are
     test seams for the interactive `git init` prompt.
 
@@ -61,7 +62,12 @@ def run_init(ccpr_root, *, project=None, non_interactive=False, input_fn=input, 
     """
     try:
         return _run_init_steps(
-            ccpr_root, project=project, non_interactive=non_interactive, input_fn=input_fn, stdin_isatty=stdin_isatty
+            ccpr_root,
+            data_root=data_root,
+            project=project,
+            non_interactive=non_interactive,
+            input_fn=input_fn,
+            stdin_isatty=stdin_isatty,
         )
     except Exception as exc:  # noqa: BLE001 -- deliberate catch-all, see docstring above.
         project_root = Path(project) if project is not None else None
@@ -72,7 +78,7 @@ def run_init(ccpr_root, *, project=None, non_interactive=False, input_fn=input, 
         )
 
 
-def _run_init_steps(ccpr_root, *, project, non_interactive, input_fn, stdin_isatty):
+def _run_init_steps(ccpr_root, *, data_root, project, non_interactive, input_fn, stdin_isatty):
     ccpr_root = Path(ccpr_root)
     project_root = Path(project) if project is not None else detect_project_root(ccpr_root)
 
@@ -106,7 +112,7 @@ def _run_init_steps(ccpr_root, *, project, non_interactive, input_fn, stdin_isat
     except gitops.GitError as exc:
         return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"could not commit the state directories: {exc}"])
 
-    agent_result = agents_mod.sync_agents(ccpr_root, project_root)
+    agent_result = agents_mod.sync_agents(data_root, project_root)
     messages.append(
         "agents: {} created, {} updated, {} unchanged, {} removed".format(
             len(agent_result.created), len(agent_result.updated), len(agent_result.unchanged), len(agent_result.removed)
@@ -116,7 +122,7 @@ def _run_init_steps(ccpr_root, *, project, non_interactive, input_fn, stdin_isat
         errors = [f"conflict: {rel} already exists and is not a previous ccpr copy" for rel in agent_result.conflicts]
         return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=errors)
 
-    registry, registry_error = _load_registry(ccpr_root)
+    registry, registry_error = _load_registry(data_root)
     if registry_error is not None:
         return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[registry_error])
 
@@ -134,7 +140,7 @@ def _run_init_steps(ccpr_root, *, project, non_interactive, input_fn, stdin_isat
         )
     )
 
-    self_test_results = self_test(project_root, ccpr_root)
+    self_test_results = self_test(project_root, data_root)
     self_test_dicts = [{"id": r.id, "status": r.status, "message": r.message} for r in self_test_results]
     for result in self_test_results:
         if result.status in ("warn", "info"):
@@ -184,8 +190,8 @@ def _ensure_git(project_root, non_interactive, input_fn, stdin_isatty):
     return None
 
 
-def _load_registry(ccpr_root):
-    registry_path = ccpr_root / "hooks" / "registry.yml"
+def _load_registry(data_root):
+    registry_path = Path(data_root) / "hooks" / "registry.yml"
     if not registry_path.is_file():
         return HookRegistry(hooks=[]), None
 

@@ -29,7 +29,7 @@ class BoundPhase:
     entry: ResolvedPhaseEntry
 
 
-def load_bound_phase(payload, *, ccpr_root, env):
+def load_bound_phase(payload, *, data_root, env):
     """The `BoundPhase` of the run bound to the payload's session, or `None` if the
     session is unbound (callers decide what that means). Raises `BoundPhaseBlock`.
     """
@@ -52,7 +52,7 @@ def load_bound_phase(payload, *, ccpr_root, env):
         return None
     run_id = run_state.run
 
-    config_load, resolution = resolve_project(ccpr_root, project_root)
+    config_load, resolution = resolve_project(data_root, project_root)
     resolved = resolution.recipe(run_state.recipe)
     if resolved is None:
         reason = f"recipe {run_state.recipe!r} (used by run {run_id!r}) could not be resolved"

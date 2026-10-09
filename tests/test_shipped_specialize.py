@@ -6,6 +6,7 @@ written by the orchestrator, between markers, after the human confirmed.
 this file pins what only prose can carry.
 """
 
+from ccpr.paths import data_root
 import re
 from pathlib import Path
 
@@ -15,7 +16,7 @@ import yaml
 from ccpr.schema.frontmatter import extract_frontmatter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PHASES = REPO_ROOT / "phases"
+PHASES = data_root() / "phases"
 TARGET_AGENTS = ("senior-developer", "code-reviewer", "qa-tester", "debugger", "devops", "security-master")
 NOT_TARGETS = ("konzeptor", "business-analyst", "project-planner", "ux-designer", "tech-writer", "pentester", "wingman")
 BEGIN = "<!-- ccpr:stack:begin -->"
@@ -23,7 +24,7 @@ END = "<!-- ccpr:stack:end -->"
 
 
 def _text(*parts):
-    return REPO_ROOT.joinpath(*parts).read_text(encoding="utf-8")
+    return data_root().joinpath(*parts).read_text(encoding="utf-8")
 
 
 def _frontmatter(*parts):
@@ -173,7 +174,7 @@ def test_the_setup_recipe_asks_the_human_to_confirm_the_memory_blocks_in_its_def
 
 
 def test_the_handbook_lists_agent_memory_as_tracked_project_content():
-    text = _text("docs", "handbook", "storage.md")
+    text = (REPO_ROOT / "docs" / "handbook" / "storage.md").read_text(encoding="utf-8")
 
     assert re.search(r"\| `\.claude/agent-memory/<agent>/MEMORY\.md` \|", text)
 

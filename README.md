@@ -102,7 +102,7 @@ when.
 
 ## Shared phases
 
-Phases in `phases/*/manifest.md`, usable by any recipe:
+Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
 
 - **`holistic-review`**: reviews everything a phase or iteration changed as
   one range (`iteration_base..HEAD`) with `code-reviewer` on `opus`, writing

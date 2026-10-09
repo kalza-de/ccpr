@@ -36,7 +36,7 @@ def _snapshot(project_root):
 
 
 def test_fresh_init_succeeds_and_writes_the_expected_layout(ccpr_root, git_project_root):
-    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_OK, outcome.errors
     assert (git_project_root / ".ccpr-local" / "recipes" / ".gitkeep").is_file()
@@ -48,18 +48,18 @@ def test_fresh_init_succeeds_and_writes_the_expected_layout(ccpr_root, git_proje
 
 
 def test_second_run_is_byte_identical(ccpr_root, git_project_root):
-    run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
     before = _snapshot(git_project_root)
 
-    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_OK, outcome.errors
     assert _snapshot(git_project_root) == before
 
 
 def test_settings_report_says_created_then_unchanged(ccpr_root, git_project_root):
-    first = run_init(ccpr_root, project=git_project_root, non_interactive=True)
-    second = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    first = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
+    second = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert any(m.startswith("settings.json: created,") for m in first.messages)
     assert any(m.startswith("settings.json: unchanged,") for m in second.messages)
@@ -69,7 +69,7 @@ def test_non_git_project_non_interactive_fails_without_prompting(ccpr_root, tmp_
     project_root = tmp_path / "not-a-repo"
     project_root.mkdir()
 
-    outcome = run_init(ccpr_root, project=project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_FAILURE
     assert any("git" in e.lower() for e in outcome.errors)
@@ -82,6 +82,7 @@ def test_non_git_project_interactive_yes_runs_git_init_and_proceeds(ccpr_root, t
 
     outcome = run_init(
         ccpr_root,
+        data_root=ccpr_root,
         project=project_root,
         non_interactive=False,
         input_fn=lambda _prompt: "y",
@@ -98,6 +99,7 @@ def test_non_git_project_interactive_no_aborts(ccpr_root, tmp_path):
 
     outcome = run_init(
         ccpr_root,
+        data_root=ccpr_root,
         project=project_root,
         non_interactive=False,
         input_fn=lambda _prompt: "n",
@@ -109,7 +111,7 @@ def test_non_git_project_interactive_no_aborts(ccpr_root, tmp_path):
 
 
 def test_no_project_root_detectable_is_a_usage_error(ccpr_root):
-    outcome = run_init(ccpr_root, project=None, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=None, non_interactive=True)
 
     assert outcome.exit_code == EXIT_USAGE_ERROR
 
@@ -119,7 +121,7 @@ def test_agent_conflict_fails_the_run(ccpr_root, git_project_root):
     dest_dir.mkdir(parents=True)
     (dest_dir / "agent-one.md").write_text("project-authored, not a ccpr copy\n")
 
-    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_FAILURE
     assert any("agent-one.md" in e for e in outcome.errors)
@@ -136,7 +138,7 @@ def test_failing_self_test_check_fails_the_run(ccpr_root, git_project_root):
         encoding="utf-8",
     )
 
-    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_FAILURE
     assert any("self-test" in e for e in outcome.errors)
@@ -149,7 +151,7 @@ def test_invalid_settings_json_fails_and_leaves_file_untouched(ccpr_root, git_pr
     settings_path.parent.mkdir(parents=True)
     settings_path.write_text("{not valid json", encoding="utf-8")
 
-    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_FAILURE
     assert settings_path.read_text(encoding="utf-8") == "{not valid json"
@@ -167,7 +169,7 @@ def test_unexpected_exception_in_a_step_exits_cleanly_not_a_crash(ccpr_root, git
 
     monkeypatch.setattr(run_mod.layout_mod, "ensure_layout", boom)
 
-    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_FAILURE
     assert any("boom" in e for e in outcome.errors)
@@ -184,7 +186,7 @@ def test_a_symlinked_ccpr_state_subdir_fails_init_with_a_clean_message(ccpr_root
     (git_project_root / ".ccpr-state").mkdir()
     (git_project_root / ".ccpr-state" / "runs").symlink_to(outside_target)
 
-    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_FAILURE
     assert any("symlink" in e.lower() for e in outcome.errors)
@@ -203,7 +205,7 @@ def test_a_symlinked_ccpr_local_fails_init_with_a_clean_message(ccpr_root, git_p
     outside_target.mkdir()
     (git_project_root / ".ccpr-local").symlink_to(outside_target)
 
-    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_FAILURE
     assert any("symlink" in e.lower() for e in outcome.errors)
@@ -212,7 +214,7 @@ def test_a_symlinked_ccpr_local_fails_init_with_a_clean_message(ccpr_root, git_p
 
 
 def test_json_summary_is_valid_json_and_reports_ok(ccpr_root, git_project_root):
-    outcome = run_init(ccpr_root, project=git_project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     payload = outcome.as_json_dict()
     encoded = json.dumps(payload)

@@ -6,12 +6,27 @@ and `.ccpr-local/` override, see `ccpr.resolver`) and by `ccpr init`
 """
 
 from .errors import EngineError
+import importlib.resources
 import os
 import stat
 from pathlib import Path
 
 DOT_CCPR_DIR_NAME = ".ccpr"
 STATE_DIRNAME = ".ccpr-state"
+
+
+def data_root():
+    """The directory holding ccpr's shipped runtime data (`agents/`, `recipes/`,
+    `phases/`, `orchestrator/`, `hooks/registry.yml`), packaged inside `ccpr`.
+
+    Loaders read it with `pathlib`, so it must be a real filesystem directory;
+    a zipped or otherwise virtual package is refused loudly instead of reading
+    nothing.
+    """
+    root = importlib.resources.files("ccpr") / "data"
+    if not isinstance(root, Path) or not root.is_dir():
+        raise EngineError(f"ccpr's packaged data is not a directory on the filesystem: {root}")
+    return root
 
 
 def detect_project_root(ccpr_root):

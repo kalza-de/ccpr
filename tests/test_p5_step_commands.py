@@ -2,6 +2,7 @@
 real invocations: the real parsers accept them.
 """
 
+from ccpr.paths import data_root
 import re
 import shlex
 from pathlib import Path
@@ -22,7 +23,7 @@ _VERBS = {
 
 
 def _ccpr_commands(step):
-    text = (REPO_ROOT / "phases" / "p5-sprint" / f"{step}.md").read_text(encoding="utf-8")
+    text = (data_root() / "phases" / "p5-sprint" / f"{step}.md").read_text(encoding="utf-8")
     spans = [span for span in _CODE_SPAN.findall(text) if span.startswith("ccpr ")]
     return [_PLACEHOLDER.sub("x", span) for span in spans]
 

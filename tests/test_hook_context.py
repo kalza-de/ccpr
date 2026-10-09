@@ -10,6 +10,7 @@ call `ccpr.resolver.resolve()`) need a real temp git project with real
 recipe/phase files on disk.
 """
 
+from ccpr.paths import data_root
 import sys
 from pathlib import Path
 
@@ -535,7 +536,7 @@ def test_build_session_start_context_includes_the_insecure_http_warning_when_set
     )
 
     result = context.build_session_start_context(
-        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "unencrypted" in result.text.lower()
@@ -552,7 +553,7 @@ def test_build_session_start_context_still_shows_the_brief_when_insecure_http_wa
     monkeypatch.setattr(context, "insecure_http_warning_line", _boom)
 
     result = context.build_session_start_context(
-        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "orchestrator" in result.text.lower()
@@ -611,7 +612,7 @@ def test_session_start_context_carries_the_ccpr_drift_line(tmp_path):
     project, drifted = _start_runs(tmp_path, 1, stale=1)
 
     result = context.build_session_start_context(
-        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert drifted[0] in result.text
@@ -627,7 +628,7 @@ def test_session_start_context_degrades_the_ccpr_drift_section_to_one_line_when_
     monkeypatch.setattr(context, "ccpr_drift_line", _boom)
 
     result = context.build_session_start_context(
-        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "ccpr drift unavailable: boom" in result.text
@@ -737,10 +738,10 @@ def _payload(session_id, *, source=None):
 def test_build_session_start_context_includes_brief_open_runs_and_config_hint(tmp_path):
     _new_project(tmp_path)
 
-    result = context.build_session_start_context(_payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={})
+    result = context.build_session_start_context(_payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, data_root=data_root(), env={})
 
     assert isinstance(result, ContextResult)
-    assert "orchestrator" in result.text.lower()  # from orchestrator/BRIEF.md
+    assert "orchestrator" in result.text.lower()  # from src/ccpr/data/orchestrator/BRIEF.md
     assert "ccpr.config.yml" in result.text  # no config in this bare project
 
 
@@ -748,7 +749,7 @@ def test_build_session_start_context_exports_sanitized_session_id(tmp_path):
     project = _new_project(tmp_path)
 
     result = context.build_session_start_context(
-        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert result.env_updates.get("CCPR_SESSION_ID") == "sess-1"
@@ -756,12 +757,12 @@ def test_build_session_start_context_exports_sanitized_session_id(tmp_path):
 
 def test_build_session_start_context_shows_the_bound_run_after_starting_one(tmp_path):
     project = _new_project(tmp_path)
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
     session.bind(project, "sess-1", run_state.run)
 
     result = context.build_session_start_context(
-        _payload("sess-1", source="resume"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1", source="resume"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert run_state.run in result.text
@@ -772,7 +773,7 @@ def test_build_session_start_context_lists_available_recipes(tmp_path):
     project = _new_project(tmp_path)
 
     result = context.build_session_start_context(
-        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "Available recipes:" in result.text
@@ -793,7 +794,7 @@ def test_build_session_start_context_still_shows_the_brief_when_available_recipe
     monkeypatch.setattr(context, "available_recipes_overview", _boom)
 
     result = context.build_session_start_context(
-        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "orchestrator" in result.text.lower()
@@ -804,7 +805,7 @@ def test_build_session_start_context_is_resilient_to_an_unsafe_session_id(tmp_pa
     project = _new_project(tmp_path)
 
     result = context.build_session_start_context(
-        _payload("../unsafe id"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("../unsafe id"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     # No crash, still produces the brief -- just no session-bound section.
@@ -827,7 +828,7 @@ def test_build_session_start_context_still_shows_the_brief_when_resolution_fails
     monkeypatch.setattr(context, "resolve_project", _boom)
 
     result = context.build_session_start_context(
-        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "orchestrator" in result.text.lower()
@@ -836,7 +837,7 @@ def test_build_session_start_context_still_shows_the_brief_when_resolution_fails
 
 def test_build_session_start_context_still_shows_the_brief_when_bound_run_line_raises(tmp_path, monkeypatch):
     project = _new_project(tmp_path)
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
     session.bind(project, "sess-1", run_state.run)
 
@@ -846,7 +847,7 @@ def test_build_session_start_context_still_shows_the_brief_when_bound_run_line_r
     monkeypatch.setattr(context, "bound_run_line", _boom)
 
     result = context.build_session_start_context(
-        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "orchestrator" in result.text.lower()
@@ -863,7 +864,7 @@ def test_build_session_start_context_still_shows_the_brief_when_inbox_counts_rai
     monkeypatch.setattr(context.inbox, "counts", _boom)
 
     result = context.build_session_start_context(
-        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "orchestrator" in result.text.lower()
@@ -878,7 +879,7 @@ def test_build_session_start_context_still_shows_the_brief_when_self_test_raises
     monkeypatch.setattr(context, "self_test", _boom)
 
     result = context.build_session_start_context(
-        _payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "orchestrator" in result.text.lower()
@@ -908,7 +909,7 @@ def test_build_session_start_context_marks_seen_only_after_later_sections_are_co
     monkeypatch.setattr(context.inbox, "mark_seen", _tracking_mark_seen)
     monkeypatch.setattr(context, "config_status_line", _tracking_config_status_line)
 
-    context.build_session_start_context(_payload("sess-1"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)})
+    context.build_session_start_context(_payload("sess-1"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)})
 
     assert calls == ["config_status_line", "mark_seen"]
 
@@ -919,14 +920,14 @@ def test_build_session_start_context_with_no_resolvable_project_root_still_shows
     scoped section is skipped (nothing to read), but the brief itself
     doesn't depend on a project root at all.
     """
-    result = context.build_session_start_context({"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env={})
+    result = context.build_session_start_context({"session_id": "sess-1"}, ccpr_root=REPO_ROOT, data_root=data_root(), env={})
 
     assert "orchestrator" in result.text.lower()
     assert "Open runs" not in result.text
 
 
 def test_build_prompt_status_line_with_no_resolvable_project_root_is_empty():
-    line = context.build_prompt_status_line({"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env={})
+    line = context.build_prompt_status_line({"session_id": "sess-1"}, data_root=data_root(), env={})
 
     assert line == ""
 
@@ -935,7 +936,7 @@ def test_build_prompt_status_line_is_empty_with_no_runs_at_all(tmp_path):
     project = _new_project(tmp_path)
 
     line = context.build_prompt_status_line(
-        {"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        {"session_id": "sess-1"}, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert line == ""
@@ -943,11 +944,11 @@ def test_build_prompt_status_line_is_empty_with_no_runs_at_all(tmp_path):
 
 def test_build_prompt_status_line_hints_when_runs_open_but_none_bound(tmp_path):
     project = _new_project(tmp_path)
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     runs.start(resolution, "guard-test", project, REPO_ROOT)
 
     line = context.build_prompt_status_line(
-        {"session_id": "sess-unbound"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        {"session_id": "sess-unbound"}, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert line != ""
@@ -956,7 +957,7 @@ def test_build_prompt_status_line_hints_when_runs_open_but_none_bound(tmp_path):
 
 def test_build_prompt_status_line_reads_a_binding_to_a_missing_run_file_like_no_binding(tmp_path):
     project = _new_project(tmp_path)
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     stale = runs.start(resolution, "guard-test", project, REPO_ROOT)
     session.bind(project, "sess-stale", stale.run)
     (project / ".ccpr-state" / "runs" / f"{stale.run}.md").unlink()
@@ -964,8 +965,8 @@ def test_build_prompt_status_line_reads_a_binding_to_a_missing_run_file_like_no_
     payload = {"session_id": "sess-stale"}
     env = {"CLAUDE_PROJECT_DIR": str(project)}
 
-    stale_line = context.build_prompt_status_line(payload, ccpr_root=REPO_ROOT, env=env)
-    unbound_line = context.build_prompt_status_line({"session_id": "sess-unbound"}, ccpr_root=REPO_ROOT, env=env)
+    stale_line = context.build_prompt_status_line(payload, data_root=data_root(), env=env)
+    unbound_line = context.build_prompt_status_line({"session_id": "sess-unbound"}, data_root=data_root(), env=env)
 
     assert stale_line == unbound_line
     assert "none bound to this session" in stale_line
@@ -983,10 +984,10 @@ def test_build_prompt_status_line_falls_back_to_payload_cwd_when_claude_project_
     overlap with the always-present orchestrator brief.
     """
     project = _new_project(tmp_path)
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     runs.start(resolution, "guard-test", project, REPO_ROOT)
 
-    line = context.build_prompt_status_line({"session_id": "sess-unbound", "cwd": str(project)}, ccpr_root=REPO_ROOT, env={})
+    line = context.build_prompt_status_line({"session_id": "sess-unbound", "cwd": str(project)}, data_root=data_root(), env={})
 
     assert line != ""
     assert "1 run" in line
@@ -994,12 +995,12 @@ def test_build_prompt_status_line_falls_back_to_payload_cwd_when_claude_project_
 
 def test_build_prompt_status_line_shows_the_documented_format_when_bound(tmp_path):
     project = _new_project(tmp_path)
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
     session.bind(project, "sess-1", run_state.run)
 
     line = context.build_prompt_status_line(
-        {"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        {"session_id": "sess-1"}, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert line.startswith("[ccpr] guard-test")
@@ -1019,19 +1020,19 @@ def test_build_prompt_status_line_recomputes_after_a_phase_change_from_another_s
     checklist item in the README.
     """
     project = _new_project(tmp_path)
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
     session.bind(project, "sess-1", run_state.run)
     env = {"CLAUDE_PROJECT_DIR": str(project)}
 
-    before = context.build_prompt_status_line({"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env=env)
+    before = context.build_prompt_status_line({"session_id": "sess-1"}, data_root=data_root(), env=env)
     assert "impl-phase" in before
 
     # Simulate "another session" advancing the run through the engine.
     runs.update(project, run_state.run, "test", steps_done=["draft"])
     flow.gate_passed(resolution, project, run_state.run)  # last phase -> gate-pass, DoD due next
 
-    after = context.build_prompt_status_line({"session_id": "sess-1"}, ccpr_root=REPO_ROOT, env=env)
+    after = context.build_prompt_status_line({"session_id": "sess-1"}, data_root=data_root(), env=env)
 
     assert before != after
     assert "definition of done" in after.lower()
@@ -1041,11 +1042,11 @@ def test_the_status_line_for_exactly_one_unbound_open_run_says_the_next_command_
     tmp_path,
 ):
     project = _new_project(tmp_path)
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     runs.start(resolution, "guard-test", project, REPO_ROOT)
 
     line = context.build_prompt_status_line(
-        {"session_id": "sess-unbound"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        {"session_id": "sess-unbound"}, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "ccpr status" in line
@@ -1054,12 +1055,12 @@ def test_the_status_line_for_exactly_one_unbound_open_run_says_the_next_command_
 
 def test_the_status_line_for_several_unbound_open_runs_asks_for_a_selection(tmp_path):
     project = _new_project(tmp_path)
-    resolution = resolve(REPO_ROOT, project_root=project, config=None)
+    resolution = resolve(data_root(), project_root=project, config=None)
     runs.start(resolution, "guard-test", project, REPO_ROOT)
     runs.start(resolution, "guard-test", project, REPO_ROOT)
 
     line = context.build_prompt_status_line(
-        {"session_id": "sess-unbound"}, ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        {"session_id": "sess-unbound"}, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert "2 runs open" in line
@@ -1070,7 +1071,7 @@ def test_build_session_start_context_puts_the_ccpr_bin_dir_on_the_session_path(t
     project = _new_project(tmp_path)
 
     result = context.build_session_start_context(
-        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, env={"CLAUDE_PROJECT_DIR": str(project)}
+        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
     assert result.path_prepend == (str(REPO_ROOT / "bin"),)

@@ -12,11 +12,11 @@ just in engine behaviour) would fail these tests.
 
 import json
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr
+from _cli_engine_test_helpers import DEFAULT_CONFIG, SHIPPED_DATA_ROOT, make_project, run_ccpr
 
 
 def _make_real_project(tmp_path, *, config=DEFAULT_CONFIG):
-    return make_project(tmp_path, config=config, source_root=REPO_ROOT)
+    return make_project(tmp_path, config=config, source_root=SHIPPED_DATA_ROOT)
 
 
 def test_tutor_recipe_walks_start_to_close_via_the_cli(tmp_path):
@@ -39,7 +39,7 @@ def test_tutor_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "phase": "explain",
         "steps": ["explain"],
         "agents": {"explain": "orchestrator"},
-        "documents": {"explain": ".ccpr/phases/explain/explain.md"},
+        "documents": {"explain": ".ccpr/src/ccpr/data/phases/explain/explain.md"},
         "constraints": {},
     }
 

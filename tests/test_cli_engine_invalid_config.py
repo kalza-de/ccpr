@@ -6,7 +6,7 @@ must keep working on such a file.
 
 import json
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project, run_ccpr
+from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_data_dir, make_project, run_ccpr
 
 PACK = """\
 ---
@@ -27,8 +27,8 @@ INVALID_SUFFIX = "bogus_field: true\n"
 
 def _project_at_the_triage_gate(tmp_path):
     project_root = make_project(tmp_path, config=CONFIG_WITH_PACK)
-    (project_root / ".ccpr" / "regulatory").mkdir()
-    (project_root / ".ccpr" / "regulatory" / "test-pack.md").write_text(PACK, encoding="utf-8")
+    (ccpr_data_dir(project_root) / "regulatory").mkdir()
+    (ccpr_data_dir(project_root) / "regulatory" / "test-pack.md").write_text(PACK, encoding="utf-8")
     run_ccpr(project_root, "runs", "start", "bugfix")
     run_ccpr(project_root, "step", "done", "investigate")
     run_ccpr(project_root, "outcome", "bug")

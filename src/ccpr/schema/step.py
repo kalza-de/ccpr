@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 # Reserved `agent` value for a step the orchestrator (the main Claude
 # Code session) performs itself: no subagent is launched, so no
-# `agents/orchestrator.md` exists. `ccpr.resolver` accepts it without an
+# `src/ccpr/data/agents/orchestrator.md` exists. `ccpr.resolver` accepts it without an
 # agent-existence check; it must never appear in a `team` list.
 ORCHESTRATOR_AGENT = "orchestrator"
 

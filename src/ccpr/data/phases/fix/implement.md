@@ -1,0 +1,32 @@
+---
+id: implement
+agent: senior-developer
+constraints:
+  - "Red first: write a regression test that reproduces the bug and run it to confirm it fails -- and fails for the reason the triage note names, not an unrelated setup problem."
+  - "Minimal fix only: address exactly the root cause docs/bugfix/<run>-triage.md names. A broader refactoring becomes its own, separate work item -- do not fold it in here, even if you notice something else worth cleaning up along the way."
+  - "One commit per TDD cycle (Conventional Commits: fix: <description>). If this run has a work item (check `ccpr runs --json`'s work_item field for this run id), reference it in the commit body."
+  - "Run this project's configured tests command yourself before considering the step done. The phase's exit[0] re-runs it, but handing back a red suite wastes that gate attempt."
+---
+Read `docs/bugfix/<run>-triage.md` (the run id is `ccpr status --json`'s
+`run` field) for the root cause and reproduction steps triage already
+established. Do not re-diagnose from scratch -- build on it; if you
+find it's actually wrong once you dig in, say so explicitly rather than
+silently fixing something else.
+
+1. **Red**: write a test that reproduces the bug as triage described
+   it. Run it and confirm it fails, for the right reason.
+2. **Green**: implement the minimal fix for the root cause triage
+   named. Run the test again and confirm it now passes.
+3. **Refactor**, only within the change you just made -- a misleading
+   name the fix itself touches, not an unrelated cleanup elsewhere in
+   the file.
+4. Run the project's full configured `tests` command. Everything green,
+   including the new regression test.
+5. Commit (one commit per TDD cycle you actually needed, not
+   necessarily exactly three -- see the constraints above for message
+   form).
+
+If mid-fix you conclude the real fix needs to be broader than the
+triage note's root cause, stop and say so instead of quietly widening
+the change -- that broader work is a new work item, not part of this
+run.

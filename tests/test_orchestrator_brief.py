@@ -1,4 +1,4 @@
-"""Guards `orchestrator/BRIEF.md`'s own example content against schema
+"""Guards `src/ccpr/data/orchestrator/BRIEF.md`'s own example content against schema
 drift (IC-81): the "Out-of-scope findings" section documents the
 `.ccpr-state/inbox/incoming/<uuid>.md` entry format with one worked
 example. That example is extracted straight out of BRIEF.md here and
@@ -7,6 +7,7 @@ future change to `ccpr.schema.inbox.InboxEntry` that the doc doesn't
 follow fails this test instead of silently rotting the doc.
 """
 
+from ccpr.paths import data_root
 import re
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from _engine_test_helpers import init_repo  # noqa: E402
 from ccpr.engine import inbox  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-BRIEF_PATH = REPO_ROOT / "orchestrator" / "BRIEF.md"
+BRIEF_PATH = data_root() / "orchestrator" / "BRIEF.md"
 
 _SECTION_RE = re.compile(r"## Out-of-scope findings\n(.*?)(?=\n## |\Z)", re.S)
 _FENCE_RE = re.compile(r"```\n(.*?)```", re.S)

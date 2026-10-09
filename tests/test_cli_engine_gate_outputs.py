@@ -6,13 +6,13 @@ because the gate pass committed only the run state.
 
 import json
 
-from _cli_engine_test_helpers import git, make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_data_dir, git, make_project, run_ccpr
 
 _DOC = "docs/bugfix/{run}-triage.md"
 
 
 def _declare_phase_output(project_root, output):
-    manifest = project_root / ".ccpr" / "phases" / "triage" / "manifest.md"
+    manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
     text = manifest.read_text(encoding="utf-8")
     manifest.write_text(text.replace("outputs: []", f"outputs:\n  - {output}", 1), encoding="utf-8")
 
@@ -132,7 +132,7 @@ def test_gate_pass_refuses_a_gitignored_output(tmp_path):
 
 def test_gate_pass_commits_an_output_declared_only_by_a_step(tmp_path):
     project_root = make_project(tmp_path)
-    step_file = project_root / ".ccpr" / "phases" / "triage" / "investigate.md"
+    step_file = ccpr_data_dir(project_root) / "phases" / "triage" / "investigate.md"
     step_file.write_text(
         step_file.read_text(encoding="utf-8").replace("agent: dev\n", "agent: dev\noutputs:\n  - docs/step-only.md\n", 1),
         encoding="utf-8",
@@ -155,7 +155,7 @@ def test_gate_pass_with_fresh_head_commits_a_report_edited_after_the_review(tmp_
     an edit after its review is still uncommitted when the gate judges, and passes.
     """
     project_root = make_project(tmp_path)
-    manifest = project_root / ".ccpr" / "phases" / "triage" / "manifest.md"
+    manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
     manifest.write_text(
         manifest.read_text(encoding="utf-8")
         .replace("outputs: []", "outputs:\n  - docs/report.md", 1)

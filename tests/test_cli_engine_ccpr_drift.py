@@ -9,7 +9,7 @@ import os
 
 import pytest
 
-from _cli_engine_test_helpers import git, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import ccpr_data_dir, ccpr_data_dir_of, git, make_project, run_ccpr, run_step_done
 from ccpr.engine import runs
 
 ENV = dict(os.environ, CCPR_SESSION_ID="drift-test-session")
@@ -122,11 +122,11 @@ def test_status_names_head_the_runs_ref_and_the_confirm_command_under_drift(tmp_
 
 
 def _drop_recipe(root):
-    (root / "recipes" / "bugfix.md").unlink()
+    (ccpr_data_dir_of(root) / "recipes" / "bugfix.md").unlink()
 
 
 def _drop_current_phase(root):
-    recipe = root / "recipes" / "bugfix.md"
+    recipe = ccpr_data_dir_of(root) / "recipes" / "bugfix.md"
     text = recipe.read_text(encoding="utf-8")
     start = text.index("  - use: triage")
     end = text.index("  - use: fix")
@@ -155,7 +155,7 @@ def test_status_and_next_name_the_drift_and_the_way_out_when_the_recipe_or_phase
 def test_status_of_a_vanished_recipe_without_drift_keeps_its_plain_error(tmp_path):
     project_root = make_project(tmp_path)
     run_id = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json", env=ENV).stdout)["run"]
-    (project_root / ".ccpr" / "recipes" / "bugfix.md").unlink()  # uncommitted: HEAD unchanged
+    (ccpr_data_dir(project_root) / "recipes" / "bugfix.md").unlink()  # uncommitted: HEAD unchanged
 
     result = run_ccpr(project_root, "status", "--run", run_id, env=ENV)
 

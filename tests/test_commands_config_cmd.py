@@ -3,13 +3,16 @@
 Calls `ccpr.commands.config_cmd.run()` in-process against a plain
 `--project <tmp_path>` -- no `.ccpr/` submodule layout is needed here
 since these commands never touch a run, only `ccpr.config.yml` itself.
-`ccpr_root` is this repo's own worktree root (REPO_ROOT): it ships no
-regulatory packs yet (`regulatory/` only has `.gitkeep`), which is
-exactly what the "unknown regulatory pack" test below relies on.
+`ccpr_root` is this repo's own worktree root (REPO_ROOT) and the packaged
+data is the real one: it ships no regulatory packs yet, which is exactly what
+the "unknown regulatory pack" test below relies on. A test needing a pack
+passes a fixture directory as `packaged_data`.
 """
 
+import contextlib
 import json
 import os
+from unittest import mock
 import subprocess
 from pathlib import Path
 
@@ -68,8 +71,11 @@ def credentials_dir(monkeypatch, tmp_path):
     return directory
 
 
-def _run(capsys, *args, ccpr_root=REPO_ROOT):
-    exit_code = config_cmd.run(list(args), ccpr_root)
+def _run(capsys, *args, ccpr_root=REPO_ROOT, packaged_data=None):
+    with contextlib.ExitStack() as stack:
+        if packaged_data is not None:
+            stack.enter_context(mock.patch.object(config_cmd, "data_root", lambda: packaged_data))
+        exit_code = config_cmd.run(list(args), ccpr_root)
     captured = capsys.readouterr()
     return exit_code, captured.out, captured.err
 
@@ -285,7 +291,7 @@ def test_write_reconfigure_shows_a_diff_against_the_existing_config_and_preserve
 
 def test_write_reconfigure_preserves_project_type_when_answers_only_change_git_host(capsys, project):
     # Code review finding: an answers file that names only git_host
-    # (exactly what phases/setup/ask.md's item 6 describes -- "only
+    # (exactly what src/ccpr/data/phases/setup/ask.md's item 6 describes -- "only
     # ask git host if detect reported unknown") must not silently drop
     # a previously-recorded project.type just because it wasn't
     # repeated.
@@ -336,7 +342,7 @@ def test_write_reconfigure_preserves_regulatory_when_omitted(capsys, project):
     answers = _write_answers(project, MINIMAL_ANSWERS)
 
     code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+        capsys, "write", "--project", str(project), "--answers", str(answers), packaged_data=ccpr_root
     )
 
     assert code == 0, err
@@ -454,7 +460,7 @@ def test_write_answers_can_explicitly_clear_a_previously_set_list_field(capsys, 
     answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory: []\n")
 
     code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+        capsys, "write", "--project", str(project), "--answers", str(answers), packaged_data=ccpr_root
     )
 
     assert code == 0, err
@@ -490,7 +496,7 @@ def test_write_answers_built_from_show_json_keep_regulatory_and_recipe_sources(c
     answers_file.write_text(json.dumps(answers), encoding="utf-8")
 
     code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers_file), ccpr_root=ccpr_root
+        capsys, "write", "--project", str(project), "--answers", str(answers_file), packaged_data=ccpr_root
     )
 
     assert code == 0, err
@@ -556,7 +562,7 @@ def test_write_accepts_a_regulatory_pack_that_actually_resolves(capsys, project,
     answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - gdpr\n")
 
     code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+        capsys, "write", "--project", str(project), "--answers", str(answers), packaged_data=ccpr_root
     )
 
     assert code == 0, err
@@ -577,7 +583,7 @@ def test_write_rejects_a_regulatory_pack_whose_file_fails_to_parse(capsys, proje
     answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - gdpr\n")
 
     code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+        capsys, "write", "--project", str(project), "--answers", str(answers), packaged_data=ccpr_root
     )
 
     assert code == 1
@@ -594,7 +600,7 @@ def test_write_rejects_a_regulatory_pack_name_that_is_not_kebab_case(capsys, pro
     answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - GDPR\n")
 
     code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), ccpr_root=ccpr_root
+        capsys, "write", "--project", str(project), "--answers", str(answers), packaged_data=ccpr_root
     )
 
     assert code == 1

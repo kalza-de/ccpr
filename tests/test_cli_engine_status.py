@@ -3,7 +3,7 @@ this run stand" commands, driven through the real `bin/ccpr` entry
 point as a subprocess (see `_cli_engine_test_helpers.make_project()`).
 """
 
-from _cli_engine_test_helpers import make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_data_dir, make_project, run_ccpr
 
 
 def test_status_with_no_open_run_exits_three(tmp_path):
@@ -118,9 +118,9 @@ def test_status_with_a_corrupted_last_seen_marker_is_a_clean_engine_error(tmp_pa
 def test_next_json_names_the_step_document_and_its_constraints(tmp_path):
     import json
 
-    from _cli_engine_test_helpers import REPO_ROOT
+    from _cli_engine_test_helpers import SHIPPED_DATA_ROOT
 
-    project_root = make_project(tmp_path, source_root=REPO_ROOT)
+    project_root = make_project(tmp_path, source_root=SHIPPED_DATA_ROOT)
     run_ccpr(project_root, "runs", "start", "bugfix")
 
     result = run_ccpr(project_root, "next", "--json")
@@ -128,7 +128,7 @@ def test_next_json_names_the_step_document_and_its_constraints(tmp_path):
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["type"] == "run_steps"
-    assert payload["documents"] == {"reproduce": ".ccpr/phases/triage/reproduce.md"}
+    assert payload["documents"] == {"reproduce": ".ccpr/src/ccpr/data/phases/triage/reproduce.md"}
     assert any("only output" in c for c in payload["constraints"]["reproduce"])
 
 
@@ -140,7 +140,7 @@ def test_next_json_omits_constraints_for_a_step_that_has_none(tmp_path):
 
     payload = json.loads(run_ccpr(project_root, "next", "--json").stdout)
 
-    assert payload["documents"] == {"investigate": ".ccpr/phases/triage/investigate.md"}
+    assert payload["documents"] == {"investigate": ".ccpr/src/ccpr/data/phases/triage/investigate.md"}
     assert payload["constraints"] == {}
 
 
@@ -150,7 +150,7 @@ def test_next_text_shows_the_step_document_path(tmp_path):
 
     result = run_ccpr(project_root, "next")
 
-    assert ".ccpr/phases/triage/investigate.md" in result.stdout
+    assert ".ccpr/src/ccpr/data/phases/triage/investigate.md" in result.stdout
 
 
 # -- stale and missing session bindings -------------------------------------
@@ -179,7 +179,7 @@ def _team_decision(project_root, session_id, agent):
         "tool_input": {"subagent_type": agent},
         "cwd": str(project_root),
     }
-    return decide(payload, ccpr_root=project_root / ".ccpr", env={})
+    return decide(payload, data_root=ccpr_data_dir(project_root), env={})
 
 
 def _bound(project_root, session_id):
@@ -285,7 +285,7 @@ def test_a_failing_auto_bind_is_a_warning_and_the_command_still_runs(tmp_path, m
         raise OSError("disk full")
 
     monkeypatch.setattr(session, "bind", _boom)
-    ctx = context.build_context(project_root / ".ccpr", project=project_root, env={"CCPR_SESSION_ID": "s-1"})
+    ctx = context.build_context(project_root / ".ccpr", data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"})
 
     assert context.resolve_run_id(ctx, None) == run_id
     assert _bound(project_root, "s-1") is None
@@ -314,8 +314,8 @@ def test_resolve_run_names_how_the_run_was_selected(tmp_path):
 
     project_root = make_project(tmp_path)
     run_id = _start_run(project_root)
-    bound_ctx = context.build_context(project_root / ".ccpr", project=project_root, env={"CCPR_SESSION_ID": "s-1"})
-    no_session_ctx = context.build_context(project_root / ".ccpr", project=project_root, env={})
+    bound_ctx = context.build_context(project_root / ".ccpr", data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"})
+    no_session_ctx = context.build_context(project_root / ".ccpr", data_root=ccpr_data_dir(project_root), project=project_root, env={})
 
     assert context.resolve_run(no_session_ctx, run_id) == (run_id, "flag")
     assert context.resolve_run(bound_ctx, None) == (run_id, "sole-open")  # binds the session as it selects

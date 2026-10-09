@@ -1,0 +1,92 @@
+---
+id: bugfix
+version: 1
+title: Bug fixing
+summary: Fix a single bug outside a project flow, test-first.
+work_item:
+  mode: optional
+  types:
+    - bug
+phases:
+  - use: triage
+    team:
+      - debugger
+    outcomes:
+      bug: continue
+      change_request: "end:change-request"
+      not_reproducible: "end:rejected"
+  - use: fix
+    team:
+      - senior-developer
+  - use: review
+    team:
+      - code-reviewer
+      - senior-developer
+  - use: retro
+dod:
+  - type: artifact
+    check: >-
+      A regression test reproducing the bug exists, was added before
+      the fix, and was confirmed to fail without it (see the fix
+      phase's own exit[1] review, which already checked this -- this is
+      the recipe's final, independent confirmation, not a repeat of
+      that same check from scratch)
+  - type: command
+    run: tests
+  - type: review
+    by: code-reviewer
+    check: "No unresolved Critical findings remain in this run's review report(s)"
+---
+# Bugfix recipe
+
+Fix a single, already-known bug outside a project's own planning flow
+-- something found ad hoc, not a story already on a sprint. Four
+phases: `triage` reproduces and classifies it, `fix` builds a
+test-first regression test plus the minimal change, `review` gets it
+reviewed and any findings resolved, `retro` closes the run out
+(the shipped library phase -- see `phases/retro/manifest.md`).
+
+## Rules
+
+- **No fix without a failing regression test first.** Red, then green
+  -- see the `fix` phase. A fix committed before its test, or a test
+  added only to document a fix already made, does not satisfy this
+  recipe even if the suite ends up green; `fix`'s own `exit[1]`
+  review and this recipe's `dod` both specifically check for it, not
+  just that tests pass now.
+- **Minimal fix.** Address exactly the root cause `triage` identified.
+  Anything broader -- a refactor, an unrelated cleanup, a second bug
+  noticed along the way -- becomes its own work item, not part of this
+  run. `fix`'s own exit criterion checks scope, not just correctness.
+- **The recipe ends with the merged, reviewed fix.** Deployment
+  happens the project's usual way, outside this recipe -- there is no
+  deploy phase here.
+- **Prefer fixing a planned bug where it's already planned.** If the
+  bug being reported is already a story or item in an open sprint of a
+  project run, say so before starting this recipe and prefer fixing
+  it there instead -- `bugfix` is for what isn't already tracked in a
+  project flow, not a shortcut around one that exists.
+
+## Work item
+
+`work_item.mode: optional` -- this recipe runs with or without one.
+Started with `--work-item <id>`, that id is available to every step via
+`ccpr runs --json`'s `work_item` field for referencing in commit
+messages; started without one, nothing about the flow changes, only
+that reference is absent. `types: [bug]` is enforced by the engine at
+`runs start`: the referenced item must exist, be a `bug`, and not
+already be `done`/`wont-do` -- see `ccpr.engine.runs.start()`. Starting
+the run also mirrors the item's state to `in-progress` and assigns it to the
+person. The run closing
+mirrors it back: `done` on the DoD passing, `open` on an abort or an
+early `end:...` outcome (`change_request`/`not_reproducible` below) --
+`open` only if the item is still `in-progress`; the assignee stays.
+
+## The three triage outcomes
+
+`triage`'s three outcomes are the only branch point in this recipe
+(see `phases/triage/manifest.md`): `bug` continues to `fix`; both
+`change_request` and `not_reproducible` end the run immediately
+(`end:change-request` / `end:rejected`) -- there is no path back to
+`triage` from later in the run, since phase order in `ccpr.engine.flow`
+only ever moves forward through a recipe's own `phases` list.

@@ -8,10 +8,19 @@ since nobody would think to pass that path explicitly.
 instead of running against this repo's own checkout -- the default
 scan is hard-wired to that module constant (see `cli._run_check()`),
 so this is the only way to exercise it against arbitrary work-item
-fixtures without writing into the real repo.
+fixtures without writing into the real repo. `ccpr.cli.data_root` is
+pointed at an empty directory, so the shipped recipes, phases and
+agents do not count as files checked.
 """
 
+import pytest
+
 from ccpr import cli
+
+
+@pytest.fixture(autouse=True)
+def _empty_packaged_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(cli, "data_root", lambda: tmp_path / "no-packaged-data")
 
 
 def _write_item(directory, item_id, *, type="task", parent=None, milestone=None):

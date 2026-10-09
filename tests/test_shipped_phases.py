@@ -11,13 +11,14 @@ such as "the retro step never proposes writing into the shipped
 submodule itself."
 """
 
+from ccpr.paths import data_root
 from pathlib import Path
 
 import yaml
 from ccpr.schema.frontmatter import extract_frontmatter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PHASES_DIR = REPO_ROOT / "phases"
+PHASES_DIR = data_root() / "phases"
 
 FORBIDDEN_SUBSTRINGS = (
     "~/.claude",

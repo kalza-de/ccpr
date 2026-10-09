@@ -3,9 +3,10 @@
 subprocess, with a finding seeded into the inbox.
 """
 
+from ccpr.paths import data_root
 import json
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr
+from _cli_engine_test_helpers import DEFAULT_CONFIG, SHIPPED_DATA_ROOT, make_project, run_ccpr
 
 _FINDING = """\
 ---
@@ -25,7 +26,7 @@ _RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Instincts", "Pro
 
 
 def _make_real_project(tmp_path):
-    return make_project(tmp_path, config=DEFAULT_CONFIG, source_root=REPO_ROOT)
+    return make_project(tmp_path, config=DEFAULT_CONFIG, source_root=SHIPPED_DATA_ROOT)
 
 
 def _seed_finding(project_root):
@@ -126,7 +127,7 @@ def test_inbox_triage_rejects_a_work_item(tmp_path):
 
 
 def _doc(*parts):
-    return " ".join((REPO_ROOT.joinpath(*parts)).read_text(encoding="utf-8").split())
+    return " ".join((data_root().joinpath(*parts)).read_text(encoding="utf-8").split())
 
 
 def test_sight_proposes_the_constitution_rule_as_one_of_four_targets():

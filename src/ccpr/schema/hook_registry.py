@@ -1,4 +1,4 @@
-"""Hook registry schema (`hooks/registry.yml`, plain YAML, no frontmatter).
+"""Hook registry schema (`hooks/registry.yml` in the data root, plain YAML, no frontmatter).
 
 Lists the guard scripts ccpr ships that `ccpr init` registers into a
 project's `.claude/settings.json`. Loaded via
@@ -53,7 +53,7 @@ class HookRegistryEntry:
         "SessionStart",
         "SessionEnd",
     ]
-    script: str  # path relative to hooks/, e.g. "some_guard.py"
+    script: str  # path relative to `.ccpr/hooks/` in the project, e.g. "some_guard.py"
     matcher: str | None = None  # tool-name pattern; only meaningful for PreToolUse/PostToolUse
     timeout: int = 30  # seconds
 
@@ -72,6 +72,6 @@ class HookRegistryEntry:
 
 @dataclass
 class HookRegistry:
-    """Top-level `hooks/registry.yml` document."""
+    """Top-level `hooks/registry.yml` document (in the data root)."""
 
     hooks: list[HookRegistryEntry]

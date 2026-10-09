@@ -1,6 +1,6 @@
 """Agent copy sync for `ccpr init`.
 
-Copies every `<ccpr_root>/agents/*.md` into `<project_root>/.claude/agents/` as a
+Copies every `<data_root>/agents/*.md` into `<project_root>/.claude/agents/` as a
 plain file (never a symlink) and maintains a managed block in the project's
 `.gitignore` listing each copy individually, never the whole directory: a
 project may keep its own agents there too.
@@ -47,9 +47,9 @@ class AgentSyncResult:
         return not self.conflicts
 
 
-def sync_agents(ccpr_root, project_root):
+def sync_agents(data_root, project_root):
     """Sync agent copies and the managed `.gitignore` block. Idempotent."""
-    source_dir = Path(ccpr_root) / "agents"
+    source_dir = Path(data_root) / "agents"
     dest_dir = Path(project_root) / DEST_SUBDIR
     dest_dir.mkdir(parents=True, exist_ok=True)
 

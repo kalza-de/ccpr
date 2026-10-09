@@ -6,6 +6,7 @@ exercises the same logic directly, without paying for a subprocess per
 case, so the decision matrix itself is cheap to test exhaustively.
 """
 
+from ccpr.paths import data_root
 import sys
 from pathlib import Path
 
@@ -198,7 +199,7 @@ def test_decide_falls_back_to_payload_cwd_when_claude_project_dir_is_unset(tmp_p
         "cwd": str(project_root),
     }
 
-    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+    result = decide(payload, data_root=data_root(), env={})
 
     assert result.allowed
     assert "core pack" in result.reason
@@ -212,7 +213,7 @@ def test_decide_denies_when_neither_claude_project_dir_nor_cwd_is_available():
         "tool_input": {"subagent_type": "project-guide"},
     }
 
-    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+    result = decide(payload, data_root=data_root(), env={})
 
     assert not result.allowed
     assert "could not determine the project root" in result.reason
@@ -236,7 +237,7 @@ def test_decide_treats_a_binding_to_a_missing_run_file_as_unbound_for_a_non_core
     project_root = init_repo(tmp_path / "project")
     payload = _payload_for_stale_binding(project_root, "senior-developer")
 
-    result = decide(payload, ccpr_root=REPO_ROOT, env={})
+    result = decide(payload, data_root=data_root(), env={})
 
     assert not result.allowed
     assert "no run is bound to this session" in result.reason
@@ -247,4 +248,4 @@ def test_decide_allows_a_core_pack_agent_with_a_binding_to_a_missing_run_file(tm
     project_root = init_repo(tmp_path / "project")
     payload = _payload_for_stale_binding(project_root, "project-guide")
 
-    assert decide(payload, ccpr_root=REPO_ROOT, env={}).allowed
+    assert decide(payload, data_root=data_root(), env={}).allowed

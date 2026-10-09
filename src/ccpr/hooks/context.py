@@ -235,20 +235,20 @@ def insecure_http_warning_line(project_root):
     return credentials.insecure_http_warning(youtrack.base_url, instance=youtrack.instance, project_root=project_root)
 
 
-def self_test_warning_lines(project_root, ccpr_root):
+def self_test_warning_lines(project_root, data_root):
     """One line per failed `quick=True` self-test check; other statuses are not
     surfaced unprompted. The message can interpolate a filename, so it is
     sanitized.
     """
-    results = self_test(project_root, ccpr_root, quick=True)
+    results = self_test(project_root, data_root, quick=True)
     return [f"self-test: {r.id}: {_sanitize(r.message, max_length=200)}" for r in results if r.status == "fail"]
 
 
-def load_brief(ccpr_root):
+def load_brief(data_root):
     """The orchestrator brief verbatim; empty if missing, so a missing brief
     never crashes SessionStart.
     """
-    path = Path(ccpr_root) / "orchestrator" / "BRIEF.md"
+    path = Path(data_root) / "orchestrator" / "BRIEF.md"
     if not path.is_file():
         return ""
     return path.read_text(encoding="utf-8").strip()
@@ -256,7 +256,7 @@ def load_brief(ccpr_root):
 
 
 
-def build_session_start_context(payload, *, ccpr_root, env):
+def build_session_start_context(payload, *, ccpr_root, data_root, env):
     """Everything injected at session start: brief, open runs, bound run,
     inbox summary, config/self-test hints. Never raises; each section is guarded
     on its own so one failure costs one explanatory line, not the whole context
@@ -276,7 +276,7 @@ def build_session_start_context(payload, *, ccpr_root, env):
     if project_root is not None and project_root.is_dir():
         resolution = None
         try:
-            _, resolution = resolve_project(ccpr_root, project_root)
+            _, resolution = resolve_project(data_root, project_root)
         except Exception as exc:
             sections.append(_degrade("project resolution (open runs, current run)", exc))
 
@@ -332,7 +332,7 @@ def build_session_start_context(payload, *, ccpr_root, env):
             sections.append(insecure_http_line)
 
         try:
-            warnings = self_test_warning_lines(project_root, ccpr_root)
+            warnings = self_test_warning_lines(project_root, data_root)
         except Exception as exc:
             warnings = [_degrade("self-test", exc)]
         sections.extend(warnings)
@@ -345,7 +345,7 @@ def build_session_start_context(payload, *, ccpr_root, env):
         except Exception:
             pass
 
-    brief = load_brief(ccpr_root)
+    brief = load_brief(data_root)
     if brief:
         sections.append(brief)
 
@@ -364,7 +364,7 @@ def _team_names(resolution, run_state):
     return sorted(entry.team) if entry is not None else []
 
 
-def build_prompt_status_line(payload, *, ccpr_root, env):
+def build_prompt_status_line(payload, *, data_root, env):
     """One compact status line for the bound run:
 
         [ccpr] <recipe> · <phase> iter <n> · next: <action> · team: <agents>
@@ -383,7 +383,7 @@ def build_prompt_status_line(payload, *, ccpr_root, env):
     if project_root is None or not project_root.is_dir():
         return ""
 
-    _, resolution = resolve_project(ccpr_root, project_root)
+    _, resolution = resolve_project(data_root, project_root)
 
     try:
         run_state = session.bound_open_run(project_root, safe_session_id)
@@ -502,7 +502,7 @@ def _constitution_lines(project_root):
     return [f"Project constitution ({CONSTITUTION_PATH}), binding for your work; a Must rule is never broken:", *body]
 
 
-def _step_context_lines(payload, project_root, *, ccpr_root):
+def _step_context_lines(payload, project_root, *, data_root):
     """The run/step part of the subagent context, `[]` when nothing applies (no
     bound run, run closed, no step current for this agent, unsafe session id).
     """
@@ -515,7 +515,7 @@ def _step_context_lines(payload, project_root, *, ccpr_root):
     if run_state is None:
         return []
 
-    _, resolution = resolve_project(ccpr_root, project_root)
+    _, resolution = resolve_project(data_root, project_root)
     resolved = resolution.recipe(run_state.recipe)
     if resolved is None:
         return []
@@ -531,7 +531,7 @@ def _step_context_lines(payload, project_root, *, ccpr_root):
     return lines
 
 
-def build_subagent_start_context(payload, *, ccpr_root, env):
+def build_subagent_start_context(payload, *, data_root, env):
     """The `SubagentStart` hook output: an `additionalContext` envelope with
     (1) the project constitution's rules, for every spawned subagent -- the
     constitution binds all work in the project, whether or not a run is open or
@@ -553,7 +553,7 @@ def build_subagent_start_context(payload, *, ccpr_root, env):
 
     lines = _constitution_lines(project_root)
     try:
-        lines += _step_context_lines(payload, project_root, ccpr_root=ccpr_root)
+        lines += _step_context_lines(payload, project_root, data_root=data_root)
     except Exception as exc:
         # A broken run/recipe must not cost the constitution, but must not
         # vanish either; with nothing else to show, fail as before so the

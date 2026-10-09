@@ -8,11 +8,11 @@ dod[5], the constitution file).
 
 import json
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import DEFAULT_CONFIG, SHIPPED_DATA_ROOT, make_project, run_ccpr, run_step_done
 
 
 def _project_at_dod_gate(tmp_path):
-    project_root = make_project(tmp_path, config=DEFAULT_CONFIG, source_root=REPO_ROOT)
+    project_root = make_project(tmp_path, config=DEFAULT_CONFIG, source_root=SHIPPED_DATA_ROOT)
     run_ccpr(project_root, "runs", "start", "project-setup")
     for step_id in (
         "detect",

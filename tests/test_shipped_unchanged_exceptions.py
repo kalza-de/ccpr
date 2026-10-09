@@ -6,6 +6,7 @@ declarations that follow from them, and the inheritance by step reference that
 the engine does not do for us.
 """
 
+from ccpr.paths import data_root
 from pathlib import Path
 
 import pytest
@@ -23,7 +24,7 @@ RULES = ".claude/rules/**"
 @pytest.fixture(scope="module")
 def shipped_manifests():
     manifests = {}
-    for path in sorted((REPO_ROOT / "phases").glob("*/manifest.md")):
+    for path in sorted((data_root() / "phases").glob("*/manifest.md")):
         result = load_markdown_document(path, PhaseManifest)
         assert result.ok, path
         manifests[result.document.id] = result.document

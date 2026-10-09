@@ -1,5 +1,5 @@
 """The inbox: a drop zone for findings an agent makes outside its own assignment
-(filing side: `agents/code-reviewer.md`).
+(filing side: `src/ccpr/data/agents/code-reviewer.md`).
 
 Agents only create one file per finding in `.ccpr-state/inbox/incoming/<name>.md`
 (frontmatter per `ccpr.schema.inbox.InboxEntry`). `ingest()` is the only reader

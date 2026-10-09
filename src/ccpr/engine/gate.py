@@ -731,24 +731,24 @@ def _evaluate_workitems(criterion_id, criterion, run_state, provider, scope):
 # ---------------------------------------------------------------------------
 
 
-def _ccpr_root(resolution):
+def _data_root(resolution):
     source = next((s for s in resolution.sources if s.kind == "ccpr"), None)
     return source.root if source is not None else None
 
 
-def load_regulatory_pack(ccpr_root, pack_name):
-    """Load and validate `<ccpr_root>/regulatory/<pack_name>.md`, or raise
+def load_regulatory_pack(data_root, pack_name):
+    """Load and validate `<data_root>/regulatory/<pack_name>.md`, or raise
     `UnknownRegulatoryPackError`. Public because `ccpr.commands.config_cmd`
     pre-checks a `regulatory` answer with the same resolution.
 
     `pack_name` is config-supplied and must be a plain kebab-case id before any
-    filesystem join: an absolute-looking name would discard `ccpr_root`
+    filesystem join: an absolute-looking name would discard `data_root`
     (pathlib `/`), a traversal segment could escape `regulatory/`.
     """
-    if ccpr_root is None or not ID_PATTERN.match(pack_name):
+    if data_root is None or not ID_PATTERN.match(pack_name):
         raise UnknownRegulatoryPackError(f"unknown regulatory pack {pack_name!r}")
 
-    path = Path(ccpr_root) / "regulatory" / f"{pack_name}.md"
+    path = Path(data_root) / "regulatory" / f"{pack_name}.md"
     if not path.is_file():
         raise UnknownRegulatoryPackError(f"unknown regulatory pack {pack_name!r}: no such file {path}")
 
@@ -766,11 +766,11 @@ def _regulatory_criteria(resolution, config, phase_tags):
     if config is None or not config.regulatory:
         return []
 
-    ccpr_root = _ccpr_root(resolution)
+    data_root = _data_root(resolution)
     phase_tag_set = set(phase_tags)
     entries = []
     for pack_name in config.regulatory:
-        pack = load_regulatory_pack(ccpr_root, pack_name)
+        pack = load_regulatory_pack(data_root, pack_name)
         for i, criterion_entry in enumerate(pack.criteria):
             if phase_tag_set & set(criterion_entry.tags):
                 entries.append((f"regulatory:{pack.id}[{i}]", criterion_entry.criterion))

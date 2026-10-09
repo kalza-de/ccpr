@@ -3,13 +3,14 @@ for existing discovery or concept documents, the interview builds on them, and
 an old verdict in one of them never becomes the outcome.
 """
 
+from ccpr.paths import data_root
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _step(name):
-    return " ".join((REPO_ROOT / "phases/p0-discovery" / f"{name}.md").read_text(encoding="utf-8").split())
+    return " ".join((data_root() / "phases/p0-discovery" / f"{name}.md").read_text(encoding="utf-8").split())
 
 
 def test_inventory_lists_existing_discovery_documents_under_starting_point():

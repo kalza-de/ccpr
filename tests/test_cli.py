@@ -4,6 +4,7 @@ The entry point is executed as a real subprocess so these tests exercise
 exactly what a user invoking `bin/ccpr` would see, including exit codes.
 """
 
+from ccpr.paths import data_root
 import os
 import re
 import subprocess
@@ -151,9 +152,9 @@ def test_check_on_repo_discovers_the_shipped_agents_recipes_and_phases():
     # against an explicit empty directory below, independent of repo
     # content.
     expected_count = sum(
-        len(list((REPO_ROOT / sub).rglob("*.md")))
+        len(list((data_root() / sub).rglob("*.md")))
         for sub in DEFAULT_SCAN_DIRS
-        if (REPO_ROOT / sub).is_dir()
+        if (data_root() / sub).is_dir()
     )
     assert expected_count > 0
 

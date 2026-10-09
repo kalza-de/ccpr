@@ -162,7 +162,7 @@ Validates recipes, phase manifests, step files and agent definitions against
 their schemas, including cross-field rules (a phase's `gate_by` agent may not
 be in its own `team`).
 
-- **No paths:** the ccpr checkout's `recipes/`, `phases/`, `agents/`, the
+- **No paths:** the ccpr checkout's `src/ccpr/data/recipes/`, `phases/`, `agents/`, the
   project's work-item files, the cross-file resolver (unknown `use`/`handoff`/
   agent references, duplicate ids, missing or orphaned step files, stale
   `based_on` copies as warnings) and work-item cross-checks (parent not an epic,

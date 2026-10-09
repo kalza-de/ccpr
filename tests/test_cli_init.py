@@ -4,7 +4,7 @@ parsing, exit codes, --json output), not just `ccpr.install.run`
 directly (see test_install_run.py for the deeper orchestration cases).
 
 Most tests here run against this repo's own real content (15 shipped
-agents, the shipped hooks/registry.yml -- one production guard,
+agents, the shipped src/ccpr/data/hooks/registry.yml -- one production guard,
 team_guard.py) via `--project <tmp>`. The auto-detection
 tests use a standalone fixture ccpr root laid out as a real `.ccpr/`
 submodule would be, so no-project-root and git-submodule-adoption
@@ -12,6 +12,7 @@ behaviour can be exercised without touching this repo's own git
 history.
 """
 
+from ccpr.paths import data_root
 import json
 import subprocess
 import sys
@@ -45,7 +46,7 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
 
     assert result.returncode == 0, result.stderr
     agents_dir = project / ".claude" / "agents"
-    shipped_agents = sorted(p.name for p in (REPO_ROOT / "agents").glob("*.md"))
+    shipped_agents = sorted(p.name for p in (data_root() / "agents").glob("*.md"))
     copied_agents = sorted(p.name for p in agents_dir.glob("*.md"))
     assert copied_agents == shipped_agents
 
@@ -54,7 +55,7 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     assert "Edit(.ccpr-state/runs/**)" in settings["permissions"]["deny"]
     assert settings["permissions"]["allow"] == ["Bash(ccpr:*)"]
     assert "defaultMode" not in settings["permissions"]
-    # hooks/registry.yml registers team_guard.py for PreToolUse.
+    # src/ccpr/data/hooks/registry.yml registers team_guard.py for PreToolUse.
     pretooluse_groups = settings["hooks"]["PreToolUse"]
     assert any(
         group.get("matcher") == "Agent|Task"
@@ -214,7 +215,7 @@ def test_project_owned_agent_conflict_exits_nonzero_and_is_not_overwritten(tmp_p
     _init_git_repo(project)
     dest_dir = project / ".claude" / "agents"
     dest_dir.mkdir(parents=True)
-    conflicting_name = sorted(p.name for p in (REPO_ROOT / "agents").glob("*.md"))[0]
+    conflicting_name = sorted(p.name for p in (data_root() / "agents").glob("*.md"))[0]
     (dest_dir / conflicting_name).write_text("project-authored content, not a ccpr copy\n")
 
     result = run_ccpr("init", "--project", str(project), "--non-interactive")

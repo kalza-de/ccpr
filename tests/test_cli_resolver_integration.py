@@ -19,12 +19,20 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 def _make_ccpr_root(tmp_path):
     """A tmp_path laid out as a standalone ccpr checkout: this repo's
-    own bin/ + src/ (the engine), ready for fixture recipes/
-    phases/agents to be added alongside.
+    own bin/ + src/ (the engine, without its shipped data), ready for
+    fixture recipes/phases/agents to be added under `_data(root)`.
     """
     shutil.copytree(REPO_ROOT / "bin", tmp_path / "bin")
-    shutil.copytree(REPO_ROOT / "src", tmp_path / "src")
+    shutil.copytree(REPO_ROOT / "src", tmp_path / "src", ignore=_ignore_packaged_data)
     return tmp_path
+
+
+def _ignore_packaged_data(directory, names):
+    return ["data"] if Path(directory).name == "ccpr" and Path(directory).parent.name == "src" else []
+
+
+def _data(root):
+    return root / "src" / "ccpr" / "data"
 
 
 def _run_ccpr_check(root, *args):
@@ -50,7 +58,7 @@ def test_check_with_no_paths_reports_a_resolver_cross_file_error():
         # references an agent that doesn't exist anywhere -- a
         # cross-file error only the resolver can catch.
         _write(
-            root / "phases" / "p1" / "manifest.md",
+            _data(root) / "phases" / "p1" / "manifest.md",
             """---
 id: p1
 title: P1
@@ -70,7 +78,7 @@ exit: []
 
         assert result.returncode == 1
         assert "ghost-agent" in result.stdout
-        assert str(root / "phases" / "p1" / "manifest.md") in result.stdout
+        assert str(_data(root) / "phases" / "p1" / "manifest.md") in result.stdout
 
 
 def test_check_with_no_paths_and_no_cross_file_errors_exits_zero():
@@ -80,7 +88,7 @@ def test_check_with_no_paths_and_no_cross_file_errors_exits_zero():
         root = _make_ccpr_root(Path(tmp))
 
         _write(
-            root / "agents" / "dev.md",
+            _data(root) / "agents" / "dev.md",
             """---
 name: dev
 description: Fixture dev agent.
@@ -89,7 +97,7 @@ Fixture dev agent.
 """,
         )
         _write(
-            root / "phases" / "p1" / "manifest.md",
+            _data(root) / "phases" / "p1" / "manifest.md",
             """---
 id: p1
 title: P1
@@ -105,7 +113,7 @@ exit: []
 """,
         )
         _write(
-            root / "recipes" / "pb.md",
+            _data(root) / "recipes" / "pb.md",
             """---
 id: pb
 version: 1
@@ -135,7 +143,7 @@ def test_check_with_explicit_path_does_not_run_the_resolver():
         # A recipe referencing a phase that doesn't exist anywhere --
         # a resolver-level error -- but the file is individually valid
         # per-schema, so checking it explicitly must stay exit 0.
-        recipe_path = root / "recipes" / "pb.md"
+        recipe_path = _data(root) / "recipes" / "pb.md"
         _write(
             recipe_path,
             """---
@@ -169,7 +177,7 @@ def test_check_with_no_paths_does_not_double_report_a_per_file_schema_error():
         root = _make_ccpr_root(Path(tmp))
 
         _write(
-            root / "recipes" / "broken.md",
+            _data(root) / "recipes" / "broken.md",
             """---
 id: broken
 version: 1
@@ -208,7 +216,7 @@ def test_check_detects_project_root_from_a_dot_ccpr_submodule_layout():
         _make_ccpr_root(ccpr_dir)
 
         _write(
-            ccpr_dir / "phases" / "p1" / "manifest.md",
+            _data(ccpr_dir) / "phases" / "p1" / "manifest.md",
             """---
 id: p1
 title: P1
@@ -257,7 +265,7 @@ def test_check_in_a_project_whose_config_has_no_commands_yet_exits_zero():
         # `commands` stays empty until the planning phase writes it, so a
         # phase that runs the `tests` command must not fail the check.
         _write(
-            root / "phases" / "p1" / "manifest.md",
+            _data(root) / "phases" / "p1" / "manifest.md",
             """---
 id: p1
 title: P1

@@ -6,9 +6,9 @@ CLI, the session-start hook and `--json` render the same checks their own way.
 session start); the default also verifies the work-item provider is reachable.
 
 Checks:
-- agent copies: `.claude/agents/*.md` byte-identical to `<ccpr_root>/agents/*.md`
+- agent copies: `.claude/agents/*.md` byte-identical to `<data_root>/agents/*.md`
   and no leftover copy of an agent ccpr no longer ships (else fail).
-- every hook in `hooks/registry.yml` registered in `.claude/settings.json` with
+- every hook in `<data_root>/hooks/registry.yml` registered in `.claude/settings.json` with
   the expected command, and every `PERMISSION_RULES` entry present.
 - `ccpr.config.yml`: absent -> `info` (a later recipe creates it); present ->
   must validate.
@@ -61,21 +61,21 @@ class CheckResult:
     message: str
 
 
-def self_test(project_root, ccpr_root, *, quick=False):
+def self_test(project_root, data_root, *, quick=False):
     """Run every check and return the full list of `CheckResult`."""
     project_root = Path(project_root)
-    ccpr_root = Path(ccpr_root)
+    data_root = Path(data_root)
 
     results = []
-    results.extend(_check_agent_copies(ccpr_root, project_root))
-    results.extend(_check_settings(ccpr_root, project_root))
+    results.extend(_check_agent_copies(data_root, project_root))
+    results.extend(_check_settings(data_root, project_root))
     results.extend(_check_config_and_provider(project_root, quick=quick))
     return results
 
 
-def _check_agent_copies(ccpr_root, project_root):
+def _check_agent_copies(data_root, project_root):
     results = []
-    source_dir = ccpr_root / "agents"
+    source_dir = data_root / "agents"
     dest_dir = project_root / ".claude" / "agents"
 
     source_files = sorted(source_dir.glob("*.md")) if source_dir.is_dir() else []
@@ -109,7 +109,7 @@ def _check_agent_copies(ccpr_root, project_root):
     return results
 
 
-def _check_settings(ccpr_root, project_root):
+def _check_settings(data_root, project_root):
     settings_path = project_root / ".claude" / "settings.json"
     if not settings_path.is_file():
         return [CheckResult("settings-file", "fail", f"{settings_path}: missing")]
@@ -120,13 +120,13 @@ def _check_settings(ccpr_root, project_root):
         return [CheckResult("settings-file", "fail", f"{settings_path}: invalid JSON: {exc}")]
 
     results = [CheckResult("settings-file", "ok", f"{settings_path}: present")]
-    results.extend(_check_registry_hooks(ccpr_root, data))
+    results.extend(_check_registry_hooks(data_root, data))
     results.extend(_check_permission_rules(data))
     return results
 
 
-def _check_registry_hooks(ccpr_root, settings_data):
-    registry_path = ccpr_root / "hooks" / "registry.yml"
+def _check_registry_hooks(data_root, settings_data):
+    registry_path = data_root / "hooks" / "registry.yml"
     if not registry_path.is_file():
         return []
 

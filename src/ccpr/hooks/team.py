@@ -6,7 +6,7 @@ may be started right now. See docs/adr/0005-team-mcp-guards-and-context-hooks.md
 
 The subagent-launch tool is `Agent`, with the requested subagent in
 `tool_input.subagent_type` (verified against
-https://code.claude.com/docs/en/sub-agents and .../hooks). `hooks/registry.yml`
+https://code.claude.com/docs/en/sub-agents and .../hooks). `src/ccpr/data/hooks/registry.yml`
 registers the guard under `matcher: "Agent|Task"` because no doc shows a
 concrete `Agent` payload; `decide()` allows any other tool untouched.
 
@@ -37,7 +37,6 @@ only on session, run and phase, so the guard's value rests on the run file being
 trustworthy.
 """
 
-from pathlib import Path
 
 from ..engine import flow
 from ..schema.criteria import ReviewCriterion
@@ -75,11 +74,10 @@ def allowed_agents(resolved_recipe, entry, *, dod_due):
     return allowed
 
 
-def decide(payload, *, ccpr_root, env):
-    """The guard's `decide()`, closed over the entry script's `ccpr_root` and
+def decide(payload, *, data_root, env):
+    """The guard's `decide()`, closed over the entry script's `data_root` and
     `env` (normally `os.environ`).
     """
-    ccpr_root = Path(ccpr_root)
     tool_name = get_tool_name(payload)
     if tool_name not in SUBAGENT_TOOL_NAMES:
         return Decision.allow(f"tool {tool_name!r} is not a subagent-launch call")
@@ -97,7 +95,7 @@ def decide(payload, *, ccpr_root, env):
         )
 
     try:
-        bound = load_bound_phase(payload, ccpr_root=ccpr_root, env=env)
+        bound = load_bound_phase(payload, data_root=data_root, env=env)
     except BoundPhaseBlock as exc:
         return Decision.block(str(exc))
 
