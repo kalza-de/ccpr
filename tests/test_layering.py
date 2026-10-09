@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-PACKAGE = Path(__file__).resolve().parent.parent / "scripts" / "ccpr"
+PACKAGE = Path(__file__).resolve().parent.parent / "src" / "ccpr"
 
 # package -> the sibling packages it must not import from
 FORBIDDEN = {

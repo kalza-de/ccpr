@@ -1,0 +1,542 @@
+"""`ccpr config` -- setup tooling for `ccpr.config.yml`: `detect`,
+`write --answers`, `show`. The `project-setup` recipe calls this; nobody
+hand-writes the YAML.
+
+`detect` reports what `ccpr.setup.detect` finds. `write` merges that with a
+`--answers <file.yml>` (`SetupAnswers`) into a full config, validates it,
+prints a unified diff against the existing file (a second run is a
+reconfigure) and writes atomically unless `--dry-run`. `show` prints the
+config on disk.
+
+An answers file's `youtrack_credentials` never lands in `ccpr.config.yml`:
+`write` sends it to the user-local credentials file
+(`credentials.upsert_credential()`). In dry-run and real mode, text and
+`--json`, it states the exact binding (`binding $YOUTRACK_TOKEN to
+https://yt.example in <path>`) before touching the token, so a tampered
+answers file cannot bind a secret to another host unseen. With an
+`instance` the entry is keyed by that name and carries the host, so the
+config holds no host. `show` reports only whether a credentials entry
+exists, never the token or a host from the credentials file.
+
+Exit codes as in `ccpr check`/`ccpr init`: 0 ok; 1 validation error (invalid
+answers/merged config/regulatory pack; nothing written); 2 usage error.
+
+See docs/adr/0003-credentials-outside-the-repository.md.
+"""
+
+import dataclasses
+import difflib
+import json
+import sys
+from pathlib import Path
+
+from .. import credentials
+from .._vendor import yaml
+from ..engine import gate
+from ..engine.workitems.youtrack import propose_mappings
+from ..atomic import write_atomic
+from ..paths import detect_project_root
+from ..resolver import load_config
+from ..schema.check import CONFIG_FILENAME
+from ..schema.config import ProjectConfig, ProjectMeta, SetupAnswers
+from ..schema.document import load_yaml_document
+from ..schema.loader import dump_dataclass, load_dataclass
+from ..setup.detect import detect
+from ..text_safety import sanitize_for_terminal
+from . import context
+
+def build_parser():
+    return context.build_group_parser("ccpr config", None, SUBCOMMANDS)
+
+
+@context.guarded("ccpr config")
+def run(argv, ccpr_root):
+    return context.run_group(build_parser(), argv, ccpr_root)
+
+
+def _resolve_project_root(ccpr_root, project):
+    if project is not None:
+        project_root = Path(project)
+        if not project_root.is_dir():
+            raise context.UsageError(f"--project {project}: no such directory")
+        return project_root
+
+    project_root = detect_project_root(Path(ccpr_root))
+    if project_root is None:
+        raise context.UsageError("could not determine the project root -- pass --project <dir>")
+    return project_root
+
+
+def _add_project_flag(parser):
+    parser.add_argument("--project", metavar="<dir>", help="project root (default: auto-detected)")
+
+
+def _add_json_flag(parser):
+    parser.add_argument("--json", action="store_true", help="print machine-readable JSON instead of plain text")
+
+
+# ---------------------------------------------------------------- detect
+
+
+def _configure_detect(parser):
+    _add_project_flag(parser)
+    _add_json_flag(parser)
+
+
+def _run_detect(args, ccpr_root):
+    project_root = _resolve_project_root(ccpr_root, args.project)
+    result = detect(project_root)
+
+    if args.json:
+        print(json.dumps(dataclasses.asdict(result), indent=2))
+    else:
+        print(f"project root: {result.project_root}")
+        print(f"git host: {result.git_host} (remote: {result.git_remote_url or '(none)'})")
+        print(f"languages: {', '.join(result.languages) or '(none detected)'}")
+        if result.frameworks:
+            print(f"frameworks: {', '.join(result.frameworks)}")
+        print(f"docs/ present: {result.has_docs_dir}")
+        print(f"greenfield: {result.is_greenfield}")
+        print(f"existing config: {result.existing_config}")
+        if result.suggested_commands:
+            print("suggested commands:")
+            for name, command in result.suggested_commands.items():
+                print(f"  {name}: {command}")
+
+    return context.EXIT_OK
+
+
+# ------------------------------------------------------------------ show
+
+
+def _config_load_failure(prog, loaded):
+    """The exit code for a config `load_config()` found but that cannot be used
+    (a symlink, which is never followed here, or a file with issues, which are
+    printed); `None` if `loaded.config` is usable.
+    """
+    if loaded.path.is_symlink():
+        context.print_error(prog, f"{loaded.path} is a symlink -- refusing to follow it")
+        return context.EXIT_ENGINE_ERROR
+    if loaded.config is None:
+        for issue in loaded.issues:
+            context.print_notice(prog, issue.format())
+        return context.EXIT_ENGINE_ERROR
+    return None
+
+
+def _configure_show(parser):
+    _add_project_flag(parser)
+    _add_json_flag(parser)
+
+
+def _run_show(args, ccpr_root):
+    project_root = _resolve_project_root(ccpr_root, args.project)
+    loaded = load_config(project_root)
+    if loaded.path is None:
+        if args.json:
+            print(json.dumps({"exists": False, "path": str(project_root / CONFIG_FILENAME)}, indent=2))
+        else:
+            print(f"no {CONFIG_FILENAME} found at {project_root / CONFIG_FILENAME}")
+        return context.EXIT_OK
+    failure = _config_load_failure("ccpr config show", loaded)
+    if failure is not None:
+        return failure
+    config_path = loaded.path
+
+    youtrack_credentials_status = _youtrack_credentials_status(loaded.config.work_items, project_root)
+    insecure_http_warning = _youtrack_insecure_http_warning(loaded.config.work_items, project_root)
+
+    if args.json:
+        payload = {"exists": True, "path": str(config_path), "config": dataclasses.asdict(loaded.config)}
+        if youtrack_credentials_status is not None:
+            kind, detail = youtrack_credentials_status
+            entry = {"exists": kind == "found", "source": detail if kind == "found" else None}
+            if kind == "error":
+                entry["error"] = detail
+            payload["youtrack_credentials"] = entry
+        if insecure_http_warning is not None:
+            payload["insecure_http_warning"] = insecure_http_warning
+        print(json.dumps(payload, indent=2))
+    else:
+        print(config_path.read_text(encoding="utf-8"), end="")
+        if youtrack_credentials_status is not None:
+            kind, detail = youtrack_credentials_status
+            if kind == "found":
+                print(f"youtrack credentials: found ({detail})")
+            elif kind == "missing":
+                print(
+                    f"youtrack credentials: not found for {loaded.config.work_items.youtrack.label} -- "
+                    f"run `ccpr config write --answers <file>` (checked {credentials.credentials_path()})"
+                )
+            else:
+                print(f"youtrack credentials: error reading {credentials.credentials_path()}: {detail}")
+        if insecure_http_warning is not None:
+            print(insecure_http_warning)
+
+    return context.EXIT_OK
+
+
+# ------------------------------------------------------ propose-mappings
+
+
+def _configure_propose_mappings(parser):
+    _add_project_flag(parser)
+
+
+def _run_propose_mappings(args, ccpr_root):
+    """Print a type/state/priority mapping proposal from the configured
+    tracker. Reads `work_items.youtrack` from the validated config and
+    resolves the token through `ccpr.credentials` -- no token or URL comes
+    from an argument or an answers file.
+    """
+    prog = "ccpr config propose-mappings"
+    project_root = _resolve_project_root(ccpr_root, args.project)
+    loaded = load_config(project_root)
+    if loaded.path is None:
+        context.print_error(prog, f"no {CONFIG_FILENAME} at {project_root / CONFIG_FILENAME} -- run `ccpr config write` first")
+        return context.EXIT_ENGINE_ERROR
+    failure = _config_load_failure(prog, loaded)
+    if failure is not None:
+        return failure
+    work_items = loaded.config.work_items
+    if work_items.provider != "youtrack":
+        context.print_error(prog, "work_items.provider is not 'youtrack' -- there is no tracker to read mappings from")
+        return context.EXIT_ENGINE_ERROR
+
+    # The binding, before anything is sent: which secret goes to which host.
+    # Never the value; a missing entry is reported by the request itself.
+    status = _youtrack_credentials_status(work_items, project_root)
+    if status[0] == "error":
+        context.print_error(prog, status[1])
+        return context.EXIT_ENGINE_ERROR
+    if status[0] == "found":
+        binding = f"using {status[1]} for {work_items.youtrack.label}"
+        print(f"{prog}: {sanitize_for_terminal(binding)}", file=sys.stderr)
+
+    proposal = propose_mappings(project_root, work_items.youtrack)
+    unmatched = proposal.pop("unmatched")
+    print("# proposal: ASCII case-insensitive exact name matches only; a ccpr value with no match is left out")
+    print(sanitize_for_terminal(yaml.safe_dump(proposal, sort_keys=False), multiline=True), end="")
+    # Comments, so pasting the output into an answers file can never ingest them.
+    for map_name, names in unmatched.items():
+        if names:
+            print(sanitize_for_terminal(f"# tracker values not placed in {map_name}: {', '.join(names)}"))
+    return context.EXIT_OK
+
+
+def _youtrack_insecure_http_warning(work_items, project_root):
+    """`credentials.insecure_http_warning()` for the youtrack provider, or `None`
+    for another provider. Never raises (status line, not the gate).
+    """
+    if work_items.provider != "youtrack" or work_items.youtrack is None:
+        return None
+    return credentials.insecure_http_warning(
+        work_items.youtrack.base_url, instance=work_items.youtrack.instance, project_root=project_root
+    )
+
+
+def _rebound_from(youtrack, new_base_url, project_root):
+    """The host an existing instance entry is bound to when this write binds it to
+    another one, else `None` (a new entry, a base_url-keyed one, or the same host).
+    """
+    if youtrack.instance is None:
+        return None
+    try:
+        filed = credentials.filed_instance_base_url(youtrack.instance, project_root=project_root)
+    except credentials.CredentialsError:
+        return None
+    if filed is None:
+        return None
+    try:
+        same = credentials.normalize_base_url(filed) == credentials.normalize_base_url(new_base_url)
+    except ValueError:
+        same = filed == new_base_url
+    return None if same else filed
+
+
+def _filed_login(youtrack, project_root):
+    """The login already filed for the tracker, which a write without one keeps; `None` if there is none."""
+    try:
+        return credentials.resolve_login(youtrack.base_url, instance=youtrack.instance, project_root=project_root)
+    except credentials.CredentialsError:
+        return None
+
+
+def _youtrack_credentials_status(work_items, project_root):
+    """`("found", source)` / `("missing", None)` / `("error", message)` for
+    `show`'s youtrack-credentials line, or `None` when the provider isn't
+    youtrack. Never reveals the token. A broken credentials file (or a
+    credentials dir inside `project_root`) is its own state, not "missing":
+    telling the user to re-run setup for a setup that exists would mislead.
+    """
+    if work_items.provider != "youtrack" or work_items.youtrack is None:
+        return None
+    try:
+        exists, source = credentials.has_credential(
+            work_items.youtrack.base_url, instance=work_items.youtrack.instance, project_root=project_root
+        )
+    except credentials.CredentialsError as exc:
+        return "error", str(exc)
+    return ("found", source) if exists else ("missing", None)
+
+
+# ----------------------------------------------------------------- write
+
+
+def _configure_write(parser):
+    _add_project_flag(parser)
+    parser.add_argument("--answers", required=True, metavar="<file.yml>", help="answers file (ccpr.schema.config.SetupAnswers; complete example in the project-setup `write` step)")
+    parser.add_argument("--dry-run", action="store_true", help="show what would change without writing")
+    _add_json_flag(parser)
+
+
+def _run_write(args, ccpr_root):
+    project_root = _resolve_project_root(ccpr_root, args.project)
+    answers_path = Path(args.answers)
+    if not answers_path.is_file():
+        print(f"ccpr config write: error: --answers {args.answers}: no such file", file=sys.stderr)
+        return context.EXIT_USAGE_ERROR
+
+    answers_result = load_yaml_document(answers_path, SetupAnswers)
+    if not answers_result.ok:
+        for issue in answers_result.issues:
+            context.print_notice("ccpr config write", issue.format())
+        print(f"ccpr config write: error: {args.answers}: invalid answers -- nothing written", file=sys.stderr)
+        return context.EXIT_ENGINE_ERROR
+
+    answers = answers_result.document
+    if answers.youtrack_credentials is not None and answers.work_items.provider != "youtrack":
+        print(
+            "ccpr config write: error: youtrack_credentials given but work_items.provider is not "
+            "'youtrack' -- nothing written",
+            file=sys.stderr,
+        )
+        return context.EXIT_ENGINE_ERROR
+
+    config_path = project_root / CONFIG_FILENAME
+    if config_path.is_symlink():
+        print(
+            f"ccpr config write: error: {config_path} is a symlink -- refusing to follow it, nothing written",
+            file=sys.stderr,
+        )
+        return context.EXIT_ENGINE_ERROR
+
+    existing_config, existing_issues = _load_existing_config_for_carryover(config_path)
+    if existing_issues:
+        context.print_notice("ccpr config write", _invalid_existing_config_notice(config_path, existing_issues))
+
+    detected = detect(project_root)
+    merged = build_config(detected, answers, existing_config=existing_config)
+
+    validation_issues = _validate_merged_config(merged)
+    if validation_issues:
+        for issue in validation_issues:
+            context.print_notice("ccpr config write", f"{config_path}: {issue.field_path}: {issue.reason}")
+        print("ccpr config write: error: merged config is invalid -- nothing written", file=sys.stderr)
+        return context.EXIT_ENGINE_ERROR
+
+    invalid_packs = invalid_regulatory_packs(ccpr_root, merged.regulatory)
+    if invalid_packs:
+        details = "; ".join(f"{name}: {reason}" for name, reason in invalid_packs)
+        print(
+            f"ccpr config write: error: invalid regulatory pack(s) -- {details} -- nothing written",
+            file=sys.stderr,
+        )
+        return context.EXIT_ENGINE_ERROR
+
+    new_text = render_config_yaml(merged)
+    old_text = config_path.read_text(encoding="utf-8") if config_path.is_file() else ""
+    diff_text = _unified_diff(old_text, new_text)
+
+    written = False
+    if not args.dry_run:
+        write_atomic(config_path, new_text)
+        written = True
+
+    # A token source goes to the user-local credentials file, keyed by the
+    # merged config's base_url (the host actually being configured) or, for an
+    # instance, by its name (the entry then holds the host).
+    credentials_path = None
+    credentials_written = False
+    credentials_source = None
+    credentials_base_url = None
+    credentials_instance = None
+    credentials_login = None
+    credentials_previous_base_url = None
+    if answers.youtrack_credentials is not None:
+        youtrack = merged.work_items.youtrack
+        credentials_path = credentials.credentials_path()
+        credentials_source = credentials.describe_credential_source(answers.youtrack_credentials)
+        credentials_instance = youtrack.instance
+        credentials_base_url = youtrack.base_url or answers.youtrack_credentials.base_url
+        credentials_login = answers.youtrack_credentials.login or _filed_login(youtrack, project_root)
+        credentials_previous_base_url = _rebound_from(youtrack, credentials_base_url, project_root)
+        if not args.dry_run:
+            try:
+                credentials_path = credentials.upsert_credential(
+                    youtrack.base_url,
+                    answers.youtrack_credentials,
+                    instance=youtrack.instance,
+                    project_root=project_root,
+                )
+            except credentials.CredentialsError as exc:
+                # config_path is already written here; don't claim "nothing written".
+                context.print_error("ccpr config write", f"{exc} -- credentials not written")
+                return context.EXIT_ENGINE_ERROR
+            credentials_written = True
+
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "path": str(config_path),
+                    "config": dump_dataclass(merged, drop_none=True),
+                    "diff": diff_text,
+                    "written": written,
+                    "credentials_written": credentials_written,
+                    "credentials_path": str(credentials_path) if credentials_path is not None else None,
+                    "credentials_source": credentials_source,
+                    "credentials_base_url": credentials_base_url,
+                    "credentials_instance": credentials_instance,
+                    "credentials_previous_base_url": credentials_previous_base_url,
+                    "credentials_login": credentials_login,
+                },
+                indent=2,
+            )
+        )
+    else:
+        print(diff_text if diff_text else "no changes")
+        if written:
+            print(f"wrote {config_path}")
+        elif args.dry_run:
+            print(f"dry run -- {config_path} not written")
+        if credentials_path is not None:
+            # The human sees which secret binds to which host before it is
+            # written (dry-run too); never the token value.
+            login_part = f" (login {credentials_login})" if credentials_login else ""
+            target = credentials_base_url if credentials_instance is None else f"{credentials_base_url} (instance {credentials_instance!r})"
+            print(f"binding {credentials_source} to {target} in {credentials_path}{login_part}")
+            if credentials_previous_base_url is not None:
+                print(f"rebinding: {credentials_previous_base_url} -> {credentials_base_url}")
+            if credentials_written:
+                print(f"wrote {credentials_path}")
+            else:
+                print(f"dry run -- {credentials_path} not written")
+
+    return context.EXIT_OK
+
+
+def _load_existing_config_for_carryover(config_path):
+    """`(config, issues)`: the existing `ccpr.config.yml`, the base
+    `build_config()` applies the answers onto, or `(None, [])` if absent, or
+    `(None, issues)` if it fails validation (an invalid one is not carried
+    over from, which the caller says).
+    """
+    if not config_path.is_file():
+        return None, []
+    result = load_yaml_document(config_path, ProjectConfig)
+    return result.document, result.issues
+
+
+_MAX_NOTICE_ISSUES = 3
+
+
+def _invalid_existing_config_notice(config_path, issues):
+    shown = "; ".join(f"{issue.field}: {issue.reason}" for issue in issues[:_MAX_NOTICE_ISSUES])
+    more = f" (+{len(issues) - _MAX_NOTICE_ISSUES} more)" if len(issues) > _MAX_NOTICE_ISSUES else ""
+    return f"{config_path} is invalid, so nothing is carried over from it: {shown}{more}"
+
+
+def build_config(detected, answers, *, existing_config=None):
+    """Apply `SetupAnswers` onto the existing config (a reconfigure) or, for a
+    brand new one, onto `version` 1 plus a fresh `detect()` suggestion for
+    `commands`.
+
+    Carry-over is the default by construction: only fields the answers
+    actually give are replaced, so a config field the answers don't mention
+    (or that was added to the schema later) survives. An explicit empty
+    list/dict clears a field (rendered absent, not `[]`/`{}`).
+    """
+    base = existing_config or ProjectConfig(
+        version=1,
+        work_items=answers.work_items,
+        companion_level=answers.companion_level,
+        commands=detected.suggested_commands or None,
+    )
+    given = {
+        f.name: getattr(answers, f.name) or None
+        for f in dataclasses.fields(ProjectConfig)
+        if getattr(answers, f.name, None) is not None
+    }
+    return dataclasses.replace(base, **given, project=_merge_project(detected, answers, base.project))
+
+
+def _merge_project(detected, answers, existing_project):
+    """`project.type` can't be detected, so an omitted `project_type` carries the
+    existing `type` (and `key`) over. `git_host` prefers: explicit answer,
+    non-`unknown` detection (more likely accurate than a stale value), existing
+    value. No project block at all unless the answers or an existing config
+    name one. A project block without a type is left for validation to
+    reject rather than silently dropped.
+    """
+    answered = {"type": answers.project_type, "git_host": answers.git_host, "key": answers.project_key}
+    if existing_project is None and not any(answered.values()):
+        return None
+
+    project = existing_project or ProjectMeta(type=None, git_host="unknown")
+    if not answered["git_host"] and detected.git_host != "unknown":
+        answered["git_host"] = detected.git_host
+    return dataclasses.replace(project, **{field: value for field, value in answered.items() if value})
+
+
+def _validate_merged_config(config):
+    """Re-run the merged config through the generic loader: constructing
+    `ProjectConfig` directly bypasses its `validate()`.
+    """
+    _, issues = load_dataclass(dump_dataclass(config, drop_none=True), ProjectConfig)
+    return issues
+
+
+def invalid_regulatory_packs(ccpr_root, regulatory):
+    """`[(pack_name, reason), ...]` for each `regulatory` entry that
+    `ccpr.engine.gate.load_regulatory_pack()` can't resolve.
+
+    Reuses that function (not a file-exists check) so `write` never accepts a
+    pack the gate would later reject on name, presence or parse.
+    """
+    if not regulatory:
+        return []
+    invalid = []
+    for name in regulatory:
+        try:
+            gate.load_regulatory_pack(ccpr_root, name)
+        except gate.UnknownRegulatoryPackError as exc:
+            invalid.append((name, str(exc)))
+    return invalid
+
+
+def render_config_yaml(config):
+    return yaml.safe_dump(dump_dataclass(config, drop_none=True), sort_keys=False, default_flow_style=False)
+
+
+def _unified_diff(old_text, new_text):
+    lines = difflib.unified_diff(
+        old_text.splitlines(keepends=True),
+        new_text.splitlines(keepends=True),
+        fromfile=f"{CONFIG_FILENAME} (current)",
+        tofile=f"{CONFIG_FILENAME} (new)",
+    )
+    return "".join(lines)
+
+
+SUBCOMMANDS = (
+    context.Subcommand("detect", "report what the project looks like (languages, commands, git host), without writing anything", _configure_detect, _run_detect),
+    context.Subcommand("write", "merge the detected facts and an answers file into ccpr.config.yml (shows a diff; --dry-run writes nothing)", _configure_write, _run_write),
+    context.Subcommand("show", "show the ccpr.config.yml on disk", _configure_show, _run_show),
+    context.Subcommand(
+        "propose-mappings",
+        "propose the type/state/priority mapping from the configured tracker",
+        _configure_propose_mappings,
+        _run_propose_mappings,
+    ),
+)

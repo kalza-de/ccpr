@@ -4,7 +4,7 @@ testpaths = ["tests"]
 addopts = "-n auto"
 
 [tool.ruff]
-extend-exclude = ["scripts/ccpr/_vendor"]
+extend-exclude = ["src/ccpr/_vendor"]
 
 [tool.ruff.lint]
 select = ["E9", "F"]

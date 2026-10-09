@@ -1,0 +1,1143 @@
+"""Gate judging: evaluating a phase's exit criteria (or a recipe's definition
+of done) and recording the verdict.
+
+- `evaluate()` runs every machine-checkable criterion and reports the rest
+  (`review`, `manual`, an artifact without `path`) as `pending`. It never writes.
+- `record()` acts on that evaluation (a judgement can never override a
+  machine result), requires a `(passed, note)` judgement for every pending criterion,
+  writes `last_gate`, then advances the run (`flow.gate_passed()` for a phase,
+  `runs.close(..., "done")` for a DoD) or records the failure. The third
+  consecutive failure opens a `Decision` instead.
+- `decide()` resolves any open decision (a gate decision here, a repeat
+  decision via `flow.apply_repeat_decision()`).
+
+A run with an open gate decision refuses `evaluate()`
+(`GateDecisionPendingError`), as it does for any open decision. See docs/adr/0004-run-state-flow-and-gate-engine.md
+and docs/adr/0002-work-items-and-conditional-gate-passes.md.
+"""
+
+from ..errors import EngineError
+import dataclasses
+import posixpath
+import re
+import shlex
+import subprocess
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .. import saferead
+from .._vendor import yaml
+from ..schema import document
+from ..schema.criteria import (
+    ArtifactCriterion,
+    CommandCriterion,
+    InboxCriterion,
+    ManualCriterion,
+    ReviewCriterion,
+    UnchangedCriterion,
+    WorkItemsCriterion,
+)
+from ..schema.frontmatter import FrontmatterError, extract_frontmatter
+from ..schema.recipe import ID_PATTERN
+from ..schema.regulatory import RegulatoryPack
+from ..schema.run import Decision, LastGate
+from ..schema.workitem import OPEN_STATES as _OPEN_WORKITEM_STATES
+from ..text_safety import sanitize_for_terminal
+from . import artifact_paths, flow, gitops, inbox, readonly, runs, workitems
+
+DEFAULT_COMMAND_TIMEOUT_SECONDS = 30 * 60
+_COMMAND_OUTPUT_TAIL_CHARS = 4000
+_MAX_ARTIFACT_READ_SIZE = 1024 * 1024  # 1 MiB
+_GATE_DECISION_OPTIONS = ("retry", "pass-with-conditions", "abort")
+FAILURE_STREAK_FOR_DECISION = 3
+_FULL_SHA_RE = re.compile(r"[0-9a-f]{40}\Z")
+
+# A trailing '#' sequence closes the heading only after whitespace (CommonMark):
+# "# C#" has text "C#", "# Auth #" has text "Auth".
+_ATX_HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
+_FENCE_RE = re.compile(r"^(`{3,}|~{3,})")
+
+
+class GateError(EngineError):
+    """Base class for every error `ccpr.engine.gate` raises."""
+
+
+class NotGateDueError(GateError):
+    """No gate is due (`flow.next_action()` isn't `GateDue`/`DodDue`)."""
+
+
+class MissingJudgementError(GateError):
+    """A criterion is still pending after the machine checks and has no judgement."""
+
+
+class UnknownRegulatoryPackError(GateError):
+    """A `regulatory` pack named in `ccpr.config.yml` is missing or invalid."""
+
+
+class GateDecisionPendingError(GateError):
+    """The run has an open decision (a failed gate's, or a repeat decision); resolve it via `decide()` first."""
+
+
+class WorkItemsUnavailableError(GateError):
+    """A gate with a `workitems` criterion couldn't be evaluated because the
+    provider is missing, misconfigured or unreachable.
+
+    Raised out of `evaluate()` before anything is written: an
+    unreachable tracker must never look like a failed attempt (no
+    `gate_attempts` bump, no `last_gate`, no commit).
+    """
+
+
+class PassWithConditionsRequiresConditionsError(GateError):
+    """`pass-with-conditions` needs at least one `--item`, else it
+    would be indistinguishable from an ordinary pass.
+    """
+
+
+class PassWithConditionsClosesTheRunError(GateError):
+    """`pass-with-conditions` on a phase whose recorded outcome targets
+    `end:.../handoff:...` would close the run in the same call. Raised before
+    anything is written; `abort` is the option for a run that is ending anyway.
+    A DoD-scope `pass-with-conditions` always closes and is not guarded.
+    """
+
+
+class PassWithConditionsRunNotClosedError(GateError):
+    """A DoD-scope `pass-with-conditions` committed its "gate-decision" commit
+    (decision resolved, work items linked) but the following
+    `runs.close()` failed (hook rejection, full disk, ...).
+
+    The decision is `decided`, so this call can't be retried. The message names
+    the items; recover with an ordinary gate retry and link them with `--item`
+    if a new decision opens.
+    """
+
+
+class LinkedWorkItemNotOpenError(GateError):
+    """A linked `--item` is in none of the open states (`OPEN_STATES`); a finished item
+    would be misrepresented as outstanding follow-up work.
+    """
+
+
+@dataclass
+class CriterionResult:
+    """The outcome of judging one criterion, machine-checked or not."""
+
+    id: str  # stable within the phase/dod scope, e.g. "exit[2]", "dod[0]", "regulatory:gdpr[1]", "read-only"
+    type: str  # "artifact" | "command" | "review" | "manual" | "read-only" | "workitems" | "inbox" | "unchanged"
+    status: str  # "pass" | "fail" | "error" | "pending"
+    detail: str  # human-readable explanation (machine output, missing sections, a judge's note, ...)
+    judge: str | None = None  # the agent (or None for "the human") expected to judge a pending criterion
+
+
+@dataclass
+class GateReport:
+    """A gate's state: every criterion's result and the verdict (`None` while any
+    is `pending`). JSON-serialisable via `dataclasses.asdict()`.
+    """
+
+    recipe: str
+    phase: str  # the run's current phase id (also the scope for a DoD check -- the recipe's last phase)
+    scope: str  # "phase" | "dod"
+    attempt: int  # this gate's attempt number (1-based)
+    criteria: list  # list[CriterionResult]
+    verdict: str | None  # "passed" | "failed" | None (undetermined while any criterion is pending)
+    inbox: dict  # ccpr.engine.inbox.counts()'s {"open": n, "high": n, "new": n, "incoming": n}
+    # Whether this call closed the run (a passed DoD, or a passed phase gate with
+    # an end:/handoff: outcome). Always False from evaluate().
+    closed: bool = False
+    result: str | None = None  # the close result ("done", an end: reason, or "handoff"), iff closed
+    handoff: str | None = None  # the recommended follow-up recipe, iff closed by a handoff: outcome
+
+
+@dataclass
+class DecideOutcome:
+    """`decide()`'s result.
+
+    `run_state` is the updated `RunState` for `retry` and a repeat decision, or
+    `None` for `abort` and `pass-with-conditions` (the caller re-reads the run
+    file to tell a closed run from an advanced phase).
+    """
+
+    run_state: object  # ccpr.schema.run.RunState | None
+
+
+# ---------------------------------------------------------------------------
+# scope: what's due, and what this run's open gate decision (if any) is
+# ---------------------------------------------------------------------------
+
+
+def _scope(resolution, project_root, run_id):
+    run_state = runs.load_run(project_root, run_id)
+    if run_state.status != "open":
+        raise runs.RunNotOpenError(f"run {run_id!r} is not open")
+    resolved = resolution.recipe(run_state.recipe)
+    if resolved is None:
+        raise NotGateDueError(f"unknown recipe {run_state.recipe!r} for run {run_id!r}")
+
+    action = flow.next_action(resolved, run_state)
+    if isinstance(action, flow.DecisionPending):
+        raise GateDecisionPendingError(
+            f"run {run_id!r} has an open decision ({action.decision.id!r}); resolve it via `ccpr decide` first"
+        )
+    if isinstance(action, flow.GateDue):
+        entry = resolved.entry(run_state.phase)
+        return resolved, run_state, "phase", entry
+    if isinstance(action, flow.DodDue):
+        return resolved, run_state, "dod", None
+    raise NotGateDueError(f"run {run_id!r} has no gate due right now (next action is {type(action).__name__})")
+
+
+# ---------------------------------------------------------------------------
+# per-criterion-type evaluation
+# ---------------------------------------------------------------------------
+
+
+def _extract_headings(text):
+    headings = set()
+    in_fence = False
+    for line in text.split("\n"):
+        if _FENCE_RE.match(line.strip()):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        match = _ATX_HEADING_RE.match(line)
+        if match:
+            headings.add(match.group(1).strip().casefold())
+    return headings
+
+
+def _stale_paths(project_root, reviewed_head, report_path):
+    """The paths changed in `reviewed_head..HEAD` that do not keep a report
+    fresh, or `None` if `reviewed_head` is not an ancestor of HEAD (unknown
+    commit included). Only engine state (`.ccpr-state/`) and the report file
+    itself may change without invalidating the review.
+    """
+    if not gitops.is_ancestor(project_root, reviewed_head, "HEAD"):
+        return None
+    report = posixpath.normpath(report_path)
+    return [
+        path
+        for path in gitops.changed_paths(project_root, reviewed_head, "HEAD")
+        if path != report and not path.startswith(".ccpr-state/")
+    ]
+
+
+def _check_fresh_head(text, project_root, report_path):
+    """`None` if `text`'s frontmatter has a `reviewed_head` that is still
+    current, else the reason it isn't. `reviewed_head` must be a full sha
+    (`_FULL_SHA_RE` rejects an abbreviated value). It is current if it equals
+    HEAD, or is an ancestor of HEAD and every path changed since is under
+    `.ccpr-state/` or is the report itself (`report_path`, repo-relative) --
+    a failed gate attempt commits engine state, and the report may be
+    committed after its review.
+    """
+    try:
+        fm = extract_frontmatter(text)
+    except FrontmatterError:
+        return "fresh_head: true requires YAML frontmatter with a 'reviewed_head' field, but none was found"
+
+    try:
+        data = yaml.safe_load(fm.text)
+    except yaml.YAMLError as exc:
+        return f"fresh_head: true requires valid YAML frontmatter: {exc}"
+
+    reviewed_head = data.get("reviewed_head") if isinstance(data, dict) else None
+    if not isinstance(reviewed_head, str) or not reviewed_head:
+        return "fresh_head: true requires a 'reviewed_head' field in the artifact's frontmatter"
+
+    if not _FULL_SHA_RE.fullmatch(reviewed_head):
+        return (
+            f"fresh_head: 'reviewed_head' ({reviewed_head!r}) must be the full 40-character commit sha, "
+            "not a short/partial one"
+        )
+
+    current_head = gitops.rev_parse_head(project_root)
+    if reviewed_head == current_head:
+        return None
+    stale = _stale_paths(project_root, reviewed_head, report_path)
+    if stale is None:
+        return (
+            f"stale review: reviewed_head {reviewed_head[:12]} is not a commit in the history of the "
+            f"project's HEAD {current_head[:12]} -- re-review needed"
+        )
+    if stale:
+        shown = ", ".join(sanitize_for_terminal(p) for p in stale[:5])
+        return (
+            f"stale review: reviewed_head is {reviewed_head[:12]}, but the project's HEAD is now "
+            f"{current_head[:12]} and {shown} changed since -- re-review needed"
+        )
+    return None
+
+
+def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=None):
+    if criterion.path is None:
+        # No path: a free-form `check`, judged via the phase's gate_by.
+        detail = criterion.check or "no path given; not machine-checkable"
+        return CriterionResult(criterion_id, "artifact", "pending", detail=detail, judge=fallback_judge)
+
+    display_path = artifact_paths.substitute_placeholders(criterion.path, run_state)
+
+    full_path, escape_issue = artifact_paths.resolve_project_path(project_root, display_path)
+    if escape_issue:
+        return CriterionResult(criterion_id, "artifact", "error", detail=escape_issue)
+
+    read_content = bool(criterion.sections) or criterion.fresh_head
+    try:
+        if read_content:
+            text = saferead.read_text(full_path, _MAX_ARTIFACT_READ_SIZE)
+        else:
+            saferead.ensure_regular_file(full_path)
+            text = None
+    except saferead.UnsafeFileReadError as exc:
+        if exc.missing:
+            return CriterionResult(criterion_id, "artifact", "fail", detail=f"{display_path}: file not found")
+        return CriterionResult(
+            criterion_id, "artifact", "error", detail=f"{display_path}: could not read: {exc}"
+        )
+
+    if criterion.fresh_head:
+        freshness_issue = _check_fresh_head(text, project_root, display_path)
+        if freshness_issue is not None:
+            return CriterionResult(criterion_id, "artifact", "fail", detail=f"{display_path}: {freshness_issue}")
+
+    if not criterion.sections:
+        return CriterionResult(criterion_id, "artifact", "pass", detail=f"{display_path}: exists")
+
+    headings = _extract_headings(text)
+    missing = [section for section in criterion.sections if section.strip().casefold() not in headings]
+    if missing:
+        return CriterionResult(
+            criterion_id, "artifact", "fail", detail=f"{display_path}: missing section(s) {missing!r}"
+        )
+    return CriterionResult(criterion_id, "artifact", "pass", detail=f"{display_path}: all sections present")
+
+
+def _tail(text):
+    return text[-_COMMAND_OUTPUT_TAIL_CHARS:]
+
+
+def _evaluate_command(criterion_id, criterion, project_root, config):
+    commands = (config.commands or {}) if config is not None else {}
+    command_str = commands.get(criterion.run)
+    if command_str is None:
+        return CriterionResult(
+            criterion_id,
+            "command",
+            "error",
+            detail=f"unknown command {criterion.run!r} (no matching config entry)",
+        )
+
+    try:
+        argv = shlex.split(command_str)
+    except ValueError as exc:
+        return CriterionResult(criterion_id, "command", "error", detail=f"{criterion.run}: could not parse: {exc}")
+
+    if not argv:
+        return CriterionResult(criterion_id, "command", "error", detail=f"{criterion.run}: empty command")
+
+    try:
+        result = subprocess.run(
+            argv,
+            cwd=str(project_root),
+            capture_output=True,
+            text=True,
+            timeout=DEFAULT_COMMAND_TIMEOUT_SECONDS,
+            shell=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        # Could not start, or timed out: no exit code, so a check that didn't run, not a failure.
+        return CriterionResult(criterion_id, "command", "error", detail=f"{criterion.run}: {exc}")
+
+    tail = _tail(result.stdout + result.stderr)
+    status = "pass" if result.returncode == 0 else "fail"
+    detail = f"exit {result.returncode}" + (f"\n{tail}" if tail else "")
+    return CriterionResult(criterion_id, "command", status, detail=detail)
+
+
+def _evaluate_criterion(
+    criterion_id, criterion, project_root, config, fallback_judge, team=None, run_state=None, workitems_provider=None,
+    scope=None,
+):
+    if isinstance(criterion, ArtifactCriterion):
+        return _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=run_state)
+    if isinstance(criterion, CommandCriterion):
+        return _evaluate_command(criterion_id, criterion, project_root, config)
+    if isinstance(criterion, WorkItemsCriterion):
+        return _evaluate_workitems(criterion_id, criterion, run_state, workitems_provider, scope)
+    if isinstance(criterion, InboxCriterion):
+        return _evaluate_inbox(criterion_id, project_root)
+    if isinstance(criterion, UnchangedCriterion):
+        return _evaluate_unchanged(criterion_id, "unchanged", _unchanged_base(run_state, scope), criterion.paths, project_root)
+    if isinstance(criterion, ReviewCriterion):
+        if team is not None and not criterion.fresh and criterion.by in team:
+            # Regulatory pack criteria load only here, so the resolver's
+            # "judge not on the team it grades" check can't see them.
+            detail = f"review judge {criterion.by!r} must not be a member of the effective team unless fresh: true"
+            return CriterionResult(criterion_id, "review", "error", detail=detail)
+        return CriterionResult(criterion_id, "review", "pending", detail=criterion.check, judge=criterion.by)
+    if isinstance(criterion, ManualCriterion):
+        return CriterionResult(criterion_id, "manual", "pending", detail=criterion.check, judge=fallback_judge)
+    raise TypeError(f"unsupported criterion type: {criterion!r}")  # pragma: no cover -- exhaustive union
+
+
+_MAX_CHANGED_PATHS_SHOWN = 10
+
+
+def _evaluate_unchanged(criterion_id, criterion_type, base, paths, project_root, excluding=()):
+    """Pass when nothing under `paths` differs from `base`, a commit or tree
+    hash; `fail` names the changed paths; `error` when there is no base or
+    git cannot do the comparison.
+    """
+    if not base:
+        return CriterionResult(criterion_id, criterion_type, "error", detail="no base recorded for this phase to compare against")
+    try:
+        changed = readonly.changed_paths(project_root, base, paths, excluding=excluding)
+    except Exception as exc:  # any failure to compute the paths must fail closed, never pass
+        detail = "cannot compare against the phase's base: " + sanitize_for_terminal(str(exc))
+        return CriterionResult(criterion_id, criterion_type, "error", detail=detail)
+    if not changed:
+        return CriterionResult(criterion_id, criterion_type, "pass", detail="unchanged since the phase began")
+    shown = [sanitize_for_terminal(path) for path in changed[:_MAX_CHANGED_PATHS_SHOWN]]
+    more = len(changed) - len(shown)
+    detail = "changed since the phase began: " + ", ".join(shown) + (f" (and {more} more)" if more else "")
+    return CriterionResult(criterion_id, criterion_type, "fail", detail=detail)
+
+
+# What a phase with subagents must leave alone unless its manifest's `may_change`
+# says otherwise: the project-local recipes and phases, the project config and
+# the rules. A read-only phase leaves the whole project alone and needs no extra check.
+_DEFAULT_UNCHANGED_ID = "unchanged"
+DEFAULT_UNCHANGED_PATHS = (".ccpr-local/", "ccpr.config.yml", ".claude/rules/**")
+
+
+def _unchanged_base(run_state, scope):
+    """What an `unchanged` check compares against: the content tree recorded
+    when the phase (or, for the DoD, the run) began, so an edit already in the
+    working tree then does not count. A run file written before the content
+    bases existed falls back to the commit base.
+    """
+    if scope == "dod":
+        return run_state.run_content_base or run_state.run_base
+    return run_state.iteration_content_base or run_state.iteration_base
+
+
+def _evaluate_default_unchanged(run_state, entry, project_root):
+    return _evaluate_unchanged(
+        _DEFAULT_UNCHANGED_ID,
+        "unchanged",
+        _unchanged_base(run_state, "phase"),
+        DEFAULT_UNCHANGED_PATHS,
+        project_root,
+        excluding=entry.manifest.may_change,
+    )
+
+
+def _evaluate_read_only(run_state, project_root):
+    baseline = run_state.read_only_baseline
+    if baseline is None or baseline.phase != run_state.phase:
+        return CriterionResult(
+            "read-only", "read-only", "error", detail="no read-only baseline recorded for this phase"
+        )
+    return _evaluate_unchanged("read-only", "read-only", baseline.tree, ["."], project_root)
+
+
+# ---------------------------------------------------------------------------
+# inbox criterion
+# ---------------------------------------------------------------------------
+
+
+def _evaluate_inbox(criterion_id, project_root):
+    open_ids = [e.fingerprint for e in inbox.list_entries(project_root, status="open")]
+    incoming = inbox.counts(project_root)["incoming"]
+    problems = []
+    if open_ids:
+        problems.append(f"{len(open_ids)} open: {', '.join(open_ids)}")
+    if incoming:
+        problems.append(f"{incoming} waiting in incoming/ -- run `ccpr inbox ingest`")
+    if problems:
+        return CriterionResult(criterion_id, "inbox", "fail", detail="; ".join(problems))
+    return CriterionResult(criterion_id, "inbox", "pass", detail="no open inbox entry, nothing waiting in incoming/")
+
+
+# ---------------------------------------------------------------------------
+# workitems criterion
+# ---------------------------------------------------------------------------
+#
+# `_OPEN_WORKITEM_STATES` is `ccpr.schema.workitem.OPEN_STATES`.
+
+
+def _workitems_provider(project_root, config):
+    """The health-checked provider a `workitems` criterion evaluates against.
+
+    A missing config, an incomplete provider config or an unreachable one all mean
+    "can't tell whether the criterion holds", so none may be recorded as a pass
+    or fail: all raise `WorkItemsUnavailableError` (unlike
+    `runs._work_items_provider()`, which keeps them as separate types).
+    """
+    if config is None:
+        raise WorkItemsUnavailableError(
+            "a 'workitems' criterion needs work_items configured in ccpr.config.yml, but no config was given"
+        )
+    try:
+        return workitems.get_checked_provider(project_root, config.work_items)
+    except workitems.ProviderUnavailableError as exc:
+        raise WorkItemsUnavailableError(str(exc)) from exc
+
+
+def _workitems_provider_if_needed(project_root, config, criteria):
+    """`_workitems_provider()`, only when `criteria` has a `workitems` criterion,
+    so other gates work with no provider configured.
+    """
+    if not any(isinstance(c, WorkItemsCriterion) for c in criteria):
+        return None
+    return _workitems_provider(project_root, config)
+
+
+def _format_workitems(items):
+    # Titles are tracker text: escaped here, so a detail row can never be
+    # forged by a newline in one (see `ccpr.commands.render.criterion_line`).
+    return ", ".join(
+        f"{sanitize_for_terminal(item.fields.id)} ({sanitize_for_terminal(item.fields.title)})" for item in items
+    )
+
+
+def _resolve_epic(run_state, provider):
+    """`(epic_item, None)` for the run's `work_item` (which must be an epic), or
+    `(None, detail)`. A missing, unknown or non-epic item is a configuration
+    problem, reported as an ordinary criterion failure rather than raised.
+    """
+    epic_id = run_state.work_item
+    if epic_id is None:
+        return None, "the run has no work item; this criterion requires the run's work_item to be an epic"
+    try:
+        item = provider.get_item(epic_id)
+    except workitems.WorkItemNotFoundError:
+        return None, f"work item {epic_id!r} not found"
+    if item.fields.type != "epic":
+        return None, f"work item {epic_id!r} is a {item.fields.type}, not an epic"
+    return item, None
+
+
+def _resolve_milestone(run_state, provider):
+    """`(milestone_name, None)` for the run's milestone, or `(None, detail)`;
+    same shape and reasoning as `_resolve_epic()`.
+    """
+    milestone = run_state.milestone
+    if not milestone:
+        return None, "the run has no milestone; this criterion requires the run's milestone to be set"
+    if milestone not in {m.name for m in provider.list_milestones()}:
+        return None, f"milestone {milestone!r} not found"
+    return milestone, None
+
+
+def _check_epic_done(criterion_id, run_state, provider, scope):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
+    epic, detail = _resolve_epic(run_state, provider)
+    if detail is not None:
+        return CriterionResult(criterion_id, "workitems", "fail", detail=detail)
+
+    open_items = [i for i in provider.list_items(epic=epic.fields.id) if i.fields.state in _OPEN_WORKITEM_STATES]
+    if open_items:
+        return CriterionResult(
+            criterion_id,
+            "workitems",
+            "fail",
+            detail=f"epic {epic.fields.id}: still open: {_format_workitems(open_items)}",
+        )
+    return CriterionResult(criterion_id, "workitems", "pass", detail=f"epic {epic.fields.id}: no open items")
+
+
+def _check_milestone_done(criterion_id, run_state, provider, scope):
+    """`pass` iff no *other* item under the run's milestone is still open.
+
+    At DoD scope the run's own `work_item` is excluded: `runs.start()` mirrored
+    it to `in-progress`, and this DoD's own passed-verdict mirror is what closes
+    it -- after this criterion, so without the exclusion a `milestone-done` DoD
+    on the run's own item could never pass. A phase-scope criterion gets no
+    exclusion: a phase gate passing never closes the item.
+    """
+    milestone, detail = _resolve_milestone(run_state, provider)
+    if detail is not None:
+        return CriterionResult(criterion_id, "workitems", "fail", detail=detail)
+
+    exclude = run_state.work_item if scope == "dod" else None
+    open_items = [
+        i
+        for i in provider.list_items(milestone=milestone)
+        if i.fields.state in _OPEN_WORKITEM_STATES and i.fields.id != exclude
+    ]
+    if open_items:
+        return CriterionResult(
+            criterion_id,
+            "workitems",
+            "fail",
+            detail=f"milestone {milestone!r}: still open: {_format_workitems(open_items)}",
+        )
+    return CriterionResult(criterion_id, "workitems", "pass", detail=f"milestone {milestone!r}: no open items")
+
+
+def _check_milestone_exists(
+    criterion_id, run_state, provider, scope
+):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
+    milestones = provider.list_milestones()
+    if not milestones:
+        return CriterionResult(criterion_id, "workitems", "fail", detail="no milestones exist yet")
+    return CriterionResult(criterion_id, "workitems", "pass", detail=f"{len(milestones)} milestone(s) exist")
+
+
+def _check_epic_planned(
+    criterion_id, run_state, provider, scope
+):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
+    epic, detail = _resolve_epic(run_state, provider)
+    if detail is not None:
+        return CriterionResult(criterion_id, "workitems", "fail", detail=detail)
+
+    items = provider.list_items(epic=epic.fields.id)
+    if not items:
+        # An empty epic has had no planning: fail rather than pass vacuously.
+        return CriterionResult(
+            criterion_id, "workitems", "fail", detail=f"epic {epic.fields.id}: nothing planned (no items yet)"
+        )
+
+    # A `wont-do` child needs no milestone; a `done` one still does (it was planned).
+    plannable = [i for i in items if i.fields.state != "wont-do"]
+    unplanned = [i for i in plannable if i.fields.milestone is None]
+    if unplanned:
+        return CriterionResult(
+            criterion_id,
+            "workitems",
+            "fail",
+            detail=f"epic {epic.fields.id}: missing a milestone: {_format_workitems(unplanned)}",
+        )
+    return CriterionResult(
+        criterion_id,
+        "workitems",
+        "pass",
+        detail=f"epic {epic.fields.id}: all {len(plannable)} plannable item(s) have a milestone",
+    )
+
+
+def _check_epic_bound(criterion_id, run_state, provider, scope):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
+    epic, detail = _resolve_epic(run_state, provider)
+    if epic is None:
+        return CriterionResult(criterion_id, "workitems", "fail", detail=detail)
+    return CriterionResult(criterion_id, "workitems", "pass", detail=f"epic {epic.fields.id} is bound to the run")
+
+
+def _resolve_sprint(run_state):
+    """`(sprint_name, None)` for the sprint recorded for the run's current
+    iteration, or `(None, detail)`; same shape and reasoning as `_resolve_epic()`.
+    """
+    if run_state.sprint is None:
+        return None, "the run has no sprint for this iteration -- start one with `ccpr sprint start`"
+    return run_state.sprint, None
+
+
+def _sprint_context(run_state, provider):
+    """`((epic, sprint), None)` or `(None, failed_result_detail)`."""
+    epic, detail = _resolve_epic(run_state, provider)
+    if detail is not None:
+        return None, detail
+    sprint, detail = _resolve_sprint(run_state)
+    if detail is not None:
+        return None, detail
+    return (epic, sprint), None
+
+
+def _check_sprint_planned(criterion_id, run_state, provider, scope):  # noqa: ARG001 -- uniform signature
+    context, detail = _sprint_context(run_state, provider)
+    if detail is not None:
+        return CriterionResult(criterion_id, "workitems", "fail", detail=detail)
+    epic, sprint = context
+    sprint_label = sanitize_for_terminal(sprint)
+
+    # Any state: this gate also runs at the end of the sprint, when every item
+    # is finished; "planned" means the sprint was given content, not that it
+    # still has open work.
+    planned = provider.list_items(epic=epic.fields.id, sprint=sprint)
+    if not planned:
+        return CriterionResult(
+            criterion_id,
+            "workitems",
+            "fail",
+            detail=f"sprint {sprint_label}: nothing planned -- no item of epic {epic.fields.id} carries it",
+        )
+    return CriterionResult(
+        criterion_id,
+        "workitems",
+        "pass",
+        detail=f"sprint {sprint_label}: {len(planned)} item(s) of epic {epic.fields.id} planned",
+    )
+
+
+def _check_sprint_done(criterion_id, run_state, provider, scope):  # noqa: ARG001 -- uniform signature
+    """`pass` iff every item of the run's epic carrying the current iteration's
+    sprint is finished. The detail is the verdict per story: a header, then one
+    row per item of the sprint (finished or not).
+    """
+    context, detail = _sprint_context(run_state, provider)
+    if detail is not None:
+        return CriterionResult(criterion_id, "workitems", "fail", detail=detail)
+    epic, sprint = context
+    sprint_label = sanitize_for_terminal(sprint)
+
+    items = provider.list_items(epic=epic.fields.id, sprint=sprint)
+    if not items:
+        return CriterionResult(
+            criterion_id,
+            "workitems",
+            "pass",
+            detail=f"sprint {sprint_label}: no item of epic {epic.fields.id} carries it",
+        )
+
+    open_items = [i for i in items if i.fields.state in _OPEN_WORKITEM_STATES]
+    rows = [
+        f"- {sanitize_for_terminal(i.fields.id)} [{sanitize_for_terminal(i.fields.state)}] "
+        f"{sanitize_for_terminal(i.fields.title)}"
+        for i in items
+    ]
+    if open_items:
+        header = f"sprint {sprint_label}: still open: {_format_workitems(open_items)}"
+        status = "fail"
+    else:
+        header = f"sprint {sprint_label}: all {len(items)} item(s) of epic {epic.fields.id} finished"
+        status = "pass"
+    return CriterionResult(criterion_id, "workitems", status, detail="\n".join([header, *rows]))
+
+
+_WORKITEMS_CHECKS = {
+    "epic-done": _check_epic_done,
+    "milestone-done": _check_milestone_done,
+    "milestone-exists": _check_milestone_exists,
+    "epic-planned": _check_epic_planned,
+    "epic-bound": _check_epic_bound,
+    "sprint-planned": _check_sprint_planned,
+    "sprint-done": _check_sprint_done,
+}
+
+
+def _evaluate_workitems(criterion_id, criterion, run_state, provider, scope):
+    try:
+        return _WORKITEMS_CHECKS[criterion.check](criterion_id, run_state, provider, scope)
+    except workitems.WorkItemError as exc:
+        # Provider trouble after the up-front health check, not a criterion result.
+        raise WorkItemsUnavailableError(f"{criterion.check}: {exc}") from exc
+
+
+# ---------------------------------------------------------------------------
+# regulatory packs
+# ---------------------------------------------------------------------------
+
+
+def _ccpr_root(resolution):
+    source = next((s for s in resolution.sources if s.kind == "ccpr"), None)
+    return source.root if source is not None else None
+
+
+def load_regulatory_pack(ccpr_root, pack_name):
+    """Load and validate `<ccpr_root>/regulatory/<pack_name>.md`, or raise
+    `UnknownRegulatoryPackError`. Public because `ccpr.commands.config_cmd`
+    pre-checks a `regulatory` answer with the same resolution.
+
+    `pack_name` is config-supplied and must be a plain kebab-case id before any
+    filesystem join: an absolute-looking name would discard `ccpr_root`
+    (pathlib `/`), a traversal segment could escape `regulatory/`.
+    """
+    if ccpr_root is None or not ID_PATTERN.match(pack_name):
+        raise UnknownRegulatoryPackError(f"unknown regulatory pack {pack_name!r}")
+
+    path = Path(ccpr_root) / "regulatory" / f"{pack_name}.md"
+    if not path.is_file():
+        raise UnknownRegulatoryPackError(f"unknown regulatory pack {pack_name!r}: no such file {path}")
+
+    result = document.load_markdown_document(path, RegulatoryPack)
+    if not result.ok:
+        details = "; ".join(issue.format() for issue in result.issues)
+        raise UnknownRegulatoryPackError(f"regulatory pack {pack_name!r} is invalid: {details}")
+    return result.document
+
+
+def _regulatory_criteria(resolution, config, phase_tags):
+    """`[(criterion_id, Criterion), ...]` for every criterion of the packs in
+    `config.regulatory` whose tags intersect `phase_tags`.
+    """
+    if config is None or not config.regulatory:
+        return []
+
+    ccpr_root = _ccpr_root(resolution)
+    phase_tag_set = set(phase_tags)
+    entries = []
+    for pack_name in config.regulatory:
+        pack = load_regulatory_pack(ccpr_root, pack_name)
+        for i, criterion_entry in enumerate(pack.criteria):
+            if phase_tag_set & set(criterion_entry.tags):
+                entries.append((f"regulatory:{pack.id}[{i}]", criterion_entry.criterion))
+    return entries
+
+
+# ---------------------------------------------------------------------------
+# assembling and running the full criteria set for the current gate
+# ---------------------------------------------------------------------------
+
+
+def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config):
+    # `(criterion_id, criterion, team)` in evaluation order; `team` is set only for
+    # regulatory pack criteria, whose judge the resolver could not check up front.
+    if scope == "phase":
+        scoped = [(f"exit[{i}]", criterion, None) for i, criterion in enumerate(entry.manifest.exit)]
+        regulatory = _regulatory_criteria(resolution, config, entry.manifest.tags)
+        scoped.extend((criterion_id, criterion, entry.team) for criterion_id, criterion in regulatory)
+    else:
+        scoped = [(f"dod[{i}]", criterion, None) for i, criterion in enumerate(resolved.recipe.dod or [])]
+    fallback_judge = entry.manifest.gate_by if scope == "phase" else None
+    workitems_provider = _workitems_provider_if_needed(project_root, config, [c for _, c, _ in scoped])
+
+    results = [
+        _evaluate_criterion(
+            criterion_id,
+            criterion,
+            project_root,
+            config,
+            fallback_judge,
+            team=team,
+            run_state=run_state,
+            workitems_provider=workitems_provider,
+            scope=scope,
+        )
+        for criterion_id, criterion, team in scoped
+    ]
+    if scope == "phase" and entry.manifest.read_only:
+        results.append(_evaluate_read_only(run_state, project_root))
+    elif scope == "phase" and entry.team and not entry.manifest.read_only:
+        results.append(_evaluate_default_unchanged(run_state, entry, project_root))
+    return results
+
+
+def _compute_verdict(criteria):
+    if any(c.status == "pending" for c in criteria):
+        return None
+    if any(c.status in ("fail", "error") for c in criteria):
+        return "failed"
+    return "passed"
+
+
+def _inbox_counts(project_root):
+    return inbox.counts(project_root)
+
+
+# ---------------------------------------------------------------------------
+# public API: evaluate() / record()
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Evaluation:
+    """One evaluation of the due gate: what `record()` needs, so the criteria
+    are run exactly once however the caller proceeds. `report` is the
+    unrecorded `GateReport` (verdict `None` while any criterion is pending).
+    """
+
+    resolution: object
+    project_root: object
+    run_state: object
+    scope: str  # "phase" | "dod"
+    criteria: list  # list[CriterionResult], machine results as computed now
+    report: GateReport
+
+
+def evaluate(resolution, project_root, run_id, config):
+    """Run every machine-checkable criterion of the gate that is due (phase exit
+    or DoD) once. Never writes. Raises `NotGateDueError`, `GateDecisionPendingError`
+    or `UnknownRegulatoryPackError`.
+    """
+    resolved, run_state, scope, entry = _scope(resolution, project_root, run_id)
+    criteria = _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config)
+    report = GateReport(
+        recipe=run_state.recipe,
+        phase=run_state.phase,
+        scope=scope,
+        attempt=run_state.gate_attempts + 1,
+        criteria=criteria,
+        verdict=_compute_verdict(criteria),
+        inbox=_inbox_counts(project_root),
+    )
+    return Evaluation(resolution, project_root, run_state, scope, criteria, report)
+
+
+def _last_gate(run_state, verdict, attempt, failed_ids):
+    """The verdict as recorded, with the phase and iteration it was reached in so a
+    later read cannot mistake an earlier phase's verdict for the current phase's.
+    """
+    return LastGate(
+        verdict=verdict,
+        attempt=attempt,
+        failed=failed_ids,
+        at=datetime.now(timezone.utc).isoformat(),
+        phase=run_state.phase,
+        iteration=run_state.iteration,
+    )
+
+
+def _gate_decision(run_state, scope, attempt):
+    phase = run_state.phase
+    return Decision(
+        id=run_state.new_decision_id(),
+        question=(
+            f"{'Phase ' + repr(phase) if scope == 'phase' else 'The definition of done'}'s gate has failed "
+            f"{attempt} times in a row -- how should this run proceed?"
+        ),
+        options=list(_GATE_DECISION_OPTIONS),
+        state="open",
+        kind=f"{scope}-gate",
+    )
+
+
+def _record_failure(project_root, run_id, run_state, scope, attempt, last_gate):
+    detail = f"phase: {run_state.phase}\nattempt: {attempt}"
+    if attempt >= FAILURE_STREAK_FOR_DECISION:
+        decision = _gate_decision(run_state, scope, attempt)
+        runs.update(
+            project_root,
+            run_id,
+            "gate-fail",
+            f"{detail}\ndecision: {decision.id}",
+            last_gate=last_gate,
+            gate_attempts=attempt,
+            decisions=[*run_state.decisions, decision],
+        )
+    else:
+        runs.update(project_root, run_id, "gate-fail", detail, last_gate=last_gate, gate_attempts=attempt)
+
+
+def _advance(resolution, project_root, run_id, scope, config, *, provider=None, last_gate=None):
+    """Act on a passed verdict; returns `(closed, result, handoff)`.
+
+    A passed DoD always closes (`result="done"`, `mirror="done"`). A passed phase
+    gate closes only if `flow.gate_passed()` returns `RunFinished`, else it
+    advances the run. `config` supplies `work_items_config` for the mirror (see
+    `runs.close()`).
+
+    `last_gate`, if given, is recorded by the commit of the transition or close.
+
+    `provider`, if given, is forwarded to the DoD-scope `close()` (the caller
+    already resolved and health-checked it). Ignored for phase scope, where
+    `flow.gate_passed()` resolves its own and can't reach an ending outcome from
+    `pass-with-conditions` anyway.
+    """
+    work_items_config = config.work_items if config else None
+
+    if scope == "dod":
+        runs.close(
+            project_root, run_id, result="done", work_items_config=work_items_config, mirror="done",
+            provider=provider, last_gate=last_gate,
+        )
+        return True, "done", None
+
+    outcome = flow.gate_passed(
+        resolution, project_root, run_id, work_items_config=work_items_config, last_gate=last_gate
+    )
+    if isinstance(outcome, flow.RunFinished):
+        return True, outcome.result, outcome.handoff
+    return False, None, None
+
+
+def record(evaluation, config, judgements=None):
+    """Act on `evaluation`: merge `judgements` (`{criterion_id: (passed, note)}`)
+    into the criteria it reports `pending`, then advance the run or record the
+    failure, `last_gate` included in that one commit.
+
+    The machine results are the ones `evaluate()` just computed, and a
+    judgement is consulted only for a criterion pending in that evaluation, so
+    it can't override a machine result. Raises `NotGateDueError` if the run
+    changed since the evaluation (another session gated it, a decision was
+    added; nothing written) and `MissingJudgementError` (nothing written).
+    """
+    judgements = judgements or {}
+    resolution, project_root, run_state = evaluation.resolution, evaluation.project_root, evaluation.run_state
+    scope, criteria, run_id = evaluation.scope, evaluation.criteria, run_state.run
+    if runs.load_run(project_root, run_id) != run_state:
+        raise NotGateDueError(
+            f"run {run_id!r} changed since the gate was evaluated; run the gate again"
+        )
+
+    final_criteria = []
+    for result in criteria:
+        if result.status != "pending":
+            final_criteria.append(result)
+            continue
+        if result.id not in judgements:
+            raise MissingJudgementError(f"criterion {result.id!r} is pending and needs a judgement")
+        passed, note = judgements[result.id]
+        final_criteria.append(dataclasses.replace(result, status="pass" if passed else "fail", detail=note))
+
+    verdict = _compute_verdict(final_criteria)
+    attempt = evaluation.report.attempt
+    failed_ids = [c.id for c in final_criteria if c.status in ("fail", "error")]
+
+    last_gate = _last_gate(run_state, verdict, attempt, failed_ids)
+
+    closed, close_result, handoff = False, None, None
+    if verdict == "passed":
+        closed, close_result, handoff = _advance(
+            resolution, project_root, run_id, scope, config, last_gate=last_gate
+        )
+    else:
+        _record_failure(project_root, run_id, run_state, scope, attempt, last_gate)
+
+    return dataclasses.replace(
+        evaluation.report,
+        criteria=final_criteria,
+        verdict=verdict,
+        closed=closed,
+        result=close_result,
+        handoff=handoff,
+    )
+
+
+# ---------------------------------------------------------------------------
+# resolving a gate decision opened after three consecutive failures
+# ---------------------------------------------------------------------------
+
+
+def _validate_linked_items(provider, item_ids):
+    """Every `--item` id must exist and be in an open state (`OPEN_STATES`); linking only records
+    the id and never modifies the item.
+    """
+    for item_id in item_ids:
+        item = provider.get_item(item_id)  # raises WorkItemNotFoundError
+        if item.fields.state not in _OPEN_WORKITEM_STATES:
+            raise LinkedWorkItemNotOpenError(
+                f"linked work item {item_id!r} is {item.fields.state!r}, not one of {'/'.join(_OPEN_WORKITEM_STATES)}"
+            )
+
+
+def decide(resolution, project_root, run_id, decision_id, option, *, items=None, config=None):
+    """Apply a human's choice on an open decision; the one entry for every kind.
+
+    The decision, its state and the option are validated here once (`GateError`),
+    then a `repeat` decision goes to `flow.apply_repeat_decision()` and a gate
+    decision (`phase-gate`/`dod-gate`) to `_decide_gate()`. Returns a `DecideOutcome`.
+    """
+    run_state = runs.load_run(project_root, run_id)
+    if run_state.status != "open":
+        raise runs.RunNotOpenError(f"run {run_id!r} is not open")
+
+    decision = next((d for d in run_state.decisions if d.id == decision_id), None)
+    if decision is None:
+        raise GateError(f"unknown decision {decision_id!r}")
+    if decision.state != "open":
+        raise GateError(f"decision {decision_id!r} is not open")
+    if option not in decision.options:
+        raise GateError(f"{option!r} is not one of decision {decision_id!r}'s options {decision.options}")
+
+    if decision.kind == "repeat":
+        return DecideOutcome(
+            run_state=flow.apply_repeat_decision(resolution, project_root, run_id, decision, option)
+        )
+    return _decide_gate(
+        resolution, project_root, run_id, run_state, decision, option,
+        items=items, config=config,
+    )
+
+
+def _decide_gate(resolution, project_root, run_id, run_state, decision, option, *, items, config):
+    """Apply a human's choice on a gate decision opened by `record()`'s
+    third consecutive failure.
+
+    `config` supplies `work_items_config` for the close mirror (`abort` mirrors
+    the work item back to "open", a DoD `pass-with-conditions` to "done").
+
+    `retry` clears the decision and resets `gate_attempts` to 0. `abort` closes
+    the run (`result="aborted"`).
+
+    `pass-with-conditions` needs at least one `items` id (an existing, open work
+    item, linked only and never modified; the caller creates it first).
+    Everything is validated before anything is written, so an unreachable
+    tracker or bad id leaves the decision open (`WorkItemsUnavailableError`,
+    `LinkedWorkItemNotOpenError`, `workitems.WorkItemNotFoundError`). A phase
+    scope also checks that the phase's declared outputs are committable at the
+    pass. The ids go to `RunState.deferred_items`, a `passed_with_conditions`
+    verdict is recorded, then the call proceeds like an ordinary pass, except a
+    phase scope with an ending outcome raises `PassWithConditionsClosesTheRunError`.
+    See docs/adr/0002-work-items-and-conditional-gate-passes.md.
+    """
+    decision_id = decision.id
+
+    if option == "abort":
+        # Nothing is written before the close: `runs.close()` resolves and
+        # health-checks the mirror provider first and restores the run file if
+        # its commit fails, so a failed abort leaves the decision open. The
+        # choice is recorded in the close commit.
+        runs.close(
+            project_root,
+            run_id,
+            result="aborted",
+            work_items_config=config.work_items if config else None,
+            mirror="open",
+            detail=f"decision: {decision_id} -> abort",
+        )
+        return DecideOutcome(run_state=None)
+
+    decided = dataclasses.replace(decision, state="decided", choice=option)
+    new_decisions = [decided if d.id == decision_id else d for d in run_state.decisions]
+
+    if option == "retry":
+        runs.update(
+            project_root, run_id, "gate-decision", f"decision: {decision_id} -> {option}",
+            decisions=new_decisions, gate_attempts=0,
+        )
+        return DecideOutcome(run_state=runs.load_run(project_root, run_id))
+
+    items = items or []
+    if not items:
+        raise PassWithConditionsRequiresConditionsError("pass-with-conditions requires at least one --item")
+
+    # Checked before any write and without `_scope()`: while the decision is still
+    # open `flow.next_action()` reports `DecisionPending`, so `_scope()` would
+    # raise.
+    is_phase_scope = decision.kind == "phase-gate"
+    if is_phase_scope:
+        resolved_recipe = resolution.recipe(run_state.recipe)
+        entry = resolved_recipe.entry(run_state.phase) if resolved_recipe else None
+        if entry is not None and entry.outcomes and run_state.outcome is not None:
+            target = entry.outcomes[run_state.outcome]
+            if target != "continue":
+                raise PassWithConditionsClosesTheRunError(
+                    f"phase {run_state.phase!r}'s recorded outcome {run_state.outcome!r} ends the run "
+                    f"({target!r}) -- pass-with-conditions would close it in this same call; use "
+                    "'abort' instead, or 'retry' to keep working the phase toward a "
+                    "continuing outcome"
+                )
+        if entry is not None:
+            # `flow.gate_passed()` refuses these after the decision is written.
+            flow.require_usable_phase_outputs(entry, project_root, run_state)
+
+    # Resolved and health-checked once, before any write.
+    provider = _workitems_provider(project_root, config)
+
+    _validate_linked_items(provider, items)
+
+    last_gate = _last_gate(run_state, "passed_with_conditions", run_state.gate_attempts, [])
+    runs.update(
+        project_root,
+        run_id,
+        "gate-decision",
+        f"decision: {decision_id} -> pass-with-conditions",
+        decisions=new_decisions,
+        deferred_items=[*run_state.deferred_items, *items],
+        last_gate=last_gate,
+    )
+
+    _resolved, _run_state, scope, _entry = _scope(resolution, project_root, run_id)
+    try:
+        _advance(resolution, project_root, run_id, scope, config, provider=provider)
+    except (EngineError, OSError) as exc:
+        # The gate-decision commit above is in; see `PassWithConditionsRunNotClosedError`.
+        raise PassWithConditionsRunNotClosedError(
+            f"pass-with-conditions for decision {decision_id!r} was recorded (work item(s) {items} "
+            f"linked), but closing the run failed: {exc} -- retry with an ordinary gate call once the "
+            "problem is fixed (link the item(s) above with --item if a new gate decision opens in the meantime)"
+        ) from exc
+    return DecideOutcome(run_state=None)

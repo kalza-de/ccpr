@@ -17,9 +17,9 @@ TICKET_ID_RE = re.compile(r"\bIC-\d+\b|\bT\d{2}\b")
 
 
 def _production_files():
-    files = list((REPO_ROOT / "scripts" / "ccpr").rglob("*.py"))
+    files = list((REPO_ROOT / "src" / "ccpr").rglob("*.py"))
     files += (REPO_ROOT / "hooks").rglob("*.py")
-    vendor = REPO_ROOT / "scripts" / "ccpr" / "_vendor"
+    vendor = REPO_ROOT / "src" / "ccpr" / "_vendor"
     return sorted(p for p in files if vendor not in p.parents)
 
 

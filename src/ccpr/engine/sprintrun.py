@@ -1,0 +1,425 @@
+"""The sprint runner: one fresh, headless `claude` session per item of the sprint.
+
+`ccpr sprint run` takes the next pickable item (`sprintitems`), starts a session
+that follows the `unattended` step's file for exactly that item, and looks at the
+item afterwards. The session's own work (build, review, accept, ask) is done by
+the roles and the `ccpr item` commands; the runner only judges the outcome:
+
+    done                                  next item
+    open with a new `## Open Questions` entry   parked, next item
+    anything else (crash, timeout, silence)     the runner asks "session ended without
+                                                result", which parks the item
+
+Sessions run `--permission-mode acceptEdits` (file edits without a prompt; every
+other command still goes through the project's allowlist and the hooks, and a
+denied command ends up as a question like any other) with `--add-dir` for the
+directory the item worktrees live in. They are bound to the run through the
+existing session binding, never through a second mechanism. Nothing runs in
+parallel and nothing is retried. Session output goes to a log under the git
+common dir (local, never committed).
+"""
+
+import os
+import shutil
+import signal
+import subprocess
+import time
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+from ..errors import EngineError
+from ..schema.workitem import TERMINAL_STATES
+from . import flow, gitops, itemflow, runs, session, sprintitems, stepdocs
+
+CLAUDE_BIN_ENV = "CCPR_CLAUDE_BIN"  # a test hook: the binary to run instead of `claude`
+DEFAULT_TIMEOUT_SECONDS = 3 * 60 * 60
+_KILL_GRACE_SECONDS = 5
+
+
+# The states a runner session moves items through; a tracker that cannot write one of them stops it up front.
+RUNNER_STATES = ("open", "in-progress", "resolved", "done")
+
+
+class RunnerRefusedError(EngineError):
+    """The runner may not start: wrong step, unsafe checkout, no `claude`."""
+
+
+@dataclass
+class SprintRunResult:
+    done: list = field(default_factory=list)  # item ids
+    parked: list = field(default_factory=list)  # (item id, first line of the reason)
+    closed: list = field(default_factory=list)  # (item id, what happened) -- ended by the session itself
+    stopped: str | None = None  # why the runner stopped before the step was complete
+    step_done: bool = False
+    interrupted: bool = False
+    interrupted_item: str | None = None  # the item whose session was running when the runner was interrupted
+
+    @property
+    def ok(self):
+        return self.stopped is None and self.step_done
+
+
+def find_claude(env=None):
+    env = os.environ if env is None else env
+    override = env.get(CLAUDE_BIN_ENV)
+    found = override if override else shutil.which("claude")
+    if not found or not os.access(found, os.X_OK):
+        raise RunnerRefusedError(
+            f"the `claude` binary was not found ({'$' + CLAUDE_BIN_ENV + '=' + override if override else 'not on PATH'}) "
+            "-- install Claude Code or fix PATH"
+        )
+    return found
+
+
+def check_main_checkout(project_root, expected_branch=None):
+    """The same conditions `phases/p5-sprint/build.md` demands before each item:
+    on a branch (the integration branch), not an `item/*` one, clean, no git
+    operation in progress; with `expected_branch`, also that very branch (a
+    session must leave the checkout on the branch the runner started on).
+    Raises `RunnerRefusedError` (or the git error); returns the branch name.
+    """
+    gitops.ensure_git_idle(project_root)
+    gitops.ensure_not_on_item_branch(project_root)
+    branch = gitops.current_branch(project_root)
+    if branch is None:
+        raise RunnerRefusedError("the main checkout is on a detached HEAD, not on its integration branch")
+    if expected_branch is not None and branch != expected_branch:
+        raise RunnerRefusedError(f"the main checkout is on {branch!r}, the runner started on {expected_branch!r}")
+    if gitops.has_uncommitted_changes(project_root):
+        raise RunnerRefusedError("the main checkout has uncommitted changes -- commit or stash them first")
+    return branch
+
+
+# What only a human changes (ADR 0001): a commit that is not the engine's own must not touch it.
+_PROTECTED_PREFIXES = (".ccpr-state/", ".claude/", ".ccpr-local/")
+_PROTECTED_FILES = ("ccpr.config.yml", ".ccpr")
+_ENGINE_COMMIT_PREFIX = "chore(ccpr):"
+
+
+def protected_path_changes(project_root, base, head="HEAD"):
+    """`[(sha, path)]` of protected paths (`.ccpr-state/`, `.claude/`, `.ccpr-local/`,
+    `ccpr.config.yml`, the `.ccpr` submodule pointer; not the agents' memory under
+    `.claude/agent-memory/`) changed in `base..head` by any
+    commit that is not an engine commit (`chore(ccpr): ...`), merged-in ones included.
+    """
+    found = []
+    for sha, subject, paths in gitops.commit_paths_in_range(project_root, base, head):
+        if subject.startswith(_ENGINE_COMMIT_PREFIX):
+            continue
+        found.extend(
+            (sha, path)
+            for path in paths
+            if (path in _PROTECTED_FILES or path.startswith(_PROTECTED_PREFIXES))
+            and not path.startswith(f"{gitops.AGENT_MEMORY_DIR}/")
+        )
+    return found
+
+
+def merged_with_own_commits(project_root, item_id, base=None):
+    """Whether the work of `item/<id>` landed: its merge commit (named `(<id>)`, as
+    build.md writes it) is in the history (`base..HEAD` with `base`, else all of it)
+    and, if the branch still exists, it is merged into HEAD. A branch that merely
+    points at an integration commit (a fresh one, no commits of its own) is an
+    ancestor of HEAD too, so ancestry alone proves nothing.
+    """
+    branch = f"{gitops.ITEM_BRANCH_PREFIX}{item_id}"
+    if gitops.branch_exists(project_root, branch) and not gitops.is_ancestor(project_root, branch, "HEAD"):
+        return False
+    return any(f"({item_id})" in subject for subject in gitops.merge_subjects(project_root, base, "HEAD"))
+
+
+def done_is_merged(project_root, item_id, base):
+    """Whether an item that reads `done` went through the build flow: its merge
+    commit is in `base..HEAD` (and the branch, if it still exists, is merged).
+    """
+    return merged_with_own_commits(project_root, item_id, base)
+
+
+def unattended_step(resolution, project_root, run_id):
+    """`(run_state, StepInfo)` of the run's current unattended step; refuses when
+    the run is not open or its current step does not declare `unattended: true`.
+    """
+    run_state = runs.load_run(project_root, run_id)
+    if run_state.status != "open":
+        raise runs.RunNotOpenError(f"run {run_id!r} is {run_state.status!r}, not open")
+    resolved = resolution.recipe(run_state.recipe)
+    if resolved is None:
+        raise runs.RecipeNotFoundError(f"unknown recipe {run_state.recipe!r} for run {run_id!r}")
+    action = flow.next_action(resolved, run_state)
+    infos = stepdocs.current_steps(resolved, action, project_root)
+    unattended = [info for info in infos if info.unattended]
+    if not unattended:
+        names = ", ".join(info.id for info in infos) or f"none (next action: {type(action).__name__})"
+        raise RunnerRefusedError(
+            f"run {run_id!r} is not at a step that declares `unattended: true` (current step: {names}) -- "
+            "`ccpr sprint run` only runs such a step"
+        )
+    return run_state, unattended[0]
+
+
+# Exactly the command forms `phases/p5-sprint/build.md` uses, no wider (a test derives the git
+# commands from build.md and checks every one is covered and that push, reset, clean, config,
+# `branch -D` and `worktree prune` are not). `*` as in `claude --help`: `Bash(git diff *)`.
+_ALLOWED_COMMANDS = (
+    "ccpr", ".ccpr/bin/ccpr",
+    "git status", "git diff", "git log", "git add", "git commit", "git merge", "git rebase",
+    "git branch --list", "git branch --merged", "git branch --show-current", "git branch -d",
+    "git worktree add", "git worktree remove", "git worktree list",
+    "cd",  # `cd <worktree> && <command>`: Claude Code checks each part of a compound on its own
+)
+
+
+def allowed_tools(test_command=None):
+    """The `--allowedTools` rules of a runner session, and nothing the session
+    could not do without: a headless `claude -p` cannot ask, so a Bash command no
+    rule allows is denied (and becomes a question in the ticket). Scoped to the
+    sessions the runner starts; no project setting changes. Each command is
+    allowed bare and with arguments. The test command runs as
+    `cd <worktree> && <commands.tests>`.
+    """
+    commands = list(_ALLOWED_COMMANDS)
+    if test_command and test_command.strip():
+        commands.append(test_command.strip())
+    return [rule for command in commands for rule in (f"Bash({command})", f"Bash({command} *)")]
+
+
+def worktrees_dir(project_root):
+    """Where the item worktrees live (see build.md): next to the project."""
+    root = Path(project_root).resolve()
+    return root.parent / f"{root.name}.worktrees"
+
+
+def _log_dir(project_root, run_id):
+    return gitops.common_dir(project_root) / "ccpr" / "runner" / run_id
+
+
+def _first_line(entry):
+    return entry.split("\n", 1)[0]
+
+
+def _branch_note(project_root, item_id, start_branch):
+    """Whether the item's branch landed in the start branch, for the park text: a
+    human reading a parked ticket needs to know if the work is already merged.
+    """
+    branch = f"{gitops.ITEM_BRANCH_PREFIX}{item_id}"
+    if not gitops.branch_exists(project_root, branch):
+        if merged_with_own_commits(project_root, item_id):
+            return f"branch {branch} was merged into {start_branch} and deleted"
+        return f"branch {branch} does not exist"
+    if not gitops.is_ancestor(project_root, branch, "HEAD"):
+        return f"branch {branch} is not merged"
+    if merged_with_own_commits(project_root, item_id):
+        return f"branch {branch} is merged into {start_branch}"
+    return f"branch {branch} exists with no commits of its own"
+
+
+def _item_prompt(run_id, info, item_id):
+    return (
+        f"Sprint run {run_id}, step {info.id}. Follow the step file {info.document} for exactly one item: {item_id}. "
+        "Do that item, record it as the step file says, and stop. Do not look for another item and do not mark the "
+        f"step done."
+    )
+
+
+def _final_prompt(run_id, info):
+    return (
+        f"Sprint run {run_id}, step {info.id}. `ccpr sprint next-item` reports nothing pickable. Complete the step as "
+        f"the step file {info.document} describes under \"Done\": record the sprint document sections if no item was "
+        f"built and run `ccpr step done {info.id}`. Do not build any item."
+    )
+
+
+def run_session(argv, cwd, log_path, timeout):
+    """Run one session to its end; returns its exit code, or `"timeout"` after
+    killing it (its whole process group). Output goes to `log_path`, stdin is
+    closed. An interrupt kills the child too, then propagates.
+    """
+    with open(log_path, "wb") as log:
+        process = subprocess.Popen(
+            argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            start_new_session=True,
+        )
+        try:
+            return process.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill_group(process)
+            return "timeout"
+        except BaseException:
+            _kill_group(process)
+            raise
+
+
+def _kill_group(process):
+    """SIGTERM the session's process group, wait for the leader, then SIGKILL the
+    group once more whatever the leader did: a grandchild that ignored SIGTERM
+    must not outlive the runner. A second interrupt during the cleanup is held
+    back until the group is dead.
+    """
+    interrupted = False
+    try:
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(process.pid, sig)
+            except ProcessLookupError:
+                pass
+            deadline = time.monotonic() + (_KILL_GRACE_SECONDS if sig == signal.SIGTERM else 1)
+            while process.poll() is None and time.monotonic() < deadline:
+                try:
+                    time.sleep(0.05)
+                except KeyboardInterrupt:
+                    interrupted = True
+        process.wait()
+    finally:
+        if interrupted:
+            raise KeyboardInterrupt
+
+
+def run_sprint(
+    resolution, project_root, run_id, make_provider, *, claude_bin, timeout, say=None, run_session=run_session,
+    test_command=None,
+):
+    """Run the sprint's pickable items one by one, then the closing session.
+
+    `make_provider()` returns a work-item provider; it is called afresh before every
+    read of the sprint, because a session changes items behind the runner's back and
+    a provider may cache its listing (the tracker one does, until its own next write).
+
+    Raises `RunnerRefusedError` before anything starts; afterwards every problem
+    ends the loop with `SprintRunResult.stopped` set, never an exception, so the
+    caller can still print the summary.
+    """
+    say = say or (lambda line: print(line, flush=True))
+    run_state, info = unattended_step(resolution, project_root, run_id)
+    if run_state.sprint is None:
+        raise RunnerRefusedError(f"run {run_id!r} has no sprint for this iteration -- run `ccpr sprint start` first")
+    sprint = run_state.sprint
+    make_provider().check_states_settable(RUNNER_STATES)
+    start_branch = check_main_checkout(project_root)
+    common = gitops.common_dir(project_root)
+    logs = _log_dir(project_root, run_id)
+    logs.mkdir(parents=True, exist_ok=True)
+    worktrees = worktrees_dir(project_root)
+    worktrees.mkdir(parents=True, exist_ok=True)
+
+    result = SprintRunResult()
+    started = set()
+    current_item = None
+
+    def start_session(label, prompt):
+        session_id = str(uuid.uuid4())
+        session.bind(project_root, session_id, run_id)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        log_path = logs / f"{stamp}-{label}.log"
+        argv = [
+            claude_bin, "-p", "--permission-mode", "acceptEdits", "--allowedTools", *allowed_tools(test_command),
+            "--add-dir", str(worktrees), "--session-id", session_id, "--", prompt,
+        ]
+        return run_session(argv, project_root, log_path, timeout), log_path
+
+    def stop_if_unsafe(log_path, head_before, item_id=None):
+        """After a session: the checkout must be as the runner left it, and no
+        non-engine commit may have touched what only a human changes. Returns the
+        reason to stop, or `None`.
+        """
+        try:
+            check_main_checkout(project_root, start_branch)
+        except EngineError as exc:
+            return f"{exc}; log: {log_path}"
+        changed = protected_path_changes(project_root, head_before)
+        if changed:
+            paths = ", ".join(sorted({path for _sha, path in changed}))
+            return f"a session changed protected paths ({paths}); a human must look; log: {log_path}"
+        return None
+
+    try:
+        while True:
+            check_main_checkout(project_root, start_branch)
+            current = runs.load_run(project_root, run_id)
+            if current.status != "open":
+                result.stopped = f"run {run_id!r} is {current.status!r}, not open"
+                return result
+            provider = make_provider()
+            picked = sprintitems.next_item(provider, sprint)
+            if info.id in current.steps_done:
+                if picked.item is not None:
+                    result.stopped = (
+                        f"step {info.id!r} was marked done by a session while {picked.item.fields.id} is still pickable"
+                    )
+                    return result
+                result.step_done = True
+                return result
+            if picked.item is None:
+                break
+            item_id = picked.item.fields.id
+            if item_id in started:
+                result.stopped = f"loop guard: {item_id} was already started in this run"
+                return result
+            started.add(item_id)
+            current_item = item_id
+            questions_before = len(itemflow.section_entries(picked.item.body, itemflow.QUESTIONS_HEADING))
+            head_before = gitops.rev_parse_head(project_root)
+            say(f"{item_id}: starting a session")
+            code, log_path = start_session(item_id, _item_prompt(run_id, info, item_id))
+            say(f"{item_id}: session ended (exit {code}); log: {log_path}")
+
+            current_item = None
+            unsafe = stop_if_unsafe(log_path, head_before, item_id)
+            if unsafe is not None:
+                result.stopped = unsafe
+                return result
+
+            provider = make_provider()
+            after = provider.get_item(item_id)
+            state = after.fields.state
+            entries = itemflow.section_entries(after.body, itemflow.QUESTIONS_HEADING)
+            if after.fields.sprint != sprint:
+                result.closed.append((item_id, "left the sprint"))
+                say(f"{item_id}: left the sprint")
+            elif state == "done":
+                if not done_is_merged(project_root, item_id, head_before):
+                    result.stopped = (
+                        f"{item_id} is done but item/{item_id} is not merged into {start_branch!r} -- "
+                        f"something set it done without the build flow; a human must look; log: {log_path}"
+                    )
+                    return result
+                result.done.append(item_id)
+                say(f"{item_id}: done")
+            elif state in TERMINAL_STATES:
+                result.closed.append((item_id, f"closed by session: {state}"))
+                say(f"{item_id}: closed by session: {state}")
+            elif state == "open" and len(entries) > questions_before:
+                result.parked.append((item_id, _first_line(entries[-1])))
+                say(f"{item_id}: parked with a question")
+            else:
+                reason = (
+                    f"session ended without result (exit {code}, state {state}); "
+                    f"{_branch_note(project_root, item_id, start_branch)}; log: {log_path.relative_to(common)}"
+                )
+                try:
+                    itemflow.ask(provider, item_id, reason)
+                except EngineError as exc:
+                    result.stopped = f"could not park {item_id}: {exc}"
+                    return result
+                result.parked.append((item_id, reason))
+                say(f"{item_id}: parked, {reason}")
+
+        say("nothing pickable: starting the closing session")
+        head_before = gitops.rev_parse_head(project_root)
+        code, log_path = start_session("final", _final_prompt(run_id, info))
+        say(f"closing session ended (exit {code}); log: {log_path}")
+        unsafe = stop_if_unsafe(log_path, head_before)
+        if unsafe is not None:
+            result.stopped = unsafe
+            return result
+        result.step_done = info.id in runs.load_run(project_root, run_id).steps_done
+        if not result.step_done:
+            result.stopped = f"step {info.id!r} is not done after the closing session; log: {log_path}"
+    except KeyboardInterrupt:
+        result.stopped = "interrupted"
+        result.interrupted = True
+        result.interrupted_item = current_item
+    except Exception as exc:  # noqa: BLE001 -- the summary must always print
+        result.stopped = f"{type(exc).__name__}: {exc}"
+    return result

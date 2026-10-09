@@ -1,0 +1,271 @@
+"""`ccpr status` -- a snapshot of the current (or `--run`-selected) run:
+recipe@version, phase, iteration, next action, effective team, open
+decisions, deferred work items, gate attempts and the last gate verdict (with the
+phase it was reached in), how the run was selected, inbox counts, and the
+run's epic (its open items and any overdue milestone among them).
+"""
+
+import argparse
+import json
+from datetime import date
+
+from ..engine import flow, inbox
+from ..engine.gate import FAILURE_STREAK_FOR_DECISION
+from ..engine import runs as runs_mod
+from ..engine import workitems
+from . import context, render, workitem_view
+from ..teamdisplay import format_team
+from ..text_safety import sanitize_for_terminal
+from ..schema.workitem import UNSTARTED_STATES
+
+
+def _work_item_summary(item):
+    fields = item.fields
+    return {"id": fields.id, "title": fields.title, "type": fields.type, "state": fields.state, "priority": fields.priority}
+
+
+def _overdue_milestones(provider, open_items, *, today):
+    """Every milestone referenced by `open_items` that is overdue now.
+
+    Overdue depends on the milestone's project-wide open count (an open item
+    *anywhere*), so counts are tallied from one unfiltered `list_items()`
+    call, not from this epic's items.
+    """
+    milestones = {m.name: m for m in provider.list_milestones()}
+    seen = set()
+    names = []
+    for item in open_items:
+        name = item.fields.milestone
+        if name is None or name in seen:
+            continue
+        seen.add(name)
+        names.append(name)
+    if not names:
+        return []
+
+    open_counts = {}
+    for item in provider.list_items():
+        name = item.fields.milestone
+        if name is not None and workitem_view.is_open(item.fields):
+            open_counts[name] = open_counts.get(name, 0) + 1
+
+    overdue = []
+    for name in names:
+        milestone = milestones.get(name)
+        if milestone is None:
+            continue
+        if workitem_view.is_overdue(milestone, open_item_count=open_counts.get(name, 0), today=today):
+            overdue.append({"name": milestone.name, "target": milestone.target})
+    return overdue
+
+
+def _mirror_notice(run_state, item, provider):
+    """A hint when an open run's work item is still `open` (or `ready`) in the tracker: the
+    start is committed before the tracker is updated, so a kill in between
+    leaves exactly that. An item in any other state, or held by someone else,
+    was moved on purpose and gets no hint. No tracker call beyond the item
+    already fetched; an unreadable login only skips the assignee check.
+    """
+    if run_state.status != "open" or item.fields.state not in UNSTARTED_STATES:
+        return None
+    try:
+        login = provider.acting_login()
+    except workitems.WorkItemError:
+        login = None
+    if login is not None and item.assignee is not None and not workitems.same_login(item.assignee, login):
+        return None
+    return (
+        f"work item {item.fields.id} is {item.fields.state}, not in-progress -- the start may have been interrupted before the "
+        f"tracker was updated; fix it with `ccpr item set {item.fields.id} --state in-progress`"
+    )
+
+
+def _work_item_view(ctx, run_state, *, today):
+    """The `"work_item"` status payload section, or `None` if there is no epic
+    to report on (no `work_item`, no config, or the item isn't an epic). A
+    `WorkItemError` becomes a one-line notice, never a crash: `ccpr status` is
+    a read-only view of the run.
+    """
+    if run_state.work_item is None or ctx.config is None:
+        return None
+
+    try:
+        provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
+        epic = provider.get_item(run_state.work_item)
+    except workitems.WorkItemNotFoundError:
+        # The tracker is reachable; the run's work_item was deleted from it,
+        # so "unavailable" would mislead.
+        return {"not_found": run_state.work_item}
+    except workitems.WorkItemError as exc:
+        return {"error": str(exc)}
+
+    notice = _mirror_notice(run_state, epic, provider)
+    if epic.fields.type != "epic":
+        return None if notice is None else {"mirror_notice": notice}
+
+    try:
+        children = provider.list_items(epic=epic.fields.id)
+        open_items = [item for item in children if workitem_view.is_open(item.fields)]
+        overdue_milestones = _overdue_milestones(provider, open_items, today=today)
+    except workitems.WorkItemError as exc:
+        return {"error": str(exc)}
+
+    view = {
+        "epic": epic.fields.id,
+        "epic_title": epic.fields.title,
+        "open_items": [_work_item_summary(item) for item in open_items],
+        "overdue_milestones": overdue_milestones,
+    }
+    if notice is not None:
+        view["mirror_notice"] = notice
+    return view
+
+
+def _status_payload(ctx, run_id, selected_by, *, today=None):
+    run_state = runs_mod.load_run(ctx.project_root, run_id)
+    with context.explaining_drift(run_state, ctx.ccpr_root):
+        resolved = ctx.resolution.recipe(run_state.recipe)
+        if resolved is None:
+            raise runs_mod.RecipeNotFoundError(f"unknown recipe {run_state.recipe!r} for run {run_id!r}")
+        action = flow.next_action(resolved, run_state) if run_state.status == "open" else None
+    entry = resolved.entry(run_state.phase)
+    team = entry.team if entry is not None else []
+    step_agents = {step.id: step.agent for step in entry.steps} if entry is not None else {}
+    effective_today = today if today is not None else date.today()
+    head = runs_mod.ccpr_drift(run_state, ctx.ccpr_root)
+    drift = None if head is None else {
+        "head": head,
+        "run_ref": run_state.ccpr_ref,
+        "confirm": runs_mod.upgrade_command(run_state.run),
+    }
+
+    return {
+        "run": run_state.run,
+        "recipe": run_state.recipe,
+        "recipe_version": run_state.recipe_version,
+        "ccpr_drift": drift,
+        "phase": run_state.phase,
+        "iteration": run_state.iteration,
+        "iteration_base": run_state.iteration_base,
+        "run_base": run_state.run_base,
+        "team": list(team),
+        "status": run_state.status,
+        "next_action": None if action is None else render.action_to_dict(action, step_agents),
+        "decisions_open": [d.id for d in run_state.decisions if d.state == "open"],
+        "deferred_items": list(run_state.deferred_items),
+        "gate_attempts": run_state.gate_attempts,
+        "gate_attempts_left": _gate_attempts_left(run_state),
+        "selected_by": selected_by,
+        "last_gate": None if run_state.last_gate is None else {
+            "verdict": run_state.last_gate.verdict,
+            "attempt": run_state.last_gate.attempt,
+            "phase": run_state.last_gate.phase,
+            "iteration": run_state.last_gate.iteration,
+            "failed": list(run_state.last_gate.failed),
+            "at": run_state.last_gate.at,
+        },
+        "inbox": inbox.counts(ctx.project_root),
+        "work_item": _work_item_view(ctx, run_state, today=effective_today),
+    }, action
+
+
+@context.guarded("ccpr status")
+def run(argv, ccpr_root, *, today=None):
+    parser = argparse.ArgumentParser(prog="ccpr status")
+    context.add_global_flags(parser)
+    args = parser.parse_args(argv)
+
+    ctx = context.build_context(ccpr_root, project=args.project)
+    run_id, selected_by = context.resolve_run(ctx, args.run)
+    payload, action = _status_payload(ctx, run_id, selected_by, today=today)
+
+    if args.json:
+        print(json.dumps(payload, indent=2))
+    else:
+        print(f"run: {payload['run']}")
+        print(f"recipe: {payload['recipe']}@{payload['recipe_version']}")
+        if drift := payload["ccpr_drift"]:
+            print(
+                f"ccpr drift: ccpr is at {drift['head'][:12]} but this run was started under {drift['run_ref'][:12]} -- "
+                f"a human confirms with `{drift['confirm']}`"
+            )
+        print(f"phase: {payload['phase']} (iteration {payload['iteration']})")
+        print(f"iteration base: {payload['iteration_base'] or '(none)'}")
+        print(f"run base: {payload['run_base'] or '(none)'}")
+        print(f"team: {format_team(payload['team'])}")
+        print(f"status: {payload['status']}")
+        if action is None:
+            print("next: none (the run is closed)")
+        else:
+            step_agents = payload["next_action"].get("agents")
+            print(f"next: {render.action_summary(action, step_agents)}")
+        print(f"open decisions: {', '.join(payload['decisions_open']) or 'none'}")
+        print(f"deferred items: {', '.join(payload['deferred_items']) or 'none'}")
+        print(_gate_attempts_line(payload))
+        print(f"last gate: {_last_gate_text(payload['last_gate'])}")
+        print(f"run selected by: {payload['selected_by']}")
+        counts = payload["inbox"]
+        print(f"inbox: open={counts['open']} high={counts['high']} new={counts['new']}")
+        if notice := inbox.incoming_notice(counts):
+            print(notice)
+        _print_work_item(payload["work_item"])
+
+    return context.EXIT_OK
+
+
+def _gate_attempts_left(run_state):
+    # None once the gate passed or the run closed: the engine leaves the count of a
+    # passed per-sprint gate and of a closed run as it was, so "left" would be stale.
+    if run_state.status != "open" or run_state.gate_passed:
+        return None
+    return max(0, FAILURE_STREAK_FOR_DECISION - run_state.gate_attempts)
+
+
+def _gate_attempts_line(payload):
+    attempts, left = payload["gate_attempts"], payload["gate_attempts_left"]
+    if left is not None:
+        return f"gate attempts: {attempts} ({left} left before a decision opens)"
+    if payload["status"] == "open":
+        return f"gate attempts: {attempts} (gate passed)"
+    return f"gate attempts: {attempts}"
+
+
+def _last_gate_text(last_gate):
+    # A verdict from a run file written before the phase was recorded has no phase to name.
+    if last_gate is None:
+        return "none"
+    where = "" if last_gate["phase"] is None else f" in {last_gate['phase']} (iteration {last_gate['iteration']})"
+    return f"{last_gate['verdict']}{where}, attempt {last_gate['attempt']}"
+
+
+def _print_work_item(work_item):
+    # Titles/names are tracker text and are sanitized. `not_found` is the
+    # run's own local work_item id, left as-is. `error` is sanitized as
+    # defense in depth: it could echo transport text from a hostile tracker.
+    if work_item is None:
+        return
+    if "not_found" in work_item:
+        print(f"work item: {work_item['not_found']} not found")
+        return
+    if "error" in work_item:
+        print(f"work item: unavailable ({sanitize_for_terminal(work_item['error'])})")
+        return
+    if "mirror_notice" in work_item:
+        print(sanitize_for_terminal(work_item["mirror_notice"]))
+    if "epic" not in work_item:
+        return
+    epic_id = sanitize_for_terminal(work_item["epic"])
+    print(f"epic: {epic_id} ({sanitize_for_terminal(work_item['epic_title'])})")
+    if work_item["open_items"]:
+        print("epic open items:")
+        for item in work_item["open_items"]:
+            item_id = sanitize_for_terminal(item["id"])
+            title = sanitize_for_terminal(item["title"])
+            print(f"  - {item_id} [{item['type']}/{item['state']}] {title}")
+    else:
+        print("epic open items: none")
+    if work_item["overdue_milestones"]:
+        names = ", ".join(
+            f"{sanitize_for_terminal(m['name'])} (target: {m['target']})" for m in work_item["overdue_milestones"]
+        )
+        print(f"overdue milestones: {names}")

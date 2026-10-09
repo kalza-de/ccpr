@@ -203,7 +203,7 @@ sys.exit(main({argv!r}))
 @pytest.mark.parametrize("command", [("item", "add", "--title", "t", "--type", "task", "--priority", "medium")])
 def test_a_command_killed_between_the_state_write_and_its_commit_leaves_a_file_the_next_commands_cope_with(tmp_path, command):
     project_root = make_project(tmp_path)
-    code = KILLED_AFTER_THE_WRITE.format(scripts=str(project_root / ".ccpr" / "scripts"), argv=list(command))
+    code = KILLED_AFTER_THE_WRITE.format(scripts=str(project_root / ".ccpr" / "src"), argv=list(command))
 
     killed = subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)
 

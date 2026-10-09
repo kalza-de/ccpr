@@ -1,0 +1,77 @@
+"""User-local credentials file schema (`credentials.yml`, see
+`ccpr.credentials` for its on-disk location and how it's resolved).
+
+Never part of a project's own repo, and therefore never scanned by
+`ccpr check` or listed in `ccpr.schema.jsonschema_gen.SCHEMA_REGISTRY`
+-- it lives outside any project, keyed by tracker `base_url` after
+`ccpr.credentials.normalize_base_url()`.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+# The longest login a tracker provider reads back as an assignee, so a longer
+# one could never be recognised as the person's own.
+MAX_LOGIN_LENGTH = 100
+
+_ENV_VAR_NAME_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*\Z")
+
+# A symbolic tracker name (`work_items.youtrack.instance`) and the key of a
+# name-keyed entry below. Never contains ':' or '/', so it can not collide with
+# a normalized base_url key.
+INSTANCE_NAME_RE = re.compile(r"\A[A-Za-z0-9_-]+\Z")
+
+
+@dataclass
+class CredentialEntry:
+    """One tracker's token source. Never carries a raw token value: the
+    loader rejects undeclared fields and this class declares only
+    `token_file`/`token_env` (plus the non-secret `login`). See docs/adr/0003-credentials-outside-the-repository.md.
+    """
+
+    token_file: str | None = None  # path to a file holding the API token (~ expanded)
+    token_env: str | None = None  # env var name holding the API token
+    # Opt-in for sending the token to a non-loopback plain-http base_url.
+    # Lives only in this user-local file, never in the versioned config;
+    # a no-op for https or loopback base_urls.
+    allow_insecure_http: bool = False
+    # The person's own tracker login, used to assign work items to them
+    # (the token belongs to a shared account, not to a person). Not checked
+    # against the tracker when stored.
+    login: str | None = None
+    # The tracker's address. Only for an entry keyed by an instance name, where
+    # it is the one place the host lives (a base_url-keyed entry IS its address).
+    base_url: str | None = None
+
+    def validate(self):
+        sources_set = [self.token_env is not None, self.token_file is not None]
+        if sum(sources_set) != 1:
+            return ["exactly one of 'token_env' or 'token_file' is required"]
+        if self.token_env is not None and not _ENV_VAR_NAME_RE.match(self.token_env):
+            return [f"'token_env' must be an environment variable name (letters, digits, underscore), got {self.token_env!r}"]
+        if self.login is not None and (not self.login or self.login != self.login.strip()):
+            return ["'login' must not be empty or have leading/trailing whitespace"]
+        if self.login is not None and len(self.login) > MAX_LOGIN_LENGTH:
+            return [f"'login' must not be longer than {MAX_LOGIN_LENGTH} characters"]
+        return []
+
+
+@dataclass
+class CredentialsFile:
+    """Top-level `credentials.yml`: normalized `base_url` or instance name ->
+    `CredentialEntry`. Defaults to empty so a new or missing file needs no
+    special-casing.
+    """
+
+    # Key: a normalized base_url, or an instance name (`INSTANCE_NAME_RE`) whose entry carries the base_url.
+    credentials: dict[str, CredentialEntry] = field(default_factory=dict)
+
+    def validate(self):
+        issues = []
+        for key, entry in self.credentials.items():
+            if INSTANCE_NAME_RE.match(key):
+                if entry.base_url is None:
+                    issues.append(f"credentials.{key}: an entry keyed by an instance name needs a 'base_url'")
+            elif entry.base_url is not None:
+                issues.append(f"credentials.{key}: 'base_url' is only allowed in an entry keyed by an instance name")
+        return issues

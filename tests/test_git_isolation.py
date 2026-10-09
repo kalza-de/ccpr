@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ccpr import gitrun
 
-SCRIPTS = Path(__file__).resolve().parent.parent / "scripts" / "ccpr"
+SCRIPTS = Path(__file__).resolve().parent.parent / "src" / "ccpr"
 SUBPROCESS_CALLS = {"run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput"}
 
 # Direct subprocess calls allowed per module: the helper itself, and the

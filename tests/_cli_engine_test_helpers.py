@@ -72,7 +72,7 @@ def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_RO
 
     init_repo(ccpr_root)
     shutil.copytree(REPO_ROOT / "bin", ccpr_root / "bin", dirs_exist_ok=True)
-    shutil.copytree(REPO_ROOT / "scripts", ccpr_root / "scripts", dirs_exist_ok=True)
+    shutil.copytree(REPO_ROOT / "src", ccpr_root / "src", dirs_exist_ok=True)
     for name in ("agents", "recipes", "phases"):
         shutil.copytree(source_root / name, ccpr_root / name, dirs_exist_ok=True)
     commit_all(ccpr_root, "ccpr base")

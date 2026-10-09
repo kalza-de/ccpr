@@ -16,7 +16,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-SCANNED_DIRS = ("bin", "hooks", "scripts")
+SCANNED_DIRS = ("bin", "hooks", "src")
 EXCLUDED_PATH_PART = "_vendor"
 
 FORBIDDEN_PATTERNS = (

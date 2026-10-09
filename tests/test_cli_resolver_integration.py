@@ -23,7 +23,7 @@ def _make_ccpr_root(tmp_path):
     phases/agents to be added alongside.
     """
     shutil.copytree(REPO_ROOT / "bin", tmp_path / "bin")
-    shutil.copytree(REPO_ROOT / "scripts", tmp_path / "scripts")
+    shutil.copytree(REPO_ROOT / "src", tmp_path / "src")
     return tmp_path
 
 

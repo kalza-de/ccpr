@@ -1,0 +1,241 @@
+"""Work-item provider interface: the seam between ccpr's engine/CLI and
+whichever tracker stores work items (`files` or `youtrack`). Nothing above
+it branches on which tracker is configured.
+
+Deliberately tracker-agnostic: no method or exception here may name a
+concept specific to one tracker. See `ccpr.schema.workitem` for the shared
+item/milestone shape.
+"""
+
+from ...errors import EngineError
+from ...schema.workitem import UNKNOWN_DEPENDENCY_REASON
+from ...schema.sections import ANSWERED_HEADING, QUESTIONS_HEADING, section_entries
+import abc
+from dataclasses import dataclass
+
+
+class WorkItemError(EngineError):
+    """Base class for every work-item provider error."""
+
+
+class WorkItemNotFoundError(WorkItemError):
+    """No work item exists for a given id."""
+
+
+class WorkItemValidationError(WorkItemError):
+    """A requested create/update would produce an invalid item or milestone,
+    including a schema error found while reading the store back (the files
+    may be hand-edited).
+    """
+
+
+def same_login(first, second):
+    """Whether two tracker logins name the same person: a tracker matches logins
+    case-insensitively and returns its own spelling. `None` matches nothing.
+    """
+    return first is not None and second is not None and first.casefold() == second.casefold()
+
+
+def _path_between(start, goal, graph):
+    """A dependency path `start -> ... -> goal` in `{id: [dep ids]}`, or `None`."""
+    previous = {start: None}
+    queue = [start]
+    for node in queue:
+        if node == goal:
+            path = []
+            while node is not None:
+                path.append(node)
+                node = previous[node]
+            return path[::-1]
+        for dep in graph.get(node, ()):
+            if dep not in previous:
+                previous[dep] = node
+                queue.append(dep)
+    return None
+
+
+def check_ready_has_no_open_questions(body):
+    """Raise `WorkItemValidationError` if `body` still has entries under
+    `## Open Questions`: an item with an unanswered question is not ready.
+    """
+    entries = section_entries(body, QUESTIONS_HEADING)
+    if entries:
+        raise WorkItemValidationError(
+            f"state: cannot set 'ready' while the ticket has {len(entries)} open question(s) under "
+            f"`{QUESTIONS_HEADING}` -- answer each one first: move its entry to `{ANSWERED_HEADING}` as "
+            "`- <date>: <question> -- Answer: <text>` (edit the body with `ccpr item set <id> --body-file <path>`)"
+        )
+
+
+def check_dependency_graph(item_id, depends_on, others):
+    """Raise `WorkItemValidationError` if giving `item_id` the dependencies
+    `depends_on` would be refused: the item itself, an id that is not among
+    `others` (`{id: [dep ids]}` of every other existing item) or one from which
+    `item_id` is reachable, which would close a cycle. Only this write's own
+    effect is judged, so a problem already elsewhere in the store neither
+    blocks nor hides it.
+    """
+    reasons = []
+    for dep in depends_on:
+        if dep == item_id:
+            reasons.append(f"{item_id!r} must not depend on itself")
+        elif dep not in others:
+            reasons.append(UNKNOWN_DEPENDENCY_REASON.format(dep=dep))
+        else:
+            path = _path_between(dep, item_id, {**others, item_id: []})
+            if path is not None:
+                reasons.append(f"dependency cycle: {' -> '.join([item_id, *path])}")
+    if reasons:
+        raise WorkItemValidationError("; ".join(f"depends_on: {reason}" for reason in reasons))
+
+
+@dataclass
+class Item:
+    """A work item's frontmatter fields (`ccpr.schema.workitem.WorkItem`) plus
+    its Markdown body. `assignee` is the tracker login the item is assigned
+    to, `None` when nobody is (always, for a provider without assignees); it
+    is not part of the stored work-item shape.
+    """
+
+    fields: object  # ccpr.schema.workitem.WorkItem
+    body: str
+    assignee: str | None = None
+
+
+@dataclass
+class HealthStatus:
+    """The result of a provider's connection/health check."""
+
+    ok: bool
+    detail: str  # human-readable detail, e.g. the error or "3 item(s), 1 milestone(s)"
+
+
+class WorkItemProvider(abc.ABC):
+    """A work-item tracker: items (epics/stories/bugs/tasks) grouped under
+    optional milestones. Failures are always a `WorkItemError` subclass, never
+    a provider-specific exception type.
+    """
+
+    @abc.abstractmethod
+    def get_item(self, item_id):
+        """Return the `Item` for `item_id`. Raises
+        `WorkItemNotFoundError` if it doesn't exist,
+        `WorkItemValidationError` if it exists but fails validation.
+        """
+
+    @abc.abstractmethod
+    def list_items(self, *, epic=None, milestone=None, state=None, sprint=None):
+        """Every `Item` matching all given filters (an omitted filter
+        is not applied). `epic` matches `fields.parent`, `milestone`
+        matches `fields.milestone`, `state` matches `fields.state`,
+        `sprint` matches `fields.sprint`, each by exact value.
+        """
+
+    @abc.abstractmethod
+    def create_item(
+        self,
+        *,
+        title,
+        type,
+        priority,
+        state="open",
+        parent=None,
+        milestone=None,
+        sprint=None,
+        source=None,
+        depends_on=None,
+        body="",
+    ):
+        """Create and return a new `Item`. Raises
+        `WorkItemValidationError` if the given fields don't form a
+        valid item (an unknown `type`/`state`/`priority`, a `parent`
+        that doesn't exist or isn't an epic, a `milestone` or `sprint`
+        that doesn't exist, an epic given a `parent`, a `depends_on` naming an
+        unknown item).
+        """
+
+    @abc.abstractmethod
+    def update_item(self, item_id, **fields):
+        """Apply `fields` (any subset of `title`/`type`/`state`/
+        `priority`/`parent`/`milestone`/`sprint`/`source`/`depends_on`/`body`) to
+        `item_id` and return the updated `Item`. A field not given is left
+        unchanged; a field given as `None` clears it (only meaningful
+        for the optional ones: `parent`/`milestone`/`sprint`/`source`; `depends_on`
+        takes the whole new list, `None` or `[]` clears it). A `depends_on`
+        naming an unknown item, the item itself or closing a cycle is refused. Raises
+        `WorkItemNotFoundError`/`WorkItemValidationError`.
+        """
+
+    @abc.abstractmethod
+    def set_state(self, item_id, state):
+        """Shorthand for `update_item(item_id, state=state)`."""
+
+    def check_states_settable(self, states):
+        """Raise `WorkItemValidationError` naming what to fix unless this provider
+        can write every state in `states` (the sprint runner needs `resolved`).
+        The default suits a provider that stores any state.
+        """
+
+    def acting_login(self):
+        """The acting person's own login in this tracker, or `None` when it
+        is unknown or the provider has no assignees. The default suits a
+        provider without them.
+        """
+        return None
+
+    def missing_login_hint(self):
+        """A one-line hint on how to make `acting_login()` known, or `None`
+        when it is known or not needed.
+        """
+        return None
+
+    def set_assignee(self, item_id, login):
+        """Assign `item_id` to `login`; `None` clears the assignee. Raises
+        `WorkItemNotFoundError`/`WorkItemError`, the latter also when the
+        tracker rejects `login`. The default is a no-op, for a provider
+        without assignees.
+        """
+
+    @abc.abstractmethod
+    def list_milestones(self):
+        """Every `Milestone`, in provider-defined order."""
+
+    @abc.abstractmethod
+    def create_milestone(self, name, *, target=None, description=None):
+        """Create and return a new `Milestone`. Raises
+        `WorkItemValidationError` if `name` is already taken or the
+        fields are otherwise invalid (e.g. a malformed `target`).
+        """
+
+    @abc.abstractmethod
+    def list_sprints(self):
+        """Every `Sprint`, in provider-defined order."""
+
+    @abc.abstractmethod
+    def create_sprint(self, name):
+        """Create and return a new `Sprint`. Raises
+        `WorkItemValidationError` if `name` is empty or already taken.
+        """
+
+    @abc.abstractmethod
+    def create_next_sprint(self):
+        """Create and return the project's next sprint, named
+        `<sprint_key()> Sprint <N>` (see `ccpr.engine.workitems.sprints`).
+        Listing, choosing the number and creating are one operation, so two
+        concurrent callers never get the same name.
+        """
+
+    @abc.abstractmethod
+    def sprint_key(self):
+        """The `<KEY>` of this project's sprint names (`<KEY> Sprint <N>`):
+        the one place that key is decided.
+        """
+
+    @abc.abstractmethod
+    def health_check(self):
+        """Return a `HealthStatus` describing whether this provider is
+        reachable/usable right now. Never raises for a routine
+        connectivity or validation problem -- that's exactly what
+        `HealthStatus.ok=False` is for; only a genuine programming
+        error should still raise.
+        """

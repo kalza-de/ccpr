@@ -1,0 +1,64 @@
+"""Inbox entry schema: a finding outside an agent's own assignment."""
+
+from dataclasses import dataclass
+from typing import Annotated, Literal
+
+from .jsonschema_annotations import MaxLength
+
+# Filing limit. Not enforced by validate(): `ccpr.engine.inbox.ingest` truncates a longer summary.
+SUMMARY_MAX_LENGTH = 200
+
+
+@dataclass
+class Source:
+    """Where an inbox entry came from."""
+
+    agent: str  # agent that filed this entry
+    phase: str | None = None  # phase id the agent was working in, if any
+    run: str | None = None  # run id the agent was working in, if any
+
+
+@dataclass
+class InboxEntry:
+    """One finding filed outside its discovering agent's assignment."""
+
+    timestamp: str  # ISO 8601 with timezone
+    source: Source
+    kind: Literal["bug", "security", "docs", "test-gap", "tech-debt", "other"]  # category of this finding
+    severity: Literal["low", "medium", "high"]  # how urgent this finding is
+    location: str  # where the finding was made, e.g. a file:line
+    summary: Annotated[str, MaxLength(SUMMARY_MAX_LENGTH)]  # one sentence, no newline
+    high_condition: Literal["security_vulnerability", "data_loss", "production_outage"] | None = None
+    fingerprint: str | None = None  # filled in later by the engine, ignores/overwrites an agent-supplied value
+    status: Literal["open", "converted", "rejected"] = "open"
+    occurrences: int = 1  # how many times this fingerprint was filed; bumped by ingest on a duplicate
+    reference: str | None = None  # required once status is 'converted', e.g. the work-item id it became
+    reason: str | None = None  # required once status is 'rejected' during later triage
+
+    def validate(self):
+        errors = []
+        if self.severity == "high":
+            if self.high_condition is None:
+                errors.append("high_condition: required when severity is 'high'")
+        elif self.high_condition is not None:
+            errors.append("high_condition: must not be set unless severity is 'high'")
+
+        if "\n" in self.summary:
+            errors.append("summary: must be a single sentence without a newline")
+
+        if self.occurrences < 1:
+            errors.append(f"occurrences: must be >= 1, got {self.occurrences}")
+
+        if self.status == "converted":
+            if self.reference is None:
+                errors.append("reference: required when status is 'converted'")
+        elif self.reference is not None:
+            errors.append("reference: must not be set unless status is 'converted'")
+
+        if self.status == "rejected":
+            if self.reason is None:
+                errors.append("reason: required when status is 'rejected'")
+        elif self.reason is not None:
+            errors.append("reason: must not be set unless status is 'rejected'")
+
+        return errors

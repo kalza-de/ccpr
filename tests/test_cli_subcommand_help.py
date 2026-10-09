@@ -61,7 +61,7 @@ def test_no_message_sends_the_user_to_a_bare_group_command():
     # `ccpr config` alone is a usage error: a message must name the subcommand.
     from pathlib import Path
 
-    scripts = Path(__file__).resolve().parent.parent / "scripts" / "ccpr"
+    scripts = Path(__file__).resolve().parent.parent / "src" / "ccpr"
     offenders = [
         f"{path.relative_to(scripts)}:{number}"
         for path in scripts.rglob("*.py")

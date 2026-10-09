@@ -1,0 +1,567 @@
+"""Context-building logic for the SessionStart/UserPromptSubmit/SubagentStart hooks.
+
+Not guards: nothing here blocks. The entry points
+(`build_session_start_context()`, `build_prompt_status_line()`,
+`build_subagent_start_context()`) run inside
+`ccpr.hooks.context_harness.run_context_hook()`, which degrades any exception
+to a warning line and exit 0; sections also degrade locally so one bad run
+does not blank the rest. See docs/adr/0005-team-mcp-guards-and-context-hooks.md.
+
+Prompt-injection surface: a run file is trusted only as read, not as verified
+(any agent with file-write access can hand-edit `.ccpr-state/runs/**`), and
+shared recipe sources are less trusted than ccpr's own files. So all text
+reaching hook output -- run/recipe/phase ids, phase `steps`/`outcomes`,
+decision questions, and error messages that can echo file content -- goes
+through `_sanitize()`/`_sanitize_id()` (strip control characters, collapse
+whitespace, cap length), even where a schema check constrains the field today.
+The inbox line shows only the counts from `ccpr.engine.inbox.counts()`,
+never an entry's `summary`/`location`. The `UserPromptSubmit` prompt text is
+never read, so a prompt is not echoed back into the next turn's context.
+"""
+
+import json
+import re
+from pathlib import Path
+
+from .. import credentials, saferead
+from ..engine import bindings, flow, gitops, inbox, runs, session, stepdocs
+from ..install.self_test import self_test
+from ..resolver import load_config, resolve_project
+from ..schema.check import CONFIG_FILENAME
+from ..teamdisplay import format_team
+from ..text_safety import INVISIBLE_CODEPOINTS
+from .context_harness import ContextResult
+from ..sessionid import UnsafeSessionId, sanitize_session_id
+from .payload import get_agent_type, get_session_id, project_root_from_payload
+
+# Caps on the SessionStart lists; the rest collapses into an "N more" line so
+# the injected context cannot grow without bound.
+MAX_OPEN_RUNS_SHOWN = 10
+
+# Same cap for the resolvable-recipes list.
+MAX_RECIPES_SHOWN = 10
+
+_SANITIZE_MAX_LENGTH = 80
+# `text_safety`'s invisible/control set, minus the whitespace left to the
+# collapse below (tab, LF, CR, and the line/paragraph separators).
+_LEFT_TO_WHITESPACE_COLLAPSE = frozenset({0x09, 0x0A, 0x0D, 0x2028, 0x2029})
+_CONTROL_CHARS_RE = re.compile(
+    "[" + "".join(re.escape(chr(cp)) for cp in sorted(INVISIBLE_CODEPOINTS - _LEFT_TO_WHITESPACE_COLLAPSE)) + "]"
+)
+
+
+def _sanitize(text, max_length=_SANITIZE_MAX_LENGTH):
+    """Strip control characters, collapse whitespace (newlines included) and
+    cap the length (`max_length=None`: no cap). Applied to all free text
+    before it reaches hook output.
+    """
+    if not text:
+        return ""
+    cleaned = _CONTROL_CHARS_RE.sub("", str(text))
+    cleaned = " ".join(cleaned.split())
+    if max_length is not None and len(cleaned) > max_length:
+        cleaned = cleaned[: max_length - 1].rstrip() + "…"
+    return cleaned
+
+
+_ID_MAX_LENGTH = 64  # cap for one id-shaped token (a phase/step id, also qualified <phase-id>/<step-id>; an outcome name)
+
+
+def _sanitize_id(text):
+    """`_sanitize()` at a tighter cap for one id-shaped token. Phase ids and
+    `steps`/`outcomes` entries have no strict schema pattern check
+    (schema/phase.py only shapes `<phase-id>/<step-id>` references), so they
+    are treated as free text.
+    """
+    return _sanitize(text, max_length=_ID_MAX_LENGTH)
+
+
+def _degrade(section, exc):
+    """One `<section> unavailable: <reason>` line; the message is sanitized
+    because it can echo file content.
+    """
+    return f"{section} unavailable: {_sanitize(str(exc), max_length=120)}"
+
+
+def summarize_action(action):
+    """A short description of what `ccpr.engine.flow` says is due next."""
+    if isinstance(action, flow.RunSteps):
+        steps = ", ".join(_sanitize_id(step_id) for step_id in action.steps)
+        return f"run step(s) {steps} in phase {_sanitize_id(action.phase)}"
+    if isinstance(action, flow.RecordOutcome):
+        options = "/".join(_sanitize_id(option) for option in action.options)
+        return f"record an outcome for phase {_sanitize_id(action.phase)} ({options})"
+    if isinstance(action, flow.GateDue):
+        return f"gate check due for phase {_sanitize_id(action.phase)}"
+    if isinstance(action, flow.DecisionPending):
+        return f"decision due: {_sanitize(action.decision.question)}"
+    if isinstance(action, flow.DodDue):
+        return "definition of done due"
+    raise TypeError(f"unknown action type: {type(action).__name__}")
+
+
+def _next_action_summary(resolution, run_state):
+    """`summarize_action()` for `run_state`, or an honest degraded message if it
+    cannot be computed (unresolvable recipe, phase or outcome the recipe no
+    longer has). Never raises; `flow.next_action()` can raise a plain
+    `KeyError`, hence the broad `Exception`.
+    """
+    resolved = resolution.recipe(run_state.recipe)
+    if resolved is None:
+        return f"recipe {_sanitize_id(run_state.recipe)!r} is not resolvable"
+    try:
+        return summarize_action(flow.next_action(resolved, run_state))
+    except Exception as exc:
+        # str(exc) can embed a hand-edited run file's unbounded field values
+        # (IllegalStateError embeds run_state.phase verbatim).
+        return f"could not compute the next action: {_sanitize(str(exc), max_length=200)}"
+
+
+def _run_summary_core(resolution, run_state):
+    """`<run id> (<recipe>, <phase> iter <n>): <next action>`, shared by the
+    open-runs list and the bound-run line so neither slices the other's output.
+    """
+    return (
+        f"{_sanitize_id(run_state.run)} ({_sanitize_id(run_state.recipe)}, {_sanitize_id(run_state.phase)} "
+        f"iter {run_state.iteration}): {_next_action_summary(resolution, run_state)}"
+    )
+
+
+def open_runs_overview(resolution, project_root, *, limit=MAX_OPEN_RUNS_SHOWN):
+    """One line per open run, sorted by run id, capped at `limit` with an
+    "N more" line.
+
+    A run file that does not load is an issue of the scan and is left out here.
+    """
+    result = runs.list_open(project_root)
+    open_runs = sorted(result.runs, key=lambda r: r.run)
+
+    lines = [f"- {_run_summary_core(resolution, run_state)}" for run_state in open_runs[:limit]]
+    overflow = len(open_runs) - limit
+    if overflow > 0:
+        lines.append(f"- ... {overflow} more open run(s) not shown")
+    return lines
+
+
+def ccpr_drift_line(project_root, ccpr_root):
+    """One line naming every open run that was started under another ccpr `HEAD` than
+    the checkout has now, and the command that confirms each, or `None` when there is
+    none. Capped like the open-runs list.
+    """
+    head = gitops.rev_parse_head(ccpr_root)
+    drifted = sorted(r.run for r in runs.list_open(project_root).runs if runs.drifted(r, head))
+    if not drifted:
+        return None
+    shown = ", ".join(_sanitize_id(run_id) for run_id in drifted[:MAX_OPEN_RUNS_SHOWN])
+    overflow = len(drifted) - MAX_OPEN_RUNS_SHOWN
+    if overflow > 0:
+        shown += f", ... {overflow} more"
+    return (
+        f"ccpr moved to {head[:12]} since these open runs started: {shown} -- commands that act on them are refused "
+        "until a human confirms each with `ccpr runs upgrade --run <run-id>`"
+    )
+
+
+def available_recipes_overview(resolution, *, limit=MAX_RECIPES_SHOWN):
+    """One `<id> -- <summary>` line per resolvable recipe, sorted by id,
+    capped at `limit` with an "N more" line. Recipes that failed to resolve
+    are not in `resolution.recipes` and simply do not appear.
+    """
+    recipe_ids = sorted(resolution.recipes)
+    lines = [
+        f"- {_sanitize_id(recipe_id)} -- {_sanitize(resolution.recipes[recipe_id].recipe.summary)}"
+        for recipe_id in recipe_ids[:limit]
+    ]
+    overflow = len(recipe_ids) - limit
+    if overflow > 0:
+        lines.append(f"- ... {overflow} more recipe(s) not shown")
+    return lines
+
+
+def _run_load_error_line(run_id, exc):
+    """One sanitized line saying why a run file could not be loaded. `run_id` comes from a local session-binding
+    file and `exc` can echo file content, so both are sanitized.
+    """
+    return f"{_sanitize_id(run_id)} could not be loaded ({_sanitize(str(exc), max_length=200)})"
+
+
+def bound_run_line(resolution, project_root, session_id):
+    """The session's bound run rendered like an open-runs entry, or `None` if the
+    session is unbound (see `session.bound_open_run()`). Degrades to an
+    explanatory line, never raises.
+    """
+    try:
+        run_state = session.bound_open_run(project_root, session_id)
+    except runs.RunFileError as exc:
+        return f"Current run: {_run_load_error_line(bindings.bound_run(project_root, session_id), exc)}"
+    if run_state is None:
+        return None
+    return f"Current run: {_run_summary_core(resolution, run_state)}"
+
+
+def inbox_summary_line(project_root):
+    """`Inbox: <open> open (<high> high), <new> new since last time`, followed by
+    the pending-incoming notice if any, or `None` when there is neither. Counts
+    only (see module docstring).
+    """
+    counts = inbox.counts(project_root)
+    parts = []
+    if counts["open"]:
+        parts.append(f"Inbox: {counts['open']} open ({counts['high']} high), {counts['new']} new since last time")
+    if notice := inbox.incoming_notice(counts):
+        parts.append(f"Inbox: {notice}")
+    return " | ".join(parts) or None
+
+
+def config_status_line(project_root):
+    """`None` if `ccpr.config.yml` exists (a broken one is `ccpr check`'s job),
+    else a line offering the project-setup recipe.
+    """
+    if load_config(project_root).path is not None:
+        return None
+    return f"No {CONFIG_FILENAME} found -- run the project-setup recipe to configure this project."
+
+
+def insecure_http_warning_line(project_root):
+    """`credentials.insecure_http_warning()` for the configured youtrack
+    provider, or `None` if it does not apply. Never raises: an unreadable
+    credentials file means no warning. The hard gate is
+    `ccpr.credentials.resolve_token()`, not this line.
+    """
+    config = load_config(project_root).config
+    if config is None or config.work_items.provider != "youtrack" or config.work_items.youtrack is None:
+        return None
+    youtrack = config.work_items.youtrack
+    return credentials.insecure_http_warning(youtrack.base_url, instance=youtrack.instance, project_root=project_root)
+
+
+def self_test_warning_lines(project_root, ccpr_root):
+    """One line per failed `quick=True` self-test check; other statuses are not
+    surfaced unprompted. The message can interpolate a filename, so it is
+    sanitized.
+    """
+    results = self_test(project_root, ccpr_root, quick=True)
+    return [f"self-test: {r.id}: {_sanitize(r.message, max_length=200)}" for r in results if r.status == "fail"]
+
+
+def load_brief(ccpr_root):
+    """The orchestrator brief verbatim; empty if missing, so a missing brief
+    never crashes SessionStart.
+    """
+    path = Path(ccpr_root) / "orchestrator" / "BRIEF.md"
+    if not path.is_file():
+        return ""
+    return path.read_text(encoding="utf-8").strip()
+
+
+
+
+def build_session_start_context(payload, *, ccpr_root, env):
+    """Everything injected at session start: brief, open runs, bound run,
+    inbox summary, config/self-test hints. Never raises; each section is guarded
+    on its own so one failure costs one explanatory line, not the whole context
+    (least of all the brief).
+    """
+    sections = []
+    env_updates = {}
+
+    session_id = get_session_id(payload)
+    try:
+        safe_session_id = sanitize_session_id(session_id)
+        env_updates["CCPR_SESSION_ID"] = safe_session_id
+    except UnsafeSessionId:
+        safe_session_id = None
+
+    project_root = project_root_from_payload(payload, env)
+    if project_root is not None and project_root.is_dir():
+        resolution = None
+        try:
+            _, resolution = resolve_project(ccpr_root, project_root)
+        except Exception as exc:
+            sections.append(_degrade("project resolution (open runs, current run)", exc))
+
+        if resolution is not None:
+            if safe_session_id is not None:
+                try:
+                    bound = bound_run_line(resolution, project_root, safe_session_id)
+                except Exception as exc:
+                    bound = _degrade("current run", exc)
+                if bound:
+                    sections.append(bound)
+
+            try:
+                open_lines = open_runs_overview(resolution, project_root)
+            except Exception as exc:
+                open_lines = [f"- {_degrade('open runs', exc)}"]
+            if open_lines:
+                sections.append("Open runs:\n" + "\n".join(open_lines))
+
+            try:
+                recipe_lines = available_recipes_overview(resolution)
+            except Exception as exc:
+                recipe_lines = [f"- {_degrade('available recipes', exc)}"]
+            if recipe_lines:
+                sections.append("Available recipes:\n" + "\n".join(recipe_lines))
+
+        try:
+            drift_line = ccpr_drift_line(project_root, ccpr_root)
+        except Exception as exc:
+            drift_line = _degrade("ccpr drift", exc)
+        if drift_line:
+            sections.append(drift_line)
+
+        try:
+            inbox_line = inbox_summary_line(project_root)
+        except Exception as exc:
+            inbox_line = _degrade("inbox", exc)
+        if inbox_line:
+            sections.append(inbox_line)
+
+        try:
+            config_line = config_status_line(project_root)
+        except Exception as exc:
+            config_line = _degrade("config status", exc)
+        if config_line:
+            sections.append(config_line)
+
+        try:
+            insecure_http_line = insecure_http_warning_line(project_root)
+        except Exception as exc:
+            insecure_http_line = _degrade("insecure-http warning", exc)
+        if insecure_http_line:
+            sections.append(insecure_http_line)
+
+        try:
+            warnings = self_test_warning_lines(project_root, ccpr_root)
+        except Exception as exc:
+            warnings = [_degrade("self-test", exc)]
+        sections.extend(warnings)
+
+        # Last on purpose: marking the inbox seen must come after every section
+        # that can still fail, else a later failure would drop a "new since last
+        # time" line the model never saw. Best-effort.
+        try:
+            inbox.mark_seen(project_root)
+        except Exception:
+            pass
+
+    brief = load_brief(ccpr_root)
+    if brief:
+        sections.append(brief)
+
+    # So a bare `ccpr` works in every Bash call of the session, also after a
+    # `cd` into an item worktree (where `.ccpr/bin/ccpr` is an empty submodule).
+    return ContextResult(
+        text="\n\n".join(sections), env_updates=env_updates, path_prepend=(str(Path(ccpr_root) / "bin"),)
+    )
+
+
+def _team_names(resolution, run_state):
+    resolved = resolution.recipe(run_state.recipe)
+    if resolved is None:
+        return []
+    entry = resolved.entry(run_state.phase)
+    return sorted(entry.team) if entry is not None else []
+
+
+def build_prompt_status_line(payload, *, ccpr_root, env):
+    """One compact status line for the bound run:
+
+        [ccpr] <recipe> · <phase> iter <n> · next: <action> · team: <agents>
+
+    Empty when no run is bound and none are open; a short hint when runs are
+    open but none is bound. Reads only local files plus one local `git`
+    subprocess (session binding lives under the git common dir).
+    """
+    session_id = get_session_id(payload)
+    try:
+        safe_session_id = sanitize_session_id(session_id)
+    except UnsafeSessionId:
+        return ""
+
+    project_root = project_root_from_payload(payload, env)
+    if project_root is None or not project_root.is_dir():
+        return ""
+
+    _, resolution = resolve_project(ccpr_root, project_root)
+
+    try:
+        run_state = session.bound_open_run(project_root, safe_session_id)
+    except runs.RunFileError as exc:
+        return f"[ccpr] bound run {_run_load_error_line(bindings.bound_run(project_root, safe_session_id), exc)}"
+    if run_state is None:
+        open_count = len(runs.list_open(project_root).runs)
+        if open_count == 0:
+            return ""
+        if open_count == 1:
+            return "[ccpr] 1 run open, none bound to this session -- the next ccpr command (e.g. `ccpr status`) picks it up"
+        return f"[ccpr] {open_count} runs open, none bound to this session -- ask the orchestrator to select one"
+
+    action_summary = _next_action_summary(resolution, run_state)
+    team = format_team(_team_names(resolution, run_state))
+    return (
+        f"[ccpr] {_sanitize_id(run_state.recipe)} · {_sanitize_id(run_state.phase)} "
+        f"iter {run_state.iteration} · next: {action_summary} · team: {team}"
+    )
+
+
+_STEP_TEXT_MAX_LENGTH = 240  # a constraint is one sentence or two; the step document has the full text
+_MAX_LISTED_ITEMS = 6
+
+_READ_FIRST_INSTRUCTION = (
+    "Read the step document before anything else; its constraints take precedence over "
+    "the orchestrator's briefing where they conflict."
+)
+
+
+def _steps_for_agent(step_infos, agent_type):
+    """Only the current steps assigned to `agent_type`. A subagent no step names
+    (a helper such as Explore, or a payload without `agent_type`) gets none, so
+    it is never told to read a step document that is not its own.
+    """
+    if not agent_type:
+        return []
+    return [info for info in step_infos if info.agent == agent_type]
+
+
+def _capped_list(items, separator):
+    """Up to `_MAX_LISTED_ITEMS` sanitized items joined by `separator`, plus a
+    count of those left out.
+    """
+    shown = [_sanitize(item, _STEP_TEXT_MAX_LENGTH) for item in items[:_MAX_LISTED_ITEMS]]
+    text = separator.join(shown)
+    hidden = len(items) - len(shown)
+    if hidden > 0:
+        text += f" ({hidden} more -- see the step document)"
+    return text
+
+
+def _step_lines(info):
+    """The document path is never truncated: a cut path would point nowhere.
+    It is sanitized like all text from a project's recipe files.
+    """
+    lines = [
+        f"Project recipe step {_sanitize_id(info.id)} ({_sanitize_id(info.agent)}), "
+        f"from {_sanitize(info.document, None)}:"
+    ]
+    if info.outputs:
+        lines.append("Outputs: " + _capped_list(info.outputs, "; "))
+    if info.constraints:
+        lines.append("Constraints: " + _capped_list(info.constraints, " | "))
+    return lines
+
+# The project constitution: written by the human into the project, read here at
+# run time (never copied), so an edit reaches the next spawned subagent.
+CONSTITUTION_PATH = ".claude/rules/constitution.md"
+_CONSTITUTION_MAX_BYTES = 64 * 1024  # a larger file is not a rule list; nothing is injected from it
+_MAX_SHOULD_RULES = 10  # a Must rule is never cut: one left out would silently not bind
+_CONSTITUTION_SECTIONS = ("Must", "Should")
+_CONSTITUTION_RULE_RE = re.compile(r"^- (C\d+): (.+)$")
+
+
+def _constitution_rules(project_root):
+    """`{"Must": [...], "Should": [...]}` of `C<n>: <sentence>` strings read from
+    the project's constitution file; empty lists when the file is missing,
+    unreadable (symlink, too large, not UTF-8) or has no bullet in the documented
+    shape under a `## Must`/`## Should` heading. Never raises.
+    """
+    rules = {section: [] for section in _CONSTITUTION_SECTIONS}
+    try:
+        text = saferead.read_text(Path(project_root) / CONSTITUTION_PATH, max_size=_CONSTITUTION_MAX_BYTES)
+    except saferead.UnsafeFileReadError:
+        return rules
+    section = None
+    for line in text.splitlines():
+        line = line.rstrip()
+        if line.startswith("## "):
+            heading = line[3:].strip()
+            section = heading if heading in rules else None
+        elif section and (match := _CONSTITUTION_RULE_RE.match(line)):
+            rules[section].append(f"{match.group(1)}: {match.group(2)}")
+    return rules
+
+
+def _constitution_lines(project_root):
+    """The constitution as injected context, `[]` when there is nothing to say.
+    Every Must rule is listed; Should rules are capped, with a pointer to the
+    file for the rest.
+    """
+    rules = _constitution_rules(project_root)
+    body = []
+    for section in _CONSTITUTION_SECTIONS:
+        if rules[section]:
+            limit = _MAX_SHOULD_RULES if section == "Should" else None
+            shown = [_sanitize(rule, _STEP_TEXT_MAX_LENGTH) for rule in rules[section][:limit]]
+            text = f"{section}: " + " | ".join(shown)
+            hidden = len(rules[section]) - len(shown)
+            if hidden > 0:
+                text += f" ({hidden} more -- see {CONSTITUTION_PATH})"
+            body.append(text)
+    if not body:
+        return []
+    return [f"Project constitution ({CONSTITUTION_PATH}), binding for your work; a Must rule is never broken:", *body]
+
+
+def _step_context_lines(payload, project_root, *, ccpr_root):
+    """The run/step part of the subagent context, `[]` when nothing applies (no
+    bound run, run closed, no step current for this agent, unsafe session id).
+    """
+    try:
+        safe_session_id = sanitize_session_id(get_session_id(payload))
+    except UnsafeSessionId:
+        return []
+
+    run_state = session.bound_open_run(project_root, safe_session_id)
+    if run_state is None:
+        return []
+
+    _, resolution = resolve_project(ccpr_root, project_root)
+    resolved = resolution.recipe(run_state.recipe)
+    if resolved is None:
+        return []
+    action = flow.next_action(resolved, run_state)
+    step_infos = _steps_for_agent(stepdocs.current_steps(resolved, action, project_root), get_agent_type(payload))
+    if not step_infos:
+        return []
+
+    lines = [f"[ccpr] run {_sanitize_id(run_state.run)}, phase {_sanitize_id(run_state.phase)}."]
+    for info in step_infos:
+        lines.extend(_step_lines(info))
+    lines.append(_READ_FIRST_INSTRUCTION)
+    return lines
+
+
+def build_subagent_start_context(payload, *, ccpr_root, env):
+    """The `SubagentStart` hook output: an `additionalContext` envelope with
+    (1) the project constitution's rules, for every spawned subagent -- the
+    constitution binds all work in the project, whether or not a run is open or
+    a step names the agent -- and (2) a pointer to the step document of the run
+    bound to the spawning session, for an agent a current step names. `""` if
+    neither applies (no project, no constitution rules, no bound run, run closed,
+    no step current, unsafe session id).
+
+    `session_id` is the main session's id (verified against the Claude Code
+    hooks documentation), so the binding is found the same way as for the
+    orchestrator's own hooks. A prose instruction to consult the step
+    document is easy to skip; context added here reaches the subagent before its
+    first prompt. It cannot block, and the subagent may still ignore it.
+    Exceptions propagate to `run_context_hook()`, which degrades them.
+    """
+    project_root = project_root_from_payload(payload, env)
+    if project_root is None or not project_root.is_dir():
+        return ""
+
+    lines = _constitution_lines(project_root)
+    try:
+        lines += _step_context_lines(payload, project_root, ccpr_root=ccpr_root)
+    except Exception as exc:
+        # A broken run/recipe must not cost the constitution, but must not
+        # vanish either; with nothing else to show, fail as before so the
+        # harness reports it.
+        if not lines:
+            raise
+        lines.append(_degrade("step document", exc))
+    if not lines:
+        return ""
+    envelope = {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": "\n".join(lines)}}
+    return json.dumps(envelope)

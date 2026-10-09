@@ -1,0 +1,59 @@
+"""Session -> run binding store: which run a Claude Code session is on.
+
+The binding is local state stored under the git common dir
+(`ccpr/sessions/<session id>`), never in the working tree, so it is never
+committed. Two sessions can be bound to two different runs. This module only
+reads bindings and removes them by run and knows nothing about run files, so
+`runs` can use it when a run closes; `session.bind()` and
+`session.bound_open_run()` (which look at the run) sit on top.
+
+`session_id` comes from a hook payload and is untrusted; every function
+sanitizes it via `ccpr.sessionid.sanitize_session_id()` before using it as
+a path component.
+"""
+
+from ..sessionid import sanitize_session_id
+from . import gitops
+
+_SESSIONS_SUBDIR = ("ccpr", "sessions")
+
+
+def binding_dir(project_root):
+    directory = gitops.common_dir(project_root)
+    for part in _SESSIONS_SUBDIR:
+        directory = directory / part
+    return directory
+
+
+def unbind_run(project_root, run_id):
+    """Remove every binding that points at `run_id`, whichever session holds it.
+
+    Called when a run closes. Only regular files are touched: a symlink or
+    anything else in the sessions dir is not a binding this module wrote.
+    """
+    directory = binding_dir(project_root)
+    if not directory.is_dir():
+        return
+    for path in directory.iterdir():
+        if path.is_symlink() or not path.is_file():
+            continue
+        try:
+            bound = path.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if bound == run_id:
+            path.unlink(missing_ok=True)
+
+
+def bound_run(project_root, session_id):
+    """The run id bound to `session_id`, or `None` if no binding exists.
+
+    Raw and read-only: it never deletes a binding and does not check the run.
+    The binding may be stale (run file missing or run closed); guards and
+    context hooks use `session.bound_open_run()`, which treats that as unbound.
+    """
+    safe_id = sanitize_session_id(session_id)
+    path = binding_dir(project_root) / safe_id
+    if not path.is_file():
+        return None
+    return path.read_text(encoding="utf-8").strip()

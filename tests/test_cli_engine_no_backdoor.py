@@ -28,7 +28,7 @@ from pathlib import Path
 
 from ccpr.cli import ENGINE_COMMANDS
 
-COMMANDS_DIR = Path(__file__).resolve().parent.parent / "scripts" / "ccpr" / "commands"
+COMMANDS_DIR = Path(__file__).resolve().parent.parent / "src" / "ccpr" / "commands"
 
 # Anything that mutates run/inbox state without going through a named,
 # already-legal engine transition.

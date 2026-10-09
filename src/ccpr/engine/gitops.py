@@ -1,0 +1,429 @@
+"""Minimal git plumbing shared by the engine.
+
+Reading `HEAD`, finding the git common dir, and committing exactly one path
+while leaving everything else the user has staged or modified untouched.
+Independent of the run-file schema.
+
+All git invocations use an explicit argument list, never `shell=True`, and
+surface `stderr` in the raised `GitError`.
+"""
+
+import contextlib
+import sys
+from pathlib import Path
+
+from ..errors import EngineError
+from ..gitrun import run_git
+
+
+class GitError(EngineError):
+    """Raised when a git invocation fails (not a repo, bad pathspec, ...)."""
+
+
+class GitOperationInProgressError(GitError):
+    """Git is stopped in the middle of a merge, rebase, cherry-pick, revert or am."""
+
+
+class ItemBranchCheckedOutError(GitError):
+    """The checked-out branch is an item's branch (`item/<id>`): the engine would commit its state on it."""
+
+
+# The branch an item is built on; see `phases/p5-sprint/build.md`.
+ITEM_BRANCH_PREFIX = "item/"
+
+
+class GitIndexLockedError(GitError):
+    """`index.lock` exists: a git process is running, or one was killed and left it."""
+
+
+class GitConflictsUnresolvedError(GitError):
+    """Paths are still unmerged in the index, with no operation marker to say why (e.g. `git stash pop`)."""
+
+
+class GitCleanupError(GitError):
+    """A failed commit could not be undone in the index: the paths stay staged."""
+
+
+class CommitFailedError(GitError):
+    """`commit_changes()` found `paths` to commit and the commit failed."""
+
+    def __init__(self, message, paths):
+        super().__init__(message)
+        self.paths = paths
+
+
+# (what git leaves in its git dir, what the operation is called, how to finish and abort it)
+_OPERATIONS = (
+    ("MERGE_HEAD", "merge", "git merge --continue", "git merge --abort"),
+    ("CHERRY_PICK_HEAD", "cherry-pick", "git cherry-pick --continue", "git cherry-pick --abort"),
+    ("REVERT_HEAD", "revert", "git revert --continue", "git revert --abort"),
+    ("rebase-merge", "rebase", "git rebase --continue", "git rebase --abort"),
+    ("rebase-apply", "rebase or am", "git rebase --continue or git am --continue", "git rebase --abort or git am --abort"),
+)
+
+
+def run(repo_root, args, *, literal=False, env=None):
+    """Run `git <args>` in `repo_root` and return its stripped stdout; `GitError`
+    (carrying stderr) on a non-zero exit. `env` adds variables to the environment.
+    """
+    result = run_git(
+        ["git", *(["--literal-pathspecs"] if literal else []), "-C", str(repo_root), *args],
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    if result.returncode != 0:
+        raise GitError(f"git {' '.join(args)} failed in {repo_root}: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def run_literal(repo_root, args):
+    """`run()` with pathspecs taken literally (`[`, `*` in a file name)."""
+    return run(repo_root, args, literal=True)
+
+
+def is_ignored(repo_root, path):
+    """Whether `.gitignore` rules ignore `path` (relative to `repo_root`)."""
+    result = run_git(
+        ["git", "-C", str(repo_root), "check-ignore", "-q", "--", path],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
+
+
+def is_git_repo(path):
+    """Whether `path` is inside a git working tree (or is one itself). A bare
+    repository, or the inside of a `.git` directory, is not.
+    """
+    result = run_git(
+        ["git", "-C", str(path), "rev-parse", "--is-inside-work-tree"],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0 and result.stdout.strip() == "true"
+
+
+def rev_parse_head(repo_root):
+    """The current `HEAD` commit SHA of the repo at `repo_root`.
+
+    Raises `GitError` if `repo_root` is not (inside) a git working tree.
+    """
+    return run(repo_root, ["rev-parse", "HEAD"])
+
+
+def is_ancestor(repo_root, ancestor, descendant):
+    """Whether commit `ancestor` is reachable from (or equal to) `descendant`.
+
+    An unknown commit is "not an ancestor", not an error.
+    """
+    result = run_git(
+        ["git", "-C", str(repo_root), "merge-base", "--is-ancestor", ancestor, descendant],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
+
+
+def branch_exists(repo_root, branch):
+    """Whether the local branch `branch` exists."""
+    result = run_git(
+        ["git", "-C", str(repo_root), "rev-parse", "--verify", "-q", f"refs/heads/{branch}"],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
+
+
+def merge_subjects(repo_root, base, head):
+    """The subject lines of the merge commits in `base..head`; with `base=None`,
+    of every merge commit reachable from `head`.
+    """
+    revision = f"{base}..{head}" if base is not None else head
+    return run(repo_root, ["log", "--merges", "--format=%s", revision]).splitlines()
+
+
+def commit_paths_in_range(repo_root, base, head):
+    """`[(sha, subject, [paths])]` for every non-merge commit in `base..head`
+    (the commits a merge brought in included), paths as git reports them.
+    """
+    out = run(
+        repo_root,
+        ["-c", "core.quotepath=off", "log", "--no-merges", "--format=%x00%H%x1f%s", "--name-only", f"{base}..{head}"],
+    )
+    commits = []
+    for chunk in out.split("\x00"):
+        if not chunk.strip():
+            continue
+        header, _, rest = chunk.partition("\n")
+        sha, _, subject = header.partition("\x1f")
+        commits.append((sha, subject, [line for line in rest.splitlines() if line]))
+    return commits
+
+
+def changed_paths(repo_root, old, new):
+    """Every repo-relative path that differs between commits `old` and `new`.
+
+    NUL-separated raw output (no quoting, no pathspec parsing) with rename
+    detection off, so a rename counts as a deletion plus an addition and both
+    paths are listed.
+    """
+    out = run_git(
+        ["git", "-C", str(repo_root), "diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none", old, new, "--"],
+        capture_output=True,
+    )
+    if out.returncode != 0:
+        raise GitError(f"git diff {old}..{new} failed in {repo_root}: {out.stderr.decode(errors='replace').strip()}")
+    return [p.decode("utf-8", errors="surrogateescape") for p in out.stdout.split(b"\0") if p]
+
+
+def common_dir(repo_root):
+    """The absolute path to the repo's git common dir.
+
+    This is the main checkout's `.git` even from a linked worktree, so
+    per-repo local state (session bindings) is shared by every worktree.
+    """
+    relative = run(repo_root, ["rev-parse", "--git-common-dir"])
+    return (Path(repo_root) / relative).resolve()
+
+
+def ensure_git_idle(repo_root):
+    """Refuse to write while git is stopped in the middle of an operation or its
+    index is locked: a commit would land inside a rebase, or fail after the
+    files were already changed and staged. Asks git where its state files live
+    (`rev-parse --git-path`, right in a linked worktree too), never parses its
+    messages. Outside a git repository there is nothing to refuse.
+
+    Raises `GitOperationInProgressError` or `GitIndexLockedError`, each naming
+    the way out. Never removes a lock.
+    """
+    names = [name for name, *_ in _OPERATIONS] + ["index.lock"]
+    result = run_git(
+        ["git", "-C", str(repo_root), "rev-parse", *(arg for name in names for arg in ("--git-path", name))],
+        capture_output=True,
+        text=True,
+    )
+    lines = result.stdout.splitlines()
+    if result.returncode != 0 or len(lines) != len(names):
+        return
+    paths = [Path(repo_root) / line for line in lines]
+    for (_name, operation, finish, abort), path in zip(_OPERATIONS, paths):
+        if path.exists():
+            raise GitOperationInProgressError(
+                f"a {operation} is in progress in {repo_root} -- finish it ({finish}) or abort it ({abort}) first; "
+                "ccpr writes nothing until then"
+            )
+    if paths[-1].exists():
+        raise _index_locked(paths[-1])
+    unmerged = run_git(["git", "-C", str(repo_root), "ls-files", "-u", "-z"], capture_output=True)
+    if unmerged.returncode == 0 and unmerged.stdout:
+        names = sorted(
+            {
+                entry.split(b"\t", 1)[1].decode("utf-8", errors="surrogateescape")
+                for entry in unmerged.stdout.split(b"\0")
+                if b"\t" in entry
+            }
+        )
+        raise GitConflictsUnresolvedError(
+            f"unresolved conflicts in {', '.join(names)} -- resolve them (and `git add` the files) first; "
+            "ccpr writes nothing until then"
+        )
+
+
+def current_branch(repo_root):
+    """The checked-out branch of `repo_root`, or `None` on a detached HEAD."""
+    result = run_git(
+        ["git", "-C", str(repo_root), "symbolic-ref", "--short", "-q", "HEAD"], capture_output=True, text=True
+    )
+    branch = result.stdout.strip() if result.returncode == 0 else ""
+    return branch or None
+
+
+# The agents' own memory: an agent writes it during any session, so it never makes a checkout "dirty".
+AGENT_MEMORY_DIR = ".claude/agent-memory"
+
+
+def has_uncommitted_changes(repo_root):
+    """Whether `git status` shows any change, staged, unstaged or untracked,
+    leaving out the agents' memory (`.claude/agent-memory/`).
+    """
+    return bool(run(repo_root, ["status", "--porcelain", "--", ".", f":(exclude){AGENT_MEMORY_DIR}"]))
+
+
+def ensure_not_on_item_branch(repo_root):
+    """Refuse to write while `repo_root` has an item branch (`item/*`) checked
+    out. The engine commits its state on whatever branch is checked out, so a
+    command run inside an item's worktree would land the worktree's stale state
+    copy on the item branch. Only that branch pattern: ccpr in an ordinary
+    linked worktree stays supported. A detached HEAD or a non-repository is
+    left alone.
+
+    Raises `ItemBranchCheckedOutError`.
+    """
+    branch = current_branch(repo_root) or ""
+    if branch.startswith(ITEM_BRANCH_PREFIX):
+        raise ItemBranchCheckedOutError(
+            f"branch {branch} is checked out in {repo_root} -- ccpr commits its state on the checked-out branch, so "
+            "run ccpr in the main checkout, never in an item's worktree"
+        )
+
+
+def _index_locked(lock_path):
+    return GitIndexLockedError(
+        f"git index is locked: {lock_path}. If no git process is running, the human deletes it "
+        f"(in Claude Code: `! rm {lock_path}`; the guard keeps agents away from .git)."
+    )
+
+
+@contextlib.contextmanager
+def _named_index_lock_failure(repo_root):
+    """Turn a git failure caused by a leftover `index.lock` into its named message."""
+    try:
+        yield
+    except GitError as exc:
+        lock = run_git(
+            ["git", "-C", str(repo_root), "rev-parse", "--git-path", "index.lock"], capture_output=True, text=True
+        ).stdout.strip()
+        if lock and (Path(repo_root) / lock).exists():
+            raise _index_locked(Path(repo_root) / lock) from exc
+        raise
+
+
+def commit_only(repo_root, path, message):
+    """`commit_paths()` for one path."""
+    commit_paths(repo_root, [path], message)
+
+
+def commit_paths(repo_root, paths, message):
+    """Commit exactly the working-tree state of `paths` and nothing else.
+
+    Every path (new, modified or deleted on disk) must be relative to
+    `repo_root`. `git add` stages them, then `git commit --only` restricts the
+    commit to them, so anything else the caller has staged or modified is never
+    swept in. The paths are taken literally, never as patterns.
+
+    If the commit fails, the paths are unstaged again: the files on disk keep
+    their state, the index goes back to `HEAD`.
+    """
+    ensure_git_idle(repo_root)
+    rels = [str(p).replace("\\", "/") for p in paths]
+    _stage_existing(repo_root, rels)
+    _commit_only_paths(repo_root, message, rels)
+
+
+def uncommitted_paths(repo_root, paths):
+    """Every file under `paths` (relative to `repo_root`; directories allowed)
+    that differs from `HEAD`: modified, staged, deleted or untracked
+    (`.gitignore`d files excluded), listed file by file, renames as a deletion
+    plus an addition, relative to `repo_root` too. Nested git repositories are
+    never listed (adding one would stage a gitlink); unmerged (conflicted) paths
+    are left out too (staging one would resolve the conflict). `[]` for no paths or outside a git repository.
+    """
+    rels = [str(p).replace("\\", "/") for p in paths]
+    if not rels or not is_git_repo(repo_root):
+        return []  # no paths must not mean "the whole repository": git status lists everything without a pathspec
+    prefix = run(repo_root, ["rev-parse", "--show-prefix"])
+    result = run_git(
+        ["git", "--literal-pathspecs", "-C", str(repo_root), "status", "--porcelain=v1", "-z", "--no-renames",
+         "--untracked-files=all", "--", *rels],
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        raise GitError(f"git status failed in {repo_root}: {result.stderr.decode(errors='replace').strip()}")
+    entries = [e.decode("utf-8", errors="surrogateescape") for e in result.stdout.split(b"\0") if e]
+    unmerged = lambda code: "U" in code or code in ("AA", "DD")  # noqa: E731
+    listed = [e[3:] for e in entries if not unmerged(e[:2]) and not e.endswith("/")]
+    return [path[len(prefix):] for path in listed if path.startswith(prefix)]
+
+
+def commit_changes(repo_root, paths, message):
+    """`commit_paths()` for the files under `paths` that differ from `HEAD` (see
+    `uncommitted_paths()`); nothing to commit, or no git repository, is not an
+    error. Returns the committed paths; a failing commit raises `CommitFailedError`
+    carrying them.
+    """
+    changed = uncommitted_paths(repo_root, paths)
+    if changed:
+        try:
+            commit_paths(repo_root, changed, message)
+        except GitError as exc:
+            raise CommitFailedError(str(exc), changed) from exc
+    return changed
+
+
+def _stage_existing(repo_root, paths):
+    """`git add` the paths still in the working tree. A path removed from disk
+    is not added: `git add` rejects one that is already gone from the index
+    too, and `commit --only` takes the deletion by itself.
+    """
+    present = [p for p in paths if (Path(repo_root) / p).exists() or (Path(repo_root) / p).is_symlink()]
+    if present:
+        with _named_index_lock_failure(repo_root):
+            run_literal(repo_root, ["add", "--", *present])
+
+
+def _commit_only_paths(repo_root, message, paths):
+    """`commit --only` the paths; if it fails or is interrupted, unstage them again (the index
+    entries go back to `HEAD`, the files on disk stay) and re-raise. A failing
+    cleanup never hides the commit's own error.
+    """
+    try:
+        with _named_index_lock_failure(repo_root):
+            run_literal(repo_root, ["commit", "--only", "-m", message, "--", *paths])
+    except BaseException as exc:  # incl. an interrupt: the index must not keep the paths
+        reset = run_git(
+            ["git", "--literal-pathspecs", "-C", str(repo_root), "reset", "-q", "--", *paths],
+            capture_output=True,
+            text=True,
+        )
+        if reset.returncode != 0:
+            command = f"git reset -- {' '.join(paths)}"
+            if not isinstance(exc, Exception):  # an interrupt stays the interrupt
+                print(
+                    f"ccpr: the index could not be put back after the interrupt -- the human runs `{command}` "
+                    f"(in Claude Code: `! {command}`)",
+                    file=sys.stderr,
+                )
+                raise
+            raise GitCleanupError(
+                f"the commit failed ({exc}) and the index could not be put back ({reset.stderr.strip()}) -- "
+                f"the human runs `{command}` (in Claude Code: `! {command}`)"
+            ) from exc
+        raise
+
+
+def show_head_content(repo_root, path):
+    """The content of `path` as committed at `HEAD`, or `None` if it isn't there.
+
+    "Not there" (never committed, deleted, no commits yet, not a repo) is an
+    ordinary outcome, so it never raises; `ccpr.engine.integrity` reads it as
+    "not committed".
+    """
+    rel = str(path).replace("\\", "/")
+    result = run_git(
+        ["git", "-C", str(repo_root), "show", f"HEAD:{rel}"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
+def last_commit_subject(repo_root, path):
+    """The subject line of the newest commit that touched `path`, or `None`
+    if there is none (never committed, no commits yet, not a repo).
+
+    A merge commit is listed only when the merge itself changed `path`
+    relative to its parents, i.e. a hand-resolved conflict; a fast-forward
+    keeps the original commit.
+    """
+    rel = str(path).replace("\\", "/")
+    result = run_git(
+        ["git", "--literal-pathspecs", "-C", str(repo_root), "log", "-1", "--format=%s", "--", rel],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None

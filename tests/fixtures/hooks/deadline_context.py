@@ -39,7 +39,7 @@ from pathlib import Path
 def main():
     try:
         repo_root = Path(__file__).resolve().parent.parent.parent.parent
-        scripts_dir = str(repo_root / "scripts")
+        scripts_dir = str(repo_root / "src")
         if scripts_dir not in sys.path:
             sys.path.insert(0, scripts_dir)
         from ccpr.hooks.context_harness import ContextResult, run_context_hook
