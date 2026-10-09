@@ -40,7 +40,7 @@ repo (C).
 | `src/ccpr/data/agents/*.md` | The 15 shipped subagent definitions. `ccpr init` copies them into the project. |
 | `src/ccpr/data/recipes/*.md` | Shipped recipes: `tutor`, `bugfix`, `inbox-triage`, `project-setup`, `software-project` |
 | `src/ccpr/data/phases/<id>/` | Reusable phases (`manifest.md` plus one file per step) |
-| `regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`. The directory holds only a `.gitkeep`. |
+| `src/ccpr/data/regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`. The directory does not exist yet; it is created with the first pack. |
 | `src/ccpr/data/orchestrator/BRIEF.md` | The brief injected at session start |
 | `hooks/*.py` | Hook entry scripts |
 | `src/ccpr/data/hooks/registry.yml` | The list of what `init` registers |

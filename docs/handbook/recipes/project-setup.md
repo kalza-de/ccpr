@@ -60,7 +60,7 @@ one without writing anything.
 | Project type | `web-app`, `service`, `library`, `cli`, `mobile` or `other`. Never guessed. |
 | Work-item provider | `files` (items under `.ccpr-state/workitems/`, nothing to configure) or `youtrack`. |
 | Companion level | `step`, `phase` or `exceptions`: how often the orchestrator checks in with you. Unrelated to Claude Code's own plan mode, which ccpr never sets. |
-| Regulatory | Names of packs under the ccpr checkout's `regulatory/`. A name with no pack file is refused at write time. The checkout ships no pack, so leave this empty. |
+| Regulatory | Names of packs under the ccpr checkout's `src/ccpr/data/regulatory/` (the directory does not exist yet; it is created with the first pack). A name with no pack file is refused at write time. The checkout ships no pack, so leave this empty. |
 | Git host | Only if detection found no remote or an unknown one. Needs the project type. |
 | Test and lint commands | Confirm or correct the suggestions; asked outright if there are none. |
 
