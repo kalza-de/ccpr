@@ -12,7 +12,6 @@ cases that only exist in the interplay.
 """
 
 from ccpr.paths import data_root
-from pathlib import Path
 
 import pytest
 
@@ -22,7 +21,6 @@ from ccpr.resolver import resolve
 from ccpr.schema.criteria import ArtifactCriterion
 
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 RETRO_PATH = "docs/retros/{run}-{phase}-{iteration}.md"
 REVIEW_PATH = "docs/reviews/{run}-{phase}-{iteration}.md"
 

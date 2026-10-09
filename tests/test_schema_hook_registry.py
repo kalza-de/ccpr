@@ -1,7 +1,6 @@
 """Tests for the `hooks/registry.yml` schema (`ccpr.schema.hook_registry`)."""
 
 from ccpr.paths import data_root
-from pathlib import Path
 
 import pytest
 
@@ -10,7 +9,6 @@ from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
 from ccpr.schema.loader import load_dataclass
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 VALID_ENTRY = {
     "event": "PreToolUse",

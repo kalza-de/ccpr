@@ -4,9 +4,6 @@ an old verdict in one of them never becomes the outcome.
 """
 
 from ccpr.paths import data_root
-from pathlib import Path
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _step(name):

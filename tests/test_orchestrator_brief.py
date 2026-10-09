@@ -18,7 +18,6 @@ from _engine_test_helpers import init_repo  # noqa: E402
 
 from ccpr.engine import inbox  # noqa: E402
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 BRIEF_PATH = data_root() / "orchestrator" / "BRIEF.md"
 
 _SECTION_RE = re.compile(r"## Out-of-scope findings\n(.*?)(?=\n## |\Z)", re.S)

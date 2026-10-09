@@ -4,8 +4,7 @@ pytest itself -- imported explicitly, hence the leading underscore).
 Builds a real `.ccpr/` submodule layout under a fresh project root: the
 project root is one git repo, `.ccpr/` (this repo's own `bin/` +
 `src/`, with a fixture `recipes/`/`phases/`/`agents/` tree as its packaged
-data) is a
-second, separate git repo nested inside it -- mirroring how ccpr is
+data) is a second, separate git repo nested inside it -- mirroring how ccpr is
 actually deployed (see `ccpr.paths.detect_project_root`) and matching
 what `ccpr.engine.runs.start()` requires: both the project root and
 the ccpr root must be git repositories with at least one commit

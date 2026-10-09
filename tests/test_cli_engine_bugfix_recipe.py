@@ -4,8 +4,8 @@ point as a subprocess.
 
 Like `test_cli_engine_tutor_recipe.py` (IC-27), the `.ccpr/` layout
 built here (`_make_real_project()`, `make_project(source_root=
-REPO_ROOT)`) copies this repo's own `agents/`, `recipes/` and
-`phases/` directories, not `tests/fixtures/engine_cli/`'s fixture set
+SHIPPED_DATA_ROOT)`) copies the shipped data under `src/ccpr/data/`
+(`agents/`, `recipes/` and `phases/`), not `tests/fixtures/engine_cli/`'s fixture set
 -- so a regression in the actual shipped `bugfix` files themselves
 (not just in generic engine behaviour) fails these tests.
 

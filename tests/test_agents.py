@@ -8,11 +8,9 @@ a handful of "must not leak the old prototype's assumptions" guards.
 
 from ccpr.paths import data_root
 import re
-from pathlib import Path
 
 from ccpr.schema import document
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 AGENTS_DIR = data_root() / "agents"
 
 EXPECTED_AGENT_NAMES = {

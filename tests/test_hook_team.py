@@ -22,8 +22,6 @@ from ccpr.schema.phase import PhaseManifest
 from ccpr.schema.recipe import PhaseEntry, Recipe, WorkItemPolicy
 from ccpr.schema.run import RunState
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-
 
 def _phase_manifest(phase_id, *, team, gate_by=None, exit_criteria=None):
     return PhaseManifest(

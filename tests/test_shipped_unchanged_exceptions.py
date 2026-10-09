@@ -7,14 +7,12 @@ the engine does not do for us.
 """
 
 from ccpr.paths import data_root
-from pathlib import Path
 
 import pytest
 
 from ccpr.schema.document import load_markdown_document
 from ccpr.schema.phase import PhaseManifest, split_step_reference
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 CONFIG = "ccpr.config.yml"
 CONSTITUTION = ".claude/rules/constitution.md"

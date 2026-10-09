@@ -5,13 +5,11 @@ real invocations: the real parsers accept them.
 from ccpr.paths import data_root
 import re
 import shlex
-from pathlib import Path
 
 import pytest
 
 from ccpr.commands import sprint_cmd, workitem_cmd
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 STEPS = ["build", "start", "close-stories"]
 _CODE_SPAN = re.compile(r"`([^`\n]+)`")
 _PLACEHOLDER = re.compile(r"<[^>\n]+>")

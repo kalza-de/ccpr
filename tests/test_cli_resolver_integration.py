@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _cli_engine_test_helpers import _ignore_packaged_data
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -25,10 +27,6 @@ def _make_ccpr_root(tmp_path):
     shutil.copytree(REPO_ROOT / "bin", tmp_path / "bin")
     shutil.copytree(REPO_ROOT / "src", tmp_path / "src", ignore=_ignore_packaged_data)
     return tmp_path
-
-
-def _ignore_packaged_data(directory, names):
-    return ["data"] if Path(directory).name == "ccpr" and Path(directory).parent.name == "src" else []
 
 
 def _data(root):

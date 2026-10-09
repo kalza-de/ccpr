@@ -4,8 +4,8 @@ point as a subprocess.
 
 Unlike every other `test_cli_engine_*` module, the `.ccpr/` layout
 built here (`_make_real_project()`, `make_project(source_root=
-REPO_ROOT)`) copies this repo's own `agents/`, `recipes/` and
-`phases/` directories, not `tests/fixtures/engine_cli/`'s fixture set
+SHIPPED_DATA_ROOT)`) copies the shipped data under `src/ccpr/data/`
+(`agents/`, `recipes/` and `phases/`), not `tests/fixtures/engine_cli/`'s fixture set
 -- so a regression in the actual shipped `tutor` files themselves (not
 just in engine behaviour) would fail these tests.
 """

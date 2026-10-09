@@ -11,7 +11,6 @@ from ccpr.resolver import resolve
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 
 FIXTURES = Path(__file__).parent / "fixtures" / "resolver"
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _config(**overrides):

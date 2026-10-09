@@ -8,7 +8,6 @@ than the manifest's `Critical`.
 
 from ccpr.paths import data_root
 import re
-from pathlib import Path
 
 import pytest
 
@@ -17,7 +16,6 @@ from ccpr.engine import gate
 from ccpr.schema.criteria import ArtifactCriterion
 from ccpr.schema.frontmatter import extract_frontmatter
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 PHASES_DIR = data_root() / "phases"
 AGENTS_DIR = data_root() / "agents"
 
