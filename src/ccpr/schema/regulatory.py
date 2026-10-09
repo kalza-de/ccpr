@@ -2,7 +2,8 @@
 criteria applied to phases by tag match, activated per-project via
 `ccpr.config.yml`'s `regulatory` list.
 
-Shipped under ccpr's own `regulatory/<name>.md`; the gate engine
+Shipped in the data root as `src/ccpr/data/regulatory/<name>.md` (the
+directory is created with the first pack); the gate engine
 (`ccpr.engine.gate`) is what actually loads and applies a pack -- this
 module only defines its shape.
 """
