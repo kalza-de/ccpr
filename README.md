@@ -202,7 +202,7 @@ Set `CCPR_DEBUG=1` to print a full traceback when a command hits an unexpected (
 Dev dependencies: `pytest` (test runner), `pytest-xdist` (runs the suite in parallel by default) and `ruff` (lint check, run as part of the suite).
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install pytest pytest-xdist ruff
+python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff
 .venv/bin/python -m pytest
 ```
 

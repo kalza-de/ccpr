@@ -22,7 +22,7 @@ enforces the ticket-id part for production code.
 ## Running tests
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install pytest pytest-xdist ruff
+python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff
 .venv/bin/python -m pytest
 ```
 
