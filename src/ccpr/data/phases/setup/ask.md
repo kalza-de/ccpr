@@ -78,9 +78,11 @@ Ask about, in one focused round rather than one message per field:
    itself, and whoever wants plan mode enables it in their own Claude
    Code settings, not through this config.
 4. **Regulatory** -- e.g. GDPR, accessibility. Only pack names that
-   `ccpr config write` can actually find under `<ccpr root>/regulatory/
-   *.md` are accepted; say plainly if none are shipped yet rather than
-   letting the human name one that will later fail the gate.
+   `ccpr config write` can actually find under the ccpr checkout's
+   `src/ccpr/data/regulatory/*.md` are accepted (that directory does not
+   exist yet and is created with the first pack); say plainly if none
+   are shipped yet rather than letting the human name one that will
+   later fail the gate.
 5. **Git host** -- only if `detect` reported `unknown` (no remote
    configured, or a URL it didn't recognise). A `git_host` (or
    `project_key`) answer needs `project_type`.
