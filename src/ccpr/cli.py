@@ -39,7 +39,7 @@ from ccpr.schema.check import (
     sprints_file_path,
 )
 
-# scripts/ccpr/cli.py -> scripts/ccpr -> scripts -> repo root.
+# src/ccpr/cli.py -> src/ccpr -> src -> repo root.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Engine CLI subcommands (the "escape hatch"); see ccpr.commands.

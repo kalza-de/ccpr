@@ -63,7 +63,7 @@ def test_build_context_succeeds_with_an_explicit_project_directory(tmp_path):
 # Fix-version names into a WorkItemValidationError with no `!r`), so a
 # hostile value there reached the terminal unescaped via any of the
 # ~40 `print(f"...: error: {exc}", file=sys.stderr)`-shaped sites
-# across scripts/ccpr/commands/*.py. These three shared printers are
+# across src/ccpr/commands/*.py. These three shared printers are
 # the one place every such site now goes through.
 
 _HOSTILE = "boom\x1b]0;pwned\x07\x1b[2K"

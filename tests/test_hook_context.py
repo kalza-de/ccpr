@@ -293,7 +293,7 @@ def test_bound_run_line_shows_recipe_phase_and_next_action(tmp_path):
 
 
 def test_bound_run_line_sanitizes_a_hand_edited_recipe_field(tmp_path):
-    """`RunState.validate()` (scripts/ccpr/schema/run.py) never checks
+    """`RunState.validate()` (src/ccpr/schema/run.py) never checks
     `recipe` against ID_PATTERN the way `Recipe.validate()` does at
     load time -- so a run file hand-edited after `start()` (a run file
     is trusted as read, not verified, see ccpr.hooks.team's module

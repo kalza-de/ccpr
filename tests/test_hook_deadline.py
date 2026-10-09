@@ -8,7 +8,7 @@ docstring for why, and for the TEST-ONLY env vars it reads.
 
 A short `deadline_seconds` (well under a second) keeps this suite
 fast; production code never gets this value from the environment (see
-scripts/ccpr/hooks/harness.py's module docstring for the production
+src/ccpr/hooks/harness.py's module docstring for the production
 default).
 """
 

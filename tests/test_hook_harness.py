@@ -6,7 +6,7 @@ case. Subprocess-level coverage of a real, on-disk guard entry script
 lives under tests/hooks/ (see tests/hooks/helpers.py) plus the
 ImportError case below, which needs a real broken entry script on
 disk to prove the wrapper pattern documented in
-scripts/ccpr/hooks/harness.py actually holds.
+src/ccpr/hooks/harness.py actually holds.
 """
 
 import io

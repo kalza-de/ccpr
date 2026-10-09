@@ -1,7 +1,7 @@
 """Drift guard: the committed schemas/*.schema.json files must match
 what the dataclasses currently generate.
 
-Run `PYTHONPATH=scripts python3 -m ccpr.schema --write` from the repo
+Run `PYTHONPATH=src python3 -m ccpr.schema --write` from the repo
 root and commit the result whenever a schema dataclass changes.
 """
 
@@ -32,5 +32,5 @@ def test_committed_schemas_match_freshly_generated_ones():
 
     assert mismatches == [], (
         f"schemas/*.schema.json out of date for: {mismatches}. "
-        "Regenerate with: PYTHONPATH=scripts python3 -m ccpr.schema --write"
+        "Regenerate with: PYTHONPATH=src python3 -m ccpr.schema --write"
     )

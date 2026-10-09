@@ -10,7 +10,7 @@ tests/test_hook_deadline.py's identical rationale on the guard side.
 
 Every case here must still exit **0**: unlike a guard, a context hook
 has nothing to fail *closed* about (see
-scripts/ccpr/hooks/context_harness.py's module docstring) -- the
+src/ccpr/hooks/context_harness.py's module docstring) -- the
 deadline firing is only ever visible as a `[ccpr] deadline_context
 unavailable: deadline of Ns exceeded` line on stdout, never a
 different exit code.

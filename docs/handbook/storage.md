@@ -36,7 +36,7 @@ repo (C).
 | Path (inside the checkout) | Content |
 | --- | --- |
 | `bin/ccpr` | The CLI entry point |
-| `scripts/ccpr/` | Engine, CLI, schemas, hook logic, installer (a YAML parser is bundled) |
+| `src/ccpr/` | Engine, CLI, schemas, hook logic, installer (PyYAML is a declared dependency) |
 | `agents/*.md` | The 15 shipped subagent definitions. `ccpr init` copies them into the project. |
 | `recipes/*.md` | Shipped recipes: `tutor`, `bugfix`, `inbox-triage`, `project-setup`, `software-project` |
 | `phases/<id>/` | Reusable phases (`manifest.md` plus one file per step) |

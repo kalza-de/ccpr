@@ -207,11 +207,11 @@ python3 -m venv .venv && .venv/bin/pip install pytest pytest-xdist ruff
 ```
 
 The JSON Schemas under `schemas/` are generated from the dataclasses in
-`scripts/ccpr/schema/`. After changing one, regenerate them (development
+`src/ccpr/schema/`. After changing one, regenerate them (development
 only); `test_schema_drift.py` fails if the committed files drift:
 
 ```sh
-PYTHONPATH=scripts .venv/bin/python -m ccpr.schema --write
+PYTHONPATH=src .venv/bin/python -m ccpr.schema --write
 ```
 
 Every hook guard needs a test module under `tests/hooks/`

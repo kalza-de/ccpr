@@ -1,9 +1,9 @@
 """Dev entry point: `python -m ccpr.schema --write` regenerates the
 committed `schemas/*.schema.json` files from the dataclass schemas.
 
-Run with `scripts/` on `sys.path`, e.g. from the repo root:
+Run with `src/` on `sys.path`, e.g. from the repo root:
 
-    PYTHONPATH=scripts python3 -m ccpr.schema --write
+    PYTHONPATH=src python3 -m ccpr.schema --write
 
 This is a development tool, not something a ccpr consumer ever runs;
 `test_schema_drift.py` guards against the committed files falling out

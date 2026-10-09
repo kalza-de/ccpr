@@ -124,7 +124,7 @@ def test_the_guard_coverage_scan_never_picks_up_a_context_hook():
     discovery) and `hooks/context/*.py` (context-hook discovery) must
     stay disjoint, since that's the entire mechanism that keeps a
     context hook out of the *guard* coverage meta-test (see
-    scripts/ccpr/schema/hook_registry.py's module docstring). If a
+    src/ccpr/schema/hook_registry.py's module docstring). If a
     future refactor ever made `discover_guard_entry_scripts()`
     recursive, every context hook would suddenly also need the three
     guard-shaped GUARD_COVERAGE cases -- this test exists to catch

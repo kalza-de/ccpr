@@ -2,7 +2,7 @@
 
 ccpr is deliberately not pip-installed (the submodule consumer never
 installs it either) so tests import the package the same way bin/ccpr
-does: by adding scripts/ to sys.path.
+does: by adding src/ to sys.path.
 """
 
 import sys

@@ -11,7 +11,7 @@ module (tests/hooks/test_<hook>.py) declares a module-level
         "cases": {"normal", "degrades_gracefully"},
     }
 
-Context hooks are never blocking (see scripts/ccpr/hooks/context_harness.py),
+Context hooks are never blocking (see src/ccpr/hooks/context_harness.py),
 so their mandatory cases differ from a guard's allow/forbidden/
 broken_input split: "normal" is a well-formed payload producing the
 expected context text, "degrades_gracefully" is any internal failure
@@ -23,7 +23,7 @@ directly (not `hooks/**/*.py`) -- deliberately scoped to exactly the
 one directory the naming convention uses, the same way
 `guard_coverage.discover_guard_entry_scripts()` only ever globs
 `hooks/*.py` non-recursively (see that module's docstring and
-scripts/ccpr/schema/hook_registry.py's module docstring for why the
+src/ccpr/schema/hook_registry.py's module docstring for why the
 two scans staying disjoint is what keeps a context hook out of the
 *guard* coverage meta-test in the first place).
 """

@@ -1,4 +1,4 @@
-"""Guard test: scripts/ and tests/ stay free of ruff findings.
+"""Guard test: src/ and tests/ stay free of ruff findings.
 
 The ruleset (pyflakes + syntax errors) lives in pyproject.toml. ruff is a
 dev dependency, so a missing install must fail loudly instead of silently

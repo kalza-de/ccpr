@@ -2,9 +2,9 @@
 invoked with no explicit path arguments.
 
 The real `bin/ccpr` entry point derives its own root from its file
-location (see `bin/ccpr` and `scripts/ccpr/cli.py`), so exercising it
+location (see `bin/ccpr` and `src/ccpr/cli.py`), so exercising it
 against a *different* ccpr root than this repo's own means giving it
-its own copy of the engine (`bin/` + `scripts/`) alongside a fixture
+its own copy of the engine (`bin/` + `src/`) alongside a fixture
 `recipes/`, `phases/` and `agents/` tree -- a real subprocess run of
 `ccpr check` from that copied root, not a mock.
 """
@@ -19,7 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 def _make_ccpr_root(tmp_path):
     """A tmp_path laid out as a standalone ccpr checkout: this repo's
-    own bin/ + scripts/ (the engine), ready for fixture recipes/
+    own bin/ + src/ (the engine), ready for fixture recipes/
     phases/agents to be added alongside.
     """
     shutil.copytree(REPO_ROOT / "bin", tmp_path / "bin")

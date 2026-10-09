@@ -3,7 +3,7 @@ pytest itself -- imported explicitly, hence the leading underscore).
 
 Builds a real `.ccpr/` submodule layout under a fresh project root: the
 project root is one git repo, `.ccpr/` (this repo's own `bin/` +
-`scripts/`, plus a fixture `recipes/`/`phases/`/`agents/` tree) is a
+`src/`, plus a fixture `recipes/`/`phases/`/`agents/` tree) is a
 second, separate git repo nested inside it -- mirroring how ccpr is
 actually deployed (see `ccpr.paths.detect_project_root`) and matching
 what `ccpr.engine.runs.start()` requires: both the project root and
@@ -52,7 +52,7 @@ def commit_all(root, message):
 
 def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_ROOT):
     """A fresh `<tmp_path>/project` with a `.ccpr/` submodule layout:
-    this repo's own `bin/` + `scripts/` (the engine) plus `source_root`'s
+    this repo's own `bin/` + `src/` (the engine) plus `source_root`'s
     `recipes/`/`phases/`/`agents/` tree, both the project root and
     `.ccpr/` committed as their own git repos.
 

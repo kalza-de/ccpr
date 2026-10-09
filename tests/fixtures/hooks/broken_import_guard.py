@@ -3,7 +3,7 @@
 
 An entry script whose own package import fails, used to prove the
 ImportError case still exits 2 (see the "Entry script structure"
-section of scripts/ccpr/hooks/harness.py's module docstring). This is
+section of src/ccpr/hooks/harness.py's module docstring). This is
 not a real guard: it is not registered under hooks/ and is not
 subject to the guard-coverage meta-test.
 """
