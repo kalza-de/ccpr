@@ -1,8 +1,7 @@
 """Shared pytest fixtures/setup.
 
-ccpr is deliberately not pip-installed (the submodule consumer never
-installs it either) so tests import the package the same way bin/ccpr
-does: by adding src/ to sys.path.
+Tests import the package the same way bin/ccpr does, by adding src/ to
+sys.path, whether or not ccpr is also installed.
 """
 
 import sys
