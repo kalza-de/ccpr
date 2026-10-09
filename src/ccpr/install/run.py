@@ -14,9 +14,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ccpr.install import agents as agents_mod
 from ccpr.engine import gitops
-from ccpr.install import gitops as install_gitops
+from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
 from ccpr.install import settings as settings_mod
 from ccpr.install.self_test import self_test
@@ -172,13 +171,13 @@ def _ensure_git(project_root, non_interactive, input_fn, stdin_isatty):
         if str(answer).strip().lower() not in ("y", "yes"):
             return "aborted -- a git repository is required"
 
-        result = install_gitops.git_init(project_root)
+        result = gitops.git_init(project_root)
         if result.returncode != 0:
             return f"git init failed: {result.stderr.strip()}"
 
     ccpr_dir = project_root / DOT_CCPR_DIR_NAME
-    if install_gitops.is_empty_directory(ccpr_dir):
-        result = install_gitops.submodule_update_init(project_root)
+    if gitops.is_empty_directory(ccpr_dir):
+        result = gitops.submodule_update_init(project_root)
         if result.returncode != 0:
             return f"git submodule update --init failed: {result.stderr.strip()}"
 

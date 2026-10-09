@@ -1,4 +1,4 @@
-"""Guard: every git subprocess of the engine goes through `ccpr.gitrun`,
+"""Guard: every git subprocess of the engine goes through `ccpr.engine.gitops.run_git`,
 which pins `GIT_NO_REPLACE_OBJECTS`, so a `refs/replace/*` ref planted in
 the repo can never change what an ancestry, diff or hash check sees.
 """
@@ -7,7 +7,7 @@ import ast
 import subprocess
 from pathlib import Path
 
-from ccpr import gitrun
+from ccpr.engine import gitops
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "src" / "ccpr"
 SUBPROCESS_CALLS = {"run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput"}
@@ -16,9 +16,9 @@ SUBPROCESS_CALLS = {"run", "Popen", "call", "check_call", "check_output", "getou
 # recipe-defined command runner (never git).
 # engine/sprintrun.py: the one `claude` session Popen of the sprint runner (never git; its
 # git calls go through gitops).
-ALLOWED_CALLS = {"gitrun.py": 1, "engine/gate.py": 1, "engine/sprintrun.py": 1}
+ALLOWED_CALLS = {"engine/gitops.py": 1, "engine/gate.py": 1, "engine/sprintrun.py": 1}
 # Modules that may import subprocess at all (setup/detect.py only for its exception types).
-ALLOWED_IMPORTS = {"gitrun.py", "engine/gate.py", "setup/detect.py", "engine/sprintrun.py"}
+ALLOWED_IMPORTS = {"engine/gitops.py", "engine/gate.py", "setup/detect.py", "engine/sprintrun.py"}
 
 
 def _subprocess_calls(tree):
@@ -72,7 +72,7 @@ def test_run_git_ignores_a_replace_ref_while_plain_git_follows_it(tmp_path):
     argv = ["git", "-C", str(tmp_path), "log", "-1", "--format=%s", first]
 
     plain = subprocess.run(argv, capture_output=True, text=True).stdout.strip()
-    guarded = gitrun.run_git(argv, capture_output=True, text=True).stdout.strip()
+    guarded = gitops.run_git(argv, capture_output=True, text=True).stdout.strip()
 
     assert (plain, guarded) == ("second", "first")
 
@@ -81,6 +81,6 @@ def test_git_env_keeps_the_environment_and_pins_the_variable(monkeypatch):
     monkeypatch.setenv("CCPR_TEST_MARKER", "kept")
     monkeypatch.setenv("GIT_NO_REPLACE_OBJECTS", "0")
 
-    env = gitrun.git_env({"EXTRA": "1"})
+    env = gitops.git_env({"EXTRA": "1"})
 
     assert (env["CCPR_TEST_MARKER"], env["EXTRA"], env["GIT_NO_REPLACE_OBJECTS"]) == ("kept", "1", "1")

@@ -96,7 +96,6 @@ NEUTRAL_MODULES = (
     "saferead",
     "paths",
     "text_safety",
-    "gitrun",
     "credentials",
     "resolver",
 )

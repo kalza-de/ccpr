@@ -15,7 +15,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..gitrun import run_git
+from ..engine.gitops import run_git
 from ..schema.check import CONFIG_FILENAME
 
 _GIT_TIMEOUT_SECONDS = 5

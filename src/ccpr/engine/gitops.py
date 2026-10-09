@@ -1,19 +1,38 @@
-"""Minimal git plumbing shared by the engine.
+"""Minimal git plumbing shared by the engine, and the one place ccpr spawns git.
 
 Reading `HEAD`, finding the git common dir, and committing exactly one path
 while leaving everything else the user has staged or modified untouched.
-Independent of the run-file schema.
+Independent of the run-file schema. Also the git setup steps of `ccpr init`
+(`git_init`, `submodule_update_init`).
 
 All git invocations use an explicit argument list, never `shell=True`, and
-surface `stderr` in the raised `GitError`.
+surface `stderr` in the raised `GitError`; the `ccpr init` helpers never raise
+on a non-zero exit and leave the `CompletedProcess` to the caller.
+
+`GIT_NO_REPLACE_OBJECTS=1` makes git ignore `refs/replace/*`; without it a
+planted replace ref silently swaps objects, so ancestry, diff and hash checks
+answer for the wrong commit. Every git subprocess goes through `run_git`.
+Not covered: `.git/info/grafts`, `.git/shallow`, alternates.
 """
 
 import contextlib
+import os
+import subprocess
 import sys
 from pathlib import Path
 
 from ..errors import EngineError
-from ..gitrun import run_git
+from ..paths import DOT_CCPR_DIR_NAME
+
+
+def git_env(extra=None):
+    """The current environment plus `extra` variables, with replace refs disabled."""
+    return {**os.environ, **(extra or {}), "GIT_NO_REPLACE_OBJECTS": "1"}
+
+
+def run_git(argv, *, env=None, **kwargs):
+    """`subprocess.run(argv, ...)` for a git command, replace refs disabled."""
+    return subprocess.run(argv, env=git_env(env), **kwargs)
 
 
 class GitError(EngineError):
@@ -427,3 +446,32 @@ def last_commit_subject(repo_root, path):
     if result.returncode != 0:
         return None
     return result.stdout.strip() or None
+
+
+def git_init(path):
+    """Run `git init` in `path`. Returns the `CompletedProcess`."""
+    return run_git(
+        ["git", "init", str(path)],
+        capture_output=True,
+        text=True,
+    )
+
+
+def is_empty_directory(path):
+    """True if `path` exists, is a directory, and has no entries.
+
+    Used to recognise an unpopulated git submodule checkout (a plain
+    `git clone` of the *outer* project leaves a registered submodule
+    path present but empty until `git submodule update --init` runs).
+    """
+    return path.is_dir() and not any(path.iterdir())
+
+
+def submodule_update_init(project_root, submodule_path=DOT_CCPR_DIR_NAME):
+    """Run `git submodule update --init -- <submodule_path>` in `project_root`."""
+    return run_git(
+        ["git", "submodule", "update", "--init", "--", submodule_path],
+        cwd=str(project_root),
+        capture_output=True,
+        text=True,
+    )

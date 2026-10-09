@@ -1,4 +1,4 @@
-"""Tests for `ccpr.install.gitops` -- git setup for `ccpr init`.
+"""Tests for `ccpr.engine.gitops` -- git setup for `ccpr init`.
 
 Uses real, throwaway temp git repos (via `git` subprocess calls) --
 no mocking of git itself, since the whole point is to verify actual
@@ -9,10 +9,10 @@ import subprocess
 
 import pytest
 
-from ccpr.engine.gitops import is_git_repo
-from ccpr.install.gitops import (
+from ccpr.engine.gitops import (
     git_init,
     is_empty_directory,
+    is_git_repo,
     submodule_update_init,
 )
 
@@ -71,7 +71,7 @@ def test_submodule_update_init_populates_an_empty_submodule_dir(tmp_path, bare_s
     # remote without network access) needs an explicit opt-in on
     # modern git -- see CVE-2022-39253. Production ccpr usage always
     # registers a real https/ssh submodule URL, so this is a
-    # test-only workaround, not something `ccpr.install.gitops`
+    # test-only workaround, not something `ccpr.engine.gitops`
     # itself needs to set.
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
 
