@@ -807,3 +807,16 @@ def test_youtrack_instance_with_a_stored_plain_http_public_host_is_a_fail(
     assert token_result.status == "fail"
     assert "plain http" in token_result.message
     assert _result(results, "workitems-youtrack-reachable") is None
+
+
+def test_missing_hook_registry_is_a_fail(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    (ccpr_root / "hooks" / "registry.yml").unlink()
+
+    results = self_test(project_root, ccpr_root)
+
+    registry_fails = [r for r in _fails(results) if r.id == "hooks-registry"]
+    assert len(registry_fails) == 1
+    assert "registry.yml: missing" in registry_fails[0].message

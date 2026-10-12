@@ -128,7 +128,13 @@ def _check_settings(data_root, project_root):
 def _check_registry_hooks(data_root, settings_data):
     registry_path = data_root / "hooks" / "registry.yml"
     if not registry_path.is_file():
-        return []
+        return [
+            CheckResult(
+                "hooks-registry",
+                "fail",
+                f"{registry_path}: missing -- the ccpr installation is incomplete (package data); reinstall ccpr",
+            )
+        ]
 
     result = load_yaml_document(registry_path, HookRegistry)
     if not result.ok:
