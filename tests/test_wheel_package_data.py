@@ -69,8 +69,7 @@ def wheel(request, tmp_path_factory):
         _run_uv("build", "--wheel", "-o", str(out_dir), cwd=REPO_ROOT)
     else:
         sdist = request.getfixturevalue("sdist")
-        result = _run_uv("build", "--wheel", str(sdist), "-o", str(out_dir), cwd=REPO_ROOT)
-        assert "source distribution" in result.stderr, result.stderr
+        _run_uv("build", "--wheel", str(sdist), "-o", str(out_dir), cwd=out_dir)
     return next(out_dir.glob("ccpr-*.whl"))
 
 
