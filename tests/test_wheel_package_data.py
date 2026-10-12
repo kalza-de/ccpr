@@ -1,12 +1,14 @@
 """The built wheel ships the runtime data and an installed copy reads it.
 
-These tests build the wheel with `uv build` and install it into an empty
+The wheel is built from the checkout and from the sdist, whose content is an explicit allowlist.
+These tests build with `uv build` and install the wheel into an empty
 virtual environment, so they need `uv` and network access for the build
 backend and PyYAML. Deselect them offline with `-m "not build"`.
 """
 
 import json
 import subprocess
+import tarfile
 import zipfile
 from pathlib import Path
 
@@ -53,9 +55,22 @@ def _run_uv(*args, cwd):
 
 
 @pytest.fixture(scope="session")
-def wheel(tmp_path_factory):
+def sdist(tmp_path_factory):
+    out_dir = tmp_path_factory.mktemp("sdist")
+    _run_uv("build", "--sdist", "-o", str(out_dir), cwd=REPO_ROOT)
+    return next(out_dir.glob("ccpr-*.tar.gz"))
+
+
+@pytest.fixture(scope="session", params=["source", "sdist"])
+def wheel(request, tmp_path_factory):
     out_dir = tmp_path_factory.mktemp("wheel")
-    _run_uv("build", "--wheel", "-o", str(out_dir), cwd=REPO_ROOT)
+    if request.param == "source":
+        # The route git installs take: the backend builds the wheel straight from the checkout.
+        _run_uv("build", "--wheel", "-o", str(out_dir), cwd=REPO_ROOT)
+    else:
+        sdist = request.getfixturevalue("sdist")
+        result = _run_uv("build", "--wheel", str(sdist), "-o", str(out_dir), cwd=REPO_ROOT)
+        assert "source distribution" in result.stderr, result.stderr
     return next(out_dir.glob("ccpr-*.whl"))
 
 
@@ -65,6 +80,30 @@ def installed_venv(wheel, tmp_path_factory):
     _run_uv("venv", str(venv_dir), cwd=venv_dir.parent)
     _run_uv("pip", "install", "--python", str(venv_dir / "bin" / "python"), str(wheel), cwd=venv_dir.parent)
     return venv_dir
+
+
+def _archive_entries(sdist, below=""):
+    with tarfile.open(sdist) as archive:
+        root = archive.getnames()[0].split("/")[0]
+        prefix = f"{root}/{below}".rstrip("/") + "/"
+        return {
+            name[len(prefix) :].split("/")[0]
+            for name in archive.getnames()
+            if name.startswith(prefix) and name != prefix.rstrip("/")
+        }
+
+
+def test_sdist_contains_only_the_allowlisted_top_level_entries(sdist):
+    assert _archive_entries(sdist) == {
+        ".gitignore",
+        "PKG-INFO",
+        "pyproject.toml",
+        "README.md",
+        "CONTRIBUTING.md",
+        "src",
+        "docs",
+    }
+    assert _archive_entries(sdist, "docs") == {"adr", "handbook", "concept.md"}
 
 
 def test_wheel_contains_the_orchestrator_brief_and_the_hook_registry(wheel):
