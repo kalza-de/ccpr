@@ -1127,7 +1127,7 @@ def _make_empty(path):
 def test_build_session_start_context_reports_a_missing_or_empty_brief_in_its_place(tmp_path, brief):
     text, brief_path = _session_start_with_brief(tmp_path, brief)
 
-    assert f"orchestrator brief unavailable: {brief_path} is missing or empty -- the ccpr installation is incomplete" in text
+    assert f"orchestrator brief unavailable: {brief_path} is missing or empty -- the ccpr installation is incomplete; reinstall ccpr" in text
     assert "ccpr.config.yml" in text  # the other sections stay
 
 

@@ -350,7 +350,7 @@ def build_session_start_context(payload, *, ccpr_root, data_root, env):
     try:
         brief = load_brief(data_root) or (
             f"orchestrator brief unavailable: {_sanitize(_brief_path(data_root), max_length=None)} is missing or empty "
-            "-- the ccpr installation is incomplete"
+            "-- the ccpr installation is incomplete; reinstall ccpr"
         )
     except Exception as exc:
         brief = _degrade("orchestrator brief", exc)
