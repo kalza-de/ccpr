@@ -19,7 +19,7 @@ from _cli_engine_test_helpers import ccpr_data_dir, make_project  # noqa: E402
 from _engine_test_helpers import commit_run_file_as_engine, init_repo, make_resolution, make_resolved_recipe, mark_run_closed  # noqa: E402
 
 from ccpr import credentials  # noqa: E402
-import pytest  # noqa: E402
+import pytest
 import yaml  # noqa: E402
 from ccpr.engine import flow, inbox, runs, session  # noqa: E402
 from ccpr.hooks import context  # noqa: E402
