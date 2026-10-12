@@ -15,9 +15,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _cli_engine_test_helpers import ccpr_data_dir, make_project  # noqa: E402
 from _engine_test_helpers import commit_run_file_as_engine, init_repo, make_resolution, make_resolved_recipe, mark_run_closed  # noqa: E402
 
 from ccpr import credentials  # noqa: E402
+import pytest  # noqa: E402
 import yaml  # noqa: E402
 from ccpr.engine import flow, inbox, runs, session  # noqa: E402
 from ccpr.hooks import context  # noqa: E402
@@ -1096,3 +1098,45 @@ def test_insecure_http_warning_line_with_an_instance_names_the_instance(tmp_path
 
     assert "tracker-1" in line
     assert "10.0.0.5" not in line
+
+
+def _session_start_with_brief(tmp_path, brief):
+    """SessionStart over a bare project and a data root whose
+    `orchestrator/BRIEF.md` is set up by `brief(path)`; the data root is a copy,
+    never the shipped one.
+    """
+    project = _new_project(tmp_path)
+    brief_path = ccpr_data_dir(make_project(tmp_path / "data_copy")) / "orchestrator" / "BRIEF.md"
+    brief(brief_path)
+    result = context.build_session_start_context(
+        _payload("sess-1"), ccpr_root=REPO_ROOT, data_root=brief_path.parent.parent, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+    return result.text, brief_path
+
+
+def _leave_missing(path):
+    pass
+
+
+def _make_empty(path):
+    path.parent.mkdir(parents=True)
+    path.write_text("  \n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("brief", [_leave_missing, _make_empty], ids=["missing", "empty"])
+def test_build_session_start_context_reports_a_missing_or_empty_brief_in_its_place(tmp_path, brief):
+    text, brief_path = _session_start_with_brief(tmp_path, brief)
+
+    assert f"orchestrator brief unavailable: {brief_path} is missing or empty -- the ccpr installation is incomplete" in text
+    assert "ccpr.config.yml" in text  # the other sections stay
+
+
+def test_build_session_start_context_degrades_an_unreadable_brief_and_keeps_the_other_sections(tmp_path):
+    def _make_directory(path):
+        path.mkdir(parents=True)
+
+    text, _ = _session_start_with_brief(tmp_path, _make_directory)
+
+    assert "orchestrator brief unavailable: " in text
+    assert "is missing or empty" not in text
+    assert "ccpr.config.yml" in text

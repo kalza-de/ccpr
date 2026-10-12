@@ -244,16 +244,18 @@ def self_test_warning_lines(project_root, data_root):
     return [f"self-test: {r.id}: {_sanitize(r.message, max_length=200)}" for r in results if r.status == "fail"]
 
 
+def _brief_path(data_root):
+    return Path(data_root) / "orchestrator" / "BRIEF.md"
+
+
 def load_brief(data_root):
-    """The orchestrator brief verbatim; empty if missing, so a missing brief
-    never crashes SessionStart.
+    """The orchestrator brief verbatim; empty if the file is missing. Any other
+    read error propagates, so the caller can say the brief is unreadable.
     """
-    path = Path(data_root) / "orchestrator" / "BRIEF.md"
-    if not path.is_file():
+    try:
+        return _brief_path(data_root).read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
         return ""
-    return path.read_text(encoding="utf-8").strip()
-
-
 
 
 def build_session_start_context(payload, *, ccpr_root, data_root, env):
@@ -345,9 +347,14 @@ def build_session_start_context(payload, *, ccpr_root, data_root, env):
         except Exception:
             pass
 
-    brief = load_brief(data_root)
-    if brief:
-        sections.append(brief)
+    try:
+        brief = load_brief(data_root) or (
+            f"orchestrator brief unavailable: {_sanitize(_brief_path(data_root), max_length=None)} is missing or empty "
+            "-- the ccpr installation is incomplete"
+        )
+    except Exception as exc:
+        brief = _degrade("orchestrator brief", exc)
+    sections.append(brief)
 
     # So a bare `ccpr` works in every Bash call of the session, also after a
     # `cd` into an item worktree (where `.ccpr/bin/ccpr` is an empty submodule).
