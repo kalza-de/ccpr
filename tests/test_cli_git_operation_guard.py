@@ -11,7 +11,7 @@ import sys
 
 import pytest
 from ccpr import cli
-from _cli_engine_test_helpers import git, init_repo, make_project, run_ccpr
+from _cli_engine_test_helpers import SHIPPED_DATA_ROOT, ccpr_data_dir, git, init_repo, make_project, run_ccpr
 from _git_operation_helpers import OPERATION_NAMES, add_conflicting_branches, start_stopped_operation
 
 WRITING_COMMANDS = [
@@ -104,6 +104,7 @@ def test_check_and_help_work_during_a_merge(project_with_run):
 
 def test_commands_in_a_project_that_is_not_a_git_repository_get_past_the_check_and_run_their_own_course(tmp_path):
     project_root = make_project(tmp_path)
+    shutil.copytree(SHIPPED_DATA_ROOT / "hooks", ccpr_data_dir(project_root) / "hooks")
     shutil.rmtree(project_root / ".git")
 
     added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium")

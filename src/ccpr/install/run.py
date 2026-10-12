@@ -92,6 +92,10 @@ def _run_init_steps(ccpr_root, *, data_root, project, non_interactive, input_fn,
             ],
         )
 
+    registry, registry_error = _load_registry(data_root)
+    if registry_error is not None:
+        return InitOutcome(EXIT_FAILURE, project_root, errors=[registry_error])
+
     messages = []
 
     git_error = _ensure_git(project_root, non_interactive, input_fn, stdin_isatty)
@@ -121,10 +125,6 @@ def _run_init_steps(ccpr_root, *, data_root, project, non_interactive, input_fn,
     if not agent_result.ok:
         errors = [f"conflict: {rel} already exists and is not a previous ccpr copy" for rel in agent_result.conflicts]
         return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=errors)
-
-    registry, registry_error = _load_registry(data_root)
-    if registry_error is not None:
-        return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[registry_error])
 
     try:
         settings_result = settings_mod.merge_settings(project_root, registry)
@@ -193,7 +193,7 @@ def _ensure_git(project_root, non_interactive, input_fn, stdin_isatty):
 def _load_registry(data_root):
     registry_path = Path(data_root) / "hooks" / "registry.yml"
     if not registry_path.is_file():
-        return HookRegistry(hooks=[]), None
+        return None, f"{registry_path}: missing -- the ccpr installation is incomplete (package data); reinstall ccpr"
 
     result = load_yaml_document(registry_path, HookRegistry)
     if not result.ok:

@@ -18,7 +18,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from ccpr.install.settings import hook_command
+from _cli_engine_test_helpers import ccpr_data_dir, git, make_project, run_ccpr as run_ccpr_in_project
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
@@ -264,3 +267,54 @@ def test_init_commits_the_state_placeholders_and_the_ignore_for_transient_files_
         ["git", "status", "--porcelain", "--", ".ccpr-state"], cwd=project, capture_output=True, text=True, check=True
     ).stdout
     assert status == ""
+
+
+def _project_with_settings(tmp_path, registry_text=None):
+    """A `make_project()` project whose `.ccpr/` data root has no hook
+    registry (or `registry_text` as its content) and which already has a
+    `.claude/settings.json` holding a ccpr-generated hook.
+    """
+    project = make_project(tmp_path)
+    if registry_text is not None:
+        hooks_dir = ccpr_data_dir(project) / "hooks"
+        hooks_dir.mkdir(parents=True)
+        (hooks_dir / "registry.yml").write_text(registry_text, encoding="utf-8")
+    settings_path = project / ".claude" / "settings.json"
+    settings_path.parent.mkdir(parents=True)
+    settings = {"hooks": {"PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": hook_command("team_guard.py")}]}]}}
+    settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+    return project, settings_path
+
+
+def _assert_init_failed_without_writing(project, settings_path, settings_before, head_before):
+    assert settings_path.read_bytes() == settings_before
+    assert git(project, "rev-parse", "HEAD").strip() == head_before
+    assert not (project / ".claude" / "agents").exists()
+    assert not (project / ".ccpr-state").exists()
+
+
+def test_init_without_hook_registry_fails_and_writes_nothing(tmp_path):
+    project, settings_path = _project_with_settings(tmp_path)
+    settings_before = settings_path.read_bytes()
+    head_before = git(project, "rev-parse", "HEAD").strip()
+
+    result = run_ccpr_in_project(project, "init", "--non-interactive")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    registry_path = ccpr_data_dir(project) / "hooks" / "registry.yml"
+    assert (
+        f"{registry_path}: missing -- the ccpr installation is incomplete (package data); reinstall ccpr"
+        in result.stderr
+    )
+    _assert_init_failed_without_writing(project, settings_path, settings_before, head_before)
+
+
+@pytest.mark.parametrize("registry_text", ["", "hooks: [unclosed\n"], ids=["empty-file", "invalid-yaml"])
+def test_init_with_unusable_hook_registry_fails_and_leaves_settings_unchanged(tmp_path, registry_text):
+    project, settings_path = _project_with_settings(tmp_path, registry_text)
+    settings_before = settings_path.read_bytes()
+
+    result = run_ccpr_in_project(project, "init", "--non-interactive")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert settings_path.read_bytes() == settings_before
