@@ -45,6 +45,7 @@ from ccpr.schema.hook_registry import HookRegistry
 
 _YOUTRACK_TIMEOUT_SECONDS = 5
 _YOUTRACK_PING_PATH = "/api/users/me?fields=login"
+REGISTRY_MISSING_REASON = "missing -- the ccpr installation is incomplete (package data); reinstall ccpr"
 
 
 @dataclass(frozen=True)
@@ -132,7 +133,7 @@ def _check_registry_hooks(data_root, settings_data):
             CheckResult(
                 "hooks-registry",
                 "fail",
-                f"{registry_path}: missing -- the ccpr installation is incomplete (package data); reinstall ccpr",
+                f"{registry_path}: {REGISTRY_MISSING_REASON}",
             )
         ]
 

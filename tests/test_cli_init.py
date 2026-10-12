@@ -20,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from ccpr.install.self_test import REGISTRY_MISSING_REASON
 from ccpr.install.settings import hook_command
 from _cli_engine_test_helpers import ccpr_data_dir, git, make_project, run_ccpr as run_ccpr_in_project
 
@@ -303,7 +304,7 @@ def test_init_without_hook_registry_fails_and_writes_nothing(tmp_path):
     assert result.returncode == 1, result.stdout + result.stderr
     registry_path = ccpr_data_dir(project) / "hooks" / "registry.yml"
     assert (
-        f"{registry_path}: missing -- the ccpr installation is incomplete (package data); reinstall ccpr"
+        f"{registry_path}: {REGISTRY_MISSING_REASON}"
         in result.stderr
     )
     _assert_init_failed_without_writing(project, settings_path, settings_before, head_before)

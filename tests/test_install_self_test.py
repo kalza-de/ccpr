@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from ccpr import credentials
-from ccpr.install.self_test import CheckResult, self_test
+from ccpr.install.self_test import REGISTRY_MISSING_REASON, CheckResult, self_test
 from ccpr.install.settings import PERMISSION_RULES, hook_command
 
 FIXTURE_CCPR_ROOT = Path(__file__).resolve().parent / "fixtures" / "ccpr_root"
@@ -819,4 +819,4 @@ def test_missing_hook_registry_is_a_fail(ccpr_root, tmp_path):
 
     registry_fails = [r for r in _fails(results) if r.id == "hooks-registry"]
     assert len(registry_fails) == 1
-    assert "registry.yml: missing" in registry_fails[0].message
+    assert REGISTRY_MISSING_REASON in registry_fails[0].message

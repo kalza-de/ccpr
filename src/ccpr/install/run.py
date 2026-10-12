@@ -18,7 +18,7 @@ from ccpr.engine import gitops
 from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
 from ccpr.install import settings as settings_mod
-from ccpr.install.self_test import self_test
+from ccpr.install.self_test import REGISTRY_MISSING_REASON, self_test
 from ccpr.paths import DOT_CCPR_DIR_NAME, UnsafeStatePathError, detect_project_root
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry
@@ -193,7 +193,7 @@ def _ensure_git(project_root, non_interactive, input_fn, stdin_isatty):
 def _load_registry(data_root):
     registry_path = Path(data_root) / "hooks" / "registry.yml"
     if not registry_path.is_file():
-        return None, f"{registry_path}: missing -- the ccpr installation is incomplete (package data); reinstall ccpr"
+        return None, f"{registry_path}: {REGISTRY_MISSING_REASON}"
 
     result = load_yaml_document(registry_path, HookRegistry)
     if not result.ok:
