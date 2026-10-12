@@ -1,6 +1,7 @@
-"""The built wheel ships the runtime data and an installed copy reads it.
+"""The built wheel and sdist ship the runtime data and an installed copy reads it.
 
-The wheel is built from the checkout and from the sdist, whose content is an explicit allowlist.
+The wheel is built from the checkout and from the sdist, whose content
+is an explicit allowlist.
 These tests build with `uv build` and install the wheel into an empty
 virtual environment, so they need `uv` and network access for the build
 backend and PyYAML. Deselect them offline with `-m "not build"`.
