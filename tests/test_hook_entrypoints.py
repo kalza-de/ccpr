@@ -53,8 +53,11 @@ def test_every_known_hook_name_has_an_entry_point_and_the_logic_table_is_complet
 def test_own_usage_errors_exit_1_never_2_and_say_what_is_wrong(argv, capsys):
     code = entrypoints.run(argv, REPO_ROOT)
 
+    err = capsys.readouterr().err
     assert code == 1
-    assert "ccpr hook: error:" in capsys.readouterr().err
+    assert "ccpr hook: error:" in err
+    assert "usage:" not in err
+    assert len(err.splitlines()) == 1
 
 
 def test_unknown_hook_name_lists_the_known_ones(capsys):

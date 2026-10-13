@@ -5,6 +5,7 @@ from ccpr.paths import data_root
 import pytest
 
 from ccpr.hooks.harness import REGISTERED_HOOK_TIMEOUT_SECONDS
+from ccpr.hooknames import HOOK_KINDS
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
 from ccpr.schema.loader import load_dataclass
@@ -12,7 +13,7 @@ from ccpr.schema.loader import load_dataclass
 
 VALID_ENTRY = {
     "event": "PreToolUse",
-    "script": "some_guard.py",
+    "name": "team-guard",
     "matcher": "Bash",
     "timeout": 30,
 }
@@ -23,12 +24,12 @@ def test_valid_entry_loads_without_issues():
 
     assert issues == []
     assert instance.hooks == [
-        HookRegistryEntry(event="PreToolUse", script="some_guard.py", matcher="Bash", timeout=30)
+        HookRegistryEntry(event="PreToolUse", name="team-guard", matcher="Bash", timeout=30)
     ]
 
 
 def test_matcher_is_optional():
-    entry = {"event": "Stop", "script": "some_guard.py", "timeout": 10}
+    entry = {"event": "Stop", "name": "team-guard", "timeout": 10}
 
     instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
 
@@ -37,7 +38,7 @@ def test_matcher_is_optional():
 
 
 def test_timeout_has_a_default():
-    entry = {"event": "Stop", "script": "some_guard.py"}
+    entry = {"event": "Stop", "name": "team-guard"}
 
     instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
 
@@ -71,8 +72,16 @@ def test_unknown_field_is_rejected():
     assert any("unknown field" in i.reason for i in issues)
 
 
+def test_the_old_script_field_is_rejected():
+    entry = {"event": "PreToolUse", "script": "team_guard.py"}
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert instance is None
+
+
 def test_missing_required_field_is_rejected():
-    entry = {"script": "some_guard.py"}
+    entry = {"name": "team-guard"}
 
     instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
 
@@ -90,115 +99,75 @@ def test_unknown_event_is_rejected():
 
 
 @pytest.mark.parametrize(
-    "script",
+    "name",
     [
-        "../escape.py",
+        "../escape",
         "/etc/passwd",
-        "guards/nested.py",
-        'foo.py"; rm -rf ~ #',
-        "foo.py; echo hi",
-        "foo$(whoami).py",
-        "foo.py\nrm -rf /",
-        "no_extension",
+        'team-guard"; rm -rf ~ #',
+        "team-guard; echo hi",
+        "team-guard$(whoami)",
+        "team-guard`id`",
+        "team-guard\nrm -rf /",
+        "Team-Guard",
+        "team_guard",
         "",
-        # Pentest LOW-003 (IC-58): `$` matches just before a single
-        # trailing "\n" at the end of the string, not only at the true
-        # end -- "foo.py\n" isn't the exact plain-filename shape this
-        # pattern claims to enforce.
-        "foo.py\n",
+        # `$` matches just before a single trailing "\n", so the pattern must be
+        # applied with fullmatch.
+        "team-guard\n",
     ],
 )
-def test_unsafe_or_malformed_script_name_is_rejected(script):
-    entry = dict(VALID_ENTRY, script=script)
+def test_unsafe_or_malformed_name_is_rejected(name):
+    entry = dict(VALID_ENTRY, name=name)
 
     instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
 
     assert instance is None
-    # validate()'s cross-field issues are rooted at the entry itself
-    # (see ccpr.schema.loader.load_dataclass), not at the individual
-    # field -- assert on the reason text instead.
-    assert any("script" in i.reason for i in issues), issues
+    assert any("name" in i.reason for i in issues), issues
 
 
-@pytest.mark.parametrize("script", ["some_guard.py", "guard-name_2.py", "A.py"])
-def test_safe_plain_filename_script_is_accepted(script):
-    entry = dict(VALID_ENTRY, script=script)
-
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
-
-    assert issues == []
-    assert instance.hooks[0].script == script
-
-
-@pytest.mark.parametrize("script", ["context/session_start.py", "context/prompt_status.py", "context/subagent_start.py", "context/a-b_2.py"])
-def test_context_subdirectory_script_is_accepted(script):
-    """`context/` is the one, deliberately narrow exception to the
-    plain-filename rule (IC-23): context hooks (SessionStart,
-    UserPromptSubmit -- never-blocking, see
-    ccpr.hooks.context_harness) live under hooks/context/ so the
-    guard-coverage meta-test's non-recursive hooks/*.py scan
-    (tests/hooks/guard_coverage.py) never mistakes one for a guard
-    needing the three mandatory guard test cases.
-    """
-    entry = dict(VALID_ENTRY, script=script)
-
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
-
-    assert issues == []
-    assert instance.hooks[0].script == script
-
-
-@pytest.mark.parametrize(
-    "script",
-    [
-        "guards/nested.py",  # any OTHER subdirectory stays rejected -- see test above
-        "context/../escape.py",
-        "context//double-slash.py",
-        "sub/context/session_start.py",
-        "CONTEXT/session_start.py",  # exact prefix match only, not case-insensitive
-    ],
-)
-def test_non_context_subdirectory_script_stays_rejected(script):
-    entry = dict(VALID_ENTRY, script=script)
+def test_a_safe_but_unknown_name_is_rejected_naming_the_known_ones():
+    entry = dict(VALID_ENTRY, name="no-such-hook")
 
     instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
 
     assert instance is None
-    assert any("script" in i.reason for i in issues), issues
+    reasons = " ".join(i.reason for i in issues)
+    assert "no-such-hook" in reasons
+    for known in HOOK_KINDS:
+        assert known in reasons
+
+
+@pytest.mark.parametrize("name", sorted(HOOK_KINDS))
+def test_every_known_hook_name_is_accepted(name):
+    entry = dict(VALID_ENTRY, name=name)
+
+    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+
+    assert issues == []
+    assert instance.hooks[0].name == name
 
 
 def test_shipped_registry_yml_loads_without_issues():
     result = load_yaml_document(data_root() / "hooks" / "registry.yml", HookRegistry)
 
     assert result.ok, result.issues
-    # Production guards (team_guard.py) plus the
-    # context hooks. Assert on each specific entry, not just "non-empty",
-    # so a future accidental drop of an event/matcher/timeout still fails
-    # here rather than only surfacing indirectly via ccpr init.
-    by_script = {entry.script: entry for entry in result.document.hooks}
-    assert set(by_script) == {
-        "team_guard.py",
-        "context/session_start.py",
-        "context/prompt_status.py",
-        "context/subagent_start.py",
-    }
+    # Assert on each specific entry, not just "non-empty", so a future
+    # accidental drop of an event/matcher/timeout still fails here rather than
+    # only surfacing indirectly via ccpr init.
+    by_name = {entry.name: entry for entry in result.document.hooks}
+    assert set(by_name) == {"team-guard", "session-start", "prompt-status", "subagent-start"}
 
-    team_guard = by_script["team_guard.py"]
+    team_guard = by_name["team-guard"]
     assert team_guard.event == "PreToolUse"
     assert team_guard.matcher == "Agent|Task"
     assert team_guard.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
 
-    session_start = by_script["context/session_start.py"]
-    assert session_start.event == "SessionStart"
-    assert session_start.matcher is None
-    assert session_start.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
-
-    prompt_status = by_script["context/prompt_status.py"]
-    assert prompt_status.event == "UserPromptSubmit"
-    assert prompt_status.matcher is None
-    assert prompt_status.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
-
-    subagent_start = by_script["context/subagent_start.py"]
-    assert subagent_start.event == "SubagentStart"
-    assert subagent_start.matcher is None
-    assert subagent_start.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
+    for name, event in (
+        ("session-start", "SessionStart"),
+        ("prompt-status", "UserPromptSubmit"),
+        ("subagent-start", "SubagentStart"),
+    ):
+        entry = by_name[name]
+        assert entry.event == event
+        assert entry.matcher is None
+        assert entry.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS

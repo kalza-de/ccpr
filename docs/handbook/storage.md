@@ -52,12 +52,13 @@ repo (C).
 - **By location.** The project root is the parent of a directory named
   exactly `.ccpr`. With any other layout, pass `--project <dir>` to the
   commands that act on a project.
-- **By hooks.** `init` writes entries of the form
-  `python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/<script>"` into
-  `.claude/settings.json`. Guard hooks wrap that call and map every exit other
-  than 0 and 2 (a missing or broken `python3`, a crash, a signal) to exit 2,
-  so a launcher failure blocks instead of silently disabling the guard;
-  context hooks stay bare and fail open.
+- **By hooks.** `init` writes entries of the form `ccpr hook <name> || {...}`
+  into `.claude/settings.json`; `ccpr` is found on `PATH`. A guard hook maps
+  every exit other than 2 (`ccpr` missing from `PATH`, a crash, a signal) to
+  exit 2 with a one-line message, so a launcher failure blocks instead of
+  silently disabling the guard; a real block (2) passes through with its own
+  reason. A context hook maps every non-zero exit to 1, a non-blocking error
+  with the same message, so it never blocks a prompt.
 - **By a pinned version.** A run file records `ccpr_ref`, the `HEAD` commit of
   the checkout when the run started. If the checkout's `HEAD` differs while
   the run is open (drift), `status` and the session start warn, and every

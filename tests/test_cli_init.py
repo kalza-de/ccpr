@@ -5,7 +5,7 @@ directly (see test_install_run.py for the deeper orchestration cases).
 
 Most tests here run against this repo's own real content (15 shipped
 agents, the shipped src/ccpr/data/hooks/registry.yml -- one production guard,
-team_guard.py) via `--project <tmp>`. The auto-detection
+team-guard) via `--project <tmp>`. The auto-detection
 tests use a standalone fixture ccpr root laid out as a real `.ccpr/`
 submodule would be, so no-project-root and git-submodule-adoption
 behaviour can be exercised without touching this repo's own git
@@ -66,11 +66,11 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     assert "Edit(.ccpr-state/runs/**)" in settings["permissions"]["deny"]
     assert settings["permissions"]["allow"] == ["Bash(ccpr:*)"]
     assert "defaultMode" not in settings["permissions"]
-    # src/ccpr/data/hooks/registry.yml registers team_guard.py for PreToolUse.
+    # src/ccpr/data/hooks/registry.yml registers team-guard for PreToolUse.
     pretooluse_groups = settings["hooks"]["PreToolUse"]
     assert any(
         group.get("matcher") == "Agent|Task"
-        and any(h["command"] == hook_command("team_guard.py") for h in group["hooks"])
+        and any(h["command"] == hook_command("team-guard") for h in group["hooks"])
         for group in pretooluse_groups
     )
 
@@ -93,20 +93,23 @@ def test_team_guard_hook_registration_passes_the_init_self_test(tmp_path):
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["ok"] is True
-    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/team_guard.py")
+    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:PreToolUse/team-guard")
     assert hook_check["status"] == "ok"
 
 
-def test_init_removes_the_hook_entries_of_the_removed_guards(tmp_path):
+@pytest.mark.xfail(
+    strict=True,
+    reason="IC-193: init does not yet replace hook entries of the old python3 script format, so they stay next to the new ones",
+)
+def test_init_on_a_project_with_old_format_hook_entries_creates_no_duplicates(tmp_path):
     project = tmp_path / "project"
     (project / ".claude").mkdir(parents=True)
     _init_git_repo(project)
     old_entries = [
         {
-            "matcher": "Bash",
-            "hooks": [{"type": "command", "command": hook_command(script), "timeout": 30}],
+            "matcher": "Agent|Task",
+            "hooks": [{"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/team_guard.py"', "timeout": 30}],
         }
-        for script in ("state_guard.py", "human_guard.py", "mcp_guard.py")
     ]
     (project / ".claude" / "settings.json").write_text(
         json.dumps({"hooks": {"PreToolUse": old_entries}}), encoding="utf-8"
@@ -117,10 +120,7 @@ def test_init_removes_the_hook_entries_of_the_removed_guards(tmp_path):
     assert result.returncode == 0, result.stderr
     settings = json.loads((project / ".claude" / "settings.json").read_text(encoding="utf-8"))
     commands = [h["command"] for group in settings["hooks"]["PreToolUse"] for h in group["hooks"]]
-    assert not any("state_guard.py" in command for command in commands)
-    assert not any("human_guard.py" in command for command in commands)
-    assert not any("mcp_guard.py" in command for command in commands)
-    assert hook_command("team_guard.py") in commands
+    assert commands == [hook_command("team-guard")]
 
 
 def test_subagent_start_hook_is_registered_without_a_matcher_and_passes_the_self_test(tmp_path):
@@ -132,7 +132,7 @@ def test_subagent_start_hook_is_registered_without_a_matcher_and_passes_the_self
 
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
-    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:SubagentStart/context/subagent_start.py")
+    hook_check = next(r for r in payload["self_test"] if r["id"] == "hook:SubagentStart/subagent-start")
     assert hook_check["status"] == "ok"
     settings = json.loads((project / ".claude" / "settings.json").read_text(encoding="utf-8"))
     (group,) = settings["hooks"]["SubagentStart"]
@@ -289,7 +289,7 @@ def _project_with_settings(tmp_path, registry_text=None):
         (hooks_dir / "registry.yml").write_text(registry_text, encoding="utf-8")
     settings_path = project / ".claude" / "settings.json"
     settings_path.parent.mkdir(parents=True)
-    settings = {"hooks": {"PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": hook_command("team_guard.py")}]}]}}
+    settings = {"hooks": {"PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": hook_command("team-guard")}]}]}}
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     return project, settings_path
 

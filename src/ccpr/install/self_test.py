@@ -9,7 +9,9 @@ Checks:
 - agent copies: `.claude/agents/*.md` byte-identical to `<data_root>/agents/*.md`
   and no leftover copy of an agent ccpr no longer ships (else fail).
 - every hook in `<data_root>/hooks/registry.yml` registered in `.claude/settings.json` with
-  the expected command, and every `PERMISSION_RULES` entry present.
+  the expected command, and every `PERMISSION_RULES` entry present. A hook name
+  that is not a `ccpr hook` subcommand (`ccpr.hooknames`) fails the registry
+  load; the lookup is in the code mapping and never runs a hook.
 - `ccpr.config.yml`: absent -> `info` (a later recipe creates it); present ->
   must validate.
 - work-item provider: `files` -> its state directory exists or is created
@@ -149,8 +151,8 @@ def _check_registry_hooks(data_root, settings_data):
     results = []
 
     for entry in result.document.hooks:
-        expected_command = hook_command(entry.script)
-        check_id = f"hook:{entry.event}/{entry.script}"
+        expected_command = hook_command(entry.name)
+        check_id = f"hook:{entry.event}/{entry.name}"
         groups = hooks.get(entry.event, []) if isinstance(hooks.get(entry.event), list) else []
         found = any(
             isinstance(group, dict)
@@ -161,10 +163,10 @@ def _check_registry_hooks(data_root, settings_data):
             for group in groups
         )
         if found:
-            results.append(CheckResult(check_id, "ok", f"settings.json: {entry.event}/{entry.script} registered"))
+            results.append(CheckResult(check_id, "ok", f"settings.json: {entry.event}/{entry.name} registered"))
         else:
             results.append(
-                CheckResult(check_id, "fail", f"settings.json: missing hook for {entry.event}/{entry.script}")
+                CheckResult(check_id, "fail", f"settings.json: missing hook for {entry.event}/{entry.name}")
             )
 
     return results

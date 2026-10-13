@@ -34,14 +34,14 @@ from ccpr.schema.hook_registry import HookRegistry
 
 result = load_yaml_document(data_root() / "hooks" / "registry.yml", HookRegistry)
 assert result.ok, [issue.format() for issue in result.issues]
-print(json.dumps([[h.event, h.script, h.matcher] for h in result.document.hooks]))
+print(json.dumps([[h.event, h.name, h.matcher] for h in result.document.hooks]))
 """
 
 _EXPECTED_HOOKS = [
-    ["PreToolUse", "team_guard.py", "Agent|Task"],
-    ["SessionStart", "context/session_start.py", None],
-    ["UserPromptSubmit", "context/prompt_status.py", None],
-    ["SubagentStart", "context/subagent_start.py", None],
+    ["PreToolUse", "team-guard", "Agent|Task"],
+    ["SessionStart", "session-start", None],
+    ["UserPromptSubmit", "prompt-status", None],
+    ["SubagentStart", "subagent-start", None],
 ]
 
 

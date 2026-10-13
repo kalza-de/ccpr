@@ -1,21 +1,20 @@
-# Hook registry: declares which guard scripts `ccpr init` actually registers
-# into a project's .claude/settings.json. Schema:
-# src/ccpr/schema/hook_registry.py. Each entry needs `event`,
-# `script` (relative to `.ccpr/hooks/` in the project, where the registered
-# command runs it from), an optional `matcher`
-# (PreToolUse/PostToolUse only), and an optional `timeout` in seconds
-# (default: 30).
+# Hook registry: declares which hooks `ccpr init` registers into a project's
+# .claude/settings.json. Schema: src/ccpr/schema/hook_registry.py. Each entry
+# needs `event` and `name` (the `ccpr hook <name>` subcommand the registered
+# command runs; the known names and whether each is a guard or a context hook
+# are in src/ccpr/hooknames.py), an optional `matcher` (PreToolUse/PostToolUse
+# only), and an optional `timeout` in seconds (default: 30).
 hooks:
   - event: PreToolUse
-    script: team_guard.py
+    name: team-guard
     matcher: "Agent|Task"
     timeout: 30
   - event: SessionStart
-    script: context/session_start.py
+    name: session-start
     timeout: 30
   - event: UserPromptSubmit
-    script: context/prompt_status.py
+    name: prompt-status
     timeout: 30
   - event: SubagentStart
-    script: context/subagent_start.py
+    name: subagent-start
     timeout: 30

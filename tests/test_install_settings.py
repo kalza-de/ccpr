@@ -1,9 +1,6 @@
 """Tests for `ccpr.install.settings` -- `.claude/settings.json` merge."""
 
 import json
-import os
-import subprocess
-import sys
 
 import pytest
 
@@ -12,6 +9,8 @@ from ccpr.install.settings import (
     DENIED_TOOL,
     PERMISSION_RULES,
     InvalidSettingsError,
+    context_command,
+    guard_command,
     hook_command,
     merge_settings,
 )
@@ -19,20 +18,25 @@ from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
 
 TWO_ENTRY_REGISTRY = HookRegistry(
     hooks=[
-        HookRegistryEntry(event="PreToolUse", script="fixture_guard.py", matcher="Bash", timeout=15),
-        HookRegistryEntry(event="Stop", script="fixture_stop_guard.py"),
+        HookRegistryEntry(event="PreToolUse", name="team-guard", matcher="Bash", timeout=15),
+        HookRegistryEntry(event="Stop", name="prompt-status"),
     ]
 )
 
 EMPTY_REGISTRY = HookRegistry(hooks=[])
 
 GUARD_COMMAND_TEMPLATE = (
-    'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/{script}"; rc=$?; '
-    '[ "$rc" -eq 0 ] || [ "$rc" -eq 2 ] || '
-    '{{ echo "ccpr guard {script}: exited $rc -- failed closed" >&2; exit 2; }}; '
-    'exit "$rc"'
+    'ccpr hook {name} || {{ rc=$?; [ "$rc" -eq 2 ] && exit 2; '
+    'echo "ccpr hook {name} failed closed with exit code $rc '
+    '(127 means ccpr is not on PATH); run ccpr --version to diagnose" >&2; exit 2; }}'
 )
-LEGACY_COMMAND_TEMPLATE = 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/{script}"'
+CONTEXT_COMMAND_TEMPLATE = (
+    'ccpr hook {name} || {{ rc=$?; '
+    'echo "ccpr hook {name} failed with exit code $rc '
+    '(127 means ccpr is not on PATH); run ccpr --version to diagnose" >&2; exit 1; }}'
+)
+# What `ccpr init` wrote before the hooks became `ccpr hook` subcommands.
+OLD_FORMAT_COMMAND = 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/team_guard.py"'
 
 
 def _settings_path(project_root):
@@ -55,7 +59,7 @@ def test_fresh_settings_json_is_created_with_exact_hook_shape(tmp_path):
             "hooks": [
                 {
                     "type": "command",
-                    "command": GUARD_COMMAND_TEMPLATE.format(script="fixture_guard.py"),
+                    "command": GUARD_COMMAND_TEMPLATE.format(name="team-guard"),
                     "timeout": 15,
                 }
             ],
@@ -66,7 +70,7 @@ def test_fresh_settings_json_is_created_with_exact_hook_shape(tmp_path):
             "hooks": [
                 {
                     "type": "command",
-                    "command": GUARD_COMMAND_TEMPLATE.format(script="fixture_stop_guard.py"),
+                    "command": CONTEXT_COMMAND_TEMPLATE.format(name="prompt-status"),
                     "timeout": 30,
                 }
             ],
@@ -249,16 +253,16 @@ def test_shrinking_registry_removes_the_dropped_hook_but_keeps_foreign_ones(tmp_
 
     merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
     one_entry_registry = HookRegistry(
-        hooks=[HookRegistryEntry(event="PreToolUse", script="fixture_guard.py", matcher="Bash", timeout=15)]
+        hooks=[HookRegistryEntry(event="PreToolUse", name="team-guard", matcher="Bash", timeout=15)]
     )
     merge_settings(tmp_path, one_entry_registry)
 
     data = _read_settings(tmp_path)
     assert "Stop" not in data["hooks"]
     commands = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
-    assert any("fixture_guard.py" in c for c in commands)
+    assert any("team-guard" in c for c in commands)
     assert any(c == "echo foreign" for c in commands)
-    assert not any("fixture_stop_guard.py" in c for c in commands)
+    assert not any("prompt-status" in c for c in commands)
 
 
 def test_invalid_json_raises_and_leaves_file_untouched(tmp_path):
@@ -300,14 +304,13 @@ def test_symlink_at_settings_path_is_refused_not_read_through(tmp_path):
     assert settings_path.resolve() == secret.resolve()
 
 
-def test_foreign_hook_command_merely_containing_the_marker_substring_survives(tmp_path):
-    # A foreign command that happens to *mention* /.ccpr/hooks/ (e.g. a
-    # log message, an unrelated tool's own path) must not be mistaken
-    # for a ccpr-generated one -- only an exact match of the generated
-    # template counts.
+def test_foreign_hook_command_merely_mentioning_ccpr_hook_survives(tmp_path):
+    # A foreign command that happens to *mention* `ccpr hook` (e.g. a log
+    # message, an unrelated tool's own path) must not be mistaken for a
+    # ccpr-generated one -- only an exact match of the generated template counts.
     settings_path = _settings_path(tmp_path)
     settings_path.parent.mkdir(parents=True)
-    foreign_command = 'echo "look, a path: /.ccpr/hooks/not-actually-mine.py"'
+    foreign_command = 'echo "ccpr hook team-guard is not mine"'
     original = {
         "hooks": {
             "PreToolUse": [
@@ -324,37 +327,48 @@ def test_foreign_hook_command_merely_containing_the_marker_substring_survives(tm
     assert foreign_command in commands
 
 
-def test_hook_command_rejects_a_script_name_it_did_not_generate_itself(tmp_path):
-    # Defense in depth: HookRegistryEntry.validate() already rejects
-    # this at the schema/loader boundary, but hook_command() must not
-    # rely solely on that -- a HookRegistry can be constructed
-    # directly (bypassing the loader's validate() call), so the
-    # command-string builder re-checks its own input.
+@pytest.mark.parametrize("name", ['evil"; rm -rf ~ #', "team-guard\n", "a b", "$(whoami)", "`id`", "../x", ""])
+def test_the_command_builders_reject_an_unsafe_name(name):
+    # Defense in depth: HookRegistryEntry.validate() already rejects these at
+    # the schema/loader boundary, but a HookRegistry can be constructed directly,
+    # so the builders that interpolate the name into a shell command re-check it.
     with pytest.raises(ValueError):
-        hook_command('evil.py"; rm -rf ~ #')
+        guard_command(name)
+    with pytest.raises(ValueError):
+        context_command(name)
+    with pytest.raises(ValueError):
+        hook_command(name)
 
 
-def test_hook_command_rejects_a_trailing_newline_script_name():
-    # Pentest LOW-003 (IC-58): Python's `$` matches just before a
-    # single trailing "\n" at the end of a string, so a naive
-    # `^...$` shape check (SAFE_SCRIPT_PATTERN) let "fixture_guard.py\n"
-    # through even though it isn't the exact filename shape claimed.
+def test_hook_command_rejects_a_safe_name_that_is_not_a_known_hook():
     with pytest.raises(ValueError):
-        hook_command("fixture_guard.py\n")
+        hook_command("no-such-hook")
+
+
+def test_hook_command_gives_guards_the_guard_form_and_context_hooks_the_context_form():
+    assert hook_command("team-guard") == GUARD_COMMAND_TEMPLATE.format(name="team-guard")
+    for name in ("session-start", "prompt-status", "subagent-start"):
+        assert hook_command(name) == CONTEXT_COMMAND_TEMPLATE.format(name=name)
+
+
+@pytest.mark.parametrize("name", ["team-guard", "session-start", "prompt-status", "subagent-start"])
+def test_generated_commands_are_one_line_and_cannot_run_a_command_in_their_message(name):
+    command = hook_command(name)
+
+    assert "\n" not in command
+    # Inside double quotes a backtick or `$(` would run a command; only `$rc` expands.
+    assert "`" not in command
+    assert "$(" not in command
+    assert "$" not in command.replace("$rc", "").replace("$?", "")
 
 
 def test_a_command_with_a_trailing_newline_is_not_treated_as_ccprs_own(tmp_path):
-    # Same LOW-003 bypass, one layer up: _HOOK_COMMAND_RE (built from
-    # SAFE_SCRIPT_PATTERN) is also anchored with `^...$` and matched
-    # via `.match()` -- a command string that differs from the exact
-    # ccpr-generated shape by only a trailing newline must not be
-    # mistaken for ccpr's own (see the module docstring's "exact
-    # match" merge-identity contract, mirroring
-    # test_foreign_hook_command_merely_containing_the_marker_substring_survives
-    # above for the substring case).
+    # `$` matches just before a trailing "\n": a command that differs from the
+    # generated shape by only a trailing newline must not be mistaken for ccpr's
+    # own (see the module docstring's "exact match" merge-identity contract).
     settings_path = _settings_path(tmp_path)
     settings_path.parent.mkdir(parents=True)
-    almost_own_command = hook_command("fixture_guard.py") + "\n"
+    almost_own_command = hook_command("team-guard") + "\n"
     original = {
         "hooks": {
             "PreToolUse": [
@@ -371,128 +385,11 @@ def test_a_command_with_a_trailing_newline_is_not_treated_as_ccprs_own(tmp_path)
     assert almost_own_command in commands
 
 
-def _run_hook_command(command, project_dir, path_dir):
-    env = {"PATH": str(path_dir), "CLAUDE_PROJECT_DIR": str(project_dir)}
-    return subprocess.run(["/bin/sh", "-c", command], env=env, capture_output=True, text=True, timeout=30)
-
-
-def _install_script(project_dir, body):
-    hooks_dir = project_dir / ".ccpr" / "hooks"
-    hooks_dir.mkdir(parents=True)
-    (hooks_dir / "fixture_guard.py").write_text(body, encoding="utf-8")
-
-
-def _python3_bin_dir(tmp_path):
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    os.symlink(sys.executable, bin_dir / "python3")
-    return bin_dir
-
-
-def _python3_stub_dir(tmp_path, exit_code):
-    bin_dir = tmp_path / "stub-bin"
-    bin_dir.mkdir()
-    stub = bin_dir / "python3"
-    stub.write_text(f"#!/bin/sh\necho 'pyenv: python3: command not found' >&2\nexit {exit_code}\n")
-    stub.chmod(0o755)
-    return bin_dir
-
-
-def test_guard_command_fails_closed_with_exit_2_when_python3_is_missing(tmp_path):
-    empty_path = tmp_path / "empty-path"
-    empty_path.mkdir()
-
-    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, empty_path)
-
-    assert completed.returncode == 2
-    assert "ccpr guard fixture_guard.py: exited 127 -- failed closed" in completed.stderr
-
-
-@pytest.mark.parametrize("launcher_exit", [1, 126, 127, 139])
-def test_guard_command_fails_closed_when_python3_exists_but_cannot_run_the_script(tmp_path, launcher_exit):
-    stub_dir = _python3_stub_dir(tmp_path, launcher_exit)
-
-    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, stub_dir)
-
-    assert completed.returncode == 2
-    assert f"ccpr guard fixture_guard.py: exited {launcher_exit} -- failed closed" in completed.stderr
-
-
-def test_guard_command_passes_exit_0_through_unchanged(tmp_path):
-    _install_script(tmp_path, "import sys\nsys.stdout.write('{\"ok\": true}')\n")
-
-    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, _python3_bin_dir(tmp_path))
-
-    assert completed.returncode == 0
-    assert completed.stdout == '{"ok": true}'
-    assert "failed closed" not in completed.stderr
-
-
-def test_guard_command_passes_exit_2_through_unchanged(tmp_path):
-    _install_script(tmp_path, "import sys\nsys.stderr.write('script blocked')\nsys.exit(2)\n")
-
-    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, _python3_bin_dir(tmp_path))
-
-    assert completed.returncode == 2
-    assert completed.stderr == "script blocked"
-
-
-def test_guard_command_maps_any_other_script_exit_to_2(tmp_path):
-    _install_script(tmp_path, "import sys\nsys.exit(7)\n")
-
-    completed = _run_hook_command(hook_command("fixture_guard.py"), tmp_path, _python3_bin_dir(tmp_path))
-
-    assert completed.returncode == 2
-    assert "ccpr guard fixture_guard.py: exited 7 -- failed closed" in completed.stderr
-
-
-def test_guard_command_delivers_stdin_to_the_script(tmp_path):
-    _install_script(tmp_path, "import sys\nsys.stdout.write(sys.stdin.read())\n")
-    env = {"PATH": str(_python3_bin_dir(tmp_path)), "CLAUDE_PROJECT_DIR": str(tmp_path)}
-
-    completed = subprocess.run(
-        ["/bin/sh", "-c", hook_command("fixture_guard.py")],
-        env=env,
-        input='{"tool_name": "Bash"}',
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-
-    assert completed.returncode == 0
-    assert completed.stdout == '{"tool_name": "Bash"}'
-
-
-def test_context_hook_command_stays_a_bare_python3_invocation():
-    assert hook_command("context/session_start.py") == LEGACY_COMMAND_TEMPLATE.format(
-        script="context/session_start.py"
-    )
-
-
-def test_rerun_replaces_legacy_bare_guard_entry_instead_of_duplicating_it(tmp_path):
+def test_a_guard_command_whose_message_names_another_hook_is_not_ccprs_own(tmp_path):
     settings_path = _settings_path(tmp_path)
     settings_path.parent.mkdir(parents=True)
-    legacy = LEGACY_COMMAND_TEMPLATE.format(script="fixture_guard.py")
-    original = {
-        "hooks": {
-            "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": legacy, "timeout": 15}]}]
-        }
-    }
-    settings_path.write_text(json.dumps(original) + "\n", encoding="utf-8")
-
-    result = merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
-
-    data = _read_settings(tmp_path)
-    commands = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
-    assert commands == [hook_command("fixture_guard.py")]
-    assert result.hooks_unchanged == ["PreToolUse/fixture_guard.py"]
-    assert result.hooks_added == ["Stop/fixture_stop_guard.py"]
-
-
-def test_guard_command_with_a_mismatched_script_in_the_message_is_not_ccprs_own(tmp_path):
-    settings_path = _settings_path(tmp_path)
-    settings_path.parent.mkdir(parents=True)
-    odd = GUARD_COMMAND_TEMPLATE.format(script="a.py").replace("hooks/a.py", "hooks/b.py")
+    odd = GUARD_COMMAND_TEMPLATE.format(name="team-guard").replace("echo \"ccpr hook team-guard", "echo \"ccpr hook other-guard")
+    assert odd != GUARD_COMMAND_TEMPLATE.format(name="team-guard")
     original = {
         "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": odd, "timeout": 5}]}]}
     }
@@ -503,3 +400,20 @@ def test_guard_command_with_a_mismatched_script_in_the_message_is_not_ccprs_own(
     data = _read_settings(tmp_path)
     commands = [h["command"] for g in data["hooks"]["PreToolUse"] for h in g["hooks"]]
     assert odd in commands
+
+
+def test_a_removed_registry_entry_of_either_form_is_stripped_on_rerun(tmp_path):
+    merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    assert "hooks" not in _read_settings(tmp_path)
+
+
+def test_merge_reports_hooks_by_event_and_name(tmp_path):
+    merge_settings(tmp_path, HookRegistry(hooks=[HookRegistryEntry(event="Stop", name="prompt-status")]))
+
+    result = merge_settings(tmp_path, TWO_ENTRY_REGISTRY)
+
+    assert result.hooks_unchanged == ["Stop/prompt-status"]
+    assert result.hooks_added == ["PreToolUse/team-guard"]

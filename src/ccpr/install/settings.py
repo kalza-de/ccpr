@@ -12,10 +12,22 @@ for other events. `permissions.defaultMode` is never set or touched: a
 project's permission mode is not ccpr's call.
 
 Merge identity: a hook entry is ccpr's own iff its `command` exactly matches
-what `hook_command()` generates for a plain script name (`_HOOK_COMMAND_RE`),
-not merely contains a substring. Every run strips all such entries, then re-adds
-what the current registry describes, so shrinking the registry removes the
-entry and a foreign hook (even one mentioning `/.ccpr/hooks/`) is never touched.
+what `hook_command()` generates for a hook name (`_HOOK_COMMAND_RE`), not merely
+contains a substring. Every run strips all such entries, then re-adds what the
+current registry describes, so shrinking the registry removes the entry and a
+foreign hook (even one that runs `ccpr hook`) is never touched.
+
+The command is POSIX shell (no `bash`-only syntax: Claude Code may run it under
+`sh`) and calls `ccpr` from `PATH`. What the shell does with the exit code:
+
+- A guard blocks only on exit 2, so every other code (127 when `ccpr` is not on
+  `PATH`, a crash, a signal, an older ccpr without `ccpr hook`) is mapped to 2
+  with a message. A real block (2) passes through with the guard's own reason.
+- A context hook must never block (exit 2 would block a prompt), so every
+  non-zero code is mapped to 1, a non-blocking error shown to the user.
+
+The messages are one line and use no backtick or `$(`: inside double quotes both
+would run a command. Only `$rc` expands.
 
 `settings.json` is never read or written through a symlink: `merge_settings()`
 raises `InvalidSettingsError` first. Reading through a planted symlink and
@@ -29,7 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ccpr.atomic import write_atomic
-from ccpr.schema.hook_registry import SAFE_SCRIPT_PATTERN
+from ccpr.hooknames import HOOK_KINDS, SAFE_NAME_PATTERN
 
 DENIED_TOOL = "SendMessage"
 
@@ -52,24 +64,56 @@ PERMISSION_RULES = {
     "allow": ("Bash(ccpr:*)",),
 }
 
-# The exact shapes `hook_command()` generates, so a foreign command that merely
-# contains `/.ccpr/hooks/` is never mistaken for ccpr's own. Reuses
-# SAFE_SCRIPT_PATTERN's character class. Always matched with `.fullmatch()`:
-# `.match()` would accept a command with an extra trailing newline. Two shapes:
-# the fail-closed guard form (the script name appears twice and must agree) and
-# the bare form, which context hooks use and older installs used for guards, so
-# a re-run still replaces those entries instead of duplicating them.
-_SCRIPT_NAME = SAFE_SCRIPT_PATTERN.pattern[1:-1]
-_BARE_COMMAND = r'python3 "\$CLAUDE_PROJECT_DIR/\.ccpr/hooks/(?P<bare>' + _SCRIPT_NAME + r')"'
-_GUARD_COMMAND = (
-    r'python3 "\$CLAUDE_PROJECT_DIR/\.ccpr/hooks/(?P<guard>'
-    + _SCRIPT_NAME
-    + r')"; rc=\$\?; '
-    + r'\[ "\$rc" -eq 0 \] \|\| \[ "\$rc" -eq 2 \] \|\| '
-    + r'\{ echo "ccpr guard (?P=guard): exited \$rc -- failed closed" >&2; exit 2; \}; '
-    + r'exit "\$rc"'
-)
-_HOOK_COMMAND_RE = re.compile(f"^(?:{_BARE_COMMAND}|{_GUARD_COMMAND})$")
+_DIAGNOSIS = "(127 means ccpr is not on PATH); run ccpr --version to diagnose"
+
+
+def _guard_text(name):
+    message = f"ccpr hook {name} failed closed with exit code $rc {_DIAGNOSIS}"
+    return f'ccpr hook {name} || {{ rc=$?; [ "$rc" -eq 2 ] && exit 2; echo "{message}" >&2; exit 2; }}'
+
+
+def _context_text(name):
+    message = f"ccpr hook {name} failed with exit code $rc {_DIAGNOSIS}"
+    return f'ccpr hook {name} || {{ rc=$?; echo "{message}" >&2; exit 1; }}'
+
+
+def guard_command(name):
+    """The shell command that runs the guard `name`, failing closed. Checks the
+    name's shape only (it is interpolated into a shell command); `hook_command()`
+    also requires a known hook.
+    """
+    _require_safe_name(name)
+    return _guard_text(name)
+
+
+def context_command(name):
+    """The shell command that runs the context hook `name`, never blocking."""
+    _require_safe_name(name)
+    return _context_text(name)
+
+
+def _command_regex(text_for):
+    """A regex matching `text_for(name)` for any safe name, the name captured as
+    group `name` and every further occurrence required to repeat it.
+    """
+    marker = "\0"
+    parts = text_for(marker).split(marker)
+    pattern = re.escape(parts[0])
+    for index, part in enumerate(parts[1:]):
+        pattern += (f"(?P<name>{SAFE_NAME_PATTERN.pattern[1:-1]})" if index == 0 else "(?P=name)") + re.escape(part)
+    return re.compile(pattern)
+
+
+def _require_safe_name(name):
+    if not isinstance(name, str) or not SAFE_NAME_PATTERN.fullmatch(name):
+        raise ValueError(f"unsafe hook name: {name!r}")
+
+
+# The exact shapes the builders above generate, so a foreign command that merely
+# runs `ccpr hook` is never mistaken for ccpr's own. Always matched with
+# `.fullmatch()`: `.match()` would accept a trailing newline. Only the current
+# shapes: an entry of an older format is left alone.
+_HOOK_COMMAND_REGEXES = (_command_regex(_guard_text), _command_regex(_context_text))
 
 
 class InvalidSettingsError(Exception):
@@ -84,38 +128,25 @@ class SettingsMergeResult:
 
     created_file: bool
     changed: bool  # False: the file already had exactly this content and was not written
-    hooks_added: list = field(default_factory=list)  # "<event>/<script>"
+    hooks_added: list = field(default_factory=list)  # "<event>/<name>"
     hooks_removed: list = field(default_factory=list)
     hooks_unchanged: list = field(default_factory=list)
     rules_added: list = field(default_factory=list)  # "<list>:<rule>"
 
 
-def hook_command(script):
-    """The exact shell command string registered for `script`.
+def hook_command(name):
+    """The exact shell command string registered for the hook `name`: the guard
+    form or the context form, by the kind `ccpr.hooknames` gives the name.
 
-    Re-checks `SAFE_SCRIPT_PATTERN` as defense in depth: `validate()` only runs
-    through the loader, and a `HookRegistryEntry` can be constructed directly.
-    This is the one place the name is interpolated into a shell command.
+    Re-checks the name: `validate()` only runs through the loader, and a
+    `HookRegistryEntry` can be constructed directly. This is the one place a
+    name is interpolated into a shell command.
     """
-    if not SAFE_SCRIPT_PATTERN.fullmatch(script):
-        raise ValueError(f"unsafe hook script name: {script!r}")
-    # $CLAUDE_PROJECT_DIR is expanded by Claude Code when the hook runs, not
-    # by ccpr: this is a literal string.
-    bare = f'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/{script}"'
-    if script.startswith("context/"):
-        # Context hooks fail open by design: a missing interpreter must not
-        # stop a session from starting.
-        return bare
-    # Claude Code blocks only on exit 2. A guard itself only ever exits 0 or 2
-    # (`ccpr.hooks.harness.run_guard`), so any other code comes from the
-    # launcher (missing or broken python3, a crash, a signal) and would silently
-    # turn the guard off: map it to 2. No `exec`, the shell must outlive python3.
-    return (
-        f"{bare}; rc=$?; "
-        '[ "$rc" -eq 0 ] || [ "$rc" -eq 2 ] || '
-        f'{{ echo "ccpr guard {script}: exited $rc -- failed closed" >&2; exit 2; }}; '
-        'exit "$rc"'
-    )
+    if HOOK_KINDS.get(name) == "guard":
+        return guard_command(name)
+    if HOOK_KINDS.get(name) == "context":
+        return context_command(name)
+    raise ValueError(f"unknown hook name: {name!r}")
 
 
 def merge_settings(project_root, registry):
@@ -143,14 +174,14 @@ def merge_settings(project_root, registry):
         if not isinstance(data, dict):
             raise InvalidSettingsError(f"{settings_path}: expected a JSON object at the top level")
 
-    prior_scripts = _extract_ccpr_scripts(data)
+    prior_names = _extract_ccpr_hooks(data)
 
     existing_hooks = data.get("hooks")
     if existing_hooks is not None and not isinstance(existing_hooks, dict):
         raise InvalidSettingsError("hooks: expected a JSON object")
 
     working_hooks = _strip_ccpr_hooks(existing_hooks or {})
-    current_scripts = _add_registry_hooks(working_hooks, registry)
+    current_names = _add_registry_hooks(working_hooks, registry)
 
     # One assignment keeps an existing key's position, so an unchanged hook set
     # leaves settings.json byte-identical across re-runs.
@@ -170,31 +201,34 @@ def merge_settings(project_root, registry):
     return SettingsMergeResult(
         created_file=created_file,
         changed=changed,
-        hooks_added=sorted(current_scripts - prior_scripts),
-        hooks_removed=sorted(prior_scripts - current_scripts),
-        hooks_unchanged=sorted(prior_scripts & current_scripts),
+        hooks_added=sorted(current_names - prior_names),
+        hooks_removed=sorted(prior_names - current_names),
+        hooks_unchanged=sorted(prior_names & current_names),
         rules_added=rules_added,
     )
 
 
 def _is_ccpr_command(command):
-    return isinstance(command, str) and _HOOK_COMMAND_RE.fullmatch(command) is not None
+    return _ccpr_hook_name_from_command(command) is not None
 
 
-def _ccpr_script_from_command(command):
-    """The script name a ccpr-generated `command` was built from, or `None`."""
+def _ccpr_hook_name_from_command(command):
+    """The hook name a ccpr-generated `command` was built from, or `None`."""
     if not isinstance(command, str):
         return None
-    match = _HOOK_COMMAND_RE.fullmatch(command)
-    return (match.group("bare") or match.group("guard")) if match else None
+    for regex in _HOOK_COMMAND_REGEXES:
+        match = regex.fullmatch(command)
+        if match:
+            return match.group("name")
+    return None
 
 
-def _extract_ccpr_scripts(data):
-    """`{"<event>/<script.py>", ...}` for every ccpr hook currently present."""
-    scripts = set()
+def _extract_ccpr_hooks(data):
+    """`{"<event>/<name>", ...}` for every ccpr hook currently present."""
+    found = set()
     hooks = data.get("hooks")
     if not isinstance(hooks, dict):
-        return scripts
+        return found
 
     for event, groups in hooks.items():
         if not isinstance(groups, list):
@@ -205,10 +239,10 @@ def _extract_ccpr_scripts(data):
             for hook in group.get("hooks", []) or []:
                 if not isinstance(hook, dict):
                     continue
-                script = _ccpr_script_from_command(hook.get("command"))
-                if script is not None:
-                    scripts.add(f"{event}/{script}")
-    return scripts
+                name = _ccpr_hook_name_from_command(hook.get("command"))
+                if name is not None:
+                    found.add(f"{event}/{name}")
+    return found
 
 
 def _strip_ccpr_hooks(hooks):
@@ -247,9 +281,9 @@ def _strip_ccpr_hooks(hooks):
 
 def _add_registry_hooks(hooks, registry):
     """Append one matcher-group per registry entry, in place. Returns the
-    resulting `{"<event>/<script>", ...}` set.
+    resulting `{"<event>/<name>", ...}` set.
     """
-    current_scripts = set()
+    current = set()
 
     for entry in registry.hooks:
         group = {}
@@ -258,14 +292,14 @@ def _add_registry_hooks(hooks, registry):
         group["hooks"] = [
             {
                 "type": "command",
-                "command": hook_command(entry.script),
+                "command": hook_command(entry.name),
                 "timeout": entry.timeout,
             }
         ]
         hooks.setdefault(entry.event, []).append(group)
-        current_scripts.add(f"{entry.event}/{entry.script}")
+        current.add(f"{entry.event}/{entry.name}")
 
-    return current_scripts
+    return current
 
 
 def _merge_permission_rules(data):

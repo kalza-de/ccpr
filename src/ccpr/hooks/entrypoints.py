@@ -13,7 +13,6 @@ fail-closed message, and a context hook must not block.
 
 import argparse
 import os
-import sys
 
 from ccpr.hooknames import HOOK_KINDS
 from ccpr.hooks.context import build_prompt_status_line, build_session_start_context, build_subagent_start_context
@@ -72,7 +71,8 @@ ENTRY_POINTS = {
 
 class _HookArgumentParser(argparse.ArgumentParser):
     def error(self, message):
-        self.print_usage(sys.stderr)
+        # One line, no usage block: of a failing hook's stderr Claude Code shows
+        # only the first line.
         self.exit(EXIT_USAGE_ERROR, f"{self.prog}: error: {message}\n")
 
 

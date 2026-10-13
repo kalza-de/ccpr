@@ -1,7 +1,7 @@
 hooks:
   - event: PreToolUse
     matcher: Bash
-    script: fixture_guard.py
+    name: team-guard
     timeout: 15
   - event: Stop
-    script: fixture_stop_guard.py
+    name: prompt-status

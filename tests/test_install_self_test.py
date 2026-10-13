@@ -4,6 +4,7 @@ import http.server
 import json
 import shutil
 import socket
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -31,12 +32,12 @@ def _healthy_settings():
                 {
                     "matcher": "Bash",
                     "hooks": [
-                        {"type": "command", "command": hook_command("fixture_guard.py"), "timeout": 15}
+                        {"type": "command", "command": hook_command("team-guard"), "timeout": 15}
                     ],
                 }
             ],
             "Stop": [
-                {"hooks": [{"type": "command", "command": hook_command("fixture_stop_guard.py"), "timeout": 30}]}
+                {"hooks": [{"type": "command", "command": hook_command("prompt-status"), "timeout": 30}]}
             ],
         },
         "permissions": {kind: list(rules) for kind, rules in PERMISSION_RULES.items()},
@@ -132,7 +133,7 @@ def test_missing_registry_hook_in_settings_is_a_fail(ccpr_root, tmp_path):
 
     results = self_test(project_root, ccpr_root)
 
-    assert any("Stop" in r.message and "fixture_stop_guard.py" in r.message for r in _fails(results))
+    assert any("Stop" in r.message and "prompt-status" in r.message for r in _fails(results))
 
 
 def test_missing_sendmessage_deny_is_a_fail(ccpr_root, tmp_path):
@@ -820,3 +821,26 @@ def test_missing_hook_registry_is_a_fail(ccpr_root, tmp_path):
     registry_fails = [r for r in _fails(results) if r.id == "hooks-registry"]
     assert len(registry_fails) == 1
     assert REGISTRY_MISSING_REASON in registry_fails[0].message
+
+
+def test_a_registry_hook_name_that_is_not_a_ccpr_hook_subcommand_is_a_fail_found_without_running_anything(
+    ccpr_root, tmp_path, monkeypatch
+):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    registry = ccpr_root / "hooks" / "registry.yml"
+    registry.write_text(registry.read_text().replace("name: prompt-status", "name: no-such-hook"), encoding="utf-8")
+
+    def _no_process(*args, **kwargs):
+        raise AssertionError("the self-test must look the name up, not run it")
+
+    monkeypatch.setattr(subprocess, "run", _no_process)
+    monkeypatch.setattr(subprocess, "Popen", _no_process)
+
+    results = self_test(project_root, ccpr_root)
+
+    registry_fails = [r for r in _fails(results) if r.id == "hooks-registry"]
+    assert len(registry_fails) == 1
+    assert "no-such-hook" in registry_fails[0].message
+    assert "not a hook ccpr has" in registry_fails[0].message
