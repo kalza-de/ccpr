@@ -60,8 +60,14 @@ repo (C).
   own internal errors (fail-closed); a real block (2) passes through with its
   own reason. A context hook catches its own errors and still exits 0; only
   when `ccpr` itself fails (missing from `PATH`, a usage error, a crash before
-  the hook runs) does the command exit 1, a non-blocking error with the same
-  message, so it never blocks a prompt.
+  the hook runs) does the command exit 1, a non-blocking error, so it never
+  blocks a prompt. Claude Code shows only the first line of stderr for such an
+  error, so the context command discards `ccpr`'s own stderr
+  (`ccpr hook <name> 2>/dev/null || {...}`) and its one-line message is all
+  that is shown: hook name, exit code, the `ccpr --version` hint and the
+  reproduction command `ccpr hook <name> </dev/null`. That stderr is discarded
+  on exit 0 as well, so a context hook's notices on stderr (`subagent-start`
+  writes its degrade line there) no longer reach even the debug log.
 - **By a pinned version.** A run file records `ccpr_ref`, the `HEAD` commit of
   the checkout when the run started. If the checkout's `HEAD` differs while
   the run is open (drift), `status` and the session start warn, and every
