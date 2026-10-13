@@ -18,8 +18,8 @@ oversized stdin is as real a risk here) and the deadline of
 `ccpr.hooks._watchdog`, here with exit code 0.
 
 A failure to start `ccpr` at all is handled by the generated hook command
-(`ccpr hook <name> || {...}`, see `ccpr.install.settings`), which exits 0 with a
-warning on stderr.
+(`ccpr hook <name> 2>/dev/null || {...}`, see `ccpr.install.settings`), which
+exits 1, a non-blocking error, with a one-line message on stderr.
 """
 
 import os
