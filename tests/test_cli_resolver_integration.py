@@ -1,30 +1,28 @@
 """Tests for `ccpr check` running the resolver's cross-file checks when
 invoked with no explicit path arguments.
 
-The real `bin/ccpr` entry point derives its own root from its file
-location (see `bin/ccpr` and `src/ccpr/cli.py`), so exercising it
+The real ccpr entry point derives its own root from the location of the
+imported package (see `src/ccpr/cli.py`), so exercising it
 against a *different* ccpr root than this repo's own means giving it
-its own copy of the engine (`bin/` + `src/`) alongside a fixture
+its own copy of the engine (`src/`) alongside a fixture
 `recipes/`, `phases/` and `agents/` tree -- a real subprocess run of
 `ccpr check` from that copied root, not a mock.
 """
 
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
-from _cli_engine_test_helpers import _ignore_packaged_data
+from _cli_engine_test_helpers import _ignore_packaged_data, ccpr_argv, ccpr_env
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _make_ccpr_root(tmp_path):
     """A tmp_path laid out as a standalone ccpr checkout: this repo's
-    own bin/ + src/ (the engine, without its shipped data), ready for
+    own src/ (the engine, without its shipped data), ready for
     fixture recipes/phases/agents to be added under `_data(root)`.
     """
-    shutil.copytree(REPO_ROOT / "bin", tmp_path / "bin")
     shutil.copytree(REPO_ROOT / "src", tmp_path / "src", ignore=_ignore_packaged_data)
     return tmp_path
 
@@ -35,9 +33,10 @@ def _data(root):
 
 def _run_ccpr_check(root, *args):
     return subprocess.run(
-        [sys.executable, str(root / "bin" / "ccpr"), "check", *args],
+        ccpr_argv("check", *args),
         capture_output=True,
         text=True,
+        env=ccpr_env(root / "src"),
     )
 
 

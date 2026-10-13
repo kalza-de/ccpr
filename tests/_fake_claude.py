@@ -52,11 +52,16 @@ with open(os.environ["FAKE_CLAUDE_LOG"], "a", encoding="utf-8") as log:
 scenario = json.loads(os.environ.get("FAKE_CLAUDE_SCENARIO", "{}"))
 match = re.search(r"exactly one item: (\S+)\.", prompt)
 key = match.group(1) if match else "final"
-ccpr = os.path.join(os.getcwd(), ".ccpr", "bin", "ccpr")
+ccpr_src = os.path.join(os.getcwd(), ".ccpr", "src")
 
 
 def ccpr_run(*args):
-    result = subprocess.run([sys.executable, ccpr, *args], capture_output=True, text=True)
+    result = subprocess.run(
+        [sys.executable, "-m", "ccpr", *args],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": ccpr_src},
+    )
     sys.stdout.write(result.stdout)
     sys.stderr.write(result.stderr)
     if result.returncode != 0:

@@ -1,7 +1,7 @@
-"""Tests for the bin/ccpr entry point.
+"""Tests for the `python -m ccpr` entry point.
 
 The entry point is executed as a real subprocess so these tests exercise
-exactly what a user invoking `bin/ccpr` would see, including exit codes.
+exactly what a user invoking `ccpr` would see, including exit codes.
 """
 
 from ccpr.paths import data_root
@@ -13,17 +13,20 @@ from pathlib import Path
 
 import pytest
 
+from _cli_engine_test_helpers import ccpr_argv, ccpr_env
 from ccpr.schema.check import DEFAULT_SCAN_DIRS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
+CCPR_ENV = ccpr_env(REPO_ROOT / "src")
 
 
 def run_ccpr(*args):
     return subprocess.run(
-        [sys.executable, str(CCPR_BIN), *args],
+        ccpr_argv(*args),
         capture_output=True,
         text=True,
+        env=CCPR_ENV,
     )
 
 
@@ -85,9 +88,10 @@ def test_help_lists_the_start_command():
 
 def test_cli_runs_with_stdin_closed():
     result = subprocess.run(
-        [sys.executable, str(CCPR_BIN), "--version"],
+        ccpr_argv("--version"),
         capture_output=True,
         text=True,
+        env=CCPR_ENV,
         preexec_fn=lambda: os.close(0),
     )
 
@@ -213,9 +217,10 @@ def test_unknown_subcommand_still_fails_now_that_check_exists():
 
 def test_start_is_dispatched_and_refuses_without_a_terminal():
     result = subprocess.run(
-        [sys.executable, str(CCPR_BIN), "start"],
+        ccpr_argv("start"),
         capture_output=True,
         text=True,
+        env=CCPR_ENV,
         stdin=subprocess.DEVNULL,
     )
 

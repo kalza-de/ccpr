@@ -7,13 +7,12 @@ import json
 import os
 import signal
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 import pytest
 
-from _cli_engine_test_helpers import ccpr_data_dir, git, make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_argv, ccpr_data_dir, ccpr_env, copy_src_root, git, make_project, run_ccpr
 from ccpr.commands import context
 from ccpr.engine import itemflow, sprintrun, workitems
 
@@ -420,8 +419,8 @@ def test_sigterm_ends_the_runner_like_ctrl_c_with_a_summary_and_exit_130(tmp_pat
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")
     process = subprocess.Popen(
-        [sys.executable, str(project_root / ".ccpr" / "bin" / "ccpr"), "sprint", "run"],
-        cwd=project_root, env=_env(tmp_path, {item: [["sleep", 60]]}),
+        ccpr_argv("sprint", "run"),
+        cwd=project_root, env=ccpr_env(copy_src_root(project_root), _env(tmp_path, {item: [["sleep", 60]]})),
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
     for _ in range(100):  # wait until the session has started
@@ -498,8 +497,8 @@ def test_the_summary_names_the_item_whose_session_was_interrupted(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")
     process = subprocess.Popen(
-        [sys.executable, str(project_root / ".ccpr" / "bin" / "ccpr"), "sprint", "run"],
-        cwd=project_root, env=_env(tmp_path, {item: [["sleep", 60]]}),
+        ccpr_argv("sprint", "run"),
+        cwd=project_root, env=ccpr_env(copy_src_root(project_root), _env(tmp_path, {item: [["sleep", 60]]})),
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
     )
     for _ in range(100):

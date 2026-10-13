@@ -10,9 +10,16 @@ regression in the shipped files themselves fails these tests.
 from ccpr.paths import data_root
 import json
 import subprocess
-import sys
 
-from _cli_engine_test_helpers import REPO_ROOT, SHIPPED_DATA_ROOT, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import (
+    REPO_ROOT,
+    SHIPPED_DATA_ROOT,
+    ccpr_argv,
+    ccpr_env,
+    make_project,
+    run_ccpr,
+    run_step_done,
+)
 import yaml
 from ccpr.schema.frontmatter import extract_frontmatter
 
@@ -563,10 +570,11 @@ def test_software_project_p5_failed_gate_then_fix_then_retry_keeps_the_report_fr
 def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_refs():
     # `ccpr check` resolves the recipe, the p5-sprint phase and its step refs.
     check = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "bin" / "ccpr"), "check"],
+        ccpr_argv("check"),
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
+        env=ccpr_env(REPO_ROOT / "src"),
     )
     assert check.returncode == 0, check.stdout + check.stderr
 

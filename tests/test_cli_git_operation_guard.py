@@ -7,11 +7,20 @@ leftover `index.lock` is refused the same way, with the way out named.
 import json
 import shutil
 import subprocess
-import sys
 
 import pytest
 from ccpr import cli
-from _cli_engine_test_helpers import SHIPPED_DATA_ROOT, ccpr_data_dir, git, init_repo, make_project, run_ccpr
+from _cli_engine_test_helpers import (
+    SHIPPED_DATA_ROOT,
+    ccpr_argv,
+    ccpr_data_dir,
+    ccpr_env,
+    copy_src_root,
+    git,
+    init_repo,
+    make_project,
+    run_ccpr,
+)
 from _git_operation_helpers import OPERATION_NAMES, add_conflicting_branches, start_stopped_operation
 
 WRITING_COMMANDS = [
@@ -142,8 +151,9 @@ def test_a_leftover_index_lock_is_refused_with_the_fix_named_and_the_command_wor
 
 
 def _run_from_elsewhere(project_root, cwd, *args):
-    ccpr_bin = project_root / ".ccpr" / "bin" / "ccpr"
-    return subprocess.run([sys.executable, str(ccpr_bin), *args], cwd=str(cwd), capture_output=True, text=True)
+    return subprocess.run(
+        ccpr_argv(*args), cwd=str(cwd), capture_output=True, text=True, env=ccpr_env(copy_src_root(project_root))
+    )
 
 
 _ITEM_ADD = ("item", "add", "--title", "t", "--type", "task", "--priority", "medium")

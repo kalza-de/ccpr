@@ -1,4 +1,4 @@
-"""End-to-end tests for `ccpr init`, run via the real `bin/ccpr` entry
+"""End-to-end tests for `ccpr init`, run via the real `python -m ccpr` entry
 point as a subprocess -- exercising the actual CLI wiring (argument
 parsing, exit codes, --json output), not just `ccpr.install.run`
 directly (see test_install_run.py for the deeper orchestration cases).
@@ -15,25 +15,32 @@ history.
 from ccpr.paths import data_root
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 from ccpr.install.self_test import REGISTRY_MISSING_REASON
 from ccpr.install.settings import hook_command
-from _cli_engine_test_helpers import ccpr_data_dir, git, make_project, run_ccpr as run_ccpr_in_project
+from _cli_engine_test_helpers import (
+    ccpr_argv,
+    ccpr_data_dir,
+    ccpr_env,
+    git,
+    make_project,
+    run_ccpr as run_ccpr_in_project,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
+CCPR_ENV = ccpr_env(REPO_ROOT / "src")
 
 
 def run_ccpr(*args, cwd=None):
     return subprocess.run(
-        [sys.executable, str(CCPR_BIN), *args],
+        ccpr_argv(*args),
         capture_output=True,
         text=True,
         cwd=cwd,
+        env=CCPR_ENV,
     )
 
 
@@ -236,7 +243,7 @@ def test_help_mentions_init(tmp_path):
 
 
 def test_ccpr_own_dev_checkout_has_no_detectable_project_root(tmp_path):
-    # Running bin/ccpr from this repo's own checkout (not named .ccpr)
+    # Running ccpr from this repo's own checkout (not named .ccpr)
     # without --project must fail as a usage error, not crash or guess.
     result = run_ccpr("init", "--non-interactive")
 

@@ -1,5 +1,5 @@
 """End-to-end tests for `ccpr config detect|write|show`, run via the
-real `bin/ccpr` entry point as a subprocess -- exercising the actual
+real `python -m ccpr` entry point as a subprocess -- exercising the actual
 CLI wiring (subcommand dispatch, exit codes, --json output), not just
 `ccpr.commands.config_cmd` directly (see test_commands_config_cmd.py
 for the deeper in-process cases).
@@ -7,18 +7,20 @@ for the deeper in-process cases).
 
 import json
 import subprocess
-import sys
 from pathlib import Path
 
+from _cli_engine_test_helpers import ccpr_argv, ccpr_env
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
+CCPR_ENV = ccpr_env(REPO_ROOT / "src")
 
 
 def run_ccpr(*args):
     return subprocess.run(
-        [sys.executable, str(CCPR_BIN), *args],
+        ccpr_argv(*args),
         capture_output=True,
         text=True,
+        env=CCPR_ENV,
     )
 
 

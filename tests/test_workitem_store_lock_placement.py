@@ -7,20 +7,19 @@ worktrees do not wait for one another while writers in one worktree do.
 """
 
 import subprocess
-import sys
 
 import pytest
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, commit_all, git, init_repo
+from _cli_engine_test_helpers import DEFAULT_CONFIG, REPO_ROOT, ccpr_argv, ccpr_env, commit_all, git, init_repo
 from ccpr.engine import filelock
 from ccpr.engine.workitems import WorkItemError
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 
-CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
+CCPR_ENV = ccpr_env(REPO_ROOT / "src")
 
 
 def run_ccpr(*args):
-    return subprocess.run([sys.executable, str(CCPR_BIN), *args], capture_output=True, text=True)
+    return subprocess.run(ccpr_argv(*args), capture_output=True, text=True, env=CCPR_ENV)
 
 
 @pytest.fixture
