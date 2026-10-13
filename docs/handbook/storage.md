@@ -53,12 +53,15 @@ repo (C).
   exactly `.ccpr`. With any other layout, pass `--project <dir>` to the
   commands that act on a project.
 - **By hooks.** `init` writes entries of the form `ccpr hook <name> || {...}`
-  into `.claude/settings.json`; `ccpr` is found on `PATH`. A guard hook maps
-  every exit other than 2 (`ccpr` missing from `PATH`, a crash, a signal) to
-  exit 2 with a one-line message, so a launcher failure blocks instead of
-  silently disabling the guard; a real block (2) passes through with its own
-  reason. A context hook maps every non-zero exit to 1, a non-blocking error
-  with the same message, so it never blocks a prompt.
+  into `.claude/settings.json`; the first `ccpr` on `PATH` is used. A guard
+  hook maps every non-zero exit other than 2 (`ccpr` missing from `PATH`, a
+  crash, a signal) to exit 2 with a one-line message, so a launcher failure
+  blocks instead of silently disabling the guard; the guard also exits 2 on its
+  own internal errors (fail-closed); a real block (2) passes through with its
+  own reason. A context hook catches its own errors and still exits 0; only
+  when `ccpr` itself fails (missing from `PATH`, a usage error, a crash before
+  the hook runs) does the command exit 1, a non-blocking error with the same
+  message, so it never blocks a prompt.
 - **By a pinned version.** A run file records `ccpr_ref`, the `HEAD` commit of
   the checkout when the run started. If the checkout's `HEAD` differs while
   the run is open (drift), `status` and the session start warn, and every
