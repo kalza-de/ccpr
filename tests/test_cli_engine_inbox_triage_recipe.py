@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `inbox-triage` recipe
-(IC-30) -- not a fixture copy -- through the real `bin/ccpr` entry point as a
+(IC-30) -- not a fixture copy -- through the real `python -m ccpr` entry point as a
 subprocess, with a finding seeded into the inbox.
 """
 

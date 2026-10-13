@@ -50,7 +50,7 @@ class InitOutcome:
 
 
 def run_init(ccpr_root, *, data_root, project=None, non_interactive=False, input_fn=input, stdin_isatty=None):
-    """Run `ccpr init` against `ccpr_root` (the checkout `bin/ccpr` runs from), shipping
+    """Run `ccpr init` against `ccpr_root` (the ccpr checkout or installed package), shipping
     the agents and hook registry found in `data_root`.
     `project` overrides project-root detection; `input_fn`/`stdin_isatty` are
     test seams for the interactive `git init` prompt.

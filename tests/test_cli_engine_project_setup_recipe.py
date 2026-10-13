@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `project-setup`
-recipe (IC-29) -- not a fixture copy -- through the real `bin/ccpr`
+recipe (IC-29) -- not a fixture copy -- through the real `python -m ccpr`
 entry point as a subprocess, mirroring
 test_cli_engine_tutor_recipe.py's approach for `tutor`.
 """

@@ -1,5 +1,5 @@
 """Tests for `ccpr status` and `ccpr next` -- the read-only "where does
-this run stand" commands, driven through the real `bin/ccpr` entry
+this run stand" commands, driven through the real `python -m ccpr` entry
 point as a subprocess (see `_cli_engine_test_helpers.make_project()`).
 """
 

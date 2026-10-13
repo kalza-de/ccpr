@@ -16,7 +16,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-SCANNED_DIRS = ("bin", "hooks", "src")
+SCANNED_DIRS = ("hooks", "src")
 
 FORBIDDEN_PATTERNS = (
     "~/.claude",

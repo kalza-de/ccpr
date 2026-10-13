@@ -1,6 +1,6 @@
 """End-to-end: resolve and walk the real, shipped `software-project`
 recipe (its `p0-discovery` to `p6-qa` phases) through the real
-`bin/ccpr` entry point as a subprocess.
+`python -m ccpr` entry point as a subprocess.
 
 Like `test_cli_engine_bugfix_recipe.py`, the `.ccpr/` layout copies this
 repo's own `agents/`, `recipes/` and `phases/` directories, so a

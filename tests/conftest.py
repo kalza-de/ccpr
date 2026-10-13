@@ -1,6 +1,6 @@
 """Shared pytest fixtures/setup.
 
-Tests import the package the same way bin/ccpr does, by adding src/ to
+Tests import the package by adding src/ to
 sys.path, whether or not ccpr is also installed.
 """
 

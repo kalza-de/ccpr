@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `tutor` recipe
-(IC-27) -- not a fixture copy -- through the real `bin/ccpr` entry
+(IC-27) -- not a fixture copy -- through the real `python -m ccpr` entry
 point as a subprocess.
 
 Unlike every other `test_cli_engine_*` module, the `.ccpr/` layout

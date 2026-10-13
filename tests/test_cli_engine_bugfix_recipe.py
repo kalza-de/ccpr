@@ -1,5 +1,5 @@
 """End-to-end: resolve and walk the real, shipped `bugfix` recipe
-(IC-28) -- not a fixture copy -- through the real `bin/ccpr` entry
+(IC-28) -- not a fixture copy -- through the real `python -m ccpr` entry
 point as a subprocess.
 
 Like `test_cli_engine_tutor_recipe.py` (IC-27), the `.ccpr/` layout

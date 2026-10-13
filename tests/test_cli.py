@@ -17,7 +17,6 @@ from _cli_engine_test_helpers import ccpr_argv, ccpr_env
 from ccpr.schema.check import DEFAULT_SCAN_DIRS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-CCPR_BIN = REPO_ROOT / "bin" / "ccpr"
 CCPR_ENV = ccpr_env(REPO_ROOT / "src")
 
 
@@ -117,14 +116,6 @@ def test_unknown_subcommand_exits_non_zero_with_stderr_message():
     # which is confusing since no subcommands exist yet at all.
     assert "choose from" not in result.stderr
     assert "unknown command" in result.stderr
-
-
-def test_bin_ccpr_is_executable():
-    # README's install line runs the script directly via its shebang
-    # (`.ccpr/bin/ccpr init`), not via `python3 bin/ccpr`. A missing +x
-    # bit would silently break that path while every subprocess.run()
-    # test above stays green, since sys.executable is invoked explicitly.
-    assert os.access(CCPR_BIN, os.X_OK)
 
 
 FIXTURES = REPO_ROOT / "tests" / "fixtures"
