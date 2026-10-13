@@ -4,8 +4,14 @@ The command is run under `dash -c` and `bash -c` (Claude Code may use either
 for a hook), with a `PATH` built from scratch: only the temporary directory a
 test puts its `ccpr` shim in. The inherited `PATH` is never used or filtered,
 it may hold a real ccpr. The commands use shell builtins only.
+
+The environment is built from scratch too, with one forwarded variable:
+`CCPR_CONFIG_DIR`, which the autouse fixture in `conftest.py` points at a
+temporary directory, so a real ccpr started from a shim never reads or writes
+the user's `~/.config/ccpr`. `CCPR_SESSION_ID` is not forwarded.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -63,9 +69,15 @@ def fake_ccpr_shim(bin_dir, exit_code, marker="fake-ccpr-marker"):
 
 def run_in_shell(shell, command, path_dir, *, stdin="", env=None):
     """Run `command` with `<shell> -c`; `PATH` is exactly `path_dir` (any
-    directory, also one without a `ccpr`). `env` adds variables.
+    directory, also one without a `ccpr`). The environment is `PATH`, the test's
+    `CCPR_CONFIG_DIR` (a `KeyError` if the autouse fixture did not set it) and
+    whatever `env` adds.
     """
-    full_env = {"PATH": str(path_dir), **(env or {})}
+    full_env = {
+        "PATH": str(path_dir),
+        "CCPR_CONFIG_DIR": os.environ["CCPR_CONFIG_DIR"],
+        **(env or {}),
+    }
     return subprocess.run(
         [shell_path(shell), "-c", command],
         env=full_env,
