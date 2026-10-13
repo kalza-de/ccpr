@@ -269,36 +269,3 @@ def test_env_updates_never_follow_a_symlinked_claude_env_file(tmp_path):
     assert exit_code == 0
     assert "[ccpr] ok" in stdout.getvalue()
     assert real_target.read_text(encoding="utf-8") == "# should stay untouched\n"
-
-
-def test_path_prepend_is_appended_to_claude_env_file_as_a_quoted_path_export(tmp_path):
-    env_file = tmp_path / "env.sh"
-    stdout = io.StringIO()
-    odd_dir = "/opt/my tools/it's/bin"
-
-    def build(payload):
-        return ContextResult(text="[ccpr] ok", path_prepend=(odd_dir,))
-
-    exit_code = run_context_hook(
-        build,
-        name="fixture",
-        stdin=_stdin({"session_id": "sess-123"}),
-        stdout=stdout,
-        env={"CLAUDE_ENV_FILE": str(env_file)},
-    )
-
-    assert exit_code == 0
-    assert env_file.read_text(encoding="utf-8") == "export PATH='/opt/my tools/it'\"'\"'s/bin':\"$PATH\"\n"
-    assert stdout.getvalue().strip() == "[ccpr] ok"
-
-
-def test_path_prepend_is_skipped_when_claude_env_file_is_not_set():
-    stdout = io.StringIO()
-
-    def build(payload):
-        return ContextResult(text="[ccpr] ok", path_prepend=("/x/bin",))
-
-    exit_code = run_context_hook(build, name="fixture", stdin=_stdin({"session_id": "s"}), stdout=stdout, env={})
-
-    assert exit_code == 0
-    assert stdout.getvalue().strip() == "[ccpr] ok"

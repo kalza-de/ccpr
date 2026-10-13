@@ -1142,16 +1142,6 @@ def test_the_status_line_for_several_unbound_open_runs_asks_for_a_selection(tmp_
     assert "select one" in line
 
 
-def test_build_session_start_context_puts_the_ccpr_bin_dir_on_the_session_path(tmp_path):
-    project = _new_project(tmp_path)
-
-    result = context.build_session_start_context(
-        _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
-    )
-
-    assert result.path_prepend == (str(REPO_ROOT / "bin"),)
-
-
 def test_insecure_http_warning_line_with_an_instance_names_the_instance(tmp_path, monkeypatch):
     project = tmp_path / "project"
     init_repo(project)

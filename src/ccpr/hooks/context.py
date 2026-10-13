@@ -375,11 +375,7 @@ def build_session_start_context(payload, *, ccpr_root, data_root, env):
         brief = _degrade("orchestrator brief", exc)
     sections.append(brief)
 
-    # So a bare `ccpr` works in every Bash call of the session, also after a
-    # `cd` into an item worktree (where `.ccpr/bin/ccpr` is an empty submodule).
-    return ContextResult(
-        text="\n\n".join(sections), env_updates=env_updates, path_prepend=(str(Path(ccpr_root) / "bin"),)
-    )
+    return ContextResult(text="\n\n".join(sections), env_updates=env_updates)
 
 
 def _team_names(resolution, run_state):

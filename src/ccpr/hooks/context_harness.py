@@ -45,13 +45,10 @@ class ContextResult:
     `text` is injected via stdout (empty means nothing to add). `env_updates`
     is appended to `$CLAUDE_ENV_FILE` as `export NAME=value` lines. A plain
     `str` from `build()` is shorthand for `ContextResult(text=...)`.
-    `path_prepend` lists directories put in front of `$PATH` for every later
-    Bash call of the session, also after a `cd` and inside subagents.
     """
 
     text: str = ""
     env_updates: dict = field(default_factory=dict)
-    path_prepend: tuple = ()
 
 
 # `\A`/`\Z` rather than `^`/`$`: `$` also matches before a trailing newline,
@@ -59,9 +56,8 @@ class ContextResult:
 _SAFE_ENV_VAR_NAME_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*\Z")
 
 
-def _apply_env_updates(env, updates, path_prepend=()):
-    """Append `updates` to `$CLAUDE_ENV_FILE` as `export NAME=value` lines, and
-    one `export PATH=<dir>:"$PATH"` line per `path_prepend` directory; a
+def _apply_env_updates(env, updates):
+    """Append `updates` to `$CLAUDE_ENV_FILE` as `export NAME=value` lines; a
     no-op if the variable is unset (a Claude Code version without it).
 
     Names must match a shell-identifier allowlist (defense in depth against a
@@ -73,7 +69,7 @@ def _apply_env_updates(env, updates, path_prepend=()):
     failed export never costs the hook its context text.
     """
     env_file = (env or {}).get("CLAUDE_ENV_FILE")
-    if not env_file or not (updates or path_prepend):
+    if not env_file or not updates:
         return
 
     for name in updates:
@@ -81,9 +77,6 @@ def _apply_env_updates(env, updates, path_prepend=()):
             raise ValueError(f"refusing to export an unsafe environment variable name: {name!r}")
 
     lines = "".join(f"export {name}={shlex.quote(value)}\n" for name, value in updates.items())
-    # A duplicate line (hook fired again on resume/compact) only repeats a PATH
-    # entry, which is harmless, so no check against the file's content.
-    lines += "".join(f'export PATH={shlex.quote(str(directory))}:"$PATH"\n' for directory in path_prepend)
 
     flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(env_file, flags, 0o600)
@@ -138,9 +131,9 @@ def run_context_hook(
             raise GuardFailedClosed(f"build() returned {type(result).__name__}, expected ContextResult or str")
 
         def report():
-            if result.env_updates or result.path_prepend:
+            if result.env_updates:
                 try:
-                    _apply_env_updates(env, result.env_updates, result.path_prepend)
+                    _apply_env_updates(env, result.env_updates)
                 except Exception:
                     # Best-effort: a failed export must not cost the context text.
                     pass
