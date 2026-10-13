@@ -1,6 +1,6 @@
 """Argument parsing and dispatch for the `ccpr` command.
 
-`check`, `init`, `config`, `start` and the engine commands are dispatched manually
+`check`, `init`, `config`, `start`, `hook` and the engine commands are dispatched manually
 before argparse runs: each takes its own flags/trailing arguments that don't
 fit the single optional "command" positional used for --version/--help.
 """
@@ -27,6 +27,7 @@ from ccpr.commands import (
     workitem_cmd,
 )
 from ccpr.engine import gitops
+from ccpr.hooks import entrypoints as hook_entrypoints
 from ccpr.install.run import run_init
 from ccpr.paths import data_root, detect_project_root
 from ccpr.resolver import resolve_project
@@ -147,7 +148,7 @@ def build_parser():
         "command",
         nargs="?",
         metavar="<command>",
-        help="ccpr subcommand: check, init, config, start, " + ", ".join(ENGINE_COMMANDS),
+        help="ccpr subcommand: check, init, config, start, hook, " + ", ".join(ENGINE_COMMANDS),
     )
     return parser
 
@@ -177,6 +178,8 @@ def _dispatch(argv):
         return config_cmd.run(argv[1:], REPO_ROOT)
     if argv and argv[0] == "start":
         return start_cmd.run(argv[1:], REPO_ROOT)
+    if argv and argv[0] == "hook":
+        return hook_entrypoints.run(argv[1:], REPO_ROOT)
     if argv and argv[0] in ENGINE_COMMANDS:
         return ENGINE_COMMANDS[argv[0]](argv[1:], REPO_ROOT)
 
