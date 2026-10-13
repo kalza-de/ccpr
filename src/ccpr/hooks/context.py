@@ -19,6 +19,7 @@ never an entry's `summary`/`location`. The `UserPromptSubmit` prompt text is
 never read, so a prompt is not echoed back into the next turn's context.
 """
 
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -141,6 +142,21 @@ def open_runs_overview(resolution, project_root, *, limit=MAX_OPEN_RUNS_SHOWN):
     if overflow > 0:
         lines.append(f"- ... {overflow} more open run(s) not shown")
     return lines
+
+
+DRIFT_CHECK_UNAVAILABLE_LINE = "ccpr drift check unavailable: only supported when ccpr runs from a source checkout"
+
+
+def _running_cli_file():
+    """The file of the running `ccpr.cli` module, found without importing it."""
+    return Path(importlib.util.find_spec("ccpr.cli").origin)
+
+
+def is_source_checkout(ccpr_root):
+    """Whether `ccpr_root` is the source checkout the running ccpr was loaded from.
+    A pure path comparison: no process is started and no git call is made.
+    """
+    return (Path(ccpr_root) / "src" / "ccpr" / "cli.py").resolve() == _running_cli_file().resolve()
 
 
 def ccpr_drift_line(project_root, ccpr_root):
@@ -306,7 +322,10 @@ def build_session_start_context(payload, *, ccpr_root, data_root, env):
                 sections.append("Available recipes:\n" + "\n".join(recipe_lines))
 
         try:
-            drift_line = ccpr_drift_line(project_root, ccpr_root)
+            if is_source_checkout(ccpr_root):
+                drift_line = ccpr_drift_line(project_root, ccpr_root)
+            else:
+                drift_line = DRIFT_CHECK_UNAVAILABLE_LINE
         except Exception as exc:
             drift_line = _degrade("ccpr drift", exc)
         if drift_line:

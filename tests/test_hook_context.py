@@ -11,11 +11,12 @@ recipe/phase files on disk.
 """
 
 from ccpr.paths import data_root
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _cli_engine_test_helpers import ccpr_data_dir, make_project  # noqa: E402
+from _cli_engine_test_helpers import ccpr_data_dir, git, make_project  # noqa: E402
 from _engine_test_helpers import commit_run_file_as_engine, init_repo, make_resolution, make_resolved_recipe, mark_run_closed  # noqa: E402
 
 from ccpr import credentials  # noqa: E402
@@ -619,6 +620,78 @@ def test_session_start_context_carries_the_ccpr_drift_line(tmp_path):
 
     assert drifted[0] in result.text
     assert "ccpr runs upgrade" in result.text
+
+
+def _commit_checkout(root, *, link_running_source):
+    """A git checkout with one commit. `link_running_source` links its `src` to the running source tree."""
+    init_repo(root)
+    if link_running_source:
+        (root / "src").symlink_to(REPO_ROOT / "src", target_is_directory=True)
+    else:
+        (root / "src" / "ccpr").mkdir(parents=True)
+        (root / "src" / "ccpr" / "cli.py").write_text("")
+    (root / "README").write_text("x")
+    git(root, "add", "README")
+    git(root, "commit", "-q", "-m", "init")
+    return root
+
+
+def _session_start_text(project, ccpr_root):
+    result = context.build_session_start_context(
+        _payload("sess-1", source="startup"), ccpr_root=ccpr_root, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+    return result.text
+
+
+def test_session_start_runs_the_drift_check_when_ccpr_root_holds_the_running_cli_module(tmp_path):
+    project, drifted = _start_runs(tmp_path / "p", 1, stale=1)
+    checkout = _commit_checkout(tmp_path / "checkout", link_running_source=True)
+
+    text = _session_start_text(project, checkout)
+
+    assert drifted[0] in text
+    assert "ccpr runs upgrade" in text
+
+
+def test_session_start_runs_the_drift_check_for_an_editable_install_pointing_into_the_checkout(tmp_path, monkeypatch):
+    project, drifted = _start_runs(tmp_path / "p", 1, stale=1)
+    checkout = _commit_checkout(tmp_path / "checkout", link_running_source=False)
+    monkeypatch.setattr(context, "_running_cli_file", lambda: checkout / "src" / "ccpr" / "cli.py")
+
+    text = _session_start_text(project, checkout)
+
+    assert drifted[0] in text
+
+
+def test_session_start_says_the_drift_check_is_unavailable_for_an_installed_ccpr_without_calling_git(tmp_path, monkeypatch):
+    project, drifted = _start_runs(tmp_path / "p", 1, stale=1)
+    foreign = _commit_checkout(tmp_path / "foreign", link_running_source=False)
+    installed_root = foreign / "lib" / "python3.12"
+    installed_root.mkdir(parents=True)
+
+    real_run = subprocess.run
+    touching_installed_root = []
+
+    def _watch(argv, *args, **kwargs):
+        if str(foreign) in [str(part) for part in argv] or str(kwargs.get("cwd")).startswith(str(foreign)):
+            touching_installed_root.append(argv)
+        return real_run(argv, *args, **kwargs)
+
+    real_rev_parse_head = context.gitops.rev_parse_head
+
+    def _rev_parse_head(repo_root, *args, **kwargs):
+        if str(repo_root).startswith(str(foreign)):
+            touching_installed_root.append(repo_root)
+        return real_rev_parse_head(repo_root, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", _watch)
+    monkeypatch.setattr(context.gitops, "rev_parse_head", _rev_parse_head)
+
+    text = _session_start_text(project, installed_root)
+
+    assert "ccpr drift check unavailable: only supported when ccpr runs from a source checkout" in text
+    assert touching_installed_root == []
+    assert "orchestrator" in text.lower()
 
 
 def test_session_start_context_degrades_the_ccpr_drift_section_to_one_line_when_it_raises(tmp_path, monkeypatch):
