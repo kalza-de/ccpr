@@ -37,7 +37,7 @@ RECIPE_MD = """---
 id: guard-test
 version: 1
 title: Guard Test
-summary: fixture recipe for the session-start hook's entry-script tests.
+summary: fixture recipe for the session-start hook's hook tests.
 work_item:
   mode: none
 phases:

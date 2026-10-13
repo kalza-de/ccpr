@@ -133,7 +133,7 @@ def _additional_context(result):
     return envelope["hookSpecificOutput"]["additionalContext"]
 
 
-def _run_entry_script(project, payload_text):
+def _run_hook(project, payload_text):
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project))
     return run_context_hook_case("subagent-start", payload_text, env=env)
 
@@ -142,7 +142,7 @@ def test_normal_payload_prints_the_hook_envelope_with_the_step_document(tmp_path
     project = _new_project(tmp_path)
     run_state = _start_bound_run(project)
 
-    result = _run_entry_script(project, json.dumps(_payload()))
+    result = _run_hook(project, json.dumps(_payload()))
 
     assert result.returncode == 0, result.stderr
     additional = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
@@ -337,7 +337,7 @@ def test_text_from_step_files_is_sanitized(tmp_path):
 def test_broken_json_stdin_degrades_gracefully_without_touching_stdout(tmp_path):
     project = _new_project(tmp_path)
 
-    result = _run_entry_script(project, "not json")
+    result = _run_hook(project, "not json")
 
     assert result.returncode == 0
     assert result.stdout == ""
@@ -347,14 +347,14 @@ def test_broken_json_stdin_degrades_gracefully_without_touching_stdout(tmp_path)
 def test_missing_session_id_degrades_gracefully_without_touching_stdout(tmp_path):
     project = _new_project(tmp_path)
 
-    result = _run_entry_script(project, json.dumps({"hook_event_name": "SubagentStart"}))
+    result = _run_hook(project, json.dumps({"hook_event_name": "SubagentStart"}))
 
     assert result.returncode == 0
     assert result.stdout == ""
 
 
 def test_an_unresolvable_project_degrades_to_no_context(tmp_path):
-    result = _run_entry_script(tmp_path / "does-not-exist", json.dumps(_payload()))
+    result = _run_hook(tmp_path / "does-not-exist", json.dumps(_payload()))
 
     assert result.returncode == 0
     assert result.stdout == ""
@@ -552,11 +552,11 @@ def test_a_long_rule_is_truncated_and_control_characters_are_removed(tmp_path):
     assert "evil" in additional
 
 
-def test_entry_script_prints_the_constitution_and_exits_zero(tmp_path):
+def test_hook_prints_the_constitution_and_exits_zero(tmp_path):
     project = _new_project(tmp_path)
     _write_constitution(project)
 
-    result = _run_entry_script(project, json.dumps(_payload("sess-unbound")))
+    result = _run_hook(project, json.dumps(_payload("sess-unbound")))
 
     assert result.returncode == 0, result.stderr
     assert "C1: No personal data leaves the EU." in json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]

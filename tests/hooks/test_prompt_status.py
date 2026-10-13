@@ -32,7 +32,7 @@ RECIPE_MD = """---
 id: guard-test
 version: 1
 title: Guard Test
-summary: fixture recipe for the prompt-status hook's entry-script tests.
+summary: fixture recipe for the prompt-status hook's hook tests.
 work_item:
   mode: none
 phases:

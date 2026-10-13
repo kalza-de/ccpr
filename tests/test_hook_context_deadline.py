@@ -1,7 +1,7 @@
 """Subprocess-level tests for `run_context_hook()`'s wall-clock
 deadline -- the never-blocking counterpart of tests/test_hook_deadline.py.
 
-These run the real fixture entry script
+These run the real fixture script
 (tests/fixtures/hooks/deadline_context.py) as a subprocess so a
 stalled stdin read, a hung `build()`, and a `report()` write blocked
 on a full, undrained stdout pipe are genuine OS-level blocking

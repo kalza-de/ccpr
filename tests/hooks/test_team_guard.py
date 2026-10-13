@@ -46,7 +46,7 @@ RECIPE_MD = """---
 id: guard-test
 version: 1
 title: Guard Test
-summary: fixture recipe for the team guard's entry-script tests.
+summary: fixture recipe for the team guard's hook tests.
 work_item:
   mode: none
 phases:

@@ -1,6 +1,6 @@
 """Subprocess-level tests for `run_guard()`'s wall-clock deadline.
 
-These run the real fixture entry script (tests/fixtures/hooks/deadline_guard.py)
+These run the real fixture script (tests/fixtures/hooks/deadline_guard.py)
 as a subprocess so a stalled stdin read and a hung `decide()` are
 genuine OS-level blocking conditions, not something an in-memory
 `io.StringIO` double could reproduce -- see that fixture's module
