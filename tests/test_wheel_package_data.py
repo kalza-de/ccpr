@@ -45,13 +45,21 @@ _EXPECTED_HOOKS = [
 ]
 
 
-def _run_uv(*args, cwd):
+# Longest measured uv call of these fixtures: 0.6 s with a warm cache, 4.7 s with a cold cache while
+# the full suite ran in parallel. 300 s is over 60 times that, so it is no new flake, yet a hang ends.
+_UV_TIMEOUT_SECONDS = 300
+
+
+def _run_uv(*args, cwd, timeout=_UV_TIMEOUT_SECONDS):
+    command = f"uv {' '.join(args)}"
     try:
-        result = subprocess.run(["uv", *args], cwd=str(cwd), capture_output=True, text=True)
+        result = subprocess.run(["uv", *args], cwd=str(cwd), capture_output=True, text=True, timeout=timeout)
     except FileNotFoundError:
         pytest.fail(f"`uv` was not found on PATH. {_ENVIRONMENT_HINT}")
+    except subprocess.TimeoutExpired:
+        pytest.fail(f"`{command}` timed out after {timeout} seconds. {_ENVIRONMENT_HINT}")
     if result.returncode != 0:
-        pytest.fail(f"`uv {' '.join(args)}` failed. {_ENVIRONMENT_HINT}\nuv stderr:\n{result.stderr}")
+        pytest.fail(f"`{command}` failed. {_ENVIRONMENT_HINT}\nuv stderr:\n{result.stderr}")
     return result
 
 
@@ -133,3 +141,37 @@ def test_installed_wheel_passes_ccpr_check(installed_venv, tmp_path):
     shipped = sum(len(list((REPO_ROOT / "src" / "ccpr" / "data" / sub).rglob("*.md"))) for sub in DEFAULT_SCAN_DIRS)
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"{shipped} file(s) checked, 0 error(s)" in result.stdout
+
+
+def _put_fake_uv_on_path(monkeypatch, tmp_path):
+    shim = tmp_path / "bin" / "uv"
+    shim.parent.mkdir()
+    shim.write_text("#!/bin/sh\nexec sleep 30\n")
+    shim.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{shim.parent}:/usr/bin:/bin")
+
+
+def test_run_uv_fails_with_the_environment_hint_when_uv_hangs(monkeypatch, tmp_path):
+    # Not marked for uv or network use, but it lives in this module and so carries the module's marker.
+    _put_fake_uv_on_path(monkeypatch, tmp_path)
+
+    with pytest.raises(pytest.fail.Exception) as raised:
+        _run_uv("build", "--wheel", cwd=tmp_path, timeout=1)
+
+    message = str(raised.value)
+    assert "`uv build --wheel` timed out after 1 seconds" in message
+    assert _ENVIRONMENT_HINT in message
+
+
+def test_run_uv_passes_the_default_timeout_to_subprocess(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    _run_uv("venv", cwd=tmp_path)
+
+    assert seen["timeout"] == _UV_TIMEOUT_SECONDS == 300
