@@ -12,7 +12,13 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _engine_test_helpers import init_repo  # noqa: E402
-from _hook_shell_helpers import SHELLS, fake_ccpr_shim, real_ccpr_shim, run_in_shell  # noqa: E402
+from _hook_shell_helpers import (  # noqa: E402
+    SHELLS,
+    fake_ccpr_shim,
+    real_ccpr_shim,
+    run_in_shell,
+    shadowed_ccpr_shim,
+)
 
 from ccpr.install.settings import context_command, guard_command, hook_command  # noqa: E402
 
@@ -222,3 +228,33 @@ def test_real_subagent_start_keeps_stdout_empty_on_a_degraded_run(shell, tmp_pat
 
     assert completed.returncode == 0
     assert completed.stdout == ""
+
+
+# ---- ccpr that fails to import ---------------------------------------------
+
+
+def _broken_import_path(tmp_path):
+    return shadowed_ccpr_shim(tmp_path / "bin", tmp_path / "shadow")
+
+
+def test_the_shadowed_ccpr_really_fails_with_an_import_error(shell, tmp_path):
+    completed = run_in_shell(shell, "ccpr --version", _broken_import_path(tmp_path))
+
+    assert completed.returncode == 1
+    assert "ImportError: simulated" in completed.stderr
+
+
+def test_guard_fails_closed_with_the_message_when_ccpr_cannot_be_imported(shell, tmp_path):
+    completed = run_in_shell(shell, GUARD, _broken_import_path(tmp_path), stdin=_payload())
+
+    assert completed.returncode == 2
+    assert "ImportError: simulated" in completed.stderr
+    assert "ccpr hook team-guard failed closed with exit code 1" in completed.stderr
+
+
+def test_context_hook_shows_only_its_message_when_ccpr_cannot_be_imported(shell, tmp_path):
+    completed = run_in_shell(shell, hook_command("session-start"), _broken_import_path(tmp_path), stdin=_payload())
+
+    assert completed.returncode == 1
+    assert completed.stderr == _context_message("session-start", 1)
+    assert "ImportError" not in completed.stderr

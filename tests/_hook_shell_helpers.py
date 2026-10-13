@@ -43,6 +43,19 @@ def real_ccpr_shim(bin_dir):
     return bin_dir
 
 
+def shadowed_ccpr_shim(bin_dir, shadow_dir):
+    """A `ccpr` like `real_ccpr_shim`, but `shadow_dir` comes first on
+    `PYTHONPATH` and holds a `ccpr` package whose import raises, so every run
+    fails with an ImportError even if a ccpr is installed.
+    """
+    package = shadow_dir / "ccpr"
+    package.mkdir(parents=True, exist_ok=True)
+    (package / "__init__.py").write_text('raise ImportError("simulated")\n', encoding="utf-8")
+    write_shim(bin_dir, f'PYTHONPATH="{shadow_dir}:{SRC_ROOT}" exec "{sys.executable}" -m ccpr "$@"\n')
+    (bin_dir / "git").symlink_to(shutil.which("git"))
+    return bin_dir
+
+
 def fake_ccpr_shim(bin_dir, exit_code, marker="fake-ccpr-marker"):
     """A `ccpr` that prints `marker` to stderr and exits with `exit_code`."""
     return write_shim(bin_dir, f"echo '{marker}' >&2\nexit {exit_code}\n")
