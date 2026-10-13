@@ -20,6 +20,7 @@ pytestmark = pytest.mark.parametrize("shell", SHELLS)
 
 FAIL_CLOSED = "failed closed"
 DIAGNOSIS = "run ccpr --version to diagnose"
+CONTEXT_HINT = "run ccpr --version or reproduce with: ccpr hook {name} </dev/null"
 NOT_ON_PATH = "127 means ccpr is not on PATH"
 MARKER = "fake-ccpr-marker"
 
@@ -48,6 +49,18 @@ def _project_env(tmp_path):
     project = tmp_path / "project"
     init_repo(project)
     return {"CLAUDE_PROJECT_DIR": str(project)}
+
+
+def _context_message(name, rc):
+    """The one stderr line a failing context command prints: Claude Code shows
+    only the first stderr line of a non-blocking error, so ccpr's own stderr is
+    discarded.
+    """
+    return (
+        f"ccpr hook {name} failed with exit code {rc} ({NOT_ON_PATH}); "
+        + CONTEXT_HINT.format(name=name)
+        + "\n"
+    )
 
 
 # ---- guard ---------------------------------------------------------------
@@ -156,10 +169,7 @@ def test_context_hook_does_not_block_and_says_why_when_ccpr_is_not_on_path(shell
     completed = run_in_shell(shell, hook_command(name), _no_ccpr_on_path(tmp_path), stdin=_payload())
 
     assert completed.returncode == 1
-    assert f"ccpr hook {name} failed with exit code 127" in completed.stderr
-    assert FAIL_CLOSED not in completed.stderr
-    assert NOT_ON_PATH in completed.stderr
-    assert DIAGNOSIS in completed.stderr
+    assert completed.stderr == _context_message(name, 127)
 
 
 @pytest.mark.parametrize("name", CONTEXT_NAMES)
@@ -170,9 +180,8 @@ def test_context_hook_turns_every_failure_of_ccpr_into_exit_1_with_the_message(s
     completed = run_in_shell(shell, hook_command(name), path_dir, stdin=_payload())
 
     assert completed.returncode == 1
-    assert MARKER in completed.stderr
-    assert f"ccpr hook {name} failed with exit code {ccpr_exit}" in completed.stderr
-    assert DIAGNOSIS in completed.stderr
+    assert completed.stderr == _context_message(name, ccpr_exit)
+    assert MARKER not in completed.stderr
 
 
 @pytest.mark.parametrize("name", CONTEXT_NAMES)
@@ -182,7 +191,7 @@ def test_context_hook_passes_exit_0_through_without_a_message(shell, tmp_path, n
     completed = run_in_shell(shell, hook_command(name), path_dir, stdin=_payload())
 
     assert completed.returncode == 0
-    assert completed.stderr == MARKER + "\n"
+    assert completed.stderr == ""
 
 
 def test_a_context_command_for_an_unknown_hook_name_exits_1_never_2(shell, tmp_path):
@@ -191,9 +200,7 @@ def test_a_context_command_for_an_unknown_hook_name_exits_1_never_2(shell, tmp_p
     completed = run_in_shell(shell, context_command("no-such-hook"), path_dir, stdin=_payload())
 
     assert completed.returncode == 1
-    assert "ccpr hook: error: argument <name>: invalid choice: 'no-such-hook'" in completed.stderr
-    assert "ccpr hook no-such-hook failed with exit code 1" in completed.stderr
-    assert "usage:" not in completed.stderr
+    assert completed.stderr == _context_message("no-such-hook", 1)
 
 
 def test_real_session_start_prints_the_brief_and_self_test_failures_as_context(shell, tmp_path):
@@ -215,4 +222,3 @@ def test_real_subagent_start_keeps_stdout_empty_on_a_degraded_run(shell, tmp_pat
 
     assert completed.returncode == 0
     assert completed.stdout == ""
-    assert "[ccpr] subagent_start unavailable" in completed.stderr

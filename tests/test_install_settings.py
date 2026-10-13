@@ -31,9 +31,9 @@ GUARD_COMMAND_TEMPLATE = (
     '(127 means ccpr is not on PATH); run ccpr --version to diagnose" >&2; exit 2; }}'
 )
 CONTEXT_COMMAND_TEMPLATE = (
-    'ccpr hook {name} || {{ rc=$?; '
-    'echo "ccpr hook {name} failed with exit code $rc '
-    '(127 means ccpr is not on PATH); run ccpr --version to diagnose" >&2; exit 1; }}'
+    'ccpr hook {name} 2>/dev/null || {{ rc=$?; '
+    'echo "ccpr hook {name} failed with exit code $rc (127 means ccpr is not on PATH); '
+    'run ccpr --version or reproduce with: ccpr hook {name} </dev/null" >&2; exit 1; }}'
 )
 # What `ccpr init` wrote before the hooks became `ccpr hook` subcommands.
 OLD_FORMAT_COMMAND = 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/team_guard.py"'

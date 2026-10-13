@@ -24,7 +24,10 @@ The command is POSIX shell (no `bash`-only syntax: Claude Code may run it under
   `PATH`, a crash, a signal, an older ccpr without `ccpr hook`) is mapped to 2
   with a message. A real block (2) passes through with the guard's own reason.
 - A context hook must never block (exit 2 would block a prompt), so every
-  non-zero code is mapped to 1, a non-blocking error shown to the user.
+  non-zero code is mapped to 1, a non-blocking error shown to the user. Claude
+  Code shows only the first stderr line of such an error, so ccpr's own stderr is
+  discarded (a traceback would come first) and the message is the only line; it
+  names the command that reproduces the failure.
 
 The messages are one line and use no backtick or `$(`: inside double quotes both
 would run a command. Only `$rc` expands.
@@ -73,8 +76,11 @@ def _guard_text(name):
 
 
 def _context_text(name):
-    message = f"ccpr hook {name} failed with exit code $rc {_DIAGNOSIS}"
-    return f'ccpr hook {name} || {{ rc=$?; echo "{message}" >&2; exit 1; }}'
+    message = (
+        f"ccpr hook {name} failed with exit code $rc (127 means ccpr is not on PATH); "
+        f"run ccpr --version or reproduce with: ccpr hook {name} </dev/null"
+    )
+    return f'ccpr hook {name} 2>/dev/null || {{ rc=$?; echo "{message}" >&2; exit 1; }}'
 
 
 def guard_command(name):
