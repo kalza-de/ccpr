@@ -1,4 +1,4 @@
-"""Tests for hooks/context/subagent_start.py and the logic behind it,
+"""Tests for `ccpr hook subagent-start` and the logic behind it,
 `ccpr.hooks.context.build_subagent_start_context()`.
 
 The entry script runs as a real subprocess (see tests/hooks/context_helpers.py)
@@ -27,7 +27,7 @@ from ccpr.resolver import resolve  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 CONTEXT_COVERAGE = {
-    "entry_script": "subagent_start.py",
+    "hook": "subagent-start",
     "cases": {"normal", "degrades_gracefully"},
 }
 
@@ -135,7 +135,7 @@ def _additional_context(result):
 
 def _run_entry_script(project, payload_text):
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project))
-    return run_context_hook_case("subagent_start.py", payload_text, env=env)
+    return run_context_hook_case("subagent-start", payload_text, env=env)
 
 
 def test_normal_payload_prints_the_hook_envelope_with_the_step_document(tmp_path):

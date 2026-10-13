@@ -1,4 +1,4 @@
-"""Entry-script-level tests for hooks/context/session_start.py.
+"""Subprocess-level tests for `ccpr hook session-start`.
 
 Runs the real entry script as a subprocess (see
 tests/hooks/context_helpers.py) against real temp git projects, wired
@@ -29,7 +29,7 @@ from ccpr.resolver import resolve  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 CONTEXT_COVERAGE = {
-    "entry_script": "session_start.py",
+    "hook": "session-start",
     "cases": {"normal", "degrades_gracefully"},
 }
 
@@ -89,7 +89,7 @@ def _env(*, project_dir=None):
 
 
 def _run(payload_text, *, project_dir):
-    return run_context_hook_case("session_start.py", payload_text, env=_env(project_dir=project_dir))
+    return run_context_hook_case("session-start", payload_text, env=_env(project_dir=project_dir))
 
 
 def test_normal_payload_shows_the_orchestrator_brief_and_exits_zero(tmp_path):
@@ -117,7 +117,7 @@ def test_normal_payload_shows_the_bound_run(tmp_path):
 def test_broken_json_stdin_degrades_gracefully_and_exits_zero(tmp_path):
     project = _new_project(tmp_path)
 
-    result = run_context_hook_case("session_start.py", "not json", env=_env(project_dir=project))
+    result = run_context_hook_case("session-start", "not json", env=_env(project_dir=project))
 
     assert result.returncode == 0, result.stderr
     assert "unavailable" in result.stdout
@@ -128,7 +128,7 @@ def test_missing_session_id_degrades_gracefully_and_exits_zero(tmp_path):
     project = _new_project(tmp_path)
 
     result = run_context_hook_case(
-        "session_start.py", json.dumps({"hook_event_name": "SessionStart"}), env=_env(project_dir=project)
+        "session-start", json.dumps({"hook_event_name": "SessionStart"}), env=_env(project_dir=project)
     )
 
     assert result.returncode == 0, result.stderr

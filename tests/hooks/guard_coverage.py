@@ -9,7 +9,7 @@ Registration convention: a guard's test module
 dict:
 
     GUARD_COVERAGE = {
-        "entry_script": "<guard-file>.py",  # filename under hooks/
+        "hook": "<guard-name>",  # a guard name in HOOK_KINDS
         "cases": {"allowed", "forbidden", "broken_input"},
     }
 
@@ -21,14 +21,16 @@ file runs) and merges their declarations.
 
 import importlib.util
 
+from ccpr.hooknames import HOOK_KINDS
+
 MANDATORY_CASES = frozenset({"allowed", "forbidden", "broken_input"})
 
 
-def discover_guard_entry_scripts(hooks_dir):
-    """Filenames of every guard entry script under `hooks_dir`."""
-    if not hooks_dir.is_dir():
-        return []
-    return sorted(p.name for p in hooks_dir.glob("*.py"))
+def discover_guard_hooks(hook_kinds=HOOK_KINDS):
+    """Names of every guard hook in `hook_kinds` (`ccpr.hooknames.HOOK_KINDS`
+    by default), sorted.
+    """
+    return sorted(name for name, kind in hook_kinds.items() if kind == "guard")
 
 
 def _load_module(path):
@@ -39,7 +41,7 @@ def _load_module(path):
 
 
 def load_declared_coverage(tests_hooks_dir):
-    """`{entry_script: {case, ...}}`, merged across every
+    """`{hook: {case, ...}}`, merged across every
     `test_*.py` module under `tests_hooks_dir` that declares a
     `GUARD_COVERAGE` marker. Modules without the marker are ignored.
     """
@@ -52,9 +54,9 @@ def load_declared_coverage(tests_hooks_dir):
         declared = getattr(module, "GUARD_COVERAGE", None)
         if declared is None:
             continue
-        entry_script = declared["entry_script"]
+        hook = declared["hook"]
         cases = set(declared["cases"])
-        coverage.setdefault(entry_script, set()).update(cases)
+        coverage.setdefault(hook, set()).update(cases)
 
     return coverage
 
@@ -73,8 +75,8 @@ def find_coverage_gaps(guards, coverage):
 
 
 def find_stale_registrations(guards, coverage):
-    """Entry-script names present in `coverage` but not in `guards`
+    """Hook names present in `coverage` but not in `guards`
     (e.g. a guard that was renamed or removed but whose test module
-    still declares `GUARD_COVERAGE` for the old filename).
+    still declares `GUARD_COVERAGE` for the old name).
     """
     return set(coverage) - set(guards)

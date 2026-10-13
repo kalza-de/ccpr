@@ -1,7 +1,7 @@
-"""Reusable test template for hook guard entry scripts.
+"""Reusable test template for guard hooks (`ccpr hook <name>`).
 
-Every guard entry script under `hooks/` must have a test module that
-runs the script as a real subprocess (not its `decide()` function in
+Every guard in `ccpr.hooknames.HOOK_KINDS` must have a test module that
+runs `ccpr hook <name>` as a real subprocess (not its `decide()` function in
 isolation) so exit codes and stderr/stdout are exercised exactly as
 Claude Code would see them, covering three mandatory cases:
 
@@ -22,40 +22,43 @@ Registration convention for the coverage meta-test
 dict:
 
     GUARD_COVERAGE = {
-        "entry_script": "<guard-file>.py",  # filename under hooks/
+        "hook": "<guard-name>",  # a guard name in HOOK_KINDS
         "cases": {"allowed", "forbidden", "broken_input"},
     }
 
 The meta-test loads every tests/hooks/test_*.py module directly and
-fails if any *.py file under hooks/ lacks a module declaring all
+fails if any guard in `HOOK_KINDS` lacks a module declaring all
 three mandatory cases for it.
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
-HOOKS_DIR = REPO_ROOT / "hooks"
+SRC_ROOT = REPO_ROOT / "src"
 
 MANDATORY_CASES = frozenset({"allowed", "forbidden", "broken_input"})
 
 
-def run_guard_case(entry_script, stdin_text, *, env=None):
-    """Run `hooks/<entry_script>` as a subprocess with `stdin_text` on
+def run_guard_case(hook_name, stdin_text, *, env=None):
+    """Run `ccpr hook <hook_name>` as a subprocess with `stdin_text` on
     stdin. Returns the `subprocess.CompletedProcess`.
 
-    `env`, if given, replaces the subprocess's environment entirely
-    (not merged with the caller's) -- a guard that reads an env var
-    (e.g. `CLAUDE_PROJECT_DIR`) needs a test seam for "the var is
-    unset" as well as "the var is set to X", and a merge could leak
-    the test runner's own environment into either case.
+    `env`, if given, replaces the subprocess's environment (not merged
+    with the caller's) -- a guard that reads an env var (e.g.
+    `CLAUDE_PROJECT_DIR`) needs a test seam for "the var is unset" as
+    well as "the var is set to X", and a merge could leak the test
+    runner's own environment into either case. `PYTHONPATH` is always
+    set on top, so the launched ccpr is this checkout's.
     """
-    path = HOOKS_DIR / entry_script
+    launched = dict(os.environ if env is None else env)
+    launched["PYTHONPATH"] = str(SRC_ROOT)
     return subprocess.run(
-        [sys.executable, str(path)],
+        [sys.executable, "-m", "ccpr", "hook", hook_name],
         input=stdin_text,
         capture_output=True,
         text=True,
-        env=env,
+        env=launched,
     )

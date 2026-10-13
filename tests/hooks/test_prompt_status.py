@@ -1,4 +1,4 @@
-"""Entry-script-level tests for hooks/context/prompt_status.py.
+"""Subprocess-level tests for `ccpr hook prompt-status`.
 
 See tests/hooks/test_session_start.py's module docstring for the
 overall approach -- this mirrors it for the UserPromptSubmit hook.
@@ -24,7 +24,7 @@ from ccpr.resolver import resolve  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 CONTEXT_COVERAGE = {
-    "entry_script": "prompt_status.py",
+    "hook": "prompt-status",
     "cases": {"normal", "degrades_gracefully"},
 }
 
@@ -85,7 +85,7 @@ def _env(*, project_dir=None):
 
 
 def _run(payload_text, *, project_dir):
-    return run_context_hook_case("prompt_status.py", payload_text, env=_env(project_dir=project_dir))
+    return run_context_hook_case("prompt-status", payload_text, env=_env(project_dir=project_dir))
 
 
 def test_normal_payload_shows_the_documented_status_line_format(tmp_path):
@@ -116,7 +116,7 @@ def test_no_run_bound_and_none_open_prints_nothing(tmp_path):
 def test_broken_json_stdin_degrades_gracefully_and_exits_zero(tmp_path):
     project = _new_project(tmp_path)
 
-    result = run_context_hook_case("prompt_status.py", "not json", env=_env(project_dir=project))
+    result = run_context_hook_case("prompt-status", "not json", env=_env(project_dir=project))
 
     assert result.returncode == 0, result.stderr
     assert "unavailable" in result.stdout
@@ -127,7 +127,7 @@ def test_missing_session_id_degrades_gracefully_and_exits_zero(tmp_path):
     project = _new_project(tmp_path)
 
     result = run_context_hook_case(
-        "prompt_status.py", json.dumps({"hook_event_name": "UserPromptSubmit"}), env=_env(project_dir=project)
+        "prompt-status", json.dumps({"hook_event_name": "UserPromptSubmit"}), env=_env(project_dir=project)
     )
 
     assert result.returncode == 0, result.stderr
@@ -146,5 +146,5 @@ def test_hook_call_is_well_within_the_deadline(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert elapsed < DEFAULT_DEADLINE_SECONDS / 2, (
-        f"prompt_status.py took {elapsed:.3f}s, uncomfortably close to the {DEFAULT_DEADLINE_SECONDS}s deadline"
+        f"prompt-status took {elapsed:.3f}s, uncomfortably close to the {DEFAULT_DEADLINE_SECONDS}s deadline"
     )

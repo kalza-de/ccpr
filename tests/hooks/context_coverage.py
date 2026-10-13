@@ -2,12 +2,12 @@
 without tests fails" meta-test (tests/test_hook_context_coverage.py).
 
 Mirrors tests/hooks/guard_coverage.py's registration convention, one
-directory level and one case vocabulary over: a context hook's test
+case vocabulary over: a context hook's test
 module (tests/hooks/test_<hook>.py) declares a module-level
 `CONTEXT_COVERAGE` dict:
 
     CONTEXT_COVERAGE = {
-        "entry_script": "<hook-file>.py",  # filename under hooks/context/
+        "hook": "<hook-name>",  # a context hook name in HOOK_KINDS
         "cases": {"normal", "degrades_gracefully"},
     }
 
@@ -17,29 +17,20 @@ broken_input split: "normal" is a well-formed payload producing the
 expected context text, "degrades_gracefully" is any internal failure
 (broken stdin, an exception, ...) still exiting 0 with a short warning
 line instead of blocking or crashing.
-
-`discover_context_hook_entry_scripts()` globs `hooks/context/*.py`
-directly (not `hooks/**/*.py`) -- deliberately scoped to exactly the
-one directory the naming convention uses, the same way
-`guard_coverage.discover_guard_entry_scripts()` only ever globs
-`hooks/*.py` non-recursively (see that module's docstring and
-src/ccpr/schema/hook_registry.py's module docstring for why the
-two scans staying disjoint is what keeps a context hook out of the
-*guard* coverage meta-test in the first place).
 """
 
 import importlib.util
 
+from ccpr.hooknames import HOOK_KINDS
+
 CONTEXT_MANDATORY_CASES = frozenset({"normal", "degrades_gracefully"})
 
 
-def discover_context_hook_entry_scripts(context_hooks_dir):
-    """Filenames of every context hook entry script under
-    `context_hooks_dir` (normally `hooks/context/`).
+def discover_context_hooks(hook_kinds=HOOK_KINDS):
+    """Names of every context hook in `hook_kinds`
+    (`ccpr.hooknames.HOOK_KINDS` by default), sorted.
     """
-    if not context_hooks_dir.is_dir():
-        return []
-    return sorted(p.name for p in context_hooks_dir.glob("*.py"))
+    return sorted(name for name, kind in hook_kinds.items() if kind == "context")
 
 
 def _load_module(path):
@@ -50,7 +41,7 @@ def _load_module(path):
 
 
 def load_declared_context_coverage(tests_hooks_dir):
-    """`{entry_script: {case, ...}}`, merged across every
+    """`{hook: {case, ...}}`, merged across every
     `test_*.py` module under `tests_hooks_dir` that declares a
     `CONTEXT_COVERAGE` marker. Modules without the marker (including
     ones that only declare the guard `GUARD_COVERAGE` marker) are
@@ -65,9 +56,9 @@ def load_declared_context_coverage(tests_hooks_dir):
         declared = getattr(module, "CONTEXT_COVERAGE", None)
         if declared is None:
             continue
-        entry_script = declared["entry_script"]
+        hook = declared["hook"]
         cases = set(declared["cases"])
-        coverage.setdefault(entry_script, set()).update(cases)
+        coverage.setdefault(hook, set()).update(cases)
 
     return coverage
 
@@ -86,8 +77,8 @@ def find_context_coverage_gaps(hooks, coverage):
 
 
 def find_stale_context_registrations(hooks, coverage):
-    """Entry-script names present in `coverage` but not in `hooks`
+    """Hook names present in `coverage` but not in `hooks`
     (e.g. a renamed or removed context hook whose test module still
-    declares `CONTEXT_COVERAGE` for the old filename).
+    declares `CONTEXT_COVERAGE` for the old name).
     """
     return set(coverage) - set(hooks)

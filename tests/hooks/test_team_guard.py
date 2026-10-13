@@ -1,4 +1,4 @@
-"""Entry-script-level tests for hooks/team_guard.py.
+"""Subprocess-level tests for `ccpr hook team-guard`.
 
 Runs the real entry script as a subprocess (see tests/hooks/helpers.py)
 against real temp git projects, wired the same way `ccpr init` wires a
@@ -40,7 +40,7 @@ from ccpr.resolver import resolve  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 GUARD_COVERAGE = {
-    "entry_script": "team_guard.py",
+    "hook": "team-guard",
     "cases": {"allowed", "forbidden", "broken_input"},
 }
 
@@ -155,7 +155,7 @@ def _env(*, project_dir=None):
 
 
 def _run(payload_text, *, project_dir):
-    return run_guard_case("team_guard.py", payload_text, env=_env(project_dir=project_dir))
+    return run_guard_case("team-guard", payload_text, env=_env(project_dir=project_dir))
 
 
 def test_agent_in_the_effective_team_is_allowed(tmp_path):
@@ -190,7 +190,7 @@ def test_broken_input_fails_closed_with_exit_two():
     broken_inputs = ["", "not json", '{"tool_name": 5}']
 
     for stdin_text in broken_inputs:
-        result = run_guard_case("team_guard.py", stdin_text, env=_env())
+        result = run_guard_case("team-guard", stdin_text, env=_env())
 
         assert result.returncode == 2, f"stdin={stdin_text!r} did not fail closed"
         assert "failed closed" in result.stderr
@@ -426,6 +426,6 @@ def test_guard_call_is_well_within_the_harness_deadline(tmp_path):
     # "comfortably inside the deadline" -- the real number is reported
     # back, not pinned, since CI/dev-box noise makes a tight bound
     # flaky.
-    assert elapsed < 5.0, f"team_guard.py took {elapsed:.3f}s, uncomfortably close to the 10s deadline"
+    assert elapsed < 5.0, f"team-guard took {elapsed:.3f}s, uncomfortably close to the 10s deadline"
 
 
