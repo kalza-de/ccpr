@@ -35,8 +35,6 @@ CONTEXT_COMMAND_TEMPLATE = (
     'echo "ccpr hook {name} failed with exit code $rc (127 means ccpr is not on PATH); '
     'run ccpr --version or reproduce with: ccpr hook {name} </dev/null" >&2; exit 1; }}'
 )
-# What `ccpr init` wrote before the hooks became `ccpr hook` subcommands.
-OLD_FORMAT_COMMAND = 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/team_guard.py"'
 
 
 def _settings_path(project_root):
