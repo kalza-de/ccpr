@@ -21,8 +21,10 @@ The command is POSIX shell (no `bash`-only syntax: Claude Code may run it under
 `sh`) and calls `ccpr` from `PATH`. What the shell does with the exit code:
 
 - A guard blocks only on exit 2, so every other code (127 when `ccpr` is not on
-  `PATH`, a crash, a signal, an older ccpr without `ccpr hook`) is mapped to 2
-  with a message. A real block (2) passes through with the guard's own reason.
+  `PATH`, a crash, a signal) is mapped to 2 with a message. A real block (2)
+  passes through with the guard's own reason. Known limit: an older ccpr
+  without `ccpr hook` exits 2 itself, so a guard blocks with its usage text
+  instead of the message (fail closed, misleading message).
 - A context hook must never block (exit 2 would block a prompt), so every
   non-zero code is mapped to 1, a non-blocking error shown to the user. Claude
   Code shows only the first stderr line of such an error, so ccpr's own stderr is
