@@ -127,19 +127,20 @@ def copy_src_root(project_root):
     return Path(project_root) / ".ccpr" / "src"
 
 
+def launch_kwargs(project_root, env=None):
+    """The `cwd` and `env` every launch of ccpr against `project_root` shares:
+    the project root as working directory, ccpr imported from its `.ccpr/src`.
+    """
+    return {"cwd": str(project_root), "env": ccpr_env(copy_src_root(project_root), env)}
+
+
 def run_ccpr(project_root, *args, env=None):
     """Run ccpr (`python -m ccpr`, imported from the project's `.ccpr/src`) as
     a subprocess against `project_root`. No `--project` is passed --
     project-root detection is exercised the same way a real deployment would
     use it.
     """
-    return subprocess.run(
-        ccpr_argv(*args),
-        cwd=str(project_root),
-        capture_output=True,
-        text=True,
-        env=ccpr_env(copy_src_root(project_root), env),
-    )
+    return subprocess.run(ccpr_argv(*args), capture_output=True, text=True, **launch_kwargs(project_root, env))
 
 
 def run_step_done(project_root, step_id, *args):

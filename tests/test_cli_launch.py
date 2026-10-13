@@ -6,18 +6,19 @@ import subprocess
 import sys
 from pathlib import Path
 
-from _cli_engine_test_helpers import ccpr_env, copy_src_root, make_project, run_ccpr
+from _cli_engine_test_helpers import copy_src_root, launch_kwargs, make_project, run_ccpr
 
 
 def test_the_launched_ccpr_is_imported_from_the_project_copy_not_from_an_installed_ccpr(tmp_path):
     project_root = make_project(tmp_path)
 
+    # `-c` puts "" (the cwd) first on sys.path, `-m` puts the cwd there too; both
+    # leave PYTHONPATH next, so `-c` resolves `ccpr` exactly as `-m ccpr` does.
     imported = subprocess.run(
         [sys.executable, "-c", "import ccpr; print(ccpr.__file__)"],
-        cwd=str(project_root),
         capture_output=True,
         text=True,
-        env=ccpr_env(copy_src_root(project_root)),
+        **launch_kwargs(project_root),
     )
 
     assert imported.returncode == 0, imported.stderr
