@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Fixture for tests/test_hook_deadline.py.
 
-Not a production guard: it is not registered under `hooks/` and not
-subject to the guard-coverage meta-test (see
-tests/fixtures/hooks/broken_import_guard.py for the same convention).
+Not a production guard: it is not registered in
+`ccpr.hooknames.HOOK_KINDS` and not subject to the guard-coverage
+meta-test.
 This fixture exists to exercise `run_guard()`'s wall-clock deadline
 end to end as a real subprocess -- a stalled stdin read or a hung
 `decide()` can only be reproduced faithfully by an actual blocked OS

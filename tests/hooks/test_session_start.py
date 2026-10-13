@@ -1,12 +1,12 @@
 """Subprocess-level tests for `ccpr hook session-start`.
 
-Runs the real entry script as a subprocess (see
+Runs `ccpr hook session-start` as a subprocess (see
 tests/hooks/context_helpers.py) against real temp git projects, wired
 the same way `ccpr init` wires a consuming project -- mirrors
 tests/hooks/test_team_guard.py's fixture-building approach. See
 tests/test_hook_context.py for the pure/direct-call coverage of the
 underlying `ccpr.hooks.context` logic; this module only needs to
-prove the entry script wires that logic to stdin/stdout/exit codes
+prove the hook command wires that logic to stdin/stdout/exit codes
 correctly, always exit 0, and never write to the project tree.
 """
 

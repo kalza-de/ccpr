@@ -1,7 +1,7 @@
 """Tests for `ccpr hook subagent-start` and the logic behind it,
 `ccpr.hooks.context.build_subagent_start_context()`.
 
-The entry script runs as a real subprocess (see tests/hooks/context_helpers.py)
+`ccpr hook subagent-start` runs as a real subprocess (see tests/hooks/context_helpers.py)
 against a temp git project with a local recipe/phase/step; the finer output
 cases call the builder directly.
 """

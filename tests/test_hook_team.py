@@ -1,7 +1,7 @@
 """Tests for the team guard's pure allowed-set computation
 (`ccpr.hooks.team.allowed_agents`) and its `decide()` orchestration
 against real temp git projects. See tests/hooks/test_team_guard.py for
-the entry-script-level (subprocess) GUARD_COVERAGE tests -- this module
+the subprocess-level GUARD_COVERAGE tests -- this module
 exercises the same logic directly, without paying for a subprocess per
 case, so the decision matrix itself is cheap to test exhaustively.
 """

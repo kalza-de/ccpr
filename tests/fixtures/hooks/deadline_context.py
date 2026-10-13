@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fixture for tests/test_hook_context_deadline.py.
 
-Not a production context hook: it is not registered under
-`hooks/context/` and not subject to the context-coverage meta-test
+Not a production context hook: it is not registered in
+`ccpr.hooknames.HOOK_KINDS` and not subject to the context-coverage meta-test
 (same convention as tests/fixtures/hooks/deadline_guard.py on the
 guard side, which this mirrors -- see that fixture's module docstring
 for the full rationale on why a genuinely stalled OS-level read/write

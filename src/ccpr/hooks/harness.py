@@ -22,14 +22,12 @@ Limitations:
   so the deadline cannot fire until it returns. Guards must avoid unbounded
   regex on untrusted input.
 - `os._exit()` ends the whole process: call `run_guard()` only from a
-  single-purpose entry script, one guard per process.
-- The deadline bounds `run_guard()` itself, not the entry script's imports
-  before it.
+  single-purpose process (`ccpr hook <name>`), one guard per process.
+- The deadline bounds `run_guard()` itself, not the imports before it.
 
-Entry scripts under `hooks/` must wrap their own `sys.path` bootstrap and
-`ccpr` import in a bare-stdlib `try`/`except` that exits 2, because
-`run_guard()` cannot protect against a failed import of this package. See
-`hooks/example_guard.py` for the pattern.
+`run_guard()` cannot protect against a failed import of this package; the
+generated hook command (`ccpr hook <name> || {...}`, see
+`ccpr.install.settings`) turns a failing `ccpr` into exit 2.
 """
 
 import json

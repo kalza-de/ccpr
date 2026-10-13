@@ -1,19 +1,17 @@
 """Subprocess-level tests for `ccpr hook team-guard`.
 
-Runs the real entry script as a subprocess (see tests/hooks/helpers.py)
+Runs `ccpr hook team-guard` as a subprocess (see tests/hooks/helpers.py)
 against real temp git projects, wired the same way `ccpr init` wires a
 consuming project: `.ccpr-local/recipes/` + `.ccpr-local/phases/`
 fixture files, a run started via `ccpr.engine.runs.start()`, and a
-session bound to it via `ccpr.engine.session.bind()`. `ccpr_root` (the
-directory containing `hooks/`) is always this repo's own checkout --
-that's what `hooks/team_guard.py`'s own on-disk location resolves to,
-the same way `hooks/example_guard.py` does -- so every fixture
+session bound to it via `ccpr.engine.session.bind()`. The data root is
+always this repo's own `src/ccpr/data`, so every fixture
 recipe/phase below references real shipped agent names
 (`agents/*.md`), not fixture-only ones.
 
 See tests/test_hook_team.py for the pure `allowed_agents()`/`decide()`
 matrix, exercised directly (no subprocess) for speed; this module only
-needs to prove the entry script wires that logic to stdin/exit codes
+needs to prove the hook command wires that logic to stdin/exit codes
 correctly, plus the read-only and timing properties that only make
 sense against a real subprocess.
 """

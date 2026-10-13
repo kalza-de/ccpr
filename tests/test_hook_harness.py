@@ -2,18 +2,13 @@
 
 These exercise `run_guard()` directly against fake `decide()` callables
 to cover its fail-closed contract without spawning a subprocess per
-case. Subprocess-level coverage of a real, on-disk guard entry script
-lives under tests/hooks/ (see tests/hooks/helpers.py) plus the
-ImportError case below, which needs a real broken entry script on
-disk to prove the wrapper pattern documented in
-src/ccpr/hooks/harness.py actually holds.
+case. Subprocess-level coverage of the real guards (`ccpr hook <name>`)
+lives under tests/hooks/ (see tests/hooks/helpers.py).
 """
 
 import io
 import json
-import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -24,9 +19,6 @@ from ccpr.hooks.harness import (
     run_guard,
 )
 from ccpr.sessionid import UnsafeSessionId, sanitize_session_id
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
-BROKEN_IMPORT_FIXTURE = REPO_ROOT / "tests" / "fixtures" / "hooks" / "broken_import_guard.py"
 
 
 def _stdin(obj_or_text):
@@ -163,23 +155,6 @@ def test_block_with_empty_reason_is_rejected_via_direct_construction_too():
     # block() classmethod) must not be a way to bypass the same rule.
     with pytest.raises(ValueError):
         Decision(allowed=False, reason="")
-
-
-def test_import_error_in_entry_script_still_exits_two():
-    # Proves the documented entry-script wrapper pattern: even when a
-    # guard's own package import fails outright, the process must
-    # still exit 2, never fall through to a bare crash (exit 1),
-    # which Claude Code treats as non-blocking (the tool call would
-    # go through).
-    result = subprocess.run(
-        [sys.executable, str(BROKEN_IMPORT_FIXTURE)],
-        input="{}",
-        capture_output=True,
-        text=True,
-    )
-
-    assert result.returncode == 2
-    assert "failed closed" in result.stderr
 
 
 @pytest.mark.parametrize(

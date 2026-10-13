@@ -17,9 +17,9 @@ Reuses `harness.read_payload()` and `validate_payload_shape()` (a hung or
 oversized stdin is as real a risk here) and the deadline of
 `ccpr.hooks._watchdog`, here with exit code 0.
 
-Entry scripts follow the guard convention except that an import failure of the
-package still exits 0 with a warning on stderr. See
-`hooks/context/session_start.py`.
+A failure to start `ccpr` at all is handled by the generated hook command
+(`ccpr hook <name> || {...}`, see `ccpr.install.settings`), which exits 0 with a
+warning on stderr.
 """
 
 import os

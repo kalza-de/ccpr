@@ -75,7 +75,7 @@ def allowed_agents(resolved_recipe, entry, *, dod_due):
 
 
 def decide(payload, *, data_root, env):
-    """The guard's `decide()`, closed over the entry script's `data_root` and
+    """The guard's `decide()`, closed over the caller's `data_root` and
     `env` (normally `os.environ`).
     """
     tool_name = get_tool_name(payload)
