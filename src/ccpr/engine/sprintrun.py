@@ -163,7 +163,7 @@ def unattended_step(resolution, project_root, run_id):
 # commands from build.md and checks every one is covered and that push, reset, clean, config,
 # `branch -D` and `worktree prune` are not). `*` as in `claude --help`: `Bash(git diff *)`.
 _ALLOWED_COMMANDS = (
-    "ccpr", ".ccpr/bin/ccpr",
+    "ccpr",
     "git status", "git diff", "git log", "git add", "git commit", "git merge", "git rebase",
     "git branch --list", "git branch --merged", "git branch --show-current", "git branch -d",
     "git worktree add", "git worktree remove", "git worktree list",

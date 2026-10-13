@@ -7,8 +7,8 @@ human anything. Performed by the orchestrator directly -- this phase
 has no team and launches no subagent (the read-only core pack stays
 available).
 
-1. Run `ccpr config detect --json` (a session has `ccpr` on its
-   `PATH`; from a terminal use `.ccpr/bin/ccpr`) against the project root -- a local, network-free check of
+1. Run `ccpr config detect --json` (`ccpr` is on the
+   `PATH`) against the project root -- a local, network-free check of
    marker files (`pyproject.toml`, `package.json`, `go.mod`, ...), a
    bounded file-extension scan for languages without a marker (a plain
    project of `*.py` files) and the git remote URL. It never makes a

@@ -48,11 +48,9 @@ from ccpr.hooknames import HOOK_KINDS, SAFE_NAME_PATTERN
 
 DENIED_TOOL = "SendMessage"
 
-# Actions only the human decides, asked as plain rules. The `.ccpr/bin/ccpr`
-# forms exist while ccpr lives as a submodule and go once it is installed as a
-# package.
+# Actions only the human decides, asked as plain rules.
 _HUMAN_ACTIONS = ("decide", "runs abandon", "runs upgrade", "gate-manual")
-_ASK_RULES = tuple(f"Bash({prefix} {action}:*)" for prefix in ("ccpr", ".ccpr/bin/ccpr") for action in _HUMAN_ACTIONS)
+_ASK_RULES = tuple(f"Bash(ccpr {action}:*)" for action in _HUMAN_ACTIONS)
 
 # Rules ccpr keeps in `permissions.<list>`. `Edit(...)` rather than `Write(...)`:
 # a `Write` rule does not stop the Write tool. Deny and ask win over allow.

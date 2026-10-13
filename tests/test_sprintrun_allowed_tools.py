@@ -89,5 +89,5 @@ def test_the_test_command_is_allowed_exactly_and_with_arguments_and_only_when_co
 def test_the_ccpr_wrapper_and_cd_are_allowed():
     rules = sprintrun.allowed_tools()
 
-    for command in ("ccpr item resolve x", ".ccpr/bin/ccpr sprint next-item", "cd ../project.worktrees/x"):
+    for command in ("ccpr item resolve x", "ccpr sprint next-item", "cd ../project.worktrees/x"):
         assert _allowed(command, rules), command

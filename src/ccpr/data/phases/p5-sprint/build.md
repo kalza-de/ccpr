@@ -35,9 +35,7 @@ stale and must never be used; nobody stages or commits anything under
 
 The session has the main checkout's `ccpr` wrapper on its `PATH`, and that
 wrapper finds the project root from its own location, so a bare `ccpr` typed
-inside a worktree still acts on the main checkout (the relative
-`.ccpr/bin/ccpr` does not exist there: the worktree's `.ccpr` submodule is
-empty); only
+inside a worktree still acts on the main checkout; only
 `--project <worktree>` would commit state on the item branch, and a writing
 command refuses that while an `item/*` branch is checked out. Even so,
 subagents never run `ccpr`: they report their result and every question to
