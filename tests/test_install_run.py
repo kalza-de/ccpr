@@ -159,6 +159,21 @@ def test_without_project_outside_a_git_repository_the_error_names_the_working_di
     assert any(str(tmp_path) in e for e in outcome.errors)
 
 
+def test_a_git_failure_other_than_not_a_repository_fails_init_loudly_without_the_git_init_offer(ccpr_root, tmp_path):
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / ".git").write_text("gitdir: /nonexistent\n")
+
+    outcome = run_init(
+        ccpr_root, data_root=ccpr_root, project=broken, non_interactive=False, input_fn=_no_prompt, stdin_isatty=True
+    )
+
+    assert outcome.exit_code == EXIT_USAGE_ERROR
+    assert any(str(broken) in e and "/nonexistent" in e for e in outcome.errors)
+    assert not any("not inside a git repository" in e or "git init" in e for e in outcome.errors)
+    assert not (broken / ".git").is_dir()
+
+
 def test_a_missing_project_directory_is_a_usage_error_without_the_git_init_offer(ccpr_root, tmp_path):
     outcome = run_init(
         ccpr_root, data_root=ccpr_root, project=tmp_path / "gone", non_interactive=False, input_fn=_no_prompt, stdin_isatty=True

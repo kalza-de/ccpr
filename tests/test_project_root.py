@@ -128,6 +128,43 @@ def test_outside_a_git_repository_is_an_error_naming_the_start_directory(tmp_pat
     assert isinstance(excinfo.value, gitops.NotAGitRepositoryError)
 
 
+def test_a_repository_git_refuses_to_open_is_a_plain_project_root_error_carrying_gits_reason(tmp_path, monkeypatch):
+    repo = _init_repo(tmp_path / "repo")
+    monkeypatch.setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+
+    with pytest.raises(gitops.ProjectRootError, match="repo") as excinfo:
+        gitops.project_root(repo, env={})
+
+    assert not isinstance(excinfo.value, gitops.NotAGitRepositoryError)
+    assert str(repo) in str(excinfo.value)
+    assert "dubious ownership" in str(excinfo.value)
+    assert "\n" not in str(excinfo.value)
+
+
+def test_a_corrupt_git_file_is_a_plain_project_root_error_carrying_gits_reason(tmp_path):
+    broken = tmp_path / "broken"
+    broken.mkdir()
+    (broken / ".git").write_text("gitdir: /nonexistent\n")
+
+    with pytest.raises(gitops.ProjectRootError, match="broken") as excinfo:
+        gitops.project_root(broken, env={})
+
+    assert not isinstance(excinfo.value, gitops.NotAGitRepositoryError)
+    assert "/nonexistent" in str(excinfo.value)
+    assert "\n" not in str(excinfo.value)
+
+
+@pytest.mark.parametrize("language", ["de", "fr"])
+def test_outside_a_git_repository_is_recognised_whatever_language_git_speaks(tmp_path, monkeypatch, language):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    monkeypatch.setenv("LANGUAGE", language)
+    monkeypatch.setenv("LC_ALL", f"{language}_{language.upper()}.UTF-8")
+
+    with pytest.raises(gitops.NotAGitRepositoryError):
+        gitops.project_root(plain, env={})
+
+
 def test_separate_git_dir_is_an_error_naming_the_start_directory(tmp_path):
     work = tmp_path / "work"
     work.mkdir()

@@ -36,7 +36,14 @@ def run_git(argv, *, env=None, **kwargs):
 
 
 class GitError(EngineError):
-    """Raised when a git invocation fails (not a repo, bad pathspec, ...)."""
+    """Raised when a git invocation fails (not a repo, bad pathspec, ...).
+
+    `stderr` is git's own stripped error output, or `None` when the error did not come from a git process.
+    """
+
+    def __init__(self, message, stderr=None):
+        super().__init__(message)
+        self.stderr = stderr
 
 
 class ProjectRootError(EngineError):
@@ -100,7 +107,7 @@ def run(repo_root, args, *, literal=False, env=None):
         env=env,
     )
     if result.returncode != 0:
-        raise GitError(f"git {' '.join(args)} failed in {repo_root}: {result.stderr.strip()}")
+        raise GitError(f"git {' '.join(args)} failed in {repo_root}: {result.stderr.strip()}", stderr=result.stderr.strip())
     return result.stdout.strip()
 
 
@@ -204,13 +211,14 @@ def changed_paths(repo_root, old, new):
     return [p.decode("utf-8", errors="surrogateescape") for p in out.stdout.split(b"\0") if p]
 
 
-def common_dir(repo_root):
+def common_dir(repo_root, *, env=None):
     """The absolute path to the repo's git common dir.
 
     This is the main checkout's `.git` even from a linked worktree, so
     per-repo local state (session bindings) is shared by every worktree.
+    `env` adds variables to git's environment.
     """
-    relative = run(repo_root, ["rev-parse", "--git-common-dir"])
+    relative = run(repo_root, ["rev-parse", "--git-common-dir"], env=env)
     return (Path(repo_root) / relative).resolve()
 
 
@@ -221,6 +229,14 @@ def start_directory(project=None, *, env=None, cwd=None):
     """
     env = os.environ if env is None else env
     return Path(project or env.get("CLAUDE_PROJECT_DIR") or cwd or os.getcwd())
+
+
+# Git's translated messages differ per language, so the one question "was this
+# a directory outside every repository?" is asked of the untranslated text.
+# The prefix is the discovery failure only: a broken `.git` file says
+# "not a git repository: <path>" and is a different problem.
+_UNTRANSLATED_GIT = {"LC_ALL": "C", "LANGUAGE": "C"}
+_NOT_IN_A_REPOSITORY = "not a git repository (or any"
 
 
 def project_root(project=None, *, env=None, cwd=None):
@@ -240,9 +256,12 @@ def project_root(project=None, *, env=None, cwd=None):
     if not start.is_dir():
         raise ProjectRootError(f"project directory is not a directory: {start}")
     try:
-        git_dir = common_dir(start)
+        git_dir = common_dir(start, env=_UNTRANSLATED_GIT)
     except GitError as exc:
-        raise NotAGitRepositoryError(f"{start} is not inside a git repository") from exc
+        if _NOT_IN_A_REPOSITORY in (exc.stderr or ""):
+            raise NotAGitRepositoryError(f"{start} is not inside a git repository") from exc
+        reason = " ".join((exc.stderr or str(exc)).split())
+        raise ProjectRootError(f"cannot determine the project root of {start}: git says: {reason}") from exc
     if git_dir.name != ".git":
         raise ProjectRootError(
             f"the git directory of {start} is {git_dir}, not named .git: "
