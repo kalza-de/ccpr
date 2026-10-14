@@ -39,6 +39,10 @@ class GitError(EngineError):
     """Raised when a git invocation fails (not a repo, bad pathspec, ...)."""
 
 
+class ProjectRootError(EngineError):
+    """The project root cannot be determined from the start directory."""
+
+
 class GitOperationInProgressError(GitError):
     """Git is stopped in the middle of a merge, rebase, cherry-pick, revert or am."""
 
@@ -204,6 +208,37 @@ def common_dir(repo_root):
     """
     relative = run(repo_root, ["rev-parse", "--git-common-dir"])
     return (Path(repo_root) / relative).resolve()
+
+
+def project_root(project=None, *, env=None, cwd=None):
+    """The main checkout of the project, as a resolved real path.
+
+    The start directory is `project`, else `env["CLAUDE_PROJECT_DIR"]` when set
+    and non-empty, else `cwd` (default: the process working directory). The root
+    is the parent of the git common dir, so it is the main checkout even from a
+    linked worktree. `env` defaults to `os.environ`.
+
+    Raises `ProjectRootError`, naming the start directory, when it is not a
+    directory, is not inside a git repository, or its common dir is not named
+    `.git` (the project is a submodule or uses a separate git dir).
+    """
+    env = os.environ if env is None else env
+    start = project or env.get("CLAUDE_PROJECT_DIR") or cwd or os.getcwd()
+    start = Path(start)
+    if not start.exists():
+        raise ProjectRootError(f"project directory does not exist: {start}")
+    if not start.is_dir():
+        raise ProjectRootError(f"project directory is not a directory: {start}")
+    try:
+        git_dir = common_dir(start)
+    except GitError as exc:
+        raise ProjectRootError(f"{start} is not inside a git repository") from exc
+    if git_dir.name != ".git":
+        raise ProjectRootError(
+            f"the git directory of {start} is {git_dir}, not named .git: "
+            "a submodule or a --separate-git-dir checkout is not supported as a project"
+        )
+    return git_dir.parent
 
 
 def ensure_git_idle(repo_root):

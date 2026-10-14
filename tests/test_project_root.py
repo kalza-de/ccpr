@@ -1,0 +1,148 @@
+"""`gitops.project_root`: the main checkout, found from the git common
+directory, whatever the start directory (a subdirectory, a linked worktree,
+a symlink) and whichever source names it (`--project`, `CLAUDE_PROJECT_DIR`,
+the working directory).
+"""
+
+import subprocess
+
+import pytest
+
+from ccpr.engine import gitops
+from ccpr.errors import EngineError
+
+
+def _git(root, *args):
+    result = subprocess.run(
+        ["git", "-c", "protocol.file.allow=always", "-C", str(root), *args], capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def _init_repo(root):
+    root.mkdir(parents=True, exist_ok=True)
+    _git(root, "init", "-q")
+    _git(root, "config", "user.email", "test@example.com")
+    _git(root, "config", "user.name", "Test")
+    (root / "f.txt").write_text("x")
+    _git(root, "add", "f.txt")
+    _git(root, "commit", "-q", "-m", "init")
+    return root.resolve()
+
+
+@pytest.fixture
+def repo(tmp_path):
+    return _init_repo(tmp_path / "repo")
+
+
+def test_root_of_the_main_checkout_top_level(repo):
+    assert gitops.project_root(repo, env={}) == repo
+
+
+def test_root_from_a_subdirectory(repo):
+    sub = repo / "a" / "b"
+    sub.mkdir(parents=True)
+
+    assert gitops.project_root(sub, env={}) == repo
+
+
+def test_root_from_a_linked_worktree_is_the_main_checkout(repo):
+    worktree = repo.parent / "repo.worktrees" / "x"
+    _git(repo, "worktree", "add", str(worktree), "-b", "item/x")
+    (worktree / "deep").mkdir()
+
+    assert gitops.project_root(worktree, env={}) == repo
+    assert gitops.project_root(worktree / "deep", env={}) == repo
+
+
+def test_project_argument_pointing_at_a_subdirectory_gives_the_root(repo):
+    sub = repo / "sub"
+    sub.mkdir()
+
+    assert gitops.project_root(sub, env={}, cwd=repo.parent) == repo
+
+
+def test_claude_project_dir_beats_the_working_directory(repo, tmp_path):
+    other = _init_repo(tmp_path / "other")
+
+    assert gitops.project_root(env={"CLAUDE_PROJECT_DIR": str(repo)}, cwd=other) == repo
+
+
+def test_project_argument_beats_claude_project_dir(repo, tmp_path):
+    other = _init_repo(tmp_path / "other")
+
+    assert gitops.project_root(other, env={"CLAUDE_PROJECT_DIR": str(repo)}) == other
+
+
+def test_empty_claude_project_dir_falls_through_to_the_working_directory(repo):
+    assert gitops.project_root(env={"CLAUDE_PROJECT_DIR": ""}, cwd=repo) == repo
+
+
+def test_working_directory_defaults_to_the_process_cwd(repo, monkeypatch):
+    monkeypatch.chdir(repo)
+
+    assert gitops.project_root(env={}) == repo
+
+
+def test_symlinked_start_directory_gives_the_resolved_real_root(repo, tmp_path):
+    (repo / "sub").mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(repo)
+    sublink = tmp_path / "sublink"
+    sublink.symlink_to(repo / "sub")
+
+    assert gitops.project_root(link, env={}) == repo
+    assert gitops.project_root(sublink, env={}) == repo
+
+
+def test_missing_start_directory_is_an_error_naming_it(tmp_path):
+    missing = tmp_path / "nope"
+
+    with pytest.raises(gitops.ProjectRootError, match="nope") as excinfo:
+        gitops.project_root(missing, env={})
+
+    assert isinstance(excinfo.value, EngineError)
+    assert "does not exist" in str(excinfo.value)
+
+
+def test_start_directory_that_is_a_file_is_an_error_naming_it(tmp_path):
+    a_file = tmp_path / "file.txt"
+    a_file.write_text("x")
+
+    with pytest.raises(gitops.ProjectRootError, match="file.txt") as excinfo:
+        gitops.project_root(a_file, env={})
+
+    assert "not a directory" in str(excinfo.value)
+
+
+def test_outside_a_git_repository_is_an_error_naming_the_start_directory(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    with pytest.raises(gitops.ProjectRootError, match="plain") as excinfo:
+        gitops.project_root(plain, env={})
+
+    assert "not inside a git repository" in str(excinfo.value)
+
+
+def test_separate_git_dir_is_an_error_naming_the_start_directory(tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    _git(work, "init", "-q", "--separate-git-dir", str(tmp_path / "elsewhere"))
+
+    with pytest.raises(gitops.ProjectRootError, match="work") as excinfo:
+        gitops.project_root(work, env={})
+
+    assert "not named .git" in str(excinfo.value)
+
+
+def test_submodule_is_an_error_naming_the_start_directory(tmp_path):
+    inner = _init_repo(tmp_path / "inner")
+    outer = _init_repo(tmp_path / "outer")
+    _git(outer, "submodule", "add", "-q", str(inner), "sub")
+
+    with pytest.raises(gitops.ProjectRootError, match="sub") as excinfo:
+        gitops.project_root(outer / "sub", env={})
+
+    assert "not named .git" in str(excinfo.value)
