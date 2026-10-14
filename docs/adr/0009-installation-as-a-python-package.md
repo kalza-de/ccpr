@@ -175,9 +175,11 @@ virtual environment.
 
 - **Project root (deviates from "Project root" under Decision).** The root
   is the main checkout. The start directory is `--project`, else
-  `CLAUDE_PROJECT_DIR`, else the working directory (hooks: the payload's
-  `cwd`); the root is the parent of
-  `git rev-parse --path-format=absolute --git-common-dir` run there. Reason:
+  `CLAUDE_PROJECT_DIR`, else the working directory (hooks: start directory
+  `CLAUDE_PROJECT_DIR`, else the payload's `cwd`); the root is the parent of
+  the git common directory as resolved by `gitops.common_dir()` (git's
+  relative `--git-common-dir` output, resolved in Python; no
+  `--path-format=absolute`, so no git 2.31 requirement). Reason:
   `git rev-parse --show-toplevel` returns a linked worktree, and a bare
   `ccpr` inside an item worktree must act on the main checkout. One function
   serves the CLI and the hooks. No git repository, or a common directory
