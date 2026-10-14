@@ -51,7 +51,9 @@ def _bound_project(tmp_path):
 
 
 def _guard(cwd, *, project_dir=None):
-    return run_guard_case("team-guard", _guard_payload(cwd), env=_env(project_dir=project_dir))
+    return run_guard_case(
+        "team-guard", _guard_payload(cwd), env=_env(project_dir=project_dir)
+    )
 
 
 def _outside(tmp_path):
@@ -66,7 +68,16 @@ def _submodule_checkout(tmp_path):
     git(inner, "add", "-A")
     git(inner, "commit", "-q", "-m", "inner")
     outer = init_repo(tmp_path / "outer")
-    git(outer, "-c", "protocol.file.allow=always", "submodule", "add", "-q", str(inner), "sub")
+    git(
+        outer,
+        "-c",
+        "protocol.file.allow=always",
+        "submodule",
+        "add",
+        "-q",
+        str(inner),
+        "sub",
+    )
     return outer / "sub"
 
 
@@ -74,12 +85,23 @@ def _separate_git_dir_checkout(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     subprocess.run(
-        ["git", "init", "-q", "--separate-git-dir", str(tmp_path / "elsewhere"), str(work)], check=True, capture_output=True
+        [
+            "git",
+            "init",
+            "-q",
+            "--separate-git-dir",
+            str(tmp_path / "elsewhere"),
+            str(work),
+        ],
+        check=True,
+        capture_output=True,
     )
     return work
 
 
-def test_guard_finds_the_binding_from_a_subdirectory_of_the_project_without_claude_project_dir(tmp_path):
+def test_guard_finds_the_binding_from_a_subdirectory_of_the_project_without_claude_project_dir(
+    tmp_path,
+):
     project = _bound_project(tmp_path)
     sub = project / "src" / "deep"
     sub.mkdir(parents=True)
@@ -90,7 +112,9 @@ def test_guard_finds_the_binding_from_a_subdirectory_of_the_project_without_clau
     assert "'debugger' is allowed" in result.stdout
 
 
-def test_guard_blocks_naming_the_cause_when_the_payload_cwd_is_outside_any_git_repository(tmp_path):
+def test_guard_blocks_naming_the_cause_when_the_payload_cwd_is_outside_any_git_repository(
+    tmp_path,
+):
     outside = _outside(tmp_path)
 
     result = _guard(outside)
@@ -100,8 +124,12 @@ def test_guard_blocks_naming_the_cause_when_the_payload_cwd_is_outside_any_git_r
     assert str(outside) in result.stderr
 
 
-@pytest.mark.parametrize("make_checkout", [_submodule_checkout, _separate_git_dir_checkout])
-def test_guard_blocks_naming_the_cause_for_a_submodule_or_separate_git_dir_checkout(tmp_path, make_checkout):
+@pytest.mark.parametrize(
+    "make_checkout", [_submodule_checkout, _separate_git_dir_checkout]
+)
+def test_guard_blocks_naming_the_cause_for_a_submodule_or_separate_git_dir_checkout(
+    tmp_path, make_checkout
+):
     checkout = make_checkout(tmp_path)
 
     result = _guard(checkout)
@@ -111,7 +139,13 @@ def test_guard_blocks_naming_the_cause_for_a_submodule_or_separate_git_dir_check
 
 
 def test_guard_blocks_when_there_is_neither_claude_project_dir_nor_a_payload_cwd():
-    payload = json.dumps({"session_id": SESSION, "tool_name": "Agent", "tool_input": {"subagent_type": "debugger"}})
+    payload = json.dumps(
+        {
+            "session_id": SESSION,
+            "tool_name": "Agent",
+            "tool_input": {"subagent_type": "debugger"},
+        }
+    )
 
     result = run_guard_case("team-guard", payload, env=_env())
 
@@ -141,16 +175,41 @@ def test_without_claude_project_dir_a_payload_cwd_outside_the_project_blocks(tmp
 @pytest.mark.parametrize(
     ("hook", "payload"),
     [
-        ("session-start", {"session_id": SESSION, "hook_event_name": "SessionStart", "source": "startup"}),
-        ("prompt-status", {"session_id": SESSION, "hook_event_name": "UserPromptSubmit", "prompt": "hi"}),
-        ("subagent-start", {"session_id": SESSION, "hook_event_name": "SubagentStart", "agent_type": "debugger"}),
+        (
+            "session-start",
+            {
+                "session_id": SESSION,
+                "hook_event_name": "SessionStart",
+                "source": "startup",
+            },
+        ),
+        (
+            "prompt-status",
+            {
+                "session_id": SESSION,
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": "hi",
+            },
+        ),
+        (
+            "subagent-start",
+            {
+                "session_id": SESSION,
+                "hook_event_name": "SubagentStart",
+                "agent_type": "debugger",
+            },
+        ),
     ],
 )
 @pytest.mark.parametrize("where", ["outside", "submodule"])
-def test_context_hooks_stay_silent_and_never_block_when_the_root_cannot_be_determined(tmp_path, hook, payload, where):
+def test_context_hooks_stay_silent_and_never_block_when_the_root_cannot_be_determined(
+    tmp_path, hook, payload, where
+):
     cwd = _outside(tmp_path) if where == "outside" else _submodule_checkout(tmp_path)
 
-    result = run_context_hook_case(hook, json.dumps({**payload, "cwd": str(cwd)}), env=_env())
+    result = run_context_hook_case(
+        hook, json.dumps({**payload, "cwd": str(cwd)}), env=_env()
+    )
 
     assert result.returncode == 0, result.stderr
     assert result.stderr == ""

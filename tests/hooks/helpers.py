@@ -126,9 +126,13 @@ def write_fixture_recipes(project_root, *, include_dod=False):
     (local / "phases" / "impl-phase").mkdir(parents=True, exist_ok=True)
 
     (local / "recipes" / "guard-test.md").write_text(RECIPE_MD, encoding="utf-8")
-    (local / "phases" / "impl-phase" / "manifest.md").write_text(PHASE_MANIFEST_MD, encoding="utf-8")
+    (local / "phases" / "impl-phase" / "manifest.md").write_text(
+        PHASE_MANIFEST_MD, encoding="utf-8"
+    )
     if include_dod:
-        (local / "recipes" / "guard-test-dod.md").write_text(DOD_RECIPE_MD, encoding="utf-8")
+        (local / "recipes" / "guard-test-dod.md").write_text(
+            DOD_RECIPE_MD, encoding="utf-8"
+        )
 
 
 def new_project(tmp_path, name="project", *, include_dod=False):
