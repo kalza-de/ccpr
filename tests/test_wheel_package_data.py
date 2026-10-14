@@ -68,7 +68,7 @@ def _run_uv(*args, cwd, timeout=_UV_TIMEOUT_SECONDS):
 @pytest.fixture(scope="session")
 def sdist(tmp_path_factory):
     out_dir = tmp_path_factory.mktemp("sdist")
-    _run_uv("build", "--sdist", "-o", str(out_dir), cwd=REPO_ROOT)
+    _run_uv("build", str(REPO_ROOT), "--sdist", "-o", str(out_dir), cwd=out_dir)
     return next(out_dir.glob("ccpr-*.tar.gz"))
 
 
@@ -77,7 +77,7 @@ def wheel(request, tmp_path_factory):
     out_dir = tmp_path_factory.mktemp("wheel")
     if request.param == "source":
         # The route git installs take: the backend builds the wheel straight from the checkout.
-        _run_uv("build", "--wheel", "-o", str(out_dir), cwd=REPO_ROOT)
+        _run_uv("build", str(REPO_ROOT), "--wheel", "-o", str(out_dir), cwd=out_dir)
     else:
         sdist = request.getfixturevalue("sdist")
         _run_uv("build", "--wheel", str(sdist), "-o", str(out_dir), cwd=out_dir)

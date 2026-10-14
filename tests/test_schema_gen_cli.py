@@ -15,7 +15,7 @@ def run_schema_module(*args, cwd=None):
         [sys.executable, "-m", "ccpr.schema", *args],
         capture_output=True,
         text=True,
-        cwd=cwd or REPO_ROOT,
+        cwd=cwd,
         env=env,
     )
 

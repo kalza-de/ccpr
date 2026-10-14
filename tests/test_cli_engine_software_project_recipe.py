@@ -16,6 +16,7 @@ from _cli_engine_test_helpers import (
     SHIPPED_DATA_ROOT,
     ccpr_argv,
     ccpr_env,
+    init_repo,
     make_project,
     run_ccpr,
     run_step_done,
@@ -567,11 +568,11 @@ def test_software_project_p5_failed_gate_then_fix_then_retry_keeps_the_report_fr
     assert json.loads(retry.stdout)["verdict"] == "passed"
 
 
-def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_refs():
+def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_refs(tmp_path):
     # `ccpr check` resolves the recipe, the p5-sprint phase and its step refs.
     check = subprocess.run(
         ccpr_argv("check"),
-        cwd=str(REPO_ROOT),
+        cwd=str(init_repo(tmp_path / "project")),
         capture_output=True,
         text=True,
         env=ccpr_env(REPO_ROOT / "src"),

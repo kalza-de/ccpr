@@ -14,8 +14,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 def test_ruff_reports_no_findings_in_scripts_and_tests():
     result = subprocess.run(
-        [sys.executable, "-m", "ruff", "check", "src", "tests"],
-        cwd=REPO_ROOT,
+        [sys.executable, "-m", "ruff", "check", str(REPO_ROOT / "src"), str(REPO_ROOT / "tests")],
         capture_output=True,
         text=True,
     )
