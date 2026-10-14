@@ -19,8 +19,7 @@ def _setup(args, ccpr_root):
     `ccpr.commands.workitem_cmd._setup()` on purpose (small per-command modules).
     """
     ctx = context.build_context(ccpr_root, project=args.project)
-    if ctx.config is None:
-        raise context.UsageError("no ccpr.config.yml found -- work_items.provider is not configured")
+    context.require_config(ctx)
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
     return ctx, provider
 

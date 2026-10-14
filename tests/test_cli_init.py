@@ -242,13 +242,17 @@ def test_help_mentions_init(tmp_path):
     assert "init" in result.stdout.lower()
 
 
-def test_ccpr_own_dev_checkout_has_no_detectable_project_root(tmp_path):
-    # Running ccpr from this repo's own checkout (not named .ccpr)
-    # without --project must fail as a usage error, not crash or guess.
-    result = run_ccpr("init", "--non-interactive")
+def test_init_without_project_outside_a_git_repository_names_the_working_directory_and_hints_nothing(tmp_path):
+    # No --project, no CLAUDE_PROJECT_DIR: the working directory is the start
+    # directory, and with no git repository around it init must fail loudly,
+    # not guess a project.
+    result = run_ccpr("init", "--non-interactive", cwd=tmp_path)
 
-    assert result.returncode == 2
-    assert "project root" in result.stderr.lower()
+    assert result.returncode == 1
+    assert str(tmp_path) in result.stderr
+    assert "not inside a git repository" in result.stderr
+    assert "git init" not in result.stderr
+    assert not (tmp_path / ".git").exists()
 
 
 def test_init_commits_the_state_placeholders_and_the_ignore_for_transient_files_and_nothing_else(tmp_path):

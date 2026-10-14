@@ -8,7 +8,7 @@ from ccpr.paths import data_root
 import json
 import re
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, SHIPPED_DATA_ROOT, git, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import DEFAULT_CONFIG, SHIPPED_DATA_ROOT, ccpr_data_dir, git, make_project, run_ccpr, run_step_done
 
 
 SETUP_STEPS = (
@@ -53,7 +53,7 @@ def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "phase": "setup",
         "steps": ["detect"],
         "agents": {"detect": "orchestrator"},
-        "documents": {"detect": ".ccpr/src/ccpr/data/phases/setup/detect.md"},
+        "documents": {"detect": str(ccpr_data_dir(project_root) / "phases" / "setup/detect.md")},
         "constraints": {},
     }
 

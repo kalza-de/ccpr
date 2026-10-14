@@ -43,6 +43,10 @@ class ProjectRootError(EngineError):
     """The project root cannot be determined from the start directory."""
 
 
+class NotAGitRepositoryError(ProjectRootError):
+    """The start directory exists but is not inside any git repository."""
+
+
 class GitOperationInProgressError(GitError):
     """Git is stopped in the middle of a merge, rebase, cherry-pick, revert or am."""
 
@@ -210,21 +214,27 @@ def common_dir(repo_root):
     return (Path(repo_root) / relative).resolve()
 
 
+def start_directory(project=None, *, env=None, cwd=None):
+    """Where the project root is looked for: `project`, else
+    `env["CLAUDE_PROJECT_DIR"]` when set and non-empty, else `cwd` (default: the
+    process working directory). `env` defaults to `os.environ`.
+    """
+    env = os.environ if env is None else env
+    return Path(project or env.get("CLAUDE_PROJECT_DIR") or cwd or os.getcwd())
+
+
 def project_root(project=None, *, env=None, cwd=None):
     """The main checkout of the project, as a resolved real path.
 
-    The start directory is `project`, else `env["CLAUDE_PROJECT_DIR"]` when set
-    and non-empty, else `cwd` (default: the process working directory). The root
-    is the parent of the git common dir, so it is the main checkout even from a
-    linked worktree. `env` defaults to `os.environ`.
+    The start directory is `start_directory(...)`. The root is the parent of the
+    git common dir, so it is the main checkout even from a linked worktree.
 
     Raises `ProjectRootError`, naming the start directory, when it is not a
-    directory, is not inside a git repository, or its common dir is not named
-    `.git` (the project is a submodule or uses a separate git dir).
+    directory, is not inside a git repository (`NotAGitRepositoryError`), or its
+    common dir is not named `.git` (the project is a submodule or uses a
+    separate git dir).
     """
-    env = os.environ if env is None else env
-    start = project or env.get("CLAUDE_PROJECT_DIR") or cwd or os.getcwd()
-    start = Path(start)
+    start = start_directory(project, env=env, cwd=cwd)
     if not start.exists():
         raise ProjectRootError(f"project directory does not exist: {start}")
     if not start.is_dir():
@@ -232,7 +242,7 @@ def project_root(project=None, *, env=None, cwd=None):
     try:
         git_dir = common_dir(start)
     except GitError as exc:
-        raise ProjectRootError(f"{start} is not inside a git repository") from exc
+        raise NotAGitRepositoryError(f"{start} is not inside a git repository") from exc
     if git_dir.name != ".git":
         raise ProjectRootError(
             f"the git directory of {start} is {git_dir}, not named .git: "

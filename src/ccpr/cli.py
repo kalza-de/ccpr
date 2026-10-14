@@ -29,7 +29,7 @@ from ccpr.commands import (
 from ccpr.engine import gitops
 from ccpr.hooks import entrypoints as hook_entrypoints
 from ccpr.install.run import run_init
-from ccpr.paths import data_root, detect_project_root
+from ccpr.paths import data_root
 from ccpr.resolver import resolve_project
 from ccpr.schema.check import (
     check_file,
@@ -40,7 +40,8 @@ from ccpr.schema.check import (
     sprints_file_path,
 )
 
-# src/ccpr/cli.py -> src/ccpr -> src -> repo root.
+# src/ccpr/cli.py -> src/ccpr -> src -> repo root. The checkout ccpr's code runs
+# from (version and drift source); it is never the project root.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Engine CLI subcommands (the "escape hatch"); see ccpr.commands.
@@ -117,18 +118,19 @@ def _refuse_while_git_is_busy(argv):
     """Raise before a writing command does anything (no file write, no tracker
     call) if git is in the middle of an operation, its index is locked, or an
     item's branch (`item/*`) is checked out. A
-    project root that cannot be determined, or that is no git repository, is
-    left to the command itself to report.
+    project root that cannot be determined is left to the command itself to
+    report.
     """
     if argv[0] not in ENGINE_COMMANDS and argv[0] not in ("check", "init", "config", "start"):
         return
     if _is_read_only(argv):
         return
-    flag = _project_flag(argv[1:])
-    project_root = Path(flag) if flag is not None else detect_project_root(REPO_ROOT)
-    if project_root is not None and project_root.is_dir() and gitops.is_git_repo(project_root):
-        gitops.ensure_git_idle(project_root)
-        gitops.ensure_not_on_item_branch(project_root)
+    try:
+        project_root = gitops.project_root(_project_flag(argv[1:]))
+    except gitops.ProjectRootError:
+        return
+    gitops.ensure_git_idle(project_root)
+    gitops.ensure_not_on_item_branch(project_root)
 
 
 def build_parser():
@@ -230,10 +232,9 @@ def _run_check(argv):
         files = list(collected.values())
         work_item_files = []
     else:
+        # Without a project root there is no project to check: fail, never succeed.
+        work_item_project_root = gitops.project_root()
         files = discover_default_files(data_root())
-        # .ccpr-state/ is per-project: keyed on the project root (parent of
-        # the .ccpr/ submodule, else REPO_ROOT), like _resolver_errors().
-        work_item_project_root = detect_project_root(REPO_ROOT) or REPO_ROOT
         work_item_files = discover_work_item_files(work_item_project_root)
         for store_file in (milestones_file_path(work_item_project_root), sprints_file_path(work_item_project_root)):
             if store_file.is_file():
@@ -270,7 +271,7 @@ def _run_check(argv):
         for issue in load_work_items(work_item_project_root).issues:
             _print_issue(issue)
 
-        for issue in _resolver_errors(REPO_ROOT):
+        for issue in _resolver_errors(work_item_project_root):
             _print_issue(issue)
 
     print(f"{len(files)} file(s) checked, {error_count} error(s)")
@@ -286,7 +287,7 @@ def _run_init(argv):
     parser.add_argument(
         "--project",
         metavar="<dir>",
-        help="project root (default: the parent of the .ccpr/ submodule ccpr is running from)",
+        help="start directory of the project root lookup (default: CLAUDE_PROJECT_DIR, else the working directory)",
     )
     parser.add_argument(
         "--non-interactive",
@@ -313,7 +314,6 @@ def _run_init(argv):
     return outcome.exit_code
 
 
-def _resolver_errors(ccpr_root):
-    project_root = detect_project_root(ccpr_root)
-    _, resolution = resolve_project(data_root(), project_root, ccpr_root=ccpr_root)
+def _resolver_errors(project_root):
+    _, resolution = resolve_project(data_root(), project_root)
     return resolution.errors

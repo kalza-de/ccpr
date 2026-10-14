@@ -22,7 +22,7 @@ def test_next_names_the_qualified_steps_and_their_documents(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert "audit/check" in result.stdout and "audit/second" in result.stdout
-    assert ".ccpr/src/ccpr/data/phases/audit/check.md" in result.stdout
+    assert str(ccpr_data_dir(project_root) / "phases" / "audit/check.md") in result.stdout
 
 
 def test_status_shows_the_qualified_steps_with_their_agents(tmp_path):

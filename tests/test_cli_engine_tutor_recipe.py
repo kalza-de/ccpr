@@ -2,7 +2,7 @@
 (IC-27) -- not a fixture copy -- through the real `python -m ccpr` entry
 point as a subprocess.
 
-Unlike every other `test_cli_engine_*` module, the `.ccpr/` layout
+Unlike every other `test_cli_engine_*` module, the ccpr copy
 built here (`_make_real_project()`, `make_project(source_root=
 SHIPPED_DATA_ROOT)`) copies the shipped data under `src/ccpr/data/`
 (`agents/`, `recipes/` and `phases/`), not `tests/fixtures/engine_cli/`'s fixture set
@@ -12,7 +12,7 @@ just in engine behaviour) would fail these tests.
 
 import json
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, SHIPPED_DATA_ROOT, make_project, run_ccpr
+from _cli_engine_test_helpers import DEFAULT_CONFIG, SHIPPED_DATA_ROOT, ccpr_data_dir, make_project, run_ccpr
 
 
 def _make_real_project(tmp_path, *, config=DEFAULT_CONFIG):
@@ -39,7 +39,7 @@ def test_tutor_recipe_walks_start_to_close_via_the_cli(tmp_path):
         "phase": "explain",
         "steps": ["explain"],
         "agents": {"explain": "orchestrator"},
-        "documents": {"explain": ".ccpr/src/ccpr/data/phases/explain/explain.md"},
+        "documents": {"explain": str(ccpr_data_dir(project_root) / "phases" / "explain/explain.md")},
         "constraints": {},
     }
 

@@ -6,10 +6,9 @@ project-root/config/resolution lookup every engine CLI subcommand
 command's error/warning path should go through -- pentest MEDIUM-002
 round 3, see IC-58 commit history).
 
-Both `UsageError` branches are exercised directly here, in-process,
-rather than through one of the eight subcommands that happen to wrap
-them -- the branches themselves live in this one shared function, not
-in any subcommand.
+The project-root branches are exercised directly here, in-process,
+rather than through one of the subcommands that happen to wrap them --
+they live in this one shared function, not in any subcommand.
 """
 
 from pathlib import Path
@@ -17,40 +16,85 @@ from pathlib import Path
 import pytest
 
 from ccpr.commands import context
+from ccpr.engine import gitops
+
+from _cli_engine_test_helpers import init_repo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _git_project(root):
+    return init_repo(root).resolve()
 
 
 def test_build_context_rejects_a_project_flag_that_is_not_a_directory(tmp_path):
     not_a_dir = tmp_path / "does-not-exist"
 
-    with pytest.raises(context.UsageError, match="no such directory"):
+    with pytest.raises(gitops.ProjectRootError, match="does not exist") as excinfo:
         context.build_context(REPO_ROOT, project=not_a_dir)
+
+    assert "does-not-exist" in str(excinfo.value)
 
 
 def test_build_context_rejects_a_project_flag_pointing_at_a_file(tmp_path):
     a_file = tmp_path / "some-file.txt"
     a_file.write_text("x", encoding="utf-8")
 
-    with pytest.raises(context.UsageError, match="no such directory"):
+    with pytest.raises(gitops.ProjectRootError, match="not a directory"):
         context.build_context(REPO_ROOT, project=a_file)
 
 
-def test_build_context_cannot_auto_detect_the_project_root_without_project_flag():
-    # ccpr's own dev checkout (this repo) is not laid out as a `.ccpr/`
-    # submodule -- REPO_ROOT.name is "ccpr", not ".ccpr" -- so
-    # detect_project_root() has nothing to key on without --project.
-    with pytest.raises(context.UsageError, match="could not determine the project root"):
-        context.build_context(REPO_ROOT, project=None)
+def test_build_context_without_project_flag_and_outside_a_git_repository_is_an_error_naming_the_directory(tmp_path):
+    with pytest.raises(gitops.ProjectRootError, match="not inside a git repository") as excinfo:
+        context.build_context(REPO_ROOT, project=None, env={})
+
+    assert str(tmp_path) in str(excinfo.value)
+
+
+def test_build_context_without_project_flag_uses_the_working_directory_resolved_to_the_main_checkout(
+    tmp_path, monkeypatch
+):
+    project = _git_project(tmp_path / "project")
+    (project / "sub").mkdir()
+    monkeypatch.chdir(project / "sub")
+
+    ctx = context.build_context(REPO_ROOT, project=None, env={})
+
+    assert ctx.project_root == project
+
+
+def test_build_context_prefers_claude_project_dir_over_the_working_directory(tmp_path):
+    project = _git_project(tmp_path / "project")
+
+    ctx = context.build_context(REPO_ROOT, project=None, env={"CLAUDE_PROJECT_DIR": str(project)})
+
+    assert ctx.project_root == project
+
+
+def test_build_context_resolves_a_project_flag_to_the_main_checkout(tmp_path):
+    project = _git_project(tmp_path / "project")
+    (project / "sub").mkdir()
+
+    ctx = context.build_context(REPO_ROOT, project=project / "sub")
+
+    assert ctx.project_root == project
 
 
 def test_build_context_succeeds_with_an_explicit_project_directory(tmp_path):
-    project = tmp_path / "project"
-    project.mkdir()
+    project = _git_project(tmp_path / "project")
 
     ctx = context.build_context(REPO_ROOT, project=project)
 
     assert ctx.project_root == project
+
+
+def test_a_project_root_error_is_a_usage_error_exit_code_with_the_message_on_stderr(tmp_path, capsys):
+    exit_code = context.failure_exit_code("ccpr fixture", gitops.ProjectRootError(f"{tmp_path} is not inside a git repository"))
+
+    assert exit_code == context.EXIT_USAGE_ERROR
+    err = capsys.readouterr().err
+    assert err.startswith("ccpr fixture: error: ")
+    assert str(tmp_path) in err
 
 
 # -- print_error / print_notice / print_warning ---------------------------

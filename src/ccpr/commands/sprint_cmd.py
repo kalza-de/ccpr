@@ -55,8 +55,7 @@ def _run_start(args, ccpr_root):
 
 def _run_list(args, ccpr_root):
     ctx = context.build_context(ccpr_root, project=args.project)
-    if ctx.config is None:
-        raise context.UsageError("no ccpr.config.yml found -- work_items.provider is not configured")
+    context.require_config(ctx)
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items, project_key=_project_key(ctx))
     sprints = provider.list_sprints()
     if args.json:
@@ -75,8 +74,7 @@ def _item_summary(item):
 
 def _run_next_item(args, ccpr_root):
     ctx = context.build_context(ccpr_root, project=args.project)
-    if ctx.config is None:
-        raise context.UsageError("no ccpr.config.yml found -- work_items.provider is not configured")
+    context.require_config(ctx)
     run_id = context.resolve_run_id(ctx, args.run)
     sprint = runs_mod.load_run(ctx.project_root, run_id).sprint
     if sprint is None:
@@ -165,8 +163,7 @@ def _run_run(args, ccpr_root):
     if args.timeout <= 0:
         raise context.UsageError("--timeout must be positive")
     ctx = context.build_context(ccpr_root, project=args.project)
-    if ctx.config is None:
-        raise context.UsageError("no ccpr.config.yml found -- work_items.provider is not configured")
+    context.require_config(ctx)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
     claude_bin = sprintrun.find_claude()
     with _terminate_like_ctrl_c():

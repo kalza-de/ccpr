@@ -52,7 +52,7 @@ with open(os.environ["FAKE_CLAUDE_LOG"], "a", encoding="utf-8") as log:
 scenario = json.loads(os.environ.get("FAKE_CLAUDE_SCENARIO", "{}"))
 match = re.search(r"exactly one item: (\S+)\.", prompt)
 key = match.group(1) if match else "final"
-ccpr_src = os.path.join(os.getcwd(), ".ccpr", "src")
+ccpr_src = os.path.join(os.path.dirname(os.getcwd()), "ccpr", "src")
 
 
 def ccpr_run(*args):

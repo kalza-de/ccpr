@@ -1,5 +1,5 @@
 """How the subprocess tests launch ccpr: `python -m ccpr`, imported from the
-`.ccpr/src` copy of the project under test.
+copy of the project under test (`<tmp>/ccpr/src`, next to the project).
 """
 
 import subprocess

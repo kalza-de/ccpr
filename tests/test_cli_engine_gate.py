@@ -8,7 +8,7 @@ import sys
 from ccpr.commands import context, gate_cmd, runs_cmd, steps_cmd
 from ccpr.engine import gitops, runs as runs_mod
 
-from _cli_engine_test_helpers import ccpr_data_dir, git, make_project, run_ccpr, use_copy_data
+from _cli_engine_test_helpers import ccpr_copy_root, ccpr_data_dir, git, make_project, run_ccpr, use_copy_data
 
 
 def _start_and_reach_triage_gate(project_root):
@@ -170,7 +170,8 @@ def test_gate_reports_a_clean_error_when_the_workitems_provider_is_unavailable(t
     # or fixture recipe declares a workitems criterion yet (IC-17's
     # S2 slice only wires the criterion type into the engine).
     project_root = make_project(tmp_path)
-    ccpr_root = project_root / ".ccpr"
+    monkeypatch.chdir(project_root)
+    ccpr_root = ccpr_copy_root(project_root)
     run_ccpr(project_root, "runs", "start", "bugfix")
 
     def _boom(*args, **kwargs):
@@ -190,7 +191,8 @@ def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_pa
     must surface as a clean engine error, not a traceback.
     """
     project_root = make_project(tmp_path)
-    ccpr_root = project_root / ".ccpr"
+    monkeypatch.chdir(project_root)
+    ccpr_root = ccpr_copy_root(project_root)
     use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "close-git-error-session")
     assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
@@ -217,7 +219,8 @@ def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_pa
 
 def test_gate_prompts_interactively_for_a_pending_manual_criterion(tmp_path, monkeypatch, capsys):
     project_root = make_project(tmp_path)
-    ccpr_root = project_root / ".ccpr"
+    monkeypatch.chdir(project_root)
+    ccpr_root = ccpr_copy_root(project_root)
     use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "interactive-test-session")
     assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
@@ -237,7 +240,8 @@ def test_gate_prompts_interactively_for_a_pending_manual_criterion(tmp_path, mon
 
 def test_gate_non_interactive_flag_skips_the_prompt_even_with_a_tty(tmp_path, monkeypatch, capsys):
     project_root = make_project(tmp_path)
-    ccpr_root = project_root / ".ccpr"
+    monkeypatch.chdir(project_root)
+    ccpr_root = ccpr_copy_root(project_root)
     use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "interactive-test-session")
     assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
@@ -279,8 +283,8 @@ def test_a_command_criterion_runs_exactly_once_per_gate_invocation(tmp_path):
         ),
         encoding="utf-8",
     )
-    git(project_root / ".ccpr", "add", "-A")
-    git(project_root / ".ccpr", "commit", "-q", "-m", "triage gate runs a counted command")
+    git(ccpr_copy_root(project_root), "add", "-A")
+    git(ccpr_copy_root(project_root), "commit", "-q", "-m", "triage gate runs a counted command")
     _start_and_reach_triage_gate(project_root)
 
     result = run_ccpr(project_root, "gate", "--json")
@@ -300,7 +304,7 @@ def _add_pathless_artifact_criterion_to_triage(project_root):
         ),
         encoding="utf-8",
     )
-    git(project_root / ".ccpr", "commit", "-qam", "mixed triage gate")
+    git(ccpr_copy_root(project_root), "commit", "-qam", "mixed triage gate")
 
 
 def test_gate_judge_refuses_a_manual_criterion_and_names_gate_manual(tmp_path):

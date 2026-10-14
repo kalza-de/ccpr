@@ -54,18 +54,20 @@ def test_a_writing_command_works_on_an_ordinary_branch_and_on_a_detached_head(tm
     assert run_ccpr(project_root, "item", "set", item, "--title", "two").returncode == 0
 
 
-def test_ccpr_run_against_an_item_worktree_commits_nothing_on_the_item_branch(tmp_path):
-    # The reviewer's discriminator: `cd <worktree> && ccpr item ask <id> x`.
+def test_ccpr_run_against_an_item_worktree_acts_on_the_main_checkout_and_commits_nothing_on_the_item_branch(tmp_path):
+    # The reviewer's discriminator: `cd <worktree> && ccpr item set <id> ...`.
+    # The project root is the main checkout, so the write lands there.
     project_root, item = _project_with_sprint_item(tmp_path)
     worktree = tmp_path / "wt"
     git(project_root, "worktree", "add", "-q", "-b", "item/" + item, str(worktree), "HEAD")
-    before = _head(worktree)
+    before_worktree, before_main = _head(worktree), _head(project_root)
 
     result = run_ccpr(project_root, "item", "set", item, "--title", "from the worktree", "--project", str(worktree))
 
-    assert result.returncode == 1
-    assert "main checkout" in result.stderr
-    assert _head(worktree) == before
+    assert result.returncode == 0, result.stderr
+    assert _head(worktree) == before_worktree
+    assert _head(project_root) != before_main
+    assert "from the worktree" in run_ccpr(project_root, "item", "show", item).stdout
 
 
 def test_a_linked_worktree_on_another_branch_stays_supported(tmp_path):
@@ -73,7 +75,10 @@ def test_a_linked_worktree_on_another_branch_stays_supported(tmp_path):
     worktree = tmp_path / "wt"
     git(project_root, "worktree", "add", "-q", "-b", "scratch", str(worktree), "HEAD")
 
+    before_main = _head(project_root)
+
     result = run_ccpr(project_root, "item", "set", item, "--title", "ok", "--project", str(worktree))
 
     assert result.returncode == 0, result.stderr
-    assert subprocess.run(["git", "-C", str(worktree), "log", "-1", "--format=%s"], capture_output=True, text=True).stdout.startswith("chore(ccpr)")
+    assert _head(project_root) != before_main
+    assert subprocess.run(["git", "-C", str(project_root), "log", "-1", "--format=%s"], capture_output=True, text=True).stdout.startswith("chore(ccpr)")

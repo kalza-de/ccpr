@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from _cli_engine_test_helpers import _ignore_packaged_data, ccpr_argv, ccpr_env
+from _cli_engine_test_helpers import _ignore_packaged_data, ccpr_argv, ccpr_env, init_repo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -31,11 +31,12 @@ def _data(root):
     return root / "src" / "ccpr" / "data"
 
 
-def _run_ccpr_check(root, *args):
+def _run_ccpr_check(root, *args, cwd=None):
     return subprocess.run(
         ccpr_argv("check", *args),
         capture_output=True,
         text=True,
+        cwd=cwd,
         env=ccpr_env(root / "src"),
     )
 
@@ -49,7 +50,8 @@ def test_check_with_no_paths_reports_a_resolver_cross_file_error():
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
-        root = _make_ccpr_root(Path(tmp))
+        root = _make_ccpr_root(Path(tmp) / "ccpr")
+        project = init_repo(Path(tmp) / "project")
 
         # Individually valid files, but the phase manifest's team
         # references an agent that doesn't exist anywhere -- a
@@ -71,7 +73,7 @@ exit: []
 """,
         )
 
-        result = _run_ccpr_check(root)
+        result = _run_ccpr_check(root, cwd=project)
 
         assert result.returncode == 1
         assert "ghost-agent" in result.stdout
@@ -82,7 +84,8 @@ def test_check_with_no_paths_and_no_cross_file_errors_exits_zero():
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
-        root = _make_ccpr_root(Path(tmp))
+        root = _make_ccpr_root(Path(tmp) / "ccpr")
+        project = init_repo(Path(tmp) / "project")
 
         _write(
             _data(root) / "agents" / "dev.md",
@@ -125,7 +128,7 @@ phases:
 """,
         )
 
-        result = _run_ccpr_check(root)
+        result = _run_ccpr_check(root, cwd=project)
 
         assert result.returncode == 0
         assert "0 error(s)" in result.stdout
@@ -171,7 +174,8 @@ def test_check_with_no_paths_does_not_double_report_a_per_file_schema_error():
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
-        root = _make_ccpr_root(Path(tmp))
+        root = _make_ccpr_root(Path(tmp) / "ccpr")
+        project = init_repo(Path(tmp) / "project")
 
         _write(
             _data(root) / "recipes" / "broken.md",
@@ -190,26 +194,25 @@ Missing the required `summary` field.
 """,
         )
 
-        result = _run_ccpr_check(root)
+        result = _run_ccpr_check(root, cwd=project)
 
         assert result.returncode == 1
         assert "1 file(s) checked, 1 error(s)" in result.stdout
         assert result.stdout.count("summary") == 1
 
 
-def test_check_detects_project_root_from_a_dot_ccpr_submodule_layout():
-    # The normal deployment shape: ccpr checked out at <project>/.ccpr/,
-    # with .ccpr-local/ living next to it at the project root, not
-    # inside .ccpr/ itself. Project-root detection and the resulting
-    # .ccpr-local lookup are both project-root-relative -- proven here
-    # by an error that only surfaces if a recipe from that
-    # project-root-relative .ccpr-local/ was actually loaded and
+def test_check_finds_the_project_root_from_a_subdirectory_of_the_project():
+    # The project root is found from the working directory (here a
+    # subdirectory), not from where ccpr's code lives; `.ccpr-local/` is
+    # project-root-relative -- proven here by an error that only surfaces if
+    # a recipe from the project root's `.ccpr-local/` was actually loaded and
     # cross-checked.
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
-        project_root = Path(tmp)
-        ccpr_dir = project_root / ".ccpr"
+        project_root = init_repo(Path(tmp) / "project")
+        (project_root / "sub").mkdir()
+        ccpr_dir = Path(tmp) / "ccpr"
         _make_ccpr_root(ccpr_dir)
 
         _write(
@@ -245,7 +248,7 @@ phases:
 """,
         )
 
-        result = _run_ccpr_check(ccpr_dir)
+        result = _run_ccpr_check(ccpr_dir, cwd=project_root / "sub")
 
         assert result.returncode == 1
         assert "nonexistent-phase" in result.stdout
@@ -256,8 +259,8 @@ def test_check_in_a_project_whose_config_has_no_commands_yet_exits_zero():
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
-        project = Path(tmp)
-        root = _make_ccpr_root(project / ".ccpr")
+        project = init_repo(Path(tmp) / "project")
+        root = _make_ccpr_root(Path(tmp) / "ccpr")
         _write(project / "ccpr.config.yml", "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n")
         # `commands` stays empty until the planning phase writes it, so a
         # phase that runs the `tests` command must not fail the check.
@@ -279,7 +282,7 @@ exit:
 """,
         )
 
-        result = _run_ccpr_check(root)
+        result = _run_ccpr_check(root, cwd=project)
 
         assert result.returncode == 0, result.stdout
         assert "0 error(s)" in result.stdout

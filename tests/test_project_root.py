@@ -5,6 +5,7 @@ the working directory).
 """
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -124,6 +125,7 @@ def test_outside_a_git_repository_is_an_error_naming_the_start_directory(tmp_pat
         gitops.project_root(plain, env={})
 
     assert "not inside a git repository" in str(excinfo.value)
+    assert isinstance(excinfo.value, gitops.NotAGitRepositoryError)
 
 
 def test_separate_git_dir_is_an_error_naming_the_start_directory(tmp_path):
@@ -135,6 +137,7 @@ def test_separate_git_dir_is_an_error_naming_the_start_directory(tmp_path):
         gitops.project_root(work, env={})
 
     assert "not named .git" in str(excinfo.value)
+    assert not isinstance(excinfo.value, gitops.NotAGitRepositoryError)
 
 
 def test_submodule_is_an_error_naming_the_start_directory(tmp_path):
@@ -146,3 +149,10 @@ def test_submodule_is_an_error_naming_the_start_directory(tmp_path):
         gitops.project_root(outer / "sub", env={})
 
     assert "not named .git" in str(excinfo.value)
+
+
+def test_start_directory_is_the_project_argument_then_claude_project_dir_then_cwd(tmp_path):
+    cwd = tmp_path / "cwd"
+    assert gitops.start_directory(tmp_path / "p", env={"CLAUDE_PROJECT_DIR": "/e"}, cwd=cwd) == tmp_path / "p"
+    assert gitops.start_directory(env={"CLAUDE_PROJECT_DIR": "/e"}, cwd=cwd) == Path("/e")
+    assert gitops.start_directory(env={"CLAUDE_PROJECT_DIR": ""}, cwd=cwd) == cwd

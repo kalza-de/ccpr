@@ -9,7 +9,15 @@ import os
 
 import pytest
 
-from _cli_engine_test_helpers import ccpr_data_dir, ccpr_data_dir_of, git, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import (
+    ccpr_copy_root,
+    ccpr_data_dir,
+    ccpr_data_dir_of,
+    git,
+    make_project,
+    run_ccpr,
+    run_step_done,
+)
 from ccpr.engine import runs
 
 ENV = dict(os.environ, CCPR_SESSION_ID="drift-test-session")
@@ -34,7 +42,7 @@ def _start_and_drift(tmp_path):
     started = run_ccpr(project_root, "runs", "start", "bugfix", "--json", env=ENV)
     assert started.returncode == 0, started.stderr
     run_id = json.loads(started.stdout)["run"]
-    git(project_root / ".ccpr", "commit", "-q", "--allow-empty", "-m", "ccpr moves on")
+    git(ccpr_copy_root(project_root), "commit", "-q", "--allow-empty", "-m", "ccpr moves on")
     return project_root, run_id
 
 
@@ -108,7 +116,7 @@ def test_status_says_nothing_and_has_a_null_field_without_drift(tmp_path):
 
 def test_status_names_head_the_runs_ref_and_the_confirm_command_under_drift(tmp_path):
     project_root, run_id = _start_and_drift(tmp_path)
-    head = git(project_root / ".ccpr", "rev-parse", "HEAD").strip()
+    head = git(ccpr_copy_root(project_root), "rev-parse", "HEAD").strip()
     run_ref = runs.load_run(project_root, run_id).ccpr_ref
 
     text = run_ccpr(project_root, "status", env=ENV)
@@ -137,10 +145,10 @@ def _drop_current_phase(root):
 @pytest.mark.parametrize("change", [_drop_recipe, _drop_current_phase], ids=["recipe gone", "phase gone"])
 def test_status_and_next_name_the_drift_and_the_way_out_when_the_recipe_or_phase_vanished(tmp_path, command, change):
     project_root, run_id = _start_and_drift(tmp_path)
-    change(project_root / ".ccpr")
-    git(project_root / ".ccpr", "add", "-A")
-    git(project_root / ".ccpr", "commit", "-q", "-m", "recipe changes")
-    head = git(project_root / ".ccpr", "rev-parse", "HEAD").strip()
+    change(ccpr_copy_root(project_root))
+    git(ccpr_copy_root(project_root), "add", "-A")
+    git(ccpr_copy_root(project_root), "commit", "-q", "-m", "recipe changes")
+    head = git(ccpr_copy_root(project_root), "rev-parse", "HEAD").strip()
 
     result = run_ccpr(project_root, *command, env=ENV)
 

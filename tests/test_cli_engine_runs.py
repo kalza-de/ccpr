@@ -2,7 +2,7 @@
 
 import json
 
-from _cli_engine_test_helpers import make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_copy_root, make_project, run_ccpr
 
 
 def test_runs_with_no_open_runs_prints_a_friendly_message(tmp_path):
@@ -230,7 +230,7 @@ def test_runs_bind_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_pat
 
     monkeypatch.setattr(runs_mod, "bind_work_item", _boom)
 
-    code = runs_cmd.run(["bind", "EPIC-1", "--project", str(project_root)], project_root / ".ccpr")
+    code = runs_cmd.run(["bind", "EPIC-1", "--project", str(project_root)], ccpr_copy_root(project_root))
 
     err = capsys.readouterr().err
     assert code == 1

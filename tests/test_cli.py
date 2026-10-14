@@ -13,18 +13,19 @@ from pathlib import Path
 
 import pytest
 
-from _cli_engine_test_helpers import ccpr_argv, ccpr_env
+from _cli_engine_test_helpers import ccpr_argv, ccpr_env, init_repo
 from ccpr.schema.check import DEFAULT_SCAN_DIRS
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CCPR_ENV = ccpr_env(REPO_ROOT / "src")
 
 
-def run_ccpr(*args):
+def run_ccpr(*args, cwd=None):
     return subprocess.run(
         ccpr_argv(*args),
         capture_output=True,
         text=True,
+        cwd=cwd,
         env=CCPR_ENV,
     )
 
@@ -135,7 +136,7 @@ def test_check_invalid_file_exits_one_with_a_path_line():
     assert str(FIXTURES / "recipes" / "invalid-recipe.md") in result.stdout
 
 
-def test_check_on_repo_discovers_the_shipped_agents_recipes_and_phases():
+def test_check_on_repo_discovers_the_shipped_agents_recipes_and_phases(tmp_path):
     # agents/ ships 15 subagent definitions (IC-25); recipes/ ships
     # the tutor recipe (IC-27); phases/ ships tutor's explain phase
     # (IC-27) plus the holistic-review and retro library phases
@@ -153,7 +154,7 @@ def test_check_on_repo_discovers_the_shipped_agents_recipes_and_phases():
     )
     assert expected_count > 0
 
-    result = run_ccpr("check")
+    result = run_ccpr("check", cwd=init_repo(tmp_path / "project"))
 
     assert result.returncode == 0
     assert f"{expected_count} file(s) checked, 0 error(s)" in result.stdout

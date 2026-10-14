@@ -7,7 +7,7 @@ import os
 import shutil
 import sys
 
-from ..paths import detect_project_root
+from ..engine import gitops
 from . import context
 
 START_PROMPT = "Orient me: report where this project stands and what you suggest next."
@@ -51,12 +51,10 @@ def run(
         context.print_error("ccpr start", "`claude` not found on PATH")
         return context.EXIT_ENGINE_ERROR
 
-    project_root = detect_project_root(ccpr_root)
-    if project_root is None:
-        context.print_error(
-            "ccpr start",
-            "could not determine the project root -- ccpr is not running from a .ccpr/ submodule layout",
-        )
+    try:
+        project_root = gitops.project_root()
+    except gitops.ProjectRootError as exc:
+        context.print_error("ccpr start", exc)
         return context.EXIT_USAGE_ERROR
 
     try:

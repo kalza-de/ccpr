@@ -17,6 +17,8 @@ import pytest
 
 from ccpr.schema.check import DEFAULT_SCAN_DIRS
 
+from _cli_engine_test_helpers import init_repo
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 pytestmark = pytest.mark.build
@@ -135,7 +137,10 @@ def test_installed_wheel_loads_the_hook_registry_through_data_root(installed_ven
 
 def test_installed_wheel_passes_ccpr_check(installed_venv, tmp_path):
     result = subprocess.run(
-        [str(installed_venv / "bin" / "ccpr"), "check"], cwd=str(tmp_path), capture_output=True, text=True
+        [str(installed_venv / "bin" / "ccpr"), "check"],
+        cwd=str(init_repo(tmp_path / "project")),
+        capture_output=True,
+        text=True,
     )
 
     shipped = sum(len(list((REPO_ROOT / "src" / "ccpr" / "data" / sub).rglob("*.md"))) for sub in DEFAULT_SCAN_DIRS)

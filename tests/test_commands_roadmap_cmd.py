@@ -2,7 +2,7 @@
 computed, read-only view of every milestone plus a trailing section for
 open items that aren't assigned to one. Calls `roadmap_cmd.run()`
 in-process against `--project <tmp_path>`, mirroring
-`test_commands_workitem_cmd.py` -- no `.ccpr/` submodule layout needed,
+`test_commands_workitem_cmd.py` -- no ccpr copy needed,
 this command never touches a run.
 """
 
@@ -16,6 +16,8 @@ import pytest
 
 from ccpr.commands import roadmap_cmd, workitem_cmd
 
+from _cli_engine_test_helpers import init_repo
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _ROOT_BYPASSES_PERMISSION_BITS = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -27,6 +29,7 @@ skip_unless_permission_bits_apply = pytest.mark.skipif(
 
 @pytest.fixture
 def project(tmp_path):
+    init_repo(tmp_path)
     (tmp_path / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n", encoding="utf-8"
     )
@@ -61,11 +64,16 @@ def add_milestone(project, name, *, target=None, capsys):
 # -- setup / provider resolution ---------------------------------------------
 
 
-def test_no_config_is_a_usage_error(tmp_path, capsys):
-    exit_code = roadmap_cmd.run(["--project", str(tmp_path)], REPO_ROOT)
+def test_no_config_is_a_usage_error_naming_the_project_root(tmp_path, capsys):
+    init_repo(tmp_path)
+    (tmp_path / "sub").mkdir()
+
+    exit_code = roadmap_cmd.run(["--project", str(tmp_path / "sub")], REPO_ROOT)
 
     assert exit_code == 2
-    assert "ccpr.config.yml" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "no ccpr.config.yml found" in err
+    assert str(tmp_path) in err
 
 
 def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_path, capsys):
@@ -74,6 +82,7 @@ def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_pat
     # mapping is required (see YouTrackWorkItemProvider's own
     # docstring), so this is still an engine-level "no usable provider"
     # error, just for a different concrete reason than before IC-58.
+    init_repo(tmp_path)
     (tmp_path / "ccpr.config.yml").write_text(
         "version: 1\n"
         "work_items:\n"

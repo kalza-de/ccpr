@@ -32,10 +32,10 @@ from pathlib import Path
 
 from .. import credentials
 import yaml
-from ..engine import gate
+from ..engine import gate, gitops
 from ..engine.workitems.youtrack import propose_mappings
 from ..atomic import write_atomic
-from ..paths import data_root, detect_project_root
+from ..paths import data_root
 from ..resolver import load_config
 from ..schema.check import CONFIG_FILENAME
 from ..schema.config import ProjectConfig, ProjectMeta, SetupAnswers
@@ -54,21 +54,8 @@ def run(argv, ccpr_root):
     return context.run_group(build_parser(), argv, ccpr_root)
 
 
-def _resolve_project_root(ccpr_root, project):
-    if project is not None:
-        project_root = Path(project)
-        if not project_root.is_dir():
-            raise context.UsageError(f"--project {project}: no such directory")
-        return project_root
-
-    project_root = detect_project_root(Path(ccpr_root))
-    if project_root is None:
-        raise context.UsageError("could not determine the project root -- pass --project <dir>")
-    return project_root
-
-
 def _add_project_flag(parser):
-    parser.add_argument("--project", metavar="<dir>", help="project root (default: auto-detected)")
+    parser.add_argument("--project", metavar="<dir>", help="start directory of the project root lookup (default: CLAUDE_PROJECT_DIR, else the working directory)")
 
 
 def _add_json_flag(parser):
@@ -84,7 +71,7 @@ def _configure_detect(parser):
 
 
 def _run_detect(args, ccpr_root):
-    project_root = _resolve_project_root(ccpr_root, args.project)
+    project_root = gitops.project_root(args.project)
     result = detect(project_root)
 
     if args.json:
@@ -130,7 +117,7 @@ def _configure_show(parser):
 
 
 def _run_show(args, ccpr_root):
-    project_root = _resolve_project_root(ccpr_root, args.project)
+    project_root = gitops.project_root(args.project)
     loaded = load_config(project_root)
     if loaded.path is None:
         if args.json:
@@ -190,7 +177,7 @@ def _run_propose_mappings(args, ccpr_root):
     from an argument or an answers file.
     """
     prog = "ccpr config propose-mappings"
-    project_root = _resolve_project_root(ccpr_root, args.project)
+    project_root = gitops.project_root(args.project)
     loaded = load_config(project_root)
     if loaded.path is None:
         context.print_error(prog, f"no {CONFIG_FILENAME} at {project_root / CONFIG_FILENAME} -- run `ccpr config write` first")
@@ -291,7 +278,7 @@ def _configure_write(parser):
 
 
 def _run_write(args, ccpr_root):
-    project_root = _resolve_project_root(ccpr_root, args.project)
+    project_root = gitops.project_root(args.project)
     answers_path = Path(args.answers)
     if not answers_path.is_file():
         print(f"ccpr config write: error: --answers {args.answers}: no such file", file=sys.stderr)

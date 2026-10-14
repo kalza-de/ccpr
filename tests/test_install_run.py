@@ -27,6 +27,10 @@ def git_project_root(tmp_path):
     return root
 
 
+def _no_prompt(prompt):
+    raise AssertionError(f"must not prompt: {prompt}")
+
+
 def _snapshot(project_root):
     files = {}
     for path in sorted(project_root.rglob("*")):
@@ -65,14 +69,29 @@ def test_settings_report_says_created_then_unchanged(ccpr_root, git_project_root
     assert any(m.startswith("settings.json: unchanged,") for m in second.messages)
 
 
-def test_non_git_project_non_interactive_fails_without_prompting(ccpr_root, tmp_path):
+def test_non_git_project_non_interactive_fails_without_prompting_and_without_a_git_init_hint(ccpr_root, tmp_path):
     project_root = tmp_path / "not-a-repo"
     project_root.mkdir()
 
-    outcome = run_init(ccpr_root, data_root=ccpr_root, project=project_root, non_interactive=True)
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=project_root, non_interactive=True, input_fn=_no_prompt)
 
     assert outcome.exit_code == EXIT_FAILURE
-    assert any("git" in e.lower() for e in outcome.errors)
+    assert any(str(project_root) in e and "not inside a git repository" in e for e in outcome.errors)
+    assert not any("git init" in e for e in outcome.errors)
+    assert not (project_root / ".git").exists()
+
+
+def test_non_git_project_without_a_terminal_fails_like_non_interactive(ccpr_root, tmp_path):
+    project_root = tmp_path / "not-a-repo"
+    project_root.mkdir()
+
+    outcome = run_init(
+        ccpr_root, data_root=ccpr_root, project=project_root, non_interactive=False, input_fn=_no_prompt, stdin_isatty=False
+    )
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert any(str(project_root) in e for e in outcome.errors)
+    assert not any("git init" in e for e in outcome.errors)
     assert not (project_root / ".git").exists()
 
 
@@ -91,29 +110,76 @@ def test_non_git_project_interactive_yes_runs_git_init_and_proceeds(ccpr_root, t
 
     assert outcome.exit_code == EXIT_OK, outcome.errors
     assert (project_root / ".git").is_dir()
+    assert outcome.project_root == project_root.resolve()
 
 
-def test_non_git_project_interactive_no_aborts(ccpr_root, tmp_path):
-    project_root = tmp_path / "declined"
-    project_root.mkdir()
+def test_the_git_init_prompt_names_the_resolved_absolute_path_of_the_start_directory(ccpr_root, tmp_path, monkeypatch):
+    (tmp_path / "real").mkdir()
+    monkeypatch.chdir(tmp_path)
+    prompts = []
 
     outcome = run_init(
         ccpr_root,
         data_root=ccpr_root,
-        project=project_root,
+        project=Path("real") / ".." / "real",
         non_interactive=False,
-        input_fn=lambda _prompt: "n",
+        input_fn=lambda prompt: prompts.append(prompt) or "n",
         stdin_isatty=True,
     )
 
     assert outcome.exit_code == EXIT_FAILURE
-    assert not (project_root / ".git").exists()
+    assert len(prompts) == 1
+    assert str((tmp_path / "real").resolve()) in prompts[0]
+    assert ".." not in prompts[0]
 
 
-def test_no_project_root_detectable_is_a_usage_error(ccpr_root):
-    outcome = run_init(ccpr_root, data_root=ccpr_root, project=None, non_interactive=True)
+def test_without_project_the_start_directory_is_claude_project_dir_then_the_working_directory(
+    ccpr_root, git_project_root, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(git_project_root))
+
+    from_env = run_init(ccpr_root, data_root=ccpr_root, project=None, non_interactive=True)
+
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR")
+    (git_project_root / "sub").mkdir()
+    monkeypatch.chdir(git_project_root / "sub")
+    from_cwd = run_init(ccpr_root, data_root=ccpr_root, project=None, non_interactive=True)
+
+    assert from_env.exit_code == EXIT_OK, from_env.errors
+    assert from_cwd.exit_code == EXIT_OK, from_cwd.errors
+    assert from_env.project_root == from_cwd.project_root == git_project_root.resolve()
+    assert not (git_project_root / "sub" / ".claude").exists()
+
+
+def test_without_project_outside_a_git_repository_the_error_names_the_working_directory(ccpr_root, tmp_path):
+    outcome = run_init(ccpr_root, data_root=ccpr_root, project=None, non_interactive=True, input_fn=_no_prompt)
+
+    assert outcome.exit_code == EXIT_FAILURE
+    assert any(str(tmp_path) in e for e in outcome.errors)
+
+
+def test_a_missing_project_directory_is_a_usage_error_without_the_git_init_offer(ccpr_root, tmp_path):
+    outcome = run_init(
+        ccpr_root, data_root=ccpr_root, project=tmp_path / "gone", non_interactive=False, input_fn=_no_prompt, stdin_isatty=True
+    )
 
     assert outcome.exit_code == EXIT_USAGE_ERROR
+    assert any("gone" in e and "does not exist" in e for e in outcome.errors)
+
+
+def test_a_separate_git_dir_project_is_a_usage_error_without_the_git_init_offer(ccpr_root, tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    subprocess.run(
+        ["git", "init", "-q", "--separate-git-dir", str(tmp_path / "elsewhere")], cwd=work, check=True, capture_output=True
+    )
+
+    outcome = run_init(
+        ccpr_root, data_root=ccpr_root, project=work, non_interactive=False, input_fn=_no_prompt, stdin_isatty=True
+    )
+
+    assert outcome.exit_code == EXIT_USAGE_ERROR
+    assert any(str(work) in e and "not named .git" in e for e in outcome.errors)
 
 
 def test_agent_conflict_fails_the_run(ccpr_root, git_project_root):

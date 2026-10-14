@@ -7,7 +7,8 @@ interactive recipe. This must be safe to run non-interactively on
 every clone and in CI, and idempotent (a second run changes nothing).
 
 Exit codes: 0 = ok, 1 = a setup step or the final self-test failed,
-2 = usage error (the project root couldn't be determined).
+2 = usage error (the project root couldn't be determined: no such directory, or
+a submodule / separate git directory).
 """
 
 import sys
@@ -19,7 +20,7 @@ from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
 from ccpr.install import settings as settings_mod
 from ccpr.install.self_test import REGISTRY_MISSING_REASON, self_test
-from ccpr.paths import DOT_CCPR_DIR_NAME, UnsafeStatePathError, detect_project_root
+from ccpr.paths import DOT_CCPR_DIR_NAME, UnsafeStatePathError
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry
 
@@ -52,8 +53,9 @@ class InitOutcome:
 def run_init(ccpr_root, *, data_root, project=None, non_interactive=False, input_fn=input, stdin_isatty=None):
     """Run `ccpr init` against `ccpr_root` (the ccpr checkout or installed package), shipping
     the agents and hook registry found in `data_root`.
-    `project` overrides project-root detection; `input_fn`/`stdin_isatty` are
-    test seams for the interactive `git init` prompt.
+    `project` is the start directory of the project-root lookup (default:
+    `CLAUDE_PROJECT_DIR`, else the working directory); `input_fn`/`stdin_isatty`
+    are test seams for the interactive `git init` prompt.
 
     Expected failures are typed and become a clean `EXIT_FAILURE`. The outer
     try/except is the backstop for anything else (a `PermissionError`, a
@@ -79,18 +81,15 @@ def run_init(ccpr_root, *, data_root, project=None, non_interactive=False, input
 
 
 def _run_init_steps(ccpr_root, *, data_root, project, non_interactive, input_fn, stdin_isatty):
-    ccpr_root = Path(ccpr_root)
-    project_root = Path(project) if project is not None else detect_project_root(ccpr_root)
-
-    if project_root is None:
-        return InitOutcome(
-            EXIT_USAGE_ERROR,
-            None,
-            errors=[
-                "could not determine the project root -- ccpr is not checked out as "
-                "a .ccpr/ submodule and no --project was given"
-            ],
-        )
+    start = gitops.start_directory(project)
+    try:
+        project_root = _resolve_root_offering_git_init(start, non_interactive, input_fn, stdin_isatty)
+    except gitops.NotAGitRepositoryError as exc:
+        return InitOutcome(EXIT_FAILURE, None, errors=[str(exc)])
+    except gitops.ProjectRootError as exc:
+        return InitOutcome(EXIT_USAGE_ERROR, None, errors=[str(exc)])
+    except _GitInitDeclined as exc:
+        return InitOutcome(EXIT_FAILURE, None, errors=[str(exc)])
 
     registry, registry_error = _load_registry(data_root)
     if registry_error is not None:
@@ -98,7 +97,7 @@ def _run_init_steps(ccpr_root, *, data_root, project, non_interactive, input_fn,
 
     messages = []
 
-    git_error = _ensure_git(project_root, non_interactive, input_fn, stdin_isatty)
+    git_error = _ensure_submodule_checked_out(project_root)
     if git_error is not None:
         return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[git_error])
 
@@ -166,21 +165,36 @@ def _settings_state(settings_result):
     return "updated" if settings_result.changed else "unchanged"
 
 
-def _ensure_git(project_root, non_interactive, input_fn, stdin_isatty):
-    """Returns an error message, or None if the project is ready."""
-    if not gitops.is_git_repo(project_root):
+class _GitInitDeclined(Exception):
+    """The human declined `git init`, or it failed."""
+
+
+def _resolve_root_offering_git_init(start, non_interactive, input_fn, stdin_isatty):
+    """The project root of `start`. Where `start` is in no git repository, an
+    interactive run offers `git init` there (the resolved `start` then becomes
+    the root); a non-interactive one raises `NotAGitRepositoryError`.
+    Raises `_GitInitDeclined` when the offer is declined or `git init` fails.
+    """
+    try:
+        return gitops.project_root(start)
+    except gitops.NotAGitRepositoryError:
         isatty = sys.stdin.isatty() if stdin_isatty is None else stdin_isatty
         if non_interactive or not isatty:
-            return f"{project_root} is not a git repository (re-run interactively, or `git init` it yourself first)"
+            raise
 
-        answer = input_fn(f"{project_root} is not a git repository. Run `git init` now? [y/N] ")
-        if str(answer).strip().lower() not in ("y", "yes"):
-            return "aborted -- a git repository is required"
+    resolved = start.resolve()
+    answer = input_fn(f"{resolved} is not inside a git repository. Run `git init` there and use it as the project root? [y/N] ")
+    if str(answer).strip().lower() not in ("y", "yes"):
+        raise _GitInitDeclined("aborted -- a git repository is required")
 
-        result = gitops.git_init(project_root)
-        if result.returncode != 0:
-            return f"git init failed: {result.stderr.strip()}"
+    result = gitops.git_init(resolved)
+    if result.returncode != 0:
+        raise _GitInitDeclined(f"git init failed: {result.stderr.strip()}")
+    return gitops.project_root(resolved)
 
+
+def _ensure_submodule_checked_out(project_root):
+    """Returns an error message, or None if the project is ready."""
     ccpr_dir = project_root / DOT_CCPR_DIR_NAME
     if gitops.is_empty_directory(ccpr_dir):
         result = gitops.submodule_update_init(project_root)

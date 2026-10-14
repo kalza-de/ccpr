@@ -24,12 +24,13 @@ import inspect
 from ccpr.commands import gate_cmd, inbox_cmd, runs_cmd, steps_cmd
 from ccpr import atomic as atomic_mod
 
-from _cli_engine_test_helpers import make_project, use_copy_data
+from _cli_engine_test_helpers import ccpr_copy_root, make_project, use_copy_data
 
 
 def test_every_state_write_originates_inside_ccpr_engine(tmp_path, monkeypatch):
     project_root = make_project(tmp_path)
-    ccpr_root = project_root / ".ccpr"
+    monkeypatch.chdir(project_root)
+    ccpr_root = ccpr_copy_root(project_root)
     use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "guard-test-session")
 

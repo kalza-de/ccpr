@@ -108,7 +108,7 @@ def test_check_and_help_work_during_a_merge(project_with_run):
     start_stopped_operation(project_root, "merge")
 
     assert run_ccpr(project_root, "--help").returncode == 0
-    assert run_ccpr(project_root, "check", ".ccpr/src/ccpr/data/recipes").returncode == 0
+    assert run_ccpr(project_root, "check", str(ccpr_data_dir(project_root) / "recipes")).returncode == 0
 
 
 def test_commands_in_a_project_that_is_not_a_git_repository_get_past_the_check_and_run_their_own_course(tmp_path):
@@ -119,9 +119,11 @@ def test_commands_in_a_project_that_is_not_a_git_repository_get_past_the_check_a
     added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium")
     init = run_ccpr(project_root, "init", "--non-interactive")
 
-    assert added.returncode == 0, added.stderr
+    for result in (added, init):  # each command's own refusal, not the guard's
+        assert "is not inside a git repository" in result.stderr
+        assert "in progress" not in result.stderr
+    assert added.returncode == 2
     assert init.returncode == 1
-    assert "is not a git repository" in init.stderr  # init's own refusal, not the guard's
 
 
 def test_init_is_refused_during_a_merge_in_an_existing_repository(project_with_run):

@@ -1,7 +1,7 @@
 """Tests for `ccpr item add|show|list|set` and `ccpr milestone add|list`
 (`ccpr.commands.workitem_cmd`). Calls `run_item()`/`run_milestone()`
 in-process against `--project <tmp_path>`, mirroring
-`test_commands_config_cmd.py` -- no `.ccpr/` submodule layout needed,
+`test_commands_config_cmd.py` -- no ccpr copy needed,
 these commands never touch a run.
 """
 
@@ -14,6 +14,8 @@ import pytest
 
 from ccpr.commands import workitem_cmd
 
+from _cli_engine_test_helpers import init_repo
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _ROOT_BYPASSES_PERMISSION_BITS = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -25,6 +27,7 @@ skip_unless_permission_bits_apply = pytest.mark.skipif(
 
 @pytest.fixture
 def project(tmp_path):
+    init_repo(tmp_path)
     (tmp_path / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n", encoding="utf-8"
     )
@@ -42,13 +45,16 @@ def run_milestone(project, subcommand, *args, ccpr_root=REPO_ROOT):
 # -- setup / provider resolution -----------------------------------------
 
 
-def test_no_config_is_a_usage_error(tmp_path, capsys):
-    exit_code = workitem_cmd.run_item(
-        ["list", "--project", str(tmp_path)], REPO_ROOT
-    )
+def test_no_config_is_a_usage_error_naming_the_project_root(tmp_path, capsys):
+    init_repo(tmp_path)
+    (tmp_path / "sub").mkdir()
+
+    exit_code = workitem_cmd.run_item(["list", "--project", str(tmp_path / "sub")], REPO_ROOT)
 
     assert exit_code == 2
-    assert "ccpr.config.yml" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "no ccpr.config.yml found" in err
+    assert str(tmp_path) in err
 
 
 def test_item_set_setup_error_is_reported_before_the_nothing_to_update_check(tmp_path, capsys):
@@ -56,6 +62,7 @@ def test_item_set_setup_error_is_reported_before_the_nothing_to_update_check(tmp
     # subcommand (right after argument parsing, before any field-flag
     # validation) -- otherwise the more fundamental "no config" problem
     # would be masked by the less useful "nothing to update" one.
+    init_repo(tmp_path)
     exit_code = workitem_cmd.run_item(["set", "wi-a1b2c3", "--project", str(tmp_path)], REPO_ROOT)
 
     assert exit_code == 2
@@ -70,6 +77,7 @@ def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_pat
     # mapping is required (see YouTrackWorkItemProvider's own
     # docstring), so this is still an engine-level "no usable provider"
     # error, just for a different concrete reason than before IC-58.
+    init_repo(tmp_path)
     (tmp_path / "ccpr.config.yml").write_text(
         "version: 1\n"
         "work_items:\n"

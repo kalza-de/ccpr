@@ -7,7 +7,7 @@ import subprocess
 import sys
 import warnings
 
-from _cli_engine_test_helpers import git, make_project, run_ccpr
+from _cli_engine_test_helpers import copy_src_root, git, make_project, run_ccpr
 from ccpr.engine import integrity, runs
 
 KILLED_AFTER_THE_WRITE = """
@@ -21,7 +21,7 @@ sys.exit(main({argv!r}))
 
 
 def _run_killed_before_the_commit(project_root, *argv):
-    code = KILLED_AFTER_THE_WRITE.format(scripts=str(project_root / ".ccpr" / "src"), argv=list(argv))
+    code = KILLED_AFTER_THE_WRITE.format(scripts=str(copy_src_root(project_root)), argv=list(argv))
     return subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)
 
 
@@ -90,7 +90,7 @@ def test_a_close_killed_between_its_commit_and_the_tracker_mirror_names_the_item
     assert run_ccpr(project_root, "step", "done", "investigate").returncode == 0
     assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
     code = KILLED_BEFORE_THE_MIRROR.format(
-        scripts=str(project_root / ".ccpr" / "src"), argv=["gate-manual", "--judge", "exit[0]=pass"]
+        scripts=str(copy_src_root(project_root)), argv=["gate-manual", "--judge", "exit[0]=pass"]
     )
 
     killed = subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)
@@ -117,7 +117,7 @@ sys.exit(main({argv!r}))
 def test_a_start_killed_before_its_run_file_exists_leaves_no_run_file_and_a_new_start_works(tmp_path):
     project_root = make_project(tmp_path)
     code = KILLED_BEFORE_THE_LINK.format(
-        scripts=str(project_root / ".ccpr" / "src"), argv=["runs", "start", "bugfix"]
+        scripts=str(copy_src_root(project_root)), argv=["runs", "start", "bugfix"]
     )
 
     killed = subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)
@@ -143,7 +143,7 @@ def test_status_names_the_lost_tracker_mirror_of_a_start_killed_after_its_commit
     added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium", "--json")
     item = json.loads(added.stdout)["fields"]["id"]
     code = KILLED_BEFORE_THE_START_MIRROR.format(
-        scripts=str(project_root / ".ccpr" / "src"), argv=["runs", "start", "bugfix", "--work-item", item]
+        scripts=str(copy_src_root(project_root)), argv=["runs", "start", "bugfix", "--work-item", item]
     )
 
     killed = subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)

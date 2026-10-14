@@ -2,7 +2,7 @@
 recipe (its `p0-discovery` to `p6-qa` phases) through the real
 `python -m ccpr` entry point as a subprocess.
 
-Like `test_cli_engine_bugfix_recipe.py`, the `.ccpr/` layout copies this
+Like `test_cli_engine_bugfix_recipe.py`, the ccpr copy holds this
 repo's own `agents/`, `recipes/` and `phases/` directories, so a
 regression in the shipped files themselves fails these tests.
 """

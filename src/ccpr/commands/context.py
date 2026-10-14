@@ -12,13 +12,12 @@ import traceback
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..engine import flow
+from ..engine import flow, gitops
 from ..engine import runs as runs_mod
 from ..engine import session as session_mod
 from ..engine.workitems import WorkItemError
 from ..errors import EngineError
 from ..paths import data_root as packaged_data_root
-from ..paths import detect_project_root
 from ..resolver import resolve_project
 from ..sessionid import UnsafeSessionId
 from ..text_safety import sanitize_for_terminal
@@ -113,25 +112,15 @@ def build_context(ccpr_root, *, project=None, env=None, data_root=None):
     recipe/phase across all sources. `data_root` is where ccpr's own
     agents/recipes/phases are read from; default: the packaged data.
 
-    Raises `UsageError` if `--project` is not a directory, or if none was given
-    and no project root can be auto-detected (not a `.ccpr/` submodule layout),
-    and `InvalidConfigError` if a config file exists but is invalid (a missing
+    The project root is `gitops.project_root()`: the main checkout of the git
+    repository containing `project` (else `CLAUDE_PROJECT_DIR`, else the working
+    directory). Raises `gitops.ProjectRootError` (exit 2) when there is none, and
+    `InvalidConfigError` if a config file exists but is invalid (a missing
     config is fine).
     """
     env = os.environ if env is None else env
     ccpr_root = Path(ccpr_root)
-
-    if project is not None:
-        project_root = Path(project)
-        if not project_root.is_dir():
-            raise UsageError(f"--project {project}: no such directory")
-    else:
-        project_root = detect_project_root(ccpr_root)
-        if project_root is None:
-            raise UsageError(
-                "could not determine the project root -- ccpr is not running from a "
-                ".ccpr/ submodule layout; pass --project <dir>"
-            )
+    project_root = gitops.project_root(project, env=env)
 
     config_load, resolution = resolve_project(data_root or packaged_data_root(), project_root)
     if config_load.error:
@@ -145,6 +134,16 @@ def build_context(ccpr_root, *, project=None, env=None, data_root=None):
         resolution=resolution,
         session_id=_safe_session_id(env),
     )
+
+
+def require_config(ctx):
+    """Refuse, as a usage error naming the project root, when the project has no
+    `ccpr.config.yml` (commands that need `work_items.provider`).
+    """
+    if ctx.config is None:
+        raise UsageError(
+            f"no ccpr.config.yml found in {ctx.project_root} -- work_items.provider is not configured"
+        )
 
 
 def resolve_run_id(ctx, explicit_run_id):
@@ -232,7 +231,7 @@ def _bind_session(ctx, run_id):
 
 def add_global_flags(parser):
     """`--project`, `--run`, `--json` -- shared by every engine command."""
-    parser.add_argument("--project", metavar="<dir>", help="project root (default: auto-detected)")
+    parser.add_argument("--project", metavar="<dir>", help="start directory of the project root lookup (default: CLAUDE_PROJECT_DIR, else the working directory)")
     parser.add_argument("--run", metavar="<run-id>", help="run id to act on (default: auto-selected)")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON instead of plain text")
     return parser
@@ -261,7 +260,7 @@ def print_notice(prog, exc):
 
 
 def failure_exit_code(prog, exc):
-    """Report a failed command and return its exit code: usage error 2, nothing to
+    """Report a failed command and return its exit code: usage error or no project root 2, nothing to
     do 3, a ccpr upgrade that needs a human 4, any other `EngineError` 1. Anything
     else is an unexpected exception: it is reported as an engine error naming its
     type, never as a bare traceback (`CCPR_DEBUG=1` adds the traceback). The one mapping from failure to code;
@@ -270,7 +269,7 @@ def failure_exit_code(prog, exc):
     if isinstance(exc, (NothingToDoError, runs_mod.NoCcprDriftError)):
         print_notice(prog, exc)
         return EXIT_NOTHING_TO_DO
-    if isinstance(exc, UsageError):
+    if isinstance(exc, (UsageError, gitops.ProjectRootError)):
         print_error(prog, exc)
         return EXIT_USAGE_ERROR
     if isinstance(exc, runs_mod.CcprDriftError):

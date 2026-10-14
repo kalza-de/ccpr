@@ -1,15 +1,11 @@
 """Shared test helpers for the engine CLI test modules (not collected by
 pytest itself -- imported explicitly, hence the leading underscore).
 
-Builds a real `.ccpr/` submodule layout under a fresh project root: the
-project root is one git repo, `.ccpr/` (this repo's own
-`src/`, with a fixture `recipes/`/`phases/`/`agents/` tree as its packaged
-data) is a second, separate git repo nested inside it -- mirroring how ccpr is
-actually deployed (see `ccpr.paths.detect_project_root`) and matching
-what `ccpr.engine.runs.start()` requires: both the project root and
-the ccpr root must be git repositories with at least one commit
-(`gitops.rev_parse_head()` is called on the ccpr root to pin
-`ccpr_ref`).
+Builds a fresh project root (one git repo) and, next to it, a ccpr copy
+(this repo's own `src/`, with a fixture `recipes/`/`phases/`/`agents/` tree as
+its packaged data) as a second, separate git repo. `ccpr.engine.runs.start()`
+requires both to be git repositories with at least one commit
+(`gitops.rev_parse_head()` is called on the ccpr root to pin `ccpr_ref`).
 """
 
 import os
@@ -57,13 +53,18 @@ def ccpr_data_dir_of(ccpr_root):
     return Path(ccpr_root) / "src" / "ccpr" / "data"
 
 
+def ccpr_copy_root(project_root):
+    """The root of the ccpr copy `make_project()` built: `ccpr/` next to the project."""
+    return Path(project_root).parent / "ccpr"
+
+
 def ccpr_data_dir(project_root):
-    """The packaged data directory of the `.ccpr/` copy `make_project()` built."""
-    return ccpr_data_dir_of(Path(project_root) / ".ccpr")
+    """The packaged data directory of the ccpr copy `make_project()` built."""
+    return ccpr_data_dir_of(ccpr_copy_root(project_root))
 
 
 def use_copy_data(monkeypatch, project_root):
-    """Make in-process engine commands read the `.ccpr/` copy's data (what
+    """Make in-process engine commands read the ccpr copy's data (what
     `python -m ccpr` from that copy would read), not this repo's shipped data.
     """
     from ccpr.commands import context
@@ -76,11 +77,10 @@ def _ignore_packaged_data(directory, names):
 
 
 def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_ROOT):
-    """A fresh `<tmp_path>/project` with a `.ccpr/` submodule layout:
+    """A fresh `<tmp_path>/project` plus a ccpr copy `<tmp_path>/ccpr`:
     this repo's own `src/` (the engine, without its shipped
     `ccpr/data/`) plus `source_root`'s `recipes/`/`phases/`/`agents/` tree
-    as the copy's `ccpr/data/`, both the project root and `.ccpr/`
-    committed as their own git repos.
+    as the copy's `ccpr/data/`, both committed as their own git repos.
 
     `source_root` defaults to `FIXTURE_CCPR_ROOT` (the fixture set every
     other engine CLI test module uses); pass `SHIPPED_DATA_ROOT` to walk
@@ -90,7 +90,7 @@ def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_RO
     Returns the project root `Path`.
     """
     project_root = tmp_path / "project"
-    ccpr_root = project_root / ".ccpr"
+    ccpr_root = ccpr_copy_root(project_root)
 
     init_repo(project_root)
     (project_root / "ccpr.config.yml").write_text(config, encoding="utf-8")
@@ -115,30 +115,34 @@ def ccpr_argv(*args):
 def ccpr_env(src_root, env=None):
     """`env` (default: the current environment) with `PYTHONPATH` pointing at
     `src_root`, so a launched ccpr imports from there and an installed or
-    editable ccpr cannot shadow it.
+    editable ccpr cannot shadow it. Without an explicit `env`, an inherited
+    `CLAUDE_PROJECT_DIR` is dropped: it would name the project root of whoever
+    runs the tests.
     """
     launched = dict(os.environ if env is None else env)
+    if env is None:
+        launched.pop("CLAUDE_PROJECT_DIR", None)
     launched["PYTHONPATH"] = str(src_root)
     return launched
 
 
 def copy_src_root(project_root):
-    """The `src/` directory of the `.ccpr/` copy `make_project()` built."""
-    return Path(project_root) / ".ccpr" / "src"
+    """The `src/` directory of the ccpr copy `make_project()` built."""
+    return ccpr_copy_root(project_root) / "src"
 
 
 def launch_kwargs(project_root, env=None):
     """The `cwd` and `env` every launch of ccpr against `project_root` shares:
-    the project root as working directory, ccpr imported from its `.ccpr/src`.
+    the project root as working directory, ccpr imported from the copy's `src`.
     """
     return {"cwd": str(project_root), "env": ccpr_env(copy_src_root(project_root), env)}
 
 
 def run_ccpr(project_root, *args, env=None):
-    """Run ccpr (`python -m ccpr`, imported from the project's `.ccpr/src`) as
+    """Run ccpr (`python -m ccpr`, imported from the copy's `src`) as
     a subprocess against `project_root`. No `--project` is passed --
-    project-root detection is exercised the same way a real deployment would
-    use it.
+    project-root detection (working directory = project) is exercised the same
+    way a real deployment would use it.
     """
     return subprocess.run(ccpr_argv(*args), capture_output=True, text=True, **launch_kwargs(project_root, env))
 

@@ -106,7 +106,7 @@ def test_detect_unknown_project_dir_is_a_usage_error(capsys, tmp_path):
     code, out, err = _run(capsys, "detect", "--project", str(tmp_path / "does-not-exist"))
 
     assert code == 2
-    assert "no such directory" in err
+    assert "does not exist" in err
 
 
 # ----------------------------------------------------------------- show

@@ -21,17 +21,18 @@ def _project_with_a_run_at_the_triage_gate(tmp_path):
     return project_root
 
 
-def test_runs_start_in_a_directory_that_is_not_a_git_repository_is_an_engine_error(tmp_path):
+def test_runs_start_in_a_directory_that_is_not_a_git_repository_is_a_usage_error_naming_it(tmp_path):
     project_root = make_project(tmp_path)
     not_a_repo = tmp_path / "plain"
     not_a_repo.mkdir()
 
     result = run_ccpr(project_root, "runs", "start", "bugfix", "--project", str(not_a_repo))
 
-    _assert_clean_failure(result, 1)
+    _assert_clean_failure(result, 2)
+    assert f"{not_a_repo} is not inside a git repository" in result.stderr
 
 
-def test_gate_when_git_state_is_gone_is_an_engine_error_not_a_traceback(tmp_path):
+def test_gate_when_git_state_is_gone_is_a_project_root_error_not_a_traceback(tmp_path):
     import shutil
 
     project_root = _project_with_a_run_at_the_triage_gate(tmp_path)
@@ -39,7 +40,8 @@ def test_gate_when_git_state_is_gone_is_an_engine_error_not_a_traceback(tmp_path
 
     result = run_ccpr(project_root, "gate")
 
-    _assert_clean_failure(result, 1)
+    _assert_clean_failure(result, 2)
+    assert "not inside a git repository" in result.stderr
 
 
 def test_an_unknown_command_is_a_usage_error_with_an_accurate_message(tmp_path):

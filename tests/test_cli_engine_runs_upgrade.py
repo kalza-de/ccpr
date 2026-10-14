@@ -5,7 +5,7 @@ ccpr checkout as it is now, which re-pins `ccpr_ref` and `recipe_version`.
 import json
 import os
 
-from _cli_engine_test_helpers import ccpr_data_dir_of, git, make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_copy_root, ccpr_data_dir_of, git, make_project, run_ccpr
 from ccpr.engine import runs
 
 ENV = dict(os.environ, CCPR_SESSION_ID="upgrade-test-session")
@@ -18,7 +18,7 @@ def _start(project_root, *extra):
 
 
 def _move_ccpr_head(project_root, *, bump_bugfix_version=False):
-    ccpr_root = project_root / ".ccpr"
+    ccpr_root = ccpr_copy_root(project_root)
     if bump_bugfix_version:
         recipe = ccpr_data_dir_of(ccpr_root) / "recipes" / "bugfix.md"
         recipe.write_text(recipe.read_text(encoding="utf-8").replace("version: 1\n", "version: 2\n", 1), encoding="utf-8")
@@ -91,7 +91,7 @@ def test_upgrade_takes_the_run_to_act_on_from_the_run_flag(tmp_path):
 
 
 def _commit_in_ccpr(project_root, message, edit):
-    ccpr_root = project_root / ".ccpr"
+    ccpr_root = ccpr_copy_root(project_root)
     edit(ccpr_root)
     git(ccpr_root, "add", "-A")
     git(ccpr_root, "commit", "-q", "-m", message)

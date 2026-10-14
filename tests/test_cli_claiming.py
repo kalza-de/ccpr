@@ -9,7 +9,7 @@ from ccpr.commands import runs_cmd, workitem_cmd
 from ccpr.engine import workitems
 
 from _claiming_test_helpers import AssigneeProvider
-from _cli_engine_test_helpers import make_project
+from _cli_engine_test_helpers import ccpr_copy_root, make_project
 
 
 @pytest.fixture
@@ -32,11 +32,11 @@ def _add_item(tracker, *, state="open", assignee=None):
 
 
 def _start(project, *args):
-    return runs_cmd.run(["start", "bugfix", "--project", str(project), *args], project / ".ccpr")
+    return runs_cmd.run(["start", "bugfix", "--project", str(project), *args], ccpr_copy_root(project))
 
 
 def _set(project, item_id, *args):
-    return workitem_cmd.run_item(["set", item_id, "--project", str(project), *args], project / ".ccpr")
+    return workitem_cmd.run_item(["set", item_id, "--project", str(project), *args], ccpr_copy_root(project))
 
 
 # -- runs start -------------------------------------------------------------

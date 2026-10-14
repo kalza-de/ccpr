@@ -2,7 +2,7 @@
 (IC-28) -- not a fixture copy -- through the real `python -m ccpr` entry
 point as a subprocess.
 
-Like `test_cli_engine_tutor_recipe.py` (IC-27), the `.ccpr/` layout
+Like `test_cli_engine_tutor_recipe.py` (IC-27), the ccpr copy
 built here (`_make_real_project()`, `make_project(source_root=
 SHIPPED_DATA_ROOT)`) copies the shipped data under `src/ccpr/data/`
 (`agents/`, `recipes/` and `phases/`), not `tests/fixtures/engine_cli/`'s fixture set

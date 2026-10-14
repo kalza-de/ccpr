@@ -52,8 +52,7 @@ def _setup(args, ccpr_root):
     provider; exit 1). Every `_run_*` catches both the same way.
     """
     ctx = context.build_context(ccpr_root, project=args.project)
-    if ctx.config is None:
-        raise context.UsageError("no ccpr.config.yml found -- work_items.provider is not configured")
+    context.require_config(ctx)
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
     return ctx, provider
 
