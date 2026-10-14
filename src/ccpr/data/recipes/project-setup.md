@@ -176,8 +176,9 @@ from the project's own config.
   name together with the `base_url` the answers give), and reports where
   that file lives.
   `ccpr.config.yml` is versioned and reviewed like code -- whoever can
-  edit it can also edit `.ccpr-local/`, so it must never be able to name an
-  arbitrary secret and host pair on its own.
+  edit it can also change `.ccpr-local/` and `.claude/` (settings, hooks,
+  rules), so it must never be able to name an arbitrary secret and host
+  pair on its own.
 - **A reconfigure always shows a diff before writing.** `write`'s
   `--dry-run` pass is not optional -- see `phases/setup/write.md`.
 - **One subagent, once.** Same as `tutor` otherwise: the orchestrator does
