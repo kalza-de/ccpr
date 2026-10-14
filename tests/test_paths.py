@@ -1,4 +1,4 @@
-"""Tests for `ccpr.paths` -- shared project-root detection and
+"""Tests for `ccpr.paths` -- the packaged data directory and
 `.ccpr-state` symlink-ancestor pinning (IC-61).
 """
 
@@ -9,19 +9,7 @@ from pathlib import Path
 import pytest
 
 from ccpr.errors import EngineError
-from ccpr.paths import STATE_DIRNAME, UnsafeStatePathError, data_root, detect_project_root, verify_state_dir
-
-
-def test_parent_of_dot_ccpr_is_the_project_root():
-    ccpr_root = Path("/some/project/.ccpr")
-
-    assert detect_project_root(ccpr_root) == Path("/some/project")
-
-
-def test_non_dot_ccpr_directory_name_has_no_detected_project_root():
-    ccpr_root = Path("/checkouts/ccpr-dev")
-
-    assert detect_project_root(ccpr_root) is None
+from ccpr.paths import STATE_DIRNAME, UnsafeStatePathError, data_root, verify_state_dir
 
 
 def test_data_root_is_the_packaged_data_directory():

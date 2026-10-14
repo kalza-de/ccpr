@@ -1,8 +1,6 @@
-"""Shared project-root detection and `.ccpr-state` path safety.
+"""The packaged data directory and `.ccpr-state` path safety.
 
-Used both by `ccpr check` (to look up a project's `ccpr.config.yml`
-and `.ccpr-local/` override, see `ccpr.resolver`) and by `ccpr init`
-(to know where to write `.claude/`, `.ccpr-local/`, `.ccpr-state/`).
+The project root itself comes from `ccpr.engine.gitops.project_root`.
 """
 
 from .errors import EngineError
@@ -27,15 +25,6 @@ def data_root():
     if not isinstance(root, Path) or not root.is_dir():
         raise EngineError(f"ccpr's packaged data is not a directory on the filesystem: {root}")
     return root
-
-
-def detect_project_root(ccpr_root):
-    """The parent of `.ccpr/` when ccpr runs as a submodule, else None.
-
-    Only the exact directory name `.ccpr` is recognised; callers fall
-    back to `--project` or narrow what they do without a project root.
-    """
-    return ccpr_root.parent if ccpr_root.name == DOT_CCPR_DIR_NAME else None
 
 
 class UnsafeStatePathError(EngineError):
