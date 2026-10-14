@@ -61,6 +61,7 @@ def test_a_writing_command_from_a_worktree_subdirectory_ingests_in_the_main_chec
     real.parent.mkdir(parents=True)
     real.write_text(_ENTRY, encoding="utf-8")
     main_head = git(project_root, "rev-parse", "HEAD").strip()
+    main_branch = git(project_root, "branch", "--show-current").strip()
 
     result = _run_in(subdirectory, project_root, "inbox", "ingest", "--json")
 
@@ -69,7 +70,7 @@ def test_a_writing_command_from_a_worktree_subdirectory_ingests_in_the_main_chec
     assert not real.exists()
     assert list((project_root / ".ccpr-state" / "inbox" / "entries").iterdir())
     assert _subjects(project_root, main_head + "..HEAD")[0].startswith("chore(ccpr)")
-    assert git(project_root, "rev-list", "--count", "main..item/x").strip() == "0"
+    assert git(project_root, "rev-list", "--count", f"{main_branch}..item/x").strip() == "0"
     assert decoy.read_text(encoding="utf-8") == _ENTRY
     assert not (worktree / ".ccpr-state" / "inbox" / "entries").exists()
 

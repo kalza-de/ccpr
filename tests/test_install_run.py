@@ -131,6 +131,7 @@ def test_the_git_init_prompt_names_the_resolved_absolute_path_of_the_start_direc
     assert len(prompts) == 1
     assert str((tmp_path / "real").resolve()) in prompts[0]
     assert ".." not in prompts[0]
+    assert not (tmp_path / "real" / ".git").exists()
 
 
 def test_without_project_the_start_directory_is_claude_project_dir_then_the_working_directory(

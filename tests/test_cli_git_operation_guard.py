@@ -126,6 +126,27 @@ def test_commands_in_a_project_that_is_not_a_git_repository_get_past_the_check_a
     assert init.returncode == 2
 
 
+def test_a_writing_command_from_a_linked_worktree_is_refused_while_a_merge_is_stopped_in_the_main_checkout(
+    project_with_run, tmp_path
+):
+    project_root, item = project_with_run
+    worktree = tmp_path / "project.worktrees" / "x"
+    git(project_root, "worktree", "add", "-q", str(worktree), "-b", "item/x")
+    (worktree / "deep").mkdir()
+    start_stopped_operation(project_root, "merge")
+    before = _snapshot(project_root)
+    worktree_head = git(worktree, "rev-parse", "HEAD")
+
+    result = _run_from_elsewhere(project_root, worktree / "deep", "item", "set", item, "--state", "done")
+
+    assert result.returncode != 0
+    assert "a merge is in progress" in result.stderr
+    assert str(project_root.resolve()) in result.stderr
+    assert "--abort" in result.stderr
+    assert _snapshot(project_root) == before
+    assert git(worktree, "rev-parse", "HEAD") == worktree_head
+
+
 def test_init_is_refused_during_a_merge_in_an_existing_repository(project_with_run):
     project_root, _item = project_with_run
     start_stopped_operation(project_root, "merge")
