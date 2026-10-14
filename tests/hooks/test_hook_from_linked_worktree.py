@@ -8,19 +8,14 @@ built explicitly: `CLAUDE_PROJECT_DIR` is set only where the case says so.
 
 import json
 import os
-import sys
-from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import run_guard_case  # noqa: E402
-from test_team_guard import _new_project, _start_run  # noqa: E402
+from helpers import new_project, run_guard_case, start_run
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from _engine_test_helpers import git  # noqa: E402
+from _engine_test_helpers import git
 
-from ccpr.engine import session  # noqa: E402
+from ccpr.engine import session
 
 SESSION = "sess-worktree"
 
@@ -33,8 +28,8 @@ def _env(*, project_dir=None):
 
 
 def _bound_project_with_worktree(tmp_path):
-    project = _new_project(tmp_path)
-    session.bind(project, SESSION, _start_run(project).run)
+    project = new_project(tmp_path)
+    session.bind(project, SESSION, start_run(project).run)
     worktree = tmp_path / "project.worktrees" / "x"
     git(project, "worktree", "add", "-q", str(worktree), "-b", "item/x")
     subdirectory = worktree / "deep" / "er"

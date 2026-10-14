@@ -11,20 +11,15 @@ binding was found.
 import json
 import os
 import subprocess
-import sys
-from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from context_helpers import run_context_hook_case  # noqa: E402
-from helpers import run_guard_case  # noqa: E402
-from test_team_guard import _new_project, _start_run  # noqa: E402
+from context_helpers import run_context_hook_case
+from helpers import new_project, run_guard_case, start_run
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from _engine_test_helpers import git, init_repo  # noqa: E402
+from _engine_test_helpers import git, init_repo
 
-from ccpr.engine import session  # noqa: E402
+from ccpr.engine import session
 
 SESSION = "sess-root"
 
@@ -49,8 +44,8 @@ def _guard_payload(cwd):
 
 
 def _bound_project(tmp_path):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, SESSION, run_state.run)
     return project
 

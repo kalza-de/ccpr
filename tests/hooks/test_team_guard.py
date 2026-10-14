@@ -16,7 +16,6 @@ correctly, plus the read-only and timing properties that only make
 sense against a real subprocess.
 """
 
-from ccpr.paths import data_root
 import hashlib
 import json
 import os
@@ -27,107 +26,14 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import run_guard_case  # noqa: E402
+from helpers import bare_project, new_project, run_guard_case, start_run  # noqa: E402
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from _engine_test_helpers import init_repo  # noqa: E402
-
-from ccpr.engine import runs, session  # noqa: E402
-from ccpr.resolver import resolve  # noqa: E402
-
-REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+from ccpr.engine import session  # noqa: E402
 
 GUARD_COVERAGE = {
     "hook": "team-guard",
     "cases": {"allowed", "forbidden", "broken_input"},
 }
-
-RECIPE_MD = """---
-id: guard-test
-version: 1
-title: Guard Test
-summary: fixture recipe for the team guard's hook tests.
-work_item:
-  mode: none
-phases:
-  - use: impl-phase
----
-Fixture recipe.
-"""
-
-PHASE_MANIFEST_MD = """---
-id: impl-phase
-title: Impl Phase
-tags: []
-team:
-  - debugger
-  - senior-developer
-gate_by: code-reviewer
-inputs: []
-outputs: []
-steps: []
-exit:
-  - type: review
-    by: qa-tester
-    check: "exit review"
----
-Fixture phase.
-"""
-
-DOD_RECIPE_MD = """---
-id: guard-test-dod
-version: 1
-title: Guard Test Dod
-summary: fixture recipe with a definition-of-done review criterion.
-work_item:
-  mode: none
-phases:
-  - use: impl-phase
-dod:
-  - type: review
-    by: security-master
-    check: "dod review"
----
-Fixture recipe with a DoD judge.
-"""
-
-
-def _write_fixture_recipes(project_root, *, include_dod=False):
-    local = project_root / ".ccpr-local"
-    (local / "recipes").mkdir(parents=True, exist_ok=True)
-    (local / "phases" / "impl-phase").mkdir(parents=True, exist_ok=True)
-
-    (local / "recipes" / "guard-test.md").write_text(RECIPE_MD, encoding="utf-8")
-    (local / "phases" / "impl-phase" / "manifest.md").write_text(PHASE_MANIFEST_MD, encoding="utf-8")
-    if include_dod:
-        (local / "recipes" / "guard-test-dod.md").write_text(DOD_RECIPE_MD, encoding="utf-8")
-
-
-def _new_project(tmp_path, name="project", *, include_dod=False):
-    project = tmp_path / name
-    init_repo(project)
-    _write_fixture_recipes(project, include_dod=include_dod)
-    return project
-
-
-def _bare_project(tmp_path, name="project"):
-    """A real git project with no fixture recipes -- for cases that
-    never get as far as resolving one (no bound run, broken input,
-    unsafe session id, ...).
-    """
-    project = tmp_path / name
-    init_repo(project)
-    return project
-
-
-def _start_run(project_root, recipe_id="guard-test", *, gate_passed=False):
-    resolution = resolve(data_root(), project_root=project_root, config=None)
-    assert resolution.errors == [], resolution.errors
-    run_state = runs.start(resolution, recipe_id, project_root, REPO_ROOT)
-    if gate_passed:
-        run_state = runs.update(project_root, run_state.run, "test", gate_passed=True)
-    return run_state
-
 
 def _payload(session_id, *, tool_name="Agent", cwd=None, tool_input=None, subagent_type=None):
     if tool_input is None:
@@ -157,8 +63,8 @@ def _run(payload_text, *, project_dir):
 
 
 def test_agent_in_the_effective_team_is_allowed(tmp_path):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, "sess-allowed", run_state.run)
 
     result = _run(_payload("sess-allowed", subagent_type="debugger"), project_dir=project)
@@ -169,8 +75,8 @@ def test_agent_in_the_effective_team_is_allowed(tmp_path):
 
 
 def test_agent_outside_the_allowed_set_is_blocked_naming_agent_allowed_set_and_phase(tmp_path):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, "sess-forbidden", run_state.run)
 
     result = _run(_payload("sess-forbidden", subagent_type="pentester"), project_dir=project)
@@ -195,7 +101,7 @@ def test_broken_input_fails_closed_with_exit_two():
 
 
 def test_core_pack_is_allowed_even_with_no_bound_run(tmp_path):
-    project = _bare_project(tmp_path)
+    project = bare_project(tmp_path)
 
     result = _run(_payload("sess-unbound", subagent_type="wingman"), project_dir=project)
 
@@ -211,7 +117,7 @@ def test_builtin_core_addition_is_allowed_with_no_bound_run(tmp_path, subagent_t
     subagent_type strings. Allowed even with no run bound, same as any
     other core-pack member.
     """
-    project = _bare_project(tmp_path)
+    project = bare_project(tmp_path)
 
     result = _run(_payload(f"sess-unbound-{subagent_type}", subagent_type=subagent_type), project_dir=project)
 
@@ -221,8 +127,8 @@ def test_builtin_core_addition_is_allowed_with_no_bound_run(tmp_path, subagent_t
 
 @pytest.mark.parametrize("subagent_type", ["Explore", "claude-code-guide"])
 def test_builtin_core_addition_is_allowed_with_a_bound_run(tmp_path, subagent_type):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, f"sess-bound-{subagent_type}", run_state.run)
 
     result = _run(_payload(f"sess-bound-{subagent_type}", subagent_type=subagent_type), project_dir=project)
@@ -232,7 +138,7 @@ def test_builtin_core_addition_is_allowed_with_a_bound_run(tmp_path, subagent_ty
 
 
 def test_general_purpose_builtin_is_still_blocked(tmp_path):
-    project = _bare_project(tmp_path)
+    project = bare_project(tmp_path)
 
     result = _run(_payload("sess-general-purpose", subagent_type="general-purpose"), project_dir=project)
 
@@ -241,7 +147,7 @@ def test_general_purpose_builtin_is_still_blocked(tmp_path):
 
 
 def test_no_bound_run_blocks_a_non_core_agent_and_says_to_start_or_select_a_run(tmp_path):
-    project = _bare_project(tmp_path)
+    project = bare_project(tmp_path)
 
     result = _run(_payload("sess-unbound-2", subagent_type="debugger"), project_dir=project)
 
@@ -251,8 +157,8 @@ def test_no_bound_run_blocks_a_non_core_agent_and_says_to_start_or_select_a_run(
 
 
 def test_gate_by_judge_is_allowed_even_when_not_on_the_team(tmp_path):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, "sess-gate-judge", run_state.run)
 
     result = _run(_payload("sess-gate-judge", subagent_type="code-reviewer"), project_dir=project)
@@ -262,8 +168,8 @@ def test_gate_by_judge_is_allowed_even_when_not_on_the_team(tmp_path):
 
 
 def test_review_exit_criterion_judge_is_allowed_even_when_not_on_the_team(tmp_path):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, "sess-exit-judge", run_state.run)
 
     result = _run(_payload("sess-exit-judge", subagent_type="qa-tester"), project_dir=project)
@@ -273,8 +179,8 @@ def test_review_exit_criterion_judge_is_allowed_even_when_not_on_the_team(tmp_pa
 
 
 def test_dod_judge_is_blocked_before_the_dod_is_due(tmp_path):
-    project = _new_project(tmp_path, include_dod=True)
-    run_state = _start_run(project, recipe_id="guard-test-dod", gate_passed=False)
+    project = new_project(tmp_path, include_dod=True)
+    run_state = start_run(project, recipe_id="guard-test-dod", gate_passed=False)
     session.bind(project, "sess-dod-not-due", run_state.run)
 
     result = _run(_payload("sess-dod-not-due", subagent_type="security-master"), project_dir=project)
@@ -284,8 +190,8 @@ def test_dod_judge_is_blocked_before_the_dod_is_due(tmp_path):
 
 
 def test_dod_judge_is_allowed_once_the_dod_is_due(tmp_path):
-    project = _new_project(tmp_path, include_dod=True)
-    run_state = _start_run(project, recipe_id="guard-test-dod", gate_passed=True)
+    project = new_project(tmp_path, include_dod=True)
+    run_state = start_run(project, recipe_id="guard-test-dod", gate_passed=True)
     session.bind(project, "sess-dod-due", run_state.run)
 
     result = _run(_payload("sess-dod-due", subagent_type="security-master"), project_dir=project)
@@ -295,8 +201,8 @@ def test_dod_judge_is_allowed_once_the_dod_is_due(tmp_path):
 
 
 def test_corrupt_run_file_blocks(tmp_path):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, "sess-corrupt", run_state.run)
 
     run_path = project / ".ccpr-state" / "runs" / f"{run_state.run}.md"
@@ -309,7 +215,7 @@ def test_corrupt_run_file_blocks(tmp_path):
 
 
 def test_unsafe_session_id_blocks(tmp_path):
-    project = _bare_project(tmp_path)
+    project = bare_project(tmp_path)
 
     result = _run(_payload("../unsafe/id", subagent_type="debugger"), project_dir=project)
 
@@ -318,7 +224,7 @@ def test_unsafe_session_id_blocks(tmp_path):
 
 
 def test_missing_subagent_type_blocks(tmp_path):
-    project = _bare_project(tmp_path)
+    project = bare_project(tmp_path)
 
     result = _run(_payload("sess-no-subagent-type", tool_input={}), project_dir=project)
 
@@ -327,7 +233,7 @@ def test_missing_subagent_type_blocks(tmp_path):
 
 
 def test_non_agent_tool_call_is_allowed_explicitly(tmp_path):
-    project = _bare_project(tmp_path)
+    project = bare_project(tmp_path)
 
     result = _run(
         _payload("sess-non-agent-tool", tool_name="Bash", tool_input={"command": "echo hi"}),
@@ -349,7 +255,7 @@ def test_task_tool_call_without_subagent_type_is_allowed_as_not_a_subagent_launc
     as "missing subagent_type", which would make this guard collaterally
     deny ordinary Task usage project-wide.
     """
-    project = _bare_project(tmp_path)
+    project = bare_project(tmp_path)
 
     result = _run(
         _payload("sess-task-no-subagent-type", tool_name="Task", tool_input={"task": "do something"}),
@@ -366,8 +272,8 @@ def test_task_tool_call_with_subagent_type_is_gated_like_an_agent_call(tmp_path)
     covers the one scenario under which `Task` is meant to be gated at
     all.
     """
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, "sess-task-with-subagent-type", run_state.run)
 
     result = _run(
@@ -380,8 +286,8 @@ def test_task_tool_call_with_subagent_type_is_gated_like_an_agent_call(tmp_path)
 
 
 def test_guard_never_writes_to_the_project_tree(tmp_path):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, "sess-read-only", run_state.run)
 
     before = _tree_snapshot(project)
@@ -409,8 +315,8 @@ def _tree_snapshot(root):
 
 
 def test_guard_call_is_well_within_the_harness_deadline(tmp_path):
-    project = _new_project(tmp_path)
-    run_state = _start_run(project)
+    project = new_project(tmp_path)
+    run_state = start_run(project)
     session.bind(project, "sess-timing", run_state.run)
 
     start = time.monotonic()

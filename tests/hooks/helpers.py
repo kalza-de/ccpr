@@ -36,6 +36,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+from _engine_test_helpers import init_repo
+
+from ccpr.engine import runs
+from ccpr.paths import data_root
+from ccpr.resolver import resolve
+
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 SRC_ROOT = REPO_ROOT / "src"
 
@@ -62,3 +68,90 @@ def run_guard_case(hook_name, stdin_text, *, env=None):
         text=True,
         env=launched,
     )
+
+
+RECIPE_MD = """---
+id: guard-test
+version: 1
+title: Guard Test
+summary: fixture recipe for the team guard's hook tests.
+work_item:
+  mode: none
+phases:
+  - use: impl-phase
+---
+Fixture recipe.
+"""
+
+PHASE_MANIFEST_MD = """---
+id: impl-phase
+title: Impl Phase
+tags: []
+team:
+  - debugger
+  - senior-developer
+gate_by: code-reviewer
+inputs: []
+outputs: []
+steps: []
+exit:
+  - type: review
+    by: qa-tester
+    check: "exit review"
+---
+Fixture phase.
+"""
+
+DOD_RECIPE_MD = """---
+id: guard-test-dod
+version: 1
+title: Guard Test Dod
+summary: fixture recipe with a definition-of-done review criterion.
+work_item:
+  mode: none
+phases:
+  - use: impl-phase
+dod:
+  - type: review
+    by: security-master
+    check: "dod review"
+---
+Fixture recipe with a DoD judge.
+"""
+
+
+def write_fixture_recipes(project_root, *, include_dod=False):
+    local = project_root / ".ccpr-local"
+    (local / "recipes").mkdir(parents=True, exist_ok=True)
+    (local / "phases" / "impl-phase").mkdir(parents=True, exist_ok=True)
+
+    (local / "recipes" / "guard-test.md").write_text(RECIPE_MD, encoding="utf-8")
+    (local / "phases" / "impl-phase" / "manifest.md").write_text(PHASE_MANIFEST_MD, encoding="utf-8")
+    if include_dod:
+        (local / "recipes" / "guard-test-dod.md").write_text(DOD_RECIPE_MD, encoding="utf-8")
+
+
+def new_project(tmp_path, name="project", *, include_dod=False):
+    project = tmp_path / name
+    init_repo(project)
+    write_fixture_recipes(project, include_dod=include_dod)
+    return project
+
+
+def bare_project(tmp_path, name="project"):
+    """A real git project with no fixture recipes -- for cases that
+    never get as far as resolving one (no bound run, broken input,
+    unsafe session id, ...).
+    """
+    project = tmp_path / name
+    init_repo(project)
+    return project
+
+
+def start_run(project_root, recipe_id="guard-test", *, gate_passed=False):
+    resolution = resolve(data_root(), project_root=project_root, config=None)
+    assert resolution.errors == [], resolution.errors
+    run_state = runs.start(resolution, recipe_id, project_root, REPO_ROOT)
+    if gate_passed:
+        run_state = runs.update(project_root, run_state.run, "test", gate_passed=True)
+    return run_state
