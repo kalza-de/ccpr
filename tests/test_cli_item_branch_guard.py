@@ -1,8 +1,6 @@
-"""A writing `ccpr` command refuses to run while the project root has an `item/*`
-branch checked out (IC-128): the engine commits its state on whatever branch is
-checked out, so a command run inside an item's worktree would commit the
-worktree's stale state copy onto the item branch. Ordinary branches and linked
-worktrees stay supported.
+"""A writing `ccpr` command refuses to run while the main checkout has an `item/*`
+branch checked out: the engine commits its state on whatever branch is checked
+out. Ordinary branches and linked worktrees stay supported.
 """
 
 import json
@@ -31,7 +29,9 @@ def test_a_writing_command_refuses_on_an_item_branch_and_commits_nothing(tmp_pat
     result = run_ccpr(project_root, "item", "set", item, "--title", "changed")
 
     assert result.returncode == 1
-    assert "item/" + item in result.stderr and "main checkout" in result.stderr
+    assert str(project_root.resolve()) in result.stderr
+    assert "main checkout" in result.stderr and "item/" + item in result.stderr
+    assert "never in an item's worktree" not in result.stderr
     assert _head(project_root) == before
     assert "changed" not in run_ccpr(project_root, "item", "show", item).stdout
 

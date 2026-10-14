@@ -315,20 +315,20 @@ def has_uncommitted_changes(repo_root):
 
 
 def ensure_not_on_item_branch(repo_root):
-    """Refuse to write while `repo_root` has an item branch (`item/*`) checked
-    out. The engine commits its state on whatever branch is checked out, so a
-    command run inside an item's worktree would land the worktree's stale state
-    copy on the item branch. Only that branch pattern: ccpr in an ordinary
-    linked worktree stays supported. A detached HEAD or a non-repository is
-    left alone.
+    """Refuse to write while `repo_root`, the main checkout, has an item branch
+    (`item/*`) checked out. The engine commits its state on whatever branch is
+    checked out, so that state would land on the item branch. A command run
+    inside an item's worktree acts on the main checkout, so this guards the
+    main checkout's own branch. Only that branch pattern: an ordinary branch
+    stays supported. A detached HEAD or a non-repository is left alone.
 
     Raises `ItemBranchCheckedOutError`.
     """
     branch = current_branch(repo_root) or ""
     if branch.startswith(ITEM_BRANCH_PREFIX):
         raise ItemBranchCheckedOutError(
-            f"branch {branch} is checked out in {repo_root} -- ccpr commits its state on the checked-out branch, so "
-            "run ccpr in the main checkout, never in an item's worktree"
+            f"the main checkout {repo_root} has branch {branch} checked out -- ccpr commits its state on the "
+            "checked-out branch; switch it back to the integration branch first"
         )
 
 

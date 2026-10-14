@@ -94,13 +94,13 @@ def check_main_checkout(project_root, expected_branch=None):
 
 # What only a human changes (ADR 0001): a commit that is not the engine's own must not touch it.
 _PROTECTED_PREFIXES = (".ccpr-state/", ".claude/", ".ccpr-local/")
-_PROTECTED_FILES = ("ccpr.config.yml", ".ccpr")
+_PROTECTED_FILES = ("ccpr.config.yml",)
 _ENGINE_COMMIT_PREFIX = "chore(ccpr):"
 
 
 def protected_path_changes(project_root, base, head="HEAD"):
     """`[(sha, path)]` of protected paths (`.ccpr-state/`, `.claude/`, `.ccpr-local/`,
-    `ccpr.config.yml`, the `.ccpr` submodule pointer; not the agents' memory under
+    `ccpr.config.yml`; not the agents' memory under
     `.claude/agent-memory/`) changed in `base..head` by any
     commit that is not an engine commit (`chore(ccpr): ...`), merged-in ones included.
     """
