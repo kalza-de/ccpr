@@ -4,6 +4,7 @@ a symlink) and whichever source names it (`--project`, `CLAUDE_PROJECT_DIR`,
 the working directory).
 """
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -154,12 +155,28 @@ def test_a_corrupt_git_file_is_a_plain_project_root_error_carrying_gits_reason(t
     assert "\n" not in str(excinfo.value)
 
 
+def _git_translates_non_repository_error(directory, language, locale_name):
+    def stderr_under(env_overrides):
+        env = {**os.environ, **env_overrides}
+        result = subprocess.run(
+            ["git", "-C", str(directory), "rev-parse", "--git-common-dir"], capture_output=True, text=True, env=env
+        )
+        return result.stderr
+
+    english = stderr_under({"LANGUAGE": "", "LC_ALL": "C"})
+    translated = stderr_under({"LANGUAGE": language, "LC_ALL": locale_name})
+    return bool(translated) and translated != english
+
+
 @pytest.mark.parametrize("language", ["de", "fr"])
 def test_outside_a_git_repository_is_recognised_whatever_language_git_speaks(tmp_path, monkeypatch, language):
     plain = tmp_path / "plain"
     plain.mkdir()
+    locale_name = f"{language}_{language.upper()}.UTF-8"
+    if not _git_translates_non_repository_error(plain, language, locale_name):
+        pytest.skip(f"git does not print translated messages under {locale_name} on this machine")
     monkeypatch.setenv("LANGUAGE", language)
-    monkeypatch.setenv("LC_ALL", f"{language}_{language.upper()}.UTF-8")
+    monkeypatch.setenv("LC_ALL", locale_name)
 
     with pytest.raises(gitops.NotAGitRepositoryError):
         gitops.project_root(plain, env={})
