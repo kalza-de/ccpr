@@ -4,8 +4,10 @@ its own (unknown phase/agent/handoff references, duplicate ids,
 orphan/missing step files, based_on staleness, ...).
 """
 
-from ccpr.paths import data_root
+import shutil
 from pathlib import Path
+
+from ccpr.paths import data_root
 
 from ccpr.resolver import resolve
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
@@ -94,7 +96,7 @@ def test_recipes_from_every_source_are_loaded_and_resolve_cleanly():
 def test_duplicate_recipe_id_across_sources_is_an_error_naming_both_paths():
     root = FIXTURES / "duplicate_recipe"
 
-    resolution = resolve(root)
+    resolution = resolve(root, project_root=root)
 
     duplicate_errors = [e for e in resolution.errors if "duplicate recipe id" in e.reason]
     assert len(duplicate_errors) == 1
@@ -110,7 +112,7 @@ def test_duplicate_recipe_id_across_sources_is_an_error_naming_both_paths():
 def test_duplicate_phase_id_across_sources_is_an_error_naming_both_paths():
     root = FIXTURES / "duplicate_phase"
 
-    resolution = resolve(root)
+    resolution = resolve(root, project_root=root)
 
     duplicate_errors = [e for e in resolution.errors if "duplicate phase id" in e.reason]
     assert len(duplicate_errors) == 1
@@ -417,20 +419,14 @@ def test_resolved_recipe_entry_finds_a_phase_by_id_and_is_none_for_an_unknown_on
     assert resolved.entry("no-such-phase") is None
 
 
-def test_ccpr_local_resolves_against_the_checkout_when_no_project_root_is_given(tmp_path):
-    old_dir = tmp_path / ".ccpr-local" / "playbooks"
-    old_dir.mkdir(parents=True)
+def test_without_a_project_root_only_the_packaged_data_is_a_source(tmp_path):
+    data = tmp_path / "data"
+    shutil.copytree(FIXTURES / "happy", data)
+    (data / ".ccpr-local" / "playbooks").mkdir(parents=True)
+    (data / "shared").mkdir()
+    config = _config(recipe_sources=["shared"])
 
-    resolution = resolve(FIXTURES / "happy", ccpr_root=tmp_path)
+    resolution = resolve(data, config=config)
 
-    assert [e.file for e in _old_layout_errors(resolution)] == [str(old_dir)]
-
-
-def test_project_root_wins_over_the_checkout_for_ccpr_local(tmp_path):
-    project, checkout = tmp_path / "project", tmp_path / "checkout"
-    (checkout / ".ccpr-local" / "playbooks").mkdir(parents=True)
-    project.mkdir()
-
-    resolution = resolve(FIXTURES / "happy", project_root=project, ccpr_root=checkout)
-
-    assert _old_layout_errors(resolution) == []
+    assert [s.kind for s in resolution.sources] == ["ccpr"]
+    assert resolution.errors == []

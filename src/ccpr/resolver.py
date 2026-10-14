@@ -153,23 +153,22 @@ class _PhaseRecord:
     steps: dict  # step id -> (Step, Path)
 
 
-def resolve(data_root, project_root=None, config=None, ccpr_root=None):
+def resolve(data_root, project_root=None, config=None):
     """Load and cross-check every recipe/phase across all sources.
 
     `data_root` is the directory holding ccpr's own `agents/`, `recipes/` and
     `phases/` (`ccpr.paths.data_root()`). `config` is an already-parsed
-    `ProjectConfig` or `None`. `ccpr_root` is the checkout ccpr runs from; it
-    is the base for `recipe_sources` and `.ccpr-local/` when no `project_root`
-    was detected. Returns a `Resolution`.
+    `ProjectConfig` or `None`. `recipe_sources` and `.ccpr-local/` are read
+    from `project_root` only; without one only the packaged data is a source.
+    Returns a `Resolution`.
     """
     data_root = Path(data_root)
     project_root = Path(project_root) if project_root is not None else None
-    ccpr_root = Path(ccpr_root) if ccpr_root is not None else None
 
     errors = []
     warnings = []
 
-    sources, source_errors = _discover_sources(data_root, project_root, ccpr_root, config)
+    sources, source_errors = _discover_sources(data_root, project_root, config)
     errors.extend(source_errors)
 
     agents, agent_errors = _load_agents(data_root)
@@ -209,18 +208,15 @@ def resolve(data_root, project_root=None, config=None, ccpr_root=None):
     )
 
 
-def _discover_sources(data_root, project_root, ccpr_root, config):
+def _discover_sources(data_root, project_root, config):
     sources = [Source("ccpr", "ccpr", data_root)]
     errors = []
-
-    # recipe_sources paths are relative to the project root; when no project
-    # root was detected, the checkout ccpr runs from is the base, and without
-    # one data_root is the best available.
-    base = next(root for root in (project_root, ccpr_root, data_root) if root is not None)
+    if project_root is None:
+        return sources, errors
 
     if config is not None and config.recipe_sources:
         for rel in config.recipe_sources:
-            path = base / rel
+            path = project_root / rel
             if not path.is_dir():
                 errors.append(
                     Issue("<config>", "recipe_sources", f"path {rel!r} does not exist: {path}")
@@ -228,7 +224,7 @@ def _discover_sources(data_root, project_root, ccpr_root, config):
                 continue
             sources.append(Source(rel, "shared", path))
 
-    local_dir = base / LOCAL_SOURCE_DIR
+    local_dir = project_root / LOCAL_SOURCE_DIR
     if local_dir.is_dir():
         sources.append(Source(LOCAL_SOURCE_DIR, "local", local_dir))
 
@@ -654,11 +650,11 @@ def _build_resolved(recipes_by_id, phases_by_id):
     return resolved
 
 
-def resolve_project(data_root, project_root, ccpr_root=None):
+def resolve_project(data_root, project_root):
     """`(config_load, resolution)` for a project: `load_config()` then `resolve()`
     with the loaded config. An invalid config resolves as if absent; the caller
     decides whether `config_load.error` matters.
     """
     config_load = load_config(project_root)
-    resolution = resolve(data_root, project_root=project_root, config=config_load.config, ccpr_root=ccpr_root)
+    resolution = resolve(data_root, project_root=project_root, config=config_load.config)
     return config_load, resolution
