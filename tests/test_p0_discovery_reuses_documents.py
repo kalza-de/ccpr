@@ -40,6 +40,6 @@ def test_decide_shows_an_old_verdict_from_a_found_document_but_never_adopts_it()
 def test_inventory_leaves_the_tool_directories_out_of_the_document_search():
     inventory = _step("inventory")
 
-    for directory in (".ccpr/", ".ccpr-local/", ".ccpr-state/", ".claude/"):
+    for directory in (".ccpr-local/", ".ccpr-state/", ".claude/"):
         assert f"`{directory}`" in inventory
     assert "from an earlier run" in inventory

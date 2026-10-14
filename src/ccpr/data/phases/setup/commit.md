@@ -10,8 +10,6 @@ project file. Nothing has committed it yet.
 
 1. Run `git status --short` and show it to the human. Name each setup
    path that appears in it, with the reason it is tracked:
-   - `.ccpr` (the submodule entry) and `.gitmodules`: pin which ccpr
-     version the project uses, so a clone gets the same one.
    - `ccpr.config.yml`: the project's configuration.
    - `.claude/settings.json`: wires the ccpr hooks into Claude Code.
      The agent copies in `.claude/agents/` are ignored on purpose and
@@ -36,10 +34,9 @@ project file. Nothing has committed it yet.
    - `git add -- <paths>`
    - `git commit -m "chore: set up ccpr" -- <paths>`
 
-   with `<paths>` drawn from `.ccpr`, `.gitmodules`, `ccpr.config.yml`,
+   with `<paths>` drawn from `ccpr.config.yml`,
    `.claude/settings.json`, `.gitignore`, `.ccpr-local`,
-   `.claude/agent-memory`. A path that is not in the status (a project
-   without `.gitmodules`) is left out.
+   `.claude/agent-memory`. A path that is not in the status is left out.
 4. Do not commit anything under `.ccpr-state`: nothing under it needs your
    commit, the engine has already committed everything it wrote.
 5. Run `git status --short` again and show it to the human as

@@ -57,6 +57,6 @@ def test_brief_no_longer_mentions_a_take_over():
 def test_brief_promises_the_orchestrator_only_reads_it_can_do_in_the_main_session():
     brief = " ".join(BRIEF_PATH.read_text(encoding="utf-8").split())
 
-    assert "read with Read by their known path" in brief
+    assert "read with Read by the path `ccpr next --json` gives" in brief
     assert "ccpr next --json" in brief
     assert "read with Read/Grep" not in brief

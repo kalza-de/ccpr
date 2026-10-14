@@ -19,7 +19,7 @@ Determine the starting situation. Performed by the orchestrator directly.
    names containing discovery, concept, vision, requirements, PRD, brief
    or similar, and a README that describes purpose or goals. Skip
    `docs/project/discovery.md` itself and ccpr's own files: leave out
-   `.ccpr/`, `.ccpr-local/`, `.ccpr-state/` and `.claude/` explicitly: the listing shows them, so leave them out when reading it. A
+   `.ccpr-local/`, `.ccpr-state/` and `.claude/` explicitly: the listing shows them, so leave them out when reading it. A
    document under `docs/project/` that an earlier run wrote is listed, and
    marked "from an earlier run". Do not import or convert anything.
 4. Create `docs/project/discovery.md` with the heading `# Discovery` and

@@ -61,8 +61,8 @@ one target:
   `.claude/rules/<topic>.md`;
 - a change to the process (a local recipe or phase under `.ccpr-local/`)
   is **not applied**: it changes what the engine enforces, so it is only
-  proposed, in the report, for the human to decide. Never anything under
-  `.ccpr/`: that is the shipped submodule, not project-owned state.
+  proposed, in the report, for the human to decide. Never ccpr's own
+  installed files: they are not project-owned state.
 
 Each applied instinct is its own commit with an `Instinct:` trailer. The
 report `docs/retros/{run}-{phase}-{iteration}.md` lists them under `## Instincts` and the

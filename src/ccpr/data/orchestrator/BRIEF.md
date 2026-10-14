@@ -34,10 +34,9 @@ directory) for every engine interaction: `status`,
 `runs start`/`runs select`, `next`, `step done`, `outcome`, `gate`
 (add `--judge` when judging, see below), `decide`, `inbox`. Read its `--json`
 output rather than parsing prose. Never edit anything under
-`.ccpr-state/` or `.ccpr/` directly -- those are the engine's own
-files, not yours to hand-edit, even to "fix" something quickly. Files under
-`.ccpr/` are read with Read by their known path;
-step document paths come from `ccpr next --json`. The main session has no Grep or Glob tool.
+`.ccpr-state/` directly -- it holds the engine's own
+files, not yours to hand-edit, even to "fix" something quickly. Step documents
+are read with Read by the path `ccpr next --json` gives. The main session has no Grep or Glob tool.
 `.ccpr-state/` and `.ccpr-local/` are tracked project files, committed
 with the project. The engine commits every write of `.ccpr-state/` itself,
 right away (ccpr never pushes); you never commit it by hand. `ccpr step done`

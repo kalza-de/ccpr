@@ -132,8 +132,6 @@ def test_commit_step_names_every_tracked_setup_path_and_uses_only_explicit_paths
     step_text = (data_root() / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
 
     for path in (
-        ".ccpr",
-        ".gitmodules",
         "ccpr.config.yml",
         ".claude/settings.json",
         ".gitignore",

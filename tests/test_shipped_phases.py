@@ -7,8 +7,8 @@ Content tests, not schema tests: `ccpr check` (see test_cli.py) and
 already validate these against their schemas and cross-file
 references. This file checks the *content* ccpr ships as reusable
 building blocks -- guards that a schema/resolver pass can't express,
-such as "the retro step never proposes writing into the shipped
-submodule itself."
+such as "the retro step never proposes writing into the installed
+ccpr package itself."
 """
 
 from ccpr.paths import data_root
@@ -51,10 +51,10 @@ def _frontmatter(*parts):
     return yaml.safe_load(extract_frontmatter(_read(*parts)).text)
 
 
-def test_retro_step_forbids_the_ccpr_submodule_as_a_target():
+def test_retro_step_forbids_the_installed_ccpr_package_as_a_target():
     text = _read("retro", "reflect.md")
 
-    assert "Never write anything under .ccpr/" in text
+    assert "Never write into the installed ccpr package files" in text
 
 
 def test_retro_step_mentions_the_instinct_commit_trailer_and_its_reversal():
@@ -64,10 +64,10 @@ def test_retro_step_mentions_the_instinct_commit_trailer_and_its_reversal():
     assert "Instinct-Revoked:" in text
 
 
-def test_retro_manifest_also_documents_the_ccpr_submodule_exclusion():
+def test_retro_manifest_also_documents_the_installed_ccpr_package_exclusion():
     text = _read("retro", "manifest.md")
 
-    assert ".ccpr/" in text
+    assert "installed files" in text
 
 
 def test_retro_is_done_by_the_orchestrator_and_needs_no_team():

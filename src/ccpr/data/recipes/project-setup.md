@@ -24,7 +24,7 @@ dod:
   - type: manual
     check: >-
       The setup is committed: the human confirmed from the pasted
-      `git status --short` output that none of `.ccpr`, `.gitmodules`,
+      `git status --short` output that none of
       `ccpr.config.yml`, `.claude/settings.json`, `.gitignore` or
       `.ccpr-local` is listed as untracked or modified. Entries under
       `.ccpr-state/` are expected and do not count.
@@ -176,7 +176,7 @@ from the project's own config.
   name together with the `base_url` the answers give), and reports where
   that file lives.
   `ccpr.config.yml` is versioned and reviewed like code -- whoever can
-  edit it can also edit `.ccpr/`, so it must never be able to name an
+  edit it can also edit `.ccpr-local/`, so it must never be able to name an
   arbitrary secret and host pair on its own.
 - **A reconfigure always shows a diff before writing.** `write`'s
   `--dry-run` pass is not optional -- see `phases/setup/write.md`.

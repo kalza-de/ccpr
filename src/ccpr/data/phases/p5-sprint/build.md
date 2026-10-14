@@ -33,11 +33,10 @@ own branch, `item/<id>`. The worktree holds a copy of `.ccpr-state/` that is
 stale and must never be used; nobody stages or commits anything under
 `.ccpr-state/`, `.claude/`, `.ccpr-local/` or `ccpr.config.yml`.
 
-The session has the main checkout's `ccpr` wrapper on its `PATH`, and that
-wrapper finds the project root from its own location, so a bare `ccpr` typed
-inside a worktree still acts on the main checkout; only
-`--project <worktree>` would commit state on the item branch, and a writing
-command refuses that while an `item/*` branch is checked out. Even so,
+ccpr finds the project root through the git common directory, so a bare
+`ccpr` typed inside a worktree acts on the main checkout, and so does
+`--project <worktree>`. A writing command still refuses while the main
+checkout itself has an `item/*` branch checked out. Even so,
 subagents never run `ccpr`: they report their result and every question to
 you, in their result text, and you run every `ccpr` command (`item resolve`,
 `item ask`, ...) yourself. Do not hand the developer `ccpr item resolve`
@@ -118,7 +117,7 @@ the item would be picked again in the same state.
    - Accepted: first the protected-path check: `git diff --name-only <integration-branch>...item/<id>`
      must list nothing under `.ccpr-state/`, `.claude/` or `.ccpr-local/`
      (`.claude/agent-memory/` is no protected path: the agents write it), and
-     neither `ccpr.config.yml` nor `.ccpr` (the submodule pointer). If it
+     not `ccpr.config.yml`. If it
      does, do not merge: ask (step 8) and stop with this item; a human decides.
      Phrase the question as "the branch touches protected paths; see
      `git diff --name-only <integration-branch>...item/<id>`". Then, in the main checkout run
