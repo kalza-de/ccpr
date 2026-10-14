@@ -15,7 +15,7 @@ a guard that needs one can enforce it via `required_fields` on `run_guard()`.
 the way a blocklist can.
 """
 
-from pathlib import Path
+from ..engine import gitops
 
 
 def _get_str(payload, field):
@@ -59,14 +59,20 @@ def get_cwd(payload):
 
 
 def project_root_from_payload(payload, env):
-    """`$CLAUDE_PROJECT_DIR` if set, else the payload's `cwd`, else `None`."""
-    project_dir = (env or {}).get("CLAUDE_PROJECT_DIR")
-    if project_dir:
-        return Path(project_dir)
+    """The project's main checkout for a hook call.
+
+    The start directory is `$CLAUDE_PROJECT_DIR` if set and non-empty, else the
+    payload's `cwd`; `gitops.project_root()` resolves it through the git common
+    dir, so a subdirectory or a linked worktree gives the main checkout.
+
+    Raises `gitops.ProjectRootError` (naming the cause) when neither is given or
+    the start directory is not a usable project. The process working directory is
+    never a fallback: a hook cannot know it is the project's.
+    """
     cwd = get_cwd(payload)
-    if cwd:
-        return Path(cwd)
-    return None
+    if not (env or {}).get("CLAUDE_PROJECT_DIR") and not cwd:
+        raise gitops.ProjectRootError("no CLAUDE_PROJECT_DIR and no payload cwd to find the project from")
+    return gitops.project_root(env=env or {}, cwd=cwd)
 
 
 def get_agent_type(payload):

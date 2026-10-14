@@ -108,7 +108,7 @@ def test_unusable_input_blocks_with_a_reason(payload, env, message):
 
 
 def test_a_project_root_that_is_not_a_git_repository_blocks(tmp_path):
-    with pytest.raises(BoundPhaseBlock, match="not a git repository"):
+    with pytest.raises(BoundPhaseBlock, match="not inside a git repository"):
         load_bound_phase(_payload(tmp_path), data_root=data_root(), env={})
 
 

@@ -1,6 +1,6 @@
 """Find the phase of the run bound to a hook payload's session: the step the
 team guard uses. Fails closed: every inconsistency (unsafe session id,
-no project root, not a git repository, bound run file unreadable or invalid,
+no project root (none given, not a git repository, a submodule), bound run file unreadable or invalid,
 unresolvable recipe, unknown phase) raises `BoundPhaseBlock` with the reason the
 guard reports.
 
@@ -38,11 +38,10 @@ def load_bound_phase(payload, *, data_root, env):
     except UnsafeSessionId as exc:
         raise BoundPhaseBlock(f"unsafe session_id: {exc}") from exc
 
-    project_root = project_root_from_payload(payload, env)
-    if project_root is None:
-        raise BoundPhaseBlock("could not determine the project root (no CLAUDE_PROJECT_DIR and no payload cwd)")
-    if not gitops.is_git_repo(project_root):
-        raise BoundPhaseBlock(f"project root is not a git repository: {project_root}")
+    try:
+        project_root = project_root_from_payload(payload, env)
+    except gitops.ProjectRootError as exc:
+        raise BoundPhaseBlock(f"could not determine the project root: {exc}") from exc
 
     try:
         run_state = session.bound_open_run(project_root, session_id)

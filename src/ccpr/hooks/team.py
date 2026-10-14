@@ -24,10 +24,11 @@ in finding the bound run's phase (the full list is in `ccpr.hooks.bound_phase`)
 is a blocking `Decision`; anything unanticipated is turned into a block by
 `run_guard()`. The module only reads state, never writes.
 
-Project root: `$CLAUDE_PROJECT_DIR`, else the payload's `cwd`. Claude Code
-exports `CLAUDE_PROJECT_DIR` to every hook and keeps it at the session's original
-root even inside a worktree, so the `cwd` fallback only matters for a manual
-invocation.
+Project root: `ccpr.hooks.payload.project_root_from_payload()` -- the main
+checkout of the git repository containing `$CLAUDE_PROJECT_DIR`, else the
+payload's `cwd`, so a subdirectory or a linked worktree finds the project's
+bindings. When no root can be determined (nothing given, not a git repository,
+a submodule) the guard blocks.
 
 Trust model: the run file is trusted as read. A deny rule denies writes
 to `.ccpr-state/runs/**`; `ccpr.engine.integrity` (called from

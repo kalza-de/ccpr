@@ -77,6 +77,16 @@ def _sanitize_id(text):
     return _sanitize(text, max_length=_ID_MAX_LENGTH)
 
 
+def _project_root_or_none(payload, env):
+    """The project root, or `None` when none can be determined: context hooks
+    stay silent about the project then and never block.
+    """
+    try:
+        return project_root_from_payload(payload, env)
+    except gitops.ProjectRootError:
+        return None
+
+
 def _degrade(section, exc):
     """One `<section> unavailable: <reason>` line; the message is sanitized
     because it can echo file content.
@@ -290,7 +300,7 @@ def build_session_start_context(payload, *, ccpr_root, data_root, env):
     except UnsafeSessionId:
         safe_session_id = None
 
-    project_root = project_root_from_payload(payload, env)
+    project_root = _project_root_or_none(payload, env)
     if project_root is not None and project_root.is_dir():
         resolution = None
         try:
@@ -401,7 +411,7 @@ def build_prompt_status_line(payload, *, data_root, env):
     except UnsafeSessionId:
         return ""
 
-    project_root = project_root_from_payload(payload, env)
+    project_root = _project_root_or_none(payload, env)
     if project_root is None or not project_root.is_dir():
         return ""
 
@@ -569,7 +579,7 @@ def build_subagent_start_context(payload, *, data_root, env):
     first prompt. It cannot block, and the subagent may still ignore it.
     Exceptions propagate to `run_context_hook()`, which degrades them.
     """
-    project_root = project_root_from_payload(payload, env)
+    project_root = _project_root_or_none(payload, env)
     if project_root is None or not project_root.is_dir():
         return ""
 
