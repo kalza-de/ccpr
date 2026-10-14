@@ -85,8 +85,6 @@ def _run_init_steps(ccpr_root, *, data_root, project, non_interactive, input_fn,
     start = gitops.start_directory(project)
     try:
         project_root = _resolve_root_offering_git_init(start, non_interactive, input_fn, stdin_isatty)
-    except gitops.NotAGitRepositoryError as exc:
-        return InitOutcome(EXIT_USAGE_ERROR, None, errors=[str(exc)])
     except gitops.ProjectRootError as exc:
         return InitOutcome(EXIT_USAGE_ERROR, None, errors=[str(exc)])
     except _GitInitDeclined as exc:
