@@ -170,3 +170,41 @@ virtual environment.
   [ADR 0011](0011-less-engine-machinery.md).
 - **A Claude Code plugin for agents and hooks.** Rejected, see "No Claude
   Code plugin" above.
+
+## Addendum 14.10.2026
+
+- **Project root (deviates from "Project root" under Decision).** The root
+  is the main checkout. The start directory is `--project`, else
+  `CLAUDE_PROJECT_DIR`, else the working directory (hooks: the payload's
+  `cwd`); the root is the parent of
+  `git rev-parse --path-format=absolute --git-common-dir` run there. Reason:
+  `git rev-parse --show-toplevel` returns a linked worktree, and a bare
+  `ccpr` inside an item worktree must act on the main checkout. One function
+  serves the CLI and the hooks. No git repository, or a common directory
+  not named `.git` (the project is itself a submodule or uses a separate git
+  directory), is a loud error. Commands that need the configuration check
+  that `ccpr.config.yml` exists at the root; `init`, `config detect` and
+  `config write` do not.
+- **Hook entries of the submodule layout (replaces "It recognises and
+  replaces hook entries of the submodule layout" above).** `init` detects
+  them (hook commands that run `python3` on a ccpr hook script,
+  `.ccpr/bin/ccpr` permission rules, a `.ccpr` submodule) and aborts before
+  writing anything, naming the manual steps. Only the ccpr repository used
+  that layout, and it removes the entries by hand when it switches.
+- **Context hooks (replaces "Context hooks … are registered without this
+  suffix" above).** Since K3 they carry a non-blocking suffix:
+  `ccpr hook <name> 2>/dev/null || { rc=$?; echo "<message>" >&2; exit 1; }`.
+  An older ccpr without the `hook` subcommand exits 2 at argument parsing,
+  and exit 2 from a `UserPromptSubmit` hook blocks the prompt; the suffix
+  turns every non-zero code into 1, a non-blocking error. A failure there
+  still never blocks a session.
+- **Ask rules (replaces the human actions listed above).** `runs upgrade`
+  is removed: with the version rules above nothing requires it, since a
+  newer ccpr only warns and a missing recipe or phase is left through
+  `runs abandon` plus `runs start --at-phase`. The ask rules currently cover
+  three human actions (`decide`, `runs abandon`, `gate-manual`), one rule
+  each; K5 (IC-192) may add one for changing `ccpr_version`. The
+  `.ccpr/bin/ccpr` prefix was dropped before K3.
+- **Autonomous operation (Kalza).** The instance owns the ccpr version;
+  operators update `ccpr_version` in the project configs when they update
+  the instance.
