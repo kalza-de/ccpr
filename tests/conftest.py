@@ -38,3 +38,15 @@ def _isolate_ccpr_config_dir(monkeypatch, tmp_path):
     # An ambient session id (a test run started from inside a Claude Code
     # session) must not leak into the CLI subprocesses of tests that pass no env.
     monkeypatch.delenv("CCPR_SESSION_ID", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_project_root_sources(monkeypatch, tmp_path):
+    """Starts every test in an empty, non-git tmp directory with no
+    `CLAUDE_PROJECT_DIR`, so an implicit project root can never resolve to
+    this repository (whose `ccpr.config.yml` names a real tracker instance).
+    A test that needs another working directory or project passes it
+    explicitly (absolute path, `--project`, or its own `monkeypatch`).
+    """
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
