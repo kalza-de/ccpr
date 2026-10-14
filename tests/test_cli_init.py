@@ -248,7 +248,7 @@ def test_init_without_project_outside_a_git_repository_names_the_working_directo
     # not guess a project.
     result = run_ccpr("init", "--non-interactive", cwd=tmp_path)
 
-    assert result.returncode == 1
+    assert result.returncode == 2
     assert str(tmp_path) in result.stderr
     assert "not inside a git repository" in result.stderr
     assert "git init" not in result.stderr

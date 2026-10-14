@@ -75,7 +75,7 @@ def test_non_git_project_non_interactive_fails_without_prompting_and_without_a_g
 
     outcome = run_init(ccpr_root, data_root=ccpr_root, project=project_root, non_interactive=True, input_fn=_no_prompt)
 
-    assert outcome.exit_code == EXIT_FAILURE
+    assert outcome.exit_code == EXIT_USAGE_ERROR
     assert any(str(project_root) in e and "not inside a git repository" in e for e in outcome.errors)
     assert not any("git init" in e for e in outcome.errors)
     assert not (project_root / ".git").exists()
@@ -89,7 +89,7 @@ def test_non_git_project_without_a_terminal_fails_like_non_interactive(ccpr_root
         ccpr_root, data_root=ccpr_root, project=project_root, non_interactive=False, input_fn=_no_prompt, stdin_isatty=False
     )
 
-    assert outcome.exit_code == EXIT_FAILURE
+    assert outcome.exit_code == EXIT_USAGE_ERROR
     assert any(str(project_root) in e for e in outcome.errors)
     assert not any("git init" in e for e in outcome.errors)
     assert not (project_root / ".git").exists()
@@ -154,7 +154,7 @@ def test_without_project_the_start_directory_is_claude_project_dir_then_the_work
 def test_without_project_outside_a_git_repository_the_error_names_the_working_directory(ccpr_root, tmp_path):
     outcome = run_init(ccpr_root, data_root=ccpr_root, project=None, non_interactive=True, input_fn=_no_prompt)
 
-    assert outcome.exit_code == EXIT_FAILURE
+    assert outcome.exit_code == EXIT_USAGE_ERROR
     assert any(str(tmp_path) in e for e in outcome.errors)
 
 

@@ -123,7 +123,7 @@ def test_commands_in_a_project_that_is_not_a_git_repository_get_past_the_check_a
         assert "is not inside a git repository" in result.stderr
         assert "in progress" not in result.stderr
     assert added.returncode == 2
-    assert init.returncode == 1
+    assert init.returncode == 2
 
 
 def test_init_is_refused_during_a_merge_in_an_existing_repository(project_with_run):
