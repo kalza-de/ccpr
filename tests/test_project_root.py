@@ -140,6 +140,32 @@ def test_a_repository_git_refuses_to_open_is_a_plain_project_root_error_carrying
     assert str(repo) in str(excinfo.value)
     assert "dubious ownership" in str(excinfo.value)
     assert "\n" not in str(excinfo.value)
+    assert "safe.directory" not in str(excinfo.value)
+    assert "git config" not in str(excinfo.value)
+
+
+def test_only_the_first_line_of_gits_multi_line_advice_reaches_the_project_root_error(tmp_path, monkeypatch):
+    advice = (
+        "fatal: detected dubious ownership in repository at '/x'\n"
+        "To add an exception for this directory, call:\n\n"
+        "\tgit config --global --add safe.directory /x\n"
+    )
+
+    def refuse(_start, *, env=None):
+        raise gitops.GitError("git rev-parse failed", stderr=advice)
+
+    monkeypatch.setattr(gitops, "common_dir", refuse)
+
+    with pytest.raises(gitops.ProjectRootError) as excinfo:
+        gitops.project_root(tmp_path, env={})
+
+    message = str(excinfo.value)
+    assert "detected dubious ownership" in message
+    assert str(tmp_path) in message
+    assert "\n" not in message
+    assert "git config" not in message
+    assert "safe.directory" not in message
+    assert excinfo.value.__cause__.stderr == advice
 
 
 def test_a_corrupt_git_file_is_a_plain_project_root_error_carrying_gits_reason(tmp_path):

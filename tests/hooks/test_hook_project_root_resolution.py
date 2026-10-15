@@ -100,6 +100,18 @@ def test_guard_blocks_naming_the_cause_when_the_payload_cwd_is_outside_any_git_r
     assert str(outside) in result.stderr
 
 
+def test_guard_block_reason_for_a_repository_git_refuses_to_open_carries_no_git_advice(tmp_path):
+    project = _bound_project(tmp_path)
+    env = {**_env(), "GIT_TEST_ASSUME_DIFFERENT_OWNER": "1"}
+
+    result = run_guard_case("team-guard", _guard_payload(project), env=env)
+
+    assert result.returncode == 2
+    assert "dubious ownership" in result.stderr
+    assert "safe.directory" not in result.stderr
+    assert "git config" not in result.stderr
+
+
 @pytest.mark.parametrize("make_checkout", [_submodule_checkout, _separate_git_dir_checkout])
 def test_guard_blocks_naming_the_cause_for_a_submodule_or_separate_git_dir_checkout(tmp_path, make_checkout):
     checkout = make_checkout(tmp_path)
