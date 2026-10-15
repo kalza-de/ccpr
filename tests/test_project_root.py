@@ -220,6 +220,22 @@ def test_separate_git_dir_is_an_error_naming_the_start_directory(tmp_path):
     assert not isinstance(excinfo.value, gitops.NotAGitRepositoryError)
 
 
+def test_a_renamed_git_dir_behind_a_link_is_an_error_that_names_the_link_case(tmp_path):
+    real = _init_repo(tmp_path / "real")
+    work = tmp_path / "work"
+    work.mkdir()
+    (tmp_path / "store").mkdir()
+    (tmp_path / "real" / ".git").rename(tmp_path / "store" / "repo-git")
+    (work / ".git").symlink_to(tmp_path / "store" / "repo-git")
+
+    with pytest.raises(gitops.ProjectRootError, match="work") as excinfo:
+        gitops.project_root(work, env={})
+
+    assert "not named .git" in str(excinfo.value)
+    assert ".git symlink" in str(excinfo.value)
+    assert real.exists()
+
+
 def test_submodule_is_an_error_naming_the_start_directory(tmp_path):
     inner = _init_repo(tmp_path / "inner")
     outer = _init_repo(tmp_path / "outer")

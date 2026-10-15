@@ -271,7 +271,8 @@ def project_root(project=None, *, env=None, cwd=None):
     if git_dir.name != ".git":
         raise ProjectRootError(
             f"the git directory of {start} is {git_dir}, not named .git: "
-            "a submodule or a --separate-git-dir checkout is not supported as a project"
+            "a submodule, a --separate-git-dir checkout or a .git symlink to a differently named directory "
+            "is not supported as a project"
         )
     return git_dir.parent
 
