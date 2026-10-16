@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "ccpr"
 dynamic = ["version"]
 requires-python = ">=3.10"
-dependencies = ["PyYAML>=6.0.2,<7"]
+dependencies = ["PyYAML>=6.0.2,<7", "packaging>=22"]
 
 [project.scripts]
 ccpr = "ccpr.cli:main"
