@@ -8,7 +8,7 @@ it never names a source, a URL or an install command.
 
 import importlib.metadata
 
-from packaging.version import Version
+from packaging.version import InvalidVersion, Version
 
 UNKNOWN_VERSION = "0+unknown"
 PIN_VERSION_COMMAND = "ccpr config pin-version"
@@ -23,6 +23,15 @@ def installed_version():
         return importlib.metadata.version("ccpr")
     except importlib.metadata.PackageNotFoundError:
         return UNKNOWN_VERSION
+
+
+def invalid_version_reason(value):
+    """Why `value` is not a PEP 440 version, or `None` when it is one."""
+    try:
+        Version(value)
+    except InvalidVersion:
+        return f"{value!r} is not a PEP 440 version"
+    return None
 
 
 def classify(installed, expected):

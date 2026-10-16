@@ -70,6 +70,17 @@
         }
       ],
       "description": "project type/git host, gathered by project-setup"
+    },
+    "ccpr_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "PEP 440 ccpr version the project expects; set by `ccpr config pin-version`"
     }
   },
   "additionalProperties": false,

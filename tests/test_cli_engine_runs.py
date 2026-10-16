@@ -255,3 +255,19 @@ def test_runs_start_on_an_item_already_in_progress_exits_zero_and_starts_the_run
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["work_item"] == item_id
+
+
+def test_a_run_file_with_an_unparseable_ccpr_version_exits_1_naming_file_and_value_without_a_traceback(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    run_file = next((project_root / ".ccpr-state" / "runs").glob("bugfix-*.md"))
+    text = run_file.read_text(encoding="utf-8")
+    ref_line = next(line for line in text.splitlines() if line.startswith("ccpr_ref:"))
+    run_file.write_text(text.replace(ref_line, 'ccpr_version: "banane"'), encoding="utf-8")
+
+    result = run_ccpr(project_root, "status", "--run", run_file.stem)
+
+    assert result.returncode == 1
+    assert str(run_file) in result.stderr
+    assert "'banane'" in result.stderr
+    assert "Traceback" not in result.stderr

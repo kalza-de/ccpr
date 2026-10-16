@@ -7,6 +7,8 @@ the Markdown body is free handover prose for the next session/agent.
 from dataclasses import dataclass, field
 from typing import Literal
 
+from ..versioning import invalid_version_reason
+
 
 @dataclass
 class Decision:
@@ -111,11 +113,12 @@ class RunState:
     status: Literal["open", "closed"]  # whether this run is still active
     recipe: str  # recipe id this run follows
     recipe_version: int  # recipe version this run was started under
-    ccpr_ref: str  # ccpr version/ref the run was started under
     phase: str  # current phase id
     iteration: int  # 0-based iteration count within the current phase
     gate_attempts: int  # number of gate attempts made in the current phase
     decisions: list[Decision]  # open/decided questions for this run
+    ccpr_version: str | None = None  # PEP 440 ccpr version the run was started under
+    ccpr_ref: str | None = None  # legacy: ccpr git ref a run file written before `ccpr_version` carries
     work_item: str | None = None  # external work-item reference, if any
     milestone: str | None = None  # external milestone reference, if any
     # Name of the sprint started for the current iteration of a `repeat: per-sprint`
@@ -165,6 +168,10 @@ class RunState:
 
     def validate(self):
         errors = []
+        if self.ccpr_version is None and self.ccpr_ref is None:
+            errors.append("ccpr_version: required (a run file written before it carries 'ccpr_ref' instead)")
+        elif self.ccpr_version is not None and (reason := invalid_version_reason(self.ccpr_version)):
+            errors.append(f"ccpr_version: {reason}")
         if self.iteration < 0:
             errors.append(f"iteration: must be >= 0, got {self.iteration}")
         if self.gate_attempts < 0:

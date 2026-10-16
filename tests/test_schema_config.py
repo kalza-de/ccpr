@@ -806,3 +806,24 @@ def test_youtrack_instance_rejects_a_name_that_could_be_an_address(name):
 
     assert instance is None
     assert any("instance" in i.reason for i in issues)
+
+
+def test_ccpr_version_is_optional_and_defaults_to_none():
+    instance, issues = load_dataclass(VALID_FILES, ProjectConfig)
+
+    assert issues == []
+    assert instance.ccpr_version is None
+
+
+def test_a_pep_440_ccpr_version_loads():
+    instance, issues = load_dataclass({**VALID_FILES, "ccpr_version": "0.4.1.dev3"}, ProjectConfig)
+
+    assert issues == []
+    assert instance.ccpr_version == "0.4.1.dev3"
+
+
+def test_an_unparseable_ccpr_version_is_rejected_naming_the_value():
+    instance, issues = load_dataclass({**VALID_FILES, "ccpr_version": "banane"}, ProjectConfig)
+
+    assert instance is None
+    assert any("ccpr_version" in i.reason and "'banane'" in i.reason for i in issues)

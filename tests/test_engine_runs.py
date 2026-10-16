@@ -2042,3 +2042,30 @@ def test_start_sprint_names_the_created_sprint_when_recording_it_in_the_run_fail
         _start_sprint(resolution, project, state.run, project_key="APP")
 
     assert runs.load_run(project, state.run).sprint is None
+
+
+def test_a_run_state_with_only_ccpr_version_is_written_without_a_ccpr_ref_line(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+    state = runs.start(resolution, "bugfix", project, ccpr_root)
+
+    runs.update(project, state.run, "test", ccpr_version="0.4.0", ccpr_ref=None)
+
+    text = (project / ".ccpr-state" / "runs" / f"{state.run}.md").read_text(encoding="utf-8")
+    assert "ccpr_version: 0.4.0\n" in text
+    assert "ccpr_ref" not in text
+    assert runs.load_run(project, state.run).ccpr_ref is None
+
+
+def test_a_closed_run_file_with_only_ccpr_ref_loads(project):
+    runs_dir = project / ".ccpr-state" / "runs"
+    runs_dir.mkdir(parents=True)
+    (runs_dir / "bugfix-aaaa.md").write_text(
+        "---\nrun: bugfix-aaaa\nstatus: closed\nrecipe: bugfix\nrecipe_version: 1\n"
+        "ccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\ngate_attempts: 0\n"
+        "decisions: []\n---\n",
+        encoding="utf-8",
+    )
+
+    state = runs.load_run(project, "bugfix-aaaa")
+
+    assert (state.status, state.ccpr_ref, state.ccpr_version) == ("closed", "deadbeef", None)

@@ -150,8 +150,16 @@ def _relative_to_project(path, project_root):
     return str(Path(path).relative_to(Path(project_root))).replace("\\", "/")
 
 
+_EITHER_OF_THE_TWO_VERSION_FIELDS = ("ccpr_version", "ccpr_ref")
+
+
 def _frontmatter_yaml_text(run_state):
-    return yaml.safe_dump(dump_dataclass(run_state), sort_keys=False, default_flow_style=False)
+    """The frontmatter of `run_state`; of `ccpr_version` and `ccpr_ref` only the one that is set."""
+    data = dump_dataclass(run_state)
+    for field in _EITHER_OF_THE_TWO_VERSION_FIELDS:
+        if data[field] is None:
+            del data[field]
+    return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
 
 
 def _render(run_state, body):

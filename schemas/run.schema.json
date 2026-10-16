@@ -22,10 +22,6 @@
       "type": "integer",
       "description": "recipe version this run was started under"
     },
-    "ccpr_ref": {
-      "type": "string",
-      "description": "ccpr version/ref the run was started under"
-    },
     "phase": {
       "type": "string",
       "description": "current phase id"
@@ -44,6 +40,28 @@
         "$ref": "#/$defs/Decision"
       },
       "description": "open/decided questions for this run"
+    },
+    "ccpr_version": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "PEP 440 ccpr version the run was started under"
+    },
+    "ccpr_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "legacy: ccpr git ref a run file written before `ccpr_version` carries"
     },
     "work_item": {
       "anyOf": [
@@ -185,7 +203,6 @@
     "status",
     "recipe",
     "recipe_version",
-    "ccpr_ref",
     "phase",
     "iteration",
     "gate_attempts",
