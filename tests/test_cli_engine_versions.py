@@ -268,9 +268,33 @@ def test_a_run_whose_recipe_or_phase_is_gone_is_refused_with_exit_4_at_the_same_
     assert result.returncode == 4, result.stderr
     assert "no longer has the" in result.stderr
     assert "installed ccpr 0.4.0" in result.stderr and "started under ccpr 0.4.0" in result.stderr
-    assert "`" not in result.stderr  # no command named
     _assert_names_no_source_url_or_install_command(result.stderr)
     assert git(project_root, "status", "--porcelain") == status_before
+
+
+def test_a_gone_recipe_names_the_way_out_with_a_recipe_placeholder_not_the_missing_recipe(tmp_path):
+    project_root, started = _start_run_under(tmp_path, "0.4.0")
+    _drop_recipe(ccpr_copy_root(project_root))
+
+    result = run_ccpr(project_root, "next", env=ENV)
+
+    assert result.returncode == 4, result.stderr
+    assert f"ends it with `ccpr runs abandon {started['run']} --reason <why>`" in result.stderr
+    assert "--at-phase <phase>" in result.stderr
+    assert "runs start <recipe>" in result.stderr
+    assert "runs start bugfix" not in result.stderr
+
+
+def test_a_gone_phase_names_the_way_out_with_the_recipe_to_start_again(tmp_path):
+    project_root, started = _start_run_under(tmp_path, "0.4.0")
+    _drop_current_phase(ccpr_copy_root(project_root))
+
+    result = run_ccpr(project_root, "next", env=ENV)
+
+    assert result.returncode == 4, result.stderr
+    assert f"runs abandon {started['run']}" in result.stderr
+    assert "runs start bugfix" in result.stderr
+    assert "--at-phase <phase>" in result.stderr
 
 
 @pytest.mark.parametrize("change", [_drop_recipe, _drop_current_phase], ids=["recipe gone", "phase gone"])

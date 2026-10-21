@@ -714,6 +714,20 @@ def _run_version_text(run_state):
     return run_state.ccpr_version or "an unrecorded version"
 
 
+def abandon_command(run_id):
+    """The command that ends `run_id` without completing it (human-only)."""
+    return f"ccpr runs abandon {run_id} --reason <why>"
+
+
+def restart_command(run_state, *, recipe_gone=False):
+    """The command that starts the run's recipe again at a phase, on the run's work item if it has one.
+    A recipe that no longer exists is not named: a start on it would fail again.
+    """
+    recipe = "<recipe>" if recipe_gone else run_state.recipe
+    work_item = f" --work-item {run_state.work_item}" if run_state.work_item else ""
+    return f"ccpr runs start {recipe}{work_item} --at-phase <phase> --reason <why>"
+
+
 def recipe_or_phase_gone(resolution, run_state):
     """Why the installed ccpr cannot continue the open `run_state` (its recipe or its
     current phase is not there), or `None` when it can or the run is closed.
@@ -722,7 +736,8 @@ def recipe_or_phase_gone(resolution, run_state):
         return None
     resolved = resolution.recipe(run_state.recipe)
     what = None
-    if resolved is None:
+    recipe_gone = resolved is None
+    if recipe_gone:
         what = f"recipe {run_state.recipe!r}"
     elif resolved.entry(run_state.phase) is None:
         what = f"phase {run_state.phase!r} of recipe {run_state.recipe!r}"
@@ -730,7 +745,9 @@ def recipe_or_phase_gone(resolution, run_state):
         return None
     return (
         f"the installed ccpr {versioning.installed_version()} no longer has the {what} that run {run_state.run!r} "
-        f"needs (started under ccpr {_run_version_text(run_state)})"
+        f"needs (started under ccpr {_run_version_text(run_state)}); a human ends it with "
+        f"`{abandon_command(run_state.run)}` and continues with "
+        f"`{restart_command(run_state, recipe_gone=recipe_gone)}`"
     )
 
 
