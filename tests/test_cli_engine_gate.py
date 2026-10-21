@@ -8,7 +8,7 @@ import sys
 from ccpr.commands import context, gate_cmd, runs_cmd, steps_cmd
 from ccpr.engine import gitops, runs as runs_mod
 
-from _cli_engine_test_helpers import ccpr_copy_root, ccpr_data_dir, git, make_project, run_ccpr, use_copy_data
+from _cli_engine_test_helpers import ccpr_copy_root, ccpr_data_dir, make_project, run_ccpr, use_copy_data
 
 
 def _start_and_reach_triage_gate(project_root):
@@ -283,8 +283,6 @@ def test_a_command_criterion_runs_exactly_once_per_gate_invocation(tmp_path):
         ),
         encoding="utf-8",
     )
-    git(ccpr_copy_root(project_root), "add", "-A")
-    git(ccpr_copy_root(project_root), "commit", "-q", "-m", "triage gate runs a counted command")
     _start_and_reach_triage_gate(project_root)
 
     result = run_ccpr(project_root, "gate", "--json")
@@ -304,7 +302,6 @@ def _add_pathless_artifact_criterion_to_triage(project_root):
         ),
         encoding="utf-8",
     )
-    git(ccpr_copy_root(project_root), "commit", "-qam", "mixed triage gate")
 
 
 def test_gate_judge_refuses_a_manual_criterion_and_names_gate_manual(tmp_path):

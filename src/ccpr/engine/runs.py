@@ -29,6 +29,7 @@ from ..schema.recipe import ID_PATTERN as RUN_ID_PATTERN  # a run id is `<recipe
 from ..schema.workitem import TERMINAL_STATES as _CLOSED_WORK_ITEM_STATES
 from ..schema.workitem import UNSTARTED_STATES as _UNSTARTED_WORK_ITEM_STATES
 from .. import atomic
+from .. import versioning
 from . import bindings, gitops, integrity, readonly, workitems
 
 RUNS_SUBDIR = Path(".ccpr-state") / "runs"
@@ -101,16 +102,10 @@ class AbandonReasonRequiredError(EngineError):
     """`abandon()` was called without a reason."""
 
 
-class CcprDriftError(EngineError):
-    """The ccpr checkout moved since the run was started; a human confirms with `ccpr runs upgrade`."""
-
-
-class PhaseNotInRecipeError(EngineError):
-    """The run's current phase is not in its recipe any more (the ccpr checkout moved)."""
-
-
-class NoCcprDriftError(EngineError):
-    """`runs upgrade` on a run that was started under the current ccpr: nothing to do."""
+class CcprMismatchError(EngineError):
+    """The installed ccpr cannot serve the command: it is older than the project's or the run's
+    version, or it no longer has the recipe or phase of an open run.
+    """
 
 
 class RunNotOpenError(EngineError):
@@ -479,7 +474,7 @@ def start(
 ):
     """Start a new run of `recipe_id` and commit it as `start`.
 
-    Pins `recipe_version` and `ccpr_ref`, begins at the first phase (or at
+    Pins `recipe_version` and records the installed ccpr version as `ccpr_version`, begins at the first phase (or at
     `start_phase` with a mandatory `reason`, recorded on `RunState.entry`; see
     `_resolve_start_point()`).
 
@@ -496,7 +491,6 @@ def start(
     run open for a human to reconcile (see `WorkItemMirrorError`).
     """
     project_root = Path(project_root)
-    ccpr_root = Path(ccpr_root)
 
     if not gitops.is_git_repo(project_root):
         raise gitops.GitError(f"project root is not a git repository: {project_root}")
@@ -532,7 +526,7 @@ def start(
         if milestone not in milestone_names:
             raise MilestoneNotFoundError(f"unknown milestone {milestone!r}")
 
-    ccpr_ref = gitops.rev_parse_head(ccpr_root)
+    ccpr_version = versioning.installed_version()
     iteration_base = _project_head_or_none(project_root)
     read_only_baseline = _read_only_baseline_for(project_root, resolved, phase)
     content_base = read_only_baseline.tree if read_only_baseline else readonly.compute_content_base(project_root)
@@ -544,7 +538,7 @@ def start(
             status="open",
             recipe=recipe_id,
             recipe_version=resolved.recipe.version,
-            ccpr_ref=ccpr_ref,
+            ccpr_version=ccpr_version,
             phase=phase,
             iteration=iteration,
             gate_attempts=0,
@@ -716,98 +710,44 @@ def update(project_root, run_id, event, detail=None, **changes):
     return new_state
 
 
-def upgrade_command(run_id):
-    """The command a human runs to confirm that `run_id` continues under the current ccpr."""
-    return f"ccpr runs upgrade --run {run_id}"
+def _run_version_text(run_state):
+    return run_state.ccpr_version or "an unrecorded version"
 
 
-def drifted(run_state, head):
-    """Whether `run_state` is open and was started under another ccpr `HEAD` than `head`.
-    The one definition of drift: a closed run is history.
+def recipe_or_phase_gone(resolution, run_state):
+    """Why the installed ccpr cannot continue the open `run_state` (its recipe or its
+    current phase is not there), or `None` when it can or the run is closed.
     """
-    return run_state.status == "open" and run_state.ccpr_ref != head
-
-
-def ccpr_drift(run_state, ccpr_root):
-    """The current `HEAD` of the ccpr checkout if `run_state` has drifted, else `None`."""
     if run_state.status != "open":
         return None
-    head = gitops.rev_parse_head(ccpr_root)
-    return head if drifted(run_state, head) else None
-
-
-def abandon_command(run_id):
-    """The command that ends `run_id` without completing it (human-only)."""
-    return f"ccpr runs abandon {run_id} --reason <why>"
-
-
-def restart_command(run_state, *, recipe_gone=False):
-    """The command that starts the run's recipe again at a phase, on the run's work item if it has one.
-    A recipe that no longer exists is not named: a start on it would fail again.
-    """
-    recipe = "<recipe>" if recipe_gone else run_state.recipe
-    work_item = f" --work-item {run_state.work_item}" if run_state.work_item else ""
-    return f"ccpr runs start {recipe}{work_item} --at-phase <phase> --reason <why>"
-
-
-def _abandon_and_restart(run_state, *, recipe_gone=False):
-    restart = restart_command(run_state, recipe_gone=recipe_gone)
-    return f"ends it with `{abandon_command(run_state.run)}` and continues with `{restart}`"
-
-
-def drift_way_out(run_state, head, *, recipe_gone=False):
-    """Why a failure may come from the moved ccpr, and what a human can do when the
-    recipe or phase the run needs is gone there (`runs upgrade` cannot help then).
-    """
+    resolved = resolution.recipe(run_state.recipe)
+    what = None
+    if resolved is None:
+        what = f"recipe {run_state.recipe!r}"
+    elif resolved.entry(run_state.phase) is None:
+        what = f"phase {run_state.phase!r} of recipe {run_state.recipe!r}"
+    if what is None:
+        return None
     return (
-        f"ccpr is at {head[:12]} but run {run_state.run!r} was started under {run_state.ccpr_ref[:12]}, so its recipe "
-        f"or phase may be gone: a human {_abandon_and_restart(run_state, recipe_gone=recipe_gone)}"
+        f"the installed ccpr {versioning.installed_version()} no longer has the {what} that run {run_state.run!r} "
+        f"needs (started under ccpr {_run_version_text(run_state)})"
     )
 
 
-def refuse_on_ccpr_drift(project_root, run_id, ccpr_root):
-    """Raise `CcprDriftError` if `run_id` was started under another ccpr `HEAD`.
-    Called at the entry of a command that acts on the run, before it writes or
-    commits anything.
-    """
-    run_state = load_run(project_root, run_id)
-    head = ccpr_drift(run_state, ccpr_root)
-    if head is not None:
-        raise CcprDriftError(
-            f"ccpr is at {head[:12]} but run {run_id!r} was started under {run_state.ccpr_ref[:12]}: "
-            f"a human confirms that the run continues under the current ccpr with `{upgrade_command(run_id)}`, "
-            f"or {_abandon_and_restart(run_state)}"
-        )
-
-
-def upgrade_ccpr(resolution, project_root, run_id, ccpr_root):
-    """Re-pin `ccpr_ref` to the current ccpr `HEAD` and `recipe_version` to the
-    recipe as it resolves now (human-only, `ccpr runs upgrade`). One commit; its
-    body names what changed.
-
-    Raises `RunNotOpenError` for a closed run, `NoCcprDriftError` when the run was
-    started under the current `HEAD` (nothing is written), and `RecipeNotFoundError` or
-    `PhaseNotInRecipeError` naming the way out when the recipe or the run's phase is gone.
+def refuse_when_run_cannot_continue(resolution, project_root, run_id):
+    """Raise `CcprMismatchError` if the open run `run_id` cannot be acted on: the installed
+    ccpr is older than the version the run was started under, or its recipe or phase is gone.
+    A run file with only `ccpr_ref` skips the version check. Called at the entry of a command
+    that acts on the run, before it writes or commits anything.
     """
     run_state = load_run(project_root, run_id)
     if run_state.status != "open":
-        raise RunNotOpenError(f"run {run_id!r} is {run_state.status!r}, not open")
-    head = ccpr_drift(run_state, ccpr_root)
-    if head is None:
-        raise NoCcprDriftError(f"no drift: run {run_id!r} was started under the current ccpr")
-    resolved = resolution.recipe(run_state.recipe)
-    if resolved is None:
-        raise RecipeNotFoundError(f"unknown recipe {run_state.recipe!r} for run {run_id!r}; {drift_way_out(run_state, head, recipe_gone=True)}")
-    if resolved.entry(run_state.phase) is None:
-        raise PhaseNotInRecipeError(
-            f"phase {run_state.phase!r} no longer exists in recipe {run_state.recipe!r}; {drift_way_out(run_state, head)}"
-        )
-    new_version = resolved.recipe.version
-
-    detail = f"ccpr_ref: {run_state.ccpr_ref} -> {head}"
-    if new_version != run_state.recipe_version:
-        detail += f"\nrecipe_version: {run_state.recipe_version} -> {new_version}"
-    return update(project_root, run_id, "upgrade", detail, ccpr_ref=head, recipe_version=new_version)
+        return
+    installed = versioning.installed_version()
+    if run_state.ccpr_version and versioning.classify(installed, run_state.ccpr_version) == versioning.OLDER:
+        raise CcprMismatchError(versioning.older_refusal(run_state.ccpr_version, installed))
+    if (reason := recipe_or_phase_gone(resolution, run_state)) is not None:
+        raise CcprMismatchError(reason)
 
 
 def _mirror_close(provider, run_state, mirror):

@@ -10,7 +10,7 @@ from ccpr import cli
 GROUPS = {
     "config": ["detect", "write", "show", "propose-mappings"],
     "inbox": ["ingest", "mark-seen", "resolve"],
-    "runs": ["start", "select", "bind", "abandon", "upgrade"],
+    "runs": ["start", "select", "bind", "abandon"],
     "sprint": ["start", "list", "run", "next-item"],
     "item": ["add", "show", "list", "set", "ask", "resolve", "accept", "reject"],
     "milestone": ["add", "list"],

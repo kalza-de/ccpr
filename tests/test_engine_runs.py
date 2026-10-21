@@ -13,6 +13,7 @@ import shutil
 import pytest
 
 import yaml
+from ccpr import versioning
 from ccpr.engine import gitops, readonly, runs, workitems
 from ccpr.errors import EngineError
 from ccpr.schema.criteria import WorkItemsCriterion
@@ -58,7 +59,8 @@ def test_start_writes_a_valid_run_file(project, ccpr_root):
     assert state.status == "open"
     assert state.recipe == "bugfix"
     assert state.recipe_version == 1
-    assert state.ccpr_ref == gitops.rev_parse_head(ccpr_root)
+    assert state.ccpr_version == versioning.installed_version()
+    assert state.ccpr_ref is None
     assert state.phase == "p5-implementation"
     assert state.iteration == 0
     assert state.gate_attempts == 0
@@ -599,13 +601,14 @@ def test_start_raises_when_project_root_is_not_a_git_repo(tmp_path, ccpr_root):
         runs.start(resolution, "bugfix", plain, ccpr_root)
 
 
-def test_start_raises_when_ccpr_root_is_not_a_git_repo(project, tmp_path):
+def test_start_works_when_ccpr_root_is_not_a_git_repo(project, tmp_path):
     plain_ccpr = tmp_path / "plain-ccpr"
     plain_ccpr.mkdir()
     resolution = make_resolution("bugfix", ["p5-implementation"])
 
-    with pytest.raises(gitops.GitError):
-        runs.start(resolution, "bugfix", project, plain_ccpr)
+    state = runs.start(resolution, "bugfix", project, plain_ccpr)
+
+    assert state.status == "open"
 
 
 def test_start_retries_the_run_id_on_collision(project, ccpr_root, monkeypatch):

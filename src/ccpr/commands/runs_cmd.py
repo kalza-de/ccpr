@@ -1,15 +1,12 @@
 """`ccpr runs` -- list open runs, start a new one, select one for the current
-session, bind the work item of a `work_item.mode: later` run, abandon one, or upgrade one
-to the ccpr checkout as it is now.
+session, bind the work item of a `work_item.mode: later` run, or abandon one.
 
 There is deliberately no `runs close`: a run closes only through the gate's
 definition-of-done pass (`ccpr gate`) or an abort decision (`ccpr decide ...
 abort`); a direct close would be a raw state-setter this CLI must not expose.
 `runs abandon` is the human-only exception: it ends a run without completing
 it and removes a run file that no longer loads, but sets no field to a value of
-the caller's choosing. `runs upgrade` is the human-only confirmation after the ccpr
-checkout moved since a run started; it pins the current checkout, not a value
-the caller picks. See docs/adr/0004-run-state-flow-and-gate-engine.md.
+the caller's choosing. See docs/adr/0004-run-state-flow-and-gate-engine.md.
 """
 
 import dataclasses
@@ -27,8 +24,7 @@ def build_parser():
     return context.build_group_parser(
         "ccpr runs",
         "Without a subcommand: list the open runs. A run is closed by the gate (`ccpr gate`) or an abort "
-        "decision (`ccpr decide`); `abandon` is the human-only way out, `upgrade` the human-only way to "
-        "continue a run after the ccpr checkout moved.",
+        "decision (`ccpr decide`); `abandon` is the human-only way out.",
         SUBCOMMANDS,
         default=context.Subcommand(None, None, context.add_global_flags, _run_list),
     )
@@ -72,6 +68,7 @@ def _configure_start(parser):
 
 def _run_start(args, ccpr_root):
     ctx = context.build_context(ccpr_root, project=args.project)
+    context.check_installed_version_against_pin(ctx, "ccpr runs start")
     work_items_config = ctx.config.work_items if ctx.config is not None else None
 
     run_state = runs_mod.start(
@@ -187,19 +184,6 @@ def _run_abandon(args, ccpr_root):
     return context.EXIT_OK
 
 
-def _run_upgrade(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
-    run_id = context.resolve_run_id(ctx, args.run)
-
-    upgraded = runs_mod.upgrade_ccpr(ctx.resolution, ctx.project_root, run_id, ctx.ccpr_root)
-
-    if args.json:
-        print(json.dumps(dataclasses.asdict(upgraded), indent=2))
-    else:
-        print(f"upgraded {render.run_summary_line(upgraded)} to ccpr {upgraded.ccpr_ref[:12]}")
-    return context.EXIT_OK
-
-
 SUBCOMMANDS = (
     context.Subcommand("start", "start a run of a recipe and bind this session to it", _configure_start, _run_start),
     context.Subcommand("select", "bind this session to an open run", _configure_select, _run_select),
@@ -209,11 +193,5 @@ SUBCOMMANDS = (
         "end a run without completing it (human only): an open run is closed like an abort and its work item goes back to open, a run file that no longer loads is deleted",
         _configure_abandon,
         _run_abandon,
-    ),
-    context.Subcommand(
-        "upgrade",
-        "continue a run under the current ccpr checkout (human only): re-pins its ccpr_ref and recipe_version",
-        context.add_global_flags,
-        _run_upgrade,
     ),
 )

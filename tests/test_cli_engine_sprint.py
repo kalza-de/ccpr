@@ -4,7 +4,7 @@ per-sprint iteration is created and recorded by `start`, `list` is read-only.
 
 import json
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_copy_root, make_project, run_ccpr
+from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_copy_root, make_project, run_ccpr, use_copy_data
 
 KEYED_CONFIG = DEFAULT_CONFIG + "project:\n  type: cli\n  git_host: unknown\n  key: APP\n"
 
@@ -96,6 +96,7 @@ def test_sprint_start_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_
     from ccpr.engine import runs as runs_mod
 
     project_root, _run_id = _start_sprint_run(tmp_path)
+    use_copy_data(monkeypatch, project_root)
 
     def _boom(*args, **kwargs):
         raise RuntimeError("simulated crash under a race")

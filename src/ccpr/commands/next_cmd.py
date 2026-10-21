@@ -20,11 +20,10 @@ def run(argv, ccpr_root):
     run_state = runs_mod.load_run(ctx.project_root, run_id)
     if run_state.status != "open":
         raise runs_mod.RunNotOpenError(f"run {run_id!r} is {run_state.status!r}, not open")
-    with context.explaining_drift(run_state, ctx.ccpr_root):
-        resolved = ctx.resolution.recipe(run_state.recipe)
-        if resolved is None:
-            raise runs_mod.RecipeNotFoundError(f"unknown recipe {run_state.recipe!r} for run {run_id!r}")
-        action = flow.next_action(resolved, run_state)
+    if (reason := runs_mod.recipe_or_phase_gone(ctx.resolution, run_state)) is not None:
+        raise runs_mod.CcprMismatchError(reason)
+    resolved = ctx.resolution.recipe(run_state.recipe)
+    action = flow.next_action(resolved, run_state)
 
     entry = resolved.entry(run_state.phase)
     step_agents = {step.id: step.agent for step in entry.steps} if entry is not None else {}

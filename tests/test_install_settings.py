@@ -99,7 +99,6 @@ def test_fresh_settings_json_gets_exactly_the_permission_rules(tmp_path):
     assert permissions["ask"] == [
         "Bash(ccpr decide:*)",
         "Bash(ccpr runs abandon:*)",
-        "Bash(ccpr runs upgrade:*)",
         "Bash(ccpr gate-manual:*)",
     ]
     assert permissions["allow"] == ["Bash(ccpr:*)"]

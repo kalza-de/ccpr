@@ -11,12 +11,11 @@ recipe/phase files on disk.
 """
 
 from ccpr.paths import data_root
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _cli_engine_test_helpers import ccpr_data_dir, git, make_project  # noqa: E402
+from _cli_engine_test_helpers import ccpr_data_dir, make_project  # noqa: E402
 from _engine_test_helpers import commit_run_file_as_engine, init_repo, make_resolution, make_resolved_recipe, mark_run_closed  # noqa: E402
 
 from ccpr import credentials  # noqa: E402
@@ -563,151 +562,118 @@ def test_build_session_start_context_still_shows_the_brief_when_insecure_http_wa
 
 
 # ---------------------------------------------------------------------------
-# ccpr_drift_line
+# version_warning_line: the installed ccpr against the project's `ccpr_version`
 # ---------------------------------------------------------------------------
 
-_STALE_REF = "0123456789abcdef0123456789abcdef01234567"
+_BASE_CONFIG = "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\ncommands:\n  tests: \"true\"\n"
 
 
-def _start_runs(tmp_path, count, *, stale):
-    """`count` open runs in a fresh project; the first `stale` of them were started under another ccpr ref."""
-    resolution, project = _resolution_and_project(tmp_path)
-    started = [runs.start(resolution, "fixture-recipe", project, REPO_ROOT) for _ in range(count)]
-    for run_state in started[:stale]:
-        runs.update(project, run_state.run, "test", ccpr_ref=_STALE_REF)
-    return project, sorted(r.run for r in started[:stale])
+def _project_pinned_to(tmp_path, pin):
+    project = _new_project(tmp_path)
+    (project / "ccpr.config.yml").write_text(_BASE_CONFIG + (f'ccpr_version: "{pin}"\n' if pin else ""), encoding="utf-8")
+    return project
 
 
-def test_ccpr_drift_line_is_none_when_every_open_run_was_started_under_the_current_ccpr(tmp_path):
-    project, _ = _start_runs(tmp_path, 2, stale=0)
-
-    assert context.ccpr_drift_line(project, REPO_ROOT) is None
+def _installed(monkeypatch, version):
+    monkeypatch.setattr(context.versioning, "installed_version", lambda: version)
 
 
-def test_ccpr_drift_line_lists_every_drifted_run_in_one_line_with_the_confirm_command(tmp_path):
-    project, drifted = _start_runs(tmp_path, 3, stale=2)
-
-    line = context.ccpr_drift_line(project, REPO_ROOT)
-
-    assert "\n" not in line
-    assert all(run_id in line for run_id in drifted)
-    assert "ccpr runs upgrade" in line
-
-
-def test_ccpr_drift_line_ignores_a_closed_run(tmp_path):
-    project, drifted = _start_runs(tmp_path, 1, stale=1)
-    mark_run_closed(project, drifted[0])
-
-    assert context.ccpr_drift_line(project, REPO_ROOT) is None
-
-
-def test_ccpr_drift_line_sanitizes_a_hand_edited_run_id(tmp_path):
-    project, drifted = _start_runs(tmp_path, 1, stale=1)
-    runs.update(project, drifted[0], "test", run="evil\x07run\nid injected")
-
-    line = context.ccpr_drift_line(project, REPO_ROOT)
-
-    assert "\x07" not in line
-    assert "\n" not in line
-
-
-def test_session_start_context_carries_the_ccpr_drift_line(tmp_path):
-    project, drifted = _start_runs(tmp_path, 1, stale=1)
-
-    result = context.build_session_start_context(
+def _session_start_text_of(project):
+    return context.build_session_start_context(
         _payload("sess-1", source="startup"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
+    ).text
+
+
+def _prompt_status_of(project):
+    return context.build_prompt_status_line(
+        {"session_id": "sess-1"}, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
     )
 
-    assert drifted[0] in result.text
-    assert "ccpr runs upgrade" in result.text
+
+def test_version_warning_line_names_a_newer_installed_version(tmp_path, monkeypatch):
+    _installed(monkeypatch, "0.4.1")
+
+    line = context.version_warning_line(_project_pinned_to(tmp_path, "0.4.0"))
+
+    assert line == "ccpr 0.4.1 is installed, newer than the expected 0.4.0"
 
 
-def _commit_checkout(root, *, link_running_source):
-    """A git checkout with one commit. `link_running_source` links its `src` to the running source tree."""
-    init_repo(root)
-    if link_running_source:
-        (root / "src").symlink_to(REPO_ROOT / "src", target_is_directory=True)
-    else:
-        (root / "src" / "ccpr").mkdir(parents=True)
-        (root / "src" / "ccpr" / "cli.py").write_text("")
-    (root / "README").write_text("x")
-    git(root, "add", "README")
-    git(root, "commit", "-q", "-m", "init")
-    return root
+def test_version_warning_line_names_an_older_installed_version_and_the_way_out(tmp_path, monkeypatch):
+    _installed(monkeypatch, "0.3.9")
+
+    line = context.version_warning_line(_project_pinned_to(tmp_path, "0.4.0"))
+
+    assert "0.3.9" in line and "0.4.0" in line and "older" in line
+    assert "ccpr config pin-version" in line
 
 
-def _session_start_text(project, ccpr_root):
-    result = context.build_session_start_context(
-        _payload("sess-1", source="startup"), ccpr_root=ccpr_root, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
-    )
-    return result.text
+def test_version_warning_line_says_a_config_without_a_pin_pins_nothing_and_names_no_command(tmp_path, monkeypatch):
+    _installed(monkeypatch, "0.4.0")
+
+    line = context.version_warning_line(_project_pinned_to(tmp_path, None))
+
+    assert line == "ccpr 0.4.0 is installed; ccpr.config.yml pins no ccpr_version"
 
 
-def test_session_start_runs_the_drift_check_when_ccpr_root_holds_the_running_cli_module(tmp_path):
-    project, drifted = _start_runs(tmp_path / "p", 1, stale=1)
-    checkout = _commit_checkout(tmp_path / "checkout", link_running_source=True)
+def test_version_warning_line_is_none_for_the_same_version_and_for_no_config(tmp_path, monkeypatch):
+    _installed(monkeypatch, "0.4.0")
 
-    text = _session_start_text(project, checkout)
-
-    assert drifted[0] in text
-    assert "ccpr runs upgrade" in text
+    assert context.version_warning_line(_project_pinned_to(tmp_path / "pinned", "0.4.0")) is None
+    assert context.version_warning_line(_new_project(tmp_path / "bare")) is None
 
 
-def test_session_start_runs_the_drift_check_for_an_editable_install_pointing_into_the_checkout(tmp_path, monkeypatch):
-    project, drifted = _start_runs(tmp_path / "p", 1, stale=1)
-    checkout = _commit_checkout(tmp_path / "checkout", link_running_source=False)
-    monkeypatch.setattr(context, "_running_cli_file", lambda: checkout / "src" / "ccpr" / "cli.py")
+def test_session_start_context_carries_the_version_warning(tmp_path, monkeypatch):
+    _installed(monkeypatch, "0.3.9")
 
-    text = _session_start_text(project, checkout)
+    text = _session_start_text_of(_project_pinned_to(tmp_path, "0.4.0"))
 
-    assert drifted[0] in text
-
-
-def test_session_start_says_the_drift_check_is_unavailable_for_an_installed_ccpr_without_calling_git(tmp_path, monkeypatch):
-    project, drifted = _start_runs(tmp_path / "p", 1, stale=1)
-    foreign = _commit_checkout(tmp_path / "foreign", link_running_source=False)
-    installed_root = foreign / "lib" / "python3.12"
-    installed_root.mkdir(parents=True)
-
-    real_run = subprocess.run
-    touching_installed_root = []
-
-    def _watch(argv, *args, **kwargs):
-        if str(foreign) in [str(part) for part in argv] or str(kwargs.get("cwd")).startswith(str(foreign)):
-            touching_installed_root.append(argv)
-        return real_run(argv, *args, **kwargs)
-
-    real_rev_parse_head = context.gitops.rev_parse_head
-
-    def _rev_parse_head(repo_root, *args, **kwargs):
-        if str(repo_root).startswith(str(foreign)):
-            touching_installed_root.append(repo_root)
-        return real_rev_parse_head(repo_root, *args, **kwargs)
-
-    monkeypatch.setattr(subprocess, "run", _watch)
-    monkeypatch.setattr(context.gitops, "rev_parse_head", _rev_parse_head)
-
-    text = _session_start_text(project, installed_root)
-
-    assert "ccpr drift check unavailable: only supported when ccpr runs from a source checkout" in text
-    assert touching_installed_root == []
+    assert "ccpr 0.3.9 is installed, older than the expected 0.4.0" in text
     assert "orchestrator" in text.lower()
 
 
-def test_session_start_context_degrades_the_ccpr_drift_section_to_one_line_when_it_raises(tmp_path, monkeypatch):
-    project, _ = _start_runs(tmp_path, 1, stale=1)
+def test_session_start_context_degrades_the_version_section_to_one_line_when_it_raises(tmp_path, monkeypatch):
+    project = _project_pinned_to(tmp_path, "0.4.0")
 
     def _boom(*args, **kwargs):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(context, "ccpr_drift_line", _boom)
+    monkeypatch.setattr(context, "version_warning_line", _boom)
 
-    result = context.build_session_start_context(
-        _payload("sess-1"), ccpr_root=REPO_ROOT, data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
-    )
+    text = _session_start_text_of(project)
 
-    assert "ccpr drift unavailable: boom" in result.text
-    assert "orchestrator" in result.text.lower()
+    assert "ccpr version unavailable: boom" in text
+    assert "orchestrator" in text.lower()
+
+
+def test_prompt_status_line_carries_the_version_warning_without_any_run(tmp_path, monkeypatch):
+    _installed(monkeypatch, "0.4.1")
+
+    line = _prompt_status_of(_project_pinned_to(tmp_path, "0.4.0"))
+
+    assert line == "[ccpr] ccpr 0.4.1 is installed, newer than the expected 0.4.0"
+
+
+def test_prompt_status_line_appends_the_version_warning_to_the_run_status(tmp_path, monkeypatch):
+    _installed(monkeypatch, "0.4.1")
+    project = _project_pinned_to(tmp_path, "0.4.0")
+    resolution = resolve(data_root(), project_root=project, config=None)
+    runs.start(resolution, "guard-test", project, REPO_ROOT)
+
+    line = _prompt_status_of(project)
+
+    assert "1 run open" in line
+    assert line.endswith(" · [ccpr] ccpr 0.4.1 is installed, newer than the expected 0.4.0")
+
+
+def test_prompt_status_line_never_raises_on_the_version_warning(tmp_path, monkeypatch):
+    project = _project_pinned_to(tmp_path, "0.4.0")
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "version_warning_line", _boom)
+
+    assert _prompt_status_of(project) == "[ccpr] ccpr version unavailable: boom"
 
 
 # ---------------------------------------------------------------------------

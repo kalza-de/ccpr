@@ -41,7 +41,7 @@ from ccpr.schema.check import (
 )
 
 # src/ccpr/cli.py -> src/ccpr -> src -> repo root. The checkout ccpr's code runs
-# from (version and drift source); it is never the project root.
+# from; it is never the project root.
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Engine CLI subcommands (the "escape hatch"); see ccpr.commands.

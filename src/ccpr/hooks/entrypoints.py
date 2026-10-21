@@ -83,9 +83,7 @@ def _parse(argv):
 
 
 def run(argv, ccpr_root):
-    """Run the hook named in `argv` and return its exit code. `ccpr_root` is the
-    ccpr checkout the drift line of `session-start` is computed against.
-    """
+    """Run the hook named in `argv` and return its exit code."""
     try:
         args = _parse(argv)
     except SystemExit as exit_request:  # usage error (1) or --help (0)

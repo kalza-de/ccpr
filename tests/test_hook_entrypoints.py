@@ -154,20 +154,6 @@ def test_session_start_prints_the_brief_and_the_self_test_failures_as_context(tm
     assert "self-test: settings-file" in out
 
 
-def test_a_failing_drift_check_does_not_drop_the_brief_line(tmp_path, monkeypatch, capsys):
-    project = tmp_path / "project"
-    init_repo(project)
-    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
-    monkeypatch.setattr("ccpr.hooks.context.ccpr_drift_line", _boom)
-
-    code = _run(monkeypatch, "session-start", _payload())
-
-    out = capsys.readouterr().out
-    assert code == 0
-    assert "ccpr drift unavailable: boom" in out
-    assert "orchestrator" in out.lower()
-
-
 def test_session_start_takes_the_ccpr_root_from_the_cli_module(monkeypatch):
     seen = {}
 

@@ -2,7 +2,7 @@
 
 import json
 
-from _cli_engine_test_helpers import ccpr_copy_root, make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_copy_root, make_project, run_ccpr, use_copy_data
 
 
 def test_runs_with_no_open_runs_prints_a_friendly_message(tmp_path):
@@ -223,6 +223,7 @@ def test_runs_bind_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_pat
     from ccpr.engine import runs as runs_mod
 
     project_root = make_project(tmp_path)
+    use_copy_data(monkeypatch, project_root)
     run_ccpr(project_root, "runs", "start", "planning-later")
 
     def _boom(*args, **kwargs):
@@ -262,8 +263,8 @@ def test_a_run_file_with_an_unparseable_ccpr_version_exits_1_naming_file_and_val
     run_ccpr(project_root, "runs", "start", "bugfix")
     run_file = next((project_root / ".ccpr-state" / "runs").glob("bugfix-*.md"))
     text = run_file.read_text(encoding="utf-8")
-    ref_line = next(line for line in text.splitlines() if line.startswith("ccpr_ref:"))
-    run_file.write_text(text.replace(ref_line, 'ccpr_version: "banane"'), encoding="utf-8")
+    version_line = next(line for line in text.splitlines() if line.startswith("ccpr_version:"))
+    run_file.write_text(text.replace(version_line, 'ccpr_version: "banane"'), encoding="utf-8")
 
     result = run_ccpr(project_root, "status", "--run", run_file.stem)
 
