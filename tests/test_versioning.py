@@ -13,9 +13,11 @@ from ccpr.versioning import (
     installed_version,
     newer_warning,
     older_refusal,
+    older_than_run_refusal,
 )
 
 PIN_VERSION_COMMAND = "ccpr config pin-version"
+ABANDON_COMMAND = "ccpr runs abandon run-1 --reason <why>"
 
 
 def _write_fake_dist_info(site_dir, version):
@@ -81,6 +83,16 @@ def test_older_refusal_names_both_versions_and_the_pin_version_way_out():
     assert PIN_VERSION_COMMAND in message
 
 
+def test_older_than_run_refusal_names_the_run_both_versions_and_the_abandon_way_out():
+    message = older_than_run_refusal("run-1", run_version="0.4.1", installed="0.4.0", abandon_command=ABANDON_COMMAND)
+
+    assert message == (
+        "run run-1 needs ccpr >= 0.4.1, installed is 0.4.0; "
+        "a human ends it with `ccpr runs abandon run-1 --reason <why>`"
+    )
+    assert "pin-version" not in message
+
+
 _SOURCE_URL_OR_INSTALL = re.compile(
     r"://|git\+|\.git\b|@|\bgithub\b|\b(pip|pipx|uv|uvx|git|curl|npm)\b|install(?!ed)|upgrade|update",
     re.IGNORECASE,
@@ -93,6 +105,7 @@ _SOURCE_URL_OR_INSTALL = re.compile(
         newer_warning(expected="0.4.0", installed="0.4.1"),
         older_refusal(expected="0.4.0", installed="0.3.9"),
         older_refusal(expected="0.4.0", installed="0+unknown"),
+        older_than_run_refusal("run-1", run_version="0.4.1", installed="0.4.0", abandon_command=ABANDON_COMMAND),
     ],
 )
 def test_no_version_message_contains_a_source_url_or_install_command(message):

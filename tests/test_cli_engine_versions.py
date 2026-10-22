@@ -179,14 +179,18 @@ def _older_than_the_run(tmp_path):
 
 @pytest.mark.parametrize("command", REFUSED_FOR_AN_OLDER_ENGINE, ids=[" ".join(c) for c in REFUSED_FOR_AN_OLDER_ENGINE])
 def test_a_run_affecting_command_is_refused_with_exit_4_before_anything_is_written(tmp_path, command):
-    project_root, _ = _older_than_the_run(tmp_path)
+    project_root, run_id = _older_than_the_run(tmp_path)
     head = git(project_root, "rev-parse", "HEAD")
     status_before = git(project_root, "status", "--porcelain")
 
     result = run_ccpr(project_root, *command, env=ENV)
 
     assert result.returncode == 4, result.stderr
-    assert versioning.older_refusal("0.4.1", "0.4.0") in result.stderr
+    assert (
+        f"run {run_id} needs ccpr >= 0.4.1, installed is 0.4.0; "
+        f"a human ends it with `ccpr runs abandon {run_id} --reason <why>`"
+    ) in result.stderr
+    assert "pin-version" not in result.stderr
     _assert_names_no_source_url_or_install_command(result.stderr)
     assert git(project_root, "rev-parse", "HEAD") == head
     assert git(project_root, "status", "--porcelain") == status_before

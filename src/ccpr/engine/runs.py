@@ -761,7 +761,11 @@ def refuse_when_run_cannot_continue(resolution, project_root, run_id):
         return
     installed = versioning.installed_version()
     if run_state.ccpr_version and versioning.classify(installed, run_state.ccpr_version) == versioning.OLDER:
-        raise CcprMismatchError(versioning.older_refusal(run_state.ccpr_version, installed))
+        raise CcprMismatchError(
+            versioning.older_than_run_refusal(
+                run_state.run, run_state.ccpr_version, installed, abandon_command(run_state.run)
+            )
+        )
     if (reason := recipe_or_phase_gone(resolution, run_state)) is not None:
         raise CcprMismatchError(reason)
 

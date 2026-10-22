@@ -1,9 +1,10 @@
 """The installed ccpr version, its comparison with a pinned version, and the
 message parts that name versions.
 
-A version message names the expected and the installed version only. The one
-command it may contain is the way out of a refusal, `ccpr config pin-version`;
-it never names a source, a URL or an install command.
+A version message names the expected and the installed version only. The only
+command it may contain is the way out of its refusal, a ccpr subcommand with
+placeholders (`ccpr config pin-version` for a pin, `ccpr runs abandon` for a
+run); it never names a source, a URL or an install command.
 """
 
 import importlib.metadata
@@ -55,4 +56,11 @@ def older_refusal(expected, installed):
     return (
         f"ccpr {installed} is installed, older than the expected {expected}; "
         f"`{PIN_VERSION_COMMAND}` sets the expected version"
+    )
+
+
+def older_than_run_refusal(run_id, run_version, installed, abandon_command):
+    return (
+        f"run {run_id} needs ccpr >= {run_version}, installed is {installed}; "
+        f"a human ends it with `{abandon_command}`"
     )
