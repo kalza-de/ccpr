@@ -61,7 +61,7 @@ def build_group_parser(prog, description, subcommands, default=None):
     return parser
 
 
-def run_group(parser, argv, ccpr_root):
+def run_group(parser, argv):
     """Parse `argv` with a group parser and run the chosen handler.
 
     A subcommand must be the first argument: the hooks look for `ccpr runs abandon`
@@ -71,7 +71,7 @@ def run_group(parser, argv, ccpr_root):
     args = parser.parse_args(argv)
     if args.subcommand is not None and argv[0] != args.subcommand:
         parser.error(f"'{args.subcommand}' must be the first argument")
-    return args.handler(args, ccpr_root)
+    return args.handler(args)
 
 
 class UsageError(Exception):
@@ -94,7 +94,6 @@ class NothingToDoError(Exception):
 class Context:
     """Everything a command needs once its global flags are parsed."""
 
-    ccpr_root: Path
     project_root: Path
     config: object  # ProjectConfig | None
     resolution: object  # ccpr.resolver.Resolution
@@ -108,7 +107,7 @@ def _safe_session_id(env):
     return session_id
 
 
-def build_context(ccpr_root, *, project=None, env=None, data_root=None):
+def build_context(*, project=None, env=None, data_root=None):
     """Resolve the project root, load its config, and resolve every
     recipe/phase across all sources. `data_root` is where ccpr's own
     agents/recipes/phases are read from; default: the packaged data.
@@ -120,7 +119,6 @@ def build_context(ccpr_root, *, project=None, env=None, data_root=None):
     config is fine).
     """
     env = os.environ if env is None else env
-    ccpr_root = Path(ccpr_root)
     project_root = gitops.project_root(project, env=env)
 
     config_load, resolution = resolve_project(data_root or packaged_data_root(), project_root)
@@ -129,7 +127,6 @@ def build_context(ccpr_root, *, project=None, env=None, data_root=None):
     config = config_load.config
 
     return Context(
-        ccpr_root=ccpr_root,
         project_root=project_root,
         config=config,
         resolution=resolution,

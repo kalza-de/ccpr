@@ -106,7 +106,7 @@ def _new_project(tmp_path, steps=(("draft", "debugger"),), *, plain=False, paral
 
 def _start_bound_run(project, session_id="sess-1"):
     resolution = resolve(data_root(), project_root=project, config=None)
-    run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    run_state = runs.start(resolution, "guard-test", project)
     session.bind(project, session_id, run_state.run)
     return run_state
 

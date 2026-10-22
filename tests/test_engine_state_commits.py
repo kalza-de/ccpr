@@ -36,14 +36,14 @@ def resolution():
 
 
 def _update(resolution, project, ccpr_root):
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     _make_bystanders(project)
     runs.update(project, state.run, "test", milestone="write-tests")
     return state.run
 
 
 def _close(resolution, project, ccpr_root):
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     _make_bystanders(project)
     runs.close(project, state.run, "done")
     return state.run
@@ -75,7 +75,7 @@ def test_an_update_and_a_close_leave_every_other_file_exactly_as_it_was(project,
 def test_start_commits_only_the_run_file_when_other_state_files_are_waiting(project, ccpr_root, resolution):
     _make_bystanders(project)
 
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
 
     assert git(project, "show", "--name-only", "--format=", "HEAD").split() == [f".ccpr-state/runs/{state.run}.md"]
     assert sorted(git(project, "status", "--porcelain", "--untracked-files=all").splitlines()) == sorted(
@@ -84,8 +84,8 @@ def test_start_commits_only_the_run_file_when_other_state_files_are_waiting(proj
 
 
 def test_an_update_does_not_commit_the_edited_run_file_of_another_run(project, ccpr_root, resolution):
-    run_a = runs.start(resolution, "bugfix", project, ccpr_root)
-    run_b = runs.start(resolution, "bugfix", project, ccpr_root)
+    run_a = runs.start(resolution, "bugfix", project)
+    run_b = runs.start(resolution, "bugfix", project)
     b_path = project / ".ccpr-state" / "runs" / f"{run_b.run}.md"
     committed_b = git(project, "show", f"HEAD:.ccpr-state/runs/{run_b.run}.md")
     b_path.write_text(b_path.read_text().replace("iteration: 0", "iteration: 7"))

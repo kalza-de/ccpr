@@ -91,7 +91,7 @@ def _run(payload_text, *, project_dir):
 def test_normal_payload_shows_the_documented_status_line_format(tmp_path):
     project = _new_project(tmp_path)
     resolution = resolve(data_root(), project_root=project, config=None)
-    run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    run_state = runs.start(resolution, "guard-test", project)
     session.bind(project, "sess-bound", run_state.run)
 
     result = _run(_payload("sess-bound"), project_dir=project)
@@ -137,7 +137,7 @@ def test_missing_session_id_degrades_gracefully_and_exits_zero(tmp_path):
 def test_hook_call_is_well_within_the_deadline(tmp_path):
     project = _new_project(tmp_path)
     resolution = resolve(data_root(), project_root=project, config=None)
-    run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    run_state = runs.start(resolution, "guard-test", project)
     session.bind(project, "sess-timing", run_state.run)
 
     start = time.monotonic()

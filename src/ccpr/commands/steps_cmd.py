@@ -15,8 +15,8 @@ def build_step_parser():
 
 
 @context.guarded("ccpr step")
-def run_step(argv, ccpr_root):
-    return context.run_group(build_step_parser(), argv, ccpr_root)
+def run_step(argv):
+    return context.run_group(build_step_parser(), argv)
 
 
 def _configure_step_done(parser):
@@ -24,8 +24,8 @@ def _configure_step_done(parser):
     parser.add_argument("step_id", metavar="<step-id>")
 
 
-def _run_step_done(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_step_done(args):
+    ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
     run_state = flow.step_done(ctx.resolution, ctx.project_root, run_id, args.step_id)
     if args.json:
@@ -37,13 +37,13 @@ def _run_step_done(args, ccpr_root):
 
 
 @context.guarded("ccpr outcome")
-def run_outcome(argv, ccpr_root):
+def run_outcome(argv):
     parser = argparse.ArgumentParser(prog="ccpr outcome")
     context.add_global_flags(parser)
     parser.add_argument("option", metavar="<name>")
     args = parser.parse_args(argv)
 
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
     run_state = flow.record_outcome(ctx.resolution, ctx.project_root, run_id, args.option)
     if args.json:

@@ -13,7 +13,7 @@ slice has since landed, so the duplicate was folded back in here.
 import json
 from datetime import date
 
-from _cli_engine_test_helpers import ccpr_copy_root, make_project, run_ccpr
+from _cli_engine_test_helpers import make_project, run_ccpr
 from ccpr.commands import status_cmd
 from ccpr.engine import workitems as workitems_mod
 from ccpr.engine.workitems.provider import Item
@@ -282,7 +282,7 @@ def test_status_shows_a_notice_when_the_provider_is_unreachable(tmp_path, capsys
     run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", epic_id)
     monkeypatch.setattr(workitems_mod, "get_provider", lambda *args, **kwargs: _ExplodingProvider())
 
-    exit_code = status_cmd.run(["--project", str(project_root), "--json"], ccpr_copy_root(project_root))
+    exit_code = status_cmd.run(["--project", str(project_root), "--json"])
 
     assert exit_code == 0
     payload = json.loads(capsys.readouterr().out)
@@ -376,7 +376,7 @@ def test_status_text_output_neutralises_a_hostile_provider_error(tmp_path, capsy
 
     monkeypatch.setattr(workitems_mod, "get_provider", lambda *args, **kwargs: _HostileExplodingProvider())
 
-    exit_code = status_cmd.run(["--project", str(project_root)], ccpr_copy_root(project_root))
+    exit_code = status_cmd.run(["--project", str(project_root)])
 
     assert exit_code == 0
     out = capsys.readouterr().out

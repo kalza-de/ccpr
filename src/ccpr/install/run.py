@@ -51,9 +51,8 @@ class InitOutcome:
         }
 
 
-def run_init(ccpr_root, *, data_root, project=None, non_interactive=False, input_fn=input, stdin_isatty=None):
-    """Run `ccpr init` against `ccpr_root` (the ccpr checkout or installed package), shipping
-    the agents and hook registry found in `data_root`.
+def run_init(*, data_root, project=None, non_interactive=False, input_fn=input, stdin_isatty=None):
+    """Run `ccpr init`, shipping the agents and hook registry found in `data_root`.
     `project` is the start directory of the project-root lookup (default:
     `CLAUDE_PROJECT_DIR`, else the working directory); `input_fn`/`stdin_isatty`
     are test seams for the interactive `git init` prompt.
@@ -65,7 +64,6 @@ def run_init(ccpr_root, *, data_root, project=None, non_interactive=False, input
     """
     try:
         return _run_init_steps(
-            ccpr_root,
             data_root=data_root,
             project=project,
             non_interactive=non_interactive,
@@ -81,7 +79,7 @@ def run_init(ccpr_root, *, data_root, project=None, non_interactive=False, input
         )
 
 
-def _run_init_steps(ccpr_root, *, data_root, project, non_interactive, input_fn, stdin_isatty):
+def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isatty):
     start = gitops.start_directory(project)
     try:
         project_root = _resolve_root_offering_git_init(start, non_interactive, input_fn, stdin_isatty)

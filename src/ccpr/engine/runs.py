@@ -463,7 +463,6 @@ def start(
     resolution,
     recipe_id,
     project_root,
-    ccpr_root,
     work_item=None,
     *,
     milestone=None,

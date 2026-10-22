@@ -132,7 +132,7 @@ def test_evaluate_artifact_criterion_a_heading_match_is_not_a_substring_match(pr
     )
     manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["Auth"])])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -147,7 +147,7 @@ def test_evaluate_artifact_criterion_passes_on_a_real_heading(project, ccpr_root
     (project / "docs" / "SECURITY.md").write_text("# Auth\n\nDetails.\n")
     manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["Auth"])])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -157,7 +157,7 @@ def test_evaluate_artifact_criterion_passes_on_a_real_heading(project, ccpr_root
 def test_evaluate_artifact_criterion_rejects_an_absolute_path(project, ccpr_root):
     manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="/etc/passwd")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -167,7 +167,7 @@ def test_evaluate_artifact_criterion_rejects_an_absolute_path(project, ccpr_root
 def test_evaluate_artifact_criterion_rejects_a_path_escaping_the_project(project, ccpr_root):
     manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="../outside.md")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -181,7 +181,7 @@ def test_evaluate_artifact_criterion_ignores_a_heading_like_line_inside_a_fenced
     )
     manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["Auth"])])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -193,7 +193,7 @@ def test_evaluate_artifact_criterion_requires_whitespace_before_a_trailing_hash(
     (project / "docs" / "SECURITY.md").write_text("# C#\n\nDetails.\n")
     manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["C#"])])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -206,7 +206,7 @@ def test_evaluate_artifact_criterion_rejects_an_oversized_file(project, ccpr_roo
     (project / "docs" / "BIG.md").write_text(big)
     manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/BIG.md", sections=["Auth"])])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -221,7 +221,7 @@ def test_evaluate_artifact_criterion_rejects_a_non_regular_file(project, ccpr_ro
     os.mkfifo(fifo_path)
     manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/FIFO.md")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -235,7 +235,7 @@ def test_evaluate_artifact_criterion_with_no_path_is_pending_review_by_gate_by(p
         exit=[ArtifactCriterion(type="artifact", check="the design doc reads well")],
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -254,7 +254,7 @@ def test_evaluate_artifact_criterion_substitutes_run_phase_iteration_placeholder
         exit=[ArtifactCriterion(type="artifact", path="docs/reviews/{run}-{phase}-{iteration}.md")],
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     (project / "docs" / "reviews").mkdir(parents=True)
     (project / "docs" / "reviews" / f"{state.run}-review-0.md").write_text("the report\n")
 
@@ -269,7 +269,7 @@ def test_evaluate_artifact_criterion_placeholder_path_not_found_is_a_clear_fail(
         exit=[ArtifactCriterion(type="artifact", path="docs/reviews/{run}-{phase}-{iteration}.md")],
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -293,7 +293,7 @@ def test_evaluate_artifact_criterion_fresh_head_passes_when_reviewed_head_is_cur
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     _write_report(project, "docs/REVIEW.md", reviewed_head=gitops.rev_parse_head(project))
 
     report = evaluate_report(resolution, project, state.run, None)
@@ -306,7 +306,7 @@ def test_evaluate_artifact_criterion_fresh_head_fails_when_head_moved_on_since_t
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     stale_head = gitops.rev_parse_head(project)
     _write_report(project, "docs/REVIEW.md", reviewed_head=stale_head)
     (project / "CHANGE.md").write_text("one more change after the review\n")
@@ -323,7 +323,7 @@ def _fresh_head_case(project, ccpr_root):
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     reviewed = gitops.rev_parse_head(project)
     _write_report(project, "docs/REVIEW.md", reviewed_head=reviewed)
     return resolution, state, reviewed
@@ -407,7 +407,7 @@ def test_evaluate_artifact_criterion_fresh_head_fails_when_the_field_is_missing(
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     (project / "docs").mkdir()
     (project / "docs" / "REVIEW.md").write_text("---\nverdict: passed\n---\nNo reviewed_head here.\n")
 
@@ -422,7 +422,7 @@ def test_evaluate_artifact_criterion_fresh_head_rejects_a_short_sha_bypass_attem
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     full_head = gitops.rev_parse_head(project)
     _write_report(project, "docs/REVIEW.md", reviewed_head=full_head[:7])
 
@@ -436,7 +436,7 @@ def test_evaluate_artifact_criterion_fresh_head_fails_with_no_frontmatter_at_all
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     (project / "docs").mkdir()
     (project / "docs" / "REVIEW.md").write_text("Just prose, no frontmatter fences at all.\n")
 
@@ -461,7 +461,7 @@ def test_evaluate_artifact_criterion_combines_fresh_head_and_sections_like_holis
         ],
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     # Fresh HEAD, but missing a required section -- fresh_head alone
     # must not be enough to pass.
@@ -499,7 +499,7 @@ def test_evaluate_artifact_criterion_combines_fresh_head_and_sections_like_holis
 def test_evaluate_command_criterion_pass(project, ccpr_root):
     manifest = _manifest("build", exit=[CommandCriterion(type="command", run="ok")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, _config(commands={"ok": "true"}))
 
@@ -509,7 +509,7 @@ def test_evaluate_command_criterion_pass(project, ccpr_root):
 def test_evaluate_command_criterion_fail(project, ccpr_root):
     manifest = _manifest("build", exit=[CommandCriterion(type="command", run="bad")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, _config(commands={"bad": "false"}))
 
@@ -519,7 +519,7 @@ def test_evaluate_command_criterion_fail(project, ccpr_root):
 def test_evaluate_command_criterion_could_not_be_started_is_an_error_not_a_fail(project, ccpr_root):
     manifest = _manifest("build", exit=[CommandCriterion(type="command", run="ghost")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"ghost": "this-binary-does-not-exist-anywhere-really"})
 
     report = evaluate_report(resolution, project, state.run, config)
@@ -530,7 +530,7 @@ def test_evaluate_command_criterion_could_not_be_started_is_an_error_not_a_fail(
 def test_evaluate_command_criterion_unknown_command_name_is_an_error(project, ccpr_root):
     manifest = _manifest("build", exit=[CommandCriterion(type="command", run="unregistered")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, _config(commands={"other": "true"}))
 
@@ -544,7 +544,7 @@ def test_evaluate_command_criterion_unparseable_command_string_is_an_error(proje
     """
     manifest = _manifest("build", exit=[CommandCriterion(type="command", run="broken")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"broken": "echo 'unterminated"})
 
     report = evaluate_report(resolution, project, state.run, config)
@@ -560,7 +560,7 @@ def test_evaluate_command_criterion_blank_command_string_is_an_error(project, cc
     """
     manifest = _manifest("build", exit=[CommandCriterion(type="command", run="blank")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"blank": "   "})
 
     report = evaluate_report(resolution, project, state.run, config)
@@ -572,7 +572,7 @@ def test_evaluate_command_criterion_blank_command_string_is_an_error(project, cc
 def test_evaluate_command_criterion_no_config_is_an_error(project, ccpr_root):
     manifest = _manifest("build", exit=[CommandCriterion(type="command", run="tests")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -587,7 +587,7 @@ def test_evaluate_command_criterion_no_config_is_an_error(project, ccpr_root):
 def test_evaluate_does_not_write_to_the_run_file(project, ccpr_root):
     manifest = _manifest("build", exit=[ReviewCriterion(type="review", by="reviewer", check="looks good")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     log_before = _log(project)
 
     report = evaluate_report(resolution, project, state.run, None)
@@ -600,7 +600,7 @@ def test_evaluate_does_not_write_to_the_run_file(project, ccpr_root):
 def test_evaluate_includes_inbox_counts(project, ccpr_root):
     manifest = _manifest("build")
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -622,7 +622,7 @@ def test_record_verdict_with_judgements_passes_and_advances_with_one_boundary_co
     )
     done = _manifest("done")
     resolution = _resolution("pb", ["build", "done"], {"build": build, "done": done})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     log_before = _log(project)
 
     preview = evaluate_report(resolution, project, state.run, None)
@@ -650,7 +650,7 @@ def test_record_verdict_rejects_a_negative_judgement_and_does_not_advance(projec
     build = _manifest("build", exit=[ReviewCriterion(type="review", by="reviewer", check="looks good")])
     done = _manifest("done")
     resolution = _resolution("pb", ["build", "done"], {"build": build, "done": done})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = record_verdict(
         resolution, project, state.run, None, judgements={"exit[0]": (False, "not ready")}
@@ -671,7 +671,7 @@ def test_record_verdict_rejects_a_negative_judgement_and_does_not_advance(projec
 def test_record_verdict_raises_when_a_pending_criterion_has_no_judgement(project, ccpr_root):
     build = _manifest("build", exit=[ReviewCriterion(type="review", by="reviewer", check="looks good")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     with pytest.raises(gate.MissingJudgementError):
         record_verdict(resolution, project, state.run, None, judgements={})
@@ -682,7 +682,7 @@ def test_record_verdict_raises_when_a_pending_criterion_has_no_judgement(project
 def test_record_verdict_never_lets_a_supplied_judgement_override_a_machine_result(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="bad")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"bad": "false"})
 
     report = record_verdict(
@@ -703,7 +703,7 @@ def test_gate_attempts_do_not_leak_from_the_last_phase_gate_into_dod(project, cc
     resolution = _resolution(
         "pb", ["build"], {"build": build}, dod=[CommandCriterion(type="command", run="checks")]
     )
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config_fail = _config(commands={"checks": "false"})
     config_pass = _config(commands={"checks": "true"})
 
@@ -724,7 +724,7 @@ def test_gate_attempts_do_not_leak_from_the_last_phase_gate_into_dod(project, cc
 def test_dod_pass_closes_the_run(project, ccpr_root):
     build = _manifest("build")
     resolution = _resolution("pb", ["build"], {"build": build}, dod=[ManualCriterion(type="manual", check="ship it")])
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     record_verdict(resolution, project, state.run, None, judgements={})
 
     report = evaluate_report(resolution, project, state.run, None)
@@ -751,7 +751,7 @@ def test_dod_pass_mirrors_the_work_item_to_done(project, ccpr_root):
     )
     config = _config()
     item = FilesWorkItemProvider(project).create_item(title="ship it", type="task", priority="medium")
-    state = runs.start(resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=config.work_items)
+    state = runs.start(resolution, "pb", project, work_item=item.fields.id, work_items_config=config.work_items)
     record_verdict(resolution, project, state.run, config, judgements={})
 
     record_verdict(resolution, project, state.run, config, judgements={"dod[0]": (True, "shipped")})
@@ -777,7 +777,7 @@ def test_dod_with_multiple_criteria_evaluates_every_one_of_them(project, ccpr_ro
             ManualCriterion(type="manual", check="notify support"),
         ],
     )
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     record_verdict(resolution, project, state.run, None, judgements={})
 
     report = evaluate_report(resolution, project, state.run, None)
@@ -805,7 +805,7 @@ def test_a_dod_close_that_fails_its_own_preflight_leaves_the_run_file_committed_
     config = _config(commands={"checks": "true"})
     item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     # Pass the (criterion-less) phase gate first, reaching DodDue.
     record_verdict(resolution, project, state.run, config, judgements={})
@@ -832,7 +832,7 @@ def test_a_dod_close_that_fails_its_own_preflight_leaves_the_run_file_committed_
 def test_evaluate_reports_closed_as_false_before_any_verdict_is_recorded(project, ccpr_root):
     build = _manifest("build")
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -846,7 +846,7 @@ def test_record_verdict_with_an_end_outcome_closes_the_run_and_reports_it(projec
     resolution = _resolution(
         "pb", ["triage"], {"triage": triage}, outcomes={"triage": {"reject": "end:rejected"}}
     )
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     flow.record_outcome(resolution, project, state.run, "reject")
 
     report = record_verdict(resolution, project, state.run, None, judgements={})
@@ -863,7 +863,7 @@ def test_record_verdict_with_a_handoff_outcome_reports_the_handoff_target(projec
     resolution = _resolution(
         "pb", ["triage"], {"triage": triage}, outcomes={"triage": {"escalate": "handoff:incident-response"}}
     )
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     flow.record_outcome(resolution, project, state.run, "escalate")
 
     report = record_verdict(resolution, project, state.run, None, judgements={})
@@ -882,7 +882,7 @@ def test_record_verdict_with_a_continuing_outcome_does_not_close_the_run(project
         {"triage": triage, "build": build},
         outcomes={"triage": {"bug": "continue"}},
     )
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     flow.record_outcome(resolution, project, state.run, "bug")
 
     report = record_verdict(resolution, project, state.run, None, judgements={})
@@ -919,7 +919,7 @@ def test_three_failures_open_a_decision_then_pass_with_conditions_links_an_item(
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     done = _manifest("done", exit=[ManualCriterion(type="manual", check="final check")])
     resolution = _resolution("pb", ["build", "done"], {"build": build, "done": done})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
     linked = _open_item(project)
@@ -944,7 +944,7 @@ def test_pass_with_conditions_records_every_linked_item_in_order(project, ccpr_r
     first, second = _open_item(project), _open_item(project)
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -962,7 +962,7 @@ def test_pass_with_conditions_links_an_existing_open_item_without_modifying_it(p
 
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -994,7 +994,7 @@ def test_pass_with_conditions_at_dod_scope_closes_a_run_with_no_work_item(projec
     resolution = _resolution(
         "pb", ["build"], {"build": build}, dod=[CommandCriterion(type="command", run="checks")]
     )
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config_fail = _config(commands={"checks": "false"})
     record_verdict(resolution, project, state.run, config_fail, judgements={})
     decision = _fail_three_times(resolution, project, state.run, config_fail)
@@ -1017,7 +1017,7 @@ def test_pass_with_conditions_at_dod_scope_marks_the_runs_epic_done(project, ccp
     config = _config(commands={"checks": "false"})
     provider = FilesWorkItemProvider(project)
     epic = provider.create_item(title="Ship v2", type="epic", priority="high")
-    state = runs.start(resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=config.work_items)
+    state = runs.start(resolution, "pb", project, work_item=epic.fields.id, work_items_config=config.work_items)
     record_verdict(resolution, project, state.run, config, judgements={})
     decision = _fail_three_times(resolution, project, state.run, config)
     linked = _open_item(project)
@@ -1046,7 +1046,7 @@ def test_pass_with_conditions_at_dod_scope_does_not_health_check_the_provider_tw
     )
     item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     config_fail = _config(commands={"checks": "false"})
     record_verdict(resolution, project, state.run, config_fail, judgements={})  # -> DodDue, gate_attempts=0
@@ -1091,7 +1091,7 @@ def test_pass_with_conditions_at_dod_scope_names_the_linked_items_when_the_close
     )
     item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     config_fail = _config(commands={"checks": "false"})
     record_verdict(resolution, project, state.run, config_fail, judgements={})
@@ -1138,7 +1138,7 @@ def test_pass_with_conditions_rejects_a_linked_item_that_is_not_open(project, cc
 
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -1156,7 +1156,7 @@ def test_pass_with_conditions_rejects_a_linked_item_that_is_not_open(project, cc
 def test_pass_with_conditions_rejects_an_unknown_linked_item(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -1173,7 +1173,7 @@ def test_pass_with_conditions_rejects_an_unknown_linked_item(project, ccpr_root)
 def test_pass_with_conditions_without_a_work_items_config_leaves_the_decision_open(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -1191,7 +1191,7 @@ def test_pass_with_conditions_without_a_work_items_config_leaves_the_decision_op
 def test_pass_with_conditions_requires_at_least_one_item(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -1214,7 +1214,7 @@ def test_pass_with_conditions_on_a_phase_with_an_ending_outcome_is_rejected(proj
     resolution = _resolution(
         "pb", ["triage"], {"triage": triage}, outcomes={"triage": {"reject": "end:rejected"}}
     )
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     flow.record_outcome(resolution, project, state.run, "reject")
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
@@ -1234,7 +1234,7 @@ def test_pass_with_conditions_on_a_phase_with_an_ending_outcome_is_rejected(proj
 def test_retry_resets_attempts_and_stays_in_the_phase(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
 
     for _ in (1, 2, 3):
@@ -1259,7 +1259,7 @@ def test_retry_resets_attempts_and_stays_in_the_phase(project, ccpr_root):
 def test_abort_closes_the_run(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
 
     for _ in (1, 2, 3):
@@ -1282,7 +1282,7 @@ def test_abort_mirrors_the_work_item_back_to_open(project, ccpr_root):
     config = _config(commands={"checks": "false"})
     item = FilesWorkItemProvider(project).create_item(title="in flight", type="task", priority="medium")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=config.work_items
+        resolution, "pb", project, work_item=item.fields.id, work_items_config=config.work_items
     )
 
     for _ in (1, 2, 3):
@@ -1300,7 +1300,7 @@ def test_decide_gate_retry_returns_a_decide_outcome_wrapping_the_updated_run_sta
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
     config = _config(commands={"checks": "false"})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     decision = _fail_three_times(resolution, project, state.run, config)
 
     outcome = gate.decide(resolution, project, state.run, decision.id, "retry")
@@ -1319,7 +1319,7 @@ def test_abort_leaves_the_decision_open_and_the_run_untouched_when_the_mirror_pr
     config = _config(commands={"checks": "false"})
     item = FilesWorkItemProvider(project).create_item(title="in flight", type="task", priority="medium")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=item.fields.id, work_items_config=config.work_items
+        resolution, "pb", project, work_item=item.fields.id, work_items_config=config.work_items
     )
 
     for _ in (1, 2, 3):
@@ -1371,11 +1371,11 @@ def test_regulatory_pack_criterion_applies_only_to_matching_tags(project, ccpr_r
     resolution_untagged = _resolution("pb2", ["untagged"], {"untagged": untagged}, source=source)
     config = _config(regulatory=["gdpr"])
 
-    state_tagged = runs.start(resolution_tagged, "pb", project, ccpr_root)
+    state_tagged = runs.start(resolution_tagged, "pb", project)
     report_tagged = evaluate_report(resolution_tagged, project, state_tagged.run, config)
     assert any(c.id.startswith("regulatory:gdpr[") for c in report_tagged.criteria)
 
-    state_untagged = runs.start(resolution_untagged, "pb2", project, ccpr_root)
+    state_untagged = runs.start(resolution_untagged, "pb2", project)
     report_untagged = evaluate_report(resolution_untagged, project, state_untagged.run, config)
     assert not any(c.id.startswith("regulatory:gdpr[") for c in report_untagged.criteria)
 
@@ -1391,7 +1391,7 @@ def test_regulatory_pack_name_rejects_a_traversal_reaching_a_sibling_file(projec
     source = Source("ccpr", "ccpr", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(regulatory=["../outside-secret"])
 
     with pytest.raises(gate.UnknownRegulatoryPackError):
@@ -1409,7 +1409,7 @@ def test_regulatory_pack_name_rejects_an_absolute_looking_name(project, ccpr_roo
     source = Source("ccpr", "ccpr", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(regulatory=[str(elsewhere / "abs-secret")])
 
     with pytest.raises(gate.UnknownRegulatoryPackError):
@@ -1438,7 +1438,7 @@ def test_regulatory_pack_review_criterion_judge_in_team_is_an_error(project, ccp
     source = Source("ccpr", "ccpr", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"], team=["qa", "dev"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(regulatory=["gdpr"])
 
     report = evaluate_report(resolution, project, state.run, config)
@@ -1451,7 +1451,7 @@ def test_unknown_regulatory_pack_name_is_an_error(project, ccpr_root):
     source = Source("ccpr", "ccpr", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(regulatory=["does-not-exist"])
 
     with pytest.raises(gate.UnknownRegulatoryPackError):
@@ -1466,7 +1466,7 @@ def test_unknown_regulatory_pack_name_is_an_error(project, ccpr_root):
 def test_read_only_phase_gate_fails_on_a_change_outside_ccpr_state(project, ccpr_root):
     ro = _manifest("review", read_only=True)
     resolution = _resolution("pb", ["review"], {"review": ro})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     (project / "orchestrator-edit.md").write_text("oops\n")
 
@@ -1478,7 +1478,7 @@ def test_read_only_phase_gate_fails_on_a_change_outside_ccpr_state(project, ccpr
 def test_read_only_phase_gate_failure_names_the_changed_file(project, ccpr_root):
     ro = _manifest("review", read_only=True)
     resolution = _resolution("pb", ["review"], {"review": ro})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     (project / "orchestrator-edit.md").write_text("oops\n")
 
@@ -1490,7 +1490,7 @@ def test_read_only_phase_gate_failure_names_the_changed_file(project, ccpr_root)
 def test_read_only_phase_gate_passes_on_a_change_inside_ccpr_state(project, ccpr_root):
     ro = _manifest("review", read_only=True)
     resolution = _resolution("pb", ["review"], {"review": ro})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     incoming = project / ".ccpr-state" / "inbox" / "incoming"
     incoming.mkdir(parents=True, exist_ok=True)
@@ -1504,7 +1504,7 @@ def test_read_only_phase_gate_passes_on_a_change_inside_ccpr_state(project, ccpr
 def test_non_read_only_phase_has_no_read_only_criterion(project, ccpr_root):
     manifest = _manifest("review", read_only=False)
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -1520,7 +1520,7 @@ def test_read_only_phase_gate_errors_when_no_baseline_is_recorded(project, ccpr_
     """
     ro = _manifest("review", read_only=True)
     resolution = _resolution("pb", ["review"], {"review": ro})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     runs.update(project, state.run, "test", read_only_baseline=None)
 
     report = evaluate_report(resolution, project, state.run, None)
@@ -1533,7 +1533,7 @@ def test_read_only_phase_gate_errors_when_no_baseline_is_recorded(project, ccpr_
 def test_read_only_phase_gate_errors_when_the_baseline_is_for_a_different_phase(project, ccpr_root):
     ro = _manifest("review", read_only=True)
     resolution = _resolution("pb", ["review"], {"review": ro})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     stale = dataclasses.replace(state.read_only_baseline, phase="some-other-phase")
     runs.update(project, state.run, "test", read_only_baseline=stale)
 
@@ -1554,7 +1554,7 @@ def test_gate_evaluate_rejects_a_run_file_with_a_pre_ic_75_read_only_baseline_sh
     """
     ro = _manifest("review", read_only=True)
     resolution = _resolution("pb", ["review"], {"review": ro})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
 
     raw = run_file.read_text(encoding="utf-8")
@@ -1582,7 +1582,7 @@ def test_decide_gate_with_no_decisions_at_all_raises_gate_error_not_stopiteratio
     """
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     with pytest.raises(gate.GateError):
         gate.decide(resolution, project, state.run, "no-such-decision", "retry")
@@ -1591,7 +1591,7 @@ def test_decide_gate_with_no_decisions_at_all_raises_gate_error_not_stopiteratio
 def test_decide_gate_with_a_different_open_decision_raises_gate_error(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     for _ in (1, 2, 3):
         record_verdict(resolution, project, state.run, config, judgements={})
@@ -1611,7 +1611,7 @@ def test_decide_gate_only_updates_the_targeted_decision_leaves_other_decisions_u
     """
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     for _ in (1, 2, 3):
         record_verdict(resolution, project, state.run, config, judgements={})
@@ -1640,7 +1640,7 @@ def test_pass_with_conditions_tolerates_a_recorded_outcome_when_the_phase_has_no
     """
     triage = _manifest("triage", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["triage"], {"triage": triage})  # no outcomes declared
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     runs.update(project, state.run, "test", outcome="bug")
     config = _config(commands={"checks": "false"})
 
@@ -1672,7 +1672,7 @@ def test_regulatory_criteria_with_no_ccpr_source_is_a_clean_engine_error(project
     source = Source("shared", "shared", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(regulatory=["gdpr"])
 
     with pytest.raises(gate.UnknownRegulatoryPackError):
@@ -1695,7 +1695,7 @@ def test_evaluate_artifact_criterion_fresh_head_fails_cleanly_when_frontmatter_i
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     (project / "docs").mkdir()
     (project / "docs" / "REVIEW.md").write_text("---\n- a\n- b\n---\nNo mapping here.\n")
 
@@ -1715,7 +1715,7 @@ def test_evaluate_artifact_criterion_fresh_head_fails_on_an_empty_reviewed_head_
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     _write_report(project, "docs/REVIEW.md", reviewed_head='""')
 
     report = evaluate_report(resolution, project, state.run, None)
@@ -1739,7 +1739,7 @@ def test_evaluate_artifact_criterion_accepts_a_file_at_exactly_the_size_cap(proj
         "review", exit=[ArtifactCriterion(type="artifact", path="docs/EXACT.md", sections=["Body"])]
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -1755,7 +1755,7 @@ def test_record_verdict_fails_when_a_criterion_errors_not_just_when_it_fails(pro
     """
     build = _manifest("build", exit=[CommandCriterion(type="command", run="unregistered")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = record_verdict(
         resolution, project, state.run, _config(commands={"other": "true"}), judgements={}
@@ -1780,7 +1780,7 @@ def test_evaluate_artifact_criterion_reports_the_full_criterion_result(project, 
     (project / "docs" / "SECURITY.md").write_text("# Auth\n\nDetails.\n")
     manifest = _manifest("review", exit=[ArtifactCriterion(type="artifact", path="docs/SECURITY.md", sections=["Auth"])])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -1792,7 +1792,7 @@ def test_evaluate_artifact_criterion_reports_the_full_criterion_result(project, 
 def test_evaluate_command_criterion_reports_the_full_criterion_result(project, ccpr_root):
     manifest = _manifest("build", exit=[CommandCriterion(type="command", run="ok")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, _config(commands={"ok": "true"}))
 
@@ -1802,7 +1802,7 @@ def test_evaluate_command_criterion_reports_the_full_criterion_result(project, c
 def test_evaluate_review_criterion_reports_the_full_criterion_result(project, ccpr_root):
     manifest = _manifest("build", exit=[ReviewCriterion(type="review", by="reviewer", check="looks good")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -1814,7 +1814,7 @@ def test_evaluate_review_criterion_reports_the_full_criterion_result(project, cc
 def test_evaluate_manual_criterion_reports_the_full_criterion_result(project, ccpr_root):
     manifest = _manifest("build", gate_by="qa", exit=[ManualCriterion(type="manual", check="human ok")])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -1826,7 +1826,7 @@ def test_evaluate_manual_criterion_reports_the_full_criterion_result(project, cc
 def test_evaluate_read_only_criterion_reports_the_full_criterion_result(project, ccpr_root):
     ro = _manifest("review", read_only=True)
     resolution = _resolution("pb", ["review"], {"review": ro})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -1845,7 +1845,7 @@ def test_evaluate_workitems_milestone_exists_passes_when_a_milestone_exists(proj
     FilesWorkItemProvider(project).create_milestone("release-1")
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, _config())
 
@@ -1860,7 +1860,7 @@ def test_evaluate_workitems_epic_done_passes_when_the_epic_has_no_open_items(pro
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -1875,7 +1875,7 @@ def test_evaluate_workitems_epic_done_fails_while_an_item_is_resolved_but_not_ac
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -1893,7 +1893,7 @@ def test_evaluate_workitems_epic_done_passes_when_the_epic_has_no_items(project,
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -1908,7 +1908,7 @@ def test_evaluate_workitems_epic_done_fails_and_names_the_open_items(project, cc
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -1926,7 +1926,7 @@ def test_evaluate_workitems_epic_done_fails_when_the_run_has_no_work_item(projec
     # below still guards: a recipe revised after the run started to
     # add the criterion, on a run that predates it.
     resolution_before = _resolution("pb", ["review"], {"review": _manifest("review")}, work_item_mode="optional")
-    state = runs.start(resolution_before, "pb", project, ccpr_root)
+    state = runs.start(resolution_before, "pb", project)
 
     manifest_after = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution_after = _resolution("pb", ["review"], {"review": manifest_after}, work_item_mode="optional")
@@ -1950,7 +1950,7 @@ def test_evaluate_workitems_epic_done_fails_when_the_work_item_is_not_an_epic(pr
         "pb", ["review"], {"review": _manifest("review")}, work_item_mode="optional"
     )
     state = runs.start(
-        resolution_before, "pb", project, ccpr_root, work_item=story.fields.id,
+        resolution_before, "pb", project, work_item=story.fields.id,
         work_items_config=FILES_WORK_ITEMS_CONFIG,
     )
 
@@ -1974,7 +1974,7 @@ def test_evaluate_workitems_epic_done_fails_when_the_work_item_no_longer_exists(
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     (project / ".ccpr-state" / "workitems" / f"{epic.fields.id}.md").unlink()
 
@@ -1992,7 +1992,7 @@ def test_evaluate_workitems_epic_done_ignores_items_moved_to_another_epic(projec
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2007,7 +2007,7 @@ def test_evaluate_workitems_epic_done_ignores_an_item_whose_parent_was_cleared(p
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     assert evaluate_report(resolution, project, state.run, _config()).criteria[0].status == "fail"
 
@@ -2028,7 +2028,7 @@ def test_evaluate_workitems_epic_planned_passes_when_every_item_has_a_milestone(
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2046,7 +2046,7 @@ def test_evaluate_workitems_epic_planned_fails_when_the_epic_has_no_items(projec
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2067,7 +2067,7 @@ def test_evaluate_workitems_epic_planned_ignores_wont_do_children(project, ccpr_
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2084,7 +2084,7 @@ def test_evaluate_workitems_epic_planned_still_requires_a_milestone_on_a_done_ch
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2100,7 +2100,7 @@ def test_evaluate_workitems_epic_planned_fails_and_names_the_unplanned_items(pro
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2115,7 +2115,7 @@ def test_evaluate_workitems_milestone_done_fails_when_the_run_has_no_milestone(p
     # start under a resolution without the criterion yet, then evaluate
     # under one that has since added it.
     resolution_before = _resolution("pb", ["review"], {"review": _manifest("review")})
-    state = runs.start(resolution_before, "pb", project, ccpr_root)
+    state = runs.start(resolution_before, "pb", project)
 
     manifest_after = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
     resolution_after = _resolution("pb", ["review"], {"review": manifest_after})
@@ -2136,7 +2136,7 @@ def test_evaluate_workitems_milestone_done_fails_when_the_milestone_no_longer_ex
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, milestone_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     (project / ".ccpr-state" / "milestones.yml").write_text("milestones: []\n", encoding="utf-8")
 
@@ -2153,7 +2153,7 @@ def test_evaluate_workitems_milestone_done_passes_when_no_open_item_has_the_mile
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, milestone_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2170,7 +2170,7 @@ def test_evaluate_workitems_milestone_done_fails_while_an_item_is_resolved_but_n
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, milestone_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2185,7 +2185,7 @@ def test_evaluate_workitems_milestone_done_fails_and_names_the_open_items(projec
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, milestone_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2221,7 +2221,6 @@ def test_evaluate_workitems_milestone_done_excludes_the_runs_own_work_item_at_do
         resolution,
         "pb",
         project,
-        ccpr_root,
         work_item=item.fields.id,
         milestone="release-1",
         work_items_config=FILES_WORK_ITEMS_CONFIG,
@@ -2257,7 +2256,6 @@ def test_evaluate_workitems_milestone_done_at_dod_scope_still_fails_for_a_differ
         resolution,
         "pb",
         project,
-        ccpr_root,
         work_item=item.fields.id,
         milestone="release-1",
         work_items_config=FILES_WORK_ITEMS_CONFIG,
@@ -2293,7 +2291,6 @@ def test_evaluate_workitems_milestone_done_at_phase_scope_counts_the_runs_own_wo
         resolution,
         "pb",
         project,
-        ccpr_root,
         work_item=item.fields.id,
         milestone="release-1",
         work_items_config=FILES_WORK_ITEMS_CONFIG,
@@ -2309,7 +2306,7 @@ def test_evaluate_workitems_milestone_done_at_phase_scope_counts_the_runs_own_wo
 def test_evaluate_workitems_milestone_exists_fails_when_none_exist(project, ccpr_root):
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, _config())
 
@@ -2320,7 +2317,7 @@ def test_evaluate_workitems_milestone_exists_fails_when_none_exist(project, ccpr
 def test_evaluate_workitems_criterion_without_config_raises_loudly(project, ccpr_root):
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     with pytest.raises(gate.WorkItemsUnavailableError):
         evaluate_report(resolution, project, state.run, None)
@@ -2332,7 +2329,7 @@ def test_evaluate_workitems_criterion_with_a_broken_store_raises_loudly(project,
     (directory / "wi-a1b2c3.md").write_text("not even frontmatter\n", encoding="utf-8")
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     with pytest.raises(gate.WorkItemsUnavailableError):
         evaluate_report(resolution, project, state.run, _config())
@@ -2351,7 +2348,7 @@ def test_evaluate_workitems_criterion_with_a_provider_error_mid_evaluation_raise
     monkeypatch.setattr(FilesWorkItemProvider, "list_milestones", _boom)
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     with pytest.raises(gate.WorkItemsUnavailableError):
         evaluate_report(resolution, project, state.run, _config())
@@ -2360,7 +2357,7 @@ def test_evaluate_workitems_criterion_with_a_provider_error_mid_evaluation_raise
 def test_record_verdict_on_a_workitems_provider_error_writes_nothing(project, ccpr_root):
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     with pytest.raises(gate.WorkItemsUnavailableError):
         record_verdict(resolution, project, state.run, None)
@@ -2380,7 +2377,7 @@ def test_evaluate_workitems_epic_done_reports_the_full_criterion_result(project,
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2396,7 +2393,7 @@ def test_evaluate_workitems_milestone_done_reports_the_full_criterion_result(pro
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, milestone_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2410,7 +2407,7 @@ def test_evaluate_workitems_milestone_exists_reports_the_full_criterion_result(p
     FilesWorkItemProvider(project).create_milestone("release-1")
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
     resolution = _resolution("pb", ["review"], {"review": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, _config())
 
@@ -2429,7 +2426,7 @@ def test_evaluate_workitems_epic_planned_reports_the_full_criterion_result(proje
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-planned")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2448,7 +2445,7 @@ def test_evaluate_workitems_criterion_in_dod_scope(project, ccpr_root):
     resolution = _resolution(
         "pb", ["build"], {"build": build}, dod=[WorkItemsCriterion(type="workitems", check="milestone-exists")]
     )
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     record_verdict(resolution, project, state.run, None, judgements={})  # advance build -> dod due
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2464,7 +2461,7 @@ def test_record_verdict_on_a_passing_workitems_criterion_advances_the_phase(proj
     build = _manifest("build", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
     review = _manifest("review")
     resolution = _resolution("pb", ["build", "review"], {"build": build, "review": review})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = record_verdict(resolution, project, state.run, _config(), judgements={})
 
@@ -2482,7 +2479,7 @@ def test_evaluate_workitems_epic_bound_passes_when_the_run_has_an_epic_bound(pro
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-bound")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="later")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2494,7 +2491,7 @@ def test_evaluate_workitems_epic_bound_passes_when_the_run_has_an_epic_bound(pro
 def test_evaluate_workitems_epic_bound_fails_while_no_work_item_is_bound(project, ccpr_root):
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-bound")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="later")
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, _config())
 
@@ -2506,7 +2503,7 @@ def test_evaluate_workitems_epic_bound_fails_when_the_bound_item_is_not_an_epic(
     story = FilesWorkItemProvider(project).create_item(title="Not an epic", type="story", priority="medium")
     resolution_before = _resolution("pb", ["review"], {"review": _manifest("review")}, work_item_mode="later")
     state = runs.start(
-        resolution_before, "pb", project, ccpr_root, work_item=story.fields.id,
+        resolution_before, "pb", project, work_item=story.fields.id,
         work_items_config=FILES_WORK_ITEMS_CONFIG,
     )
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-bound")])
@@ -2522,7 +2519,7 @@ def test_evaluate_workitems_epic_bound_fails_when_the_bound_item_is_not_an_epic(
 def test_evaluate_epic_criteria_fail_cleanly_on_a_later_mode_run_with_no_epic_bound(project, ccpr_root, check):
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check=check)])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="later")
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     report = evaluate_report(resolution, project, state.run, _config())
 
@@ -2551,7 +2548,7 @@ def _file_finding(project, name, summary):
 def _inbox_gate(project, ccpr_root):
     manifest = _manifest("triage-inbox", exit=[InboxCriterion(type="inbox")])
     resolution = _resolution("pb", ["triage-inbox"], {"triage-inbox": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     # No config at all: the inbox check must not need a work-item provider.
     return lambda: evaluate_report(resolution, project, state.run, None).criteria[0]
 
@@ -2622,7 +2619,6 @@ def _sprint_gate(project, ccpr_root, check, *, sprint=SPRINT, with_epic=True):
         resolution,
         "pb",
         project,
-        ccpr_root,
         work_item=epic.fields.id if epic else None,
         work_items_config=FILES_WORK_ITEMS_CONFIG,
     )
@@ -2865,7 +2861,7 @@ def test_the_epic_done_detail_stays_one_row_for_a_title_with_a_newline(project, 
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="epic-done")])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional")
     state = runs.start(
-        resolution, "pb", project, ccpr_root, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "pb", project, work_item=epic.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     report = evaluate_report(resolution, project, state.run, _config())
@@ -2925,7 +2921,7 @@ def _open_decisions(project, run_id):
 def test_a_second_three_strikes_cycle_after_retry_opens_a_new_decidable_decision(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     first = _fail_three_times(resolution, project, state.run, config)
     gate.decide(resolution, project, state.run, first.id, "retry")
@@ -2942,7 +2938,7 @@ def test_a_second_three_strikes_cycle_after_retry_opens_a_new_decidable_decision
 def test_a_second_cycle_decision_can_be_decided_with_abort(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     first = _fail_three_times(resolution, project, state.run, config)
     gate.decide(resolution, project, state.run, first.id, "retry")
@@ -2960,7 +2956,7 @@ def _per_sprint_gate_setup(project, ccpr_root):
     resolution = _resolution("pb", ["sprint"], {"sprint": sprint})
     for entry in resolution.recipes["pb"].phases:
         entry.repeat = "per-sprint"
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "test -f ok.flag"})
     return resolution, state.run, config
 
@@ -3001,7 +2997,7 @@ def test_next_iteration_starts_the_attempt_counter_at_zero(project, ccpr_root):
 def test_next_action_reports_an_open_phase_scope_gate_decision_as_pending(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -3014,7 +3010,7 @@ def test_next_action_reports_an_open_phase_scope_gate_decision_as_pending(projec
 def test_adjust_recipe_is_not_an_option_of_a_gate_decision(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
 
@@ -3028,7 +3024,7 @@ def test_an_open_repeat_decision_blocks_the_gate_evaluation(project, ccpr_root):
     resolution = _resolution("pb", ["sprint"], {"sprint": sprint})
     for entry in resolution.recipes["pb"].phases:
         entry.repeat = "per-sprint"
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     flow.gate_passed(resolution, project, state.run)
     [repeat] = _open_decisions(project, state.run)
     assert repeat.kind == "repeat"
@@ -3041,7 +3037,7 @@ def test_recording_a_stale_evaluation_is_refused_and_writes_nothing(project, ccp
     build = _manifest("build")
     done = _manifest("done", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build", "done"], {"build": build, "done": done})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     stale = gate.evaluate(resolution, project, state.run, config)
     record_verdict(resolution, project, state.run, config)  # another session gates the run: build -> done
@@ -3058,7 +3054,7 @@ def test_recording_a_stale_evaluation_is_refused_and_writes_nothing(project, ccp
 def test_an_abort_whose_close_fails_leaves_the_decision_open_and_the_abort_re_runnable(project, ccpr_root):
     build = _manifest("build", exit=[CommandCriterion(type="command", run="checks")])
     resolution = _resolution("pb", ["build"], {"build": build})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     config = _config(commands={"checks": "false"})
     decision = _fail_three_times(resolution, project, state.run, config)
     before = runs.load_run(project, state.run)
@@ -3089,7 +3085,7 @@ def _unchanged_run(project, ccpr_root, paths=("guarded/",), *, dod=None, exit_cr
     criterion = UnchangedCriterion(type="unchanged", paths=list(paths))
     manifest = _manifest("build", exit=[criterion] if exit_criteria else [])
     resolution = _resolution("pb", ["build"], {"build": manifest}, dod=dod)
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     return resolution, state
 
 
@@ -3186,7 +3182,7 @@ def _default_unchanged_run(project, ccpr_root, *, team=("senior-developer",), re
     commit_all(project, "protected fixtures")
     manifest = _manifest("build", team=list(team), read_only=read_only, may_change=may_change)
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    return resolution, runs.start(resolution, "pb", project, ccpr_root)
+    return resolution, runs.start(resolution, "pb", project)
 
 
 def _default_result(resolution, project, run_id):
@@ -3270,7 +3266,7 @@ def _start_with_edits_before_entry(project, ccpr_root, **kwargs):
     (project / ".claude" / "rules" / "x.md").write_text("untracked before entry\n")
     manifest = _manifest("build", team=["senior-developer"], **kwargs)
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    return resolution, runs.start(resolution, "pb", project, ccpr_root)
+    return resolution, runs.start(resolution, "pb", project)
 
 
 def test_edits_already_present_at_phase_entry_do_not_fail_the_default_check(project, ccpr_root):
@@ -3313,7 +3309,7 @@ def test_an_explicit_unchanged_criterion_ignores_an_edit_present_at_phase_entry(
     (project / "guarded" / "keep.md").write_text("edited before entry\n")
     manifest = _manifest("build", exit=[UnchangedCriterion(type="unchanged", paths=["guarded/"])])
     resolution = _resolution("pb", ["build"], {"build": manifest})
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
 
     assert _unchanged_result(resolution, project, state.run).status == "pass"
 
@@ -3330,7 +3326,7 @@ def test_a_dod_unchanged_criterion_ignores_an_edit_present_at_run_start(project,
     dod = [UnchangedCriterion(type="unchanged", paths=["guarded/"])]
     manifest = _manifest("build", exit=[])
     resolution = _resolution("pb", ["build"], {"build": manifest}, dod=dod)
-    state = runs.start(resolution, "pb", project, ccpr_root)
+    state = runs.start(resolution, "pb", project)
     flow.gate_passed(resolution, project, state.run)
 
     assert _unchanged_result(resolution, project, state.run, "dod[0]").status == "pass"

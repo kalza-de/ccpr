@@ -35,23 +35,23 @@ def build_milestone_parser():
 
 
 @context.guarded("ccpr item")
-def run_item(argv, ccpr_root):
-    return context.run_group(build_item_parser(), argv, ccpr_root)
+def run_item(argv):
+    return context.run_group(build_item_parser(), argv)
 
 
 @context.guarded("ccpr milestone")
-def run_milestone(argv, ccpr_root):
-    return context.run_group(build_milestone_parser(), argv, ccpr_root)
+def run_milestone(argv):
+    return context.run_group(build_milestone_parser(), argv)
 
 
-def _setup(args, ccpr_root):
+def _setup(args):
     """Resolve the project context and its work-item provider.
 
     Raises `context.UsageError` (no project root, or no `ccpr.config.yml`; exit
     2) or `workitems.WorkItemError` (unknown, unconfigured or misconfigured
     provider; exit 1). Every `_run_*` catches both the same way.
     """
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
     context.require_config(ctx)
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
     return ctx, provider
@@ -119,8 +119,8 @@ def _configure_item_add(parser):
     parser.add_argument("--body-file", metavar="<path>", help="Markdown body (description, acceptance criteria)")
 
 
-def _run_item_add(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_item_add(args):
+    ctx, provider = _setup(args)
 
     body = _read_body_file(args.body_file)
     if isinstance(body, int):
@@ -153,8 +153,8 @@ def _configure_item_show(parser):
     parser.add_argument("item_id", metavar="<id>")
 
 
-def _run_item_show(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_item_show(args):
+    ctx, provider = _setup(args)
 
     item = provider.get_item(args.item_id)
     if args.json:
@@ -175,8 +175,8 @@ def _configure_item_list(parser):
     parser.add_argument("--state", choices=STATE_CHOICES)
 
 
-def _run_item_list(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_item_list(args):
+    ctx, provider = _setup(args)
 
     items = provider.list_items(epic=args.epic, milestone=args.milestone, state=args.state, sprint=args.sprint)
     if args.json:
@@ -216,8 +216,8 @@ def _configure_item_set(parser):
     parser.add_argument("--body-file", metavar="<path>")
 
 
-def _run_item_set(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_item_set(args):
+    ctx, provider = _setup(args)
 
     if args.clear_parent and args.parent is not None:
         print("ccpr item set: error: --parent and --clear-parent are mutually exclusive", file=sys.stderr)
@@ -307,8 +307,8 @@ def _configure_milestone_add(parser):
     parser.add_argument("--description", metavar="<text>")
 
 
-def _run_milestone_add(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_milestone_add(args):
+    ctx, provider = _setup(args)
 
     milestone = provider.create_milestone(args.name, target=args.target, description=args.description)
     if args.json:
@@ -321,8 +321,8 @@ def _run_milestone_add(args, ccpr_root):
 # ----------------------------------------------------------- milestone list
 
 
-def _run_milestone_list(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_milestone_list(args):
+    ctx, provider = _setup(args)
 
     milestones = provider.list_milestones()
     if args.json:
@@ -376,8 +376,8 @@ def _configure_item_ask(parser):
     )
 
 
-def _run_item_ask(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_item_ask(args):
+    ctx, provider = _setup(args)
     return _print_result(args, itemflow.ask(provider, args.item_id, args.text))
 
 
@@ -386,13 +386,13 @@ def _configure_item_resolve(parser):
     parser.add_argument("item_id", metavar="<id>")
 
 
-def _run_item_resolve(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_item_resolve(args):
+    ctx, provider = _setup(args)
     return _print_result(args, itemflow.resolve(provider, args.item_id))
 
 
-def _run_item_accept(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_item_accept(args):
+    ctx, provider = _setup(args)
     return _print_result(args, itemflow.accept(provider, args.item_id))
 
 
@@ -404,8 +404,8 @@ def _configure_item_reject(parser):
     )
 
 
-def _run_item_reject(args, ccpr_root):
-    ctx, provider = _setup(args, ccpr_root)
+def _run_item_reject(args):
+    ctx, provider = _setup(args)
     return _print_result(args, itemflow.reject(provider, args.item_id, args.reason))
 
 

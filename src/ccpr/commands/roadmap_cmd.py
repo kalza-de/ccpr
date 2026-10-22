@@ -14,11 +14,11 @@ from ..text_safety import sanitize_for_terminal
 from .workitem_view import is_open, is_overdue
 
 
-def _setup(args, ccpr_root):
+def _setup(args):
     """Resolve the project context and its work-item provider. Duplicated from
     `ccpr.commands.workitem_cmd._setup()` on purpose (small per-command modules).
     """
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
     context.require_config(ctx)
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
     return ctx, provider
@@ -95,12 +95,12 @@ def _print_text(payload):
 
 
 @context.guarded("ccpr roadmap")
-def run(argv, ccpr_root, *, today=None):
+def run(argv, *, today=None):
     parser = argparse.ArgumentParser(prog="ccpr roadmap")
     context.add_global_flags(parser)
     args = parser.parse_args(argv)
 
-    ctx, provider = _setup(args, ccpr_root)
+    ctx, provider = _setup(args)
     payload = _build_payload(provider, today=today if today is not None else date.today())
     if args.json:
         print(json.dumps(payload, indent=2))

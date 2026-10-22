@@ -24,13 +24,12 @@ import inspect
 from ccpr.commands import gate_cmd, inbox_cmd, runs_cmd, steps_cmd
 from ccpr import atomic as atomic_mod
 
-from _cli_engine_test_helpers import ccpr_copy_root, make_project, use_copy_data
+from _cli_engine_test_helpers import make_project, use_copy_data
 
 
 def test_every_state_write_originates_inside_ccpr_engine(tmp_path, monkeypatch):
     project_root = make_project(tmp_path)
     monkeypatch.chdir(project_root)
-    ccpr_root = ccpr_copy_root(project_root)
     use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "guard-test-session")
 
@@ -66,12 +65,12 @@ def test_every_state_write_originates_inside_ccpr_engine(tmp_path, monkeypatch):
         encoding="utf-8",
     )
 
-    assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
-    assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
-    assert steps_cmd.run_outcome(["bug"], ccpr_root) == 0
-    assert gate_cmd.run_manual(["--judge", "exit[0]=pass"], ccpr_root) == 0
-    assert inbox_cmd.run(["ingest"], ccpr_root) == 0
-    assert inbox_cmd.run(["mark-seen"], ccpr_root) == 0
+    assert runs_cmd.run(["start", "bugfix"]) == 0
+    assert steps_cmd.run_step(["done", "investigate"]) == 0
+    assert steps_cmd.run_outcome(["bug"]) == 0
+    assert gate_cmd.run_manual(["--judge", "exit[0]=pass"]) == 0
+    assert inbox_cmd.run(["ingest"]) == 0
+    assert inbox_cmd.run(["mark-seen"]) == 0
 
     assert caller_modules, "expected at least one atomic write during this drive"
     offenders = sorted({m for m in caller_modules if not m.startswith("ccpr.engine")})

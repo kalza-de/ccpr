@@ -13,7 +13,7 @@ from ..engine import gate as gate_mod, runs as runs_mod
 from . import context
 
 @context.guarded("ccpr decide")
-def run(argv, ccpr_root):
+def run(argv):
     parser = argparse.ArgumentParser(prog="ccpr decide")
     context.add_global_flags(parser)
     parser.add_argument("decision_id", metavar="<decision-id>")
@@ -29,7 +29,7 @@ def run(argv, ccpr_root):
         )
         return context.EXIT_USAGE_ERROR
 
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
     try:
         outcome = gate_mod.decide(

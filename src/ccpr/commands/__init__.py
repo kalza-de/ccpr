@@ -1,7 +1,7 @@
 """The `ccpr` engine CLI subcommands ("escape hatch").
 
 `ccpr.cli` is a thin dispatcher; each subcommand lives in its own module
-exposing `run(argv, ccpr_root)`: parse `argv`, do the work, print, return an
+exposing `run(argv)`: parse `argv`, do the work, print, return an
 exit code.
 
 These modules only call the engine's already-legal transitions

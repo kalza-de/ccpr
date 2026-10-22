@@ -38,13 +38,13 @@ def resolution():
 
 @pytest.fixture
 def closed_run(project, ccpr_root, resolution):
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     runs.close(project, state.run, "done")
     return state.run
 
 
 def test_close_keeps_the_run_file_as_closed_in_exactly_one_commit_and_leaves_git_clean(project, ccpr_root, resolution):
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     commits_before = int(git(project, "rev-list", "--count", "HEAD"))
 
     runs.close(project, state.run, "done", handoff="next-recipe", detail="phase: fix")
@@ -62,7 +62,7 @@ def test_close_names_the_work_item_and_the_mirror_in_the_commit_body(project, cc
     resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
     item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
     state = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "bugfix", project, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
@@ -76,7 +76,7 @@ def test_close_names_the_work_item_and_the_mirror_in_the_commit_body(project, cc
 def test_close_records_a_given_last_gate_in_the_same_commit(project, ccpr_root, resolution):
     from ccpr.schema.run import LastGate
 
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     gate_result = LastGate(verdict="passed", attempt=1, failed=[], at="2026-10-03T00:00:00+00:00")
 
     runs.close(project, state.run, "done", last_gate=gate_result)
@@ -85,7 +85,7 @@ def test_close_records_a_given_last_gate_in_the_same_commit(project, ccpr_root, 
 
 
 def test_a_close_whose_commit_fails_leaves_the_run_open_and_the_file_as_it_was(project, ccpr_root, resolution):
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
     before = run_file.read_text()
     hooks = project / ".git" / "hooks"
@@ -133,11 +133,11 @@ def test_listings_count_only_open_runs(project, ccpr_root):
     resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
     item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
     first = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "bugfix", project, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     runs.close(project, first.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
     second = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "bugfix", project, work_item=item.fields.id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
 
     assert [r.run for r in runs.list_open(project).runs] == [second.run]
@@ -148,7 +148,7 @@ def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resoluti
     suffixes = iter([suffix, suffix, "ffff"])
     monkeypatch.setattr(secrets, "token_hex", lambda _n: next(suffixes))
 
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
 
     assert state.run == "bugfix-ffff"
     assert runs.load_run(project, closed_run).status == "closed"
@@ -158,7 +158,7 @@ def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resoluti
 
 
 def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(project, ccpr_root, resolution):
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
     path.write_text(path.read_text() + "Handover notes added by hand.\n")
 

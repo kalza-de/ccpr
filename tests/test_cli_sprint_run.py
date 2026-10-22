@@ -14,7 +14,6 @@ import pytest
 
 from _cli_engine_test_helpers import (
     ccpr_argv,
-    ccpr_copy_root,
     ccpr_data_dir,
     ccpr_env,
     copy_src_root,
@@ -221,8 +220,7 @@ def test_the_same_item_picked_twice_in_a_row_stops_the_runner(tmp_path, monkeypa
     # (simulated here); the guard must stop the loop instead of spinning.
     project_root, run_id = _project(tmp_path)
     item = _item(project_root, "A")
-    ccpr_root = ccpr_copy_root(project_root)
-    ctx = context.build_context(ccpr_root, data_root=ccpr_data_dir(project_root), project=str(project_root))
+    ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=str(project_root))
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
     monkeypatch.setattr(itemflow, "ask", lambda *a, **k: None)
 
@@ -239,7 +237,7 @@ def test_the_same_item_picked_twice_in_a_row_stops_the_runner(tmp_path, monkeypa
 def test_a_failing_park_stops_the_runner_with_an_error(tmp_path, monkeypatch):
     project_root, run_id = _project(tmp_path)
     item = _item(project_root, "A")
-    ctx = context.build_context(ccpr_copy_root(project_root), data_root=ccpr_data_dir(project_root), project=str(project_root))
+    ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=str(project_root))
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
 
     def failing_ask(*args, **kwargs):
@@ -259,7 +257,7 @@ def test_a_failing_park_stops_the_runner_with_an_error(tmp_path, monkeypatch):
 def test_ctrl_c_stops_cleanly_after_the_child_was_dealt_with(tmp_path):
     project_root, run_id = _project(tmp_path)
     _item(project_root, "A")
-    ctx = context.build_context(ccpr_copy_root(project_root), data_root=ccpr_data_dir(project_root), project=str(project_root))
+    ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=str(project_root))
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
 
     def interrupted(argv, cwd, log, timeout):
@@ -461,7 +459,7 @@ class _ListingCachingProvider:
 def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_pick_a_done_item_again(tmp_path):
     project_root, run_id = _project(tmp_path)
     item = _item(project_root, "A")
-    ctx = context.build_context(ccpr_copy_root(project_root), data_root=ccpr_data_dir(project_root), project=str(project_root))
+    ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=str(project_root))
     out_of_band = workitems.get_provider(ctx.project_root, ctx.config.work_items)
 
     def session_that_builds_and_accepts(argv, cwd, log, timeout):
@@ -530,7 +528,7 @@ def test_a_step_a_session_marked_done_while_items_are_still_pickable_stops_the_r
 
 def test_the_runner_refuses_up_front_when_the_tracker_cannot_set_resolved(tmp_path):
     project_root, run_id = _project(tmp_path)
-    ctx = context.build_context(ccpr_copy_root(project_root), data_root=ccpr_data_dir(project_root), project=str(project_root))
+    ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=str(project_root))
 
     class _NoResolved:
         def check_states_settable(self, states):

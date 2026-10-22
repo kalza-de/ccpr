@@ -8,7 +8,7 @@ import sys
 from ccpr.commands import context, gate_cmd, runs_cmd, steps_cmd
 from ccpr.engine import gitops, runs as runs_mod
 
-from _cli_engine_test_helpers import ccpr_copy_root, ccpr_data_dir, make_project, run_ccpr, use_copy_data
+from _cli_engine_test_helpers import ccpr_data_dir, make_project, run_ccpr, use_copy_data
 
 
 def _start_and_reach_triage_gate(project_root):
@@ -171,7 +171,6 @@ def test_gate_reports_a_clean_error_when_the_workitems_provider_is_unavailable(t
     # S2 slice only wires the criterion type into the engine).
     project_root = make_project(tmp_path)
     monkeypatch.chdir(project_root)
-    ccpr_root = ccpr_copy_root(project_root)
     run_ccpr(project_root, "runs", "start", "bugfix")
 
     def _boom(*args, **kwargs):
@@ -180,7 +179,7 @@ def test_gate_reports_a_clean_error_when_the_workitems_provider_is_unavailable(t
     monkeypatch.setattr(gate_cmd.gate_mod, "evaluate", _boom)
     capsys.readouterr()
 
-    exit_code = gate_cmd.run([], ccpr_root)
+    exit_code = gate_cmd.run([])
 
     assert exit_code == context.EXIT_ENGINE_ERROR
     assert "not reachable" in capsys.readouterr().err
@@ -192,12 +191,11 @@ def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_pa
     """
     project_root = make_project(tmp_path)
     monkeypatch.chdir(project_root)
-    ccpr_root = ccpr_copy_root(project_root)
     use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "close-git-error-session")
-    assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
-    assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
-    assert steps_cmd.run_outcome(["not_reproducible"], ccpr_root) == 0
+    assert runs_cmd.run(["start", "bugfix"]) == 0
+    assert steps_cmd.run_step(["done", "investigate"]) == 0
+    assert steps_cmd.run_outcome(["not_reproducible"]) == 0
 
     real_commit_only = gitops.commit_only
 
@@ -209,7 +207,7 @@ def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_pa
     monkeypatch.setattr(runs_mod.gitops, "commit_only", _boom)
     capsys.readouterr()
 
-    exit_code = gate_cmd.run_manual(["--judge", "exit[0]=pass"], ccpr_root)
+    exit_code = gate_cmd.run_manual(["--judge", "exit[0]=pass"])
 
     assert exit_code == context.EXIT_ENGINE_ERROR
     err = capsys.readouterr().err
@@ -220,18 +218,17 @@ def test_gate_reports_a_clean_error_when_closing_the_run_hits_a_git_error(tmp_pa
 def test_gate_prompts_interactively_for_a_pending_manual_criterion(tmp_path, monkeypatch, capsys):
     project_root = make_project(tmp_path)
     monkeypatch.chdir(project_root)
-    ccpr_root = ccpr_copy_root(project_root)
     use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "interactive-test-session")
-    assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
-    assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
-    assert steps_cmd.run_outcome(["bug"], ccpr_root) == 0
+    assert runs_cmd.run(["start", "bugfix"]) == 0
+    assert steps_cmd.run_step(["done", "investigate"]) == 0
+    assert steps_cmd.run_outcome(["bug"]) == 0
 
     monkeypatch.setattr(gate_cmd.sys.stdin, "isatty", lambda: True)
     monkeypatch.setattr("builtins.input", lambda prompt: "y")
     capsys.readouterr()
 
-    exit_code = gate_cmd.run(["--json"], ccpr_root)
+    exit_code = gate_cmd.run(["--json"])
 
     assert exit_code == 0
     report = json.loads(capsys.readouterr().out)
@@ -241,12 +238,11 @@ def test_gate_prompts_interactively_for_a_pending_manual_criterion(tmp_path, mon
 def test_gate_non_interactive_flag_skips_the_prompt_even_with_a_tty(tmp_path, monkeypatch, capsys):
     project_root = make_project(tmp_path)
     monkeypatch.chdir(project_root)
-    ccpr_root = ccpr_copy_root(project_root)
     use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "interactive-test-session")
-    assert runs_cmd.run(["start", "bugfix"], ccpr_root) == 0
-    assert steps_cmd.run_step(["done", "investigate"], ccpr_root) == 0
-    assert steps_cmd.run_outcome(["bug"], ccpr_root) == 0
+    assert runs_cmd.run(["start", "bugfix"]) == 0
+    assert steps_cmd.run_step(["done", "investigate"]) == 0
+    assert steps_cmd.run_outcome(["bug"]) == 0
 
     monkeypatch.setattr(gate_cmd.sys.stdin, "isatty", lambda: True)
 
@@ -256,7 +252,7 @@ def test_gate_non_interactive_flag_skips_the_prompt_even_with_a_tty(tmp_path, mo
     monkeypatch.setattr("builtins.input", _unexpected_input)
     capsys.readouterr()
 
-    exit_code = gate_cmd.run(["--non-interactive", "--json"], ccpr_root)
+    exit_code = gate_cmd.run(["--non-interactive", "--json"])
 
     assert exit_code == 0
     report = json.loads(capsys.readouterr().out)

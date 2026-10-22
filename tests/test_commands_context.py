@@ -31,7 +31,7 @@ def test_build_context_rejects_a_project_flag_that_is_not_a_directory(tmp_path):
     not_a_dir = tmp_path / "does-not-exist"
 
     with pytest.raises(gitops.ProjectRootError, match="does not exist") as excinfo:
-        context.build_context(REPO_ROOT, project=not_a_dir)
+        context.build_context(project=not_a_dir)
 
     assert "does-not-exist" in str(excinfo.value)
 
@@ -41,12 +41,12 @@ def test_build_context_rejects_a_project_flag_pointing_at_a_file(tmp_path):
     a_file.write_text("x", encoding="utf-8")
 
     with pytest.raises(gitops.ProjectRootError, match="not a directory"):
-        context.build_context(REPO_ROOT, project=a_file)
+        context.build_context(project=a_file)
 
 
 def test_build_context_without_project_flag_and_outside_a_git_repository_is_an_error_naming_the_directory(tmp_path):
     with pytest.raises(gitops.ProjectRootError, match="not inside a git repository") as excinfo:
-        context.build_context(REPO_ROOT, project=None, env={})
+        context.build_context(project=None, env={})
 
     assert str(tmp_path) in str(excinfo.value)
 
@@ -58,7 +58,7 @@ def test_build_context_without_project_flag_uses_the_working_directory_resolved_
     (project / "sub").mkdir()
     monkeypatch.chdir(project / "sub")
 
-    ctx = context.build_context(REPO_ROOT, project=None, env={})
+    ctx = context.build_context(project=None, env={})
 
     assert ctx.project_root == project
 
@@ -66,7 +66,7 @@ def test_build_context_without_project_flag_uses_the_working_directory_resolved_
 def test_build_context_prefers_claude_project_dir_over_the_working_directory(tmp_path):
     project = _git_project(tmp_path / "project")
 
-    ctx = context.build_context(REPO_ROOT, project=None, env={"CLAUDE_PROJECT_DIR": str(project)})
+    ctx = context.build_context(project=None, env={"CLAUDE_PROJECT_DIR": str(project)})
 
     assert ctx.project_root == project
 
@@ -75,7 +75,7 @@ def test_build_context_resolves_a_project_flag_to_the_main_checkout(tmp_path):
     project = _git_project(tmp_path / "project")
     (project / "sub").mkdir()
 
-    ctx = context.build_context(REPO_ROOT, project=project / "sub")
+    ctx = context.build_context(project=project / "sub")
 
     assert ctx.project_root == project
 
@@ -83,7 +83,7 @@ def test_build_context_resolves_a_project_flag_to_the_main_checkout(tmp_path):
 def test_build_context_succeeds_with_an_explicit_project_directory(tmp_path):
     project = _git_project(tmp_path / "project")
 
-    ctx = context.build_context(REPO_ROOT, project=project)
+    ctx = context.build_context(project=project)
 
     assert ctx.project_root == project
 

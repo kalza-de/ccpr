@@ -31,12 +31,12 @@ def build_parser():
 
 
 @context.guarded("ccpr runs")
-def run(argv, ccpr_root):
-    return context.run_group(build_parser(), argv, ccpr_root)
+def run(argv):
+    return context.run_group(build_parser(), argv)
 
 
-def _run_list(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_list(args):
+    ctx = context.build_context(project=args.project)
     result = runs_mod.list_open(ctx.project_root)
 
     if args.json:
@@ -66,8 +66,8 @@ def _configure_start(parser):
     parser.add_argument("--reason", metavar="<text>")
 
 
-def _run_start(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_start(args):
+    ctx = context.build_context(project=args.project)
     context.check_installed_version_against_pin(ctx, "ccpr runs start")
     work_items_config = ctx.config.work_items if ctx.config is not None else None
 
@@ -75,7 +75,6 @@ def _run_start(args, ccpr_root):
         ctx.resolution,
         args.recipe,
         ctx.project_root,
-        ctx.ccpr_root,
         work_item=args.work_item,
         milestone=args.milestone,
         work_items_config=work_items_config,
@@ -114,8 +113,8 @@ def _configure_bind(parser):
     parser.add_argument("work_item", metavar="<item-id>")
 
 
-def _run_bind(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_bind(args):
+    ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
     work_items_config = ctx.config.work_items if ctx.config is not None else None
 
@@ -141,8 +140,8 @@ def _configure_select(parser):
     parser.add_argument("run_id", metavar="<run-id>")
 
 
-def _run_select(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_select(args):
+    ctx = context.build_context(project=args.project)
     if not ctx.session_id:
         print(
             "ccpr runs select: error: CCPR_SESSION_ID is not set -- nothing to bind this run to",
@@ -166,8 +165,8 @@ def _configure_abandon(parser):
     parser.add_argument("--reason", metavar="<text>", required=True, help="why the run ends (recorded in the commit)")
 
 
-def _run_abandon(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_abandon(args):
+    ctx = context.build_context(project=args.project)
     work_items_config = ctx.config.work_items if ctx.config is not None else None
     outcome = runs_mod.abandon(ctx.project_root, args.target, args.reason, work_items_config=work_items_config)
 

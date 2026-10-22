@@ -71,11 +71,11 @@ def credentials_dir(monkeypatch, tmp_path):
     return directory
 
 
-def _run(capsys, *args, ccpr_root=REPO_ROOT, packaged_data=None):
+def _run(capsys, *args, packaged_data=None):
     with contextlib.ExitStack() as stack:
         if packaged_data is not None:
             stack.enter_context(mock.patch.object(config_cmd, "data_root", lambda: packaged_data))
-        exit_code = config_cmd.run(list(args), ccpr_root)
+        exit_code = config_cmd.run(list(args))
     captured = capsys.readouterr()
     return exit_code, captured.out, captured.err
 
@@ -198,14 +198,14 @@ def test_a_config_that_is_not_a_regular_file_is_an_error_not_an_absent_config(
     assert "no ccpr.config.yml found" not in out
 
 
-def test_show_ignores_a_config_under_the_ccpr_root(capsys, project, tmp_path):
+def test_show_with_project_reports_the_project_config_path_even_when_another_config_exists(capsys, project, tmp_path):
     ccpr_root = tmp_path / "standalone"
     ccpr_root.mkdir()
     (ccpr_root / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n", encoding="utf-8"
     )
 
-    code, out, err = _run(capsys, "show", "--project", str(project), "--json", ccpr_root=ccpr_root)
+    code, out, err = _run(capsys, "show", "--project", str(project), "--json")
 
     assert code == 0, err
     payload = json.loads(out)
@@ -484,7 +484,7 @@ def test_write_answers_built_from_show_json_keep_regulatory_and_recipe_sources(c
         "commands:\n  tests: old-runner\n",
         encoding="utf-8",
     )
-    code, out, err = _run(capsys, "show", "--project", str(project), "--json", ccpr_root=ccpr_root)
+    code, out, err = _run(capsys, "show", "--project", str(project), "--json")
     assert code == 0, err
     shown = json.loads(out)["config"]
     answers = {

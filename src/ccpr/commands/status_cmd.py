@@ -169,12 +169,12 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
 
 
 @context.guarded("ccpr status")
-def run(argv, ccpr_root, *, today=None):
+def run(argv, *, today=None):
     parser = argparse.ArgumentParser(prog="ccpr status")
     context.add_global_flags(parser)
     args = parser.parse_args(argv)
 
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
     run_id, selected_by = context.resolve_run(ctx, args.run)
     payload, action = _status_payload(ctx, run_id, selected_by, today=today)
 

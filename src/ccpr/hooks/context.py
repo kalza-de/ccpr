@@ -277,7 +277,7 @@ def load_brief(data_root):
         return ""
 
 
-def build_session_start_context(payload, *, ccpr_root, data_root, env):
+def build_session_start_context(payload, *, data_root, env):
     """Everything injected at session start: brief, open runs, bound run,
     inbox summary, config/self-test hints. Never raises; each section is guarded
     on its own so one failure costs one explanatory line, not the whole context

@@ -35,11 +35,11 @@ def project(tmp_path):
 
 
 def run_item(project, subcommand, *args, ccpr_root=REPO_ROOT):
-    return workitem_cmd.run_item([subcommand, "--project", str(project), *args], ccpr_root)
+    return workitem_cmd.run_item([subcommand, "--project", str(project), *args])
 
 
 def run_milestone(project, subcommand, *args, ccpr_root=REPO_ROOT):
-    return workitem_cmd.run_milestone([subcommand, "--project", str(project), *args], ccpr_root)
+    return workitem_cmd.run_milestone([subcommand, "--project", str(project), *args])
 
 
 # -- setup / provider resolution -----------------------------------------
@@ -49,7 +49,7 @@ def test_no_config_is_a_usage_error_naming_the_project_root(tmp_path, capsys):
     init_repo(tmp_path)
     (tmp_path / "sub").mkdir()
 
-    exit_code = workitem_cmd.run_item(["list", "--project", str(tmp_path / "sub")], REPO_ROOT)
+    exit_code = workitem_cmd.run_item(["list", "--project", str(tmp_path / "sub")])
 
     assert exit_code == 2
     err = capsys.readouterr().err
@@ -63,7 +63,7 @@ def test_item_set_setup_error_is_reported_before_the_nothing_to_update_check(tmp
     # validation) -- otherwise the more fundamental "no config" problem
     # would be masked by the less useful "nothing to update" one.
     init_repo(tmp_path)
-    exit_code = workitem_cmd.run_item(["set", "wi-a1b2c3", "--project", str(tmp_path)], REPO_ROOT)
+    exit_code = workitem_cmd.run_item(["set", "wi-a1b2c3", "--project", str(tmp_path)])
 
     assert exit_code == 2
     err = capsys.readouterr().err
@@ -89,7 +89,7 @@ def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_pat
         encoding="utf-8",
     )
 
-    exit_code = workitem_cmd.run_item(["list", "--project", str(tmp_path)], REPO_ROOT)
+    exit_code = workitem_cmd.run_item(["list", "--project", str(tmp_path)])
 
     assert exit_code == 1
     assert "type_map" in capsys.readouterr().err

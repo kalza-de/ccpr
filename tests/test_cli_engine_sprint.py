@@ -4,7 +4,7 @@ per-sprint iteration is created and recorded by `start`, `list` is read-only.
 
 import json
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_copy_root, make_project, run_ccpr, use_copy_data
+from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project, run_ccpr, use_copy_data
 
 KEYED_CONFIG = DEFAULT_CONFIG + "project:\n  type: cli\n  git_host: unknown\n  key: APP\n"
 
@@ -103,7 +103,7 @@ def test_sprint_start_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_
 
     monkeypatch.setattr(runs_mod, "start_sprint", _boom)
 
-    code = sprint_cmd.run(["start", "--project", str(project_root)], ccpr_copy_root(project_root))
+    code = sprint_cmd.run(["start", "--project", str(project_root)])
 
     err = capsys.readouterr().err
     assert code == 1

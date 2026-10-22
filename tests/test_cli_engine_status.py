@@ -3,7 +3,7 @@ this run stand" commands, driven through the real `python -m ccpr` entry
 point as a subprocess (see `_cli_engine_test_helpers.make_project()`).
 """
 
-from _cli_engine_test_helpers import ccpr_copy_root, ccpr_data_dir, make_project, run_ccpr
+from _cli_engine_test_helpers import ccpr_data_dir, make_project, run_ccpr
 
 
 def test_status_with_no_open_run_exits_three(tmp_path):
@@ -285,7 +285,7 @@ def test_a_failing_auto_bind_is_a_warning_and_the_command_still_runs(tmp_path, m
         raise OSError("disk full")
 
     monkeypatch.setattr(session, "bind", _boom)
-    ctx = context.build_context(ccpr_copy_root(project_root), data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"})
+    ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"})
 
     assert context.resolve_run_id(ctx, None) == run_id
     assert _bound(project_root, "s-1") is None
@@ -314,8 +314,8 @@ def test_resolve_run_names_how_the_run_was_selected(tmp_path):
 
     project_root = make_project(tmp_path)
     run_id = _start_run(project_root)
-    bound_ctx = context.build_context(ccpr_copy_root(project_root), data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"})
-    no_session_ctx = context.build_context(ccpr_copy_root(project_root), data_root=ccpr_data_dir(project_root), project=project_root, env={})
+    bound_ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"})
+    no_session_ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=project_root, env={})
 
     assert context.resolve_run(no_session_ctx, run_id) == (run_id, "flag")
     assert context.resolve_run(bound_ctx, None) == (run_id, "sole-open")  # binds the session as it selects

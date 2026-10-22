@@ -10,12 +10,12 @@ from . import context, render
 
 
 @context.guarded("ccpr next")
-def run(argv, ccpr_root):
+def run(argv):
     parser = argparse.ArgumentParser(prog="ccpr next")
     context.add_global_flags(parser)
     args = parser.parse_args(argv)
 
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id(ctx, args.run)
     run_state = runs_mod.load_run(ctx.project_root, run_id)
     if run_state.status != "open":

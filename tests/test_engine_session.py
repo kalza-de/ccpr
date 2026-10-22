@@ -42,7 +42,7 @@ def ccpr_root(tmp_path):
 @pytest.fixture
 def open_run(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
-    return runs.start(resolution, "bugfix", project, ccpr_root)
+    return runs.start(resolution, "bugfix", project)
 
 
 def test_bound_run_is_none_for_an_unbound_session(project):
@@ -57,7 +57,7 @@ def test_bind_then_bound_run_returns_the_run_id(project, open_run):
 
 def test_two_sessions_bind_to_two_different_runs(project, ccpr_root, open_run):
     resolution = make_resolution("bugfix", ["p5-implementation"])
-    other_run = runs.start(resolution, "bugfix", project, ccpr_root)
+    other_run = runs.start(resolution, "bugfix", project)
 
     session.bind(project, "session-1", open_run.run)
     session.bind(project, "session-2", other_run.run)
@@ -101,7 +101,7 @@ def test_bind_writes_atomically_leaving_no_tmp_file_behind(project, open_run):
 
 def test_bind_failure_does_not_corrupt_an_existing_binding(project, ccpr_root, open_run, monkeypatch):
     resolution = make_resolution("bugfix", ["p5-implementation"])
-    other_run = runs.start(resolution, "bugfix", project, ccpr_root)
+    other_run = runs.start(resolution, "bugfix", project)
     session.bind(project, "session-1", open_run.run)
 
     def _boom(*args, **kwargs):
@@ -117,7 +117,7 @@ def test_bind_failure_does_not_corrupt_an_existing_binding(project, ccpr_root, o
 
 
 def test_close_unbinds_every_session_bound_to_the_run(project, ccpr_root, open_run):
-    other_run = runs.start(make_resolution("bugfix", ["p5-implementation"]), "bugfix", project, ccpr_root)
+    other_run = runs.start(make_resolution("bugfix", ["p5-implementation"]), "bugfix", project)
     session.bind(project, "session-1", open_run.run)
     session.bind(project, "session-2", open_run.run)
     session.bind(project, "session-3", other_run.run)
@@ -165,7 +165,7 @@ def test_close_still_mirrors_when_a_binding_file_is_not_utf8(project, ccpr_root)
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
     state = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     session.bind(project, "good", state.run)
     sessions_dir = gitops.common_dir(project) / "ccpr" / "sessions"

@@ -56,7 +56,7 @@ class _Gate:
         self.project = project
         self.artifacts = [c for c in manifest.exit if isinstance(c, ArtifactCriterion)]
         self.resolution = make_resolution("pb", [phase_id], exit_criteria={phase_id: self.artifacts})
-        state = runs.start(self.resolution, "pb", project, ccpr_root)
+        state = runs.start(self.resolution, "pb", project)
         self.run = state.run
         self.iteration = state.iteration
         self.phase_id = phase_id

@@ -55,8 +55,8 @@ def build_parser():
 
 
 @context.guarded("ccpr config")
-def run(argv, ccpr_root):
-    return context.run_group(build_parser(), argv, ccpr_root)
+def run(argv):
+    return context.run_group(build_parser(), argv)
 
 
 def _add_project_flag(parser):
@@ -75,7 +75,7 @@ def _configure_detect(parser):
     _add_json_flag(parser)
 
 
-def _run_detect(args, ccpr_root):
+def _run_detect(args):
     project_root = gitops.project_root(args.project)
     result = detect(project_root)
 
@@ -121,7 +121,7 @@ def _configure_show(parser):
     _add_json_flag(parser)
 
 
-def _run_show(args, ccpr_root):
+def _run_show(args):
     project_root = gitops.project_root(args.project)
     loaded = load_config(project_root)
     if loaded.path is None:
@@ -175,7 +175,7 @@ def _configure_propose_mappings(parser):
     _add_project_flag(parser)
 
 
-def _run_propose_mappings(args, ccpr_root):
+def _run_propose_mappings(args):
     """Print a type/state/priority mapping proposal from the configured
     tracker. Reads `work_items.youtrack` from the validated config and
     resolves the token through `ccpr.credentials` -- no token or URL comes
@@ -282,7 +282,7 @@ def _configure_write(parser):
     _add_json_flag(parser)
 
 
-def _run_write(args, ccpr_root):
+def _run_write(args):
     project_root = gitops.project_root(args.project)
     answers_path = Path(args.answers)
     if not answers_path.is_file():
@@ -454,7 +454,7 @@ def _version_to_pin(requested):
     return requested, None
 
 
-def _run_pin_version(args, ccpr_root):
+def _run_pin_version(args):
     prog = "ccpr config pin-version"
     version, refusal = _version_to_pin(args.version)
     if refusal is not None:
