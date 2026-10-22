@@ -200,6 +200,8 @@ Without the variable nothing changes. `close-stories` therefore has to stay an
 interactive step: it commits the agents' memory under `.claude/agent-memory/`,
 which an unattended session could not name in Bash.
 
+> **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** `runs upgrade` no longer exists; the human-only actions are `decide`, `runs abandon`, `gate-manual` and `config pin-version`. Unattended mode itself is gone ([ADR 0010](0010-wall-check-request.md)).
+
 Residuals of the work-item rules (`item add|set`, `ask`, `resolve`, `accept|reject`, the
 `--state` limit), all because the match is on the command text:
 

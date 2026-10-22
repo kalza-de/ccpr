@@ -5,6 +5,8 @@
 
 > **Partly superseded.** Version pin and drift (target state, not yet implemented): `ccpr_version` will replace `ccpr_ref`, a newer installed version will warn, an older one will be refused ([ADR 0009](0009-installation-as-a-python-package.md)). Run-file trust (implemented): a run file that differs from `HEAD` is a warning only, with no gate check and no stop, and the doubt logic is gone ([ADR 0011](0011-less-engine-machinery.md)). Immediate engine commits stay.
 
+> **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** The version pin and drift is implemented as described in the note at "Version pin and drift" below (`ccpr_version` replaces `ccpr_ref`; `runs upgrade` is removed).
+
 ## Context
 
 A recipe run must survive session restarts, `/compact` and a
@@ -63,6 +65,8 @@ from the new checkout. A closed run never drifts. Project-local recipes under
 `recipe_version` is stored and shown; it never triggers drift or a refusal. How the checkout itself
 is pinned (the submodule pointer) is [ADR 0006](0006-installation-model.md);
 the commands are in the [handbook](../handbook/commands.md#ccpr-runs-upgrade).
+
+> **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** The version pin and drift mechanism described above is replaced: the project's `ccpr_version` in `ccpr.config.yml` (set only by `ccpr config pin-version`, a human-only action) and the version recorded in each run file (`ccpr_version` instead of `ccpr_ref`) replace the git `HEAD` of the checkout, and `ccpr runs upgrade` is removed. Exit `4` now means a version refusal: the installed ccpr is older than the project's `ccpr_version` or than the version the open run recorded, or the run's recipe or phase is gone (way out: `ccpr runs abandon` plus `ccpr runs start --at-phase`). A newer installed ccpr only warns. Run files that still carry `ccpr_ref` stay valid.
 
 **The flow engine computes, it does not judge.** `flow.next_action()` is
 a pure function from a resolved recipe and run state to one of:
