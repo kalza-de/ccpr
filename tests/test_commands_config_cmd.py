@@ -1694,6 +1694,8 @@ def test_pin_version_with_an_invalid_config_is_refused_and_writes_nothing(capsys
     code, out, err = _run(capsys, "pin-version", "0.4.0", "--project", str(project))
 
     assert code == 1
+    assert "not_a_field" in err
+    assert "unexpected" not in err
     assert _config_text(project) == "version: 1\nnot_a_field: 1\n"
 
 
