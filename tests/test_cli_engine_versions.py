@@ -285,6 +285,21 @@ def test_a_gone_recipe_names_the_way_out_with_a_recipe_placeholder_not_the_missi
     assert "runs start bugfix" not in result.stderr
 
 
+def test_the_way_out_of_a_run_with_a_work_item_restarts_it_on_the_same_item(tmp_path):
+    project_root = make_project(tmp_path)
+    fake_installed_ccpr(project_root, "0.4.0")
+    added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium", "--json")
+    item = json.loads(added.stdout)["fields"]["id"]
+    started = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item, env=ENV)
+    assert started.returncode == 0, started.stderr
+    _drop_recipe(ccpr_copy_root(project_root))
+
+    result = run_ccpr(project_root, "next", env=ENV)
+
+    assert result.returncode == 4, result.stderr
+    assert f"ccpr runs start <recipe> --work-item {item} --at-phase <phase> --reason <why>" in result.stderr
+
+
 def test_a_gone_phase_names_the_way_out_with_the_recipe_to_start_again(tmp_path):
     project_root, started = _start_run_under(tmp_path, "0.4.0")
     _drop_current_phase(ccpr_copy_root(project_root))
