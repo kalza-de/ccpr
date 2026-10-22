@@ -1570,3 +1570,168 @@ def test_write_with_an_instance_says_nothing_about_rebinding_for_a_new_or_same_h
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json")
 
     assert json.loads(out)["credentials_previous_base_url"] is None
+
+
+# ------------------------------------------------------------ pin-version
+
+PINNED_CONFIG = (
+    "# kept by the project\n"
+    "version: 1\n"
+    "work_items:\n"
+    "  provider: files\n"
+    "companion_level: phase\n"
+)
+PIN_VERSION_WAY = "ccpr config pin-version <version>"
+
+
+def _install_fake_ccpr(tmp_path, monkeypatch, version):
+    site_dir = tmp_path / "fake-site"
+    dist_info = site_dir / f"ccpr-{version}.dist-info"
+    dist_info.mkdir(parents=True)
+    (dist_info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: ccpr\nVersion: {version}\n")
+    monkeypatch.syspath_prepend(str(site_dir))
+
+
+def _no_installed_ccpr(monkeypatch):
+    def not_found(name):
+        raise config_cmd.versioning.importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(config_cmd.versioning.importlib.metadata, "version", not_found)
+
+
+def _config_text(project):
+    return (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+def test_pin_version_without_an_argument_writes_the_installed_version(capsys, project, tmp_path, monkeypatch):
+    _install_fake_ccpr(tmp_path, monkeypatch, "0.4.1")
+    (project / "ccpr.config.yml").write_text(PINNED_CONFIG, encoding="utf-8")
+
+    code, out, err = _run(capsys, "pin-version", "--project", str(project))
+
+    assert code == 0, err
+    assert "ccpr_version: 0.4.1" in _config_text(project)
+    assert "0.4.1" in out
+
+
+def test_pin_version_with_an_argument_writes_exactly_the_argument(capsys, project, tmp_path, monkeypatch):
+    _install_fake_ccpr(tmp_path, monkeypatch, "0.4.1")
+    (project / "ccpr.config.yml").write_text(PINNED_CONFIG, encoding="utf-8")
+
+    code, out, err = _run(capsys, "pin-version", "0.3.0.dev2", "--project", str(project))
+
+    assert code == 0, err
+    assert "ccpr_version: 0.3.0.dev2" in _config_text(project)
+    assert "0.4.1" not in _config_text(project)
+
+
+def test_pin_version_keeps_the_other_keys_as_config_write_would(capsys, project, tmp_path, monkeypatch):
+    _install_fake_ccpr(tmp_path, monkeypatch, "0.4.1")
+    (project / "ccpr.config.yml").write_text(PINNED_CONFIG, encoding="utf-8")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+    _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+    after_write = _config_text(project)
+
+    code, _, err = _run(capsys, "pin-version", "--project", str(project))
+
+    assert code == 0, err
+    assert _config_text(project).replace("ccpr_version: 0.4.1\n", "") == after_write
+
+
+def test_pin_version_with_an_unknown_installed_version_is_refused_before_anything_is_written(
+    capsys, project, monkeypatch
+):
+    _no_installed_ccpr(monkeypatch)
+    (project / "ccpr.config.yml").write_text(PINNED_CONFIG, encoding="utf-8")
+    before = (project / "ccpr.config.yml").read_bytes()
+
+    code, out, err = _run(capsys, "pin-version", "--project", str(project))
+
+    assert code == 1
+    assert "0+unknown" in err
+    assert "(no ccpr distribution found)" in err
+    assert "a version must be passed" in err
+    assert PIN_VERSION_WAY in err
+    assert (project / "ccpr.config.yml").read_bytes() == before
+
+
+def test_pin_version_with_an_invalid_version_is_refused_and_writes_nothing(capsys, project, monkeypatch):
+    (project / "ccpr.config.yml").write_text(PINNED_CONFIG, encoding="utf-8")
+    before = (project / "ccpr.config.yml").read_bytes()
+
+    code, out, err = _run(capsys, "pin-version", "v-one", "--project", str(project))
+
+    assert code == 1
+    assert "not a valid version: v-one" in err
+    assert "0.4.0" in err
+    assert PIN_VERSION_WAY in err
+    assert (project / "ccpr.config.yml").read_bytes() == before
+
+
+def test_pin_version_without_a_config_is_refused_and_creates_none(capsys, project):
+    code, out, err = _run(capsys, "pin-version", "0.4.0", "--project", str(project))
+
+    assert code == 1
+    assert "ccpr.config.yml" in err
+    assert not (project / "ccpr.config.yml").exists()
+
+
+def test_pin_version_refuses_to_follow_a_symlinked_config(capsys, project, tmp_path):
+    target = tmp_path / "elsewhere.yml"
+    target.write_text(PINNED_CONFIG, encoding="utf-8")
+    (project / "ccpr.config.yml").symlink_to(target)
+
+    code, out, err = _run(capsys, "pin-version", "0.4.0", "--project", str(project))
+
+    assert code == 1
+    assert "symlink" in err
+    assert target.read_text(encoding="utf-8") == PINNED_CONFIG
+
+
+def test_pin_version_with_an_invalid_config_is_refused_and_writes_nothing(capsys, project):
+    (project / "ccpr.config.yml").write_text("version: 1\nnot_a_field: 1\n", encoding="utf-8")
+
+    code, out, err = _run(capsys, "pin-version", "0.4.0", "--project", str(project))
+
+    assert code == 1
+    assert _config_text(project) == "version: 1\nnot_a_field: 1\n"
+
+
+def test_write_leaves_a_pinned_ccpr_version_unchanged(capsys, project):
+    (project / "ccpr.config.yml").write_text(PINNED_CONFIG + "ccpr_version: 0.3.0\n", encoding="utf-8")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "ccpr_version: 0.3.0" in _config_text(project)
+
+
+def test_write_does_not_set_ccpr_version_when_the_config_has_none(capsys, project, tmp_path, monkeypatch):
+    _install_fake_ccpr(tmp_path, monkeypatch, "0.4.1")
+    (project / "ccpr.config.yml").write_text(PINNED_CONFIG, encoding="utf-8")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "ccpr_version" not in _config_text(project)
+
+
+def test_write_does_not_set_ccpr_version_for_a_new_config(capsys, project, tmp_path, monkeypatch):
+    _install_fake_ccpr(tmp_path, monkeypatch, "0.4.1")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "ccpr_version" not in _config_text(project)
+
+
+def test_write_rejects_ccpr_version_in_an_answers_file(capsys, project):
+    answers = _write_answers(project, MINIMAL_ANSWERS + "ccpr_version: 0.4.0\n")
+
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert not (project / "ccpr.config.yml").exists()

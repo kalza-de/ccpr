@@ -95,11 +95,13 @@ def test_fresh_settings_json_gets_exactly_the_permission_rules(tmp_path):
         "Edit(.ccpr-state/runs/**)",
         "Edit(.claude/settings.json)",
         "Edit(.claude/settings.local.json)",
+        "Edit(ccpr.config.yml)",
     ]
     assert permissions["ask"] == [
         "Bash(ccpr decide:*)",
         "Bash(ccpr runs abandon:*)",
         "Bash(ccpr gate-manual:*)",
+        "Bash(ccpr config pin-version:*)",
     ]
     assert permissions["allow"] == ["Bash(ccpr:*)"]
 
