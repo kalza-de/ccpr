@@ -1668,6 +1668,20 @@ def test_pin_version_with_an_invalid_version_is_refused_and_writes_nothing(capsy
     assert (project / "ccpr.config.yml").read_bytes() == before
 
 
+def test_pin_version_refuses_the_unknown_version_as_an_explicit_argument(capsys, project):
+    (project / "ccpr.config.yml").write_text(PINNED_CONFIG, encoding="utf-8")
+    before = (project / "ccpr.config.yml").read_bytes()
+
+    code, out, err = _run(capsys, "pin-version", "0+unknown", "--project", str(project))
+
+    assert code == 1
+    assert err == (
+        "ccpr config pin-version: error: 0+unknown is not a version that can be pinned "
+        "(it means no ccpr distribution was found); run `ccpr config pin-version <version>`\n"
+    )
+    assert (project / "ccpr.config.yml").read_bytes() == before
+
+
 def test_pin_version_without_a_config_is_refused_and_creates_none(capsys, project):
     code, out, err = _run(capsys, "pin-version", "0.4.0", "--project", str(project))
 

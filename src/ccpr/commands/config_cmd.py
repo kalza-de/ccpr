@@ -441,6 +441,11 @@ def _version_to_pin(requested):
                 f"so a version must be passed: `{versioning.PIN_VERSION_COMMAND} <version>`"
             )
         return installed, None
+    if requested == versioning.UNKNOWN_VERSION:
+        return None, (
+            f"{requested} is not a version that can be pinned (it means no ccpr distribution was found); "
+            f"run `{versioning.PIN_VERSION_COMMAND} <version>`"
+        )
     if versioning.invalid_version_reason(requested):
         return None, (
             f"not a valid version: {requested} (a valid one looks like 0.4.0); "
