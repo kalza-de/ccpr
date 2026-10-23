@@ -97,30 +97,88 @@ def test_team_guard_hook_registration_passes_the_init_self_test(tmp_path):
     assert hook_check["status"] == "ok"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="IC-193: init does not yet replace hook entries of the old python3 script format, so they stay next to the new ones",
-)
-def test_init_on_a_project_with_old_format_hook_entries_creates_no_duplicates(tmp_path):
-    project = tmp_path / "project"
-    (project / ".claude").mkdir(parents=True)
-    _init_git_repo(project)
-    old_entries = [
-        {
-            "matcher": "Agent|Task",
-            "hooks": [{"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/team_guard.py"', "timeout": 30}],
-        }
-    ]
-    (project / ".claude" / "settings.json").write_text(
-        json.dumps({"hooks": {"PreToolUse": old_entries}}), encoding="utf-8"
+OLD_HOOK_COMMAND = 'python3 "$CLAUDE_PROJECT_DIR/.ccpr/hooks/team_guard.py"'
+OLD_ASK_RULE = "Bash(.ccpr/bin/ccpr decide:*)"
+OLD_ALLOW_RULE = "Bash(.ccpr/bin/ccpr:*)"
+
+
+def _write_settings(project, data):
+    (project / ".claude").mkdir(parents=True, exist_ok=True)
+    (project / ".claude" / "settings.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def _legacy_hook_project(project):
+    _write_settings(
+        project,
+        {"hooks": {"PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": OLD_HOOK_COMMAND}]}]}},
     )
+    return ".claude/settings.json", OLD_HOOK_COMMAND
+
+
+def _legacy_ask_rule_project(project):
+    _write_settings(project, {"permissions": {"ask": [OLD_ASK_RULE]}})
+    return ".claude/settings.json", OLD_ASK_RULE
+
+
+def _legacy_allow_rule_project(project):
+    _write_settings(project, {"permissions": {"allow": [OLD_ALLOW_RULE]}})
+    return ".claude/settings.json", OLD_ALLOW_RULE
+
+
+def _legacy_submodule_project(project):
+    (project / ".gitmodules").write_text('[submodule ".ccpr"]\n\tpath = .ccpr\n\turl = https://example.invalid/ccpr.git\n')
+    return ".gitmodules", ".ccpr"
+
+
+def _tree_snapshot(project):
+    return {
+        str(p.relative_to(project)): (p.read_bytes() if p.is_file() else None)
+        for p in sorted(project.rglob("*"))
+        if ".git" not in p.relative_to(project).parts
+    }
+
+
+@pytest.mark.parametrize(
+    "make_legacy",
+    [_legacy_hook_project, _legacy_ask_rule_project, _legacy_allow_rule_project, _legacy_submodule_project],
+)
+def test_init_on_a_project_with_a_legacy_entry_aborts_naming_it_and_writes_nothing(tmp_path, make_legacy):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    file_name, entry = make_legacy(project)
+    tree_before = _tree_snapshot(project)
+    status_before = git(project, "status", "--porcelain")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 1, result.stderr
+    findings = [line for line in result.stderr.splitlines() if file_name in line and entry in line]
+    assert len(findings) == 1, result.stderr
+    procedure = [line for line in result.stderr.splitlines() if "settings.json" in line and "submodule" in line and "init" in line]
+    assert len(procedure) == 1, result.stderr
+    for shell_word in ("git ", "rm ", "sed ", "`"):
+        assert shell_word not in procedure[0]
+    assert _tree_snapshot(project) == tree_before
+    assert git(project, "status", "--porcelain") == status_before
+
+
+def test_init_on_a_project_without_legacy_entries_is_unaffected_by_the_detection(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    _write_settings(
+        project,
+        {
+            "hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "python3 scripts/lint.py"}]}]},
+            "permissions": {"ask": ["Bash(ccpr decide:*)"]},
+        },
+    )
+    (project / ".gitmodules").write_text('[submodule "vendor"]\n\tpath = vendor\n\turl = https://example.invalid/v.git\n')
 
     result = run_ccpr("init", "--project", str(project), "--non-interactive")
 
     assert result.returncode == 0, result.stderr
-    settings = json.loads((project / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    commands = [h["command"] for group in settings["hooks"]["PreToolUse"] for h in group["hooks"]]
-    assert commands == [hook_command("team-guard")]
 
 
 def test_subagent_start_hook_is_registered_without_a_matcher_and_passes_the_self_test(tmp_path):

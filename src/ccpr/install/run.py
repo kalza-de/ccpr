@@ -6,7 +6,10 @@ beyond "may I run `git init`" live here -- that is a separate,
 interactive recipe. This must be safe to run non-interactively on
 every clone and in CI, and idempotent (a second run changes nothing).
 
-Exit codes: 0 = ok, 1 = a setup step or the final self-test failed,
+Before anything is written, entries of the submodule installation are
+detected (`ccpr.install.legacy`); any finding aborts with exit 1.
+
+Exit codes: 0 = ok, 1 = a setup step, the legacy detection or the final self-test failed,
 2 = usage error (the project root couldn't be determined: no such directory,
 no git repository without a `git init` offer, or a submodule / separate git
 directory).
@@ -19,6 +22,7 @@ from pathlib import Path
 from ccpr.engine import gitops
 from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
+from ccpr.install import legacy as legacy_mod
 from ccpr.install import settings as settings_mod
 from ccpr.install.self_test import REGISTRY_MISSING_REASON, self_test
 from ccpr.paths import UnsafeStatePathError
@@ -87,6 +91,10 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
         return InitOutcome(EXIT_USAGE_ERROR, None, errors=[str(exc)])
     except _GitInitDeclined as exc:
         return InitOutcome(EXIT_FAILURE, None, errors=[str(exc)])
+
+    findings = legacy_mod.find_legacy_entries(project_root)
+    if findings:
+        return InitOutcome(EXIT_FAILURE, project_root, errors=[*findings, legacy_mod.PROCEDURE])
 
     registry, registry_error = _load_registry(data_root)
     if registry_error is not None:
