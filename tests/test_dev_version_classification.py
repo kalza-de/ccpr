@@ -13,7 +13,7 @@ from ccpr.versioning import NEWER, OLDER, classify
 
 pytestmark = pytest.mark.build
 
-_TAG = "v0.4.0"
+_TAG = "v9.9.9"
 
 
 @pytest.fixture
@@ -33,5 +33,5 @@ def test_the_dev_version_after_a_tag_is_newer_than_that_tag(dev_version_after_ta
 
 
 def test_the_dev_version_after_a_tag_is_older_than_the_next_release(dev_version_after_tag):
-    assert classify(dev_version_after_tag, "0.4.1") == OLDER
+    assert classify(dev_version_after_tag, "9.9.10") == OLDER
 

@@ -16,7 +16,7 @@ from _uv_isolation import isolated_uv_environment, run_checked, tagged_clone
 
 pytestmark = pytest.mark.build
 
-_TAG = "v0.4.0"
+_TAG = "v9.9.9"
 
 
 def _real_uv_tool_listings():
