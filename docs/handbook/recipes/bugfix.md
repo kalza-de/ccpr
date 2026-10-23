@@ -25,7 +25,8 @@ session) talks to you. It runs every command that moves the run (`step done`,
 `outcome`, `gate`) and records judgements; subagents may only read run state
 (`ccpr status`) and report back. The team guard starts only the phase team,
 the phase's judges and the core pack; in `retro` that is the core pack alone,
-and once the definition of done is due, also its judge `code-reviewer`.
+and once the definition of done is due, also its judges `debugger` and
+`code-reviewer`.
 
 ## When to use it
 
@@ -165,7 +166,7 @@ After the last gate, the definition of done is checked:
 
 | Check | Judged by |
 | --- | --- |
-| A regression test exists, was added before the fix and failed without it | no named judge; the orchestrator records the judgement |
+| A regression test exists, was added before the fix and failed without it | a `debugger` |
 | `commands.tests` passes | the engine runs it |
 | No unresolved Critical finding in this run's review reports | a `code-reviewer` |
 
@@ -202,8 +203,8 @@ The decision that opens after three failed gate attempts:
 ## Pitfalls
 
 - **No test first, no pass.** The `debugger` is asked at the `fix` gate whether
-  the test would fail without the fix. At the end the orchestrator records its
-  own judgement of the same point; no agent or human reviews it.
+  the test would fail without the fix. At the definition of done a
+  `debugger` confirms the same point again, independently of the gate.
 - **The review covers everything since the start.** It reviews every commit
   between the start of the run and `HEAD`, also ones you or someone else made
   in the meantime. Keep unrelated commits off the branch during the run.
