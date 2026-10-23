@@ -131,26 +131,41 @@ configuration questions (that is the `project-setup` recipe). In order:
 1. Needs a git repository; without one it asks `Run git init now? [y/N]` on a
    terminal, otherwise (or with `--non-interactive`) it fails. An empty `.ccpr/`
    gets `git submodule update --init`.
-2. Creates `.ccpr-local/recipes/`, `.ccpr-state/runs/` and
+2. Detects entries left by the submodule installation: a hook command in
+   `.claude/settings.json` that points into `.ccpr/hooks/`, a permission rule in
+   `allow` or `ask` that contains `.ccpr/bin/ccpr`, a `.ccpr` submodule path in
+   `.gitmodules`. Any finding stops `init` with exit `1` before it writes
+   anything; it names each entry and the manual procedure (remove the entries
+   and the submodule by hand, then run `init` again). A file it cannot read or
+   parse yields no finding here.
+3. Creates `.ccpr-local/recipes/`, `.ccpr-state/runs/` and
    `.ccpr-state/inbox/incoming/` (with `.gitkeep`) and the `.gitignore` files
    under `.ccpr-state/`; commits the new `.ccpr-state` files as
    `chore(ccpr): init state directories`.
-3. Copies `agents/*.md` of ccpr to `.claude/agents/` as plain files and updates
+4. Replaces a blanket `.claude` line in `.gitignore` (`.claude`, `.claude/`,
+   `.claude/*`, `.claude/**`, each also with a leading `/`) by
+   `.claude/settings.local.json` and reports each replaced line. Writes
+   `.claude/agent-memory/**/MEMORY.md merge=union` to `.gitattributes` unless
+   the line is already there.
+5. Copies `agents/*.md` of ccpr to `.claude/agents/` as plain files and updates
    the managed block in `.gitignore`. A file that is not an earlier copy is a
    conflict (exit `1`) and is never overwritten; the copy of an agent ccpr no
-   longer ships is removed.
-4. Merges ccpr's hook registrations and its permission rules (`deny`, `ask` and `allow`:
+   longer ships is removed. A copy that is overwritten because it differed is
+   named in one line each: `agent copy overwritten: <path> differed from the
+   installed definition`.
+6. Merges ccpr's hook registrations and its permission rules (`deny`, `ask` and `allow`:
    `SendMessage`, run and settings files, `ccpr decide`, `ccpr runs abandon`, `ccpr`) into
    `.claude/settings.json`; nothing else in the file changes. A file that is not
    a JSON object, or is a symlink, stops `init`.
-5. Runs a self-test (agent copies, settings and hooks; with a config, its
+7. Runs a self-test (agent copies, settings and hooks; the `legacy-entries`
+   check, which fails on the same entries as step 2; with a config, its
    validity and the work-item provider: `youtrack` needs a resolvable token and
    a request that succeeds; for `files` a missing `.ccpr-state/workitems/` is
    only a warning).
 
 Exit: `0` ok, `1` a step or the self-test failed, `2` no project root. Only the
-`.ccpr-state` scaffolding is committed; `.claude/settings.json`, `.gitignore`
-and `.ccpr-local/` are left for you.
+`.ccpr-state` scaffolding is committed; `.claude/settings.json`, `.gitignore`,
+`.gitattributes` and `.ccpr-local/` are left for you.
 
 ### `ccpr check`
 
