@@ -41,6 +41,10 @@ def test_bugfix_dod_gate_names_debugger_as_judge_of_the_regression_test_criterio
 
 
 def test_every_shipped_recipe_artifact_dod_criterion_names_a_path():
+    # A `manual` criterion is free-form too, but the human judges it via
+    # `gate-manual` on purpose; a `review` criterion names its judge in `by`,
+    # which the team guard allows while the DoD is due. So only a path-less
+    # `artifact` can be left without a judge.
     for recipe_id, resolved in _shipped_recipes().items():
         for index, criterion in enumerate(resolved.recipe.dod or []):
             if criterion.type == "artifact":
