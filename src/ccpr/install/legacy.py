@@ -14,8 +14,8 @@ import re
 from pathlib import Path
 
 from ccpr import saferead
-from ccpr.paths import DOT_CCPR_DIR_NAME
 
+DOT_CCPR_DIR_NAME = ".ccpr"
 SETTINGS_FILE = ".claude/settings.json"
 GITMODULES_FILE = ".gitmodules"
 

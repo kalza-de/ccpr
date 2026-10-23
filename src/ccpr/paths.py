@@ -9,7 +9,6 @@ import os
 import stat
 from pathlib import Path
 
-DOT_CCPR_DIR_NAME = ".ccpr"
 STATE_DIRNAME = ".ccpr-state"
 
 

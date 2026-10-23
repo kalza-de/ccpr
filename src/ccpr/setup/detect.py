@@ -46,7 +46,7 @@ LANGUAGE_EXTENSIONS = {
 MAX_FILES_SCANNED = 2000
 MAX_WALK_DEPTH = 3
 
-# Never scanned: any hidden directory (`.git`, `.venv`, `.ccpr`, ...) and these.
+# Never scanned: any hidden directory (`.git`, `.venv`, ...) and these.
 _SKIPPED_DIRECTORIES = frozenset(
     {"node_modules", "vendor", "venv", "__pycache__", "site-packages", "target", "build", "dist"}
 )

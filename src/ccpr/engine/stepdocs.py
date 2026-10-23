@@ -26,7 +26,7 @@ class StepInfo:
 
 def _display_path(path, project_root):
     """`path` relative to `project_root` when it lies inside it (symlinks are
-    not resolved, so a `.ccpr/` checkout keeps that prefix), else absolute.
+    not resolved, so a path through a symlink keeps its prefix), else absolute.
     """
     absolute = os.path.abspath(path)
     relative = os.path.relpath(absolute, os.path.abspath(project_root))
