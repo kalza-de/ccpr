@@ -8,7 +8,7 @@ import pytest
 from ccpr import cli
 
 GROUPS = {
-    "config": ["detect", "write", "show", "propose-mappings"],
+    "config": ["detect", "write", "show", "propose-mappings", "pin-version"],
     "inbox": ["ingest", "mark-seen", "resolve"],
     "runs": ["start", "select", "bind", "abandon"],
     "sprint": ["start", "list", "run", "next-item"],
@@ -36,9 +36,16 @@ def test_an_abbreviated_subcommand_is_a_usage_error(capsys, group, prefix):
 
 
 @pytest.mark.parametrize("flag", ["--json", "--project=/x", "--"])
-def test_options_before_the_subcommand_are_refused(capsys, flag):
+@pytest.mark.parametrize(
+    ("group", "subcommand", "arguments"),
+    [
+        ("runs", "abandon", ["run-1", "--reason", "x"]),
+        ("config", "pin-version", ["0.4.0"]),
+    ],
+)
+def test_options_before_the_subcommand_are_refused(flag, group, subcommand, arguments):
     # `ccpr runs --json abandon ...` would run `abandon` without the rules matching `runs abandon`.
     with pytest.raises(SystemExit) as exc_info:
-        cli.main(["runs", flag, "abandon", "run-1", "--reason", "x"])
+        cli.main([group, flag, subcommand, *arguments])
 
     assert exc_info.value.code == 2
