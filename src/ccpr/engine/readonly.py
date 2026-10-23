@@ -52,6 +52,19 @@ def _stage_working_tree(project_root, paths, env):
         gitops.run(project_root, ["add", "-A", "--", *files], literal=True, env=env)
 
 
+def _stage_ignored_files_the_real_index_tracks(project_root, paths, env):
+    """Stage the files the real index lists although `.gitignore` matches them
+    (force-added, maybe never committed): `HEAD` does not hold them and
+    `add -A` skips them. Only the names are taken from the real index, never
+    its stat data; one missing from the working tree stays absent.
+    """
+    exclusions = [":(exclude)" + d for d in _EXCLUDED_DIRS]
+    listing = gitops.run(project_root, ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard", "--", *paths, *exclusions])
+    files = [name for name in listing.split("\0") if name and os.path.lexists(Path(project_root) / name)]
+    if files:
+        gitops.run(project_root, ["add", "-f", "--", *files], literal=True, env=env)
+
+
 def _seed_from_head(project_root, env):
     """Fill the throwaway index with `HEAD`'s tree; leave it empty before the
     first commit. `read-tree` records no stat data, so git re-hashes every
@@ -77,7 +90,8 @@ def _content_tree_hash(project_root, paths=(".",)):
     edit to one is seen; `read-tree` leaves the stat data zeroed, so nothing
     rests on mtimes, which a guard must not. It is never seeded from the real
     index: its stat cache can take a same-size edit made within the same
-    second for unchanged. Entries of the excluded directories that come from
+    second for unchanged; only the names of the ignored files it tracks (force-added,
+    maybe uncommitted) are staged on top. Entries of the excluded directories that come from
     `HEAD` are dropped again. Submodules are recorded as gitlinks by
     `git add -A`; no special case.
     """
@@ -86,6 +100,7 @@ def _content_tree_hash(project_root, paths=(".",)):
     try:
         _seed_from_head(project_root, env)
         _stage_working_tree(project_root, paths, env)
+        _stage_ignored_files_the_real_index_tracks(project_root, paths, env)
         gitops.run(project_root, ["rm", "-r", "--cached", "--ignore-unmatch", "-q", "--", *_EXCLUDED_DIRS], literal=True, env=env)
         return gitops.run(project_root, ["write-tree"], env=env).strip()
     finally:

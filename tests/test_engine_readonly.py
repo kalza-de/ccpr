@@ -405,6 +405,19 @@ def test_changed_paths_names_an_edit_to_a_tracked_file_that_gitignore_matches(pr
     assert readonly.changed_paths(project, base, ["."]) == ["notes.txt"]
 
 
+def test_changed_paths_names_an_edit_to_a_force_staged_ignored_file_that_is_not_committed(project):
+    (project / ".gitignore").write_text("secret.txt\n")
+    commit_all(project, "ignore secret")
+    staged = project / "secret.txt"
+    staged.write_text("one\n")
+    git(project, "add", "-f", "secret.txt")
+    base = readonly.compute_content_base(project)
+
+    staged.write_text("two\n")
+
+    assert readonly.changed_paths(project, base, ["."]) == ["secret.txt"]
+
+
 def test_changed_paths_names_an_empty_tracked_file_that_gets_content(project):
     (project / "empty.txt").write_text("")
     commit_all(project, "add empty file")
