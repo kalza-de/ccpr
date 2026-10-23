@@ -196,6 +196,17 @@ def test_a_run_affecting_command_is_refused_with_exit_4_before_anything_is_writt
     assert git(project_root, "status", "--porcelain") == status_before
 
 
+def test_a_run_affecting_command_keeps_working_when_the_installed_version_is_newer_than_the_run(tmp_path):
+    project_root, started = _start_run_under(tmp_path, "0.4.0")
+    fake_installed_ccpr(project_root, "0.4.1")
+
+    result = run_step_done(project_root, "investigate")
+
+    assert result.returncode == 0, result.stderr
+    assert "older" not in result.stderr
+    assert "investigate" in runs.load_run(project_root, started["run"]).steps_done
+
+
 def test_the_refusal_comes_before_step_outputs_are_stubbed_or_committed(tmp_path):
     project_root, _ = _older_than_the_run(tmp_path)
     head = git(project_root, "rev-parse", "HEAD")
