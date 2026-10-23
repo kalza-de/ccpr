@@ -5,8 +5,8 @@ the team guard allows at that point.
 
 import json
 
+from _bugfix_recipe_test_helpers import make_real_project, reach_dod_due, reach_fix_phase
 from _cli_engine_test_helpers import run_ccpr
-from test_cli_engine_bugfix_recipe import _make_real_project, _reach_dod_due, _reach_fix_phase
 
 from ccpr.hooks.team import allowed_agents
 from ccpr.paths import data_root
@@ -28,10 +28,10 @@ def test_bugfix_dod_judge_for_the_regression_test_is_allowed_only_while_the_dod_
 
 
 def test_bugfix_dod_gate_names_debugger_as_judge_of_the_regression_test_criterion(tmp_path):
-    project_root = _make_real_project(tmp_path)
+    project_root = make_real_project(tmp_path)
     run_id = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json").stdout)["run"]
-    _reach_fix_phase(project_root, run_id)
-    _reach_dod_due(project_root, run_id)
+    reach_fix_phase(project_root, run_id)
+    reach_dod_due(project_root, run_id)
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
 
