@@ -197,6 +197,41 @@ def test_subagent_start_hook_is_registered_without_a_matcher_and_passes_the_self
     assert "matcher" not in group
 
 
+def test_init_overwrites_a_modified_agent_copy_and_names_it_in_one_line(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    run_ccpr("init", "--project", str(project), "--non-interactive")
+    agents_dir = project / ".claude" / "agents"
+    shipped = sorted(p.name for p in (data_root() / "agents").glob("*.md"))
+    edited, untouched = shipped[0], shipped[1]
+    (agents_dir / edited).write_text("adapted for this project\n", encoding="utf-8")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert (agents_dir / edited).read_bytes() == (data_root() / "agents" / edited).read_bytes()
+    lines = [line for line in result.stdout.splitlines() if f"agents/{edited}" in line]
+    assert len(lines) == 1, result.stdout
+    assert "overwritten" in lines[0]
+    assert f"agents/{untouched}" not in result.stdout
+
+
+def test_init_does_not_overwrite_a_same_name_file_outside_the_managed_block(tmp_path):
+    project = tmp_path / "project"
+    (project / ".claude" / "agents").mkdir(parents=True)
+    _init_git_repo(project)
+    shipped = sorted(p.name for p in (data_root() / "agents").glob("*.md"))[0]
+    own = project / ".claude" / "agents" / shipped
+    own.write_text("the project's own agent\n", encoding="utf-8")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 1
+    assert f"conflict: .claude/agents/{shipped} already exists" in result.stderr
+    assert own.read_text(encoding="utf-8") == "the project's own agent\n"
+
+
 def test_second_run_is_byte_identical(tmp_path):
     project = tmp_path / "project"
     project.mkdir()

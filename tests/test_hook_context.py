@@ -703,6 +703,20 @@ def test_self_test_warning_lines_name_a_legacy_entry(tmp_path):
     assert any(line.startswith("self-test: legacy-entries:") and ".gitmodules" in line for line in lines)
 
 
+def test_self_test_warning_lines_name_an_agent_copy_that_differs_from_the_installed_definition(tmp_path):
+    from ccpr.install.agents import sync_agents
+
+    project = tmp_path / "project"
+    init_repo(project)
+    sync_agents(data_root(), project)
+    edited = sorted(p.name for p in (project / ".claude" / "agents").glob("*.md"))[0]
+    (project / ".claude" / "agents" / edited).write_text("adapted for this project\n", encoding="utf-8")
+
+    lines = context.self_test_warning_lines(project, data_root())
+
+    assert any(line.startswith(f"self-test: agent-copy:{edited}:") and "differs" in line for line in lines)
+
+
 def test_self_test_warning_lines_sanitizes_a_checks_own_message(tmp_path, monkeypatch):
     """A check's `message` is mostly trusted (paths, static text), but
     e.g. `_check_agent_copies()` interpolates filenames globbed from

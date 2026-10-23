@@ -122,6 +122,7 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
             len(agent_result.created), len(agent_result.updated), len(agent_result.unchanged), len(agent_result.removed)
         )
     )
+    messages.extend(f"agent copy overwritten: {rel} differed from the installed definition" for rel in agent_result.updated)
     if not agent_result.ok:
         errors = [f"conflict: {rel} already exists and is not a previous ccpr copy" for rel in agent_result.conflicts]
         return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=errors)
