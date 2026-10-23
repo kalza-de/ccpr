@@ -392,6 +392,56 @@ def test_changed_paths_names_a_same_size_edit_git_would_still_take_for_stat_clea
     assert readonly.changed_paths(project, base, ["."]) == ["ccpr.config.yml"]
 
 
+def test_changed_paths_names_an_edit_to_a_tracked_file_that_gitignore_matches(project):
+    tracked = project / "notes.txt"
+    tracked.write_text("one\n")
+    commit_all(project, "add notes")
+    (project / ".gitignore").write_text("notes.txt\n")
+    commit_all(project, "ignore notes")
+    base = readonly.compute_content_base(project)
+
+    tracked.write_text("two\n")
+
+    assert readonly.changed_paths(project, base, ["."]) == ["notes.txt"]
+
+
+def test_changed_paths_names_an_empty_tracked_file_that_gets_content(project):
+    (project / "empty.txt").write_text("")
+    commit_all(project, "add empty file")
+    base = readonly.compute_content_base(project)
+
+    (project / "empty.txt").write_text("now filled\n")
+
+    assert readonly.changed_paths(project, base, ["."]) == ["empty.txt"]
+
+
+def test_changed_paths_skips_tracked_engine_state_and_agent_memory(project):
+    (project / ".ccpr-state").mkdir()
+    (project / ".ccpr-state" / "run.md").write_text("a\n")
+    (project / ".claude" / "agent-memory").mkdir(parents=True)
+    (project / ".claude" / "agent-memory" / "MEMORY.md").write_text("a\n")
+    commit_all(project, "track state and memory")
+    base = readonly.compute_content_base(project)
+
+    (project / ".ccpr-state" / "run.md").write_text("b\n")
+    (project / ".claude" / "agent-memory" / "MEMORY.md").write_text("b\n")
+
+    assert readonly.changed_paths(project, base, ["."]) == []
+    assert readonly.changed_paths(project, base, ["docs/"]) == []
+
+
+def test_content_tree_leaves_out_tracked_engine_state_and_agent_memory(project):
+    (project / ".ccpr-state").mkdir()
+    (project / ".ccpr-state" / "run.md").write_text("a\n")
+    (project / ".claude" / "agent-memory").mkdir(parents=True)
+    (project / ".claude" / "agent-memory" / "MEMORY.md").write_text("a\n")
+    commit_all(project, "track state and memory")
+
+    tree = readonly.compute_content_base(project)
+
+    assert git(project, "ls-tree", "-r", "--name-only", tree).split() == ["README.md"]
+
+
 def test_changed_paths_ignores_a_change_outside_the_scope(scoped_project):
     base = gitops.rev_parse_head(scoped_project)
     (scoped_project / "README.md").write_text("changed\n")

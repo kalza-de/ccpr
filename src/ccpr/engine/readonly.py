@@ -52,24 +52,41 @@ def _stage_working_tree(project_root, paths, env):
         gitops.run(project_root, ["add", "-A", "--", *files], literal=True, env=env)
 
 
+def _seed_from_head(project_root, env):
+    """Fill the throwaway index with `HEAD`'s tree; leave it empty before the
+    first commit. `read-tree` records no stat data, so git re-hashes every
+    entry instead of trusting a stat match.
+    """
+    try:
+        gitops.run(project_root, ["read-tree", "HEAD"], env=env)
+    except gitops.GitError:
+        pass
+
+
 def _content_tree_hash(project_root, paths=(".",)):
     """A git tree hash of the current working tree, `.ccpr-state/` and
-    `.claude/agent-memory/` excluded (tracked and untracked files, `.gitignore`d
-    ones excluded). With `paths` narrower than the whole project only those are
-    taken from the working tree; the rest of the tree is left out, so the hash
-    is meaningful only where `paths` is looked at.
+    `.claude/agent-memory/` excluded (tracked and untracked files; untracked
+    files that `.gitignore` matches are left out). With `paths` narrower than
+    the whole project only those are taken from the working tree; the rest of
+    the tree is `HEAD`'s, so the hash is meaningful only where `paths` is
+    looked at.
 
     Uses a throwaway index (`GIT_INDEX_FILE`, a file in the git dir, removed
-    on every path) so the caller's staged state is untouched. It starts empty
-    and is never seeded from the real index or `HEAD`: a seeded index leans on
-    git's stat cache, which can take a same-size edit made within the same
-    second for unchanged, and a guard must not depend on mtimes. Submodules are
-    recorded as gitlinks by `git add -A`; no special case.
+    on every path) so the caller's staged state is untouched. It starts from
+    `HEAD`'s tree, so tracked files that `.gitignore` matches stay in and an
+    edit to one is seen; `read-tree` leaves the stat data zeroed, so nothing
+    rests on mtimes, which a guard must not. It is never seeded from the real
+    index: its stat cache can take a same-size edit made within the same
+    second for unchanged. Entries of the excluded directories that come from
+    `HEAD` are dropped again. Submodules are recorded as gitlinks by
+    `git add -A`; no special case.
     """
     temp_index = _throwaway_index_path(project_root)
     env = {**os.environ, "GIT_INDEX_FILE": str(temp_index)}
     try:
+        _seed_from_head(project_root, env)
         _stage_working_tree(project_root, paths, env)
+        gitops.run(project_root, ["rm", "-r", "--cached", "--ignore-unmatch", "-q", "--", *_EXCLUDED_DIRS], literal=True, env=env)
         return gitops.run(project_root, ["write-tree"], env=env).strip()
     finally:
         temp_index.unlink(missing_ok=True)
