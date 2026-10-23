@@ -23,8 +23,10 @@ from ccpr.engine import gitops
 from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
 from ccpr.install import legacy as legacy_mod
+from ccpr.install import projectfiles
 from ccpr.install import settings as settings_mod
 from ccpr.install.self_test import REGISTRY_MISSING_REASON, self_test
+from ccpr import saferead
 from ccpr.paths import UnsafeStatePathError
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry
@@ -115,6 +117,17 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
             gitops.commit_changes(project_root, state_files, "chore(ccpr): init state directories")
     except gitops.GitError as exc:
         return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"could not commit the state directories: {exc}"])
+
+    try:
+        replaced_ignores = projectfiles.replace_blanket_claude_ignore(project_root)
+        union_merge_written = projectfiles.ensure_union_merge_attribute(project_root)
+    except saferead.UnsafeFileReadError as exc:
+        return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"cannot read a project file: {exc}"])
+    messages.extend(
+        f"gitignore: replaced the blanket ignore {line} by {projectfiles.TARGETED_IGNORE}" for line in replaced_ignores
+    )
+    if union_merge_written:
+        messages.append(f"{projectfiles.GITATTRIBUTES_FILE}: added {projectfiles.UNION_MERGE_LINE}")
 
     agent_result = agents_mod.sync_agents(data_root, project_root)
     messages.append(

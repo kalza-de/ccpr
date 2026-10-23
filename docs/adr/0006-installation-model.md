@@ -107,6 +107,8 @@ project's or the person's choice in their own Claude settings.
 
 > **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** There is no drift to confirm any more and `runs upgrade` is removed; see the note above. A user raises the project's `ccpr_version` with `ccpr config pin-version`.
 
+> **Note 2026-10-23 (IC-193, IC-163):** `init` no longer ignores `.claude/` as a whole. A blanket ignore line (`.claude`, `.claude/`, `/.claude`, `/.claude/`, each also with `/*` or `/**`) in `.gitignore` is replaced by `.claude/settings.local.json`, and the replacement is reported; the agent copies stay ignored one by one in the managed block, so agent memory, rules and `settings.json` can be committed. `init` also writes `.claude/agent-memory/**/MEMORY.md merge=union` to `.gitattributes` (once), because agents append to `MEMORY.md` on parallel branches.
+
 ## Alternatives considered
 
 - **Install into `~/.claude`.** Rejected: the version would not be pinned per

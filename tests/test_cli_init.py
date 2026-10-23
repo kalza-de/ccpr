@@ -232,6 +232,123 @@ def test_init_does_not_overwrite_a_same_name_file_outside_the_managed_block(tmp_
     assert own.read_text(encoding="utf-8") == "the project's own agent\n"
 
 
+BLANKET_CLAUDE_IGNORES = [".claude", ".claude/", "/.claude", "/.claude/", ".claude/*", ".claude/**", "/.claude/*", "/.claude/**"]
+UNION_MERGE_LINE = ".claude/agent-memory/**/MEMORY.md merge=union"
+
+
+def _is_ignored(project, rel):
+    result = subprocess.run(["git", "-C", str(project), "check-ignore", "-q", rel], capture_output=True, text=True)
+    return result.returncode == 0
+
+
+@pytest.mark.parametrize("blanket", BLANKET_CLAUDE_IGNORES)
+def test_init_replaces_a_blanket_claude_ignore_by_targeted_ignores_and_reports_it(tmp_path, blanket):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / ".gitignore").write_text(f"node_modules/\n  {blanket}  \nbuild/\n", encoding="utf-8")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    lines = (project / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert lines[:3] == ["node_modules/", ".claude/settings.local.json", "build/"]
+    assert blanket not in [line.strip() for line in lines]
+    report = [line for line in result.stdout.splitlines() if "gitignore" in line and blanket in line]
+    assert len(report) == 1, result.stdout
+    assert not _is_ignored(project, ".claude/agent-memory/senior-developer/MEMORY.md")
+    assert not _is_ignored(project, ".claude/rules/rule.md")
+    assert not _is_ignored(project, ".claude/settings.json")
+    assert _is_ignored(project, ".claude/settings.local.json")
+    assert _is_ignored(project, ".claude/agents/senior-developer.md")
+
+
+def test_init_leaves_comments_negations_and_narrower_claude_ignores_alone(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    original = "# .claude/\n!.claude/rules/\n.claude/cache/\n.claude/settings.local.json\n"
+    (project / ".gitignore").write_text(original, encoding="utf-8")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert (project / ".gitignore").read_text(encoding="utf-8").startswith(original)
+    assert "blanket" not in result.stdout
+
+
+def test_init_does_not_duplicate_settings_local_json_when_replacing_a_blanket_ignore(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / ".gitignore").write_text(".claude/\n.claude/settings.local.json\n", encoding="utf-8")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    lines = (project / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert lines.count(".claude/settings.local.json") == 1
+    assert ".claude/" not in lines
+
+
+def test_init_writes_the_union_merge_for_agent_memory_once(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / ".gitattributes").write_text("* text=auto eol=lf", encoding="utf-8")
+
+    first = run_ccpr("init", "--project", str(project), "--non-interactive")
+    after_first = (project / ".gitattributes").read_text(encoding="utf-8")
+    second = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert first.returncode == 0 and second.returncode == 0, first.stderr + second.stderr
+    assert after_first == f"* text=auto eol=lf\n{UNION_MERGE_LINE}\n"
+    assert (project / ".gitattributes").read_text(encoding="utf-8") == after_first
+
+
+def test_init_creates_gitattributes_with_the_union_merge_when_there_is_none(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert (project / ".gitattributes").read_text(encoding="utf-8") == f"{UNION_MERGE_LINE}\n"
+
+
+def test_init_refuses_a_symlinked_gitattributes_and_leaves_its_target_alone(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    target = tmp_path / "elsewhere"
+    target.write_text("# not ours\n", encoding="utf-8")
+    (project / ".gitattributes").symlink_to(target)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 1
+    assert ".gitattributes" in result.stderr
+    assert target.read_text(encoding="utf-8") == "# not ours\n"
+
+
+def test_second_init_changes_nothing_in_a_project_that_started_with_a_blanket_ignore(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / ".gitignore").write_text(".claude/\n", encoding="utf-8")
+    (project / ".gitattributes").write_text("* text=auto eol=lf\n", encoding="utf-8")
+    run_ccpr("init", "--project", str(project), "--non-interactive")
+    before = _tree_snapshot(project)
+    status_before = git(project, "status", "--porcelain")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert _tree_snapshot(project) == before
+    assert git(project, "status", "--porcelain") == status_before
+
+
 def test_second_run_is_byte_identical(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
