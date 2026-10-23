@@ -21,7 +21,7 @@ from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
 from ccpr.install import settings as settings_mod
 from ccpr.install.self_test import REGISTRY_MISSING_REASON, self_test
-from ccpr.paths import DOT_CCPR_DIR_NAME, UnsafeStatePathError
+from ccpr.paths import UnsafeStatePathError
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry
 
@@ -93,10 +93,6 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
         return InitOutcome(EXIT_FAILURE, project_root, errors=[registry_error])
 
     messages = []
-
-    git_error = _ensure_submodule_checked_out(project_root)
-    if git_error is not None:
-        return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[git_error])
 
     try:
         layout_result = layout_mod.ensure_layout(project_root)
@@ -188,17 +184,6 @@ def _resolve_root_offering_git_init(start, non_interactive, input_fn, stdin_isat
     if result.returncode != 0:
         raise _GitInitDeclined(f"git init failed: {result.stderr.strip()}")
     return gitops.project_root(resolved)
-
-
-def _ensure_submodule_checked_out(project_root):
-    """Returns an error message, or None if the project is ready."""
-    ccpr_dir = project_root / DOT_CCPR_DIR_NAME
-    if gitops.is_empty_directory(ccpr_dir):
-        result = gitops.submodule_update_init(project_root)
-        if result.returncode != 0:
-            return f"git submodule update --init failed: {result.stderr.strip()}"
-
-    return None
 
 
 def _load_registry(data_root):
