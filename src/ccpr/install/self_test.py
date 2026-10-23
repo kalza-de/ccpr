@@ -8,6 +8,8 @@ session start); the default also verifies the work-item provider is reachable.
 Checks:
 - agent copies: `.claude/agents/*.md` byte-identical to `<data_root>/agents/*.md`
   and no leftover copy of an agent ccpr no longer ships (else fail).
+- legacy entries of the submodule installation (`ccpr.install.legacy`): any finding fails,
+  the message is the finding lines.
 - every hook in `<data_root>/hooks/registry.yml` registered in `.claude/settings.json` with
   the expected command, and every `PERMISSION_RULES` entry present. A hook name
   that is not a `ccpr hook` subcommand (`ccpr.hooknames`) fails the registry
@@ -39,6 +41,7 @@ from ccpr import credentials
 from ccpr import paths as ccpr_paths
 from ccpr.engine.workitems.http import NoRedirectHandler
 from ccpr.install import agents as agents_mod
+from ccpr.install import legacy as legacy_mod
 from ccpr.install.settings import PERMISSION_RULES, hook_command
 from ccpr.resolver import load_config
 from ccpr.schema.check import CONFIG_FILENAME
@@ -71,6 +74,7 @@ def self_test(project_root, data_root, *, quick=False):
 
     results = []
     results.extend(_check_agent_copies(data_root, project_root))
+    results.extend(_check_legacy_entries(project_root))
     results.extend(_check_settings(data_root, project_root))
     results.extend(_check_config_and_provider(project_root, quick=quick))
     return results
@@ -110,6 +114,13 @@ def _check_agent_copies(data_root, project_root):
             )
 
     return results
+
+
+def _check_legacy_entries(project_root):
+    findings = legacy_mod.find_legacy_entries(project_root)
+    if findings:
+        return [CheckResult("legacy-entries", "fail", "\n".join(findings))]
+    return [CheckResult("legacy-entries", "ok", "no entries of the submodule installation")]
 
 
 def _check_settings(data_root, project_root):

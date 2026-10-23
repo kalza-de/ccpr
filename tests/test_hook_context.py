@@ -693,6 +693,16 @@ def test_self_test_warning_lines_reports_only_failures(tmp_path):
     assert all("unavailable" not in line for line in lines)
 
 
+def test_self_test_warning_lines_name_a_legacy_entry(tmp_path):
+    project = tmp_path / "project"
+    init_repo(project)
+    (project / ".gitmodules").write_text('[submodule ".ccpr"]\n\tpath = .ccpr\n')
+
+    lines = context.self_test_warning_lines(project, REPO_ROOT)
+
+    assert any(line.startswith("self-test: legacy-entries:") and ".gitmodules" in line for line in lines)
+
+
 def test_self_test_warning_lines_sanitizes_a_checks_own_message(tmp_path, monkeypatch):
     """A check's `message` is mostly trusted (paths, static text), but
     e.g. `_check_agent_copies()` interpolates filenames globbed from

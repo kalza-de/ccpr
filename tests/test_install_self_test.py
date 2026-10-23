@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from ccpr import credentials
+from ccpr.install.legacy import find_legacy_entries
 from ccpr.install.self_test import REGISTRY_MISSING_REASON, CheckResult, self_test
 from ccpr.install.settings import PERMISSION_RULES, hook_command
 
@@ -120,6 +121,30 @@ def test_stale_agent_copy_no_longer_shipped_is_a_fail(ccpr_root, tmp_path):
 
     fails = _fails(results)
     assert any(r.id == "agent-copy:agent-one.md" and "stale" in r.message for r in fails)
+
+
+def test_healthy_install_reports_legacy_entries_as_ok(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+
+    results = self_test(project_root, ccpr_root)
+
+    assert [(r.id, r.status) for r in results if r.id == "legacy-entries"] == [("legacy-entries", "ok")]
+
+
+def test_legacy_entries_are_a_fail_with_the_finding_lines_as_message(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    (project_root / ".gitmodules").write_text('[submodule ".ccpr"]\n\tpath = .ccpr\n')
+
+    results = self_test(project_root, ccpr_root)
+
+    (legacy,) = [r for r in results if r.id == "legacy-entries"]
+    assert legacy.status == "fail"
+    assert legacy.message == find_legacy_entries(project_root)[0]
+    assert legacy.message == ".gitmodules: submodule path .ccpr"
 
 
 def test_missing_registry_hook_in_settings_is_a_fail(ccpr_root, tmp_path):
