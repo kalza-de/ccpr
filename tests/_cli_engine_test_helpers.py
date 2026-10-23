@@ -3,9 +3,8 @@ pytest itself -- imported explicitly, hence the leading underscore).
 
 Builds a fresh project root (one git repo) and, next to it, a ccpr copy
 (this repo's own `src/`, with a fixture `recipes/`/`phases/`/`agents/` tree as
-its packaged data) as a second, separate git repo. `ccpr.engine.runs.start()`
-requires both to be git repositories with at least one commit
-(`gitops.rev_parse_head()` is called on the ccpr root to pin `ccpr_ref`).
+its packaged data). The copy is a plain directory: ccpr reads its version from
+the installed distribution metadata, not from git (`fake_installed_ccpr()`).
 """
 
 import os
@@ -80,7 +79,7 @@ def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_RO
     """A fresh `<tmp_path>/project` plus a ccpr copy `<tmp_path>/ccpr`:
     this repo's own `src/` (the engine, without its shipped
     `ccpr/data/`) plus `source_root`'s `recipes/`/`phases/`/`agents/` tree
-    as the copy's `ccpr/data/`, both committed as their own git repos.
+    as the copy's `ccpr/data/`; only the project is a git repo.
 
     `source_root` defaults to `FIXTURE_CCPR_ROOT` (the fixture set every
     other engine CLI test module uses); pass `SHIPPED_DATA_ROOT` to walk
@@ -96,11 +95,9 @@ def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_RO
     (project_root / "ccpr.config.yml").write_text(config, encoding="utf-8")
     commit_all(project_root, "initial project state")
 
-    init_repo(ccpr_root)
     shutil.copytree(REPO_ROOT / "src", ccpr_root / "src", dirs_exist_ok=True, ignore=_ignore_packaged_data)
     for name in ("agents", "recipes", "phases"):
         shutil.copytree(source_root / name, ccpr_data_dir(project_root) / name, dirs_exist_ok=True)
-    commit_all(ccpr_root, "ccpr base")
 
     return project_root
 
@@ -164,3 +161,23 @@ def run_step_done(project_root, step_id, *args):
             path = project_root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.touch()
+
+
+def fake_installed_ccpr(project_root, version):
+    """Make a ccpr launched from the copy report `version` as its installed version:
+    a `ccpr-<version>.dist-info` next to the copy's `ccpr` package, found through
+    the same `PYTHONPATH` entry. Replaces a fake made before.
+    """
+    src_root = copy_src_root(project_root)
+    for old in src_root.glob("ccpr-*.dist-info"):
+        shutil.rmtree(old)
+    dist_info = src_root / f"ccpr-{version}.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(f"Metadata-Version: 2.1\nName: ccpr\nVersion: {version}\n", encoding="utf-8")
+
+
+def pin_ccpr_version(project_root, version):
+    """Put `ccpr_version: <version>` into the project's config and commit it."""
+    config = project_root / "ccpr.config.yml"
+    config.write_text(config.read_text(encoding="utf-8") + f"ccpr_version: \"{version}\"\n", encoding="utf-8")
+    commit_all(project_root, f"pin ccpr {version}")

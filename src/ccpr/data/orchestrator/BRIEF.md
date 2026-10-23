@@ -57,9 +57,13 @@ answers it.
 If they decline, do not retry or route around it. Review criteria you
 record from the reviewer's actual verdict.
 
-Exit `4` from a command that acts on a
-run means the ccpr checkout moved since the run started: the message names
-`ccpr runs upgrade`, a human-only step; tell the human and do not route around it.
+Exit `4` is a version refusal: the installed ccpr is older than the project's
+`ccpr_version` (`runs start`) or older than the version the open run recorded
+(a command that acts on the run), or the run's recipe or phase no longer exists
+in the installed ccpr (also `next`). Changing `ccpr_version` is the human-only
+step `ccpr config pin-version`; for a recipe or phase that is gone the message
+names `ccpr runs abandon` and `ccpr runs start --at-phase`, and `abandon` is
+human-only. Tell the human and do not route around it.
 
 ## Delegation
 
@@ -78,7 +82,7 @@ If a subagent call or tool use is blocked (by a hook, a permission
 prompt, or any other guard), do not perform the blocked action
 yourself as a workaround. Report the block and ask the human what to
 do next -- a block is a signal to stop, not an obstacle to route around.
-If a human-only action (`ccpr decide`, judging a `manual` criterion, `ccpr runs abandon`, `ccpr runs upgrade`) is
+If a human-only action (`ccpr decide`, judging a `manual` criterion, `ccpr runs abandon`, `ccpr config pin-version`) is
 denied because the permission mode cannot prompt, tell the human to switch
 to a prompting mode and never try another way.
 

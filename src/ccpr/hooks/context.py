@@ -19,12 +19,11 @@ never an entry's `summary`/`location`. The `UserPromptSubmit` prompt text is
 never read, so a prompt is not echoed back into the next turn's context.
 """
 
-import importlib.util
 import json
 import re
 from pathlib import Path
 
-from .. import credentials, saferead
+from .. import credentials, saferead, versioning
 from ..engine import bindings, flow, gitops, inbox, runs, session, stepdocs
 from ..install.self_test import self_test
 from ..resolver import load_config, resolve_project
@@ -154,38 +153,32 @@ def open_runs_overview(resolution, project_root, *, limit=MAX_OPEN_RUNS_SHOWN):
     return lines
 
 
-DRIFT_CHECK_UNAVAILABLE_LINE = "ccpr drift check unavailable: only supported when ccpr runs from a source checkout"
-
-
-def _running_cli_file():
-    """The file of the running `ccpr.cli` module, found without importing it."""
-    return Path(importlib.util.find_spec("ccpr.cli").origin)
-
-
-def is_source_checkout(ccpr_root):
-    """Whether `ccpr_root` is the source checkout the running ccpr was loaded from.
-    A pure path comparison: no process is started and no git call is made.
+def version_warning_line(project_root):
+    """One line naming how the installed ccpr relates to the project's `ccpr_version`
+    (newer, older, or no pin), or `None` when they are the same. Names versions only,
+    never a source or an install command.
     """
-    return (Path(ccpr_root) / "src" / "ccpr" / "cli.py").resolve() == _running_cli_file().resolve()
-
-
-def ccpr_drift_line(project_root, ccpr_root):
-    """One line naming every open run that was started under another ccpr `HEAD` than
-    the checkout has now, and the command that confirms each, or `None` when there is
-    none. Capped like the open-runs list.
-    """
-    head = gitops.rev_parse_head(ccpr_root)
-    drifted = sorted(r.run for r in runs.list_open(project_root).runs if runs.drifted(r, head))
-    if not drifted:
+    config = load_config(project_root).config
+    if config is None:
         return None
-    shown = ", ".join(_sanitize_id(run_id) for run_id in drifted[:MAX_OPEN_RUNS_SHOWN])
-    overflow = len(drifted) - MAX_OPEN_RUNS_SHOWN
-    if overflow > 0:
-        shown += f", ... {overflow} more"
-    return (
-        f"ccpr moved to {head[:12]} since these open runs started: {shown} -- commands that act on them are refused "
-        "until a human confirms each with `ccpr runs upgrade --run <run-id>`"
-    )
+    installed = versioning.installed_version()
+    expected = config.ccpr_version
+    if expected is None:
+        return f"ccpr {installed} is installed; {CONFIG_FILENAME} pins no ccpr_version"
+    verdict = versioning.classify(installed, expected)
+    if verdict == versioning.NEWER:
+        return versioning.newer_warning(expected, installed)
+    if verdict == versioning.OLDER:
+        return versioning.older_refusal(expected, installed)
+    return None
+
+
+def _guarded_version_warning(project_root):
+    """`version_warning_line()`, degraded to a line of its own when it raises."""
+    try:
+        return version_warning_line(project_root)
+    except Exception as exc:
+        return _degrade("ccpr version", exc)
 
 
 def available_recipes_overview(resolution, *, limit=MAX_RECIPES_SHOWN):
@@ -284,7 +277,7 @@ def load_brief(data_root):
         return ""
 
 
-def build_session_start_context(payload, *, ccpr_root, data_root, env):
+def build_session_start_context(payload, *, data_root, env):
     """Everything injected at session start: brief, open runs, bound run,
     inbox summary, config/self-test hints. Never raises; each section is guarded
     on its own so one failure costs one explanatory line, not the whole context
@@ -331,15 +324,8 @@ def build_session_start_context(payload, *, ccpr_root, data_root, env):
             if recipe_lines:
                 sections.append("Available recipes:\n" + "\n".join(recipe_lines))
 
-        try:
-            if is_source_checkout(ccpr_root):
-                drift_line = ccpr_drift_line(project_root, ccpr_root)
-            else:
-                drift_line = DRIFT_CHECK_UNAVAILABLE_LINE
-        except Exception as exc:
-            drift_line = _degrade("ccpr drift", exc)
-        if drift_line:
-            sections.append(drift_line)
+        if version_line := _guarded_version_warning(project_root):
+            sections.append(version_line)
 
         try:
             inbox_line = inbox_summary_line(project_root)
@@ -402,9 +388,22 @@ def build_prompt_status_line(payload, *, data_root, env):
         [ccpr] <recipe> · <phase> iter <n> · next: <action> · team: <agents>
 
     Empty when no run is bound and none are open; a short hint when runs are
-    open but none is bound. Reads only local files plus one local `git`
-    subprocess (session binding lives under the git common dir).
+    open but none is bound. A version warning (`version_warning_line()`) is
+    appended to it as `[ccpr] <warning>`; it never raises. Reads only local
+    files plus one local `git` subprocess (session binding lives under the git
+    common dir).
     """
+    status = _run_status_line(payload, data_root=data_root, env=env)
+    project_root = _project_root_or_none(payload, env)
+    if project_root is None or not project_root.is_dir():
+        return status
+    warning = _guarded_version_warning(project_root)
+    if not warning:
+        return status
+    return f"{status} · [ccpr] {warning}" if status else f"[ccpr] {warning}"
+
+
+def _run_status_line(payload, *, data_root, env):
     session_id = get_session_id(payload)
     try:
         safe_session_id = sanitize_session_id(session_id)

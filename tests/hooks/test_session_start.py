@@ -104,7 +104,7 @@ def test_normal_payload_shows_the_orchestrator_brief_and_exits_zero(tmp_path):
 def test_normal_payload_shows_the_bound_run(tmp_path):
     project = _new_project(tmp_path)
     resolution = resolve(data_root(), project_root=project, config=None)
-    run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    run_state = runs.start(resolution, "guard-test", project)
     session.bind(project, "sess-bound", run_state.run)
 
     result = _run(_payload("sess-bound", source="resume"), project_dir=project)
@@ -146,7 +146,7 @@ def test_hook_never_writes_to_the_working_tree(tmp_path):
     """
     project = _new_project(tmp_path)
     resolution = resolve(data_root(), project_root=project, config=None)
-    run_state = runs.start(resolution, "guard-test", project, REPO_ROOT)
+    run_state = runs.start(resolution, "guard-test", project)
     session.bind(project, "sess-read-only", run_state.run)
 
     before = _tree_snapshot(project)

@@ -12,6 +12,9 @@ submodule at `.ccpr/`. In practice that model cost more than it gave:
 - Setup is several steps per project and per clone (submodule add or
   `update --init`, then `.ccpr/bin/ccpr init`), and an update is a submodule
   bump plus `init` plus `runs upgrade` for every open run.
+
+> **Note 2026-10-22 (IC-192), see the Addendum 14.10.2026 below:** `runs upgrade` is removed; the version rules are now implemented (`ccpr_version` in `ccpr.config.yml`, set only by `ccpr config pin-version`; each run records `ccpr_version`; older installed than either is refused with exit `4`, newer warns).
+
 - The checkout inside the project needs its own protection: a `.ccpr/**`
   zone in the state guard, `.ccpr` banned as a path word in Bash commands, a
   main session without Grep and Glob. Each of these produced follow-up
@@ -89,6 +92,8 @@ is the job of the `project-setup` recipe. Two changes to today's `init`:
   actions (`decide`, `runs abandon`, `runs upgrade`, `gate-manual`; eight
   rules, two command prefixes each) and a narrow allow rule for ccpr's own
   commands ([ADR 0010](0010-wall-check-request.md)). This part has landed.
+
+> **Note 2026-10-22 (IC-192), see the Addendum 14.10.2026 below:** `runs upgrade` is removed, so the `ask` rules cover `decide`, `runs abandon`, `gate-manual` and `config pin-version`.
 
 **No Claude Code plugin.** A thin plugin could register agents and hooks
 natively, but it would not replace `init`: plugins cannot set permission

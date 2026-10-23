@@ -151,7 +151,7 @@ def bare_project(tmp_path, name="project"):
 def start_run(project_root, recipe_id="guard-test", *, gate_passed=False):
     resolution = resolve(data_root(), project_root=project_root, config=None)
     assert resolution.errors == [], resolution.errors
-    run_state = runs.start(resolution, recipe_id, project_root, REPO_ROOT)
+    run_state = runs.start(resolution, recipe_id, project_root)
     if gate_passed:
         run_state = runs.update(project_root, run_state.run, "test", gate_passed=True)
     return run_state

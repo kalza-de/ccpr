@@ -1,12 +1,17 @@
 """`ccpr config` -- setup tooling for `ccpr.config.yml`: `detect`,
-`write --answers`, `show`. The `project-setup` recipe calls this; nobody
+`write --answers`, `show`, `pin-version`. The `project-setup` recipe calls this; nobody
 hand-writes the YAML.
 
 `detect` reports what `ccpr.setup.detect` finds. `write` merges that with a
 `--answers <file.yml>` (`SetupAnswers`) into a full config, validates it,
 prints a unified diff against the existing file (a second run is a
 reconfigure) and writes atomically unless `--dry-run`. `show` prints the
-config on disk.
+config on disk. `pin-version [<version>]` is the only way `ccpr_version` is set
+(`write` carries it over and never sets it): it writes the installed version, or
+exactly the version it is given, and refuses (exit 1, file untouched) an unknown
+installed version without an argument and a string that is not a PEP 440 version.
+Its ask rule and the deny on editing `ccpr.config.yml` keep an agent from
+changing the pin.
 
 An answers file's `youtrack_credentials` never lands in `ccpr.config.yml`:
 `write` sends it to the user-local credentials file
@@ -30,7 +35,7 @@ import json
 import sys
 from pathlib import Path
 
-from .. import credentials
+from .. import credentials, versioning
 import yaml
 from ..engine import gate, gitops
 from ..engine.workitems.youtrack import propose_mappings
@@ -50,8 +55,8 @@ def build_parser():
 
 
 @context.guarded("ccpr config")
-def run(argv, ccpr_root):
-    return context.run_group(build_parser(), argv, ccpr_root)
+def run(argv):
+    return context.run_group(build_parser(), argv)
 
 
 def _add_project_flag(parser):
@@ -70,7 +75,7 @@ def _configure_detect(parser):
     _add_json_flag(parser)
 
 
-def _run_detect(args, ccpr_root):
+def _run_detect(args):
     project_root = gitops.project_root(args.project)
     result = detect(project_root)
 
@@ -116,7 +121,7 @@ def _configure_show(parser):
     _add_json_flag(parser)
 
 
-def _run_show(args, ccpr_root):
+def _run_show(args):
     project_root = gitops.project_root(args.project)
     loaded = load_config(project_root)
     if loaded.path is None:
@@ -170,7 +175,7 @@ def _configure_propose_mappings(parser):
     _add_project_flag(parser)
 
 
-def _run_propose_mappings(args, ccpr_root):
+def _run_propose_mappings(args):
     """Print a type/state/priority mapping proposal from the configured
     tracker. Reads `work_items.youtrack` from the validated config and
     resolves the token through `ccpr.credentials` -- no token or URL comes
@@ -277,7 +282,7 @@ def _configure_write(parser):
     _add_json_flag(parser)
 
 
-def _run_write(args, ccpr_root):
+def _run_write(args):
     project_root = gitops.project_root(args.project)
     answers_path = Path(args.answers)
     if not answers_path.is_file():
@@ -413,6 +418,63 @@ def _run_write(args, ccpr_root):
     return context.EXIT_OK
 
 
+# ----------------------------------------------------------- pin-version
+
+
+def _configure_pin_version(parser):
+    _add_project_flag(parser)
+    parser.add_argument(
+        "version",
+        nargs="?",
+        metavar="<version>",
+        help="the version to expect (default: the installed ccpr version)",
+    )
+
+
+def _version_to_pin(requested):
+    """The version `pin-version` writes, or the refusal message when there is none."""
+    if requested is None:
+        installed = versioning.installed_version()
+        if installed == versioning.UNKNOWN_VERSION:
+            return None, (
+                f"the installed ccpr version is {installed} (no ccpr distribution found), "
+                f"so a version must be passed: `{versioning.PIN_VERSION_COMMAND} <version>`"
+            )
+        return installed, None
+    if requested == versioning.UNKNOWN_VERSION:
+        return None, (
+            f"{requested} is not a version that can be pinned (it means no ccpr distribution was found); "
+            f"run `{versioning.PIN_VERSION_COMMAND} <version>`"
+        )
+    if versioning.invalid_version_reason(requested):
+        return None, (
+            f"not a valid version: {requested} (a valid one looks like 0.4.0); "
+            f"run `{versioning.PIN_VERSION_COMMAND} <version>`"
+        )
+    return requested, None
+
+
+def _run_pin_version(args):
+    prog = "ccpr config pin-version"
+    version, refusal = _version_to_pin(args.version)
+    if refusal is not None:
+        context.print_error(prog, refusal)
+        return context.EXIT_ENGINE_ERROR
+
+    project_root = gitops.project_root(args.project)
+    loaded = load_config(project_root)
+    if loaded.path is None:
+        context.print_error(prog, f"no {CONFIG_FILENAME} at {project_root / CONFIG_FILENAME} -- run `ccpr config write` first")
+        return context.EXIT_ENGINE_ERROR
+    failure = _config_load_failure(prog, loaded)
+    if failure is not None:
+        return failure
+
+    write_atomic(loaded.path, render_config_yaml(dataclasses.replace(loaded.config, ccpr_version=version)))
+    print(f"pinned ccpr_version {version} in {loaded.path}")
+    return context.EXIT_OK
+
+
 def _load_existing_config_for_carryover(config_path):
     """`(config, issues)`: the existing `ccpr.config.yml`, the base
     `build_config()` applies the answers onto, or `(None, [])` if absent, or
@@ -525,5 +587,11 @@ SUBCOMMANDS = (
         "propose the type/state/priority mapping from the configured tracker",
         _configure_propose_mappings,
         _run_propose_mappings,
+    ),
+    context.Subcommand(
+        "pin-version",
+        "set the ccpr version the project expects (default: the installed one); the only way ccpr_version is set",
+        _configure_pin_version,
+        _run_pin_version,
     ),
 )

@@ -37,7 +37,7 @@ def _payload(**extra):
 
 def _run(monkeypatch, name, stdin_text, *extra_args):
     monkeypatch.setattr("sys.stdin", io.StringIO(stdin_text))
-    return entrypoints.run([name, *extra_args], REPO_ROOT)
+    return entrypoints.run([name, *extra_args])
 
 
 def _boom(*args, **kwargs):
@@ -51,7 +51,7 @@ def test_every_known_hook_name_has_an_entry_point_and_the_logic_table_is_complet
 
 @pytest.mark.parametrize("argv", [[], ["no-such-hook"], ["team-guard", "extra"], ["--bogus"]])
 def test_own_usage_errors_exit_1_never_2_and_say_what_is_wrong(argv, capsys):
-    code = entrypoints.run(argv, REPO_ROOT)
+    code = entrypoints.run(argv)
 
     err = capsys.readouterr().err
     assert code == 1
@@ -61,7 +61,7 @@ def test_own_usage_errors_exit_1_never_2_and_say_what_is_wrong(argv, capsys):
 
 
 def test_unknown_hook_name_lists_the_known_ones(capsys):
-    entrypoints.run(["no-such-hook"], REPO_ROOT)
+    entrypoints.run(["no-such-hook"])
 
     err = capsys.readouterr().err
     assert "no-such-hook" in err
@@ -154,42 +154,14 @@ def test_session_start_prints_the_brief_and_the_self_test_failures_as_context(tm
     assert "self-test: settings-file" in out
 
 
-def test_a_failing_drift_check_does_not_drop_the_brief_line(tmp_path, monkeypatch, capsys):
-    project = tmp_path / "project"
-    init_repo(project)
-    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
-    monkeypatch.setattr("ccpr.hooks.context.ccpr_drift_line", _boom)
-
-    code = _run(monkeypatch, "session-start", _payload())
-
-    out = capsys.readouterr().out
-    assert code == 0
-    assert "ccpr drift unavailable: boom" in out
-    assert "orchestrator" in out.lower()
-
-
-def test_session_start_takes_the_ccpr_root_from_the_cli_module(monkeypatch):
-    seen = {}
-
-    def fake_build(payload, *, ccpr_root, data_root, env):
-        seen["ccpr_root"] = ccpr_root
-        return "ctx"
-
-    monkeypatch.setattr(entrypoints, "build_session_start_context", fake_build)
-
-    _run(monkeypatch, "session-start", _payload())
-
-    assert seen["ccpr_root"] == REPO_ROOT
-
-
-def test_ccpr_hook_dispatches_to_the_entry_point_with_the_cli_repo_root(monkeypatch):
+def test_ccpr_hook_dispatches_to_the_entry_point(monkeypatch):
     from ccpr import cli
 
     seen = {}
-    monkeypatch.setattr(entrypoints, "run", lambda argv, ccpr_root: seen.update(argv=argv, root=ccpr_root) or 0)
+    monkeypatch.setattr(entrypoints, "run", lambda argv: seen.update(argv=argv) or 0)
 
     assert cli.main(["hook", "team-guard"]) == 0
-    assert seen == {"argv": ["team-guard"], "root": cli.REPO_ROOT}
+    assert seen == {"argv": ["team-guard"]}
 
 
 def test_ccpr_hook_with_an_unknown_name_exits_1_through_the_real_cli(capsys):

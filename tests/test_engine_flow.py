@@ -227,7 +227,7 @@ def test_next_action_raises_for_a_phase_not_in_the_recipe():
 
 def test_step_done_marks_a_step_and_commits_it(project, ccpr_root):
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     log_before = _log(project)
 
     updated = flow.step_done(resolution, project, state.run, "implement")
@@ -243,7 +243,7 @@ def test_step_done_rejects_a_step_not_in_the_current_phase(project, ccpr_root):
         ["triage", "fix"],
         step_groups={"triage": [["investigate"]], "fix": [["implement"]]},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
 
     with pytest.raises(flow.IllegalTransitionError):
         flow.step_done(resolution, project, state.run, "implement")
@@ -251,7 +251,7 @@ def test_step_done_rejects_a_step_not_in_the_current_phase(project, ccpr_root):
 
 def test_step_done_rejects_marking_the_same_step_done_twice(project, ccpr_root):
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
 
     with pytest.raises(flow.IllegalTransitionError):
@@ -260,7 +260,7 @@ def test_step_done_rejects_marking_the_same_step_done_twice(project, ccpr_root):
 
 def test_step_done_rejects_a_step_after_the_gate_has_passed(project, ccpr_root):
     resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
-    state = runs.start(resolution, "tutor", project, ccpr_root)
+    state = runs.start(resolution, "tutor", project)
     flow.step_done(resolution, project, state.run, "explain-step")
     flow.gate_passed(resolution, project, state.run)
 
@@ -280,7 +280,7 @@ def test_record_outcome_requires_all_steps_done(project, ccpr_root):
         step_groups={"triage": [["investigate"]]},
         outcomes={"triage": {"bug": "continue"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
 
     with pytest.raises(flow.IllegalTransitionError):
         flow.record_outcome(resolution, project, state.run, "bug")
@@ -293,7 +293,7 @@ def test_record_outcome_rejects_an_undeclared_outcome(project, ccpr_root):
         step_groups={"triage": [["investigate"]]},
         outcomes={"triage": {"bug": "continue"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "investigate")
 
     with pytest.raises(flow.IllegalTransitionError):
@@ -302,7 +302,7 @@ def test_record_outcome_rejects_an_undeclared_outcome(project, ccpr_root):
 
 def test_record_outcome_rejects_a_phase_with_no_declared_outcomes(project, ccpr_root):
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
 
     with pytest.raises(flow.IllegalTransitionError):
@@ -316,7 +316,7 @@ def test_record_outcome_commits_the_outcome(project, ccpr_root):
         step_groups={"triage": [["investigate"]]},
         outcomes={"triage": {"bug": "continue"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "investigate")
     log_before = _log(project)
 
@@ -334,7 +334,7 @@ def test_record_outcome_allows_overwriting_before_the_gate_passes(project, ccpr_
         step_groups={"triage": [["investigate"]]},
         outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "bug")
 
@@ -350,7 +350,7 @@ def test_record_outcome_allows_overwriting_before_the_gate_passes(project, ccpr_
 
 def test_gate_passed_rejects_open_steps(project, ccpr_root):
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
 
     with pytest.raises(flow.IllegalTransitionError):
         flow.gate_passed(resolution, project, state.run)
@@ -363,7 +363,7 @@ def test_gate_passed_rejects_a_missing_outcome(project, ccpr_root):
         step_groups={"triage": [["investigate"]]},
         outcomes={"triage": {"bug": "continue"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "investigate")
 
     with pytest.raises(flow.IllegalTransitionError):
@@ -372,7 +372,7 @@ def test_gate_passed_rejects_a_missing_outcome(project, ccpr_root):
 
 def test_gate_passed_rejects_a_second_call_for_the_same_phase(project, ccpr_root):
     resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
-    state = runs.start(resolution, "tutor", project, ccpr_root)
+    state = runs.start(resolution, "tutor", project)
     flow.step_done(resolution, project, state.run, "explain-step")
     flow.gate_passed(resolution, project, state.run)
 
@@ -386,7 +386,7 @@ def test_gate_passed_advances_to_the_next_phase_and_commits_once(project, ccpr_r
         ["fix", "review"],
         step_groups={"fix": [["implement"]], "review": [["code-review"]]},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
     log_before = _log(project)
 
@@ -408,7 +408,7 @@ def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_base(
         ["fix", "review"],
         step_groups={"fix": [["implement"]], "review": [["code-review"]]},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
 
     (project / "CHANGE.md").write_text("more work happened during the fix phase\n")
@@ -427,7 +427,7 @@ def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_conte
         ["fix", "review"],
         step_groups={"fix": [["implement"]], "review": [["code-review"]]},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
     (project / "CHANGE.md").write_text("uncommitted work from the fix phase\n")
     tree_now = readonly.compute_baseline(project).tree
@@ -445,7 +445,7 @@ def test_the_new_phases_content_base_survives_a_pruning_gc(project, ccpr_root):
         ["fix", "review"],
         step_groups={"fix": [["implement"]], "review": [["code-review"]]},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
     (project / "CHANGE.md").write_text("uncommitted work from the fix phase\n")
     updated = flow.gate_passed(resolution, project, state.run)
@@ -461,7 +461,7 @@ def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint(project, ccpr
         ["fix", "review"],
         step_groups={"fix": [["implement"]], "review": [["code-review"]]},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
     runs.update(project, state.run, "test", sprint="Sprint 1")
 
@@ -476,7 +476,7 @@ def test_gate_passed_advancing_to_the_next_phase_leaves_run_base_unchanged(proje
         ["fix", "review"],
         step_groups={"fix": [["implement"]], "review": [["code-review"]]},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
 
     (project / "CHANGE.md").write_text("more work happened during the fix phase\n")
@@ -491,7 +491,7 @@ def test_gate_passed_advancing_to_the_next_phase_leaves_run_base_unchanged(proje
 
 def test_gate_passed_on_the_last_phase_marks_it_terminal_for_dod(project, ccpr_root):
     resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
-    state = runs.start(resolution, "tutor", project, ccpr_root)
+    state = runs.start(resolution, "tutor", project)
     flow.step_done(resolution, project, state.run, "explain-step")
 
     updated = flow.gate_passed(resolution, project, state.run)
@@ -508,7 +508,7 @@ def test_gate_passed_with_an_end_outcome_closes_the_run(project, ccpr_root):
         step_groups={"triage": [["investigate"]], "fix": [["implement"]]},
         outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "not_reproducible")
 
@@ -534,7 +534,7 @@ def test_gate_passed_with_an_end_outcome_closes_the_run_in_one_commit_that_recor
         step_groups={"triage": [["investigate"]], "fix": [["implement"]]},
         outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "not_reproducible")
     log_before = _log(project)
@@ -559,7 +559,7 @@ def test_a_failing_close_leaves_the_run_open_and_the_gate_re_runnable(project, c
         step_groups={"triage": [["investigate"]]},
         outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "not_reproducible")
     log_before = _log(project)
@@ -589,7 +589,7 @@ def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_targe
         step_groups={"triage": [["investigate"]]},
         outcomes={"triage": {"bug": "continue", "escalate": "handoff:incident-response"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "escalate")
 
@@ -626,7 +626,7 @@ def test_gate_passed_with_an_end_outcome_named_done_still_mirrors_to_open_not_do
     )
     item_id = make_work_item(project, state="open")
     state = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "already_fixed")
@@ -648,7 +648,7 @@ def test_gate_passed_with_an_end_outcome_mirrors_the_work_item_to_open(project, 
     )
     item_id = make_work_item(project, state="open")
     state = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "not_reproducible")
@@ -673,7 +673,7 @@ def test_gate_passed_with_a_handoff_outcome_does_not_mirror_the_work_item(projec
     )
     item_id = make_work_item(project, state="open")
     state = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "escalate")
@@ -714,7 +714,7 @@ def test_gate_passed_with_an_end_outcome_leaves_the_run_untouched_when_the_mirro
     )
     item_id = make_work_item(project, state="open")
     state = runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "not_reproducible")
@@ -748,7 +748,7 @@ def test_gate_passed_with_an_end_outcome_removes_the_run_from_the_open_list(proj
         step_groups={"triage": [["investigate"]]},
         outcomes={"triage": {"bug": "continue", "not_reproducible": "end:rejected"}},
     )
-    state = runs.start(resolution, "bugfix", project, ccpr_root)
+    state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "not_reproducible")
 
@@ -762,7 +762,7 @@ def test_gate_passed_on_a_repeating_phase_opens_a_decision_and_commits_once(proj
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     log_before = _log(project)
 
@@ -793,7 +793,7 @@ def test_gate_passed_prefers_an_ending_outcome_over_opening_a_repeat_decision(pr
         repeats={"sprint": "per-sprint"},
         outcomes={"sprint": {"on-track": "continue", "abort": "end:aborted"}},
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.record_outcome(resolution, project, state.run, "abort")
 
@@ -815,7 +815,7 @@ def test_decide_next_iteration_restarts_steps_and_bumps_the_counter(project, ccp
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -841,7 +841,7 @@ def test_decide_phase_complete_advances_to_the_next_phase(project, ccpr_root):
         step_groups={"sprint": [["iterate"]], "p-final": [["wrap-up"]]},
         repeats={"sprint": "per-sprint"},
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -857,7 +857,7 @@ def test_decide_next_iteration_records_a_fresh_iteration_base(project, ccpr_root
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -876,7 +876,7 @@ def test_decide_next_iteration_records_a_fresh_iteration_content_base(project, c
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -893,7 +893,7 @@ def test_decide_next_iteration_leaves_run_base_unchanged(project, ccpr_root):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -913,7 +913,7 @@ def test_decide_phase_complete_records_a_fresh_iteration_base(project, ccpr_root
         step_groups={"sprint": [["iterate"]], "p-final": [["wrap-up"]]},
         repeats={"sprint": "per-sprint"},
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -931,7 +931,7 @@ def test_decide_rejects_an_unknown_decision(project, ccpr_root):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
 
     with pytest.raises(gate.GateError):
         decide_repeat(resolution, project, state.run, "no-such-decision", "next-iteration")
@@ -941,7 +941,7 @@ def test_decide_rejects_an_unknown_option(project, ccpr_root):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -954,7 +954,7 @@ def test_decide_rejects_deciding_an_already_decided_decision(project, ccpr_root)
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -974,7 +974,7 @@ def test_tutor_walk_to_dod_due(project):
     assert resolution.errors == []
     resolved = resolution.recipe("tutor")
 
-    state = runs.start(resolution, "tutor", project, FIXTURES)
+    state = runs.start(resolution, "tutor", project)
     assert flow.next_action(resolved, state) == flow.RunSteps(phase="explain", steps=["explain-step"])
 
     state = flow.step_done(resolution, project, state.run, "explain-step")
@@ -989,7 +989,7 @@ def test_bugfix_walk_happy_path_through_every_phase(project):
     assert resolution.errors == []
     resolved = resolution.recipe("bugfix")
 
-    state = runs.start(resolution, "bugfix", project, FIXTURES)
+    state = runs.start(resolution, "bugfix", project)
 
     state = flow.step_done(resolution, project, state.run, "investigate")
     assert flow.next_action(resolved, state) == flow.RecordOutcome(
@@ -1015,7 +1015,7 @@ def test_bugfix_walk_happy_path_through_every_phase(project):
 def test_bugfix_walk_change_request_outcome_ends_the_run(project):
     resolution = resolve(FIXTURES, project_root=project)
 
-    state = runs.start(resolution, "bugfix", project, FIXTURES)
+    state = runs.start(resolution, "bugfix", project)
     state = flow.step_done(resolution, project, state.run, "investigate")
     state = flow.record_outcome(resolution, project, state.run, "change_request")
     result = flow.gate_passed(resolution, project, state.run)
@@ -1027,7 +1027,7 @@ def test_bugfix_walk_change_request_outcome_ends_the_run(project):
 def test_bugfix_walk_not_reproducible_outcome_ends_the_run(project):
     resolution = resolve(FIXTURES, project_root=project)
 
-    state = runs.start(resolution, "bugfix", project, FIXTURES)
+    state = runs.start(resolution, "bugfix", project)
     state = flow.step_done(resolution, project, state.run, "investigate")
     state = flow.record_outcome(resolution, project, state.run, "not_reproducible")
     result = flow.gate_passed(resolution, project, state.run)
@@ -1039,7 +1039,7 @@ def test_bugfix_walk_needs_feature_outcome_recommends_a_handoff(project):
     resolution = resolve(FIXTURES, project_root=project)
     assert resolution.recipe("feature-request") is not None  # handoff target exists
 
-    state = runs.start(resolution, "bugfix", project, FIXTURES)
+    state = runs.start(resolution, "bugfix", project)
     state = flow.step_done(resolution, project, state.run, "investigate")
     state = flow.record_outcome(resolution, project, state.run, "needs_feature")
     result = flow.gate_passed(resolution, project, state.run)
@@ -1052,7 +1052,7 @@ def test_software_project_walk_two_sprints_then_phase_complete(project):
     assert resolution.errors == []
     resolved = resolution.recipe("software-project")
 
-    state = runs.start(resolution, "software-project", project, FIXTURES)
+    state = runs.start(resolution, "software-project", project)
     assert state.phase == "p0"
 
     state = flow.step_done(resolution, project, state.run, "kickoff")
@@ -1098,7 +1098,6 @@ def test_software_project_mid_flow_entry_into_the_repeating_phase_continues_the_
         resolution,
         "software-project",
         project,
-        FIXTURES,
         start_phase="sprint",
         start_iteration=7,
         reason="ccpr started tracking this project mid-sprint",
@@ -1117,7 +1116,6 @@ def test_software_project_mid_flow_entry_inside_a_non_repeating_phase_is_rejecte
             resolution,
             "software-project",
             project,
-            FIXTURES,
             start_phase="p1",
             start_iteration=1,
             reason="not a valid boundary",
@@ -1128,7 +1126,7 @@ def test_software_project_mid_flow_entry_without_a_reason_is_rejected(project):
     resolution = resolve(FIXTURES, project_root=project)
 
     with pytest.raises(runs.MidFlowEntryError):
-        runs.start(resolution, "software-project", project, FIXTURES, start_phase="p-final")
+        runs.start(resolution, "software-project", project, start_phase="p-final")
 
 
 # ---------------------------------------------------------------------------
@@ -1143,7 +1141,7 @@ def _sprint_run_with_a_started_sprint(project, ccpr_root, phase_ids=("sprint",))
         step_groups={"sprint": [["iterate"]]},
         repeats={"sprint": "per-sprint"},
     )
-    state = runs.start(resolution, "software-project", project, ccpr_root)
+    state = runs.start(resolution, "software-project", project)
     runs.start_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
@@ -1205,7 +1203,7 @@ def test_the_sprint_checks_fail_with_no_sprint_after_the_next_iteration_began(pr
         },
     )
     state = runs.start(
-        resolution, "software-project", project, ccpr_root, work_item=epic_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+        resolution, "software-project", project, work_item=epic_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     runs.start_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
     flow.step_done(resolution, project, state.run, "iterate")

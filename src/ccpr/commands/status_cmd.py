@@ -9,6 +9,7 @@ import argparse
 import json
 from datetime import date
 
+from .. import versioning
 from ..engine import flow, inbox
 from ..engine.gate import FAILURE_STREAK_FOR_DECISION
 from ..engine import runs as runs_mod
@@ -123,33 +124,31 @@ def _work_item_view(ctx, run_state, *, today):
 
 def _status_payload(ctx, run_id, selected_by, *, today=None):
     run_state = runs_mod.load_run(ctx.project_root, run_id)
-    with context.explaining_drift(run_state, ctx.ccpr_root):
-        resolved = ctx.resolution.recipe(run_state.recipe)
-        if resolved is None:
-            raise runs_mod.RecipeNotFoundError(f"unknown recipe {run_state.recipe!r} for run {run_id!r}")
-        action = flow.next_action(resolved, run_state) if run_state.status == "open" else None
-    entry = resolved.entry(run_state.phase)
+    unavailable = runs_mod.recipe_or_phase_gone(ctx.resolution, run_state)
+    resolved = ctx.resolution.recipe(run_state.recipe)
+    action = flow.next_action(resolved, run_state) if run_state.status == "open" and unavailable is None else None
+    entry = resolved.entry(run_state.phase) if resolved is not None else None
     team = entry.team if entry is not None else []
     step_agents = {step.id: step.agent for step in entry.steps} if entry is not None else {}
     effective_today = today if today is not None else date.today()
-    head = runs_mod.ccpr_drift(run_state, ctx.ccpr_root)
-    drift = None if head is None else {
-        "head": head,
-        "run_ref": run_state.ccpr_ref,
-        "confirm": runs_mod.upgrade_command(run_state.run),
+    versions = {
+        "installed": versioning.installed_version(),
+        "expected": ctx.config.ccpr_version if ctx.config is not None else None,
+        "run": run_state.ccpr_version,
     }
 
     return {
         "run": run_state.run,
         "recipe": run_state.recipe,
         "recipe_version": run_state.recipe_version,
-        "ccpr_drift": drift,
+        "ccpr_versions": versions,
         "phase": run_state.phase,
         "iteration": run_state.iteration,
         "iteration_base": run_state.iteration_base,
         "run_base": run_state.run_base,
         "team": list(team),
         "status": run_state.status,
+        "unavailable": unavailable,
         "next_action": None if action is None else render.action_to_dict(action, step_agents),
         "decisions_open": [d.id for d in run_state.decisions if d.state == "open"],
         "deferred_items": list(run_state.deferred_items),
@@ -170,12 +169,12 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
 
 
 @context.guarded("ccpr status")
-def run(argv, ccpr_root, *, today=None):
+def run(argv, *, today=None):
     parser = argparse.ArgumentParser(prog="ccpr status")
     context.add_global_flags(parser)
     args = parser.parse_args(argv)
 
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
     run_id, selected_by = context.resolve_run(ctx, args.run)
     payload, action = _status_payload(ctx, run_id, selected_by, today=today)
 
@@ -184,17 +183,15 @@ def run(argv, ccpr_root, *, today=None):
     else:
         print(f"run: {payload['run']}")
         print(f"recipe: {payload['recipe']}@{payload['recipe_version']}")
-        if drift := payload["ccpr_drift"]:
-            print(
-                f"ccpr drift: ccpr is at {drift['head'][:12]} but this run was started under {drift['run_ref'][:12]} -- "
-                f"a human confirms with `{drift['confirm']}`"
-            )
+        print(_versions_line(payload["ccpr_versions"]))
         print(f"phase: {payload['phase']} (iteration {payload['iteration']})")
         print(f"iteration base: {payload['iteration_base'] or '(none)'}")
         print(f"run base: {payload['run_base'] or '(none)'}")
         print(f"team: {format_team(payload['team'])}")
         print(f"status: {payload['status']}")
-        if action is None:
+        if payload["unavailable"] is not None:
+            print(f"next: unavailable ({sanitize_for_terminal(payload['unavailable'])})")
+        elif action is None:
             print("next: none (the run is closed)")
         else:
             step_agents = payload["next_action"].get("agents")
@@ -211,6 +208,12 @@ def run(argv, ccpr_root, *, today=None):
         _print_work_item(payload["work_item"])
 
     return context.EXIT_OK
+
+
+def _versions_line(versions):
+    expected = versions["expected"] or "none pinned"
+    run = versions["run"] or "not recorded"
+    return f"ccpr versions: installed {versions['installed']}, expected {expected}, run started under {run}"
 
 
 def _gate_attempts_left(run_state):

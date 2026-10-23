@@ -480,3 +480,37 @@ def test_step_field_is_rejected_as_removed():
 
     assert instance is None
     assert any(i.field_path == "step" and "removed" in i.reason for i in issues)
+
+
+def _without_ccpr_ref(data):
+    return {key: value for key, value in data.items() if key != "ccpr_ref"}
+
+
+def test_a_run_file_with_only_the_legacy_ccpr_ref_loads():
+    instance, issues = load_dataclass({**VALID, "status": "closed"}, RunState)
+
+    assert issues == []
+    assert instance.ccpr_ref == "v1.0.0"
+    assert instance.ccpr_version is None
+
+
+def test_a_run_file_with_only_ccpr_version_loads():
+    instance, issues = load_dataclass({**_without_ccpr_ref(VALID), "ccpr_version": "0.4.0"}, RunState)
+
+    assert issues == []
+    assert instance.ccpr_version == "0.4.0"
+    assert instance.ccpr_ref is None
+
+
+def test_a_run_file_with_neither_ccpr_version_nor_ccpr_ref_is_rejected():
+    instance, issues = load_dataclass(_without_ccpr_ref(VALID), RunState)
+
+    assert instance is None
+    assert any("ccpr_version" in i.reason and "ccpr_ref" in i.reason for i in issues)
+
+
+def test_an_unparseable_ccpr_version_is_rejected_naming_the_value():
+    instance, issues = load_dataclass({**VALID, "ccpr_version": "banane"}, RunState)
+
+    assert instance is None
+    assert any("ccpr_version" in i.reason and "'banane'" in i.reason for i in issues)

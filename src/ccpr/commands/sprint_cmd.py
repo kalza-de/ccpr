@@ -25,8 +25,8 @@ def build_parser():
 
 
 @context.guarded("ccpr sprint")
-def run(argv, ccpr_root):
-    return context.run_group(build_parser(), argv, ccpr_root)
+def run(argv):
+    return context.run_group(build_parser(), argv)
 
 
 def _project_key(ctx):
@@ -34,8 +34,8 @@ def _project_key(ctx):
     return project.key if project is not None else None
 
 
-def _run_start(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_start(args):
+    ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
     work_items_config = ctx.config.work_items if ctx.config is not None else None
 
@@ -53,8 +53,8 @@ def _run_start(args, ccpr_root):
     return context.EXIT_OK
 
 
-def _run_list(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_list(args):
+    ctx = context.build_context(project=args.project)
     context.require_config(ctx)
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items, project_key=_project_key(ctx))
     sprints = provider.list_sprints()
@@ -72,8 +72,8 @@ def _item_summary(item):
     return {"id": fields.id, "title": fields.title, "type": fields.type, "priority": fields.priority}
 
 
-def _run_next_item(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_next_item(args):
+    ctx = context.build_context(project=args.project)
     context.require_config(ctx)
     run_id = context.resolve_run_id(ctx, args.run)
     sprint = runs_mod.load_run(ctx.project_root, run_id).sprint
@@ -159,10 +159,10 @@ def _print_run_summary(result):
         print("the step is done")
 
 
-def _run_run(args, ccpr_root):
+def _run_run(args):
     if args.timeout <= 0:
         raise context.UsageError("--timeout must be positive")
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
     context.require_config(ctx)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
     claude_bin = sprintrun.find_claude()

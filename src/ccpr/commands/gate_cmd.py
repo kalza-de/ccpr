@@ -48,16 +48,16 @@ def _prompt_yes_no(prompt):
 
 
 @context.guarded("ccpr gate")
-def run(argv, ccpr_root):
-    return _run(argv, ccpr_root, "ccpr gate")
+def run(argv):
+    return _run(argv, "ccpr gate")
 
 
 @context.guarded("ccpr gate-manual")
-def run_manual(argv, ccpr_root):
-    return _run(argv, ccpr_root, "ccpr gate-manual")
+def run_manual(argv):
+    return _run(argv, "ccpr gate-manual")
 
 
-def _run(argv, ccpr_root, prog):
+def _run(argv, prog):
     allow_manual_judge = prog == "ccpr gate-manual"
     parser = argparse.ArgumentParser(prog=prog)
     context.add_global_flags(parser)
@@ -85,7 +85,7 @@ def _run(argv, ccpr_root, prog):
             return context.EXIT_USAGE_ERROR
         judgements[criterion_id] = (passed, note)
 
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
     evaluation = gate_mod.evaluate(ctx.resolution, ctx.project_root, run_id, ctx.config)
     report = evaluation.report

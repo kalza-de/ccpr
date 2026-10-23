@@ -32,6 +32,9 @@ may do on its own.
   commits the pointer, then confirms each open run with `ccpr runs upgrade`
   ([commands](../handbook/commands.md#ccpr-runs-upgrade)). Updating the
   checkout is plain git, so ccpr adds no second way to do it.
+
+> **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** `runs upgrade` is removed and `ccpr_ref` is replaced by `ccpr_version` (the project's expected version, set only by `ccpr config pin-version`, and the version each run records). Exit `4` is now a version refusal: the installed ccpr is older than the project's `ccpr_version` or than the version the open run recorded, or the run's recipe or phase is gone; a newer installed ccpr only warns. The way out of a missing recipe or phase is `ccpr runs abandon` plus `ccpr runs start --at-phase`.
+
 - ccpr needs git (the version pin and the commit-bound state depend on it).
   Without a repository `init` offers `git init` on a terminal and fails
   otherwise. An empty `.ccpr/` gets `git submodule update --init`.
@@ -101,6 +104,8 @@ project's or the person's choice in their own Claude settings.
 - Project agents in `.claude/agents/` stay untouched but cannot take part in
   recipes (recipes name ccpr's own agents).
 - Users update by hand and must confirm drifted runs one by one.
+
+> **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** There is no drift to confirm any more and `runs upgrade` is removed; see the note above. A user raises the project's `ccpr_version` with `ccpr config pin-version`.
 
 ## Alternatives considered
 

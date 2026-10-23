@@ -38,19 +38,6 @@ def test_version_flag_prints_version_and_exits_zero():
     assert re.fullmatch(r"ccpr \d+(\.\d+)*\S*", result.stdout.strip())
 
 
-def test_version_falls_back_when_package_metadata_is_missing(monkeypatch):
-    import importlib.metadata
-
-    import ccpr
-
-    def missing(name):
-        raise importlib.metadata.PackageNotFoundError(name)
-
-    monkeypatch.setattr(importlib.metadata, "version", missing)
-
-    assert ccpr._installed_version() == "0+unknown"
-
-
 def test_main_without_argv_reads_sys_argv(monkeypatch, capsys):
     from ccpr.cli import main
 

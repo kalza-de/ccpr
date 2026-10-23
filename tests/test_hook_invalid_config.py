@@ -68,7 +68,7 @@ def _project_with_a_run_from_a_shared_recipe_source(tmp_path):
     )
     resolution = resolve(data_root(), project_root=project, config=config)
     assert resolution.errors == [], resolution.errors
-    run_state = runs.start(resolution, "shared-recipe", project, REPO_ROOT)
+    run_state = runs.start(resolution, "shared-recipe", project)
     session.bind(project, "sess-invalid-config", run_state.run)
     return project
 

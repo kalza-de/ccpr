@@ -40,10 +40,6 @@ from ccpr.schema.check import (
     sprints_file_path,
 )
 
-# src/ccpr/cli.py -> src/ccpr -> src -> repo root. The checkout ccpr's code runs
-# from (version and drift source); it is never the project root.
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
 # Engine CLI subcommands (the "escape hatch"); see ccpr.commands.
 ENGINE_COMMANDS = {
     "status": status_cmd.run,
@@ -177,13 +173,13 @@ def _dispatch(argv):
     if argv and argv[0] == "init":
         return _run_init(argv[1:])
     if argv and argv[0] == "config":
-        return config_cmd.run(argv[1:], REPO_ROOT)
+        return config_cmd.run(argv[1:])
     if argv and argv[0] == "start":
-        return start_cmd.run(argv[1:], REPO_ROOT)
+        return start_cmd.run(argv[1:])
     if argv and argv[0] == "hook":
-        return hook_entrypoints.run(argv[1:], REPO_ROOT)
+        return hook_entrypoints.run(argv[1:])
     if argv and argv[0] in ENGINE_COMMANDS:
-        return ENGINE_COMMANDS[argv[0]](argv[1:], REPO_ROOT)
+        return ENGINE_COMMANDS[argv[0]](argv[1:])
 
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -301,7 +297,7 @@ def _run_init(argv):
     )
     args = parser.parse_args(argv)
 
-    outcome = run_init(REPO_ROOT, data_root=data_root(), project=args.project, non_interactive=args.non_interactive)
+    outcome = run_init(data_root=data_root(), project=args.project, non_interactive=args.non_interactive)
 
     if args.json:
         print(json.dumps(outcome.as_json_dict(), indent=2))

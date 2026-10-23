@@ -37,18 +37,18 @@ def project(tmp_path):
 
 
 def run_roadmap(project, *args, today=None, ccpr_root=REPO_ROOT):
-    return roadmap_cmd.run(["--project", str(project), *args], ccpr_root, today=today)
+    return roadmap_cmd.run(["--project", str(project), *args], today=today)
 
 
 def add_item_json(project, *, title, type, priority, state="open", milestone=None, capsys):
     args = ["add", "--title", title, "--type", type, "--priority", priority, "--json", "--project", str(project)]
     if milestone is not None:
         args += ["--milestone", milestone]
-    workitem_cmd.run_item(args, REPO_ROOT)
+    workitem_cmd.run_item(args)
     item = json.loads(capsys.readouterr().out)
     item_id = item["fields"]["id"]
     if state != "open":
-        workitem_cmd.run_item(["set", item_id, "--state", state, "--project", str(project)], REPO_ROOT)
+        workitem_cmd.run_item(["set", item_id, "--state", state, "--project", str(project)])
         capsys.readouterr()  # discard the "set" command's own text output
     return item_id
 
@@ -57,7 +57,7 @@ def add_milestone(project, name, *, target=None, capsys):
     args = ["add", name, "--project", str(project)]
     if target is not None:
         args += ["--target", target]
-    workitem_cmd.run_milestone(args, REPO_ROOT)
+    workitem_cmd.run_milestone(args)
     capsys.readouterr()  # discard -- callers that need the id use --json themselves
 
 
@@ -68,7 +68,7 @@ def test_no_config_is_a_usage_error_naming_the_project_root(tmp_path, capsys):
     init_repo(tmp_path)
     (tmp_path / "sub").mkdir()
 
-    exit_code = roadmap_cmd.run(["--project", str(tmp_path / "sub")], REPO_ROOT)
+    exit_code = roadmap_cmd.run(["--project", str(tmp_path / "sub")])
 
     assert exit_code == 2
     err = capsys.readouterr().err
@@ -94,7 +94,7 @@ def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_pat
         encoding="utf-8",
     )
 
-    exit_code = roadmap_cmd.run(["--project", str(tmp_path)], REPO_ROOT)
+    exit_code = roadmap_cmd.run(["--project", str(tmp_path)])
 
     assert exit_code == 1
     assert "type_map" in capsys.readouterr().err
@@ -256,7 +256,7 @@ def test_roadmap_text_output_mentions_the_milestone_and_open_item(project, capsy
 def test_roadmap_text_output_includes_the_milestone_description(project, capsys):
     add_milestone(project, "sprint-1", capsys=capsys)
     workitem_cmd.run_milestone(
-        ["add", "sprint-2", "--description", "Second sprint", "--project", str(project)], REPO_ROOT
+        ["add", "sprint-2", "--description", "Second sprint", "--project", str(project)]
     )
     capsys.readouterr()
 
@@ -300,7 +300,7 @@ def test_roadmap_text_output_neutralises_a_hostile_item_title(project, capsys):
 
 def test_roadmap_text_output_neutralises_a_hostile_milestone_description(project, capsys):
     workitem_cmd.run_milestone(
-        ["add", "sprint-2", "--description", _HOSTILE, "--project", str(project)], REPO_ROOT
+        ["add", "sprint-2", "--description", _HOSTILE, "--project", str(project)]
     )
     capsys.readouterr()
 

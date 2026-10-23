@@ -61,6 +61,9 @@ protect files.
   `ccpr decide` and `ccpr runs abandon`: they prompt interactively, also in
   auto mode, and are a denial in every headless mode, `bypassPermissions`
   included.
+
+> **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** `ccpr runs upgrade` is removed; the `ask` rules now cover `ccpr decide`, `ccpr runs abandon`, `ccpr gate-manual` and `ccpr config pin-version`.
+
 - Deny rules for writes to run files and to the settings files, written as
   `Edit(...)` rules: `Edit(.ccpr-state/runs/**)`,
   `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)` (the
@@ -124,6 +127,8 @@ Decided 07.10.2026: the human-only actions rest on the `ask` rules above and
 nothing else; there is no hook for them. `decide`, `runs abandon` and
 `runs upgrade` each end in a visible engine commit that git can revert, so a
 form that slips past a rule is not a finding (constitution C6).
+
+> **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** `runs upgrade` is removed. `ccpr config pin-version` is the human-only way to change `ccpr_version`, under an `ask` rule plus an `Edit(ccpr.config.yml)` deny rule; a tracked config change shows in git, like the other actions here.
 
 A `manual` criterion is judged with `ccpr gate-manual`, the same command as
 `ccpr gate` that also takes `--judge` for `manual` criteria, with the full

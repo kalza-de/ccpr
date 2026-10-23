@@ -24,7 +24,7 @@ from ccpr.paths import data_root
 EXIT_USAGE_ERROR = 1
 
 
-def _team_guard(ccpr_root):
+def _team_guard():
     def decide(payload):
         return team_decide(payload, data_root=data_root(), env=os.environ)
 
@@ -35,21 +35,21 @@ def _team_guard(ccpr_root):
     )
 
 
-def _session_start(ccpr_root):
+def _session_start():
     def build(payload):
-        return build_session_start_context(payload, ccpr_root=ccpr_root, data_root=data_root(), env=os.environ)
+        return build_session_start_context(payload, data_root=data_root(), env=os.environ)
 
     return run_context_hook(build, name="session_start", required_fields={"session_id": str})
 
 
-def _prompt_status(ccpr_root):
+def _prompt_status():
     def build(payload):
         return build_prompt_status_line(payload, data_root=data_root(), env=os.environ)
 
     return run_context_hook(build, name="prompt_status", required_fields={"session_id": str})
 
 
-def _subagent_start(ccpr_root):
+def _subagent_start():
     def build(payload):
         return build_subagent_start_context(payload, data_root=data_root(), env=os.environ)
 
@@ -82,12 +82,10 @@ def _parse(argv):
     return parser.parse_args(argv)
 
 
-def run(argv, ccpr_root):
-    """Run the hook named in `argv` and return its exit code. `ccpr_root` is the
-    ccpr checkout the drift line of `session-start` is computed against.
-    """
+def run(argv):
+    """Run the hook named in `argv` and return its exit code."""
     try:
         args = _parse(argv)
     except SystemExit as exit_request:  # usage error (1) or --help (0)
         return exit_request.code
-    return ENTRY_POINTS[args.name](ccpr_root)
+    return ENTRY_POINTS[args.name]()

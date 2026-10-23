@@ -7,6 +7,7 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 from .credentials import INSTANCE_NAME_RE, CredentialEntry
+from ..versioning import invalid_version_reason
 from .jsonschema_annotations import MinItems
 
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
@@ -275,8 +276,13 @@ class ProjectConfig:
     commands: dict[str, str] | None = None  # command name -> shell command string
     recipe_sources: list[str] | None = None  # extra locations to load recipes from
     project: ProjectMeta | None = None  # project type/git host, gathered by project-setup
+    ccpr_version: str | None = None  # PEP 440 ccpr version the project expects; set by `ccpr config pin-version`
 
     _removed_fields = _RENAMED_RECIPE_CONFIG_KEYS
+
+    def validate(self):
+        reason = None if self.ccpr_version is None else invalid_version_reason(self.ccpr_version)
+        return [f"ccpr_version: {reason}"] if reason else []
 
 
 @dataclass

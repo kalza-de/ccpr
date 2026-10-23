@@ -24,8 +24,8 @@ def build_parser():
 
 
 @context.guarded("ccpr inbox")
-def run(argv, ccpr_root):
-    return context.run_group(build_parser(), argv, ccpr_root)
+def run(argv):
+    return context.run_group(build_parser(), argv)
 
 
 def _configure_show(parser):
@@ -33,8 +33,8 @@ def _configure_show(parser):
     parser.add_argument("--all", action="store_true", help="show entries of every status, not just open")
 
 
-def _run_show(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_show(args):
+    ctx = context.build_context(project=args.project)
 
     counts = inbox_mod.counts(ctx.project_root)
     status_filter = None if args.all else "open"
@@ -53,8 +53,8 @@ def _run_show(args, ccpr_root):
     return context.EXIT_OK
 
 
-def _run_ingest(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_ingest(args):
+    ctx = context.build_context(project=args.project)
 
     result = inbox_mod.ingest(ctx.project_root)
 
@@ -76,8 +76,8 @@ def _run_ingest(args, ccpr_root):
     return context.EXIT_ENGINE_ERROR if result.rejected else context.EXIT_OK
 
 
-def _run_mark_seen(args, ccpr_root):
-    ctx = context.build_context(ccpr_root, project=args.project)
+def _run_mark_seen(args):
+    ctx = context.build_context(project=args.project)
 
     inbox_mod.mark_seen(ctx.project_root)
 
@@ -97,12 +97,12 @@ def _configure_resolve(parser):
     outcome.add_argument("--reject", metavar="REASON", help="reject: why the finding needs no action")
 
 
-def _run_resolve(args, ccpr_root):
+def _run_resolve(args):
     text = args.ref if args.ref is not None else args.reject
     if not text.strip():
         raise context.UsageError("--ref/--reject need a non-empty value")
 
-    ctx = context.build_context(ccpr_root, project=args.project)
+    ctx = context.build_context(project=args.project)
 
     if args.ref is not None:
         entry = inbox_mod.set_status(ctx.project_root, args.entry_id, "converted", reference=args.ref.strip())

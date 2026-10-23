@@ -51,7 +51,7 @@ def _head(project):
 def _start(project, ccpr_root, item_id, **kwargs):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     return runs.start(
-        resolution, "bugfix", project, ccpr_root, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG, **kwargs
+        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG, **kwargs
     )
 
 
@@ -136,7 +136,7 @@ def test_an_aborted_run_resets_an_item_assigned_to_someone_else_without_touching
 
 def _later_run(project, ccpr_root):
     resolution = make_resolution("planning", ["p0", "p1"], work_item_mode="later")
-    return resolution, runs.start(resolution, "planning", project, ccpr_root)
+    return resolution, runs.start(resolution, "planning", project)
 
 
 def _bind(resolution, project, run_id, item_id, **kwargs):

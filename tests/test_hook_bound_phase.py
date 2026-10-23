@@ -62,7 +62,7 @@ def _project_with_a_bound_run(tmp_path):
     project = init_repo(tmp_path / "project")
     _write_recipe(project, ["p1", "p2"])
     resolution = resolve(data_root(), project_root=project, config=None)
-    run_state = runs.start(resolution, "local-recipe", project, REPO_ROOT)
+    run_state = runs.start(resolution, "local-recipe", project)
     session.bind(project, SESSION, run_state.run)
     return project, run_state
 

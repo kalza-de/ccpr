@@ -27,7 +27,6 @@ def _stdin_is_a_terminal():
 
 def run(
     argv,
-    ccpr_root,
     *,
     execvp=os.execvp,
     chdir=os.chdir,

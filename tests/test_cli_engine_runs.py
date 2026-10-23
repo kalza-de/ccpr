@@ -2,7 +2,7 @@
 
 import json
 
-from _cli_engine_test_helpers import ccpr_copy_root, make_project, run_ccpr
+from _cli_engine_test_helpers import make_project, run_ccpr, use_copy_data
 
 
 def test_runs_with_no_open_runs_prints_a_friendly_message(tmp_path):
@@ -223,6 +223,7 @@ def test_runs_bind_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_pat
     from ccpr.engine import runs as runs_mod
 
     project_root = make_project(tmp_path)
+    use_copy_data(monkeypatch, project_root)
     run_ccpr(project_root, "runs", "start", "planning-later")
 
     def _boom(*args, **kwargs):
@@ -230,7 +231,7 @@ def test_runs_bind_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_pat
 
     monkeypatch.setattr(runs_mod, "bind_work_item", _boom)
 
-    code = runs_cmd.run(["bind", "EPIC-1", "--project", str(project_root)], ccpr_copy_root(project_root))
+    code = runs_cmd.run(["bind", "EPIC-1", "--project", str(project_root)])
 
     err = capsys.readouterr().err
     assert code == 1
@@ -255,3 +256,19 @@ def test_runs_start_on_an_item_already_in_progress_exits_zero_and_starts_the_run
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["work_item"] == item_id
+
+
+def test_a_run_file_with_an_unparseable_ccpr_version_exits_1_naming_file_and_value_without_a_traceback(tmp_path):
+    project_root = make_project(tmp_path)
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    run_file = next((project_root / ".ccpr-state" / "runs").glob("bugfix-*.md"))
+    text = run_file.read_text(encoding="utf-8")
+    version_line = next(line for line in text.splitlines() if line.startswith("ccpr_version:"))
+    run_file.write_text(text.replace(version_line, 'ccpr_version: "banane"'), encoding="utf-8")
+
+    result = run_ccpr(project_root, "status", "--run", run_file.stem)
+
+    assert result.returncode == 1
+    assert str(run_file) in result.stderr
+    assert "'banane'" in result.stderr
+    assert "Traceback" not in result.stderr

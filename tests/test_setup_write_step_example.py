@@ -35,7 +35,7 @@ def test_the_write_step_example_is_accepted_by_config_write_dry_run(tmp_path, mo
     answers = tmp_path / "answers.yml"
     answers.write_text(_example_answers(), encoding="utf-8")
 
-    code = config_cmd.run(["write", "--project", str(_project(tmp_path)), "--answers", str(answers), "--dry-run"], REPO_ROOT)
+    code = config_cmd.run(["write", "--project", str(_project(tmp_path)), "--answers", str(answers), "--dry-run"])
 
     captured = capsys.readouterr()
     assert code == 0, captured.err

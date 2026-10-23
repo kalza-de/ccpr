@@ -4,7 +4,6 @@ session, run selection, and the loaded config/resolution. Separate from
 """
 
 import argparse
-import contextlib
 import functools
 import os
 import sys
@@ -12,7 +11,8 @@ import traceback
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..engine import flow, gitops
+from .. import versioning
+from ..engine import gitops
 from ..engine import runs as runs_mod
 from ..engine import session as session_mod
 from ..engine.workitems import WorkItemError
@@ -26,8 +26,9 @@ EXIT_OK = 0
 EXIT_ENGINE_ERROR = 1
 EXIT_USAGE_ERROR = 2
 EXIT_NOTHING_TO_DO = 3
-# The command refused because only a human may decide; repeat with the
-# confirming step (`runs upgrade`) once they have.
+# The command refused because the installed ccpr cannot serve it (older than the
+# project's or the run's version, or without the run's recipe or phase); a human
+# acts first, e.g. installs a newer ccpr or pins the version.
 EXIT_NEEDS_CONFIRMATION = 4
 
 
@@ -60,7 +61,7 @@ def build_group_parser(prog, description, subcommands, default=None):
     return parser
 
 
-def run_group(parser, argv, ccpr_root):
+def run_group(parser, argv):
     """Parse `argv` with a group parser and run the chosen handler.
 
     A subcommand must be the first argument: the hooks look for `ccpr runs abandon`
@@ -70,7 +71,7 @@ def run_group(parser, argv, ccpr_root):
     args = parser.parse_args(argv)
     if args.subcommand is not None and argv[0] != args.subcommand:
         parser.error(f"'{args.subcommand}' must be the first argument")
-    return args.handler(args, ccpr_root)
+    return args.handler(args)
 
 
 class UsageError(Exception):
@@ -93,7 +94,6 @@ class NothingToDoError(Exception):
 class Context:
     """Everything a command needs once its global flags are parsed."""
 
-    ccpr_root: Path
     project_root: Path
     config: object  # ProjectConfig | None
     resolution: object  # ccpr.resolver.Resolution
@@ -107,7 +107,7 @@ def _safe_session_id(env):
     return session_id
 
 
-def build_context(ccpr_root, *, project=None, env=None, data_root=None):
+def build_context(*, project=None, env=None, data_root=None):
     """Resolve the project root, load its config, and resolve every
     recipe/phase across all sources. `data_root` is where ccpr's own
     agents/recipes/phases are read from; default: the packaged data.
@@ -119,7 +119,6 @@ def build_context(ccpr_root, *, project=None, env=None, data_root=None):
     config is fine).
     """
     env = os.environ if env is None else env
-    ccpr_root = Path(ccpr_root)
     project_root = gitops.project_root(project, env=env)
 
     config_load, resolution = resolve_project(data_root or packaged_data_root(), project_root)
@@ -128,7 +127,6 @@ def build_context(ccpr_root, *, project=None, env=None, data_root=None):
     config = config_load.config
 
     return Context(
-        ccpr_root=ccpr_root,
         project_root=project_root,
         config=config,
         resolution=resolution,
@@ -197,28 +195,29 @@ def resolve_run(ctx, explicit_run_id):
 
 def resolve_run_id_for_change(ctx, explicit_run_id):
     """`resolve_run_id()` for a command that writes the run or acts on its behalf: it
-    refuses (`CcprDriftError`, exit 4) a run started under another ccpr `HEAD` than the
-    checkout has now. Call it first, before anything is written, committed or created;
-    `runs upgrade` is how a human confirms.
+    refuses (`CcprMismatchError`, exit 4) a run the installed ccpr cannot continue
+    (see `runs.refuse_when_run_cannot_continue()`). Call it first, before anything is
+    written, committed or created.
     """
     run_id = resolve_run_id(ctx, explicit_run_id)
-    runs_mod.refuse_on_ccpr_drift(ctx.project_root, run_id, ctx.ccpr_root)
+    runs_mod.refuse_when_run_cannot_continue(ctx.resolution, ctx.project_root, run_id)
     return run_id
 
 
-@contextlib.contextmanager
-def explaining_drift(run_state, ccpr_root):
-    """A read-only view fails when the run's recipe or phase is gone from the ccpr
-    checkout; if the checkout also moved since the run started, say so and name the way out.
+def check_installed_version_against_pin(ctx, prog):
+    """For a command that starts a run: refuse (`CcprMismatchError`, exit 4) when the
+    installed ccpr is older than the project's `ccpr_version`, warn on stderr when it is
+    newer. A project without a pin passes silently.
     """
-    try:
-        yield
-    except (runs_mod.RecipeNotFoundError, flow.IllegalStateError) as exc:
-        head = runs_mod.ccpr_drift(run_state, ccpr_root)
-        if head is None:
-            raise
-        recipe_gone = isinstance(exc, runs_mod.RecipeNotFoundError)
-        raise type(exc)(f"{exc}; {runs_mod.drift_way_out(run_state, head, recipe_gone=recipe_gone)}") from exc
+    expected = ctx.config.ccpr_version if ctx.config is not None else None
+    if expected is None:
+        return
+    installed = versioning.installed_version()
+    verdict = versioning.classify(installed, expected)
+    if verdict == versioning.OLDER:
+        raise runs_mod.CcprMismatchError(versioning.older_refusal(expected, installed))
+    if verdict == versioning.NEWER:
+        print_warning(prog, versioning.newer_warning(expected, installed))
 
 
 def _bind_session(ctx, run_id):
@@ -261,18 +260,18 @@ def print_notice(prog, exc):
 
 def failure_exit_code(prog, exc):
     """Report a failed command and return its exit code: usage error or no project root 2, nothing to
-    do 3, a ccpr upgrade that needs a human 4, any other `EngineError` 1. Anything
+    do 3, a ccpr that cannot serve the command 4, any other `EngineError` 1. Anything
     else is an unexpected exception: it is reported as an engine error naming its
     type, never as a bare traceback (`CCPR_DEBUG=1` adds the traceback). The one mapping from failure to code;
     commands catch a specific error only where they need a different code.
     """
-    if isinstance(exc, (NothingToDoError, runs_mod.NoCcprDriftError)):
+    if isinstance(exc, NothingToDoError):
         print_notice(prog, exc)
         return EXIT_NOTHING_TO_DO
     if isinstance(exc, (UsageError, gitops.ProjectRootError)):
         print_error(prog, exc)
         return EXIT_USAGE_ERROR
-    if isinstance(exc, runs_mod.CcprDriftError):
+    if isinstance(exc, runs_mod.CcprMismatchError):
         print_error(prog, exc)
         return EXIT_NEEDS_CONFIRMATION
     if isinstance(exc, EngineError):
