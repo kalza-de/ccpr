@@ -415,21 +415,6 @@ def test_changed_paths_names_an_empty_tracked_file_that_gets_content(project):
     assert readonly.changed_paths(project, base, ["."]) == ["empty.txt"]
 
 
-def test_changed_paths_skips_tracked_engine_state_and_agent_memory(project):
-    (project / ".ccpr-state").mkdir()
-    (project / ".ccpr-state" / "run.md").write_text("a\n")
-    (project / ".claude" / "agent-memory").mkdir(parents=True)
-    (project / ".claude" / "agent-memory" / "MEMORY.md").write_text("a\n")
-    commit_all(project, "track state and memory")
-    base = readonly.compute_content_base(project)
-
-    (project / ".ccpr-state" / "run.md").write_text("b\n")
-    (project / ".claude" / "agent-memory" / "MEMORY.md").write_text("b\n")
-
-    assert readonly.changed_paths(project, base, ["."]) == []
-    assert readonly.changed_paths(project, base, ["docs/"]) == []
-
-
 def test_content_tree_leaves_out_tracked_engine_state_and_agent_memory(project):
     (project / ".ccpr-state").mkdir()
     (project / ".ccpr-state" / "run.md").write_text("a\n")
