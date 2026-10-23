@@ -14,12 +14,43 @@ def _hook(command):
     return {"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": command}]}]}}
 
 
-def test_python3_on_a_hooks_script_outside_the_ccpr_dir_is_a_finding(tmp_path):
+def test_python3_on_a_hooks_script_outside_the_ccpr_dir_is_no_finding(tmp_path):
     _settings(tmp_path, _hook('python3 "$CLAUDE_PROJECT_DIR/vendor/hooks/prompt_status.py"'))
+    assert find_legacy_entries(tmp_path) == []
+
+    _settings(tmp_path, _hook("python3 .claude/hooks/my_guard.py"))
+    assert find_legacy_entries(tmp_path) == []
+
+
+def test_a_hook_command_in_the_ccpr_hooks_dir_is_a_finding_without_python3(tmp_path):
+    _settings(tmp_path, _hook('bash "$CLAUDE_PROJECT_DIR/.ccpr/hooks/x.sh"'))
 
     (finding,) = find_legacy_entries(tmp_path)
 
-    assert finding == '.claude/settings.json: hook command python3 "$CLAUDE_PROJECT_DIR/vendor/hooks/prompt_status.py"'
+    assert finding == '.claude/settings.json: hook command bash "$CLAUDE_PROJECT_DIR/.ccpr/hooks/x.sh"'
+
+
+def test_a_hook_command_with_a_newline_is_one_folded_finding_line(tmp_path):
+    _settings(tmp_path, _hook("cd x\npython3 .ccpr/hooks/a.py"))
+
+    (finding,) = find_legacy_entries(tmp_path)
+
+    assert finding == ".claude/settings.json: hook command cd x python3 .ccpr/hooks/a.py"
+
+
+def test_a_permission_rule_with_a_newline_is_one_folded_finding_line(tmp_path):
+    _settings(tmp_path, {"permissions": {"allow": ["Bash(.ccpr/bin/ccpr\nstatus)"]}})
+
+    (finding,) = find_legacy_entries(tmp_path)
+
+    assert finding == ".claude/settings.json: permissions.allow rule Bash(.ccpr/bin/ccpr status)"
+
+
+def test_a_quoted_or_slash_terminated_submodule_path_is_the_same_finding(tmp_path):
+    for path_value in ('".ccpr"', ".ccpr/"):
+        (tmp_path / ".gitmodules").write_text(f'[submodule "c"]\n\tpath = {path_value}\n')
+
+        assert find_legacy_entries(tmp_path) == [".gitmodules: submodule path .ccpr"]
 
 
 def test_ccpr_hook_commands_of_the_package_format_are_no_finding(tmp_path):

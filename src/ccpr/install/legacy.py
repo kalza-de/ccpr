@@ -1,7 +1,7 @@
 """Detection of entries left by the submodule installation.
 
-A project that used ccpr as a `.ccpr` submodule holds hook commands that run
-`python3` on a ccpr hook script, permission rules for `.ccpr/bin/ccpr` and a
+A project that used ccpr as a `.ccpr` submodule holds hook commands that point
+into `.ccpr/hooks/`, permission rules for `.ccpr/bin/ccpr` and a
 `.gitmodules` entry for `.ccpr`. `ccpr init` does not migrate them: it names
 them and stops before writing anything, and the human removes them.
 
@@ -27,7 +27,6 @@ PROCEDURE = (
 _PERMISSION_LISTS = ("allow", "ask")
 _OLD_BIN = f"{DOT_CCPR_DIR_NAME}/bin/ccpr"
 _OLD_HOOKS_DIR = f"{DOT_CCPR_DIR_NAME}/hooks/"
-_PYTHON_ON_HOOK_SCRIPT = re.compile(r"\bpython3\s+\"?[^\s\"]*hooks/[^\s\"]*\.py")
 _SUBMODULE_PATH_LINE = re.compile(r"^\s*path\s*=\s*(\S+)\s*$")
 
 
@@ -62,7 +61,7 @@ def _one_line(text):
 def _settings_findings(settings):
     findings = []
     for command in _hook_commands(settings):
-        if _OLD_HOOKS_DIR in command or _PYTHON_ON_HOOK_SCRIPT.search(command):
+        if _OLD_HOOKS_DIR in command:
             findings.append(f"{SETTINGS_FILE}: hook command {_one_line(command)}")
     permissions = settings.get("permissions")
     if isinstance(permissions, dict):
