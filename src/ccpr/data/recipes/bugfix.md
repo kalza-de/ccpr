@@ -24,7 +24,8 @@ phases:
       - senior-developer
   - use: retro
 dod:
-  - type: artifact
+  - type: review
+    by: debugger
     check: >-
       A regression test reproducing the bug exists, was added before
       the fix, and was confirmed to fail without it (see the fix

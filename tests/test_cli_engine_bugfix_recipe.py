@@ -160,7 +160,7 @@ def test_bugfix_recipe_walks_bug_outcome_start_to_close_via_the_cli(tmp_path):
 
     _reach_dod_due(project_root, run_id)
 
-    # -- dod: dod[0] (a path-less artifact -- "a regression test
+    # -- dod: dod[0] (a review by debugger -- "a regression test
     # exists") and dod[2] (a review by code-reviewer) are judged;
     # dod[1] (command: tests) is machine-checked. --
     closed = run_ccpr(
