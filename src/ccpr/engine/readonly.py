@@ -13,7 +13,6 @@ further edits to an already-dirty file.
 """
 
 import os
-import shutil
 import uuid
 from pathlib import Path
 
@@ -25,16 +24,6 @@ from . import gitops
 # components from the project root, so `.claude/agent-memory-evil/` and
 # `.claude/agents/` stay inside the check.
 _EXCLUDED_DIRS = (".ccpr-state", ".claude/agent-memory")
-
-
-def _real_index_path(project_root):
-    """The absolute path to `project_root`'s own index file.
-
-    `--git-path index`, not the common dir: each linked worktree has its own
-    index.
-    """
-    relative = gitops.run(project_root, ["rev-parse", "--git-path", "index"]).strip()
-    return (Path(project_root) / relative).resolve()
 
 
 def _throwaway_index_path(project_root):
@@ -67,37 +56,20 @@ def _content_tree_hash(project_root, paths=(".",)):
     """A git tree hash of the current working tree, `.ccpr-state/` and
     `.claude/agent-memory/` excluded (tracked and untracked files, `.gitignore`d
     ones excluded). With `paths` narrower than the whole project only those are
-    taken from the working tree; the rest of the tree is the staged or `HEAD`
-    state, meaningful only where `paths` is not looked at.
+    taken from the working tree; the rest of the tree is left out, so the hash
+    is meaningful only where `paths` is looked at.
 
     Uses a throwaway index (`GIT_INDEX_FILE`, a file in the git dir, removed
-    on every path) so the caller's staged state is untouched; it is seeded
-    from a copy of the real index (else `HEAD`'s tree) only to reuse git's
-    stat cache. `git add -A` adds nothing under
-    `.ccpr-state/` but does not remove entries the seed already carries, so
-    those are stripped with `git rm --cached`. Submodules are recorded as
-    gitlinks by `git add -A`; no special case.
+    on every path) so the caller's staged state is untouched. It starts empty
+    and is never seeded from the real index or `HEAD`: a seeded index leans on
+    git's stat cache, which can take a same-size edit made within the same
+    second for unchanged, and a guard must not depend on mtimes. Submodules are
+    recorded as gitlinks by `git add -A`; no special case.
     """
-    real_index = _real_index_path(project_root)
     temp_index = _throwaway_index_path(project_root)
     env = {**os.environ, "GIT_INDEX_FILE": str(temp_index)}
     try:
-        if real_index.is_file():
-            shutil.copyfile(real_index, temp_index)
-        else:
-            try:
-                gitops.run(project_root, ["read-tree", "HEAD"], env=env)
-            except gitops.GitError:
-                # Swallowed for any failure: the seed only affects speed
-                # (stat cache), never the `write-tree` hash, so an empty
-                # index is always a correct fallback.
-                pass
         _stage_working_tree(project_root, paths, env)
-        gitops.run(
-            project_root,
-            ["rm", "--cached", "-r", "-q", "--ignore-unmatch", "--", *_EXCLUDED_DIRS],
-            env=env,
-        )
         return gitops.run(project_root, ["write-tree"], env=env).strip()
     finally:
         temp_index.unlink(missing_ok=True)

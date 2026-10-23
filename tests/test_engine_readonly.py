@@ -2,6 +2,7 @@
 phase's gate compares against to detect whether anything changed.
 """
 
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -369,6 +370,26 @@ def test_changed_paths_names_a_change_committed_since_the_base(scoped_project):
     commit_all(scoped_project, "edit inside the scope")
 
     assert readonly.changed_paths(scoped_project, base, ["docs/"]) == ["docs/a.md"]
+
+
+def test_changed_paths_names_a_same_size_edit_git_would_still_take_for_stat_clean(project):
+    # The edit keeps size and mtime, and the real index is as old as the file's
+    # entry, so an index file that is newer than the entry (as a fresh copy of
+    # the real index would be) lets git skip re-hashing. ctime cannot be pinned,
+    # so it is left out of git's stat comparison.
+    git(project, "config", "core.trustctime", "false")
+    pinned = 1_700_000_000
+    tracked = project / "ccpr.config.yml"
+    tracked.write_text("version: 1\n")
+    os.utime(tracked, (pinned, pinned))
+    commit_all(project, "add config")
+    os.utime(Path(git(project, "rev-parse", "--absolute-git-dir").strip()) / "index", (pinned, pinned))
+    base = readonly.compute_content_base(project)
+
+    tracked.write_text("version: 2\n")
+    os.utime(tracked, (pinned, pinned))
+
+    assert readonly.changed_paths(project, base, ["."]) == ["ccpr.config.yml"]
 
 
 def test_changed_paths_ignores_a_change_outside_the_scope(scoped_project):
