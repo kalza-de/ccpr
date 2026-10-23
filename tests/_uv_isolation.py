@@ -59,4 +59,6 @@ def tagged_clone(tmp_path, tag):
         git_in(clone, "rm", "-q", "-f", ".ccpr")
         git_in(clone, "commit", "-q", "-m", "drop the submodule")
     git_in(clone, "tag", "-a", tag, "-m", tag)
+    tags = git_in(clone, "tag", "-l").split()
+    assert tags == [tag], f"the clone holds tags besides {tag}: {sorted(set(tags) - {tag})}"
     return clone
