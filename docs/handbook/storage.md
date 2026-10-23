@@ -169,6 +169,11 @@ with no commits of its own looks merged.
 | `.claude/agents/<name>.md` | Plain-file copies of the 15 shipped agents (never symlinks) | They are copies of `.ccpr/src/ccpr/data/agents/`; every clone re-creates them with `init`. `init` also removes a copy whose source agent no longer exists. |
 | `.gitignore`, managed block | A block between `# >>> ccpr managed >>>` and `# <<< ccpr managed <<<` listing each copied agent file individually | The directory is not ignored as a whole, because a project may keep its own agents there. The block lives in the committed `.gitignore`; `init` rewrites only that block. |
 
+Never adapt an agent definition in a project: `init` overwrites every copy with
+the installed definition and prints one line per copy that differed, and the
+session start warns about a copy that differs. What an agent should know about
+your project goes into its agent memory (`.claude/agent-memory/<agent>/MEMORY.md`).
+
 A file in `.claude/agents/` that is not a previous `init` copy is reported as
 a conflict and never overwritten. A project's own agents stay untouched, but
 ccpr cannot use them: recipes can only name ccpr's own agents, and the team
