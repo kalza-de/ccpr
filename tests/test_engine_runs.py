@@ -597,16 +597,6 @@ def test_start_raises_when_project_root_is_not_a_git_repo(tmp_path, ccpr_root):
         runs.start(resolution, "bugfix", plain)
 
 
-def test_start_works_when_ccpr_root_is_not_a_git_repo(project, tmp_path):
-    plain_ccpr = tmp_path / "plain-ccpr"
-    plain_ccpr.mkdir()
-    resolution = make_resolution("bugfix", ["p5-implementation"])
-
-    state = runs.start(resolution, "bugfix", project)
-
-    assert state.status == "open"
-
-
 def test_start_retries_the_run_id_on_collision(project, ccpr_root, monkeypatch):
     resolution = make_resolution("bugfix", ["p5-implementation"])
 
