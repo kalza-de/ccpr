@@ -164,7 +164,6 @@ Coverage meta-tests: guards need allowed/forbidden/broken-input tests
 (`tests/test_hook_guard_coverage.py`); context hooks need
 normal/degrades-gracefully tests (`tests/test_hook_context_coverage.py`).
 
-
 ## Consequences
 
 - The team limit holds for main session and subagents without
