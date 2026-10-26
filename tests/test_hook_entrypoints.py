@@ -5,6 +5,7 @@ tests/test_hook_command_shell.py.
 
 import io
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -12,6 +13,8 @@ import pytest
 
 from ccpr.hooknames import HOOK_KINDS
 from ccpr.hooks import entrypoints
+from ccpr.hooks.context import build_session_start_context
+from ccpr.paths import data_root
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _engine_test_helpers import init_repo  # noqa: E402
@@ -188,3 +191,45 @@ def test_ccpr_hook_with_an_unknown_name_exits_1_through_the_real_cli(capsys):
 
     assert cli.main(["hook", "no-such-hook"]) == 1
     assert "no-such-hook" in capsys.readouterr().err
+
+
+def test_session_start_without_brief_problem_or_self_test_failure_has_no_system_message_and_the_full_context(
+    tmp_path, monkeypatch, capsys
+):
+    project = tmp_path / "project"
+    init_repo(project)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
+    monkeypatch.setattr("ccpr.hooks.context.self_test_warning_lines", lambda project_root, root: [])
+    payload = _payload()
+    expected = build_session_start_context(json.loads(payload), data_root=data_root(), env=os.environ)
+    assert expected.user_lines == ()
+
+    code = _run(monkeypatch, "session-start", payload)
+
+    obj = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert "systemMessage" not in obj
+    assert obj["hookSpecificOutput"] == {"hookEventName": "SessionStart", "additionalContext": expected.text}
+
+
+def test_session_start_with_the_brief_missing_tells_the_user_and_keeps_the_other_sections_in_context(
+    tmp_path, monkeypatch, capsys
+):
+    project = tmp_path / "project"
+    init_repo(project)
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
+    monkeypatch.setattr("ccpr.hooks.context.self_test_warning_lines", lambda project_root, root: [])
+    empty_data_root = tmp_path / "data"
+    empty_data_root.mkdir()
+    monkeypatch.setattr(entrypoints, "data_root", lambda: empty_data_root)
+
+    code = _run(monkeypatch, "session-start", _payload())
+
+    obj = json.loads(capsys.readouterr().out)
+    context = obj["hookSpecificOutput"]["additionalContext"]
+    assert code == 0
+    assert obj["systemMessage"].startswith("orchestrator brief unavailable:")
+    assert "the ccpr installation is incomplete" in obj["systemMessage"]
+    assert context.endswith(obj["systemMessage"])
+    assert context.startswith("No ccpr.config.yml found")
+    assert "No ccpr.config.yml found" not in obj["systemMessage"]
