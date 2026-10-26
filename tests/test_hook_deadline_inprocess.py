@@ -203,3 +203,62 @@ def test_context_notice_goes_to_stdout_unless_degrading_to_stderr(exits):
     # (the late handler's text may follow: with a real os._exit the process is gone by then)
     assert streams["stdout"].getvalue().startswith(f"[ccpr] fx unavailable: deadline of {DEADLINE}s exceeded\n")
     assert streams["stderr"].getvalue() == ""
+
+
+class WriteCountingStream(io.StringIO):
+    """Counts every `write` call as it starts, then blocks until `release` is set."""
+
+    def __init__(self, release):
+        super().__init__()
+        self._release = release
+        self.write_calls = []
+
+    def write(self, text):
+        self.write_calls.append(text)
+        self._release.wait(WAIT)
+        return super().write(text)
+
+
+def _run_json_context(handler, stdout, stdin_text=PAYLOAD):
+    return run_context_hook(
+        handler,
+        name="fx",
+        stdin=io.StringIO(stdin_text),
+        stdout=stdout,
+        stderr=io.StringIO(),
+        env={},
+        deadline_seconds=DEADLINE,
+        json_event="SessionStart",
+    )
+
+
+def test_json_report_still_writing_at_the_deadline_gets_no_second_write_from_the_watchdog(exits):
+    stdout = WriteCountingStream(exits.fired)
+
+    _run_json_context(lambda payload: ContextResult(text="fine"), stdout)
+
+    assert exits == [0]
+    assert len(stdout.write_calls) == 1
+    assert json.loads(stdout.write_calls[0])["hookSpecificOutput"]["additionalContext"] == "fine"
+
+
+def test_json_failure_line_still_writing_at_the_deadline_gets_no_second_write_from_the_watchdog(exits):
+    stdout = WriteCountingStream(exits.fired)
+
+    _run_json_context(lambda payload: ContextResult(text="unused"), stdout, stdin_text="not json")
+
+    assert exits == [0]
+    assert len(stdout.write_calls) == 1
+    assert "[ccpr] fx unavailable" in json.loads(stdout.write_calls[0])["systemMessage"]
+
+
+def test_json_report_that_raises_before_writing_falls_back_to_one_json_object_naming_the_failure(exits):
+    stdout = io.StringIO()
+
+    code = _run_json_context(lambda payload: ContextResult(text="fine", user_lines=(object(),)), stdout)
+
+    obj = json.loads(stdout.getvalue())
+    assert code == 0
+    assert exits == []
+    assert "report delivery failed" in obj["systemMessage"]
+    assert "report delivery failed" in obj["hookSpecificOutput"]["additionalContext"]
