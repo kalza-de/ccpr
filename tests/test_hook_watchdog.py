@@ -2,7 +2,7 @@
 writes nothing more to the stream (it still exits)."""
 
 import io
-import time
+import threading
 
 from ccpr.hooks import _watchdog
 from ccpr.hooks._watchdog import Watchdog
@@ -10,12 +10,18 @@ from ccpr.hooks._watchdog import Watchdog
 
 def _fire_after_deadline(monkeypatch, *, begin_write):
     exits = []
-    monkeypatch.setattr(_watchdog.os, "_exit", exits.append)
+    exited = threading.Event()
+
+    def record_exit(code):
+        exits.append(code)
+        exited.set()
+
+    monkeypatch.setattr(_watchdog.os, "_exit", record_exit)
     stream = io.StringIO()
     watchdog = Watchdog(deadline_seconds=0.05, message_prefix="[ccpr] x unavailable", stream=stream, exit_code=0)
     if begin_write:
         watchdog.begin_write()
-    time.sleep(0.5)
+    assert exited.wait(5)
     return stream.getvalue(), exits
 
 
