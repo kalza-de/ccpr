@@ -322,6 +322,15 @@ def test_json_event_bad_stdin_degrades_to_json():
     assert obj["systemMessage"].startswith("[ccpr] fixture unavailable")
 
 
+def test_json_event_bare_str_from_build_becomes_additional_context_without_a_system_message():
+    exit_code, out = _run_json_hook(lambda payload: "plain text")
+
+    obj = json.loads(out)
+    assert exit_code == 0
+    assert obj["hookSpecificOutput"]["additionalContext"] == "plain text"
+    assert "systemMessage" not in obj
+
+
 def test_json_event_wrong_return_type_degrades_to_json():
     exit_code, out = _run_json_hook(lambda payload: 42)
 
