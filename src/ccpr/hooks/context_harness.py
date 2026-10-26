@@ -8,9 +8,13 @@ against https://code.claude.com/docs/en/hooks). So `run_context_hook()` always
 returns 0; any failure (bad stdin, exception in `build()`, deadline overrun,
 wrong return type) degrades to one `[ccpr] <name> unavailable: <reason>` line
 as the hook's context text. Plain stdout on exit 0 is added to the model's
-context, so `SessionStart`/`UserPromptSubmit` use no JSON envelope; `SubagentStart`
-needs one (`hookSpecificOutput.additionalContext`), so its failure line goes to
-stderr (`degrade_to_stderr`) and stdout stays valid JSON or empty. See
+context but not shown to the user, so `UserPromptSubmit` uses it as is.
+`SessionStart` runs with `json_event`: stdout is exactly one JSON object
+(`hookSpecificOutput.additionalContext` = the text, plus a `systemMessage`,
+which the user sees, only when `ContextResult.user_lines` is not empty), and
+its failure and deadline lines come in the same shape. `SubagentStart` needs
+a JSON envelope too, so its failure line goes to stderr
+(`degrade_to_stderr`) and stdout stays valid JSON or empty. See
 docs/adr/0005-team-mcp-guards-and-context-hooks.md.
 
 Reuses `harness.read_payload()` and `validate_payload_shape()` (a hung or

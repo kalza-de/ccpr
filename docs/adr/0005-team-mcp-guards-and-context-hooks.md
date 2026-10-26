@@ -45,14 +45,41 @@ other guard blocks an action, the orchestrator brief tells the orchestrator
 not to do it itself as a workaround, but to report the block and ask the
 human (`orchestrator/BRIEF.md`). This is a prompt rule; no hook enforces it.
 
-**Context hooks are not guards** (`hooks/context/session_start.py`,
-`prompt_status.py`, `subagent_start.py`, logic `scripts/ccpr/hooks/context.py`, run by
-`context_harness.py`). They never block. Exit 2 blocks a
+**Context hooks are not guards** (`ccpr hook session-start`, `prompt-status`,
+`subagent-start`; logic `src/ccpr/hooks/context.py`, run by
+`src/ccpr/hooks/context_harness.py`). They never block. Exit 2 blocks a
 `UserPromptSubmit` outright, and on `SessionStart` shows a noisy error,
 so any internal failure degrades to one line
-`[ccpr] <name> unavailable: <reason>`. Plain stdout on exit 0 is added to
-context, so no JSON envelope is needed. Behaviour verified against the
-Claude Code hooks documentation (24.09.2026).
+`[ccpr] <name> unavailable: <reason>` and exit 0. Output per hook
+(plain stdout on exit 0 is added to the model's context but not shown to
+the user; `systemMessage` in a JSON object is shown to the user; a live
+probe on 26.10.2026 checked both, and that stderr on exit 0 is shown
+nowhere):
+
+- `SessionStart` prints exactly one JSON object, in one write:
+  `{"hookSpecificOutput": {"hookEventName": "SessionStart",
+  "additionalContext": <text>}}`, plus a top-level `systemMessage` only
+  when something is wrong that the user must see: the orchestrator brief
+  missing, empty or unreadable, every failing self-test line, and the
+  `self-test unavailable: <reason>` line. Other section degrades (inbox,
+  config status, open runs, recipes, current run) stay in
+  `additionalContext` only. The degrade line and the deadline line use
+  the same shape, as both `systemMessage` and `additionalContext`. A
+  deadline that fires after the report has started writing writes
+  nothing more (the watchdog only exits), so stdout is one JSON object or
+  empty.
+- `UserPromptSubmit` prints plain text and never a `systemMessage`: the
+  event also fires when a background agent's result comes back, so a
+  `systemMessage` would repeat. Its degrade line is plain stdout, which
+  reaches the model.
+- `SubagentStart` needs a JSON envelope for its context, so its degrade
+  line goes to stderr and stdout stays valid JSON or empty. Platform
+  limit: a `systemMessage` of this event is not shown to the user, and
+  the generated hook command discards stderr (`2>/dev/null`), so a
+  degraded `SubagentStart` reaches neither the user nor the subagent.
+
+A failure to start `ccpr` at all (exit 127) is a different failure, handled
+by the shell fallback of the hook command and not covered here.
 
 - `SessionStart` injects the orchestrator brief
   (`orchestrator/BRIEF.md`), open runs, the bound run, inbox counts, a
@@ -136,7 +163,7 @@ keeps its binding. `--fork-session` yields a new id: an unbound session.
 Coverage meta-tests: guards need allowed/forbidden/broken-input tests
 (`tests/test_hook_guard_coverage.py`); context hooks need
 normal/degrades-gracefully tests (`tests/test_hook_context_coverage.py`).
-`hooks/context/` sits one level deeper so the guard scan skips it.
+
 
 ## Consequences
 
