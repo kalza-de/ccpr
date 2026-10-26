@@ -279,11 +279,14 @@ def load_brief(data_root):
 
 def build_session_start_context(payload, *, data_root, env):
     """Everything injected at session start: brief, open runs, bound run,
-    inbox summary, config/self-test hints. Never raises; each section is guarded
+    inbox summary, config/self-test hints. Its `user_lines` are the brief
+    problem and the self-test failures, which the hook also shows the user.
+    Never raises; each section is guarded
     on its own so one failure costs one explanatory line, not the whole context
     (least of all the brief).
     """
     sections = []
+    user_lines = []
     env_updates = {}
 
     session_id = get_session_id(payload)
@@ -353,6 +356,7 @@ def build_session_start_context(payload, *, data_root, env):
         except Exception as exc:
             warnings = [_degrade("self-test", exc)]
         sections.extend(warnings)
+        user_lines.extend(warnings)
 
         # Last on purpose: marking the inbox seen must come after every section
         # that can still fail, else a later failure would drop a "new since last
@@ -363,15 +367,19 @@ def build_session_start_context(payload, *, data_root, env):
             pass
 
     try:
-        brief = load_brief(data_root) or (
-            f"orchestrator brief unavailable: {_sanitize(_brief_path(data_root), max_length=None)} is missing or empty "
-            "-- the ccpr installation is incomplete; reinstall ccpr"
-        )
+        brief = load_brief(data_root)
+        if not brief:
+            brief = (
+                f"orchestrator brief unavailable: {_sanitize(_brief_path(data_root), max_length=None)} is missing or empty "
+                "-- the ccpr installation is incomplete; reinstall ccpr"
+            )
+            user_lines.append(brief)
     except Exception as exc:
         brief = _degrade("orchestrator brief", exc)
+        user_lines.append(brief)
     sections.append(brief)
 
-    return ContextResult(text="\n\n".join(sections), env_updates=env_updates)
+    return ContextResult(text="\n\n".join(sections), user_lines=tuple(user_lines), env_updates=env_updates)
 
 
 def _team_names(resolution, run_state):

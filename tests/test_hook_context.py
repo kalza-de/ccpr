@@ -1164,7 +1164,7 @@ def _session_start_with_brief(tmp_path, brief):
     result = context.build_session_start_context(
         _payload("sess-1"), data_root=brief_path.parent.parent, env={"CLAUDE_PROJECT_DIR": str(project)}
     )
-    return result.text, brief_path
+    return result, brief_path
 
 
 def _leave_missing(path):
@@ -1178,18 +1178,69 @@ def _make_empty(path):
 
 @pytest.mark.parametrize("brief", [_leave_missing, _make_empty], ids=["missing", "empty"])
 def test_build_session_start_context_reports_a_missing_or_empty_brief_in_its_place(tmp_path, brief):
-    text, brief_path = _session_start_with_brief(tmp_path, brief)
+    result, brief_path = _session_start_with_brief(tmp_path, brief)
 
-    assert f"orchestrator brief unavailable: {brief_path} is missing or empty -- the ccpr installation is incomplete; reinstall ccpr" in text
-    assert "ccpr.config.yml" in text  # the other sections stay
+    line = f"orchestrator brief unavailable: {brief_path} is missing or empty -- the ccpr installation is incomplete; reinstall ccpr"
+    assert line in result.text
+    assert "ccpr.config.yml" in result.text  # the other sections stay
+    assert line in result.user_lines
 
 
 def test_build_session_start_context_degrades_an_unreadable_brief_and_keeps_the_other_sections(tmp_path):
     def _make_directory(path):
         path.mkdir(parents=True)
 
-    text, _ = _session_start_with_brief(tmp_path, _make_directory)
+    result, _ = _session_start_with_brief(tmp_path, _make_directory)
 
-    assert "orchestrator brief unavailable: " in text
-    assert "is missing or empty" not in text
-    assert "ccpr.config.yml" in text
+    assert "orchestrator brief unavailable: " in result.text
+    assert "is missing or empty" not in result.text
+    assert "ccpr.config.yml" in result.text
+    assert [line for line in result.user_lines if line.startswith("orchestrator brief unavailable: ")]
+
+
+def _session_start_result(tmp_path, monkeypatch, *, self_test_lines=()):
+    project = _new_project(tmp_path)
+    monkeypatch.setattr(context, "self_test_warning_lines", lambda *a, **k: list(self_test_lines))
+    return context.build_session_start_context(
+        _payload("sess-1"), data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+
+def test_session_start_user_lines_are_empty_without_a_brief_or_self_test_problem(tmp_path, monkeypatch):
+    result = _session_start_result(tmp_path, monkeypatch)
+
+    assert result.user_lines == ()
+
+
+def test_session_start_user_lines_carry_every_self_test_fail_line(tmp_path, monkeypatch):
+    result = _session_start_result(
+        tmp_path, monkeypatch, self_test_lines=["self-test: a: broken", "self-test: b: missing"]
+    )
+
+    assert result.user_lines == ("self-test: a: broken", "self-test: b: missing")
+    assert "self-test: a: broken" in result.text and "self-test: b: missing" in result.text
+
+
+def test_session_start_user_lines_carry_the_self_test_unavailable_line(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+
+    def _boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(context, "self_test", _boom)
+    result = context.build_session_start_context(
+        _payload("sess-1"), data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+    assert result.user_lines == ("self-test unavailable: boom",)
+
+
+def test_session_start_user_lines_leave_out_an_inbox_degrade(tmp_path, monkeypatch):
+    def _boom(*args, **kwargs):
+        raise ValueError("boom")
+
+    monkeypatch.setattr(context.inbox, "counts", _boom)
+    result = _session_start_result(tmp_path, monkeypatch)
+
+    assert "inbox unavailable" in result.text
+    assert result.user_lines == ()
