@@ -22,6 +22,7 @@ A failure to start `ccpr` at all is handled by the generated hook command
 exits 1, a non-blocking error, with a one-line message on stderr.
 """
 
+import json
 import os
 import re
 import shlex
@@ -44,10 +45,12 @@ class ContextResult:
 
     `text` is injected via stdout (empty means nothing to add). `env_updates`
     is appended to `$CLAUDE_ENV_FILE` as `export NAME=value` lines. A plain
-    `str` from `build()` is shorthand for `ContextResult(text=...)`.
+    `str` from `build()` is shorthand for `ContextResult(text=...)`. `user_lines`
+    are the lines a JSON-mode hook (`json_event`) also shows the user.
     """
 
     text: str = ""
+    user_lines: tuple = ()
     env_updates: dict = field(default_factory=dict)
 
 
@@ -86,6 +89,13 @@ def _apply_env_updates(env, updates):
         os.close(fd)
 
 
+def _event_json(event, additional_context, system_message=""):
+    body = {"hookSpecificOutput": {"hookEventName": event, "additionalContext": additional_context}}
+    if system_message:
+        body["systemMessage"] = system_message
+    return json.dumps(body) + "\n"
+
+
 def run_context_hook(
     build,
     *,
@@ -98,14 +108,23 @@ def run_context_hook(
     max_payload_bytes=DEFAULT_MAX_PAYLOAD_BYTES,
     deadline_seconds=DEFAULT_DEADLINE_SECONDS,
     degrade_to_stderr=False,
+    json_event=None,
 ):
     """Run one context hook end to end. Always returns `0`.
 
     `build(payload)` returns a `ContextResult` or a `str`. Any failure is turned
     into one `[ccpr] <name> unavailable: <reason>` line on stdout, never a
     non-zero exit or a raised exception. With `degrade_to_stderr` that line goes to
-    stderr instead, for a hook whose stdout must stay valid JSON or empty. A wall-clock deadline covers stdin,
-    `build()` and reporting, like `run_guard()`, but ends in `os._exit(0)`.
+    stderr instead, for a hook whose stdout must stay valid JSON or empty.
+
+    With `json_event` (e.g. `"SessionStart"`) stdout is exactly one JSON object,
+    written in one call: `hookSpecificOutput.additionalContext` is the text, and
+    `systemMessage` (shown to the user) the `user_lines`, present only if there
+    are any. The failure and deadline lines are delivered in the same shape, as
+    both `systemMessage` and `additionalContext`.
+
+    A wall-clock deadline covers stdin, `build()` and reporting, like
+    `run_guard()`, but ends in `os._exit(0)`.
     """
     stdin = sys.stdin if stdin is None else stdin
     stdout = sys.stdout if stdout is None else stdout
@@ -119,7 +138,16 @@ def run_context_hook(
         message_prefix=f"[ccpr] {name} unavailable",
         stream=notice_stream,
         exit_code=0,
+        render=(lambda line: _event_json(json_event, line, line)) if json_event else None,
     )
+
+    def deliver(line):
+        if json_event is None:
+            safe_print(line, notice_stream)
+            return
+        document = _event_json(json_event, line, line)
+        watchdog.begin_write()
+        notice_stream.write(document)
 
     try:
         payload = read_payload(stdin, max_payload_bytes)
@@ -137,20 +165,24 @@ def run_context_hook(
                 except Exception:
                     # Best-effort: a failed export must not cost the context text.
                     pass
-            if result.text:
+            if json_event:
+                document = _event_json(json_event, result.text, "\n".join(result.user_lines))
+                watchdog.begin_write()
+                stdout.write(document)
+            elif result.text:
                 print(result.text, file=stdout)
 
         exit_code = watchdog.finish(0, report)
     except GuardFailedClosed as exc:
 
         def report(exc=exc):
-            safe_print(f"[ccpr] {name} unavailable: {exc}", notice_stream)
+            deliver(f"[ccpr] {name} unavailable: {exc}")
 
         exit_code = watchdog.finish(0, report)
     except BaseException as exc:  # deliberate catch-all: degrade gracefully, never raise or block.
 
         def report(exc=exc):
-            safe_print(f"[ccpr] {name} unavailable: unhandled {type(exc).__name__}: {exc}", notice_stream)
+            deliver(f"[ccpr] {name} unavailable: unhandled {type(exc).__name__}: {exc}")
 
         exit_code = watchdog.finish(0, report)
 

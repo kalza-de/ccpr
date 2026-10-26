@@ -15,6 +15,12 @@ lock and only then test-and-sets `reported` and cancels the timer, so a
 `report()` that blocks on a full pipe cannot disarm the watchdog. Whichever
 side sets `reported` first wins; the other becomes a no-op. The lock+flag pair
 is the correctness guarantee, `timer.cancel()` only an optimisation.
+
+A report that must leave the stream valid as a whole (one JSON object) calls
+`begin_write()` right before its single write; from then on the watchdog writes
+nothing more (it still exits), so the stream never holds a report plus a
+deadline line. `render` turns the watchdog's own lines into what it writes
+(default: the line itself, newline-terminated by `print`).
 """
 
 import os
@@ -45,16 +51,33 @@ class Watchdog:
     cannot be delivered.
     """
 
-    def __init__(self, *, deadline_seconds, message_prefix, stream, exit_code):
+    def __init__(self, *, deadline_seconds, message_prefix, stream, exit_code, render=None):
         self._deadline_seconds = deadline_seconds
         self._message_prefix = message_prefix
         self._stream = stream
         self._exit_code = exit_code
+        self._render = render
+        self._writing = False
         self._lock = threading.Lock()
         self._reported = False
         self._timer = threading.Timer(deadline_seconds, self._fire)
         self._timer.daemon = True
         self._timer.start()
+
+    def begin_write(self):
+        """Declare that the report is about to write to the stream."""
+        self._writing = True
+
+    def _say(self, line):
+        if self._writing:
+            return
+        if self._render is None:
+            safe_print(line, self._stream)
+            return
+        try:
+            self._stream.write(self._render(line))
+        except BaseException:
+            pass
 
     def _fire(self):
         with self._lock:
@@ -63,7 +86,7 @@ class Watchdog:
             self._reported = True
 
         def emit_message():
-            safe_print(f"{self._message_prefix}: deadline of {self._deadline_seconds}s exceeded", self._stream)
+            self._say(f"{self._message_prefix}: deadline of {self._deadline_seconds}s exceeded")
             try:
                 self._stream.flush()
             except Exception:
@@ -92,7 +115,7 @@ class Watchdog:
         try:
             report()
         except BaseException:
-            safe_print(f"{self._message_prefix}: report delivery failed", self._stream)
+            self._say(f"{self._message_prefix}: report delivery failed")
             exit_code = self._exit_code
 
         with self._lock:

@@ -28,6 +28,8 @@ plain function parameter):
   process deliberately not reading stdout), the same technique
   tests/test_hook_deadline.py's `CCPR_TEST_REASON_BYTES` uses on the
   guard side.
+- `CCPR_TEST_JSON_EVENT` (optional): passed as `json_event`, so the
+  hook runs in the JSON mode SessionStart uses.
 """
 
 import os
@@ -63,7 +65,12 @@ def main():
             body = body.ljust(int(text_bytes), "x")
         return ContextResult(text=body)
 
-    return run_context_hook(build, name="deadline_context", deadline_seconds=deadline_seconds)
+    return run_context_hook(
+        build,
+        name="deadline_context",
+        deadline_seconds=deadline_seconds,
+        json_event=os.environ.get("CCPR_TEST_JSON_EVENT") or None,
+    )
 
 
 if __name__ == "__main__":

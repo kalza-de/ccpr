@@ -16,6 +16,7 @@ unavailable: deadline of Ns exceeded` line on stdout, never a
 different exit code.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -147,3 +148,35 @@ def test_report_blocked_on_a_full_undrained_pipe_still_degrades_within_deadline(
         )
 
     assert proc.returncode == 0
+
+
+JSON_ENV = {"CCPR_TEST_JSON_EVENT": "SessionStart"}
+
+
+def test_json_mode_stalled_stdin_delivers_the_deadline_line_as_one_json_object():
+    result = _run(JSON_ENV, stdin_pipe_open=True)
+
+    obj = json.loads(result.stdout)
+    assert result.returncode == 0
+    assert f"deadline of {TEST_DEADLINE_SECONDS}s exceeded" in obj["systemMessage"]
+    assert obj["hookSpecificOutput"] == {
+        "hookEventName": "SessionStart",
+        "additionalContext": obj["systemMessage"],
+    }
+
+
+def test_json_mode_hanging_build_delivers_the_deadline_line_as_one_json_object():
+    result = _run({**JSON_ENV, "CCPR_TEST_BUILD_SLEEP_SECONDS": "60"})
+
+    obj = json.loads(result.stdout)
+    assert result.returncode == 0
+    assert f"deadline of {TEST_DEADLINE_SECONDS}s exceeded" in obj["systemMessage"]
+
+
+def test_json_mode_fast_payload_is_one_json_object_without_deadline_text():
+    result = _run(JSON_ENV)
+
+    obj = json.loads(result.stdout)
+    assert result.returncode == 0
+    assert obj["hookSpecificOutput"]["additionalContext"] == "fixture text"
+    assert "systemMessage" not in obj

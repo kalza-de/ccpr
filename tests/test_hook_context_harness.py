@@ -269,3 +269,81 @@ def test_env_updates_never_follow_a_symlinked_claude_env_file(tmp_path):
     assert exit_code == 0
     assert "[ccpr] ok" in stdout.getvalue()
     assert real_target.read_text(encoding="utf-8") == "# should stay untouched\n"
+
+
+def _run_json_hook(build, stdin_text='{"session_id": "abc"}'):
+    stdout = io.StringIO()
+    exit_code = run_context_hook(
+        build, name="fixture", stdin=_stdin(stdin_text), stdout=stdout, json_event="SessionStart"
+    )
+    return exit_code, stdout.getvalue()
+
+
+def test_json_event_wraps_the_text_as_additional_context_without_a_system_message():
+    exit_code, out = _run_json_hook(lambda payload: ContextResult(text="line 1\n\nline 2"))
+
+    assert exit_code == 0
+    assert out.endswith("\n") and out.count("\n") == 1
+    assert json.loads(out) == {
+        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "line 1\n\nline 2"}
+    }
+
+
+def test_json_event_joins_the_user_lines_into_the_system_message():
+    exit_code, out = _run_json_hook(
+        lambda payload: ContextResult(text="context", user_lines=("problem one", "problem two"))
+    )
+
+    obj = json.loads(out)
+    assert exit_code == 0
+    assert obj["systemMessage"] == "problem one\nproblem two"
+    assert obj["hookSpecificOutput"]["additionalContext"] == "context"
+
+
+def test_json_event_degrade_line_is_both_system_message_and_additional_context():
+    def build(payload):
+        raise RuntimeError("boom")
+
+    exit_code, out = _run_json_hook(build)
+
+    line = "[ccpr] fixture unavailable: unhandled RuntimeError: boom"
+    assert exit_code == 0
+    assert json.loads(out) == {
+        "systemMessage": line,
+        "hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": line},
+    }
+
+
+def test_json_event_bad_stdin_degrades_to_json():
+    exit_code, out = _run_json_hook(lambda payload: "x", stdin_text="not json")
+
+    obj = json.loads(out)
+    assert exit_code == 0
+    assert obj["systemMessage"].startswith("[ccpr] fixture unavailable")
+
+
+def test_json_event_wrong_return_type_degrades_to_json():
+    exit_code, out = _run_json_hook(lambda payload: 42)
+
+    assert exit_code == 0
+    assert "expected ContextResult or str" in json.loads(out)["systemMessage"]
+
+
+def test_json_event_report_is_one_write_call():
+    class CountingStream(io.StringIO):
+        writes = 0
+
+        def write(self, text):
+            type(self).writes += 1
+            return super().write(text)
+
+    stdout = CountingStream()
+    run_context_hook(
+        lambda payload: ContextResult(text="a\nb"),
+        name="fixture",
+        stdin=_stdin({"session_id": "abc"}),
+        stdout=stdout,
+        json_event="SessionStart",
+    )
+
+    assert CountingStream.writes == 1
