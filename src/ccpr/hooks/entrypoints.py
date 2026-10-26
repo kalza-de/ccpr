@@ -39,7 +39,12 @@ def _session_start():
     def build(payload):
         return build_session_start_context(payload, data_root=data_root(), env=os.environ)
 
-    return run_context_hook(build, name="session_start", required_fields={"session_id": str})
+    return run_context_hook(
+        build,
+        name="session_start",
+        required_fields={"session_id": str},
+        json_event="SessionStart",
+    )
 
 
 def _prompt_status():

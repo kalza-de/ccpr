@@ -135,23 +135,42 @@ def test_subagent_start_reports_its_failure_on_stderr_and_keeps_stdout_empty(mon
     assert "[ccpr] subagent_start unavailable" in captured.err
 
 
-def test_session_start_failure_goes_to_stdout_as_context(monkeypatch, capsys):
-    _run(monkeypatch, "session-start", "")
+def test_session_start_failure_is_one_json_object_with_system_message_and_context(monkeypatch, capsys):
+    code = _run(monkeypatch, "session-start", "")
 
-    assert "[ccpr] session_start unavailable" in capsys.readouterr().out
+    obj = json.loads(capsys.readouterr().out)
+    assert code == 0
+    assert obj["systemMessage"].startswith("[ccpr] session_start unavailable")
+    assert obj["hookSpecificOutput"] == {
+        "hookEventName": "SessionStart",
+        "additionalContext": obj["systemMessage"],
+    }
 
 
-def test_session_start_prints_the_brief_and_the_self_test_failures_as_context(tmp_path, monkeypatch, capsys):
+def test_session_start_shows_the_user_the_self_test_failures_and_keeps_the_brief_in_context(
+    tmp_path, monkeypatch, capsys
+):
     project = tmp_path / "project"
     init_repo(project)
     monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
 
     code = _run(monkeypatch, "session-start", _payload())
 
-    out = capsys.readouterr().out
+    obj = json.loads(capsys.readouterr().out)
+    context = obj["hookSpecificOutput"]["additionalContext"]
     assert code == 0
-    assert "orchestrator" in out.lower()
-    assert "self-test: settings-file" in out
+    assert "orchestrator" in context.lower()
+    assert "self-test: settings-file" in context
+    assert any(line.startswith("self-test: settings-file") for line in obj["systemMessage"].split("\n"))
+    assert "orchestrator" not in obj["systemMessage"].lower()
+
+
+def test_prompt_status_stays_plain_text_without_a_json_envelope(monkeypatch, capsys):
+    _run(monkeypatch, "prompt-status", "")
+
+    out = capsys.readouterr().out
+    assert out.startswith("[ccpr] prompt_status unavailable")
+    assert not out.lstrip().startswith("{")
 
 
 def test_ccpr_hook_dispatches_to_the_entry_point(monkeypatch):

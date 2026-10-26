@@ -98,7 +98,8 @@ def test_normal_payload_shows_the_orchestrator_brief_and_exits_zero(tmp_path):
     result = _run(_payload("sess-1"), project_dir=project)
 
     assert result.returncode == 0, result.stderr
-    assert "orchestrator" in result.stdout.lower()
+    context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert "orchestrator" in context.lower()
 
 
 def test_normal_payload_shows_the_bound_run(tmp_path):
@@ -110,8 +111,9 @@ def test_normal_payload_shows_the_bound_run(tmp_path):
     result = _run(_payload("sess-bound", source="resume"), project_dir=project)
 
     assert result.returncode == 0, result.stderr
-    assert run_state.run in result.stdout
-    assert "impl-phase" in result.stdout
+    context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert run_state.run in context
+    assert "impl-phase" in context
 
 
 def test_broken_json_stdin_degrades_gracefully_and_exits_zero(tmp_path):
@@ -120,7 +122,8 @@ def test_broken_json_stdin_degrades_gracefully_and_exits_zero(tmp_path):
     result = run_context_hook_case("session-start", "not json", env=_env(project_dir=project))
 
     assert result.returncode == 0, result.stderr
-    assert "unavailable" in result.stdout
+    obj = json.loads(result.stdout)
+    assert "session_start unavailable" in obj["systemMessage"]
     assert result.stderr == ""
 
 
@@ -132,7 +135,7 @@ def test_missing_session_id_degrades_gracefully_and_exits_zero(tmp_path):
     )
 
     assert result.returncode == 0, result.stderr
-    assert "unavailable" in result.stdout
+    assert "session_start unavailable" in json.loads(result.stdout)["systemMessage"]
 
 
 def test_hook_never_writes_to_the_working_tree(tmp_path):
