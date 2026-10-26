@@ -209,7 +209,7 @@ def test_a_context_command_for_an_unknown_hook_name_exits_1_never_2(shell, tmp_p
     assert completed.stderr == _context_message("no-such-hook", 1)
 
 
-def test_real_session_start_prints_the_brief_and_self_test_failures_as_context(shell, tmp_path):
+def test_real_session_start_prints_one_json_object_with_the_brief_and_the_self_test_failures(shell, tmp_path):
     path_dir = real_ccpr_shim(tmp_path / "bin")
 
     completed = run_in_shell(
@@ -217,8 +217,9 @@ def test_real_session_start_prints_the_brief_and_self_test_failures_as_context(s
     )
 
     assert completed.returncode == 0, completed.stderr
-    assert "orchestrator" in completed.stdout.lower()
-    assert "self-test: settings-file" in completed.stdout
+    obj = json.loads(completed.stdout)
+    assert "orchestrator" in obj["hookSpecificOutput"]["additionalContext"].lower()
+    assert any(line.startswith("self-test: settings-file") for line in obj["systemMessage"].splitlines())
 
 
 def test_real_subagent_start_keeps_stdout_empty_on_a_degraded_run(shell, tmp_path):
