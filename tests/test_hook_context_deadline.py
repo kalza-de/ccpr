@@ -180,3 +180,37 @@ def test_json_mode_fast_payload_is_one_json_object_without_deadline_text():
     assert result.returncode == 0
     assert obj["hookSpecificOutput"]["additionalContext"] == "fixture text"
     assert "systemMessage" not in obj
+
+
+def test_json_mode_report_blocked_on_a_full_undrained_pipe_still_exits_within_deadline():
+    # The JSON counterpart of the plain-text test above: one JSON document
+    # larger than the pipe buffer, never read. Pins that the single JSON write
+    # (with the watchdog's begin_write() before it) cannot keep the deadline
+    # from ending the process on a real blocked pipe. That the watchdog adds no
+    # second write is pinned in-process (tests/test_hook_deadline_inprocess.py);
+    # on a full pipe a second write would be blocked too and stay invisible here.
+    env = {**os.environ, **JSON_ENV}
+    env["CCPR_TEST_DEADLINE_SECONDS"] = str(TEST_DEADLINE_SECONDS)
+    env["CCPR_TEST_TEXT_BYTES"] = str(4 * 1024 * 1024)
+
+    proc = subprocess.Popen(
+        [sys.executable, str(DEADLINE_FIXTURE)],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
+    try:
+        proc.stdin.write('{"session_id": "abc"}')
+        proc.stdin.close()
+        proc.wait(timeout=SUBPROCESS_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        raise AssertionError(
+            "JSON-mode context hook did not exit within the subprocess timeout -- the deadline "
+            "watchdog failed to terminate a report() blocked on a full pipe"
+        )
+
+    assert proc.returncode == 0
