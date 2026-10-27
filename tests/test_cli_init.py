@@ -18,6 +18,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from ccpr.install.self_test import REGISTRY_MISSING_REASON
 from ccpr.install.settings import hook_command
@@ -28,6 +29,7 @@ from _cli_engine_test_helpers import (
     git,
     make_project,
     run_ccpr as run_ccpr_in_project,
+    SHIPPED_DATA_ROOT,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -528,6 +530,35 @@ def test_init_without_hook_registry_fails_and_writes_nothing(tmp_path):
         f"{registry_path}: {REGISTRY_MISSING_REASON}"
         in result.stderr
     )
+    _assert_init_failed_without_writing(project, settings_path, settings_before, head_before)
+
+
+def _shipped_registry_text_without(hook_name):
+    registry = yaml.safe_load((SHIPPED_DATA_ROOT / "hooks" / "registry.yml").read_text(encoding="utf-8"))
+    registry["hooks"] = [h for h in registry["hooks"] if h["name"] != hook_name]
+    return yaml.safe_dump(registry)
+
+
+@pytest.mark.parametrize(
+    ("registry_text", "missing_hook"),
+    [
+        ("hooks: []\n", "team-guard"),
+        (_shipped_registry_text_without("team-guard"), "team-guard"),
+        (_shipped_registry_text_without("subagent-start"), "subagent-start"),
+    ],
+    ids=["empty-registry", "without-team-guard", "without-context-hook"],
+)
+def test_init_with_an_incomplete_hook_registry_fails_naming_the_hook_and_leaves_settings_unchanged(
+    tmp_path, registry_text, missing_hook
+):
+    project, settings_path = _project_with_settings(tmp_path, registry_text)
+    settings_before = settings_path.read_bytes()
+    head_before = git(project, "rev-parse", "HEAD").strip()
+
+    result = run_ccpr_in_project(project, "init", "--non-interactive")
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert f"mandatory hook '{missing_hook}' is missing" in result.stderr
     _assert_init_failed_without_writing(project, settings_path, settings_before, head_before)
 
 

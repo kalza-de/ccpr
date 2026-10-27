@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
+import yaml
 
 from ccpr import credentials
 from ccpr.install.legacy import find_legacy_entries
@@ -27,19 +28,16 @@ def ccpr_root(tmp_path):
 
 
 def _healthy_settings():
+    def group(name, matcher=None):
+        group = {"hooks": [{"type": "command", "command": hook_command(name), "timeout": 30}]}
+        return dict(group, matcher=matcher) if matcher else group
+
     return {
         "hooks": {
-            "PreToolUse": [
-                {
-                    "matcher": "Bash",
-                    "hooks": [
-                        {"type": "command", "command": hook_command("team-guard"), "timeout": 15}
-                    ],
-                }
-            ],
-            "Stop": [
-                {"hooks": [{"type": "command", "command": hook_command("prompt-status"), "timeout": 30}]}
-            ],
+            "PreToolUse": [group("team-guard", "Agent|Task")],
+            "SessionStart": [group("session-start")],
+            "UserPromptSubmit": [group("prompt-status")],
+            "SubagentStart": [group("subagent-start")],
         },
         "permissions": {kind: list(rules) for kind, rules in PERMISSION_RULES.items()},
     }
@@ -153,12 +151,12 @@ def test_missing_registry_hook_in_settings_is_a_fail(ccpr_root, tmp_path):
     _write_healthy_project(ccpr_root, project_root)
     settings_path = project_root / ".claude" / "settings.json"
     data = json.loads(settings_path.read_text())
-    del data["hooks"]["Stop"]
+    del data["hooks"]["UserPromptSubmit"]
     settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     results = self_test(project_root, ccpr_root)
 
-    assert any("Stop" in r.message and "prompt-status" in r.message for r in _fails(results))
+    assert any("UserPromptSubmit" in r.message and "prompt-status" in r.message for r in _fails(results))
 
 
 def test_missing_sendmessage_deny_is_a_fail(ccpr_root, tmp_path):
@@ -846,6 +844,28 @@ def test_missing_hook_registry_is_a_fail(ccpr_root, tmp_path):
     registry_fails = [r for r in _fails(results) if r.id == "hooks-registry"]
     assert len(registry_fails) == 1
     assert REGISTRY_MISSING_REASON in registry_fails[0].message
+
+
+@pytest.mark.parametrize(
+    "drop",
+    [None, "team-guard", "subagent-start"],
+    ids=["empty-registry", "without-team-guard", "without-context-hook"],
+)
+def test_a_registry_without_a_mandatory_hook_is_a_fail_naming_it(ccpr_root, tmp_path, drop):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    registry = ccpr_root / "hooks" / "registry.yml"
+    loaded = yaml.safe_load(registry.read_text(encoding="utf-8"))
+    loaded["hooks"] = [h for h in loaded["hooks"] if drop is not None and h["name"] != drop]
+    registry.write_text(yaml.safe_dump(loaded), encoding="utf-8")
+    missing = drop or "team-guard"
+
+    results = self_test(project_root, ccpr_root)
+
+    registry_fails = [r for r in _fails(results) if r.id == "hooks-registry"]
+    assert len(registry_fails) == 1
+    assert f"mandatory hook '{missing}' is missing" in registry_fails[0].message
 
 
 def test_a_registry_hook_name_that_is_not_a_ccpr_hook_subcommand_is_a_fail_found_without_running_anything(
