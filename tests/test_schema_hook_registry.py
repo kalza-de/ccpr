@@ -1,5 +1,7 @@
 """Tests for the `hooks/registry.yml` schema (`ccpr.schema.hook_registry`)."""
 
+from pathlib import Path
+
 from ccpr.paths import data_root
 
 import pytest
@@ -137,6 +139,12 @@ def test_every_known_hook_name_is_accepted(name):
 
     assert issues == []
     assert instance.name == name
+
+
+def test_ccpr_root_fixture_registry_is_byte_identical_to_the_shipped_registry():
+    fixture = Path(__file__).parent / "fixtures" / "ccpr_root" / "hooks" / "registry.yml"
+
+    assert fixture.read_bytes() == (data_root() / "hooks" / "registry.yml").read_bytes()
 
 
 def test_shipped_registry_yml_loads_without_issues():
