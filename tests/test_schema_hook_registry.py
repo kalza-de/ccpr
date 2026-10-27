@@ -3,9 +3,10 @@
 from ccpr.paths import data_root
 
 import pytest
+import yaml
 
 from ccpr.hooks.harness import REGISTERED_HOOK_TIMEOUT_SECONDS
-from ccpr.hooknames import HOOK_KINDS
+from ccpr.hooknames import HOOK_KINDS, MANDATORY_HOOKS
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
 from ccpr.schema.loader import load_dataclass
@@ -20,53 +21,44 @@ VALID_ENTRY = {
 
 
 def test_valid_entry_loads_without_issues():
-    instance, issues = load_dataclass({"hooks": [VALID_ENTRY]}, HookRegistry)
+    instance, issues = load_dataclass(VALID_ENTRY, HookRegistryEntry)
 
     assert issues == []
-    assert instance.hooks == [
-        HookRegistryEntry(event="PreToolUse", name="team-guard", matcher="Bash", timeout=30)
-    ]
+    assert instance == HookRegistryEntry(event="PreToolUse", name="team-guard", matcher="Bash", timeout=30)
 
 
 def test_matcher_is_optional():
     entry = {"event": "Stop", "name": "team-guard", "timeout": 10}
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert issues == []
-    assert instance.hooks[0].matcher is None
+    assert instance.matcher is None
 
 
 def test_timeout_has_a_default():
     entry = {"event": "Stop", "name": "team-guard"}
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert issues == []
-    assert instance.hooks[0].timeout == 30
+    assert instance.timeout == 30
 
 
 @pytest.mark.parametrize("timeout", [0, -1, -30])
 def test_non_positive_timeout_is_rejected(timeout):
     entry = dict(VALID_ENTRY, timeout=timeout)
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert instance is None
     assert any("timeout" in i.reason for i in issues), issues
 
 
-def test_empty_hooks_list_is_valid():
-    instance, issues = load_dataclass({"hooks": []}, HookRegistry)
-
-    assert issues == []
-    assert instance.hooks == []
-
-
 def test_unknown_field_is_rejected():
     entry = dict(VALID_ENTRY, unexpected="nope")
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert instance is None
     assert any("unknown field" in i.reason for i in issues)
@@ -75,7 +67,7 @@ def test_unknown_field_is_rejected():
 def test_the_old_script_field_is_rejected():
     entry = {"event": "PreToolUse", "script": "team_guard.py"}
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert instance is None
 
@@ -83,19 +75,19 @@ def test_the_old_script_field_is_rejected():
 def test_missing_required_field_is_rejected():
     entry = {"name": "team-guard"}
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert instance is None
-    assert any(i.field_path == "hooks[0].event" for i in issues)
+    assert any(i.field_path == "event" for i in issues)
 
 
 def test_unknown_event_is_rejected():
     entry = dict(VALID_ENTRY, event="NotARealEvent")
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert instance is None
-    assert any("hooks[0].event" == i.field_path for i in issues)
+    assert any("event" == i.field_path for i in issues)
 
 
 @pytest.mark.parametrize(
@@ -119,7 +111,7 @@ def test_unknown_event_is_rejected():
 def test_unsafe_or_malformed_name_is_rejected(name):
     entry = dict(VALID_ENTRY, name=name)
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert instance is None
     assert any("name" in i.reason for i in issues), issues
@@ -128,7 +120,7 @@ def test_unsafe_or_malformed_name_is_rejected(name):
 def test_a_safe_but_unknown_name_is_rejected_naming_the_known_ones():
     entry = dict(VALID_ENTRY, name="no-such-hook")
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert instance is None
     reasons = " ".join(i.reason for i in issues)
@@ -141,10 +133,10 @@ def test_a_safe_but_unknown_name_is_rejected_naming_the_known_ones():
 def test_every_known_hook_name_is_accepted(name):
     entry = dict(VALID_ENTRY, name=name)
 
-    instance, issues = load_dataclass({"hooks": [entry]}, HookRegistry)
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert issues == []
-    assert instance.hooks[0].name == name
+    assert instance.name == name
 
 
 def test_shipped_registry_yml_loads_without_issues():
@@ -171,3 +163,70 @@ def test_shipped_registry_yml_loads_without_issues():
         assert entry.event == event
         assert entry.matcher is None
         assert entry.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
+
+
+def _mandatory_entries():
+    return [{"event": event, "name": name, "matcher": matcher} for name, event, matcher in MANDATORY_HOOKS]
+
+
+def _load_registry_file(tmp_path, hooks):
+    path = tmp_path / "registry.yml"
+    path.write_text(yaml.safe_dump({"hooks": hooks}), encoding="utf-8")
+    return load_yaml_document(path, HookRegistry)
+
+
+def test_a_registry_with_every_mandatory_hook_is_valid(tmp_path):
+    result = _load_registry_file(tmp_path, _mandatory_entries())
+
+    assert result.ok, result.issues
+
+
+def test_an_empty_registry_reports_every_mandatory_hook(tmp_path):
+    result = _load_registry_file(tmp_path, [])
+
+    assert not result.ok
+    text = " ".join(i.format() for i in result.issues)
+    assert len(result.issues) == len(MANDATORY_HOOKS)
+    for name, event, _matcher in MANDATORY_HOOKS:
+        assert name in text
+        assert event in text
+
+
+@pytest.mark.parametrize("missing", [name for name, _event, _matcher in MANDATORY_HOOKS])
+def test_a_registry_without_one_mandatory_hook_names_only_that_hook(tmp_path, missing):
+    hooks = [h for h in _mandatory_entries() if h["name"] != missing]
+
+    result = _load_registry_file(tmp_path, hooks)
+
+    assert not result.ok
+    assert len(result.issues) == 1
+    assert missing in result.issues[0].format()
+
+
+def _with_changed_entry(name, **changes):
+    return [dict(h, **changes) if h["name"] == name else h for h in _mandatory_entries()]
+
+
+@pytest.mark.parametrize(
+    ("name", "changes"),
+    [
+        ("team-guard", {"event": "PostToolUse"}),
+        ("team-guard", {"matcher": "Agent"}),
+        ("team-guard", {"matcher": None}),
+        ("session-start", {"matcher": "startup"}),
+    ],
+    ids=["other-event", "other-matcher", "no-matcher", "context-hook-with-matcher"],
+)
+def test_a_mandatory_hook_with_other_event_or_matcher_counts_as_missing(tmp_path, name, changes):
+    result = _load_registry_file(tmp_path, _with_changed_entry(name, **changes))
+
+    assert not result.ok
+    assert name in " ".join(i.format() for i in result.issues)
+
+
+def test_the_timeout_of_a_mandatory_hook_does_not_matter(tmp_path):
+    hooks = [dict(h, timeout=7) for h in _mandatory_entries()]
+
+    result = _load_registry_file(tmp_path, hooks)
+
+    assert result.ok, result.issues

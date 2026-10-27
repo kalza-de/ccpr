@@ -17,12 +17,17 @@ the name's shape (`SAFE_NAME_PATTERN`, because the name is interpolated into a
 shell command by `ccpr.install.settings.hook_command`) and then that it is in
 that mapping. A registry naming a hook this ccpr does not have is refused at
 load, before any command is built.
+
+The registry must also contain every hook in `ccpr.hooknames.MANDATORY_HOOKS`,
+each with that name, event and matcher (`timeout` is free). An empty registry,
+or one without the team guard, is refused at load, so `ccpr init` and the
+self-test both reject it.
 """
 
 from dataclasses import dataclass
 from typing import Literal
 
-from ccpr.hooknames import HOOK_KINDS, SAFE_NAME_PATTERN
+from ccpr.hooknames import HOOK_KINDS, MANDATORY_HOOKS, SAFE_NAME_PATTERN
 
 
 @dataclass
@@ -64,3 +69,11 @@ class HookRegistry:
     """Top-level `hooks/registry.yml` document (in the data root)."""
 
     hooks: list[HookRegistryEntry]
+
+    def validate(self):
+        present = {(h.name, h.event, h.matcher) for h in self.hooks}
+        return [
+            f"hooks: mandatory hook {name!r} is missing (event {event}, matcher {matcher or 'none'})"
+            for name, event, matcher in MANDATORY_HOOKS
+            if (name, event, matcher) not in present
+        ]

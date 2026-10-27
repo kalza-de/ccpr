@@ -3,7 +3,10 @@
 # needs `event` and `name` (the `ccpr hook <name>` subcommand the registered
 # command runs; the known names and whether each is a guard or a context hook
 # are in src/ccpr/hooknames.py), an optional `matcher` (PreToolUse/PostToolUse
-# only), and an optional `timeout` in seconds (default: 30).
+# only), and an optional `timeout` in seconds (default: 30). The registry must
+# contain every hook in MANDATORY_HOOKS (src/ccpr/hooknames.py) with exactly the
+# name, event and matcher listed there; `ccpr init` and the self-test refuse it
+# otherwise.
 hooks:
   - event: PreToolUse
     name: team-guard
