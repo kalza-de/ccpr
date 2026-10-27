@@ -255,7 +255,7 @@ write.
 | the main checkout has uncommitted changes | A session left it dirty (`.claude/agent-memory/` does not count) | Clean up; read the log named |
 | the main checkout is on '<branch>', the runner started on '<branch>'; on a detached HEAD; branch item/<id> is checked out | A session switched branches | Check out the starting branch |
 | a merge is in progress (or another git operation, index lock) | A session left git busy | Finish or abort it (2.2) |
-| a session changed protected paths (<paths>); a human must look | A non-engine commit touched `.ccpr-state/`, `.claude/` (not agent memory), `.ccpr-local/`, `ccpr.config.yml` or the `.ccpr` pointer, merged-in commits included | `git log -- <path>`, decide. Only a human changes these. |
+| a session changed protected paths (<paths>); a human must look | A non-engine commit touched `.ccpr-state/`, `.claude/` (not agent memory), `.ccpr-local/`, `ccpr.config.yml`, merged-in commits included | `git log -- <path>`, decide. Only a human changes these. |
 | <id> is done but item/<id> is not merged | Set `done` without a merge commit naming `(<id>)` | Check it; `close-stories` can reopen it with `item set <id> --state open` |
 | loop guard: <id> was already started in this run | An item started in this call is pickable again | Find out why it is `ready` again |
 | step 'build' was marked done by a session while <id> is still pickable | A session ran `step done` too early | Read the logs |

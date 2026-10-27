@@ -60,7 +60,7 @@ one without writing anything.
 | Project type | `web-app`, `service`, `library`, `cli`, `mobile` or `other`. Never guessed. |
 | Work-item provider | `files` (items under `.ccpr-state/workitems/`, nothing to configure) or `youtrack`. |
 | Companion level | `step`, `phase` or `exceptions`: how often the orchestrator checks in with you. Unrelated to Claude Code's own plan mode, which ccpr never sets. |
-| Regulatory | Names of packs under the ccpr checkout's `src/ccpr/data/regulatory/` (the directory does not exist yet; it is created with the first pack). A name with no pack file is refused at write time. The checkout ships no pack, so leave this empty. |
+| Regulatory | Names of packs shipped in the package under `src/ccpr/data/regulatory/` (the directory does not exist yet; it is created with the first pack). A name with no pack file is refused at write time. The package ships no pack, so leave this empty. |
 | Git host | Only if detection found no remote or an unknown one. Needs the project type. |
 | Test and lint commands | Confirm or correct the suggestions; asked outright if there are none. |
 
@@ -176,7 +176,7 @@ The constitution is the short list of rules **this project** decides on top of
 the law: where data may live, what it may run on, which licences are
 acceptable, which security practices are non-negotiable. A legal regime such
 as GDPR is not a rule; it belongs under `regulatory:` in the configuration
-(once the ccpr checkout ships a pack for it; the checkout ships no pack).
+(once the package ships a pack for it; it ships none now).
 
 - **Must** rules are never broken; a review that finds one broken fails.
   **Should** rules are advice a review may note.
@@ -214,7 +214,7 @@ six criteria, which you meet or confirm:
    another provider (manual).
 3. You confirmed that the printed configuration summary is what you want
    (manual).
-4. The setup is committed: none of `.ccpr`, `.gitmodules`, `ccpr.config.yml`,
+4. The setup is committed: none of `ccpr.config.yml`,
    `.claude/settings.json`, `.gitignore` or `.ccpr-local` is listed as
    untracked or modified in the `git status --short` the orchestrator pasted.
    Entries under `.ccpr-state/` are expected and do not count (manual).

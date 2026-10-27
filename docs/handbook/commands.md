@@ -3,9 +3,8 @@
 Every `ccpr` command: what it does, its key flags, what it writes and who may
 run it. You rarely type these yourself: the orchestrator (the main Claude Code
 session) drives the engine. The command line is for when it gets stuck, for
-debugging, and for headless or CI use. Inside a Claude Code session `ccpr` is
-on the `PATH` (the session-start hook prepends ccpr's `bin/` directory); in a
-terminal use `.ccpr/bin/ccpr <command>`.
+debugging, and for headless or CI use. `ccpr` is the installed command on your `PATH`;
+every Claude Code launch needs it there, because the hooks call it.
 
 Related: [storage](storage.md) (where files live, who commits what, the
 protection layers), [ending a run](ending-a-run.md) (abandon, end, park, drift,
@@ -17,7 +16,7 @@ runner stops).
 
 | What | Rule |
 | --- | --- |
-| Project root | `--project <dir>`, else the parent of the `.ccpr/` directory ccpr runs from. If neither works: usage error, exit `2`. |
+| Project root | The main checkout of the git repository containing `--project <dir>`, else `CLAUDE_PROJECT_DIR`, else the working directory. If none is a git repository: usage error, exit `2`. |
 | Run | `--run <id>`, else the open run bound to this session (`CCPR_SESSION_ID`), else the only open run, else an error listing the open runs. Picking the only open run also binds the session, unless `CCPR_SESSION_ID` is unset or the session is bound to a run file that is currently missing (that binding is kept). A binding to a missing or closed run counts as none. |
 | Config | `ccpr.config.yml` in the project root, if present. One that exists but is invalid makes every engine command fail with exit `1`. None at all is fine. |
 | `--json` | Machine-readable output with stable keys, where the flag exists. Not on `check`, `start`, `sprint run` and `config propose-mappings`. |
@@ -98,7 +97,7 @@ request in the agent and step texts, not enforced:
 
 - A permission prompt cannot be shown in the modes `bypassPermissions` and
   `dontAsk`; the four human-only actions are denied there. `init` writes one
-  `ask` rule per action and one for the `.ccpr/bin/ccpr` form. An env prefix, an
+  `ask` rule per action. An env prefix, an
   absolute path, a variable or `eval` can get around a rule; that is accepted
   ([ADR 0010](../adr/0010-wall-check-request.md)).
 - The sprint build step has the orchestrator run every `ccpr` command itself;
@@ -111,11 +110,9 @@ request in the agent and step texts, not enforced:
 runner's allow-list (below). A prompt cannot be answered there, so the
 human-only actions are refused. Measured with Claude Code 2.1.294: in headless
 `claude -p` sessions 16 of 16 cases were refused (the eight `ask` entries in
-`auto` and `manual` mode), the path form `.ccpr/bin/ccpr` included; in an
+`auto` and `manual` mode); in an
 interactive session in auto mode all 8 `ask` entries raised the permission
-prompt. That `.ccpr/bin/ccpr` in `manual` mode would be refused even without an
-`ask` rule is reasoned, not measured
-([live checks](../../tools/live-checks/README.md)). Ask in the ticket with `ccpr item ask` and stop with the item.
+prompt ([live checks](../../tools/live-checks/README.md)). Ask in the ticket with `ccpr item ask` and stop with the item.
 
 ## Setup and validation
 
@@ -129,8 +126,7 @@ Technical setup. Safe on every clone and in CI, idempotent, asks no
 configuration questions (that is the `project-setup` recipe). In order:
 
 1. Needs a git repository; without one it asks `Run git init now? [y/N]` on a
-   terminal, otherwise (or with `--non-interactive`) it fails. An empty `.ccpr/`
-   gets `git submodule update --init`.
+   terminal, otherwise (or with `--non-interactive`) it fails.
 2. Detects entries left by the submodule installation: a hook command in
    `.claude/settings.json` that points into `.ccpr/hooks/`, a permission rule in
    `allow` or `ask` that contains `.ccpr/bin/ccpr`, a `.ccpr` submodule path in
@@ -177,7 +173,7 @@ Validates recipes, phase manifests, step files and agent definitions against
 their schemas, including cross-field rules (a phase's `gate_by` agent may not
 be in its own `team`).
 
-- **No paths:** the ccpr checkout's `src/ccpr/data/recipes/`, `src/ccpr/data/phases/`, `src/ccpr/data/agents/`, the
+- **No paths:** the recipes, phases and agents shipped in the installed package, the
   project's work-item files, the cross-file resolver (unknown `use`/`handoff`/
   agent references, duplicate ids, missing or orphaned step files, stale
   `based_on` copies as warnings) and work-item cross-checks (parent not an epic,
@@ -205,8 +201,8 @@ ccpr start [claude-args...]
 Opens an interactive Claude Code session in the project root whose first message
 makes the orchestrator report where the project stands. Extra arguments go to
 `claude` unchanged; the process replaces itself with `claude`. Needs a terminal
-(else exit `2`), `claude` on the `PATH` (else `1`) and the `.ccpr/` layout (else
-`2`). Plain `claude` still works; this is a convenience.
+(else exit `2`), `claude` on the `PATH` (else `1`) and a git repository as project root
+(else `2`). Plain `claude` still works; this is a convenience.
 
 ## Configuration: `ccpr config`
 

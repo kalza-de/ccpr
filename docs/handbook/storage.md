@@ -21,7 +21,7 @@ and repairing a run see [ending a run](ending-a-run.md).
 
 | Place | What lives there | In git? | Written by |
 | --- | --- | --- | --- |
-| **A. The ccpr checkout** (`.ccpr/` in your project) | The framework: engine, hooks, recipes, phases, agents, schemas | Its own repo, a git submodule of your project | Nobody inside your project. You update it with `git submodule`. |
+| **A. The installed package** (`ccpr`, once per machine) | The framework: engine, hooks, recipes, phases, agents, schemas | Not in your project; installed with `uv tool` (or `pipx`) | Nobody inside your project. You update it by installing a new tag ([updating ccpr](commands.md#updating-ccpr)). |
 | **B. The project repo** | Run state, work items, inbox, configuration, the project's own recipes, agent memory, rules, documents | Yes, the project's own repo | The engine, you, the main session, subagents |
 | **C. Local only** | Session bindings, the inbox "seen" marker, sprint runner logs, credentials, lock and temp files | Never committed | The engine |
 | **D. Item worktrees** | One linked git worktree per item built in the sprint build | Linked worktrees of the project repo, outside the project folder | Orchestrator and `senior-developer` (plain git) |
@@ -31,27 +31,27 @@ state of the work is committed with the project, so git history is the audit
 trail (B). Everything personal, machine-specific or secret stays out of the
 repo (C).
 
-## A. The ccpr checkout
+## A. The installed package
 
-| Path (inside the checkout) | Content |
+The layout of the ccpr source tree; the files under `src/ccpr/data/` ship inside the package.
+
+| Path (in the ccpr source tree) | Content |
 | --- | --- |
-| `bin/ccpr` | The CLI entry point |
-| `src/ccpr/` | Engine, CLI, schemas, hook logic, installer (PyYAML is a declared dependency) |
+| `src/ccpr/` | Engine, CLI (`ccpr` and `ccpr hook <name>`), schemas, hook logic, installer (PyYAML is a declared dependency) |
 | `src/ccpr/data/agents/*.md` | The 15 shipped subagent definitions. `ccpr init` copies them into the project. |
 | `src/ccpr/data/recipes/*.md` | Shipped recipes: `tutor`, `bugfix`, `inbox-triage`, `project-setup`, `software-project` |
 | `src/ccpr/data/phases/<id>/` | Reusable phases (`manifest.md` plus one file per step) |
 | `src/ccpr/data/regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`. The directory does not exist yet; it is created with the first pack. |
 | `src/ccpr/data/orchestrator/BRIEF.md` | The brief injected at session start |
-| `hooks/*.py` | Hook entry scripts |
 | `src/ccpr/data/hooks/registry.yml` | The list of what `init` registers |
 | `schemas/*.schema.json` | JSON Schemas generated from the code, for editor support |
 | `docs/adr/` | Design decisions, see the [index](../adr/README.md) |
 
 ### How the project points at it
 
-- **By location.** The project root is the parent of a directory named
-  exactly `.ccpr`. With any other layout, pass `--project <dir>` to the
-  commands that act on a project.
+- **By location.** The project root is the main checkout of the git
+  repository that contains `--project <dir>`, else `CLAUDE_PROJECT_DIR`, else
+  the working directory.
 - **By hooks.** `init` writes entries of the form `ccpr hook <name> || {...}`
   into `.claude/settings.json`; the first `ccpr` on `PATH` is used. A guard
   hook maps every non-zero exit other than 2 (`ccpr` missing from `PATH`, a
@@ -79,13 +79,13 @@ repo (C).
 
 ### Where recipes, phases and agents are loaded from
 
-In this order: the ccpr checkout, every path under `recipe_sources` in
+In this order: the installed package, every path under `recipe_sources` in
 `ccpr.config.yml` (relative to the project root), then `.ccpr-local/` in the
 project. A project may add new recipe and phase ids but never redefine an
-existing one. Agents load only from the checkout's `src/ccpr/data/agents/`; `.ccpr-local/`
+existing one. Agents load only from the package's `src/ccpr/data/agents/`; `.ccpr-local/`
 can refer to existing agents but cannot add new ones. Put process changes in
-`.ccpr-local/`, never inside `.ccpr/`: it is a git submodule, updated with
-`git submodule`, never edited by hand.
+`.ccpr-local/`, never inside the installed package: it is replaced on every
+update.
 
 ## B. The project repo
 
@@ -166,7 +166,7 @@ with no commits of its own looks merged.
 
 | Path | Content | Why it is not committed |
 | --- | --- | --- |
-| `.claude/agents/<name>.md` | Plain-file copies of the 15 shipped agents (never symlinks) | They are copies of `.ccpr/src/ccpr/data/agents/`; every clone re-creates them with `init`. `init` also removes a copy whose source agent no longer exists. |
+| `.claude/agents/<name>.md` | Plain-file copies of the 15 shipped agents (never symlinks) | They are copies of the package's `src/ccpr/data/agents/`; every clone re-creates them with `init`. `init` also removes a copy whose source agent no longer exists. |
 | `.gitignore`, managed block | A block between `# >>> ccpr managed >>>` and `# <<< ccpr managed <<<` listing each copied agent file individually | The directory is not ignored as a whole, because a project may keep its own agents there. The block lives in the committed `.gitignore`; `init` rewrites only that block. |
 
 Never adapt an agent definition in a project: `init` overwrites every copy with
@@ -181,9 +181,8 @@ guard blocks any other subagent.
 
 `init` commits only its `.ccpr-state` scaffold (the `.gitkeep` files and the
 two `.gitignore` files in `.ccpr-state/` and `.ccpr-state/inbox/incoming/`) as
-`chore(ccpr): init state directories`. The `.ccpr` submodule pointer is
-committed once, in the setup commit; after a later `git submodule update` you
-commit it yourself.
+`chore(ccpr): init state directories`. Everything else `init` changes (for
+example `.claude/settings.json`) is left for you to commit.
 
 ## C. Local only
 
@@ -212,8 +211,8 @@ worktrees. These files are personal and machine-local.
 | `CCPR_SESSION_ID` | The session id. Without it a run is selected but not bound, and `runs select` fails with exit 2. | Session-start hook |
 | `CCPR_CONFIG_DIR` | Overrides the credentials directory | You |
 
-The session-start hook also puts the checkout's `bin/` on the session's `PATH`
-(via `CLAUDE_ENV_FILE`), so a session runs a bare `ccpr` from any directory.
+The installed `ccpr` must be on the `PATH` of every Claude Code launch: the
+hooks call `ccpr hook <name>` and fail closed without it.
 
 ccpr does not touch your user-level `~/.claude/`; `init` writes only inside
 the project. The only file ccpr writes outside the project is the credentials
@@ -270,9 +269,8 @@ Context hooks never block. Who may run which `ccpr` command is in
 - deny: `SendMessage`, `Edit(.ccpr-state/runs/**)`,
   `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)` (an
   `Edit` rule also stops the Write tool and a Bash redirect into the path);
-- ask: `decide`, `runs abandon`, `runs upgrade` and `gate-manual`, each as
-  `Bash(ccpr <action>:*)` and as `Bash(.ccpr/bin/ccpr <action>:*)` (eight
-  rules);
+- ask: `decide`, `runs abandon`, `gate-manual` and `config pin-version`, each as
+  `Bash(ccpr <action>:*)` (four rules);
 - allow: `Bash(ccpr:*)`.
 
 Everything else in the project is not blocked by a hook. A change to
@@ -285,7 +283,7 @@ and that nothing writes to `.git/`, are requests in the agent and step texts.
 
 The build step tells the main session not to merge a branch that touches
 `.ccpr-state/`, `.claude/` (except `.claude/agent-memory/`), `.ccpr-local/`,
-`ccpr.config.yml` or the `.ccpr` pointer, and to ask a human instead. The
+`ccpr.config.yml`, and to ask a human instead. The
 sprint runner stops if a commit that is not an engine commit
 (`chore(ccpr): ...`) changed any of those paths. Agent memory is exempt and
 never counts as a dirty checkout. See [ending a run](ending-a-run.md).

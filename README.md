@@ -170,7 +170,7 @@ Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
   - Each instinct is its own commit with an `Instinct:` trailer
     (`Instinct-Revoked:` reverses one).
   - A change to the process under `.ccpr-local/` is only proposed in the
-    report for the human to decide; never a file inside `.ccpr/`.
+    report for the human to decide; never a file of the installed package.
   - It writes `docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
     the phase's exit check, and shows the human a short list of what was
     written.
