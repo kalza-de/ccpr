@@ -400,10 +400,33 @@ new). It takes effect immediately, not at a phase boundary.
 | Run is closed | Refused. |
 | Recipe or current phase no longer exists | Exit `1`, nothing written; the message names `runs abandon` and a restart with `runs start ... --at-phase`. |
 
-There is no `ccpr update`: you update ccpr with `git submodule update`, commit
-the pointer, then confirm each drifted open run. A change to a project recipe
-under `.ccpr-local/` is not drift (`recipe_version` is recorded, never
-compared). Drift in general: [ending a run](ending-a-run.md).
+### Updating ccpr
+
+There is no `ccpr update`: ccpr is a package, so you update it with the
+installer. Run the install command again with the new tag; it replaces the
+installed version (checked with `uv tool install` 0.12):
+
+```sh
+uv tool install "git+ssh://git@<git-host>/<org>/ccpr.git@<new-tag>"
+ccpr --version
+```
+
+Then, in each project:
+
+1. `ccpr init`: re-copies the agents and merges any new hook registrations and
+   permission rules.
+2. `ccpr config pin-version` (human only, a permission prompt in a session):
+   records the installed version as `ccpr_version` in `ccpr.config.yml`.
+   Commit the change.
+
+Open runs keep the version they started under. A ccpr newer than the project's
+`ccpr_version` only warns (session start, `runs start`). A ccpr older than the
+project's `ccpr_version` is refused with exit `4` at `runs start`, and a
+ccpr older than the version an open run started under is refused with exit `4`
+by every command that acts on that run. Install the newer tag again, or end
+the run with [`runs abandon`](#ccpr-runs-abandon). A change to a project recipe
+under `.ccpr-local/` is not a version change (`recipe_version` is recorded,
+never compared).
 
 ### `ccpr runs abandon`
 

@@ -4,10 +4,10 @@ ccpr is a process framework for Claude Code. Recipes (a bugfix, a
 tutor session, a full software project) define phases, teams of
 subagents, exit criteria and a definition of done. A deterministic
 engine computes the next step from a per-run state file, and hooks
-enforce the rules. It is installed *into* a project as a git submodule
-at `.ccpr/` and never writes to your Claude Code configuration beyond
-what `init` merges (below). You talk to Claude in natural language; a
-small `ccpr` CLI exists for install/update and as an escape hatch.
+enforce the rules. It is a Python package, installed once per machine,
+and never writes to your Claude Code configuration beyond what `init`
+merges (below). You talk to Claude in natural language; a small `ccpr`
+CLI exists for setup and as an escape hatch.
 
 **Full documentation: the [handbook](docs/handbook/README.md)** (storage,
 command reference, ending a run, one guide per recipe). Vision, principles
@@ -16,9 +16,25 @@ and terms: [concept](docs/concept.md). Design decisions:
 
 ## Install
 
+One install per machine, from a git tag while ccpr is not published
+(`pipx install` works the same way):
+
 ```sh
-git submodule add <url> .ccpr && .ccpr/bin/ccpr init
+uv tool install "git+ssh://git@<git-host>/<org>/ccpr.git@<tag>"
+ccpr --version
 ```
+
+Then, in each project and in each clone of it:
+
+```sh
+ccpr init
+```
+
+The installed `ccpr` must be on the `PATH` of every Claude Code launch:
+the hooks that `init` registers call `ccpr hook <name>`. If `uv` put it
+somewhere your launcher does not see, run `uv tool update-shell` and
+start a new shell. Where the package comes from is a user-local matter and
+never appears in a project file.
 
 `init` is technical setup only, safe to run on every clone and in CI:
 
@@ -37,9 +53,7 @@ git submodule add <url> .ccpr && .ccpr/bin/ccpr init
 - ends with a self-test of its own writes and exits non-zero if
   anything looks off.
 
-A second run is idempotent. ccpr commits the `.ccpr` submodule pointer once,
-in the setup commit; after a later `git submodule update` or version bump,
-the human commits it. A project's own agents in `.claude/agents/` stay
+A second run is idempotent. A project's own agents in `.claude/agents/` stay
 untouched, but ccpr cannot use them: recipes can only name ccpr's own
 agents, and the team guard blocks any other subagent. Flags, exit codes and
 every check: [`ccpr init`](docs/handbook/commands.md#ccpr-init).
@@ -47,9 +61,46 @@ every check: [`ccpr init`](docs/handbook/commands.md#ccpr-init).
 Interactive configuration is a separate recipe (`project-setup`), not part
 of `init`.
 
+### Update
+
+Install the new tag with the same `uv tool install` command, then run
+`ccpr init` and, as a human, `ccpr config pin-version`. What happens to open
+runs: [Updating ccpr](docs/handbook/commands.md#updating-ccpr).
+
+### Migrating from the submodule installation
+
+For a project that has ccpr as a `.ccpr` submodule. Do it in a terminal,
+with no Claude session running in the project, and in this order:
+
+1. Close or abandon every open run.
+2. Install the package (above) and check `ccpr --version`.
+3. Remove the old hook entries (commands that point into `.ccpr/hooks/`) and
+   the `Bash(.ccpr/bin/ccpr ...)` permission rules from
+   `.claude/settings.json`. Commit.
+4. Only then remove the submodule, and commit:
+
+   ```sh
+   git submodule deinit -f .ccpr
+   git rm -f .ccpr
+   rm -rf .git/modules/.ccpr
+   ```
+
+5. `ccpr init`, review `git diff .claude/settings.json`, then
+   `ccpr config pin-version` (human), and commit.
+
+Never the other way round: with the submodule gone and the old hook entries
+still in place, every hook command fails and blocks each prompt. `ccpr init`
+also stops while any of these entries is left
+([`ccpr init`](docs/handbook/commands.md#ccpr-init), step 2).
+
+If a session is already locked up that way, start it once with
+`claude --settings '{"disableAllHooks": true}'` and repair the settings
+file. This switches off the team guard too: use it only to repair. Without
+a session, edit `.claude/settings.json` in a terminal.
+
 ## Starting a session
 
-Plain `claude` works as before. `.ccpr/bin/ccpr start [claude-args...]`
+Plain `claude` works as before. `ccpr start [claude-args...]`
 is the optional way to have the orchestrator greet first: it replaces
 itself with an interactive `claude` in the project root, whose first
 message asks for the project state. It needs a terminal.
@@ -193,7 +244,7 @@ authors:
 ## Requirements
 
 - Python >= 3.10
-- PyYAML (declared in `pyproject.toml`); with the `.ccpr` submodule, the `python3` on PATH that runs the hooks needs it too
+- PyYAML (declared in `pyproject.toml`, installed with the package)
 - git
 
 Set `CCPR_DEBUG=1` to print a full traceback when a command hits an unexpected (non-engine) error; the one-line message and exit code `1` stay the same.
