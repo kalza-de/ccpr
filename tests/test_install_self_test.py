@@ -29,8 +29,8 @@ def ccpr_root(tmp_path):
 
 def _healthy_settings():
     def group(name, matcher=None):
-        group = {"hooks": [{"type": "command", "command": hook_command(name), "timeout": 30}]}
-        return dict(group, matcher=matcher) if matcher else group
+        entry = {"hooks": [{"type": "command", "command": hook_command(name), "timeout": 30}]}
+        return dict(entry, matcher=matcher) if matcher else entry
 
     return {
         "hooks": {
