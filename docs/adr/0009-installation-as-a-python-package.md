@@ -1,6 +1,6 @@
 # 0009 Installation as a Python package
 
-- Status: Accepted, not yet implemented (target state)
+- Status: Accepted, implemented
 - Date: 06.10.2026
 - Supersedes: [ADR 0006](0006-installation-model.md)
 
