@@ -125,7 +125,9 @@ request in the agent and step texts, not enforced:
 
 **Unattended sessions.** The headless sessions of `sprint run` run with the
 runner's allow-list (below). A prompt cannot be answered there, so the
-human-only actions are refused. Measured with Claude Code 2.1.294: in headless
+human-only actions are refused. Measured with Claude Code 2.1.294 and the
+earlier set of eight `ask` rules (four actions, each in the `ccpr` and the
+`.ccpr/bin/ccpr` form): in headless
 `claude -p` sessions 16 of 16 cases were refused (the eight `ask` entries in
 `auto` and `manual` mode); in an
 interactive session in auto mode all 8 `ask` entries raised the permission
