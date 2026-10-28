@@ -102,7 +102,7 @@ request in the agent and step texts, not enforced:
 
 | Commands | Who | How |
 | --- | --- | --- |
-| `decide`, `runs abandon`, `gate-manual` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
+| `decide`, `runs abandon`, `gate-manual`, `config pin-version` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
 | `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
 | `item add`, `item set`, `milestone add` | main session or a human terminal | request |
