@@ -110,6 +110,7 @@ request in the agent and step texts, not enforced:
 | `item resolve` | `senior-developer` and the main session | request |
 | `item accept`, `item reject` | main session | request |
 | `config write`, `config propose-mappings` | main session | request; a config change fails the gate criterion `unchanged` |
+| `config pin-version` | the human only | permission prompt (`ask` rule), see the first row |
 | `status`, `next`, `roadmap`, `runs` (list), `inbox` (list), `item show\|list`, `milestone list`, `sprint list\|next-item`, `config detect\|show`, `check`, `init`, `start` | everyone | open |
 
 - A permission prompt cannot be shown in the modes `bypassPermissions` and
@@ -225,7 +226,7 @@ makes the orchestrator report where the project stands. Extra arguments go to
 
 ## Configuration: `ccpr config`
 
-`ccpr config <detect|write|show|propose-mappings>`. Root as for `init`; no
+`ccpr config <detect|write|show|propose-mappings|pin-version>`. Root as for `init`; no
 `--run`. Credentials: see [storage](storage.md).
 
 ### `ccpr config detect`
@@ -300,6 +301,28 @@ tracker's own values.
   state.
 - No token or URL argument, writes nothing, exit `1` without a config or with
   another provider, no `--json`.
+
+### `ccpr config pin-version`
+
+```
+ccpr config pin-version [--project <dir>] [<version>]
+```
+
+Sets `ccpr_version` in `ccpr.config.yml`, the version this project expects.
+It is the only command that sets it. Human only: an `ask` rule makes Claude
+Code prompt for it.
+
+- Without `<version>` it pins the installed ccpr version; with one, that
+  version. It must be a valid version (looks like `0.4.0`). With no
+  installed ccpr distribution found (`unknown`) there is no default, so pass
+  one.
+- It needs an existing, valid config and keeps its other settings: no
+  config, a symlinked or an invalid one is refused.
+- Prints `pinned ccpr_version <version> in <path>`. The file is written, not
+  committed.
+
+Exit: `0` ok; `1` no valid version to pin, or no usable config (nothing
+written); `2` no project root or `--project` not a directory.
 
 ## Runs
 
