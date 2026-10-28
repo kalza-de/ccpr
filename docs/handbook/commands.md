@@ -426,7 +426,8 @@ your tracker login; repeating with the same item completes a failed mirror.
 
 There is no `ccpr update`: ccpr is a package, so you update it with the
 installer. Run the install command again with the new tag; it replaces the
-installed version (checked with `uv tool install` 0.12):
+installed version (checked with `uv tool install` 0.12 against a local git
+URL, `git+file://`, not against a remote):
 
 ```sh
 uv tool install "git+ssh://git@<git-host>/<org>/ccpr.git@<new-tag>"
