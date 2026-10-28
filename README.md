@@ -244,7 +244,7 @@ authors:
 ## Requirements
 
 - Python >= 3.10
-- PyYAML (declared in `pyproject.toml`, installed with the package)
+- PyYAML and packaging (declared in `pyproject.toml`, installed with the package)
 - git
 
 Set `CCPR_DEBUG=1` to print a full traceback when a command hits an unexpected (non-engine) error; the one-line message and exit code `1` stay the same.
