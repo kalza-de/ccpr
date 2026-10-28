@@ -40,8 +40,9 @@ ccpr is built so that an interruption normally leaves nothing to clean up.
   guess whether an interrupted command or a hand edit caused it; it warns on
   every read and the next writing command commits the file as it is
   (section 2.1).
-- **Version drift.** A run pins the ccpr checkout it started under. If the
-  checkout moved, commands that advance the run refuse with exit 4 (2.3).
+- **Version mismatch.** A run records the ccpr version it started under. If
+  the installed ccpr is older, or the run's recipe or phase is gone from it,
+  commands that advance the run refuse with exit 4 (2.3).
 
 **Who runs a repair.** Inside Claude Code, the deny rule on
 `.ccpr-state/runs/**` can refuse a repair that writes a run file; run it with
@@ -77,26 +78,34 @@ A run id looks like `bugfix-3f2a`; its file is `.ccpr-state/runs/bugfix-3f2a.md`
 | Conflict in `milestones.yml`, `sprints.yml` or an inbox entry | Ordinary git conflict. | YAML files: keep the entries of both lists. Inbox entries with the same fingerprint: keep one file, set `occurrences` to the sum. |
 | Writing command with an `item/<id>` branch checked out (or `--project <worktree>`) | `branch item/<id> is checked out in <dir> -- ccpr commits its state on the checked-out branch, so run ccpr in the main checkout, never in an item's worktree` | Check out the integration branch in the main checkout, or run ccpr from there. |
 
-### 2.3 The ccpr checkout moved (drift)
+### 2.3 The installed ccpr cannot continue the run
 
-`ccpr status` and the session start show `ccpr drift:`. `step done`,
-`outcome`, `gate`, `decide`, `runs bind`, `sprint start` and `sprint run`
-refuse with exit 4 and write nothing:
+`ccpr status` shows a `ccpr versions:` line (installed, project pin, version the
+run started under). `step done`, `outcome`, `gate`, `gate-manual`, `decide`,
+`runs bind`, `sprint start` and `sprint run` refuse with exit 4 and write
+nothing in two cases.
+
+The installed ccpr is older than the version the run started under:
 
 ```
-ccpr is at <sha> but run '<id>' was started under <sha>: a human confirms that the run continues under the current ccpr with `ccpr runs upgrade --run <id>`, or ends it with `ccpr runs abandon <id> --reason <why>` and continues with `ccpr runs start <recipe> [--work-item <id>] --at-phase <phase> --reason <why>`
+run '<id>' needs ccpr >= <run-version>, installed is <installed>; a human ends it with `ccpr runs abandon <id> --reason <why>`
 ```
 
-- **Continue:** `ccpr runs upgrade --run <id>` re-pins `ccpr_ref` and
-  `recipe_version` in one commit (`chore(ccpr): <run> upgrade`). Exit 3
-  (`no drift`) when there is nothing to do.
+- **Continue:** install the newer tag again (see
+  [Updating ccpr](commands.md#updating-ccpr)). Nothing in the run changes.
 - **Give up:** abandon, then `ccpr runs start <recipe> --work-item <id>
   --at-phase <phase> --reason <why>` (also `--iteration` for a
   `repeat: per-sprint` phase).
-- **Recipe or phase gone from the current ccpr:** `runs upgrade` refuses too
-  (exit 1, nothing written); the message names abandon plus `--at-phase`. If
+
+The recipe or the current phase is gone from the installed ccpr (`next` and
+the commands above refuse; `status` shows it):
+
+- The message names `ccpr runs abandon` plus a restart with `--at-phase`. If
   the recipe is gone, pick an existing one.
-- A closed run never drifts.
+
+A newer ccpr never refuses a run. A closed run is never refused. A run file
+written before `ccpr_version` existed (legacy field `ccpr_ref`) skips the
+version check but not the recipe and phase check.
 
 ### 2.4 Tracker and work-item gaps
 
@@ -136,8 +145,8 @@ Use `ccpr runs`, then `ccpr runs select <run-id>` (main session; needs
 ## 3. Ending a run
 
 A run ends in exactly one of the ways below. There is deliberately no
-`ccpr runs close`. A session cannot end a run on its own: `decide`,
-`runs abandon` and `runs upgrade` are human-only (a permission prompt in the
+`ccpr runs close`. A session cannot end a run on its own: `decide`
+and `runs abandon` are human-only (a permission prompt in the
 main session, denied where no prompt can be shown, such as the runner's headless sessions; see
 [commands](commands.md)). For `decide`, in auto mode with Claude Code 2.1.294, the
 prompt was also observed inside a subagent, and headless `claude -p` sessions refused all cases that were
@@ -269,7 +278,7 @@ is found (`CCPR_CLAUDE_BIN`, then `PATH`); the run is not open or not at a
 step that declares `unattended: true`; no sprint is recorded; the tracker
 cannot write `open`, `in-progress`, `resolved` and `done` (with `youtrack`:
 missing `state_map` entries, each named); or the checkout is not clean on a
-branch, git is busy, or an `item/*` branch is checked out. A drifted run gives
+branch, git is busy, or an `item/*` branch is checked out. A run the installed ccpr cannot continue gives
 exit 4. A non-positive `--timeout` or a missing `ccpr.config.yml` is a usage
 error (exit 2).
 
@@ -290,7 +299,8 @@ error (exit 2).
 | the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |
 | was created, but marking work item / was updated, but marking work item | The repair in the message |
 | closed, but updating work item | Fix the tracker, then `ccpr item set <id> --state done` or `open` |
-| ccpr is at <sha> but run ... was started under <sha> | `ccpr runs upgrade --run <id>`, or abandon and `runs start --at-phase` |
+| run ... needs ccpr >= ..., installed is ... | Install the newer tag, or abandon and `runs start --at-phase` |
+| no longer has the recipe / phase ... that run ... needs | `ccpr runs abandon`, then `runs start --at-phase` |
 | is checked out in ... never in an item's worktree | Check out the integration branch in the main checkout |
 | is already closed / not open | The run has ended; start a new one (3.5) |
 | is already 'done' -- cannot start a run against it | `ccpr item set <id> --state open` first |

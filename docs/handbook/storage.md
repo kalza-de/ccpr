@@ -68,14 +68,17 @@ The layout of the ccpr source tree; the files under `src/ccpr/data/` ship inside
   reproduction command `ccpr hook <name> </dev/null`. That stderr is discarded
   on exit 0 as well, so a context hook's notices on stderr (`subagent-start`
   writes its degrade line there) no longer reach even the debug log.
-- **By a pinned version.** A run file records `ccpr_ref`, the `HEAD` commit of
-  the checkout when the run started. If the checkout's `HEAD` differs while
-  the run is open (drift), `status` and the session start warn, and every
-  command that advances the run refuses with exit code 4 until a human runs
-  `ccpr runs upgrade`. Closed runs never drift.
+- **By the installed version.** A run file records `ccpr_version`, the version
+  of the installed ccpr when the run started. While the run is open, every
+  command that advances it refuses with exit code 4 if the installed ccpr is
+  older than that version; a newer ccpr is fine. The project's `ccpr_version`
+  in `ccpr.config.yml` is checked the same way at `runs start` (older: exit 4,
+  newer: warning). A run file written before `ccpr_version` existed carries the
+  legacy field `ccpr_ref` instead and skips this check. See
+  [Updating ccpr](commands.md#updating-ccpr).
 - **By a recorded recipe version.** The run file also stores `recipe_version`.
   It is only written and displayed, never compared. Editing a recipe under
-  `.ccpr-local/` therefore causes no drift and takes effect immediately.
+  `.ccpr-local/` therefore changes no version and takes effect immediately.
 
 ### Where recipes, phases and agents are loaded from
 
@@ -96,7 +99,7 @@ per write, containing only the files that write touched. ccpr never pushes.
 
 | Path | Content | Written by |
 | --- | --- | --- |
-| `.ccpr-state/runs/<recipe>-<4 hex>.md` | One file per run. The frontmatter is the state (phase, iteration, steps done, decisions, last gate verdict, work item, sprint, base commits, `ccpr_ref`). The body is empty at start; the engine carries it over unchanged. | The engine only |
+| `.ccpr-state/runs/<recipe>-<4 hex>.md` | One file per run. The frontmatter is the state (phase, iteration, steps done, decisions, last gate verdict, work item, sprint, base commits, `ccpr_version`). The body is empty at start; the engine carries it over unchanged. | The engine only |
 | `.ccpr-state/workitems/wi-<6 hex>.md` | One work item per file (frontmatter plus body). `files` provider only. | `ccpr item ...` |
 | `.ccpr-state/milestones.yml` | All milestones. `files` provider only. | `ccpr milestone add` |
 | `.ccpr-state/sprints.yml` | Known sprints (`<KEY> Sprint <N>`). `files` provider only. | `ccpr sprint start` |

@@ -7,8 +7,8 @@ debugging, and for headless or CI use. `ccpr` is the installed command on your `
 every Claude Code launch needs it there, because the hooks call it.
 
 Related: [storage](storage.md) (where files live, who commits what, the
-protection layers), [ending a run](ending-a-run.md) (abandon, end, park, drift,
-runner stops).
+protection layers), [ending a run](ending-a-run.md) (abandon, end, park, version
+mismatch, runner stops).
 
 ## Rules for all commands
 
@@ -23,8 +23,8 @@ runner stops).
 
 The session-start hook exports `CCPR_SESSION_ID`; in a plain terminal it is
 not set. `--run` only matters for commands that act on an existing run:
-`status`, `next`, `step done`, `outcome`, `gate`, `gate-manual`, `decide`, `runs bind`,
-`runs upgrade` and `sprint start|next-item|run`. Everywhere else it is accepted
+`status`, `next`, `step done`, `outcome`, `gate`, `gate-manual`, `decide`, `runs bind`
+and `sprint start|next-item|run`. Everywhere else it is accepted
 and ignored (`runs`, `runs start`, `runs select`, `runs abandon`, `inbox`,
 `item`, `milestone`, `roadmap`, `sprint list`).
 
@@ -46,15 +46,32 @@ help (exit `0`), an unknown command exits `2`, `ccpr --version` prints
 | `0` | OK. |
 | `1` | Engine or validation error, a recorded `failed` gate verdict, an unexpected error (one line; `CCPR_DEBUG=1` adds the traceback). |
 | `2` | Usage error: bad flags, no project root, several open runs and no `--run`, a partial or misdirected `gate --judge`, `runs select` without `CCPR_SESSION_ID`. |
-| `3` | Nothing to do: no open run, `check` found no files, `runs upgrade` without drift, `sprint next-item` with nothing pickable. |
-| `4` | A human must confirm first: the ccpr checkout moved since the run started (below). |
+| `3` | Nothing to do: no open run, `check` found no files, `sprint next-item` with nothing pickable. |
+| `4` | The installed ccpr cannot go on: it is older than the project's or the run's `ccpr_version`, or the run's recipe or phase is gone (below). |
 | `130` | `sprint run` only: interrupted. |
 
-Exit `4` means **drift**: the ccpr checkout is no longer at the commit the run
-was started under. `step done`, `outcome`, `gate`, `decide`, `runs bind`,
-`sprint start` and `sprint run` then refuse before writing anything. A human
-confirms with [`runs upgrade`](#ccpr-runs-upgrade) or ends the run with
-[`runs abandon`](#ccpr-runs-abandon). See [ending a run](ending-a-run.md).
+Exit `4` means the installed ccpr and the project or run do not match:
+
+- **Older than the project's pin.** `runs start` refuses when the installed
+  version is older than `ccpr_version` in `ccpr.config.yml`
+  (`check_installed_version_against_pin`). Install the newer tag, or have a
+  human set the pin with `ccpr config pin-version`.
+- **Older than the run.** A run records the installed version as `ccpr_version`
+  when it starts. `step done`, `outcome`, `gate`, `gate-manual`, `decide`,
+  `runs bind`, `sprint start` and `sprint run` refuse before writing anything
+  when the installed version is older than that
+  (`refuse_when_run_cannot_continue`). Install the newer tag again, or end the
+  run with [`runs abandon`](#ccpr-runs-abandon).
+- **Recipe or phase gone.** The same commands, and `next`, refuse when the
+  installed ccpr no longer has the run's recipe or current phase
+  (`recipe_or_phase_gone`). The message names `runs abandon` and a restart with
+  `runs start <recipe> --at-phase <phase> --reason <why>`.
+
+A ccpr that is newer than the project's pin only warns (session start,
+`runs start`). A run file written before `ccpr_version` existed carries only the
+legacy `ccpr_ref`; for it the version check is skipped, the recipe and phase
+check still applies. See [ending a run](ending-a-run.md) and
+[Updating ccpr](#updating-ccpr).
 
 ### Writes, commits and the git guard
 
@@ -85,7 +102,7 @@ request in the agent and step texts, not enforced:
 
 | Commands | Who | How |
 | --- | --- | --- |
-| `decide`, `runs abandon`, `runs upgrade`, `gate-manual` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
+| `decide`, `runs abandon`, `gate-manual` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
 | `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
 | `item add`, `item set`, `milestone add` | main session or a human terminal | request |
@@ -297,9 +314,9 @@ effective team, status, next action, open decisions, deferred items, gate
 attempts, last verdict, how the run was selected, inbox counters (and a line when
 files wait in `incoming/`), and for a run with an epic the epic, its open items
 and overdue milestones. A tracker problem becomes a one-line notice. A
-`ccpr drift:` line appears when the ccpr checkout moved (`--json`:
-`ccpr_drift`, else `null`); only an open run drifts. Works for a closed run via
-`--run`. Read-only.
+`ccpr versions:` line names the installed version, the project's pin and the
+version the run started under (`--json`: `ccpr_versions` with `installed`,
+`expected`, `run`). Works for a closed run via `--run`. Read-only.
 
 ### `ccpr next`
 
@@ -309,8 +326,8 @@ ccpr next [--project <dir>] [--run <run-id>] [--json]
 
 Only the next action: steps (with agents and step documents, unattended ones
 marked), an outcome to record, a due gate, a pending decision or the definition
-of done. Exit `1` for a closed run. Names drift only when the run's recipe or
-phase no longer exists. Read-only.
+of done. Exit `1` for a closed run. Refuses with exit `4` when the run's recipe
+or phase no longer exists. Read-only.
 
 ### `ccpr runs`
 
@@ -341,7 +358,8 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
 | `--iteration <n>` | With `--at-phase` on a `repeat: per-sprint` phase: the iteration (`0` or more, required there). Elsewhere omit it or give `0`. Needs `--at-phase`. |
 | `--reason <text>` | Why it starts late. Required with `--at-phase`, refused without. |
 
-- Creates the run file, pins `recipe_version` and `ccpr_ref` (ccpr's `HEAD`),
+- Creates the run file, pins `recipe_version`, records the installed ccpr version as
+  `ccpr_version`,
   records the iteration and run base (the project's `HEAD`) and the content
   tree of the working tree at that moment (what `unchanged` compares
   against), and commits
@@ -378,23 +396,6 @@ Gives a run of a `work_item.mode: later` recipe its work item (typically the
 epic) once it exists. One time only; validated like `runs start`. Commits
 `chore(ccpr): <run> bind`, then sets the item `in-progress` and assigns it to
 your tracker login; repeating with the same item completes a failed mirror.
-
-### `ccpr runs upgrade`
-
-```
-ccpr runs upgrade [--run <run-id>] [--json]
-```
-
-**Human only.** Confirms that a run continues under the ccpr checkout as it is
-now: sets `ccpr_ref` to the checkout's `HEAD` and `recipe_version` to the recipe
-as it resolves now, in one commit `chore(ccpr): <run> upgrade` (body: old and
-new). It takes effect immediately, not at a phase boundary.
-
-| Case | Result |
-| --- | --- |
-| Run started under the current `HEAD` | Exit `3`, nothing written. |
-| Run is closed | Refused. |
-| Recipe or current phase no longer exists | Exit `1`, nothing written; the message names `runs abandon` and a restart with `runs start ... --at-phase`. |
 
 ### Updating ccpr
 
@@ -506,7 +507,7 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
   The state commit is `gate-pass`, `gate-fail` or `close` and records the last
   verdict.
 
-Exit: `0` passed or open report, `1` failed verdict, `2` judge errors, `4` drift.
+Exit: `0` passed or open report, `1` failed verdict, `2` judge errors, `4` the installed ccpr cannot continue the run.
 `--judge` on a `manual` criterion is a judge error that names `ccpr gate-manual`.
 
 #### `ccpr gate-manual`
@@ -653,7 +654,7 @@ step), a sprint is recorded, the tracker can write `open`, `in-progress`,
 `resolved` and `done` (for `youtrack`, `state_map` needs an entry for each;
 `resolved` must be non-terminal), the main checkout is on a branch, clean
 (changes under `.claude/agent-memory/` do not count) with no git operation and no
-`item/*` branch, and there is no drift.
+`item/*` branch, and the installed ccpr can continue the run.
 
 Each session is a headless `claude -p` run in the project root with
 `--permission-mode acceptEdits` (never a bypass mode), an allow-list limited to
@@ -668,7 +669,7 @@ parked and ended items, plus the reason if it stopped early (and the interrupted
 item, if any).
 
 Exit: `0` only if the step is done; `1` stopped early or refused up front; `2`
-usage error; `3` no open run; `4` drift; `130` interrupted. What the runner
+usage error; `3` no open run; `4` the installed ccpr cannot continue the run; `130` interrupted. What the runner
 checks after each session, when it stops, and where logs live: [ending a
 run](ending-a-run.md) and [storage](storage.md). Per-item flow:
 [the software-project recipe](recipes/software-project.md).
