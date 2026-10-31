@@ -1,6 +1,7 @@
 """Tests for `ccpr.install.run` -- the `ccpr init` orchestrator."""
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -157,6 +158,20 @@ def test_without_project_outside_a_git_repository_the_error_names_the_working_di
     assert any(str(tmp_path) in e for e in outcome.errors)
 
 
+def _what_git_says(directory):
+    """The first non-empty stderr line of git's own refusal for `directory`, untranslated;
+    its wording differs between git versions (2.55: "not a git repository: (null)").
+    """
+    result = subprocess.run(
+        ["git", "-C", str(directory), "rev-parse", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "LC_ALL": "C", "LANGUAGE": "C"},
+    )
+    assert result.returncode != 0, result.stdout
+    return next(line.strip() for line in result.stderr.splitlines() if line.strip())
+
+
 def test_a_git_failure_other_than_not_a_repository_fails_init_loudly_without_the_git_init_offer(ccpr_root, tmp_path):
     broken = tmp_path / "broken"
     broken.mkdir()
@@ -167,7 +182,7 @@ def test_a_git_failure_other_than_not_a_repository_fails_init_loudly_without_the
     )
 
     assert outcome.exit_code == EXIT_USAGE_ERROR
-    assert any(str(broken) in e and "/nonexistent" in e for e in outcome.errors)
+    assert any(str(broken) in e and _what_git_says(broken) in e for e in outcome.errors)
     assert not any("not inside a git repository" in e or "git init" in e for e in outcome.errors)
     assert not (broken / ".git").is_dir()
 

@@ -168,6 +168,20 @@ def test_only_the_first_line_of_gits_multi_line_advice_reaches_the_project_root_
     assert excinfo.value.__cause__.stderr == advice
 
 
+def _what_git_says(directory):
+    """The first non-empty stderr line of git's own refusal for `directory`, untranslated;
+    its wording differs between git versions (2.55: "not a git repository: (null)").
+    """
+    result = subprocess.run(
+        ["git", "-C", str(directory), "rev-parse", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "LC_ALL": "C", "LANGUAGE": "C"},
+    )
+    assert result.returncode != 0, result.stdout
+    return next(line.strip() for line in result.stderr.splitlines() if line.strip())
+
+
 def test_a_corrupt_git_file_is_a_plain_project_root_error_carrying_gits_reason(tmp_path):
     broken = tmp_path / "broken"
     broken.mkdir()
@@ -177,7 +191,7 @@ def test_a_corrupt_git_file_is_a_plain_project_root_error_carrying_gits_reason(t
         gitops.project_root(broken, env={})
 
     assert not isinstance(excinfo.value, gitops.NotAGitRepositoryError)
-    assert "/nonexistent" in str(excinfo.value)
+    assert f"git says: {_what_git_says(broken)}" in str(excinfo.value)
     assert "\n" not in str(excinfo.value)
 
 
