@@ -11,6 +11,15 @@ them. Kept outside `hooks/` so the registry schema can use it.
 
 import re
 
+# Wall-clock budget for one guard or context hook run (`ccpr.hooks.harness`).
+# Far below Claude Code's 600 s default, which is fail-open on expiry.
+DEFAULT_DEADLINE_SECONDS = 10
+
+# The `timeout` (seconds) `ccpr init` registers for a hook. Above
+# DEFAULT_DEADLINE_SECONDS so the harness's own deadline fires first; Claude
+# Code's timeout is a distant backstop.
+REGISTERED_HOOK_TIMEOUT_SECONDS = 30
+
 HOOK_KINDS = {
     "team-guard": "guard",
     "session-start": "context",

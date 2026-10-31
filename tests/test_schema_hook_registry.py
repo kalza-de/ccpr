@@ -7,7 +7,7 @@ from ccpr.paths import data_root
 import pytest
 import yaml
 
-from ccpr.hooks.harness import REGISTERED_HOOK_TIMEOUT_SECONDS
+from ccpr.hooks.harness import DEFAULT_DEADLINE_SECONDS, REGISTERED_HOOK_TIMEOUT_SECONDS
 from ccpr.hooknames import HOOK_KINDS, MANDATORY_HOOKS
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry, HookRegistryEntry
@@ -30,7 +30,7 @@ def test_valid_entry_loads_without_issues():
 
 
 def test_matcher_is_optional():
-    entry = {"event": "Stop", "name": "team-guard", "timeout": 10}
+    entry = {"event": "Stop", "name": "team-guard", "timeout": 60}
 
     instance, issues = load_dataclass(entry, HookRegistryEntry)
 
@@ -44,17 +44,26 @@ def test_timeout_has_a_default():
     instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert issues == []
-    assert instance.timeout == 30
+    assert instance.timeout == REGISTERED_HOOK_TIMEOUT_SECONDS
 
 
-@pytest.mark.parametrize("timeout", [0, -1, -30])
-def test_non_positive_timeout_is_rejected(timeout):
+@pytest.mark.parametrize("timeout", [0, -1, -30, 1, DEFAULT_DEADLINE_SECONDS - 1, DEFAULT_DEADLINE_SECONDS])
+def test_timeout_not_above_the_harness_deadline_is_rejected(timeout):
     entry = dict(VALID_ENTRY, timeout=timeout)
 
     instance, issues = load_dataclass(entry, HookRegistryEntry)
 
     assert instance is None
-    assert any("timeout" in i.reason for i in issues), issues
+    assert any("timeout" in i.reason and "deadline" in i.reason for i in issues), issues
+
+
+def test_timeout_just_above_the_harness_deadline_is_accepted():
+    entry = dict(VALID_ENTRY, timeout=DEFAULT_DEADLINE_SECONDS + 1)
+
+    instance, issues = load_dataclass(entry, HookRegistryEntry)
+
+    assert issues == []
+    assert instance.timeout == DEFAULT_DEADLINE_SECONDS + 1
 
 
 def test_unknown_field_is_rejected():
@@ -233,7 +242,7 @@ def test_a_mandatory_hook_with_other_event_or_matcher_counts_as_missing(tmp_path
 
 
 def test_the_timeout_of_a_mandatory_hook_does_not_matter(tmp_path):
-    hooks = [dict(h, timeout=7) for h in _mandatory_entries()]
+    hooks = [dict(h, timeout=60) for h in _mandatory_entries()]
 
     result = _load_registry_file(tmp_path, hooks)
 

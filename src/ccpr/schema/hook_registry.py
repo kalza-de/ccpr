@@ -27,7 +27,13 @@ self-test both reject it.
 from dataclasses import dataclass
 from typing import Literal
 
-from ccpr.hooknames import HOOK_KINDS, MANDATORY_HOOKS, SAFE_NAME_PATTERN
+from ccpr.hooknames import (
+    DEFAULT_DEADLINE_SECONDS,
+    HOOK_KINDS,
+    MANDATORY_HOOKS,
+    REGISTERED_HOOK_TIMEOUT_SECONDS,
+    SAFE_NAME_PATTERN,
+)
 
 
 @dataclass
@@ -48,12 +54,15 @@ class HookRegistryEntry:
     ]
     name: str  # the `ccpr hook <name>` subcommand, e.g. "team-guard"
     matcher: str | None = None  # tool-name pattern; only meaningful for PreToolUse/PostToolUse
-    timeout: int = 30  # seconds
+    timeout: int = REGISTERED_HOOK_TIMEOUT_SECONDS  # seconds
 
     def validate(self):
         issues = []
-        if self.timeout <= 0:
-            issues.append("timeout: must be a positive number of seconds")
+        if self.timeout <= DEFAULT_DEADLINE_SECONDS:
+            issues.append(
+                f"timeout: must be more than the {DEFAULT_DEADLINE_SECONDS}s hook deadline, "
+                "so the harness's own deadline fires first"
+            )
         if not SAFE_NAME_PATTERN.fullmatch(self.name):
             issues.append(
                 "name: must be lower-case words joined by hyphens "

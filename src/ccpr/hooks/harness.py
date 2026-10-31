@@ -34,20 +34,13 @@ import json
 import sys
 from dataclasses import dataclass
 
+from ccpr.hooknames import DEFAULT_DEADLINE_SECONDS, REGISTERED_HOOK_TIMEOUT_SECONDS  # noqa: F401  (re-export)
+
 from ._watchdog import Watchdog, safe_print
 
 # Cap on stdin size, applied before JSON parsing so an oversized payload
 # fails closed instead of being buffered first.
 DEFAULT_MAX_PAYLOAD_BYTES = 1_048_576  # 1 MiB
-
-# Wall-clock budget for one run_guard() call. Far below Claude Code's 600 s
-# default, which is fail-open on expiry.
-DEFAULT_DEADLINE_SECONDS = 10
-
-# The `timeout` (seconds) `ccpr init` registers for a guard hook. Above
-# DEFAULT_DEADLINE_SECONDS so the harness's own deadline fires first; Claude
-# Code's timeout is a distant backstop.
-REGISTERED_HOOK_TIMEOUT_SECONDS = 30
 
 
 @dataclass(frozen=True)
