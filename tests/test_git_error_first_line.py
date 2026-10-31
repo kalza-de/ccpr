@@ -107,6 +107,20 @@ def test_failed_cleanup_error_holds_only_first_lines_tells_how_to_see_the_rest_a
     assert excinfo.value.stderr == STDERR.strip()
 
 
+def test_git_init_failure_message_holds_only_the_first_stderr_line_and_stderr_keeps_all(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        install_run.gitops, "git_init", lambda path: subprocess.CompletedProcess([], 128, "", STDERR)
+    )
+    start = tmp_path / "plain"
+    start.mkdir()
+
+    with pytest.raises(install_run._GitInitDeclined) as excinfo:
+        install_run._resolve_root_offering_git_init(start, False, lambda prompt: "y", True)
+
+    _assert_first_line_only(str(excinfo.value))
+    assert excinfo.value.stderr == STDERR.strip()
+
+
 def _reject_commits_with_a_hook(repo):
     hooks = repo / ".git" / "hooks"
     hooks.mkdir(exist_ok=True)

@@ -181,7 +181,11 @@ def _settings_state(settings_result):
 
 
 class _GitInitDeclined(Exception):
-    """The human declined `git init`, or it failed."""
+    """The human declined `git init`, or it failed; `stderr` is git's full output then."""
+
+    def __init__(self, message, stderr=None):
+        super().__init__(message)
+        self.stderr = stderr
 
 
 def _resolve_root_offering_git_init(start, non_interactive, input_fn, stdin_isatty):
@@ -204,7 +208,8 @@ def _resolve_root_offering_git_init(start, non_interactive, input_fn, stdin_isat
 
     result = gitops.git_init(resolved)
     if result.returncode != 0:
-        raise _GitInitDeclined(f"git init failed: {result.stderr.strip()}")
+        stderr = result.stderr.strip()
+        raise _GitInitDeclined(f"git init failed: {gitops.first_stderr_line(stderr)}", stderr=stderr)
     return gitops.project_root(resolved)
 
 
