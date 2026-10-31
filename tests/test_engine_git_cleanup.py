@@ -33,6 +33,8 @@ def test_a_failed_cleanup_after_a_failed_commit_names_the_reset_the_human_runs(r
     message = str(excinfo.value)
     assert "git reset -- a.txt" in message and "`! " in message
     assert excinfo.value.__cause__ is not None  # the commit's own error
+    assert "git index is locked:" in message  # the lock keeps its own message
+    assert "repeat the commit in a terminal" not in message
 
 
 def test_unresolved_conflicts_without_an_operation_marker_refuse_writes_and_name_the_paths(repo):
