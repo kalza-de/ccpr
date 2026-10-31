@@ -119,7 +119,7 @@ concerned (who works, who decides), not to protect files.
 | Level | Mechanisms |
 | --- | --- |
 | Wall (hook) | Team guard, the only hook that blocks; it fails closed on any error, including a missing `ccpr` executable |
-| Wall (Claude Code built-ins) | `SendMessage` deny; `ask` rules for the human decisions (`decide`, `runs abandon`, `runs upgrade`, `gate-manual`); deny rules for writes to run files and `.claude/settings*.json`; in the autopilot the allow-list of the headless sessions |
+| Wall (Claude Code built-ins) | `SendMessage` deny; `ask` rules for the human decisions (`decide`, `runs abandon`, `gate-manual`, `config pin-version`); deny rules for writes to run files and `.claude/settings*.json`; in the autopilot the allow-list of the headless sessions |
 | Check | Gate criterion `unchanged`; read-only phases leave the working tree unchanged; schema check of all frontmatter; run file valid (a difference from `HEAD` only warns); inbox validation on ingest; protected paths before each runner merge; version mismatch |
 | Request | Everything else: engine transitions only by the orchestrator, no subagent sets items to `done`, agent definitions are not adapted |
 
