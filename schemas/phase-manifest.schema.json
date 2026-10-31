@@ -187,7 +187,7 @@
       "required": [
         "type"
       ],
-      "description": "Checks that an expected artifact (file/section) exists.\n\n    `path` may reference the current run via the placeholders `{run}`,\n    `{phase}` and `{iteration}` -- e.g. `docs/reviews/{run}-{phase}-{iteration}.md`\n    for an artifact produced fresh each time a phase/iteration runs.\n    `ccpr.engine.gate` substitutes them with the run's actual values\n    before resolving the path; nothing else in ccpr expands them, so a\n    literal `{run}` in a path checked outside a gate (e.g. `ccpr check`)\n    is not an error, just not a real file."
+      "description": "Checks that an expected artifact (file/section) exists.\n\n`path` may reference the current run via the placeholders `{run}`,\n`{phase}` and `{iteration}` -- e.g. `docs/reviews/{run}-{phase}-{iteration}.md`\nfor an artifact produced fresh each time a phase/iteration runs.\n`ccpr.engine.gate` substitutes them with the run's actual values\nbefore resolving the path; nothing else in ccpr expands them, so a\nliteral `{run}` in a path checked outside a gate (e.g. `ccpr check`)\nis not an error, just not a real file."
     },
     "CommandCriterion": {
       "type": "object",
@@ -292,7 +292,7 @@
         "type",
         "check"
       ],
-      "description": "Checks the state of the run's work items via the configured\n    work-item provider (see `ccpr.engine.workitems`) -- deterministic\n    and machine-checkable, like `artifact`/`command`, never `pending`.\n\n    `check` is a fixed enum, not a free-form command/path, because each\n    one needs run-specific context (the run's `work_item`/`milestone`)\n    that only `ccpr.engine.gate` has at evaluation time:\n\n    - `epic-done`: no open item remains in the run's epic (the run's\n      `work_item`, which must itself be of type `epic`).\n    - `milestone-done`: no open item remains with the run's milestone.\n    - `milestone-exists`: at least one milestone exists.\n    - `epic-planned`: every item in the run's epic has a milestone.\n    - `epic-bound`: the run has a work item bound (at `runs start` or later\n      via `runs bind`) and it is of type `epic`.\n    - `sprint-planned`: the run has a sprint recorded for its current\n      iteration (`ccpr sprint start`) and at least one item (in any state) of the run's\n      epic carries it.\n    - `sprint-done`: every item of the run's epic that carries the current\n      iteration's sprint is `done` or `wont-do`; the detail lists each of them\n      with its state. An item moved to another sprint no longer counts.\n\n    A run with no matching work item/milestone, or one that doesn't\n    have the expected type, fails this criterion with a clear detail\n    (a recipe/run configuration problem) rather than crashing; a\n    tracker that is unreachable or misconfigured raises loudly instead\n    -- see `ccpr.engine.gate.WorkItemsUnavailableError`."
+      "description": "Checks the state of the run's work items via the configured\nwork-item provider (see `ccpr.engine.workitems`) -- deterministic\nand machine-checkable, like `artifact`/`command`, never `pending`.\n\n`check` is a fixed enum, not a free-form command/path, because each\none needs run-specific context (the run's `work_item`/`milestone`)\nthat only `ccpr.engine.gate` has at evaluation time:\n\n- `epic-done`: no open item remains in the run's epic (the run's\n  `work_item`, which must itself be of type `epic`).\n- `milestone-done`: no open item remains with the run's milestone.\n- `milestone-exists`: at least one milestone exists.\n- `epic-planned`: every item in the run's epic has a milestone.\n- `epic-bound`: the run has a work item bound (at `runs start` or later\n  via `runs bind`) and it is of type `epic`.\n- `sprint-planned`: the run has a sprint recorded for its current\n  iteration (`ccpr sprint start`) and at least one item (in any state) of the run's\n  epic carries it.\n- `sprint-done`: every item of the run's epic that carries the current\n  iteration's sprint is `done` or `wont-do`; the detail lists each of them\n  with its state. An item moved to another sprint no longer counts.\n\nA run with no matching work item/milestone, or one that doesn't\nhave the expected type, fails this criterion with a clear detail\n(a recipe/run configuration problem) rather than crashing; a\ntracker that is unreachable or misconfigured raises loudly instead\n-- see `ccpr.engine.gate.WorkItemsUnavailableError`."
     },
     "InboxCriterion": {
       "type": "object",
@@ -309,7 +309,7 @@
       "required": [
         "type"
       ],
-      "description": "Checks that no inbox entry is `open` (every finding was converted or\n    rejected with `ccpr inbox resolve`) and no finding waits in `incoming/`\n    (not yet ingested). Needs no work-item provider; the detail lists the open\n    entry ids and the number waiting."
+      "description": "Checks that no inbox entry is `open` (every finding was converted or\nrejected with `ccpr inbox resolve`) and no finding waits in `incoming/`\n(not yet ingested). Needs no work-item provider; the detail lists the open\nentry ids and the number waiting."
     },
     "UnchangedCriterion": {
       "type": "object",
@@ -334,7 +334,7 @@
         "type",
         "paths"
       ],
-      "description": "Checks that the given paths are unchanged since the phase started: no\n    file under them differs from the phase's base commit, and no new file\n    appeared under them (see `ccpr.engine.gate`).\n\n    Each path is a git pathspec relative to the project root (a directory, a\n    file or a glob such as `docs/**`); `.` is the whole project."
+      "description": "Checks that the given paths are unchanged since the phase started: no\nfile under them differs from the phase's base commit, and no new file\nappeared under them (see `ccpr.engine.gate`).\n\nEach path is a git pathspec relative to the project root (a directory, a\nfile or a glob such as `docs/**`); `.` is the whole project."
     }
   }
 }

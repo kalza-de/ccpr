@@ -115,6 +115,22 @@ def test_field_comment_strips_a_leading_noqa_lint_directive():
     assert "noqa" not in schema["properties"]["mode"]["description"]
 
 
+def test_class_docstring_description_is_the_same_whether_or_not_python_kept_its_indentation():
+    @dataclass
+    class Documented:
+        mode: str
+
+    # Python 3.13+ strips docstring indentation at compile time; up to 3.12 it is kept.
+    indented = "First line.\n\n    Second line\n    third line.\n    "
+    dedented = "First line.\n\nSecond line\nthird line.\n"
+    descriptions = set()
+    for doc in (indented, dedented):
+        Documented.__doc__ = doc
+        descriptions.add(generate_schema(Documented)["description"])
+
+    assert descriptions == {"First line.\n\nSecond line\nthird line."}
+
+
 def test_annotated_list_gets_min_items():
     # NIT (round 3): the generator had no way at all to express a JSON
     # Schema constraint beyond what a plain type hint already carries

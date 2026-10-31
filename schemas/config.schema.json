@@ -236,7 +236,7 @@
       "required": [
         "project"
       ],
-      "description": "Connection details for the youtrack work-item provider.\n\n    Deliberately carries no credential fields. `ccpr.config.yml` is\n    versioned and reviewed like any other repo file, so a config that\n    could name an environment variable or file path as a token source\n    would let a tampered config send that content as a bearer token to\n    whatever `base_url` it named. The token source lives in a\n    user-local credentials file instead (see `ccpr.credentials`),\n    bound to this exact `base_url` after normalisation;\n    `token_env`/`token_file` are rejected hard here, with no\n    compatibility shim, via `_removed_fields` below.\n\n    Instead of a `base_url`, a config may name a symbolic `instance`: the\n    host then lives only in the user-local credentials file, under that\n    name, so the versioned config holds no tracker host and can only pick\n    among the user's own local entries."
+      "description": "Connection details for the youtrack work-item provider.\n\nDeliberately carries no credential fields. `ccpr.config.yml` is\nversioned and reviewed like any other repo file, so a config that\ncould name an environment variable or file path as a token source\nwould let a tampered config send that content as a bearer token to\nwhatever `base_url` it named. The token source lives in a\nuser-local credentials file instead (see `ccpr.credentials`),\nbound to this exact `base_url` after normalisation;\n`token_env`/`token_file` are rejected hard here, with no\ncompatibility shim, via `_removed_fields` below.\n\nInstead of a `base_url`, a config may name a symbolic `instance`: the\nhost then lives only in the user-local credentials file, under that\nname, so the versioned config holds no tracker host and can only pick\namong the user's own local entries."
     },
     "ProjectMeta": {
       "type": "object",
@@ -279,7 +279,7 @@
         "type",
         "git_host"
       ],
-      "description": "Facts about the project `ccpr.setup.detect` can't derive on its\n    own and that don't change at runtime -- gathered once by the\n    project-setup recipe's `ask` step, not re-detected on every run."
+      "description": "Facts about the project `ccpr.setup.detect` can't derive on its\nown and that don't change at runtime -- gathered once by the\nproject-setup recipe's `ask` step, not re-detected on every run."
     }
   }
 }

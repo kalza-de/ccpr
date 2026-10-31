@@ -294,7 +294,7 @@
         "reason",
         "declared_done"
       ],
-      "description": "A `start()` that begins later than the recipe's first phase.\n\n    Always paired with a human-supplied reason -- the engine never\n    infers *why* a run skips its earlier phases, it only records the\n    declaration so the fact is visible in the run's history."
+      "description": "A `start()` that begins later than the recipe's first phase.\n\nAlways paired with a human-supplied reason -- the engine never\ninfers *why* a run skips its earlier phases, it only records the\ndeclaration so the fact is visible in the run's history."
     },
     "LastGate": {
       "type": "object",
@@ -352,7 +352,7 @@
         "failed",
         "at"
       ],
-      "description": "The most recent gate verdict recorded for this run, written only\n    by `ccpr.engine.gate.record()`."
+      "description": "The most recent gate verdict recorded for this run, written only\nby `ccpr.engine.gate.record()`."
     },
     "ReadOnlyBaseline": {
       "type": "object",
@@ -371,7 +371,7 @@
         "phase",
         "tree"
       ],
-      "description": "Git state recorded when a `read_only` phase begins, so its gate\n    can detect whether anything changed during the phase.\n\n    Compares content, not commit identity: `tree` is a git tree object\n    hash of the project's working tree outside `.ccpr-state/` (tracked\n    + untracked files, ignored files excluded), not `HEAD`. A failed\n    gate verdict commits the run file (touching only `.ccpr-state/`),\n    which moves `HEAD` without the working tree changing; such a\n    commit never changes this hash, so a retry after a legitimate\n    failure is not rejected on a clean tree."
+      "description": "Git state recorded when a `read_only` phase begins, so its gate\ncan detect whether anything changed during the phase.\n\nCompares content, not commit identity: `tree` is a git tree object\nhash of the project's working tree outside `.ccpr-state/` (tracked\n+ untracked files, ignored files excluded), not `HEAD`. A failed\ngate verdict commits the run file (touching only `.ccpr-state/`),\nwhich moves `HEAD` without the working tree changing; such a\ncommit never changes this hash, so a retry after a legitimate\nfailure is not rejected on a clean tree."
     }
   }
 }

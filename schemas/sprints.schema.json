@@ -10,7 +10,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "The full contents of `.ccpr-state/sprints.yml` -- a plain YAML\n    document like `milestones.yml`.",
+  "description": "The full contents of `.ccpr-state/sprints.yml` -- a plain YAML\ndocument like `milestones.yml`.",
   "$defs": {
     "Sprint": {
       "type": "object",

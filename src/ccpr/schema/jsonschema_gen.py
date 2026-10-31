@@ -109,7 +109,7 @@ def _dataclass_schema(cls, definitions):
     if required:
         schema["required"] = required
     if cls.__doc__:
-        schema["description"] = cls.__doc__.strip()
+        schema["description"] = inspect.cleandoc(cls.__doc__)
     return schema
 
 

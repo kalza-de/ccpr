@@ -10,7 +10,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "The full contents of `.ccpr-state/milestones.yml` -- a plain YAML\n    document (no frontmatter fence), like `ccpr.config.yml`.",
+  "description": "The full contents of `.ccpr-state/milestones.yml` -- a plain YAML\ndocument (no frontmatter fence), like `ccpr.config.yml`.",
   "$defs": {
     "Milestone": {
       "type": "object",
