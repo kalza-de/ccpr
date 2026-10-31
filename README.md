@@ -258,6 +258,8 @@ python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff
 .venv/bin/python -m pytest
 ```
 
+Running the suite from the `v0.4.0` tree in a checkout that has the tag `v0.4.0` fails three `build` tests: the fix that clones with `--no-tags` (`tests/_uv_isolation.py`) came after that tag. Later tags are not affected.
+
 The JSON Schemas under `schemas/` are generated from the dataclasses in
 `src/ccpr/schema/`. After changing one, regenerate them (development
 only); `test_schema_drift.py` fails if the committed files drift:
