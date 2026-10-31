@@ -1,9 +1,9 @@
 # 0006 Installation model: ccpr as a project submodule, separated zones, technical-only init
 
-- Status: Superseded by [ADR 0009](0009-installation-as-a-python-package.md) (target state, not yet implemented)
+- Status: Superseded by [ADR 0009](0009-installation-as-a-python-package.md) (implemented)
 - Date: 04.10.2026
 
-> **Superseded.** [ADR 0009](0009-installation-as-a-python-package.md) replaces the submodule with a Python package installed per machine. This record describes the current code until that change lands and is kept as history afterwards.
+> **Superseded.** [ADR 0009](0009-installation-as-a-python-package.md) replaces the submodule with a Python package installed per machine. The package installation is implemented; this record is history only. Current behaviour is in ADR 0009 and the handbook.
 
 ## Context
 
