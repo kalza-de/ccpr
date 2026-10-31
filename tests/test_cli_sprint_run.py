@@ -5,8 +5,10 @@ ended without a result, and finishes with a closing session.
 
 import json
 import os
+import shlex
 import signal
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -27,10 +29,20 @@ from ccpr.engine import itemflow, sprintrun, workitems
 FAKE_CLAUDE = Path(__file__).resolve().parent / "_fake_claude.py"
 
 
+def _fake_claude_bin(tmp_path):
+    """The fake `claude` as an executable that runs `_fake_claude.py` under this
+    test's interpreter, which has ccpr's dependencies; a `python3` on PATH may not.
+    """
+    wrapper = tmp_path / "fake-claude"
+    wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(FAKE_CLAUDE))} "$@"\n', encoding="utf-8")
+    wrapper.chmod(0o755)
+    return wrapper
+
+
 def _env(tmp_path, scenario, claude=None):
     env = dict(os.environ)
     env.update(
-        CCPR_CLAUDE_BIN=str(claude or FAKE_CLAUDE),
+        CCPR_CLAUDE_BIN=str(claude or _fake_claude_bin(tmp_path)),
         FAKE_CLAUDE_LOG=str(tmp_path / "claude-calls.jsonl"),
         FAKE_CLAUDE_SCENARIO=json.dumps(scenario),
     )
