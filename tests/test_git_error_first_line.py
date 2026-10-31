@@ -103,7 +103,7 @@ def test_failed_cleanup_error_holds_only_first_lines_tells_how_to_see_the_rest_a
     message = str(excinfo.value)
     _assert_first_line_only(message)
     assert message.count(FIRST_LINE) == 2  # the commit's and the reset's reason
-    assert "repeat the commit in a terminal" in message
+    assert message.count("repeat the commit in a terminal") == 1
     assert excinfo.value.stderr == STDERR.strip()
 
 
