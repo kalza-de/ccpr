@@ -146,6 +146,8 @@ there: a guard broken in the working tree would fail closed and block the
 very session that should repair it. Tests run against the working tree in a
 virtual environment.
 
+> **Note 2026-10-31 (IC-120):** "Never installed in editable mode" means the tool on PATH. The editable install inside the repository's `.venv`, which makes the tests run against the working tree, is intended; `.venv/bin` is never put on PATH for a session. A change reaches sessions through a new tag and a reinstall.
+
 ## Consequences
 
 - One install per machine; every project and clone then only needs
