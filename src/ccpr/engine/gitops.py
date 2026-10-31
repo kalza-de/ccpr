@@ -74,11 +74,19 @@ class GitConflictsUnresolvedError(GitError):
 
 
 class GitCleanupError(GitError):
-    """A failed commit could not be undone in the index: the paths stay staged."""
+    """A failed commit could not be undone in the index: the paths stay staged.
+
+    `stderr` is the stderr of the failed reset. The failed commit's own stderr is
+    on `__cause__`.
+    """
 
 
 class CommitFailedError(GitError):
-    """`commit_changes()` found `paths` to commit and the commit failed."""
+    """`commit_changes()` found `paths` to commit and the commit failed.
+
+    `stderr` is that of the error it wraps. When that is a `GitCleanupError`, it is
+    the reset's stderr, and the commit's own stderr is on `__cause__.__cause__`.
+    """
 
     def __init__(self, message, paths, stderr=None):
         super().__init__(message, stderr=stderr)
