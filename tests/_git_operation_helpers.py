@@ -1,6 +1,7 @@
 """Shared test helper (not collected by pytest itself): put a real git repo in
 the middle of a merge, rebase, cherry-pick, revert or am, the states in which
-the engine must not write (IC-122).
+the engine must not write (IC-122); and read git's own reason for refusing a
+directory, for the git failure tests.
 """
 
 import os
@@ -63,3 +64,17 @@ def start_stopped_operation(repo, operation):
         attempt("am", "other.mbox")
     else:
         raise ValueError(operation)
+
+
+def _what_git_says(directory):
+    """The first non-empty stderr line of git's own refusal for `directory`, untranslated;
+    its wording differs between git versions (2.55: "not a git repository: (null)").
+    """
+    result = subprocess.run(
+        ["git", "-C", str(directory), "rev-parse", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "LC_ALL": "C", "LANGUAGE": "C"},
+    )
+    assert result.returncode != 0, result.stdout
+    return next(line.strip() for line in result.stderr.splitlines() if line.strip())
