@@ -78,6 +78,35 @@ def test_uncommitted_paths_error_message_holds_only_the_first_stderr_line_and_st
     assert excinfo.value.stderr == STDERR.strip()
 
 
+def test_commit_changes_failure_message_holds_only_the_first_line_tells_how_to_see_the_rest_and_keeps_stderr(
+    repo, monkeypatch
+):
+    (repo / "a.txt").write_text("changed\n")
+    _fail_git_subcommands(monkeypatch, "commit")
+
+    with pytest.raises(gitops.CommitFailedError) as excinfo:
+        gitops.commit_changes(repo, ["a.txt"], "msg")
+
+    _assert_first_line_only(str(excinfo.value))
+    assert "repeat the commit in a terminal" in str(excinfo.value)
+    assert excinfo.value.stderr == STDERR.strip()
+    assert excinfo.value.paths == ["a.txt"]
+
+
+def test_failed_cleanup_error_holds_only_first_lines_tells_how_to_see_the_rest_and_keeps_stderr(repo, monkeypatch):
+    (repo / "a.txt").write_text("changed\n")
+    _fail_git_subcommands(monkeypatch, "commit", "reset")
+
+    with pytest.raises(gitops.GitCleanupError) as excinfo:
+        gitops.commit_paths(repo, ["a.txt"], "msg")
+
+    message = str(excinfo.value)
+    _assert_first_line_only(message)
+    assert message.count(FIRST_LINE) == 2  # the commit's and the reset's reason
+    assert "repeat the commit in a terminal" in message
+    assert excinfo.value.stderr == STDERR.strip()
+
+
 def _reject_commits_with_a_hook(repo):
     hooks = repo / ".git" / "hooks"
     hooks.mkdir(exist_ok=True)

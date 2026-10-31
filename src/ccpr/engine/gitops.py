@@ -80,9 +80,13 @@ class GitCleanupError(GitError):
 class CommitFailedError(GitError):
     """`commit_changes()` found `paths` to commit and the commit failed."""
 
-    def __init__(self, message, paths):
-        super().__init__(message)
+    def __init__(self, message, paths, stderr=None):
+        super().__init__(message, stderr=stderr)
         self.paths = paths
+
+
+# Git's advice never goes into a message, so a commit failure says how to read the rest.
+_SEE_FULL_COMMIT_OUTPUT = "to see git's full output, repeat the commit in a terminal"
 
 
 # (what git leaves in its git dir, what the operation is called, how to finish and abort it)
@@ -439,7 +443,7 @@ def commit_changes(repo_root, paths, message):
         try:
             commit_paths(repo_root, changed, message)
         except GitError as exc:
-            raise CommitFailedError(str(exc), changed) from exc
+            raise CommitFailedError(f"{exc} -- {_SEE_FULL_COMMIT_OUTPUT}", changed, stderr=exc.stderr) from exc
     return changed
 
 
@@ -477,9 +481,11 @@ def _commit_only_paths(repo_root, message, paths):
                     file=sys.stderr,
                 )
                 raise
+            reset_stderr = reset.stderr.strip()
             raise GitCleanupError(
-                f"the commit failed ({exc}) and the index could not be put back ({reset.stderr.strip()}) -- "
-                f"the human runs `{command}` (in Claude Code: `! {command}`)"
+                f"the commit failed ({exc}) and the index could not be put back ({first_stderr_line(reset_stderr)}) -- "
+                f"{_SEE_FULL_COMMIT_OUTPUT}; the human runs `{command}` (in Claude Code: `! {command}`)",
+                stderr=reset_stderr,
             ) from exc
         raise
 
