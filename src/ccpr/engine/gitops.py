@@ -443,7 +443,7 @@ def commit_changes(repo_root, paths, message):
         try:
             commit_paths(repo_root, changed, message)
         except GitError as exc:
-            raise CommitFailedError(f"{exc} -- {_SEE_FULL_COMMIT_OUTPUT}", changed, stderr=exc.stderr) from exc
+            raise CommitFailedError(str(exc), changed, stderr=exc.stderr) from exc
     return changed
 
 
@@ -465,7 +465,10 @@ def _commit_only_paths(repo_root, message, paths):
     """
     try:
         with _named_index_lock_failure(repo_root):
-            run_literal(repo_root, ["commit", "--only", "-m", message, "--", *paths])
+            try:
+                run_literal(repo_root, ["commit", "--only", "-m", message, "--", *paths])
+            except GitError as commit_error:
+                raise GitError(f"{commit_error} -- {_SEE_FULL_COMMIT_OUTPUT}", stderr=commit_error.stderr) from commit_error
     except BaseException as exc:  # incl. an interrupt: the index must not keep the paths
         reset = run_git(
             ["git", "--literal-pathspecs", "-C", str(repo_root), "reset", "-q", "--", *paths],
@@ -483,8 +486,8 @@ def _commit_only_paths(repo_root, message, paths):
                 raise
             reset_stderr = reset.stderr.strip()
             raise GitCleanupError(
-                f"the commit failed ({exc}) and the index could not be put back ({first_stderr_line(reset_stderr)}) -- "
-                f"{_SEE_FULL_COMMIT_OUTPUT}; the human runs `{command}` (in Claude Code: `! {command}`)",
+                f"the commit failed ({exc}) and the index could not be put back ({first_stderr_line(reset_stderr)}); "
+                f"the human runs `{command}` (in Claude Code: `! {command}`)",
                 stderr=reset_stderr,
             ) from exc
         raise

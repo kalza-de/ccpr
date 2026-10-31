@@ -156,3 +156,40 @@ def test_inbox_ingest_reports_a_failed_commit_with_only_the_first_stderr_line(tm
         inbox.ingest(project)
 
     _assert_first_line_only(str(excinfo.value))
+
+
+HINT_FRAGMENT = "repeat the commit in a terminal"
+
+
+def test_commit_only_failure_message_holds_only_the_first_line_tells_how_to_see_the_rest_and_keeps_stderr(repo):
+    (repo / "a.txt").write_text("changed\n")
+    _reject_commits_with_a_hook(repo)
+
+    with pytest.raises(gitops.GitError) as excinfo:
+        gitops.commit_only(repo, "a.txt", "msg")
+
+    message = str(excinfo.value)
+    _assert_first_line_only(message)
+    assert message.count(HINT_FRAGMENT) == 1
+    assert FIRST_LINE in excinfo.value.stderr and ADVICE in excinfo.value.stderr
+
+
+def test_commit_changes_failure_message_names_how_to_see_the_rest_exactly_once(repo):
+    (repo / "a.txt").write_text("changed\n")
+    _reject_commits_with_a_hook(repo)
+
+    with pytest.raises(gitops.CommitFailedError) as excinfo:
+        gitops.commit_changes(repo, ["a.txt"], "msg")
+
+    assert str(excinfo.value).count(HINT_FRAGMENT) == 1
+    assert excinfo.value.paths == ["a.txt"]
+
+
+def test_staging_failure_is_not_a_commit_failure_and_carries_no_commit_hint(repo, monkeypatch):
+    (repo / "a.txt").write_text("changed\n")
+    _fail_git_subcommands(monkeypatch, "add")
+
+    with pytest.raises(gitops.GitError) as excinfo:
+        gitops.commit_only(repo, "a.txt", "msg")
+
+    assert HINT_FRAGMENT not in str(excinfo.value)
