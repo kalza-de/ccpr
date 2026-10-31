@@ -25,7 +25,10 @@ The `ccpr` on PATH, which runs the hooks and the engine in a Claude Code
 session, is the installed, tagged package; the working tree is only the
 workpiece. Never install the working tree as that tool and never put
 `.venv/bin` on PATH for a session: a guard broken in the working tree would
-fail closed and block the session that should repair it. The editable
+fail closed and block the session that should repair it. The usual accidental
+way is activating the venv (`source .venv/bin/activate`) in the shell that
+starts Claude Code: the editable install creates `.venv/bin/ccpr` (the console
+script in `pyproject.toml`), which then shadows the installed tool. The editable
 install in `.venv` below exists only so the tests run against the working
 tree. A change becomes active for sessions through a new tag, a reinstall
 and `ccpr init` in the project, see README "### Update".
