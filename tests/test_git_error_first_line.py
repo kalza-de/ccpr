@@ -16,6 +16,7 @@ FIRST_LINE = "fatal: detected dubious ownership in repository at /x"
 ADVICE = "hint: to add an exception run git config --global --add safe.directory /x"
 STDERR = f"{FIRST_LINE}\n{ADVICE}\n"
 ADVICE_FRAGMENTS = ("hint:", "safe.directory", "git config")
+HINT_FRAGMENT = "repeat the commit in a terminal"
 FIXTURE_CCPR_ROOT = Path(__file__).resolve().parent / "fixtures" / "ccpr_root"
 
 
@@ -150,6 +151,7 @@ def test_init_reports_a_failed_state_commit_with_only_the_first_stderr_line(tmp_
     message = "\n".join(outcome.errors)
     assert "could not commit the state directories" in message
     _assert_first_line_only(message)
+    assert message.count(HINT_FRAGMENT) == 1
 
 
 def test_inbox_ingest_reports_a_failed_commit_with_only_the_first_stderr_line(tmp_path):
@@ -165,9 +167,7 @@ def test_inbox_ingest_reports_a_failed_commit_with_only_the_first_stderr_line(tm
         inbox.ingest(project)
 
     _assert_first_line_only(str(excinfo.value))
-
-
-HINT_FRAGMENT = "repeat the commit in a terminal"
+    assert str(excinfo.value).count(HINT_FRAGMENT) == 1
 
 
 def test_commit_only_failure_message_holds_only_the_first_line_tells_how_to_see_the_rest_and_keeps_stderr(repo):
