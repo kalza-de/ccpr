@@ -19,9 +19,9 @@ that mapping. A registry naming a hook this ccpr does not have is refused at
 load, before any command is built.
 
 The registry must also contain every hook in `ccpr.hooknames.MANDATORY_HOOKS`,
-each with that name, event and matcher (`timeout` is free). An empty registry,
-or one without the team guard, is refused at load, so `ccpr init` and the
-self-test both reject it.
+each with that name, event and matcher (`timeout` is not part of the match). An
+empty registry, or one without the team guard, is refused at load, so `ccpr init`
+and the self-test both reject it.
 """
 
 from dataclasses import dataclass
