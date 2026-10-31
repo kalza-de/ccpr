@@ -27,8 +27,8 @@ workpiece. Never install the working tree as that tool and never put
 `.venv/bin` on PATH for a session: a guard broken in the working tree would
 fail closed and block the session that should repair it. The editable
 install in `.venv` below exists only so the tests run against the working
-tree. A change becomes active for sessions through a new tag and a
-reinstall, see README "### Update".
+tree. A change becomes active for sessions through a new tag, a reinstall
+and `ccpr init` in the project, see README "### Update".
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff
