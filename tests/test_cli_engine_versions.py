@@ -14,8 +14,11 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
+import packaging
 import pytest
+import yaml
 
 from _cli_engine_test_helpers import (
     ccpr_copy_root,
@@ -83,7 +86,7 @@ def test_the_version_the_subprocess_sees_is_the_fake_dist_info_not_one_from_site
     code = (
         "import importlib.metadata as m\n"
         "found = [d for d in m.distributions() if d.metadata['Name'] == 'ccpr']\n"
-        "print(m.version('ccpr'), len(found), found[0].locate_file(''))\n"
+        "print(m.version('ccpr'), found[0].locate_file(''))\n"
     )
 
     result = subprocess.run(
@@ -91,7 +94,8 @@ def test_the_version_the_subprocess_sees_is_the_fake_dist_info_not_one_from_site
     )
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.split() == ["7.8.9", "1", str(copy_src_root(project_root))]
+    # The fake comes first; an editable install of this repo may follow it in site-packages.
+    assert result.stdout.split() == ["7.8.9", str(copy_src_root(project_root))]
 
 
 # -- runs start against the project's pin ---------------------------------
@@ -131,12 +135,32 @@ def test_runs_start_is_refused_with_exit_4_when_the_installed_version_is_older_t
     assert git(project_root, "rev-parse", "HEAD") == head_before
 
 
+def _dependencies_without_site_packages(tmp_path):
+    """A directory holding only ccpr's runtime dependencies (links to the test
+    interpreter's), so a ccpr launched with `python -S` imports them without
+    seeing a ccpr installed into site-packages, e.g. this repo's editable install.
+    """
+    deps = tmp_path / "deps"
+    deps.mkdir()
+    for module in (packaging, yaml):
+        package = Path(module.__file__).parent
+        (deps / package.name).symlink_to(package, target_is_directory=True)
+    return deps
+
+
 def test_an_unknown_installed_version_is_older_than_every_pin_and_refuses_the_start(tmp_path):
     project_root = make_project(tmp_path)  # no fake dist-info: the copy has no installed ccpr
     pin_ccpr_version(project_root, "0.1.0")
-    bare_env = {"PATH": "/usr/bin:/bin", "CCPR_SESSION_ID": "version-test-session"}  # nothing inherited
+    pythonpath = os.pathsep.join([str(copy_src_root(project_root)), str(_dependencies_without_site_packages(tmp_path))])
+    bare_env = {"PATH": "/usr/bin:/bin", "CCPR_SESSION_ID": "version-test-session", "PYTHONPATH": pythonpath}
 
-    result = run_ccpr(project_root, "runs", "start", "bugfix", env=bare_env)
+    result = subprocess.run(
+        [sys.executable, "-S", "-m", "ccpr", "runs", "start", "bugfix"],
+        capture_output=True,
+        text=True,
+        cwd=str(project_root),
+        env=bare_env,
+    )
 
     assert result.returncode == 4, result.stderr
     assert versioning.older_refusal("0.1.0", versioning.UNKNOWN_VERSION) in result.stderr
