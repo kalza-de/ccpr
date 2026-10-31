@@ -172,7 +172,8 @@ virtual environment.
 - **Keep the submodule** ([ADR 0006](0006-installation-model.md)). Rejected
   for the costs listed under Context.
 - **Install into `~/.claude`.** Still rejected: ccpr does not write there.
-- **Editable install in the ccpr repository.** Rejected, see above.
+- **Editable install as the `ccpr` on PATH in the ccpr repository.**
+  Rejected, see above.
 - **A separate package per tracker provider.** Rejected for now, see
   [ADR 0011](0011-less-engine-machinery.md).
 - **A Claude Code plugin for agents and hooks.** Rejected, see "No Claude
