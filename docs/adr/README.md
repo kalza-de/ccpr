@@ -3,10 +3,10 @@
 Short records of design decisions: context, decision, consequences,
 accepted risks. Numbered, never renumbered.
 
-Implemented: 0010, and 0011 except the provider interface. Not yet implemented:
-0009 (installation as a package). Where a record is implemented, the records it
-supersedes are history and mark their superseded parts; where it is not, they
-still describe the current code.
+Implemented: 0009 (installation as a package), 0010, and 0011 except the
+provider interface, which is still open. Where a record is implemented, the
+records it supersedes are history and mark their superseded parts; where it is
+not, they still describe the current code.
 
 - [0001](0001-write-protection-layers.md): write protection for engine state (fail-closed harness, state guard, run-file tamper check) and its limits; superseded by 0010 and 0011
 - [0002](0002-work-items-and-conditional-gate-passes.md): work-item providers, run-to-item coupling, milestones, and gate passes with conditions; partly superseded by 0011
