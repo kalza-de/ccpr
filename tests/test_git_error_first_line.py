@@ -1,0 +1,115 @@
+"""A git failure reaches a message as git's first stderr line only; the full stderr stays on the exception."""
+
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from ccpr.engine import gitops, inbox
+from ccpr.install import run as install_run
+from ccpr.install.run import run_init
+
+from _engine_test_helpers import commit_all, git, init_repo
+
+FIRST_LINE = "fatal: detected dubious ownership in repository at /x"
+ADVICE = "hint: to add an exception run git config --global --add safe.directory /x"
+STDERR = f"{FIRST_LINE}\n{ADVICE}\n"
+ADVICE_FRAGMENTS = ("hint:", "safe.directory", "git config")
+FIXTURE_CCPR_ROOT = Path(__file__).resolve().parent / "fixtures" / "ccpr_root"
+
+
+def _assert_first_line_only(message):
+    assert FIRST_LINE in message
+    for fragment in ADVICE_FRAGMENTS:
+        assert fragment not in message
+    assert ADVICE not in message
+
+
+def _fail_git_subcommands(monkeypatch, *subcommands):
+    """Make `gitops.run_git` fail with a two-line stderr for these subcommands; any other runs for real."""
+    real = gitops.run_git
+
+    def fake(argv, **kwargs):
+        if argv[argv.index("-C") + 2] not in subcommands:
+            return real(argv, **kwargs)
+        stderr = STDERR if kwargs.get("text") else STDERR.encode()
+        stdout = "" if kwargs.get("text") else b""
+        return subprocess.CompletedProcess(argv, 128, stdout, stderr)
+
+    monkeypatch.setattr(gitops, "run_git", fake)
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = init_repo(tmp_path / "repo")
+    (root / "a.txt").write_text("a\n")
+    commit_all(root, "base")
+    return root
+
+
+def test_run_error_message_holds_only_the_first_stderr_line_and_stderr_keeps_all(repo, monkeypatch):
+    _fail_git_subcommands(monkeypatch, "rev-parse")
+
+    with pytest.raises(gitops.GitError) as excinfo:
+        gitops.run(repo, ["rev-parse", "HEAD"])
+
+    _assert_first_line_only(str(excinfo.value))
+    assert excinfo.value.stderr == STDERR.strip()
+
+
+def test_changed_paths_error_message_holds_only_the_first_stderr_line_and_stderr_keeps_all(repo, monkeypatch):
+    _fail_git_subcommands(monkeypatch, "diff")
+
+    with pytest.raises(gitops.GitError) as excinfo:
+        gitops.changed_paths(repo, "HEAD", "HEAD")
+
+    _assert_first_line_only(str(excinfo.value))
+    assert excinfo.value.stderr == STDERR.strip()
+
+
+def test_uncommitted_paths_error_message_holds_only_the_first_stderr_line_and_stderr_keeps_all(repo, monkeypatch):
+    _fail_git_subcommands(monkeypatch, "status")
+
+    with pytest.raises(gitops.GitError) as excinfo:
+        gitops.uncommitted_paths(repo, ["a.txt"])
+
+    _assert_first_line_only(str(excinfo.value))
+    assert excinfo.value.stderr == STDERR.strip()
+
+
+def _reject_commits_with_a_hook(repo):
+    hooks = repo / ".git" / "hooks"
+    hooks.mkdir(exist_ok=True)
+    git(repo, "config", "core.hooksPath", str(hooks))
+    hook = hooks / "pre-commit"
+    hook.write_text(f"#!/bin/sh\necho '{FIRST_LINE}' >&2\necho '{ADVICE}' >&2\nexit 1\n")
+    hook.chmod(0o755)
+
+
+def test_init_reports_a_failed_state_commit_with_only_the_first_stderr_line(tmp_path):
+    ccpr_root = tmp_path / "ccpr_root"
+    shutil.copytree(FIXTURE_CCPR_ROOT, ccpr_root)
+    project = init_repo(tmp_path / "project")
+    _reject_commits_with_a_hook(project)
+
+    outcome = run_init(data_root=ccpr_root, project=project, non_interactive=True)
+
+    message = "\n".join(outcome.errors)
+    assert "could not commit the state directories" in message
+    _assert_first_line_only(message)
+
+
+def test_inbox_ingest_reports_a_failed_commit_with_only_the_first_stderr_line(tmp_path):
+    project = init_repo(tmp_path / "project")
+    (project / "README.md").write_text("project\n")
+    commit_all(project, "initial project state")
+    incoming = project / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True)
+    (incoming / "f1.md").write_text("not an entry\n")
+    _reject_commits_with_a_hook(project)
+
+    with pytest.raises(inbox.InboxCommitError) as excinfo:
+        inbox.ingest(project)
+
+    _assert_first_line_only(str(excinfo.value))

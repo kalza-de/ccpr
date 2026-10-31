@@ -106,7 +106,8 @@ def run(repo_root, args, *, literal=False, env=None):
         env=env,
     )
     if result.returncode != 0:
-        raise GitError(f"git {' '.join(args)} failed in {repo_root}: {result.stderr.strip()}", stderr=result.stderr.strip())
+        stderr = result.stderr.strip()
+        raise GitError(f"git {' '.join(args)} failed in {repo_root}: {first_stderr_line(stderr)}", stderr=stderr)
     return result.stdout.strip()
 
 
@@ -206,7 +207,8 @@ def changed_paths(repo_root, old, new):
         capture_output=True,
     )
     if out.returncode != 0:
-        raise GitError(f"git diff {old}..{new} failed in {repo_root}: {out.stderr.decode(errors='replace').strip()}")
+        stderr = out.stderr.decode(errors="replace").strip()
+        raise GitError(f"git diff {old}..{new} failed in {repo_root}: {first_stderr_line(stderr)}", stderr=stderr)
     return [p.decode("utf-8", errors="surrogateescape") for p in out.stdout.split(b"\0") if p]
 
 
@@ -238,7 +240,7 @@ _UNTRANSLATED_GIT = {"LC_ALL": "C", "LANGUAGE": "C"}
 _NOT_IN_A_REPOSITORY = "not a git repository (or any"
 
 
-def _first_nonempty_line(text):
+def first_stderr_line(text):
     """The first non-blank line of git's stderr: its reason. The lines after it
     are advice, which never goes into a message."""
     return next((line.strip() for line in (text or "").splitlines() if line.strip()), "")
@@ -265,7 +267,7 @@ def project_root(project=None, *, env=None, cwd=None):
     except GitError as exc:
         if _NOT_IN_A_REPOSITORY in (exc.stderr or ""):
             raise NotAGitRepositoryError(f"{start} is not inside a git repository") from exc
-        reason = _first_nonempty_line(exc.stderr or str(exc))
+        reason = first_stderr_line(exc.stderr or str(exc))
         raise ProjectRootError(f"cannot determine the project root of {start}: git says: {reason}") from exc
     if git_dir.name != ".git":
         raise ProjectRootError(
@@ -418,7 +420,8 @@ def uncommitted_paths(repo_root, paths):
         capture_output=True,
     )
     if result.returncode != 0:
-        raise GitError(f"git status failed in {repo_root}: {result.stderr.decode(errors='replace').strip()}")
+        stderr = result.stderr.decode(errors="replace").strip()
+        raise GitError(f"git status failed in {repo_root}: {first_stderr_line(stderr)}", stderr=stderr)
     entries = [e.decode("utf-8", errors="surrogateescape") for e in result.stdout.split(b"\0") if e]
     unmerged = lambda code: "U" in code or code in ("AA", "DD")  # noqa: E731
     listed = [e[3:] for e in entries if not unmerged(e[:2]) and not e.endswith("/")]
