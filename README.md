@@ -243,6 +243,7 @@ authors:
 
 ## Requirements
 
+- Linux or macOS (Windows is not supported)
 - Python >= 3.10
 - PyYAML and packaging (declared in `pyproject.toml`, installed with the package)
 - git
