@@ -49,15 +49,12 @@ def isolated_uv_environment(tmp_path):
 
 def tagged_clone(tmp_path, tag):
     """A throwaway clone of this repository under `tmp_path/clone`, annotated-tagged `tag` at
-    its HEAD. The `.ccpr` submodule is dropped first, only if `.gitmodules` exists.
+    its HEAD.
     The clone carries no tags of this repository (`--no-tags`), so `tag` cannot collide with a
     real release tag and the derived version depends only on `tag`.
     """
     clone = tmp_path / "clone"
     run_checked(["git", "clone", "-q", "--no-tags", str(REPO_ROOT), str(clone)], tmp_path)
-    if (clone / ".gitmodules").exists():
-        git_in(clone, "rm", "-q", "-f", ".ccpr")
-        git_in(clone, "commit", "-q", "-m", "drop the submodule")
     git_in(clone, "tag", "-a", tag, "-m", tag)
     tags = git_in(clone, "tag", "-l").split()
     assert tags == [tag], f"the clone holds tags besides {tag}: {sorted(set(tags) - {tag})}"
