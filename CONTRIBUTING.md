@@ -21,6 +21,15 @@ enforces the ticket-id part for production code.
 
 ## Running tests
 
+The `ccpr` on PATH, which runs the hooks and the engine in a Claude Code
+session, is the installed, tagged package; the working tree is only the
+workpiece. Never install the working tree as that tool and never put
+`.venv/bin` on PATH for a session: a guard broken in the working tree would
+fail closed and block the session that should repair it. The editable
+install in `.venv` below exists only so the tests run against the working
+tree. A change becomes active for sessions through a new tag and a
+reinstall, see README "### Update".
+
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff
 .venv/bin/python -m pytest
