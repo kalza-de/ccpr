@@ -5,7 +5,7 @@
 
 > **MCP tool guard removed (IC-178).** The sections below that describe the MCP tool guard and the `mcp_tools` phase field record the original decision; that code no longer exists. A leftover `mcp_tools` in a phase or recipe is rejected as removed.
 >
-> **Partly superseded.** [ADR 0010](0010-wall-check-request.md) removed the MCP tool guard and the state-guard protection of `.claude/settings.json` (replaced by a Claude Code deny rule). The team guard and the context hooks stay; the human-decision prompt is an `ask` rule, not a hook. Hooks becoming `ccpr hook <name>` subcommands ([ADR 0009](0009-installation-as-a-python-package.md)) is still a target state.
+> **Partly superseded.** [ADR 0010](0010-wall-check-request.md) removed the MCP tool guard and the state-guard protection of `.claude/settings.json` (replaced by a Claude Code deny rule). The team guard and the context hooks stay; the human-decision prompt is an `ask` rule, not a hook. Hooks run as `ccpr hook <name>` subcommands ([ADR 0009](0009-installation-as-a-python-package.md), implemented).
 
 ## Context
 
