@@ -7,6 +7,7 @@ from ccpr.paths import data_root
 import pytest
 import yaml
 
+# Imported via ccpr.hooks.harness on purpose: keeps its re-export of these constants covered.
 from ccpr.hooks.harness import DEFAULT_DEADLINE_SECONDS, REGISTERED_HOOK_TIMEOUT_SECONDS
 from ccpr.hooknames import HOOK_KINDS, MANDATORY_HOOKS
 from ccpr.schema.document import load_yaml_document
