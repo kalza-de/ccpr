@@ -486,7 +486,7 @@ def _commit_only_paths(repo_root, message, paths):
                 raise
             reset_stderr = reset.stderr.strip()
             raise GitCleanupError(
-                f"the commit failed ({exc}) and the index could not be put back ({first_stderr_line(reset_stderr)}); "
+                f"the commit failed ({exc}) and the index could not be put back ({first_stderr_line(reset_stderr)}) -- "
                 f"the human runs `{command}` (in Claude Code: `! {command}`)",
                 stderr=reset_stderr,
             ) from exc

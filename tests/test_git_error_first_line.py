@@ -111,6 +111,7 @@ def test_failed_cleanup_error_holds_only_first_lines_tells_how_to_see_the_rest_a
     assert commit_advice not in message
     assert reset_advice not in message
     assert message.count("repeat the commit in a terminal") == 1
+    assert f"({reset_first}) -- the human runs `git reset -- a.txt`" in message
     assert excinfo.value.stderr == reset_stderr.strip()
     assert excinfo.value.__cause__.stderr == commit_stderr.strip()
 
