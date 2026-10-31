@@ -6,12 +6,11 @@ not repeat how things work in detail: for that see the
 [README](../README.md), the [handbook](handbook/README.md) and the
 [design decisions](adr/README.md).
 
-> **Partly target state.** The protection model (ADR 0010) and the engine
-> simplifications of ADR 0011 are implemented. The installation as a package
-> (ADR 0009) and the provider interface (ADR 0011) are still target state.
+> **Partly target state.** The protection model (ADR 0010), the installation
+> as a package (ADR 0009) and the engine simplifications of ADR 0011 are
+> implemented. Only the provider interface (ADR 0011) is still target state.
 > Where this page differs from the code today, the
-> [handbook](handbook/README.md) and the ADRs that 0009 superseded describe
-> current behaviour.
+> [handbook](handbook/README.md) describes current behaviour.
 
 ## Vision and problem
 
