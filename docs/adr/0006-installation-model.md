@@ -39,7 +39,7 @@ may do on its own.
   Without a repository `init` offers `git init` on a terminal and fails
   otherwise. An empty `.ccpr/` gets `git submodule update --init`.
 
-> **Note 2026-10-31 (IC-195), see [ADR 0009](0009-installation-as-a-python-package.md):** `init` no longer runs `git submodule update` (since the change that removed the submodule checkout from `init`, IC-193); the package installation replaced the submodule model described here.
+> **Note 2026-10-31 (IC-195), see [ADR 0009](0009-installation-as-a-python-package.md):** `init` no longer runs `git submodule update` (since IC-193); the package installation replaced the submodule model described here.
 
 **Separated zones.** The checkout is a directory of its own. ccpr writes
 into the project only at a few fixed, documented places; the two shared
