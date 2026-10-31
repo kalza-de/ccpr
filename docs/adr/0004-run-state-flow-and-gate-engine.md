@@ -3,7 +3,7 @@
 - Status: Accepted, partly superseded by [ADR 0011](0011-less-engine-machinery.md) (implemented) and [ADR 0009](0009-installation-as-a-python-package.md) (implemented)
 - Date: 29.09.2026
 
-> **Partly superseded.** Version pin and drift (implemented): `ccpr_version` replaces `ccpr_ref`, a newer installed version warns, an older one is refused ([ADR 0009](0009-installation-as-a-python-package.md)). Run-file trust (implemented): a run file that differs from `HEAD` is a warning only, with no gate check and no stop, and the doubt logic is gone ([ADR 0011](0011-less-engine-machinery.md)). Immediate engine commits stay.
+> **Partly superseded.** Version pin and drift (implemented): see the note below and [ADR 0009](0009-installation-as-a-python-package.md). Run-file trust (implemented): a run file that differs from `HEAD` is a warning only, with no gate check and no stop, and the doubt logic is gone ([ADR 0011](0011-less-engine-machinery.md)). Immediate engine commits stay.
 
 > **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** The version pin and drift is implemented as described in the note at "Version pin and drift" below (`ccpr_version` replaces `ccpr_ref`; `runs upgrade` is removed).
 
