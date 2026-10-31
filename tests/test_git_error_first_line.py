@@ -26,14 +26,14 @@ def _assert_first_line_only(message):
     assert ADVICE not in message
 
 
-def _fail_git_subcommands(monkeypatch, *subcommands):
+def _fail_git_subcommands(monkeypatch, *subcommands, fake_stderr=STDERR):
     """Make `gitops.run_git` fail with a two-line stderr for these subcommands; any other runs for real."""
     real = gitops.run_git
 
     def fake(argv, **kwargs):
         if argv[argv.index("-C") + 2] not in subcommands:
             return real(argv, **kwargs)
-        stderr = STDERR if kwargs.get("text") else STDERR.encode()
+        stderr = fake_stderr if kwargs.get("text") else fake_stderr.encode()
         stdout = "" if kwargs.get("text") else b""
         return subprocess.CompletedProcess(argv, 128, stdout, stderr)
 
@@ -94,17 +94,25 @@ def test_commit_changes_failure_message_holds_only_the_first_line_tells_how_to_s
 
 
 def test_failed_cleanup_error_holds_only_first_lines_tells_how_to_see_the_rest_and_keeps_stderr(repo, monkeypatch):
+    commit_first, commit_advice = "fatal: commit failed here", "hint: the commit advice"
+    reset_first, reset_advice = "fatal: reset failed there", "hint: the reset advice"
+    commit_stderr = f"{commit_first}\n{commit_advice}\n"
+    reset_stderr = f"{reset_first}\n{reset_advice}\n"
     (repo / "a.txt").write_text("changed\n")
-    _fail_git_subcommands(monkeypatch, "commit", "reset")
+    _fail_git_subcommands(monkeypatch, "commit", fake_stderr=commit_stderr)
+    _fail_git_subcommands(monkeypatch, "reset", fake_stderr=reset_stderr)
 
     with pytest.raises(gitops.GitCleanupError) as excinfo:
         gitops.commit_paths(repo, ["a.txt"], "msg")
 
     message = str(excinfo.value)
-    _assert_first_line_only(message)
-    assert message.count(FIRST_LINE) == 2  # the commit's and the reset's reason
+    assert commit_first in message
+    assert reset_first in message
+    assert commit_advice not in message
+    assert reset_advice not in message
     assert message.count("repeat the commit in a terminal") == 1
-    assert excinfo.value.stderr == STDERR.strip()
+    assert excinfo.value.stderr == reset_stderr.strip()
+    assert excinfo.value.__cause__.stderr == commit_stderr.strip()
 
 
 def test_git_init_failure_message_holds_only_the_first_stderr_line_and_stderr_keeps_all(tmp_path, monkeypatch):
