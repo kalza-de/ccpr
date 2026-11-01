@@ -221,7 +221,8 @@ def set_default_mode(project_root, mode):
     `<project_root>/.claude/settings.local.json`, creating the file if missing,
     keeping every other entry. Returns the replaced value (`None` if there was
     none). Raises `InvalidSettingsError` (writing nothing) if the file is a
-    symlink or not a JSON object, or `permissions` is not an object.
+    symlink, unreadable, not valid UTF-8 or not a JSON object, or `permissions`
+    is not an object.
     """
     local_path = Path(project_root) / ".claude" / "settings.local.json"
 
@@ -234,6 +235,8 @@ def set_default_mode(project_root, mode):
             data = json.loads(local_path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
             raise InvalidSettingsError(f"{local_path}: invalid JSON: {exc}") from exc
+        except (UnicodeDecodeError, OSError) as exc:
+            raise InvalidSettingsError(f"{local_path}: cannot read file: {exc}") from exc
         if not isinstance(data, dict):
             raise InvalidSettingsError(f"{local_path}: expected a JSON object at the top level")
 

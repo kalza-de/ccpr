@@ -1880,6 +1880,36 @@ def test_permission_mode_refuses_an_unusable_file_and_leaves_it_byte_identical(c
     assert path.read_text(encoding="utf-8") == text
 
 
+def test_permission_mode_refuses_a_non_utf8_file_and_leaves_it_byte_identical(capsys, project, home_dir):
+    path = _local_settings_path(project)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"\xff\xfe{")
+
+    code, _, err = _run(capsys, "permission-mode", "auto", "--project", str(project))
+
+    assert code == 1
+    assert "settings.local.json" in err
+    assert path.read_bytes() == b"\xff\xfe{"
+
+
+def test_permission_mode_refuses_an_unreadable_file_and_leaves_it_byte_identical(capsys, project, home_dir, monkeypatch):
+    path = _write_local_settings(project, "{}")
+    real_read_text = Path.read_text
+
+    def read_text(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError(13, "Permission denied")
+        return real_read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+
+    code, _, err = _run(capsys, "permission-mode", "auto", "--project", str(project))
+
+    assert code == 1
+    assert "settings.local.json" in err
+    assert real_read_text(path, encoding="utf-8") == "{}"
+
+
 def test_permission_mode_never_writes_through_a_symlink(capsys, project, home_dir, tmp_path):
     target = tmp_path / "elsewhere.json"
     target.write_text("{}", encoding="utf-8")
