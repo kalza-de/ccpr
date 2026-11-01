@@ -390,6 +390,29 @@ def has_uncommitted_changes(repo_root):
     return bool(run(repo_root, ["status", "--porcelain", "--", ".", f":(exclude){AGENT_MEMORY_DIR}"]))
 
 
+def agent_memory_changes(repo_root):
+    """The paths under `.claude/agent-memory/` with a staged, unstaged or
+    untracked change, sorted. Unlike `has_uncommitted_changes` this does not
+    leave the memory out: a checkout of another branch refuses over it.
+    """
+    result = run_git(
+        ["git", "-C", str(repo_root), "status", "--porcelain", "-z", "--untracked-files=all", "--", AGENT_MEMORY_DIR],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise GitError(f"git status failed in {repo_root}: {first_stderr_line(result.stderr.strip())}", stderr=result.stderr)
+    paths = []
+    entries = iter(result.stdout.split("\0"))
+    for entry in entries:
+        if len(entry) < 4:
+            continue
+        paths.append(entry[3:])
+        if entry[0] in "RC":
+            next(entries, None)  # the origin path of a rename or copy
+    return sorted(paths)
+
+
 def ensure_not_on_item_branch(repo_root):
     """Refuse to write while `repo_root`, the main checkout, has an item branch
     (`item/*`) checked out. The engine commits its state on whatever branch is

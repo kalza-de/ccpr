@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..schema.run import Decision
+from ..text_safety import sanitize_for_terminal
 from . import artifact_paths, gitops, readonly, runs
 
 _REPEAT_OPTIONS = ("next-iteration", "phase-complete")
@@ -500,6 +501,14 @@ def _sprint_merge_into_base(project_root, run_state):
     if gitops.has_uncommitted_changes(project_root):
         raise SprintMergeRefusedError(
             f"the checkout has uncommitted changes -- commit or stash them first; deciding merges {branch} into {base!r}"
+        )
+    memory_changes = gitops.agent_memory_changes(project_root)
+    if memory_changes:
+        shown = ", ".join(sanitize_for_terminal(path) for path in memory_changes[:5])
+        more = f" and {len(memory_changes) - 5} more" if len(memory_changes) > 5 else ""
+        raise SprintMergeRefusedError(
+            f"the agent memory has uncommitted changes ({shown}{more}) -- commit or stash them first; "
+            f"checking out {base!r} would fail over them; deciding merges {branch} into {base!r}"
         )
     if not gitops.branch_exists(project_root, base):
         raise SprintMergeRefusedError(f"the base branch {base!r} of sprint {run_state.sprint!r} no longer exists")

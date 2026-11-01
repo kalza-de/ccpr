@@ -1267,6 +1267,55 @@ def test_deciding_a_sprint_is_refused_with_uncommitted_changes(project, ccpr_roo
     _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
 
 
+def _memory_file_committed_on_both_sides_with_different_content(project):
+    """The base and the sprint branch (which has the base merged) hold the same
+    memory file with different content; the checkout is on the sprint branch."""
+    base = gitops.current_branch(project)
+    memory = project / ".claude" / "agent-memory" / "senior-developer" / "notes.md"
+    memory.parent.mkdir(parents=True)
+    git(project, "checkout", "-q", base)
+    memory.write_text("base\n")
+    commit_all(project, "memory on the base")
+    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
+    git(project, "merge", "-q", "--no-edit", base)
+    memory.write_text("sprint\n")
+    commit_all(project, "memory on the sprint branch")
+    return memory
+
+
+def test_deciding_a_sprint_is_refused_with_a_modified_agent_memory_file_and_writes_nothing(project, ccpr_root):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    memory = _memory_file_committed_on_both_sides_with_different_content(project)
+    memory.write_text("edited after the commit\n")
+    run_file = runs._run_path(project, run_id)
+    run_file_before = run_file.read_bytes()
+    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
+    refs_before = git(project, "for-each-ref")
+
+    with pytest.raises(flow.SprintMergeRefusedError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert ".claude/agent-memory/senior-developer/notes.md" in str(caught.value)
+    assert "commit or stash" in str(caught.value)
+    assert run_file.read_bytes() == run_file_before
+    assert git(project, "for-each-ref") == refs_before
+    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
+
+
+def test_deciding_a_sprint_is_refused_with_an_untracked_agent_memory_file(project, ccpr_root):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    memory = project / ".claude" / "agent-memory" / "qa" / "new.md"
+    memory.parent.mkdir(parents=True)
+    memory.write_text("new\n")
+    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
+
+    with pytest.raises(flow.SprintMergeRefusedError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert ".claude/agent-memory/qa/new.md" in str(caught.value)
+    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
+
+
 def test_deciding_a_sprint_is_refused_while_the_base_is_not_merged_into_the_sprint_branch(project, ccpr_root):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
