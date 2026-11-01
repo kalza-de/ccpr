@@ -447,3 +447,22 @@ def test_ask_inserts_a_missing_stated_section_directly_after_the_stack_heading()
         "If the file exists without a `## Stated` section, insert it directly after the `# Stack` heading"
         in rerun
     )
+
+
+def test_a_stack_change_in_the_architecture_phase_repeats_ask_facts_and_apply():
+    manifest = _flat("phases", "p3-architecture", "manifest.md")
+    sentence = manifest[manifest.index("After a failed gate") :]
+    sentence = sentence[: sentence.index("Their two exit")]
+
+    assert (
+        "After a failed gate that changes the stack, `specialize/ask`, `specialize/facts` and "
+        "`specialize/apply` are repeated, `specialize/ask` prefilled from the changed "
+        "`docs/project/architecture.md`."
+    ) in sentence
+
+
+def test_apply_repeats_ask_and_facts_first_when_the_human_changes_the_stack():
+    text = _flat("phases", "specialize", "apply.md")
+    step = text[text.index("In a run of the `p3-architecture` phase") : text.index("2. Show the human")]
+
+    assert "If the human changes the stack, `specialize/ask` and `specialize/facts` are repeated first." in step

@@ -18,8 +18,8 @@ touched.
    decisions the drafts rest on). `apply` writes and commits before the
    phase's gate asks about the architecture as a whole, so it must not act
    on an unconfirmed stack: before it writes or commits anything the human
-   has said yes. If the human changes the stack, `specialize/facts` is
-   repeated first.
+   has said yes. If the human changes the stack, `specialize/ask` and
+   `specialize/facts` are repeated first.
 2. Show the human each agent's draft from `## Agent Rules`, together with
    the facts or stated points it rests on. Anything marked `verify` is
    shown as such; ask the human to confirm or drop it. Ask for confirmation per agent or for all at

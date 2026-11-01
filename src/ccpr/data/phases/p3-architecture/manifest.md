@@ -99,7 +99,9 @@ Both steps write into the same document; each adds only its own section.
   once the human confirmed them, writes them into the agents' project
   memory and commits it. `apply` first asks the human to confirm the stack, so
   no memory is written or committed on an unconfirmed one. After a failed gate that
-  changes the stack, `specialize/facts` and `specialize/apply` are repeated. Their two exit
+  changes the stack, `specialize/ask`, `specialize/facts` and
+  `specialize/apply` are repeated, `specialize/ask` prefilled from the changed
+  `docs/project/architecture.md`. Their two exit
   criteria are last, so the ids of the earlier ones stay put.
 
 ## The constitution check
