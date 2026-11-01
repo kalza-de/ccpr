@@ -598,7 +598,7 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "--state done" not in close, "done comes from `ccpr item accept` during build"
     assert "depends_on" in plan and "Open Questions" in plan
     # the rules that keep the engine's commits on main and the worktree's state copy unused
-    assert "integration branch (usually `main`)" in build
+    assert "integration branch (the sprint branch `sprint/<name>` during a sprint)" in build
     assert "subagents never run `ccpr`" in build
     assert "git diff --name-only <integration-branch>...item/<id>" in build and "protected-path check" in build
     assert "finds the project root through the git common directory" in build

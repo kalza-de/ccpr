@@ -27,9 +27,11 @@ session that sees that exit `3` runs `ccpr step done build`.
 
 The engine commits its own state (the run file, the item files of the `files`
 provider) on whatever branch is checked out. So the **main checkout stays on
-its integration branch (usually `main`), and every `ccpr` command is run
-there, by you, the orchestrator**. Code is built in a linked worktree on its
-own branch, `item/<id>`. The worktree holds a copy of `.ccpr-state/` that is
+its integration branch (the sprint branch `sprint/<name>` during a sprint),
+and every `ccpr` command is run there, by you, the orchestrator**. Code is built in a linked worktree on its
+own branch, `item/<id>`, and merged into the sprint branch, never into the
+base branch (`sprint_base`): the base branch receives the whole sprint
+only when `ccpr decide` merges it. The worktree holds a copy of `.ccpr-state/` that is
 stale and must never be used; nobody stages or commits anything under
 `.ccpr-state/`, `.claude/`, `.ccpr-local/` or `ccpr.config.yml`.
 

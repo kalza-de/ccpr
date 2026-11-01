@@ -44,7 +44,7 @@ revert any instinct commit.
 
 Lines an agent writes into its own memory during a sprint are not instincts.
 `close-stories` commits them separately as `docs: agent memory`, without the
-trailer (`phases/p5-sprint/close-stories.md`, step 6). They share the same
+trailer (`phases/p5-sprint/close-stories.md`, step 7). They share the same
 load limit.
 
 **The orchestrator writes them.** Only the orchestrator sees the whole

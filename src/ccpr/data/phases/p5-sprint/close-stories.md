@@ -10,15 +10,24 @@ Close the sprint with the human. Performed by the orchestrator directly; the
 states of the tracker are the source of truth for the gate. `done` is set by
 `ccpr item accept` during `build`, not here.
 
-1. Run `ccpr item list --epic <epic-id> --sprint "<name>"` and compare it
+1. First merge the base branch into the sprint branch, while the checkout is
+   clean. The base branch is `sprint_base` in this run's entry of
+   `ccpr runs --json`; the checkout is on `sprint/<n>`. Run
+   `git merge --no-ff <base>` (nothing to commit if the base has nothing
+   new). On a conflict stop and ask the human; do not resolve it alone and
+   do not go on to the next step. The gate's `sprint-branch` criterion
+   fails until the base is merged in, so the gate covers `<base>..sprint/<n>`,
+   and `ccpr decide` can then merge the sprint into the base without a
+   conflict.
+2. Run `ccpr item list --epic <epic-id> --sprint "<name>"` and compare it
    with `## Implementation` and `## Review`. Show the human three groups:
    the items that are `done`, the items that are parked (`open` with
    questions in the ticket: show each question) and anything else
    (`ready`, `in-progress`, `resolved`: say why it was not finished).
-2. The human may reopen a `done` item that is not right:
+3. The human may reopen a `done` item that is not right:
    `ccpr item set <id> --state open` (it then counts as not done) and say why
    in its ticket.
-3. For every item that is not `done`, check whether its work already landed:
+4. For every item that is not `done`, check whether its work already landed:
    `git branch --merged` lists `item/<id>` if it is reachable from the current
    branch, but a fresh branch with no commits of its own is listed too: it is
    merged only if `git log --merges --grep "(<id>)" --oneline` finds its merge
@@ -28,19 +37,19 @@ states of the tracker are the source of truth for the gate. `done` is set by
    merged into ..."). Tell the human; if they decide the work is accepted, run
    `ccpr item set <id> --state resolved` (skip it if the item is already
    `resolved`) and then `ccpr item accept <id>`. Without their word, leave it.
-4. Every item that is not `done` leaves the sprint so it goes back into the
+5. Every item that is not `done` leaves the sprint so it goes back into the
    backlog: `ccpr item set <id> --clear-sprint`. Keep its state and its
    questions: the next sprint plan reads them. A parked item's branch
    `item/<id>` and its worktree stay as they are.
-5. Append `## Sprint Decision` to `docs/project/sprint.md`: what was done
+6. Append `## Sprint Decision` to `docs/project/sprint.md`: what was done
    and what returned to the backlog, with the reason for each, the
    human's changes in their words, and the verbatim output of
    `ccpr item list --epic <epic-id> --sprint "<name>"` in a fenced block.
    Returned items no longer carry the sprint, so list them by id. Keep
    `## Open Questions` (add it with "none" if empty).
-6. Commit what the agents learned during the sprint (this step stays interactive): `git status` lists changes
+7. Commit what the agents learned during the sprint (this step stays interactive): `git status` lists changes
    under `.claude/agent-memory/`; commit each by explicit path
    (`git add -- <path>`, then `git commit -m "docs: agent memory" -- <path>`).
-7. Do not commit `docs/project/sprint.md`: `ccpr step done close-stories`
+8. Do not commit `docs/project/sprint.md`: `ccpr step done close-stories`
    does. The sprint list and the tracker state files of the `files` provider
    are not yours to commit either: the engine commits them itself, at once.

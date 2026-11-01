@@ -26,9 +26,17 @@ item any state but `open`.
    empties it). The engine refuses unknown ids and cycles. A dependency must
    be in this sprint or already `done`; otherwise the item waits for
    it the whole sprint and is not built.
-3. Run `ccpr sprint start --json` and read the `sprint` field. It is
+3. The checkout must be clean first, because `ccpr sprint start` creates and
+   checks out `sprint/<name>` from the branch that is checked out (the base
+   branch, recorded as `sprint_base`) and refuses a dirty checkout: commit
+   what step 1 changed in the sprint document by explicit path
+   (`git add docs/project/sprint.md`, then
+   `git commit -m "docs: sprint proposal" -- docs/project/sprint.md`).
+   Then run `ccpr sprint start --json` and read the `sprint` field. It is
    idempotent within an iteration: a re-run returns the sprint already
-   recorded. Use that exact name below.
+   recorded and changes no branch. Use that exact name below. From here on
+   the checkout stays on the sprint branch until `ccpr decide` merges it
+   back.
 4. For each confirmed item run `ccpr item set <id> --sprint "<name>"`.
    Re-entrant: skip items that already carry the sprint.
 5. Definition of Ready: for each confirmed item the human says that nothing
