@@ -2002,6 +2002,8 @@ def test_start_sprint_starts_the_branch_at_the_head_it_was_called_on(project, cc
     _start_sprint(resolution, project, state.run, project_key="APP")
 
     assert gitops.is_ancestor(project, head, "sprint/APP-Sprint-1")
+    first_on_the_branch = git(project, "rev-list", "--parents", "--reverse", f"{head}..sprint/APP-Sprint-1").splitlines()[0]
+    assert first_on_the_branch.split()[1:] == [head]
 
 
 def test_start_sprint_that_cannot_record_the_sprint_returns_to_the_base_and_removes_the_branch(

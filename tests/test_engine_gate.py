@@ -3431,6 +3431,18 @@ def test_sprint_branch_criterion_fails_on_a_detached_head(project, ccpr_root):
     assert "detached HEAD" in failed.detail
 
 
+def test_sprint_branch_criterion_detail_shows_a_non_printing_character_in_the_base_name_escaped(project, ccpr_root):
+    _base, run, result = _sprint_branch_gate(project, ccpr_root)
+    hostile_base = "release\x1b[2J\u202eevil"
+    runs.update(project, run, "sprint", sprint_base=hostile_base)
+
+    failed = result()
+
+    assert failed.status == "fail"
+    assert "\x1b" not in failed.detail and "\u202e" not in failed.detail
+    assert "release" in failed.detail and "evil" in failed.detail
+
+
 def test_sprint_branch_criterion_fails_when_the_sprint_has_no_recorded_base(project, ccpr_root):
     _base, _run, result = _sprint_branch_gate(project, ccpr_root, with_base=False)
 

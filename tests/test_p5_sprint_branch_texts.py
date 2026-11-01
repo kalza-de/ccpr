@@ -48,6 +48,7 @@ def test_start_commits_the_sprint_document_before_the_sprint_branch_is_created()
     assert "clean" in started
     assert "creates and checks out `sprint/<name>`" in started
     assert "branch that is checked out" in started
+    assert "the checkout stays on the sprint branch until `ccpr decide` merges it back" in started
 
 
 def test_build_merges_into_the_sprint_branch_not_into_the_base_branch():
