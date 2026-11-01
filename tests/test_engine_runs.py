@@ -16,7 +16,9 @@ import pytest
 import yaml
 from ccpr import versioning
 from ccpr.engine import gitops, readonly, runs, workitems
+from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
 from ccpr.errors import EngineError
+from ccpr.schema.config import WorkItemsConfig
 from ccpr.schema.criteria import WorkItemsCriterion
 from ccpr.schema.frontmatter import extract_frontmatter
 from ccpr.schema.run import Decision, EntryDeclaration, RunState
@@ -2018,6 +2020,58 @@ def test_start_sprint_that_cannot_record_the_sprint_returns_to_the_base_and_remo
     assert "remove 'APP Sprint 1' from the sprint list" in str(caught.value)
     assert gitops.current_branch(project) == base
     assert not gitops.branch_exists(project, "sprint/APP-Sprint-1")
+
+
+def test_start_sprint_with_the_youtrack_provider_creates_the_branch_and_records_its_base(
+    project, ccpr_root, monkeypatch
+):
+    from test_engine_workitems_youtrack import _FakeYouTrack, make_config
+
+    tracker = _FakeYouTrack()
+    monkeypatch.setattr(
+        workitems,
+        "YouTrackWorkItemProvider",
+        lambda root, config: YouTrackWorkItemProvider(root, config, token=tracker.token, request_json=tracker),
+    )
+    youtrack_config = WorkItemsConfig(provider="youtrack", youtrack=make_config())
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    base = gitops.current_branch(project)
+
+    started = runs.start_sprint(resolution, project, state.run, work_items_config=youtrack_config)
+
+    assert started.sprint == "TESTPROJ Sprint 1"
+    assert [v["name"] for v in tracker.bundle_values["Sprints"]] == ["TESTPROJ Sprint 1"]
+    assert gitops.current_branch(project) == "sprint/TESTPROJ-Sprint-1"
+    assert runs.load_run(project, state.run).sprint_base == base
+
+
+def test_start_sprint_that_cannot_return_to_the_base_names_the_branch_and_the_way_out(
+    project, ccpr_root, monkeypatch
+):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    base = gitops.current_branch(project)
+    real_run = gitops.run
+
+    def _fail_recording(*_args, **_kwargs):
+        raise EngineError("disk full")
+
+    def _fail_returning_to_the_base(repo_root, args, **kwargs):
+        if args == ["checkout", "-q", base]:
+            raise gitops.GitError("git checkout failed: simulated")
+        return real_run(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(runs, "update", _fail_recording)
+    monkeypatch.setattr(gitops, "run", _fail_returning_to_the_base)
+    with pytest.raises(runs.SprintNotRecordedError, match="disk full") as caught:
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    message = str(caught.value)
+    assert "branch 'sprint/APP-Sprint-1' is still there" in message
+    assert f"`git checkout {base}`" in message
+    assert "`git branch -d sprint/APP-Sprint-1`" in message
+    assert "was removed again" not in message
+    assert gitops.current_branch(project) == "sprint/APP-Sprint-1"
+    assert gitops.branch_exists(project, "sprint/APP-Sprint-1")
 
 
 def _detach(project):

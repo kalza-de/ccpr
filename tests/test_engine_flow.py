@@ -1282,6 +1282,24 @@ def test_deciding_a_sprint_is_refused_while_the_base_is_not_merged_into_the_spri
     _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
 
 
+def test_deciding_a_sprint_is_refused_when_the_base_branch_no_longer_exists_and_writes_nothing(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "branch", "-D", base)
+    run_file = runs._run_path(project, run_id)
+    run_file_before = run_file.read_bytes()
+    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
+    refs_before = git(project, "for-each-ref")
+
+    with pytest.raises(flow.SprintMergeRefusedError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert f"the base branch {base!r} of sprint 'APP Sprint 1' no longer exists" in str(caught.value)
+    assert run_file.read_bytes() == run_file_before
+    assert git(project, "for-each-ref") == refs_before
+    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
+
+
 def test_deciding_a_sprint_is_refused_while_a_git_operation_is_in_progress(project, ccpr_root):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
