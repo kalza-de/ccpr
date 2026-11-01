@@ -272,9 +272,13 @@ Context hooks never block. Who may run which `ccpr` command is in
 - deny: `SendMessage`, `Edit(.ccpr-state/runs/**)`,
   `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)` (an
   `Edit` rule also stops the Write tool and a Bash redirect into the path);
-- ask: `decide`, `runs abandon`, `gate-manual` and `config pin-version`, each as
-  `Bash(ccpr <action>:*)` (four rules);
+- ask: `decide`, `runs abandon`, `gate-manual`, `config pin-version` and
+  `config permission-mode`, each as `Bash(ccpr <action>:*)` (five rules);
 - allow: `Bash(ccpr:*)`.
+
+`init` never sets `permissions.defaultMode`. Only `ccpr config permission-mode`
+(human only, on request) writes it, into the gitignored
+`.claude/settings.local.json` of the project and nowhere else.
 
 Everything else in the project is not blocked by a hook. A change to
 `.ccpr-local/`, `ccpr.config.yml` or `.claude/rules/**` by a phase with

@@ -102,7 +102,7 @@ request in the agent and step texts, not enforced:
 
 | Commands | Who | How |
 | --- | --- | --- |
-| `decide`, `runs abandon`, `gate-manual`, `config pin-version` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
+| `decide`, `runs abandon`, `gate-manual`, `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
 | `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
 | `item add`, `item set`, `milestone add` | main session or a human terminal | request |
@@ -110,11 +110,11 @@ request in the agent and step texts, not enforced:
 | `item resolve` | `senior-developer` and the main session | request |
 | `item accept`, `item reject` | main session | request |
 | `config write`, `config propose-mappings` | main session | request; a config change fails the gate criterion `unchanged` |
-| `config pin-version` | the human only | permission prompt (`ask` rule), see the first row |
+| `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rule), see the first row |
 | `status`, `next`, `roadmap`, `runs` (list), `inbox` (list), `item show\|list`, `milestone list`, `sprint list\|next-item`, `config detect\|show`, `check`, `init`, `start` | everyone | open |
 
 - A permission prompt cannot be shown in the modes `bypassPermissions` and
-  `dontAsk`; the four human-only actions are denied there. `init` writes one
+  `dontAsk`; the five human-only actions are denied there. `init` writes one
   `ask` rule per action. An env prefix, an
   absolute path, a variable or `eval` can get around a rule; that is accepted
   ([ADR 0010](../adr/0010-wall-check-request.md)).
@@ -128,7 +128,8 @@ request in the agent and step texts, not enforced:
 runner's allow-list (below). A prompt cannot be answered there, so the
 human-only actions are refused. Measured with Claude Code 2.1.294 and the
 earlier set of eight `ask` rules (four actions, each in the `ccpr` and the
-`.ccpr/bin/ccpr` form): in headless
+`.ccpr/bin/ccpr` form; `config permission-mode` was added later and is not in
+this measurement): in headless
 `claude -p` sessions 16 of 16 cases were refused (the eight `ask` entries in
 `auto` and `manual` mode); in an
 interactive session in auto mode all 8 `ask` entries raised the permission
@@ -226,7 +227,7 @@ makes the orchestrator report where the project stands. Extra arguments go to
 
 ## Configuration: `ccpr config`
 
-`ccpr config <detect|write|show|propose-mappings|pin-version>`. Root as for `init`; no
+`ccpr config <detect|write|show|propose-mappings|pin-version|permission-mode>`. Root as for `init`; no
 `--run`. Credentials: see [storage](storage.md).
 
 ### `ccpr config detect`
@@ -323,6 +324,33 @@ Code prompt for it.
 
 Exit: `0` ok; `1` no valid version to pin, or no usable config (nothing
 written); `2` no project root or `--project` not a directory.
+
+### `ccpr config permission-mode`
+
+```
+ccpr config permission-mode [--project <dir>] <acceptEdits|auto>
+```
+
+Sets `permissions.defaultMode` in the project's `.claude/settings.local.json`,
+the Claude Code permission mode for you only. It writes nowhere else: not the
+committed `.claude/settings.json`, not `~/.claude`. Human only: an `ask` rule
+makes Claude Code prompt on every call, so an agent cannot raise the mode
+unseen. The `project-setup` recipe runs it when you ask for a mode.
+
+- The mode is exactly `acceptEdits` or `auto`; any other value is a usage
+  error and nothing is written. Whether Claude Code accepts `auto` as a
+  `defaultMode` value is not verified here.
+- A missing file is created with just that key. In an existing file every
+  other entry stays as it is; an existing `permissions.defaultMode` is
+  replaced and the output names the old value.
+- A symlinked file, a file that is not valid JSON or not a JSON object, or
+  `permissions` that is not an object is refused and left as it is.
+- Prints `set permissions.defaultMode <mode> in <path>`, with `(was <old>)`
+  after the mode when it replaced a value. The file is written, not
+  committed (it is gitignored).
+
+Exit: `0` ok; `1` unusable settings file (nothing written); `2` no project
+root, `--project` not a directory, or a mode other than the two allowed.
 
 ## Runs
 
