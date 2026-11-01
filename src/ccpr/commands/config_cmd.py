@@ -1,5 +1,5 @@
 """`ccpr config` -- setup tooling for `ccpr.config.yml`: `detect`,
-`write --answers`, `show`, `pin-version`. The `project-setup` recipe calls this; nobody
+`write --answers`, `show`, `pin-version`, `permission-mode`. The `project-setup` recipe calls this; nobody
 hand-writes the YAML.
 
 `detect` reports what `ccpr.setup.detect` finds. `write` merges that with a
@@ -12,6 +12,12 @@ exactly the version it is given, and refuses (exit 1, file untouched) an unknown
 installed version without an argument and a string that is not a PEP 440 version.
 Its ask rule and the deny on editing `ccpr.config.yml` keep an agent from
 changing the pin.
+
+`permission-mode <acceptEdits|auto>` sets `permissions.defaultMode` in
+`.claude/settings.local.json` of the project and nowhere else, keeping every
+other entry and naming a replaced value. It refuses (exit 1, file untouched) a
+symlink or a file that is not a JSON object. Its ask rule keeps an agent from
+raising the mode: `settings.local.json` is not committed, so nobody would see it.
 
 An answers file's `youtrack_credentials` never lands in `ccpr.config.yml`:
 `write` sends it to the user-local credentials file
@@ -38,6 +44,7 @@ from pathlib import Path
 from .. import credentials, versioning
 import yaml
 from ..engine import gate, gitops
+from ..install import settings
 from ..engine.workitems.youtrack import propose_mappings
 from ..atomic import write_atomic
 from ..paths import data_root
@@ -475,6 +482,36 @@ def _run_pin_version(args):
     return context.EXIT_OK
 
 
+# ------------------------------------------------------ permission-mode
+
+PERMISSION_MODES = ("acceptEdits", "auto")
+
+
+def _configure_permission_mode(parser):
+    _add_project_flag(parser)
+    parser.add_argument(
+        "mode",
+        choices=PERMISSION_MODES,
+        metavar="<" + "|".join(PERMISSION_MODES) + ">",
+        help="the permission mode for this project, for you only",
+    )
+
+
+def _run_permission_mode(args):
+    prog = "ccpr config permission-mode"
+    project_root = gitops.project_root(args.project)
+    try:
+        previous = settings.set_default_mode(project_root, args.mode)
+    except settings.InvalidSettingsError as exc:
+        context.print_error(prog, sanitize_for_terminal(str(exc)))
+        return context.EXIT_ENGINE_ERROR
+
+    path = project_root / ".claude" / "settings.local.json"
+    replaced = f" (was {sanitize_for_terminal(str(previous))})" if previous is not None else ""
+    print(f"set permissions.defaultMode {args.mode}{replaced} in {path}")
+    return context.EXIT_OK
+
+
 def _load_existing_config_for_carryover(config_path):
     """`(config, issues)`: the existing `ccpr.config.yml`, the base
     `build_config()` applies the answers onto, or `(None, [])` if absent, or
@@ -593,5 +630,11 @@ SUBCOMMANDS = (
         "set the ccpr version the project expects (default: the installed one); the only way ccpr_version is set",
         _configure_pin_version,
         _run_pin_version,
+    ),
+    context.Subcommand(
+        "permission-mode",
+        "set the Claude Code permission mode (acceptEdits or auto) for you only, in .claude/settings.local.json",
+        _configure_permission_mode,
+        _run_permission_mode,
     ),
 )

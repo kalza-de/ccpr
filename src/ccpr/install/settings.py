@@ -8,8 +8,9 @@ https://code.claude.com/docs/en/hooks.md and .../permissions.md:
      "permissions": {"deny": [...], "ask": [...], "allow": [...]}}
 
 `matcher` only applies to `PreToolUse`/`PostToolUse` and is omitted (not `""`)
-for other events. `permissions.defaultMode` is never set or touched: a
-project's permission mode is not ccpr's call.
+for other events. `merge_settings()` never sets or touches
+`permissions.defaultMode`; `set_default_mode()` sets it only in the user-local
+`settings.local.json`, on the human's request (`ccpr config permission-mode`).
 
 Merge identity: a hook entry is ccpr's own iff its `command` exactly matches
 what `hook_command()` generates for a hook name (`_HOOK_COMMAND_RE`), not merely
@@ -34,8 +35,8 @@ The command is POSIX shell (no `bash`-only syntax: Claude Code may run it under
 The messages are one line and use no backtick or `$(`: inside double quotes both
 would run a command. Only `$rc` expands.
 
-`settings.json` is never read or written through a symlink: `merge_settings()`
-raises `InvalidSettingsError` first. Reading through a planted symlink and
+`settings.json` and `settings.local.json` are never read or written through a
+symlink: `merge_settings()` and `set_default_mode()` raise `InvalidSettingsError` first. Reading through a planted symlink and
 merging its content into what is written back would be a file-read primitive
 (same stance as `ccpr.install.agents`).
 """
@@ -213,6 +214,38 @@ def merge_settings(project_root, registry):
         hooks_unchanged=sorted(prior_names & current_names),
         rules_added=rules_added,
     )
+
+
+def set_default_mode(project_root, mode):
+    """Set `permissions.defaultMode` to `mode` in
+    `<project_root>/.claude/settings.local.json`, creating the file if missing,
+    keeping every other entry. Returns the replaced value (`None` if there was
+    none). Raises `InvalidSettingsError` (writing nothing) if the file is a
+    symlink or not a JSON object, or `permissions` is not an object.
+    """
+    local_path = Path(project_root) / ".claude" / "settings.local.json"
+
+    if local_path.is_symlink():
+        raise InvalidSettingsError(f"{local_path}: refusing to read/write through a symlink")
+
+    data = {}
+    if local_path.is_file():
+        try:
+            data = json.loads(local_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise InvalidSettingsError(f"{local_path}: invalid JSON: {exc}") from exc
+        if not isinstance(data, dict):
+            raise InvalidSettingsError(f"{local_path}: expected a JSON object at the top level")
+
+    permissions = data.setdefault("permissions", {})
+    if not isinstance(permissions, dict):
+        raise InvalidSettingsError(f"{local_path}: permissions: expected a JSON object")
+
+    previous = permissions.get("defaultMode")
+    permissions["defaultMode"] = mode
+    local_path.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(local_path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    return previous
 
 
 def _is_ccpr_command(command):

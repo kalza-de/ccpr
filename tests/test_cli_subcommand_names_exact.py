@@ -8,7 +8,7 @@ import pytest
 from ccpr import cli
 
 GROUPS = {
-    "config": ["detect", "write", "show", "propose-mappings", "pin-version"],
+    "config": ["detect", "write", "show", "propose-mappings", "pin-version", "permission-mode"],
     "inbox": ["ingest", "mark-seen", "resolve"],
     "runs": ["start", "select", "bind", "abandon"],
     "sprint": ["start", "list", "run", "next-item"],
@@ -41,6 +41,7 @@ def test_an_abbreviated_subcommand_is_a_usage_error(capsys, group, prefix):
     [
         ("runs", "abandon", ["run-1", "--reason", "x"]),
         ("config", "pin-version", ["0.4.0"]),
+        ("config", "permission-mode", ["auto"]),
     ],
 )
 def test_options_before_the_subcommand_are_refused(flag, group, subcommand, arguments):

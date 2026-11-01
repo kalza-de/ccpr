@@ -1754,3 +1754,140 @@ def test_write_rejects_ccpr_version_in_an_answers_file(capsys, project):
 
     assert code == 1
     assert not (project / "ccpr.config.yml").exists()
+
+
+# ------------------------------------------------------- permission-mode
+
+
+@pytest.fixture
+def home_dir(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    return home
+
+
+def _local_settings_path(project):
+    return project / ".claude" / "settings.local.json"
+
+
+def _local_settings(project):
+    return json.loads(_local_settings_path(project).read_text(encoding="utf-8"))
+
+
+def _write_local_settings(project, text):
+    path = _local_settings_path(project)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("mode", ["acceptEdits", "auto"])
+def test_permission_mode_creates_settings_local_json_with_just_that_key(capsys, project, home_dir, mode):
+    code, out, err = _run(capsys, "permission-mode", mode, "--project", str(project))
+
+    assert code == 0, err
+    assert _local_settings(project) == {"permissions": {"defaultMode": mode}}
+    assert mode in out
+    assert "was" not in out
+
+
+@pytest.mark.parametrize("mode", ["default", "bypassPermissions", "plan", "dontAsk", "", "AUTO", "auto "])
+def test_permission_mode_refuses_any_other_value_and_writes_nothing(capsys, project, home_dir, mode):
+    with pytest.raises(SystemExit) as exc_info:
+        _run(capsys, "permission-mode", mode, "--project", str(project))
+
+    assert exc_info.value.code == 2
+    assert not _local_settings_path(project).exists()
+
+
+def test_permission_mode_refusal_leaves_an_existing_file_byte_identical(capsys, project, home_dir):
+    text = '{"permissions": {"defaultMode": "auto"}}'
+    path = _write_local_settings(project, text)
+
+    with pytest.raises(SystemExit):
+        _run(capsys, "permission-mode", "bypassPermissions", "--project", str(project))
+
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_permission_mode_requires_a_mode(capsys, project, home_dir):
+    with pytest.raises(SystemExit) as exc_info:
+        _run(capsys, "permission-mode", "--project", str(project))
+
+    assert exc_info.value.code == 2
+    assert not _local_settings_path(project).exists()
+
+
+def test_permission_mode_writes_only_settings_local_json(capsys, project, home_dir):
+    shared = project / ".claude" / "settings.json"
+    shared.parent.mkdir()
+    shared.write_bytes(b'{"permissions": {"ask": ["Bash(x:*)"]}}\n')
+    before = shared.read_bytes()
+
+    code, _, err = _run(capsys, "permission-mode", "auto", "--project", str(project))
+
+    assert code == 0, err
+    assert shared.read_bytes() == before
+    assert list(home_dir.rglob("*")) == []
+
+
+def test_permission_mode_keeps_every_other_entry(capsys, project, home_dir):
+    _write_local_settings(
+        project,
+        json.dumps({"env": {"A": "1"}, "permissions": {"allow": ["Bash(ls:*)", "Bash(git status:*)"], "defaultMode": "acceptEdits"}}),
+    )
+
+    code, _, err = _run(capsys, "permission-mode", "auto", "--project", str(project))
+
+    assert code == 0, err
+    assert _local_settings(project) == {
+        "env": {"A": "1"},
+        "permissions": {"allow": ["Bash(ls:*)", "Bash(git status:*)"], "defaultMode": "auto"},
+    }
+
+
+def test_permission_mode_adds_the_key_to_permissions_that_have_none(capsys, project, home_dir):
+    _write_local_settings(project, json.dumps({"permissions": {"allow": ["Bash(ls:*)"]}}))
+
+    code, out, err = _run(capsys, "permission-mode", "acceptEdits", "--project", str(project))
+
+    assert code == 0, err
+    assert _local_settings(project) == {"permissions": {"allow": ["Bash(ls:*)"], "defaultMode": "acceptEdits"}}
+    assert "was" not in out
+
+
+def test_permission_mode_names_the_replaced_value(capsys, project, home_dir):
+    _write_local_settings(project, json.dumps({"permissions": {"defaultMode": "bypassPermissions"}}))
+
+    code, out, err = _run(capsys, "permission-mode", "auto", "--project", str(project))
+
+    assert code == 0, err
+    assert "bypassPermissions" in out and "auto" in out
+    assert _local_settings(project)["permissions"]["defaultMode"] == "auto"
+
+
+@pytest.mark.parametrize("text", ["{not json", "[]", '{"permissions": []}'])
+def test_permission_mode_refuses_an_unusable_file_and_leaves_it_byte_identical(capsys, project, home_dir, text):
+    path = _write_local_settings(project, text)
+
+    code, out, err = _run(capsys, "permission-mode", "auto", "--project", str(project))
+
+    assert code == 1
+    assert "settings.local.json" in err
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_permission_mode_never_writes_through_a_symlink(capsys, project, home_dir, tmp_path):
+    target = tmp_path / "elsewhere.json"
+    target.write_text("{}", encoding="utf-8")
+    link = _local_settings_path(project)
+    link.parent.mkdir(parents=True)
+    link.symlink_to(target)
+
+    code, _, err = _run(capsys, "permission-mode", "auto", "--project", str(project))
+
+    assert code == 1
+    assert "symlink" in err
+    assert target.read_text(encoding="utf-8") == "{}"
