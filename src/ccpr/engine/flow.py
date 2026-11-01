@@ -512,7 +512,7 @@ def _sprint_merge_into_base(project_root, run_state):
         )
     if not gitops.branch_exists(project_root, base):
         raise SprintMergeRefusedError(f"the base branch {base!r} of sprint {run_state.sprint!r} no longer exists")
-    if not gitops.is_ancestor(project_root, base, "HEAD"):
+    if not gitops.is_ancestor(project_root, f"refs/heads/{base}", "HEAD"):
         raise SprintMergeRefusedError(
             f"the base branch {base!r} is not merged into {branch} -- merge it first (git merge --no-ff {base}), "
             "then decide again"

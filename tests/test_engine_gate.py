@@ -3399,6 +3399,20 @@ def test_sprint_branch_criterion_fails_while_the_base_branch_is_not_merged(proje
     assert f"git merge --no-ff {base}" in failed.detail
 
 
+def test_sprint_branch_criterion_is_not_fooled_by_a_tag_named_like_the_base_branch(project, ccpr_root):
+    base, _run, result = _sprint_branch_gate(project, ccpr_root)
+    git(project, "checkout", "-q", base)
+    (project / "ON-BASE.md").write_text("new on the base\n")
+    commit_all(project, "work on the base branch")
+    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
+    git(project, "tag", base, "HEAD")
+
+    failed = result()
+
+    assert failed.status == "fail"
+    assert "is not merged into" in failed.detail
+
+
 def test_sprint_branch_criterion_passes_again_once_the_base_is_merged(project, ccpr_root):
     base, _run, result = _sprint_branch_gate(project, ccpr_root)
     git(project, "checkout", "-q", base)
@@ -3431,16 +3445,48 @@ def test_sprint_branch_criterion_fails_on_a_detached_head(project, ccpr_root):
     assert "detached HEAD" in failed.detail
 
 
+def _assert_shown_escaped(detail):
+    assert "\x1b" not in detail and "\u202e" not in detail
+    assert "evil" in detail
+
+
 def test_sprint_branch_criterion_detail_shows_a_non_printing_character_in_the_base_name_escaped(project, ccpr_root):
     _base, run, result = _sprint_branch_gate(project, ccpr_root)
-    hostile_base = "release\x1b[2J\u202eevil"
-    runs.update(project, run, "sprint", sprint_base=hostile_base)
+    runs.update(project, run, "sprint", sprint_base="release\x1b[2J\u202eevil")
 
     failed = result()
 
     assert failed.status == "fail"
-    assert "\x1b" not in failed.detail and "\u202e" not in failed.detail
-    assert "release" in failed.detail and "evil" in failed.detail
+    _assert_shown_escaped(failed.detail)
+    assert "release" in failed.detail
+
+
+def test_sprint_branch_criterion_detail_shows_a_non_printing_character_in_the_sprint_branch_name_escaped(
+    project, ccpr_root
+):
+    _base, run, result = _sprint_branch_gate(project, ccpr_root, with_base=False)
+    runs.update(project, run, "sprint", sprint="APP\x1b[2J\u202eevil Sprint")
+
+    failed = result()
+
+    assert failed.status == "fail"
+    assert "no base branch recorded" in failed.detail
+    _assert_shown_escaped(failed.detail)
+
+
+def test_sprint_branch_criterion_detail_shows_a_non_printing_character_in_the_checked_out_branch_name_escaped(
+    project, ccpr_root
+):
+    _base, _run, result = _sprint_branch_gate(project, ccpr_root)
+    git(project, "checkout", "-q", "-b", "scratch\u202eevil")
+
+    failed = result()
+
+    assert failed.status == "fail"
+    _assert_shown_escaped(failed.detail)
+    # `!r` alone would also hide the character, but as `\u202e`; the sanitised name is the one shown, so
+    # the backslash is escaped once more. This pins that the sanitising call stays in place.
+    assert "checked out: 'scratch\\\\u202eevil'" in failed.detail
 
 
 def test_sprint_branch_criterion_fails_when_the_sprint_has_no_recorded_base(project, ccpr_root):

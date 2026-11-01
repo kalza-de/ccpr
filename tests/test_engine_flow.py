@@ -1331,6 +1331,20 @@ def test_deciding_a_sprint_is_refused_while_the_base_is_not_merged_into_the_spri
     _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
 
 
+def test_a_tag_named_like_the_base_branch_does_not_stand_in_for_the_base_when_deciding_a_sprint(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    _commit_on(project, base, "moved-on-the-base.md")
+    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
+    git(project, "tag", base, "HEAD")
+    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
+
+    with pytest.raises(flow.SprintMergeRefusedError, match="is not merged into"):
+        decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
+
+    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
+
+
 def test_deciding_a_sprint_is_refused_when_the_base_branch_no_longer_exists_and_writes_nothing(project, ccpr_root):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
@@ -1421,6 +1435,8 @@ def test_a_decision_taken_off_the_sprint_branch_is_refused_and_writes_nothing(
     assert git(project, "for-each-ref") == refs_before
 
 
+# Pins today's "unknown decision" outcome; inbox entry 8c57f922ae23b088 tracks a better message, and
+# whoever fixes it rewrites this test.
 def test_a_decision_taken_on_the_base_branch_is_refused_because_the_base_does_not_know_it(project, ccpr_root):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
