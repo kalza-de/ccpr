@@ -306,3 +306,9 @@ def test_facts_keeps_the_stated_section_verbatim_next_to_the_greenfield_line():
 
     assert 'the "don\'t know" answers stay in `## Stated`' in paragraph
     assert "an existing `## Stated` section is kept verbatim next to that line" in paragraph
+
+
+def test_apply_shows_stated_points_as_the_basis_of_a_draft_when_there_are_no_facts():
+    text = _flat("phases", "specialize", "apply.md")
+
+    assert "together with the facts or stated points it rests on" in text

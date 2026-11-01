@@ -20,8 +20,8 @@ touched.
    has said yes. If the human changes the stack, `specialize/facts` is
    repeated first.
 2. Show the human each agent's draft from `## Agent Rules`, together with
-   the facts it rests on. Anything marked `verify` is shown as such; ask the
-   human to confirm or drop it. Ask for confirmation per agent or for all at
+   the facts or stated points it rests on. Anything marked `verify` is
+   shown as such; ask the human to confirm or drop it. Ask for confirmation per agent or for all at
    once. An agent whose draft says `nothing stack-specific for this agent`
    is skipped. A declined draft is written nowhere: an existing block of
    that agent stays as it is.
