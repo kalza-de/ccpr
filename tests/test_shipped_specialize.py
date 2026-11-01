@@ -269,3 +269,11 @@ def test_facts_drafts_rules_from_stated_answers_for_a_project_without_code_and_m
 
     assert "No code but stated answers" in text
     assert "ends with `(planned)`" in text
+
+
+def test_ask_replaces_only_the_stated_section_on_a_rerun():
+    text = _ask()
+    rerun = text[text.index("If the file already has a `## Stated` section") :]
+
+    assert "replace only that section" in rerun
+    assert "leave every other section as it is" in rerun
