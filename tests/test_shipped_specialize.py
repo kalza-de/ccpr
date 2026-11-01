@@ -267,7 +267,10 @@ def test_facts_keeps_the_greenfield_line_only_if_nothing_was_stated_either():
 def test_facts_drafts_rules_from_stated_answers_for_a_project_without_code_and_marks_them_planned():
     text = _flat("phases", "specialize", "facts.md")
 
+    paragraph = text[text.index("**No code but stated answers.**") : text.index("**The file.**")]
+
     assert "No code but stated answers" in text
+    assert "write no `## Facts`" in paragraph
     assert "ends with `(planned)`" in text
 
 
