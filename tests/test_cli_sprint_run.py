@@ -238,7 +238,7 @@ def test_the_same_item_picked_twice_in_a_row_stops_the_runner(tmp_path, monkeypa
 
     result = sprintrun.run_sprint(
         ctx.resolution, project_root, run_id, lambda: provider, claude_bin="claude", timeout=5,
-        say=lambda line: None, run_session=lambda argv, cwd, log, timeout, env=None: 0,
+        say=lambda line: None, run_session=lambda argv, cwd, log, timeout, on_start=None: 0,
     )
 
     assert result.stopped is not None and "loop guard" in result.stopped and item in result.stopped
@@ -259,7 +259,7 @@ def test_a_failing_park_stops_the_runner_with_an_error(tmp_path, monkeypatch):
 
     result = sprintrun.run_sprint(
         ctx.resolution, project_root, run_id, lambda: provider, claude_bin="claude", timeout=5,
-        say=lambda line: None, run_session=lambda argv, cwd, log, timeout, env=None: 0,
+        say=lambda line: None, run_session=lambda argv, cwd, log, timeout, on_start=None: 0,
     )
 
     assert result.stopped == f"could not park {item}: tracker refused"
@@ -272,7 +272,7 @@ def test_ctrl_c_stops_cleanly_after_the_child_was_dealt_with(tmp_path):
     ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=str(project_root))
     provider = workitems.get_provider(ctx.project_root, ctx.config.work_items)
 
-    def interrupted(argv, cwd, log, timeout):
+    def interrupted(argv, cwd, log, timeout, on_start=None):
         raise KeyboardInterrupt
 
     result = sprintrun.run_sprint(
@@ -474,7 +474,7 @@ def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_p
     ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=str(project_root))
     out_of_band = workitems.get_provider(ctx.project_root, ctx.config.work_items)
 
-    def session_that_builds_and_accepts(argv, cwd, log, timeout):
+    def session_that_builds_and_accepts(argv, cwd, log, timeout, on_start=None):
         for step in (["checkout", "-q", "-b", f"item/{item}"], ["commit", "-q", "--allow-empty", "-m", "feat: work"],
                      ["checkout", "-q", "-"], ["merge", "-q", "--no-ff", "-m", f"feat: A ({item})", f"item/{item}"]):
             git(project_root, *step)
@@ -539,6 +539,92 @@ def test_a_signalled_runner_takes_the_whole_session_with_it(tmp_path, sig):
     process.communicate(timeout=30)
 
     assert _wait_until_gone(int(pidfile.read_text())), "the grandchild survived the signalled runner"
+
+
+def _marker_path(project_root, run_id):
+    return project_root / ".git" / "ccpr" / "runner" / run_id / "session.json"
+
+
+def _start_runner(project_root, tmp_path, scenario):
+    return subprocess.Popen(
+        ccpr_argv("sprint", "run"),
+        cwd=project_root, env=ccpr_env(copy_src_root(project_root), _env(tmp_path, scenario)),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+
+
+def _wait_for(path):
+    for _ in range(100):
+        if path.exists():
+            return
+        time.sleep(0.1)
+    pytest.fail(f"{path.name} never appeared")
+
+
+def test_a_running_session_leaves_a_marker_naming_its_group_item_and_starting_head(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    head = _git_output(project_root, "rev-parse", "HEAD")
+    process = _start_runner(project_root, tmp_path, {item: [["sleep", 60]]})
+    try:
+        marker = _marker_path(project_root, run_id)
+        _wait_for(marker)
+        fields = json.loads(marker.read_text(encoding="utf-8"))
+    finally:
+        process.send_signal(signal.SIGTERM)
+        process.communicate(timeout=30)
+
+    assert fields["item"] == item and fields["head_before"] == head
+    assert fields["pid"] == fields["pgid"] and isinstance(fields["pid"], int)
+
+
+def test_the_marker_is_gone_after_a_session_whose_checks_ran(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not _marker_path(project_root, run_id).exists()
+
+
+def test_the_marker_is_gone_when_the_checks_stopped_the_run(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["protected-commit"]]})
+
+    assert result.returncode == 1 and "protected paths" in result.stdout
+    assert not _marker_path(project_root, run_id).exists()
+
+
+def test_the_closing_session_leaves_a_marker_too(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    process = _start_runner(project_root, tmp_path, {"final": [["sleep", 60]]})
+    try:
+        marker = _marker_path(project_root, run_id)
+        _wait_for(marker)
+        fields = json.loads(marker.read_text(encoding="utf-8"))
+    finally:
+        process.send_signal(signal.SIGTERM)
+        process.communicate(timeout=30)
+
+    assert fields["item"] == "final"
+
+
+def test_the_marker_stays_when_the_runner_is_interrupted_because_its_checks_did_not_run(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    process = _start_runner(project_root, tmp_path, {item: [["sleep", 60]]})
+    marker = _marker_path(project_root, run_id)
+    try:
+        _wait_for(marker)
+    finally:
+        process.send_signal(signal.SIGTERM)
+        process.communicate(timeout=30)
+
+    assert process.returncode == 130
+    assert marker.exists()
 
 
 def test_the_summary_names_the_item_whose_session_was_interrupted(tmp_path):

@@ -19,6 +19,7 @@ parallel and nothing is retried. Session output goes to a log under the git
 common dir (local, never committed).
 """
 
+import json
 import os
 import shutil
 import signal
@@ -29,6 +30,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..atomic import write_atomic
 from ..errors import EngineError
 from ..schema.workitem import TERMINAL_STATES
 from . import flow, gitops, itemflow, runs, session, sprintitems, stepdocs
@@ -195,6 +197,24 @@ def _log_dir(project_root, run_id):
     return gitops.common_dir(project_root) / "ccpr" / "runner" / run_id
 
 
+MARKER_NAME = "session.json"
+FINAL_SESSION = "final"  # the marker's `item` for the closing session
+
+
+def _marker_path(project_root, run_id):
+    return _log_dir(project_root, run_id) / MARKER_NAME
+
+
+def _write_marker(path, pid, item, head_before):
+    """Record the session that is about to run: its process group (the leader's
+    pid, since the session starts its own), the item (or `FINAL_SESSION`) and the
+    head it started from. The runner removes it once the post-session checks ran;
+    an interrupted or killed runner leaves it, and the next start re-checks.
+    """
+    marker = {"pid": pid, "pgid": pid, "item": item, "head_before": head_before}
+    write_atomic(path, json.dumps(marker, indent=2) + "\n")
+
+
 def _first_line(entry):
     return entry.split("\n", 1)[0]
 
@@ -231,10 +251,11 @@ def _final_prompt(run_id, info):
     )
 
 
-def run_session(argv, cwd, log_path, timeout):
+def run_session(argv, cwd, log_path, timeout, on_start=None):
     """Run one session to its end; returns its exit code, or `"timeout"` after
     killing it (its whole process group). Output goes to `log_path`, stdin is
-    closed. An interrupt kills the child too, then propagates.
+    closed. `on_start(pid)` is called once the session runs, before this blocks.
+    An interrupt kills the child too, then propagates.
     """
     with open(log_path, "wb") as log:
         process = subprocess.Popen(
@@ -242,6 +263,8 @@ def run_session(argv, cwd, log_path, timeout):
             start_new_session=True,
         )
         try:
+            if on_start is not None:
+                on_start(process.pid)
             return process.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
             _kill_group(process)
@@ -307,7 +330,9 @@ def run_sprint(
     started = set()
     current_item = None
 
-    def start_session(label, prompt):
+    marker_path = _marker_path(project_root, run_id)
+
+    def start_session(label, prompt, item, head_before):
         session_id = str(uuid.uuid4())
         session.bind(project_root, session_id, run_id)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
@@ -316,7 +341,14 @@ def run_sprint(
             claude_bin, "-p", "--permission-mode", "acceptEdits", "--allowedTools", *allowed_tools(test_command),
             "--add-dir", str(worktrees), "--session-id", session_id, "--", prompt,
         ]
-        return run_session(argv, project_root, log_path, timeout), log_path
+
+        def on_start(pid):
+            _write_marker(marker_path, pid, item, head_before)
+
+        return run_session(argv, project_root, log_path, timeout, on_start=on_start), log_path
+
+    def session_checked():
+        marker_path.unlink(missing_ok=True)
 
     def stop_if_unsafe(log_path, head_before, item_id=None):
         """After a session: the checkout must be as the runner left it, and no
@@ -361,24 +393,29 @@ def run_sprint(
             questions_before = len(itemflow.section_entries(picked.item.body, itemflow.QUESTIONS_HEADING))
             head_before = gitops.rev_parse_head(project_root)
             say(f"{item_id}: starting a session")
-            code, log_path = start_session(item_id, _item_prompt(run_id, info, item_id))
+            code, log_path = start_session(item_id, _item_prompt(run_id, info, item_id), item_id, head_before)
             say(f"{item_id}: session ended (exit {code}); log: {log_path}")
 
             current_item = None
             unsafe = stop_if_unsafe(log_path, head_before, item_id)
             if unsafe is not None:
+                session_checked()
                 result.stopped = unsafe
                 return result
 
             provider = make_provider()
             after = provider.get_item(item_id)
             state = after.fields.state
+            done_unmerged = (
+                after.fields.sprint == sprint and state == "done" and not done_is_merged(project_root, item_id, head_before)
+            )
+            session_checked()
             entries = itemflow.section_entries(after.body, itemflow.QUESTIONS_HEADING)
             if after.fields.sprint != sprint:
                 result.closed.append((item_id, "left the sprint"))
                 say(f"{item_id}: left the sprint")
             elif state == "done":
-                if not done_is_merged(project_root, item_id, head_before):
+                if done_unmerged:
                     result.stopped = (
                         f"{item_id} is done but item/{item_id} is not merged into {start_branch!r} -- "
                         f"something set it done without the build flow; a human must look; log: {log_path}"
@@ -407,9 +444,10 @@ def run_sprint(
 
         say("nothing pickable: starting the closing session")
         head_before = gitops.rev_parse_head(project_root)
-        code, log_path = start_session("final", _final_prompt(run_id, info))
+        code, log_path = start_session("final", _final_prompt(run_id, info), FINAL_SESSION, head_before)
         say(f"closing session ended (exit {code}); log: {log_path}")
         unsafe = stop_if_unsafe(log_path, head_before)
+        session_checked()
         if unsafe is not None:
             result.stopped = unsafe
             return result
