@@ -465,9 +465,9 @@ def apply_repeat_decision(resolution, project_root, run_id, decision, option):
     `phase-complete` advances (on the last phase it only records the choice and
     `next_action()` surfaces `DodDue`).
 
-    A sprint that has a base branch (`sprint_base`), decided on its sprint branch,
-    is then merged into the base branch (`--no-ff`) and the base is checked out.
-    Everything that would make that merge unclean is refused first
+    A sprint that has a base branch (`sprint_base`) must be decided on its sprint
+    branch and is then merged into the base branch (`--no-ff`); the base is checked
+    out. Another checkout, and everything that would make that merge unclean, is refused first
     (`SprintMergeRefusedError`, nothing written); a failure after the decision was
     recorded raises `SprintMergeIncompleteError`, nothing is undone.
     """
@@ -480,17 +480,22 @@ def apply_repeat_decision(resolution, project_root, run_id, decision, option):
 
 
 def _sprint_merge_into_base(project_root, run_state):
-    """`(sprint branch, base branch, sprint name)` when the checkout is on the
-    sprint branch of a run that recorded its base; `None` otherwise. Refuses
-    (`SprintMergeRefusedError`, or git's own busy-state error) unless the merge
-    cannot conflict: a clean checkout and the base merged into the sprint branch.
+    """`(sprint branch, base branch, sprint name)` for a run that recorded its
+    base; `None` for a run without one. Refuses (`SprintMergeRefusedError`, or
+    git's own busy-state error) unless the checkout is on the sprint branch and
+    the merge cannot conflict: a clean checkout and the base merged into it.
     """
     if not run_state.sprint or not run_state.sprint_base:
         return None
     branch = gitops.sprint_branch(run_state.sprint)
-    if gitops.current_branch(project_root) != branch:
-        return None
     base = run_state.sprint_base
+    checked_out = gitops.current_branch(project_root)
+    if checked_out != branch:
+        where = "detached HEAD" if checked_out is None else f"the checkout is on {checked_out!r}"
+        raise SprintMergeRefusedError(
+            f"{where}, not on the sprint branch {branch} -- check out {branch} (git checkout {branch}), "
+            f"then decide again; deciding merges {branch} into {base!r}"
+        )
     gitops.ensure_git_idle(project_root)
     if gitops.has_uncommitted_changes(project_root):
         raise SprintMergeRefusedError(

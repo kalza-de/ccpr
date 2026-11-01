@@ -489,31 +489,17 @@ def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint_base(project,
 
 
 def test_decide_next_iteration_clears_the_sprint_and_its_base(project, ccpr_root):
-    resolution = make_resolution(
-        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
-    )
-    state = runs.start(resolution, "software-project", project)
-    runs.update(project, state.run, "test", sprint="Sprint 1", sprint_base="elsewhere")
-    flow.step_done(resolution, project, state.run, "iterate")
-    flow.gate_passed(resolution, project, state.run)
-    decision_id = runs.load_run(project, state.run).decisions[0].id
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
 
-    updated = decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
+    updated = decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
 
     assert (updated.sprint, updated.sprint_base) == (None, None)
 
 
 def test_decide_phase_complete_on_the_final_phase_clears_the_sprint_and_its_base(project, ccpr_root):
-    resolution = make_resolution(
-        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
-    )
-    state = runs.start(resolution, "software-project", project)
-    runs.update(project, state.run, "test", sprint="Sprint 1", sprint_base="elsewhere")
-    flow.step_done(resolution, project, state.run, "iterate")
-    flow.gate_passed(resolution, project, state.run)
-    decision_id = runs.load_run(project, state.run).decisions[0].id
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
 
-    updated = decide_repeat(resolution, project, state.run, decision_id, "phase-complete")
+    updated = decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
 
     assert (updated.sprint, updated.sprint_base) == (None, None)
 
@@ -1326,14 +1312,61 @@ def test_a_run_without_a_sprint_base_is_decided_as_before_with_no_branch_change(
     assert len(_parents(project, "sprint/APP-Sprint-1")) == 1
 
 
-def test_a_decision_taken_on_another_branch_than_the_sprint_branch_merges_nothing(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def _check_out_scratch(project, base):
     git(project, "checkout", "-q", "-b", "scratch")
 
-    decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
 
-    assert gitops.current_branch(project) == "scratch"
-    assert len(_parents(project, "scratch")) == 1
+def _detach_head(project, base):
+    git(project, "checkout", "-q", "--detach")
+
+
+@pytest.mark.parametrize(
+    ("leave_the_sprint_branch", "named"),
+    [
+        (_check_out_scratch, "'scratch'"),
+        (_detach_head, "detached HEAD"),
+    ],
+    ids=["other-branch", "detached-head"],
+)
+def test_a_decision_taken_off_the_sprint_branch_is_refused_and_writes_nothing(
+    project, ccpr_root, leave_the_sprint_branch, named
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    leave_the_sprint_branch(project, base)
+    run_file = runs._run_path(project, run_id)
+    run_file_before = run_file.read_bytes() if run_file.exists() else None
+    head_before = git(project, "rev-parse", "HEAD")
+    branch_before = gitops.current_branch(project)
+    refs_before = git(project, "for-each-ref")
+
+    with pytest.raises(flow.SprintMergeRefusedError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    message = str(caught.value)
+    assert named.format(base=base) in message
+    assert "sprint/APP-Sprint-1" in message
+    assert "git checkout sprint/APP-Sprint-1" in message
+    assert f"deciding merges sprint/APP-Sprint-1 into {base!r}" in message
+    assert run_file.read_bytes() == run_file_before
+    assert git(project, "rev-parse", "HEAD") == head_before
+    assert gitops.current_branch(project) == branch_before
+    assert git(project, "for-each-ref") == refs_before
+
+
+def test_a_decision_taken_on_the_base_branch_is_refused_because_the_base_does_not_know_it(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "checkout", "-q", base)
+    head_before = git(project, "rev-parse", "HEAD")
+    refs_before = git(project, "for-each-ref")
+
+    with pytest.raises(gate.GateError, match="unknown decision"):
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert git(project, "rev-parse", "HEAD") == head_before
+    assert git(project, "for-each-ref") == refs_before
+    assert git(project, "status", "--porcelain") == ""
 
 
 def test_a_failed_checkout_after_the_decision_was_recorded_says_what_state_the_repo_is_in(

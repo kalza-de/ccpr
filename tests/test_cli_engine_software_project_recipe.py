@@ -628,6 +628,25 @@ def test_the_implement_and_review_steps_are_gone_and_build_is_the_one_unattended
     assert unattended == ["p5-sprint/build.md"]
 
 
+def test_software_project_p5_decide_off_the_sprint_branch_is_refused_with_the_way_out(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    _walk_into_p5(project_root)
+    _prepare_p5_gate(project_root)
+    assert _judge_p5(project_root).returncode == 0
+    decision_id = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"][0]
+    sprint_branch = _git_out(project_root, "branch", "--show-current")
+    _git_out(project_root, "checkout", "-q", "--detach")
+    head_before = _git_out(project_root, "rev-parse", "HEAD")
+
+    result = run_ccpr(project_root, "decide", decision_id, "next-iteration")
+
+    assert result.returncode == 1
+    assert "detached HEAD" in result.stderr
+    assert f"git checkout {sprint_branch}" in result.stderr
+    assert _git_out(project_root, "rev-parse", "HEAD") == head_before
+    assert _git_out(project_root, "status", "--porcelain") == ""
+
+
 def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_report(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
