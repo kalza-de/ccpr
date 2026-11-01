@@ -530,6 +530,10 @@ def _write_holistic_report(project_root):
     )
 
 
+def _git_out(project_root, *args):
+    return subprocess.run(["git", *args], cwd=project_root, capture_output=True, text=True, check=True).stdout.strip()
+
+
 def _prepare_p5_gate(project_root, item_state="done"):
     _write_sprint(project_root)
     commit_all(project_root, "sprint proposal")  # `ccpr sprint start` needs a clean checkout
@@ -631,7 +635,11 @@ def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_rep
     first = json.loads(run_ccpr(project_root, "sprint", "list", "--json").stdout)[0]["name"]
     assert _judge_p5(project_root).returncode == 0
     before = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    on_sprint_branch = _git_out(project_root, "branch", "--show-current")
+    assert on_sprint_branch.startswith("sprint/")
     assert run_ccpr(project_root, "decide", before["decisions_open"][0], "next-iteration").returncode == 0
+    assert _git_out(project_root, "branch", "--show-current") != on_sprint_branch
+    assert len(_git_out(project_root, "rev-list", "--parents", "-n", "1", "HEAD").split()) == 3  # a merge commit
 
     second = run_ccpr(project_root, "sprint", "start", "--json")
 

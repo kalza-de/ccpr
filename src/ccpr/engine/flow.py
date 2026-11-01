@@ -40,6 +40,18 @@ class IllegalTransitionError(EngineError):
     """A transition was called from a run state it doesn't apply to."""
 
 
+class SprintMergeRefusedError(EngineError):
+    """The decision on a sprint was refused before anything was written: merging
+    the sprint branch into its base branch would not be clean.
+    """
+
+
+class SprintMergeIncompleteError(EngineError):
+    """The decision on a sprint was recorded, but checking out the base branch
+    or merging the sprint branch into it failed. Nothing is undone.
+    """
+
+
 @dataclass(frozen=True)
 class RunSteps:
     """The not-yet-done steps of the current (parallel) group are ready to run."""
@@ -452,8 +464,69 @@ def apply_repeat_decision(resolution, project_root, run_id, decision, option):
     `next-iteration` restarts the phase's steps at `iteration + 1`;
     `phase-complete` advances (on the last phase it only records the choice and
     `next_action()` surfaces `DodDue`).
+
+    A sprint that has a base branch (`sprint_base`), decided on its sprint branch,
+    is then merged into the base branch (`--no-ff`) and the base is checked out.
+    Everything that would make that merge unclean is refused first
+    (`SprintMergeRefusedError`, nothing written); a failure after the decision was
+    recorded raises `SprintMergeIncompleteError`, nothing is undone.
     """
     resolved, _entry, run_state = _load_open(resolution, project_root, run_id)
+    merge = _sprint_merge_into_base(project_root, run_state)
+    recorded = _record_repeat_decision(resolved, project_root, run_id, run_state, decision, option)
+    if merge is not None:
+        _merge_sprint_into_base(project_root, run_id, decision.id, *merge)
+    return recorded
+
+
+def _sprint_merge_into_base(project_root, run_state):
+    """`(sprint branch, base branch, sprint name)` when the checkout is on the
+    sprint branch of a run that recorded its base; `None` otherwise. Refuses
+    (`SprintMergeRefusedError`, or git's own busy-state error) unless the merge
+    cannot conflict: a clean checkout and the base merged into the sprint branch.
+    """
+    if not run_state.sprint or not run_state.sprint_base:
+        return None
+    branch = gitops.sprint_branch(run_state.sprint)
+    if gitops.current_branch(project_root) != branch:
+        return None
+    base = run_state.sprint_base
+    gitops.ensure_git_idle(project_root)
+    if gitops.has_uncommitted_changes(project_root):
+        raise SprintMergeRefusedError(
+            f"the checkout has uncommitted changes -- commit or stash them first; deciding merges {branch} into {base!r}"
+        )
+    if not gitops.branch_exists(project_root, base):
+        raise SprintMergeRefusedError(f"the base branch {base!r} of sprint {run_state.sprint!r} no longer exists")
+    if not gitops.is_ancestor(project_root, base, "HEAD"):
+        raise SprintMergeRefusedError(
+            f"the base branch {base!r} is not merged into {branch} -- merge it first (git merge --no-ff {base}), "
+            "then decide again"
+        )
+    return branch, base, run_state.sprint
+
+
+def _merge_sprint_into_base(project_root, run_id, decision_id, branch, base, sprint):
+    """Check out `base` and merge `branch` into it (`--no-ff`). A failure says what
+    state the repo is in and how to finish by hand; nothing is undone.
+    """
+    message = f"chore(ccpr): {run_id} merge {branch}\n\nsprint: {sprint}\ninto: {base}"
+    action = "checking out"
+    try:
+        gitops.check_out(project_root, base)
+        action = "merging"
+        gitops.merge_no_ff(project_root, branch, message)
+    except EngineError as exc:
+        now = gitops.current_branch(project_root)
+        raise SprintMergeIncompleteError(
+            f"decision {decision_id} is recorded on {branch}, but {action} {base!r} failed: {exc} -- "
+            f"checked out now: {now!r}. Finish by hand: `git checkout {base}` (if not already there), then "
+            f"`git merge --no-ff {branch}`; if a merge is in progress, `git merge --abort` first and repeat it. "
+            "The decision stays recorded, nothing was undone."
+        ) from exc
+
+
+def _record_repeat_decision(resolved, project_root, run_id, run_state, decision, option):
     decision_id = decision.id
     decided = dataclasses.replace(decision, state="decided", choice=option)
     new_decisions = [decided if d.id == decision_id else d for d in run_state.decisions]

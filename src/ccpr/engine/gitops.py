@@ -206,6 +206,18 @@ def create_and_check_out_branch(repo_root, branch):
     run(repo_root, ["checkout", "-q", "-b", branch])
 
 
+def check_out(repo_root, branch):
+    """Check out the existing local branch `branch`. Raises `GitError`."""
+    run(repo_root, ["checkout", "-q", branch])
+
+
+def merge_no_ff(repo_root, branch, message):
+    """Merge `branch` into the checked-out branch with a merge commit (`--no-ff`)
+    carrying `message`. Raises `GitError`; a conflict leaves the merge in progress.
+    """
+    run(repo_root, ["merge", "-q", "--no-ff", "-m", message, branch])
+
+
 def merge_subjects(repo_root, base, head):
     """The subject lines of the merge commits in `base..head`; with `base=None`,
     of every merge commit reachable from `head`.
