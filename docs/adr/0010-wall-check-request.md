@@ -178,11 +178,12 @@ the project lands in git, where it is visible and repairable.
   ignored while its deny rules hold. A fresh clone therefore prompts for
   ccpr's commands until trust is confirmed; the sprint runner passes its
   allow-list as a flag and is not affected.
-- **A hard stop of the sprint runner leaves its session running.** Verified
-  live: only an interrupt (Ctrl+C) ends the session with the runner; after
-  `SIGTERM`, `SIGHUP` or `SIGKILL` the headless session finishes on its own,
-  without the runner's post-session checks. A follow-up work item addresses
-  this.
+- **A kill of the sprint runner leaves its session running.** The command
+  turns `SIGTERM` and `SIGHUP` into the Ctrl+C cleanup, so those end the
+  session with the runner. `SIGKILL` cannot be handled: the session keeps
+  running without the runner's post-session checks. The runner therefore
+  writes a session marker; the next start refuses while that session lives
+  and otherwise re-runs the checks over the commits since it started.
 - **Built-in behaviour must hold.** The statements above were verified with
   Claude Code 2.1.291 on 06.10.2026; they are re-checked when Claude Code
   changes hook or permission behaviour.

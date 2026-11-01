@@ -16,7 +16,9 @@ denied command ends up as a question like any other) with `--add-dir` for the
 directory the item worktrees live in. They are bound to the run through the
 existing session binding, never through a second mechanism. Nothing runs in
 parallel and nothing is retried. Session output goes to a log under the git
-common dir (local, never committed).
+common dir (local, never committed), next to a `session.json` marker that exists
+while a session runs or until its post-session checks ran; a start that finds
+one refuses while the session lives and re-checks its commits otherwise.
 """
 
 import json
