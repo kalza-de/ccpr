@@ -99,10 +99,10 @@ per write, containing only the files that write touched. ccpr never pushes.
 
 | Path | Content | Written by |
 | --- | --- | --- |
-| `.ccpr-state/runs/<recipe>-<4 hex>.md` | One file per run. The frontmatter is the state (phase, iteration, steps done, decisions, last gate verdict, work item, sprint, base commits, `ccpr_version`). The body is empty at start; the engine carries it over unchanged. | The engine only |
+| `.ccpr-state/runs/<recipe>-<4 hex>.md` | One file per run. The frontmatter is the state (phase, iteration, steps done, decisions, last gate verdict, work item, sprint and `sprint_base` (the branch the sprint branch was created from), base commits, `ccpr_version`). The body is empty at start; the engine carries it over unchanged. | The engine only |
 | `.ccpr-state/workitems/wi-<6 hex>.md` | One work item per file (frontmatter plus body). `files` provider only. | `ccpr item ...` |
 | `.ccpr-state/milestones.yml` | All milestones. `files` provider only. | `ccpr milestone add` |
-| `.ccpr-state/sprints.yml` | Known sprints (`<KEY> Sprint <N>`). `files` provider only. | `ccpr sprint start` |
+| `.ccpr-state/sprints.yml` | Known sprints (`<KEY> Sprint <N>`). `files` provider only. Committed on the branch that is checked out when `ccpr sprint start` runs (the base branch); the run file and everything after it go to `sprint/<sprint name>`. | `ccpr sprint start` |
 | `.ccpr-state/inbox/entries/<fingerprint>.md` | One validated, de-duplicated finding. The id is a 16-character hash. | `ccpr inbox ingest`, `ccpr inbox resolve` |
 | `.ccpr-state/inbox/rejected/<name>.md` and `<name>.md.reason` | A malformed finding and why it was rejected. Nothing is dropped silently. | `ccpr inbox ingest` |
 
@@ -194,7 +194,7 @@ example `.claude/settings.json`) is left for you to commit.
 | `<git common dir>/ccpr/sessions/<session id>` | One file per Claude Code session holding the id of the run it is bound to | The engine: `runs start`, automatic selection of the sole open run, `runs select`, `ccpr sprint run` (a new session id per headless session) |
 | `<git common dir>/ccpr/inbox-last-seen` | An ISO timestamp. Findings filed after it count as "new". | `ccpr inbox mark-seen` |
 | `<git common dir>/ccpr/runner/<run id>/<UTC timestamp>-<item id>.log` (and `...-final.log`) | Output of one headless session of `ccpr sprint run`. Timestamp format `YYYYMMDDTHHMMSS`; the closing session is `final`. | `ccpr sprint run` |
-| `<git common dir>/ccpr/runner/<run id>/session.json` | The headless session of `ccpr sprint run` that is running (or ended without its checks): `pid` and `pgid` of the session leader, `item` (`final` for the closing session), `head_before`. | `ccpr sprint run`: written before a session starts, removed after the checks that follow it ran. An interrupted or killed runner leaves it; the next start re-checks it or refuses ([ending a run](ending-a-run.md)). |
+| `<git common dir>/ccpr/runner/<run id>/session.json` | The headless session of `ccpr sprint run` that is running (or ended without its checks): `pid` and `pgid` of the session leader, `item` (`final` for the closing session), `head_before`, `start_branch` (the branch the runner started on; a marker of an older version has none). | `ccpr sprint run`: written before a session starts, removed after the checks that follow it ran. An interrupted or killed runner leaves it; the next start re-checks it or refuses ([ending a run](ending-a-run.md)). |
 | `~/.config/ccpr/credentials.yml` (Linux, macOS), `%APPDATA%\ccpr\credentials.yml` (Windows) or `$CCPR_CONFIG_DIR/credentials.yml` | Tracker credentials, see [Credentials](#credentials-and-security) | `ccpr config write` |
 | `.ccpr-state/workitems.lock` | Write lock of the work item store (`files` provider) | The engine |
 | `.<name>.<pid>.<uuid>.tmp` next to a target file | Temp file of an atomic write; normally gone right after | The engine |
@@ -230,7 +230,7 @@ The sprint build works on each item in its own linked git worktree on branch
 `item/<id>`, at `../<project folder>.worktrees/<id>`: a sibling of the project
 folder, so nothing needs a `.gitignore` entry. The build step
 ([software-project recipe](recipes/software-project.md)) creates it with
-`git worktree add -b item/<id> <worktree> <integration branch>`. After a merge
+`git worktree add -b item/<id> <worktree> <integration branch>`; during a sprint the integration branch is the sprint branch `sprint/<sprint name>` (dependent items see their predecessors' code). After a merge
 the main session removes the worktree and deletes the branch; branch and
 worktree of a parked item stay for the next sprint. Git keeps worktree
 metadata under `<git common dir>/worktrees/`.

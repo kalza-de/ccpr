@@ -122,7 +122,7 @@ leaves a run and a work item that disagree. The run is authoritative.
 
 | Situation | What you see | What to do |
 | --- | --- | --- |
-| **Kill during `sprint start`** | Two commits in this order: the sprint in `sprints.yml`, then the run file. A kill between leaves a sprint no run holds; a kill before the first leaves `sprints.yml` modified. | Run `sprint start` again; it creates the next sprint, one number is skipped (harmless). A modified `sprints.yml` is committed by the next sprint write. Remove an unwanted sprint from `sprints.yml` by hand before the next start; with the tracker provider delete it in the tracker. |
+| **Kill during `sprint start`** | Up to three steps in this order: the sprint in `sprints.yml` (a commit with `files`), the branch `sprint/<name>` created and checked out, then the run file commit on it. A kill after the first leaves a sprint no run holds (and possibly a checked-out `sprint/<name>` branch without a recorded sprint); a kill before the first leaves `sprints.yml` modified. | Check out the branch you started from, delete a leftover `sprint/<name>` branch (`git branch -d`), and run `sprint start` again; it creates the next sprint, one number is skipped (harmless). A modified `sprints.yml` is committed by the next sprint write. Remove an unwanted sprint from `sprints.yml` by hand before the next start; with the tracker provider delete it in the tracker. |
 | **Kill during `inbox ingest`** | The entry is written before the incoming file is removed. `ccpr inbox` shows `N incoming, not yet ingested -- run ccpr inbox ingest`. | Run `ccpr inbox ingest` again. It converges to one entry per finding and commits what is uncommitted under `entries/` and `rejected/`. `occurrences` may be one too high. |
 | **Kill during `inbox resolve`** | Like any write; after a hard kill the entry file differs from `HEAD`. Entries have no tamper check. | `git status`; if the entry shows the new status, commit it, else repeat. A resolved entry is final. |
 
@@ -177,8 +177,24 @@ tried.
 `abort` is an option of a gate decision only. It opens after the third failed
 gate attempt in a row (`retry`, `pass-with-conditions`, `abort`). A
 `repeat: per-sprint` phase opens a different decision after its gate passes
-(`next-iteration`, `phase-complete`). To end a run that cannot go on, was
+(`next-iteration`, `phase-complete`), and deciding it on the sprint branch merges the sprint into its base branch (below). To end a run that cannot go on, was
 started with the wrong recipe, or has a broken file, use `runs abandon`.
+
+### 3.2.1 The sprint's end: the merge in `decide`
+
+`ccpr decide <id> next-iteration|phase-complete` on the sprint branch of a
+sprint that recorded its base (`sprint_base`) refuses first, writing nothing, if
+the checkout is dirty, git is busy, or the base branch is not merged into the
+sprint branch (`git merge --no-ff <base>`; `close-stories` does that, and the
+`sprint-branch` gate criterion fails until it is done). Otherwise it records the
+decision (a commit on the sprint branch), checks out the base and merges
+`sprint/<name>` into it with `--no-ff`; the sprint branch stays. If the checkout
+or the merge fails after the decision was recorded, the command exits `1` and
+says which branch is checked out and what to run by hand
+(`git checkout <base>`, `git merge --no-ff sprint/<name>`, after a
+`git merge --abort` if a merge is in progress); nothing is undone, and the
+decision stays recorded. Throwing a sprint away is not available yet: leave the
+sprint branch unmerged and check out the base branch by hand.
 
 ### 3.3 Interruption of the close itself
 
@@ -233,8 +249,8 @@ worktrees `../<project>.worktrees/<id>`, the sprint document, and one log per
 session under `<git common dir>/ccpr/runner/<run id>/` (local, never
 committed). Before each session (items and the closing session) the runner
 writes `session.json` next to the logs: the session's process group (`pid`,
-`pgid`), the `item` (`final` for the closing session) and the `head_before` it
-started from. The runner removes it once the checks after that session ran
+`pgid`), the `item` (`final` for the closing session), the `head_before` it
+started from and the `start_branch` the runner started on. The runner removes it once the checks after that session ran
 (4.2), also when they stop the run. A run that ends by an interrupt or a kill
 leaves it, because those checks did not run.
 
@@ -252,7 +268,7 @@ headless mode, subagents under `acceptEdits`) is not verified live.
 | Situation | What you see | What to do |
 | --- | --- | --- |
 | **Ctrl-C, SIGTERM or SIGHUP on the runner** (a closed terminal sends SIGHUP) | The session's process group gets SIGTERM, and SIGKILL once the leader exits or after 5 seconds, so no grandchild survives. The summary prints `stopped: interrupted` and, if a session ran, `interrupted while working on <id>: it is left as the session left it (usually in-progress); a human must look`. Exit `130`. | The marker `session.json` stays, so the next start prints `a previous session ended uncleanly; re-checked <head_before>..HEAD: clean` (or refuses, see the next row) and re-checks. Look at that item, its branch and worktree. Nothing is repaired automatically; a new run leaves the item alone, `sprint next-item` lists it as in progress. An interactive build without an item id parks such leftovers with a question, and `close-stories` shows them. To park it yourself: `ccpr item ask <id> "<question>"` (the item must be in the sprint). |
-| **Hard kill of the runner** (SIGKILL, power loss) | No summary, and `session.json` stays (a SIGKILL in the instant between the session's start and the marker write leaves no marker). The session is in its own process group and may keep running. | Restart the runner. If the marker's process group is still alive it refuses (`a session of this run is still running (pid <pid>, item <id>)`); wait for the session or stop it. After a reboot or power loss the recorded group may belong to an unrelated process: check `ps` for the pid, and if no session of this run runs, the marker is stale and may be removed by hand. If the session is gone, the runner first runs the checks that follow a session over `<head_before>..HEAD` (clean checkout on the branch it starts on, no protected paths changed by a non-engine commit, and for an item marker: `done` only with its merge). Clean: it says `a previous session ended uncleanly; re-checked <head_before>..HEAD: clean`, removes the marker and carries on. Otherwise it refuses with the reason (4.2) and the marker stays. On a restart the runner takes the branch checked out at that moment as its start branch, so a session that switched branches before a hard kill is not detected (IC-201 tracks it). |
+| **Hard kill of the runner** (SIGKILL, power loss) | No summary, and `session.json` stays (a SIGKILL in the instant between the session's start and the marker write leaves no marker). The session is in its own process group and may keep running. | Restart the runner. If the marker's process group is still alive it refuses (`a session of this run is still running (pid <pid>, item <id>)`); wait for the session or stop it. After a reboot or power loss the recorded group may belong to an unrelated process: check `ps` for the pid, and if no session of this run runs, the marker is stale and may be removed by hand. If the session is gone, the runner first runs the checks that follow a session over `<head_before>..HEAD` (clean checkout on the branch it starts on, no protected paths changed by a non-engine commit, and for an item marker: `done` only with its merge). Clean: it says `a previous session ended uncleanly; re-checked <head_before>..HEAD: clean`, removes the marker and carries on. Otherwise it refuses with the reason (4.2) and the marker stays. The marker records the branch the runner started on (`start_branch`, the sprint branch), and the restart requires the checkout to be on it: a session that switched branches before the kill makes the runner refuse with `the main checkout is on '<current>', the runner started on '<start_branch>'`. A marker written by an older version has no `start_branch`; for it the branch checked out at the restart counts as before. |
 | **A session exceeds `--timeout`** (default 10800 s) | Its process group is killed. The runner judges the item like any other: usually `session ended without result (exit timeout, state in-progress); <branch note>; log: <path>`, and parks it with `item ask`. | Read the log. The item is `open` with this question. |
 | **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. | The note tells whether the work landed. |
 | **A session died between `git merge` and `item accept`** | The runner parks it: `session ended without result ... branch item/<id> is merged into <branch>`. The item is now `open` with that question. | `close-stories` names it. If the human decides the work is accepted: `ccpr item set <id> --state resolved`, then `ccpr item accept <id>`. Without their word, leave it. |

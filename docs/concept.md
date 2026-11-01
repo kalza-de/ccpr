@@ -177,7 +177,7 @@ Summary of [ADR 0009](adr/0009-installation-as-a-python-package.md).
 | Phase | A reusable block of a recipe with its own team, steps, expected documents and exit gate. It can repeat, for example once per sprint. |
 | Step | One task inside a phase, described in its own file. |
 | Team | The agents allowed to work in a phase. |
-| Exit criterion | A typed check at the end of a phase: a file, a command, a review, a human confirmation, a work-item state, an empty inbox, or unchanged paths. |
+| Exit criterion | A typed check at the end of a phase: a file, a command, a review, a human confirmation, a work-item state, an empty inbox, the sprint branch with its base merged in, or unchanged paths. |
 | Definition of done | The criteria at recipe level, checked when the last phase is through. |
 | Gate | The check that evaluates exit criteria and the definition of done. |
 | Run | One concrete pass through a recipe; it can last months. Its state is the run file's frontmatter, its commit history and the work items. |
@@ -232,15 +232,25 @@ worktree, with review, acceptance by the QA agent and a merge. Questions go
 to the ticket; the item goes back to `open` and waits for the sprint's end.
 It works with both providers.
 
-**Planned: quarantine through a sprint branch.** `ccpr sprint start` creates
-and checks out `sprint/<n>`. Items merge into it after their own checks;
-dependent items start from there and see their predecessors' code. Only the
-whole sprint goes to `main`, at the sprint's end: first merge `main` into the
-sprint branch, then a sprint gate over `main..sprint/<n>` (protected paths,
-tests, holistic review) plus the human's approval. Three outcomes: merge,
-fix on the sprint branch and run the gate again, or discard. A discarded
-sprint leaves `main` untouched; the tracker is not quarantined, so the engine
-lists the items already `done` there and the human cleans up.
+**Quarantine through a sprint branch.** `ccpr sprint start` creates and
+checks out `sprint/<n>` from the branch that is checked out (recorded as the
+run's `sprint_base`). Items merge into it after their own checks; dependent
+items start from there and see their predecessors' code. Only the whole sprint
+goes to the base branch, at the sprint's end: `close-stories` first merges the
+base branch into the sprint branch, an engine-checked criterion of the sprint
+gate (`sprint-branch`) fails until it is merged in, so the gate covers
+`<base>..sprint/<n>` (protected paths, tests, holistic review), and the
+human's `ccpr decide` is the approval: it merges the sprint branch into the
+base with `--no-ff` and checks the base out again. The runner is unchanged; it
+uses the checked-out branch as integration branch and records it as
+`start_branch` in its session marker, so a restart notices a session that
+switched branches.
+
+**Planned: discarding a sprint** (IC-246). The three outcomes of a sprint
+are merge, fix on the sprint branch and run the gate again, or discard. A
+discarded sprint would leave the base branch untouched; the tracker is not
+quarantined, so the engine would list the items already `done` there and the
+human cleans up. Until then a sprint is thrown away by hand.
 
 Protection in the autopilot: the headless sessions' allow-list contains no
 `git push` and only the commands of the build step; `acceptEdits` with

@@ -115,9 +115,9 @@ sprint (`next-iteration`) or move on to P6 (`phase-complete`). The steps:
 | Step | Needs you? | What happens |
 | --- | --- | --- |
 | plan | yes | `project-planner` proposes a sprint from the open items |
-| start | yes | you answer questions, confirm dependencies, set items `ready`; the sprint is created |
+| start | yes | you answer questions, confirm dependencies, set items `ready`; the sprint and its branch are created |
 | build | no | one item after the other: build, review, test, accept, merge |
-| close-stories | yes | you see what is done and what is parked |
+| close-stories | yes | the base branch is merged into the sprint branch; you see what is done and what is parked |
 | retro | no (you see the result) | reflection on the sprint |
 | holistic review | no (you see the result) | whole-sprint review, then the gate |
 
@@ -146,7 +146,12 @@ The orchestrator goes through the proposal with you:
 2. Dependencies are set (`--depends-on`). A dependency must be in the sprint
    or already `done`, otherwise the item waits for it all sprint and is not
    built. Unknown ids and cycles are refused.
-3. `ccpr sprint start` creates the sprint.
+3. `ccpr sprint start` creates the sprint and its branch `sprint/<sprint name>`
+   (whitespace becomes `-`) from the branch that is checked out, and checks it
+   out. The checkout has to be clean before that: the orchestrator commits the
+   sprint document first. The branch it came from is recorded in the run
+   (`sprint_base`). From here on the engine's commits and the merged items land
+   on the sprint branch, not on the base branch.
 4. Each confirmed item gets the sprint (`item set --sprint`).
 5. For each confirmed item you say that nothing is undecided: criteria clear,
    questions answered, dependencies set. Only then does the orchestrator set
@@ -226,8 +231,8 @@ item why it waits.
 
 ## The build step per item
 
-The main checkout stays on the integration branch (usually `main`), and the
-orchestrator runs every `ccpr` command there. Code is built in a linked
+The main checkout stays on the integration branch (the sprint branch during a
+sprint), and the orchestrator runs every `ccpr` command there. Code is built in a linked
 worktree on the branch `item/<id>`: [item worktrees](../storage.md#d-item-worktrees).
 
 1. **Check.** The main checkout is clean (agent memory excepted) and no merge
@@ -297,6 +302,11 @@ parked (open with questions, each question shown) and anything else
   backlog, with its state and its questions. A parked item's branch and
   worktree stay for the next sprint.
 
+The step starts with a merge, before the groups above are shown: the orchestrator merges the base branch into the sprint
+branch (`git merge --no-ff <base>`); on a conflict it stops and asks you. The
+gate's `sprint-branch` criterion fails until this is done, so the gate and the
+holistic review see the sprint as it will land on the base.
+
 The orchestrator writes `## Sprint Decision` and commits what the agents
 learned during the build (`.claude/agent-memory/`), each file by explicit
 path; this step stays interactive. Then come the
@@ -310,8 +320,13 @@ decision opens (`retry`, `pass-with-conditions`, `abort`) and you decide. The
 way a run ends is in [ending a run](../ending-a-run.md).
 
 After a passed gate you choose `next-iteration` (another sprint, back to
-plan) or `phase-complete`. The next sprint's plan picks up the returned
-items.
+plan) or `phase-complete`. Either way `ccpr decide` first records your decision
+on the sprint branch and then checks out the base branch and merges the sprint
+branch into it (`--no-ff`; the sprint branch is kept): the base branch gets the
+whole sprint only now, with your decision as the approval. It refuses before
+writing anything while the checkout is dirty or the base is not merged into the
+sprint branch. The next sprint's plan picks up the returned items. Throwing a
+sprint away instead of merging it is not available yet.
 
 ## P6 quality assurance
 

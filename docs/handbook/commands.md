@@ -531,7 +531,7 @@ ccpr gate [--run <run-id>] [--json]
 
 Evaluates the due gate: the phase's exit criteria or, after the last phase, the
 definition of done. Machine-checkable criteria (artifacts, `command`,
-`workitems`, `inbox`, `unchanged`, `read-only`) run once; `review` and `manual` criteria are
+`workitems`, `inbox`, `sprint-branch`, `unchanged`, `read-only`) run once; `review` and `manual` criteria are
 `pending`, each with its judge.
 
 | Flag | Meaning |
@@ -628,6 +628,21 @@ Resolves an open decision (ids look like `decision-1`).
 | --- | --- |
 | `--item <id>` | `pass-with-conditions` only. Links an existing item in state `open`, `ready`, `in-progress` or `resolved`; it is not changed. Repeatable. |
 
+- A repeat decision taken on the sprint branch of a sprint that recorded its
+  base branch (`sprint_base`, see [`sprint start`](#ccpr-sprint-start)) also
+  merges the sprint: `decide` records the decision (its commit lands on the
+  sprint branch), checks out the base branch and runs `git merge --no-ff` of
+  `sprint/<name>` into it, so the base ends with the decision's run state. The
+  sprint branch is kept. Before it writes anything it refuses
+  (`the checkout has uncommitted changes ...`, `the base branch '<base>' is not
+  merged into sprint/<name> -- merge it first ...`, or a git operation in
+  progress), so the merge cannot conflict. If checking out the base or the
+  merge fails after the decision was recorded, it exits `1` with
+  `decision <id> is recorded on sprint/<name>, but checking out|merging
+  '<base>' failed ... Finish by hand: ...`; nothing is undone and the message
+  names the checked-out branch and the git commands to finish. A run without
+  `sprint_base`, or a decision taken on another branch, only records the
+  decision as before.
 - `retry` clears the decision and resets the attempt counter. `abort` closes the
   run (`result: aborted`) and sets the work item back to `open` under the same
   rules as `runs abandon`.
@@ -659,11 +674,25 @@ one above the highest existing number for that key) and records it for the
 current iteration. The key is `project.key` from the config, else the project
 folder name (`files`) or the tracker project's short name (`youtrack`).
 Changing the key restarts the numbering under the new prefix.
-Idempotent within an iteration, also after its gate passed. Refused when none is
+Idempotent within an iteration, also after its gate passed (a recorded sprint is
+handed back and no branch is touched). Refused when none is
 recorded and the gate has passed or a decision is open, and in a phase that does
-not repeat per sprint. A new iteration or phase resets it. With `files` it
-commits twice (`sprints.yml`, then the run file); with `youtrack` the sprint is
-created in the tracker and only the run file is committed.
+not repeat per sprint. A new iteration or phase resets it.
+
+It also creates and checks out the sprint branch `sprint/<sprint name>`
+(whitespace in the name becomes `-`: `sprint/APP-Sprint-3`) from the branch that
+is checked out, and records that branch as `sprint_base` in the run file. The
+run-file commit therefore lands on the sprint branch; the base branch's run file
+does not know the sprint. Checked before anything is created: the main checkout
+must be on a branch (not a detached HEAD), clean (changes under
+`.claude/agent-memory/` do not count), without a git operation in progress, and
+not on an `item/*` or `sprint/*` branch. If the sprint exists by then but its
+branch cannot be created (invalid name, branch already exists), nothing is
+recorded and the error names the sprint to remove from the sprint list; if only
+recording fails, the branch is removed again and the base checked out. With
+`files` it commits twice (`sprints.yml` on the base branch, then the run file on
+the sprint branch); with `youtrack` the sprint is created in the tracker and
+only the run file is committed.
 
 ### `ccpr sprint list`
 
@@ -708,12 +737,18 @@ step), a sprint is recorded, the tracker can write `open`, `in-progress`,
 `resolved` and `done` (for `youtrack`, `state_map` needs an entry for each;
 `resolved` must be non-terminal), the main checkout is on a branch, clean
 (changes under `.claude/agent-memory/` do not count) with no git operation and no
-`item/*` branch, and the installed ccpr can continue the run. It also refuses
+`item/*` branch, and the installed ccpr can continue the run. The branch it finds
+checked out is the integration branch of the whole run: during a sprint this is
+the sprint branch `ccpr sprint start` created. It also refuses
 while a session marker (`session.json` under the runner's local directory)
 names a process group that is still alive, naming the pid and the item. If the
 marker's session is gone (the earlier runner was killed), it first re-runs the
 checks that follow a session over `head_before..HEAD` and removes the marker
-when they are clean, else it refuses with the reason and keeps the marker. A
+when they are clean, else it refuses with the reason and keeps the marker. The
+checkout must be on the marker's `start_branch` (a marker written by an older
+version has none, and the current branch is taken instead); on another branch it
+refuses with `the main checkout is on '<current>', the runner started on
+'<start_branch>'`. A
 marker it cannot read or parse is refused too, naming the file.
 
 Each session is a headless `claude -p` run in the project root with

@@ -212,6 +212,20 @@ one closing session completes the step (`ccpr step done`), which the runner
 verifies. Sessions are bound to the run through the existing session binding
 (`--session-id`), and their output goes to a log under the git common dir.
 
+**Note 01.11.2026: the sprint branch.** `RunState` gets `sprint_base`, the
+branch that was checked out when `ccpr sprint start` created and checked out
+`sprint/<sprint name>`; it is reset together with `sprint`. A new engine-checked
+criterion type, `sprint-branch`, appended last to the exit criteria of
+`p5-sprint`, passes only on the run's sprint branch with `sprint_base` an
+ancestor of `HEAD`. A repeat decision (`next-iteration`, `phase-complete`)
+taken on the sprint branch of a run with `sprint_base` records the decision and
+then checks out the base and merges the sprint branch with `--no-ff`
+(`flow.apply_repeat_decision`); before it writes anything it refuses unless the
+checkout is clean and the base is merged into the sprint branch, and a failure
+after the record leaves everything as it is and names how to finish by hand. The
+runner's session marker gains `start_branch`; a marker without it keeps today's
+meaning. The runner itself is unchanged. Discarding a sprint is not part of this.
+
 ## Consequences
 
 - Resuming after restart, `/compact` or pull needs no memory of the model.
