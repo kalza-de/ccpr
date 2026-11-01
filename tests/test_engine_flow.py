@@ -470,6 +470,51 @@ def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint(project, ccpr
     assert updated.sprint is None
 
 
+def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint_base(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["fix", "review"],
+        step_groups={"fix": [["implement"]], "review": [["code-review"]]},
+    )
+    state = runs.start(resolution, "bugfix", project)
+    flow.step_done(resolution, project, state.run, "implement")
+    runs.update(project, state.run, "test", sprint="Sprint 1", sprint_base="main")
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.sprint_base is None
+
+
+def test_decide_next_iteration_clears_the_sprint_and_its_base(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project)
+    runs.update(project, state.run, "test", sprint="Sprint 1", sprint_base="elsewhere")
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+
+    updated = decide_repeat(resolution, project, state.run, decision_id, "next-iteration")
+
+    assert (updated.sprint, updated.sprint_base) == (None, None)
+
+
+def test_decide_phase_complete_on_the_final_phase_clears_the_sprint_and_its_base(project, ccpr_root):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project)
+    runs.update(project, state.run, "test", sprint="Sprint 1", sprint_base="elsewhere")
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+
+    updated = decide_repeat(resolution, project, state.run, decision_id, "phase-complete")
+
+    assert (updated.sprint, updated.sprint_base) == (None, None)
+
+
 def test_gate_passed_advancing_to_the_next_phase_leaves_run_base_unchanged(project, ccpr_root):
     resolution = make_resolution(
         "bugfix",

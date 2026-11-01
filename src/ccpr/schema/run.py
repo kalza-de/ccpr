@@ -124,6 +124,9 @@ class RunState:
     # Name of the sprint started for the current iteration of a `repeat: per-sprint`
     # phase (`ccpr sprint start`); reset when a new iteration or phase begins.
     sprint: str | None = None
+    # The branch that was checked out when `ccpr sprint start` created the sprint
+    # branch `sprint/<sprint>`; reset together with `sprint`.
+    sprint_base: str | None = None
     # Work-item ids recorded by `pass-with-conditions` decisions: every id
     # linked with `--item`. The item's own tracker state is what "done" means; the
     # gate never re-checks them. See docs/adr/0002-work-items-and-conditional-gate-passes.md.

@@ -514,3 +514,12 @@ def test_an_unparseable_ccpr_version_is_rejected_naming_the_value():
 
     assert instance is None
     assert any("ccpr_version" in i.reason and "'banane'" in i.reason for i in issues)
+
+
+def test_sprint_base_defaults_to_none_so_an_older_run_file_loads_unchanged():
+    older, older_issues = load_dataclass({**VALID, "sprint": "APP Sprint 2"}, RunState)
+    given, given_issues = load_dataclass({**VALID, "sprint": "APP Sprint 2", "sprint_base": "main"}, RunState)
+
+    assert older_issues == [] and given_issues == []
+    assert older.sprint_base is None
+    assert given.sprint_base == "main"

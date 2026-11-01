@@ -347,6 +347,7 @@ def _fresh_phase_state(project_root, run_id, entry, iteration):
     return dict(
         iteration=iteration,
         sprint=None,
+        sprint_base=None,
         gate_attempts=0,
         steps_done=[],
         outcome=None,
@@ -481,6 +482,7 @@ def apply_repeat_decision(resolution, project_root, run_id, decision, option):
             decisions=new_decisions,
             gate_attempts=0,
             sprint=None,
+            sprint_base=None,
         )
 
     return runs.update(
