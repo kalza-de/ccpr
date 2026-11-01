@@ -74,9 +74,10 @@ Ask about, in one focused round rather than one message per field:
 3. **Companion level** -- `step` (check in after every step), `phase`
    (check in at phase boundaries) or `exceptions` (check in only when
    something needs a decision). Explain briefly: this is unrelated to
-   Claude Code's own plan mode -- ccpr never sets a permission mode
-   itself, and whoever wants plan mode enables it in their own Claude
-   Code settings, not through this config.
+   Claude Code's own plan mode -- ccpr sets a permission mode only on
+   request, only per person and project, in
+   `.claude/settings.local.json` (item 7), and whoever wants plan mode
+   enables it in their own Claude Code settings, not through this config.
 4. **Regulatory** -- e.g. GDPR, accessibility. Only pack names that
    `ccpr config write` can actually find under the ccpr checkout's
    `src/ccpr/data/regulatory/*.md` are accepted (that directory does not
@@ -89,6 +90,14 @@ Ask about, in one focused round rather than one message per field:
 6. **Test/lint commands** -- confirm or correct `detect`'s
    suggestions; ask outright if it found none for this project's
    languages.
+7. **Permission mode** -- the Claude Code permission mode for this
+   project, for you only: `no change` (the default; Claude Code's own
+   default mode stays), `accept edits` (`acceptEdits`) or `auto`
+   (`auto`). It is not part of the answers file and never goes into
+   `ccpr.config.yml` or the committed `.claude/settings.json`; the
+   `write` step applies a choice through `ccpr config permission-mode`
+   into `.claude/settings.local.json`. Headless, with no human to ask:
+   `no change`, and the question is skipped.
 
 Record the answers -- they become the `write` step's `--answers` file
 (`ccpr.schema.config.SetupAnswers`), not free text carried in

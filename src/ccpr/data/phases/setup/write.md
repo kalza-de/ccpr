@@ -93,3 +93,9 @@ orchestrator directly.
       `work_items` block, it is replaced as a whole), drop
       `youtrack_credentials` (the filed entry stays untouched when the
       answers omit it) and write again through steps 2-4.
+7. **Permission mode.** After the write is done, apply the `ask` step's
+   permission-mode answer: `ccpr config permission-mode <acceptEdits|auto>`
+   for `accept edits` (`acceptEdits`) or `auto`. On `no change` nothing is
+   run. The command writes only the project's
+   `.claude/settings.local.json`; it is a human-only action, so Claude
+   Code asks the human to confirm it. Headless, nothing is run.

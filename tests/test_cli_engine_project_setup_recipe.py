@@ -258,3 +258,33 @@ def test_step_done_of_a_step_referenced_from_another_phase_commits_its_outputs(t
 
     assert any(s.startswith("docs(ccpr):") and "specialize/facts" in s for s in subjects)
     assert git(project_root, "ls-files", "docs/project/stack.md").strip() == "docs/project/stack.md"
+
+
+def _normalized_setup_step(step_id):
+    text = (data_root() / "phases" / "setup" / f"{step_id}.md").read_text(encoding="utf-8")
+    return " ".join(text.split())
+
+
+def test_ask_step_asks_the_permission_mode_per_person_and_project_with_no_change_as_default():
+    text = _normalized_setup_step("ask")
+
+    assert "permission mode" in text
+    assert "no change" in text
+    assert "accept edits" in text and "auto" in text
+    assert "`.claude/settings.local.json`" in text
+    assert "only on request" in text
+    assert "ccpr never sets a permission mode" not in text
+
+
+def test_ask_step_skips_the_permission_mode_question_when_headless():
+    text = _normalized_setup_step("ask")
+
+    assert "Headless" in text
+    assert "question is skipped" in text
+
+
+def test_write_step_runs_permission_mode_only_for_a_chosen_mode_after_the_write():
+    text = _normalized_setup_step("write")
+
+    assert "ccpr config permission-mode <acceptEdits|auto>" in text
+    assert "On `no change` nothing is run" in text
