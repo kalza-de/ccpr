@@ -628,9 +628,13 @@ Resolves an open decision (ids look like `decision-1`).
 | --- | --- |
 | `--item <id>` | `pass-with-conditions` only. Links an existing item in state `open`, `ready`, `in-progress` or `resolved`; it is not changed. Repeatable. |
 
-- A repeat decision taken on the sprint branch of a sprint that recorded its
-  base branch (`sprint_base`, see [`sprint start`](#ccpr-sprint-start)) also
-  merges the sprint: `decide` records the decision (its commit lands on the
+- A repeat decision of a sprint that recorded its base branch (`sprint_base`,
+  see [`sprint start`](#ccpr-sprint-start)) must be taken on the sprint branch
+  and then also merges the sprint. On any other checkout it exits `1` with
+  `the checkout is on '<branch>' (or: detached HEAD), not on the sprint branch
+  sprint/<name> -- check out sprint/<name> (git checkout sprint/<name>), then
+  decide again; deciding merges sprint/<name> into '<base>'`, and nothing is
+  written. On the sprint branch `decide` records the decision (its commit lands on the
   sprint branch), checks out the base branch and runs `git merge --no-ff` of
   `sprint/<name>` into it, so the base ends with the decision's run state. The
   sprint branch is kept. Before it writes anything it refuses
@@ -641,8 +645,8 @@ Resolves an open decision (ids look like `decision-1`).
   `decision <id> is recorded on sprint/<name>, but checking out|merging
   '<base>' failed ... Finish by hand: ...`; nothing is undone and the message
   names the checked-out branch and the git commands to finish. A run without
-  `sprint_base`, or a decision taken on another branch, only records the
-  decision as before.
+  `sprint_base` records the decision as before, on whatever branch is checked
+  out.
 - `retry` clears the decision and resets the attempt counter. `abort` closes the
   run (`result: aborted`) and sets the work item back to `open` under the same
   rules as `runs abandon`.

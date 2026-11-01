@@ -218,7 +218,8 @@ branch that was checked out when `ccpr sprint start` created and checked out
 criterion type, `sprint-branch`, appended last to the exit criteria of
 `p5-sprint`, passes only on the run's sprint branch with `sprint_base` an
 ancestor of `HEAD`. A repeat decision (`next-iteration`, `phase-complete`)
-taken on the sprint branch of a run with `sprint_base` records the decision and
+of a run with `sprint_base` is refused, with nothing written, unless the
+checkout is on the sprint branch; there it records the decision and
 then checks out the base and merges the sprint branch with `--no-ff`
 (`flow.apply_repeat_decision`); before it writes anything it refuses unless the
 checkout is clean and the base is merged into the sprint branch, and a failure

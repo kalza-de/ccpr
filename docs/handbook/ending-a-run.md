@@ -182,9 +182,10 @@ started with the wrong recipe, or has a broken file, use `runs abandon`.
 
 ### 3.2.1 The sprint's end: the merge in `decide`
 
-`ccpr decide <id> next-iteration|phase-complete` on the sprint branch of a
-sprint that recorded its base (`sprint_base`) refuses first, writing nothing, if
-the checkout is dirty, git is busy, or the base branch is not merged into the
+`ccpr decide <id> next-iteration|phase-complete` for a sprint that recorded its
+base (`sprint_base`) refuses first, writing nothing, if the checkout is not on
+the sprint branch (on another branch or a detached HEAD; the message gives
+`git checkout sprint/<name>`, then decide again), is dirty, git is busy, or the base branch is not merged into the
 sprint branch (`git merge --no-ff <base>`; `close-stories` does that, and the
 `sprint-branch` gate criterion fails until it is done). Otherwise it records the
 decision (a commit on the sprint branch), checks out the base and merges

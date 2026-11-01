@@ -159,8 +159,9 @@ so the gate covers `<base>..sprint/<n>`. The human's `ccpr decide`
 (`next-iteration` or `phase-complete`) then records the decision on the sprint
 branch, checks out the base branch and merges the sprint branch into it with
 `--no-ff`; the sprint branch is kept. `decide` refuses first, with nothing
-written, while the checkout is dirty or the base is not merged into the sprint
-branch. Throwing a sprint away is not part of this yet.
+written, while the checkout is not on the sprint branch (on the base, another
+branch or a detached HEAD: check out `sprint/<n>` and decide again), is dirty,
+or the base is not merged into the sprint branch. Throwing a sprint away is not part of this yet.
 
 ## Why these sections
 
