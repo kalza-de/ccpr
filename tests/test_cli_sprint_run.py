@@ -627,6 +627,42 @@ def test_the_marker_stays_when_the_runner_is_interrupted_because_its_checks_did_
     assert marker.exists()
 
 
+def _write_marker(project_root, run_id, pid, item, head_before=None):
+    head_before = head_before or _git_output(project_root, "rev-parse", "HEAD")
+    marker = _marker_path(project_root, run_id)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(
+        json.dumps({"pid": pid, "pgid": pid, "item": item, "head_before": head_before}), encoding="utf-8"
+    )
+    return marker
+
+
+def _dead_group_pid():
+    """A process group id that no longer exists: a short-lived session leader, reaped."""
+    child = subprocess.Popen([sys.executable, "-c", "pass"], start_new_session=True)
+    child.wait()
+    return child.pid
+
+
+def test_a_start_is_refused_while_a_session_of_the_run_is_still_alive(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    leader = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
+    try:
+        marker = _write_marker(project_root, run_id, leader.pid, item)
+
+        result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+    finally:
+        os.killpg(leader.pid, signal.SIGKILL)
+        leader.wait()
+
+    assert result.returncode == 1
+    assert f"pid {leader.pid}" in result.stderr and item in result.stderr
+    assert "still running" in result.stderr
+    assert _calls(tmp_path) == []
+    assert marker.exists()
+
+
 def test_the_summary_names_the_item_whose_session_was_interrupted(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")

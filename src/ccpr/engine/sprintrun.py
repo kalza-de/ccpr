@@ -215,6 +215,31 @@ def _write_marker(path, pid, item, head_before):
     write_atomic(path, json.dumps(marker, indent=2) + "\n")
 
 
+def _group_alive(pgid):
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def refuse_if_session_alive(marker_path):
+    """Refuses a start while the session a previous runner recorded still runs.
+    Returns the marker's fields when it exists and its group is gone, else `None`.
+    """
+    if not marker_path.exists():
+        return None
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    if _group_alive(marker["pgid"]):
+        raise RunnerRefusedError(
+            f"a session of this run is still running (pid {marker['pid']}, item {marker['item']}); "
+            f"wait for it or stop it, then start again -- marker: {marker_path}"
+        )
+    return marker
+
+
 def _first_line(entry):
     return entry.split("\n", 1)[0]
 
@@ -318,6 +343,8 @@ def run_sprint(
     if run_state.sprint is None:
         raise RunnerRefusedError(f"run {run_id!r} has no sprint for this iteration -- run `ccpr sprint start` first")
     sprint = run_state.sprint
+    marker_path = _marker_path(project_root, run_id)
+    refuse_if_session_alive(marker_path)
     make_provider().check_states_settable(RUNNER_STATES)
     start_branch = check_main_checkout(project_root)
     common = gitops.common_dir(project_root)
@@ -330,7 +357,6 @@ def run_sprint(
     started = set()
     current_item = None
 
-    marker_path = _marker_path(project_root, run_id)
 
     def start_session(label, prompt, item, head_before):
         session_id = str(uuid.uuid4())
