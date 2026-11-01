@@ -420,3 +420,19 @@ def test_ask_writes_one_bullet_per_point_in_the_order_of_the_list_and_no_other_f
     assert "One bullet per point, in the order above" in writing
     assert "Write no other file" in writing
     assert "this step commits nothing" in writing
+
+
+def test_facts_lets_the_stated_answers_paragraph_override_the_facts_section_of_the_file_list():
+    paragraph = _facts_paragraph("**No code but stated answers.**", "**The file.**")
+
+    assert (
+        "This paragraph overrides the `## Facts` section of the list below: "
+        "the file then has no `## Facts` section, not even an empty one"
+    ) in paragraph
+
+
+def test_facts_allows_an_agent_rule_without_code_to_be_tied_to_a_stated_point():
+    text = _facts_paragraph("- `## Agent Rules`:")
+    bullet = text[: text.index("- `senior-developer`")]
+
+    assert "either a stable idiom or tied to a fact above, or, without code, tied to a stated point" in bullet

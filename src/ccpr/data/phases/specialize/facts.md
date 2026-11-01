@@ -44,7 +44,8 @@ by the stub: say so in your result and stop, leaving the file as it is.
 (no code, no architecture document, a `## Stated` section with at least one answer other
 than "don't know") has nothing to find: write no `## Facts`, and draft the `## Agent Rules` from what was stated. Every
 such rule is tied to the stated point it rests on and ends with
-`(planned)`, because nothing in the project backs it yet.
+`(planned)`, because nothing in the project backs it yet. This paragraph overrides the `## Facts` section of the list
+below: the file then has no `## Facts` section, not even an empty one.
 
 **The file.** `docs/project/stack.md` is not recreated from scratch. An
 existing `## Stated` section is kept verbatim, byte for byte; `## Facts` and
@@ -57,7 +58,8 @@ heading `# Stack` and the sections:
   could not verify in a file is marked `verify`, or left out.
 - `## Agent Rules`: one `### <agent>` subsection per target agent, in this
   order, each a DRAFT of the rules that agent gets. Each rule is one short
-  line, concrete, and either a stable idiom or tied to a fact above:
+  line, concrete, and either a stable idiom or tied to a fact above, or,
+  without code, tied to a stated point:
   - `senior-developer`: idioms and pitfalls of this stack to write and test code in it.
   - `code-reviewer`: what to check in a diff of this stack.
   - `qa-tester`: test tooling, conventions, how tests are run and named.
