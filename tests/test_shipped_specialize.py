@@ -280,3 +280,25 @@ def test_ask_replaces_only_the_stated_section_on_a_rerun():
 
     assert "replace only that section" in rerun
     assert "leave every other section as it is" in rerun
+
+
+def _greenfield_paragraph():
+    text = _flat("phases", "specialize", "facts.md")
+    return text[text.index("**Greenfield.**") : text.index("**No code but stated answers.**")]
+
+
+def test_facts_counts_a_stated_section_of_only_dont_know_answers_as_nothing_stated():
+    paragraph = _greenfield_paragraph()
+
+    assert (
+        'A `## Stated` section whose points are all "don\'t know" counts as no `## Stated` content'
+        in paragraph
+    )
+    assert "greenfield applies and no rules are drafted" in paragraph
+
+
+def test_facts_keeps_the_stated_section_verbatim_next_to_the_greenfield_line():
+    paragraph = _greenfield_paragraph()
+
+    assert 'the "don\'t know" answers stay in `## Stated`' in paragraph
+    assert "an existing `## Stated` section is kept verbatim next to that line" in paragraph

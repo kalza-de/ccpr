@@ -29,17 +29,20 @@ point, and never decide which of the two is right.
 
 **Greenfield.** The line "greenfield -- no existing code" is written only
 if there is no code, no architecture document and no `## Stated` content.
-Then write `docs/project/stack.md` with the heading `# Stack` and exactly
-one line, "greenfield -- no existing code", and stop. There are no sections
-and no drafts. In a `project-setup` run, greenfield also means there is no
-architecture document, and an existing `docs/project/stack.md` that already
+A `## Stated` section whose points are all "don't know" counts as no
+`## Stated` content: greenfield applies and no rules are drafted; the
+"don't know" answers stay in `## Stated`. Then write `docs/project/stack.md`
+with the heading `# Stack` and the line "greenfield -- no existing code";
+an existing `## Stated` section is kept verbatim next to that line. Write
+no `## Facts`, no `## Agent Rules` and no drafts, and stop. In a
+`project-setup` run, greenfield also means there is no architecture
+document, and an existing `docs/project/stack.md` that already
 has `## Facts` (written by an earlier architecture phase) is not replaced
 by the stub: say so in your result and stop, leaving the file as it is.
 
 **No code but stated answers.** A project with no code but stated answers
-(no code, no architecture document, a `## Stated` section with answers)
-has nothing to find: write
-no `## Facts`, and draft the `## Agent Rules` from what was stated. Every
+(no code, no architecture document, a `## Stated` section with at least one answer other
+than "don't know") has nothing to find: write no `## Facts`, and draft the `## Agent Rules` from what was stated. Every
 such rule is tied to the stated point it rests on and ends with
 `(planned)`, because nothing in the project backs it yet.
 
