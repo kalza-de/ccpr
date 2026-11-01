@@ -333,6 +333,7 @@ def _facts_paragraph(start, end=None):
 def test_facts_reads_the_stated_section_as_a_third_source_but_not_as_a_verified_fact():
     paragraph = _facts_paragraph("**Source.**", "**Contradictions.**")
 
+    assert "There are three sources." in paragraph
     assert "The third source is the `## Stated` section of `docs/project/stack.md`" in paragraph
     assert 'A stated point is a statement, not a verified fact; "don\'t know" is not a fact either' in paragraph
 
