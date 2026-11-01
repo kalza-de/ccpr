@@ -216,8 +216,12 @@ def test_ask_is_one_round_prefilled_from_detect_in_setup_and_from_the_architectu
     text = _ask()
 
     assert "One round: all seven points are shown at once" in text
-    assert "`ccpr config detect`" in text
-    assert "`docs/project/architecture.md`" in text
+    setup = text[text.index("- In `project-setup`") : text.index("- In `p3-architecture`")]
+    architecture = text[text.index("- In `p3-architecture`") : text.index("The human confirms")]
+    assert "`ccpr config detect`" in setup
+    assert "`docs/project/architecture.md`" not in setup
+    assert "`docs/project/architecture.md`" in architecture
+    assert "`ccpr config detect`" not in architecture
     assert "confirms everything with one answer or corrects single points" in text
 
 
