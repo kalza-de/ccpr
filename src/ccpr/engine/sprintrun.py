@@ -32,6 +32,7 @@ from pathlib import Path
 
 from ..atomic import write_atomic
 from ..errors import EngineError
+from ..saferead import UnsafeFileReadError, read_text
 from ..schema.workitem import TERMINAL_STATES
 from . import flow, gitops, itemflow, runs, session, sprintitems, stepdocs
 
@@ -215,6 +216,44 @@ def _write_marker(path, pid, item, head_before):
     write_atomic(path, json.dumps(marker, indent=2) + "\n")
 
 
+_MARKER_MAX_BYTES = 4096
+
+
+def _read_marker(path):
+    """The marker's fields, `None` if there is no marker; a marker that cannot be
+    read or does not have the shape `_write_marker` writes is refused, never ignored.
+    """
+    try:
+        marker = json.loads(read_text(path, _MARKER_MAX_BYTES))
+    except UnsafeFileReadError as exc:
+        if exc.missing:
+            return None
+        problem = str(exc)
+    except ValueError as exc:
+        problem = f"not valid JSON: {exc}"
+    else:
+        problem = _marker_problem(marker)
+        if problem is None:
+            return marker
+    raise RunnerRefusedError(
+        f"the session marker {path} is unreadable or malformed ({problem}) -- look at it, remove it only if no "
+        "session of this run is running, then start again"
+    )
+
+
+def _marker_problem(marker):
+    if not isinstance(marker, dict):
+        return "not an object"
+    for name in ("pid", "pgid"):
+        value = marker.get(name)
+        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            return f"{name} is not a positive integer"
+    for name in ("item", "head_before"):
+        if not isinstance(marker.get(name), str) or not marker[name]:
+            return f"{name} is not a non-empty string"
+    return None
+
+
 def _group_alive(pgid):
     try:
         os.killpg(pgid, 0)
@@ -229,9 +268,9 @@ def refuse_if_session_alive(marker_path):
     """Refuses a start while the session a previous runner recorded still runs.
     Returns the marker's fields when it exists and its group is gone, else `None`.
     """
-    if not marker_path.exists():
+    marker = _read_marker(marker_path)
+    if marker is None:
         return None
-    marker = json.loads(marker_path.read_text(encoding="utf-8"))
     if _group_alive(marker["pgid"]):
         raise RunnerRefusedError(
             f"a session of this run is still running (pid {marker['pid']}, item {marker['item']}); "

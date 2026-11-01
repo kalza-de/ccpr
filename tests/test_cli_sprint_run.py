@@ -705,6 +705,46 @@ def test_an_item_marker_whose_item_reads_done_without_a_merge_refuses_the_start(
     assert marker.exists() and _calls(tmp_path) == []
 
 
+@pytest.mark.parametrize(
+    "content",
+    [
+        "{not json",
+        "[]",
+        json.dumps({"pid": 1, "pgid": 1, "item": "x"}),
+        json.dumps({"pid": "1", "pgid": 1, "item": "x", "head_before": "abc"}),
+        json.dumps({"pid": 1, "pgid": 0, "item": "x", "head_before": "abc"}),
+        json.dumps({"pid": 1, "pgid": 1, "item": 7, "head_before": "abc"}),
+        json.dumps({"pid": True, "pgid": True, "item": "x", "head_before": "abc"}),
+    ],
+)
+def test_a_malformed_marker_refuses_the_start_naming_the_file(tmp_path, content):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    marker = _marker_path(project_root, run_id)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(content, encoding="utf-8")
+
+    result = _run(project_root, tmp_path, {item: [], "final": [["step-done"]]})
+
+    assert result.returncode == 1
+    assert f"session marker {marker} is unreadable or malformed" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert marker.exists() and _calls(tmp_path) == []
+
+
+def test_an_unreadable_marker_refuses_the_start_naming_the_file(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    marker = _marker_path(project_root, run_id)
+    marker.mkdir(parents=True)  # a directory where the file should be
+
+    result = _run(project_root, tmp_path, {"final": [["step-done"]]})
+
+    assert result.returncode == 1
+    assert f"session marker {marker} is unreadable or malformed" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert _calls(tmp_path) == []
+
+
 def test_the_summary_names_the_item_whose_session_was_interrupted(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")
