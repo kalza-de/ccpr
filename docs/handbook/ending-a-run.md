@@ -227,10 +227,16 @@ leaves the run closed and prints the repair (section 2.4).
 
 `ccpr sprint run` runs one headless `claude` session per item, one after the
 other. A human starts it in a terminal, never a Claude Code session.
-The runner keeps no state between calls. It leaves the item states in the
-tracker, the branches `item/<id>` and worktrees `../<project>.worktrees/<id>`,
-the sprint document, and one log per session under
-`<git common dir>/ccpr/runner/<run id>/` (local, never committed).
+The runner keeps no state between calls except one marker while a session
+runs. It leaves the item states in the tracker, the branches `item/<id>` and
+worktrees `../<project>.worktrees/<id>`, the sprint document, and one log per
+session under `<git common dir>/ccpr/runner/<run id>/` (local, never
+committed). Before each session (items and the closing session) the runner
+writes `session.json` next to the logs: the session's process group (`pid`,
+`pgid`), the `item` (`final` for the closing session) and the `head_before` it
+started from. The runner removes it once the checks after that session ran
+(4.2), also when they stop the run. A run that ends by an interrupt or a kill
+leaves it, because those checks did not run.
 
 A new run takes the next pickable item: `ready`, in the sprint, all
 dependencies `done`. An `open` (parked), `in-progress` or `resolved` item is
@@ -246,7 +252,7 @@ headless mode, subagents under `acceptEdits`) is not verified live.
 | Situation | What you see | What to do |
 | --- | --- | --- |
 | **Ctrl-C, SIGTERM or SIGHUP on the runner** (a closed terminal sends SIGHUP) | The session's process group gets SIGTERM, and SIGKILL once the leader exits or after 5 seconds, so no grandchild survives. The summary prints `stopped: interrupted` and, if a session ran, `interrupted while working on <id>: it is left as the session left it (usually in-progress); a human must look`. Exit `130`. | Look at that item, its branch and worktree. Nothing is repaired automatically; a new run leaves the item alone, `sprint next-item` lists it as in progress. An interactive build without an item id parks such leftovers with a question, and `close-stories` shows them. To park it yourself: `ccpr item ask <id> "<question>"` (the item must be in the sprint). |
-| **Hard kill of the runner** (SIGKILL, power loss) | No summary. The session was started in its own process group; a headless session may keep running (inferred from the code, not verified live). | Check for a running `claude` process and the checkout before restarting. The runner refuses a dirty checkout, a git operation in progress, or an `item/*` branch. |
+| **Hard kill of the runner** (SIGKILL, power loss) | No summary, and `session.json` stays. The session is in its own process group and may keep running. | Restart the runner. If the marker's process group is still alive it refuses (`a session of this run is still running (pid <pid>, item <id>)`); wait for the session or stop it. If the session is gone, the runner first runs the checks that follow a session over `<head_before>..HEAD` (clean checkout on the branch it starts on, no protected paths changed by a non-engine commit, and for an item marker: `done` only with its merge). Clean: it says `a previous session ended uncleanly; re-checked <head_before>..HEAD: clean`, removes the marker and carries on. Otherwise it refuses with the reason (4.2) and the marker stays. |
 | **A session exceeds `--timeout`** (default 10800 s) | Its process group is killed. The runner judges the item like any other: usually `session ended without result (exit timeout, state in-progress); <branch note>; log: <path>`, and parks it with `item ask`. | Read the log. The item is `open` with this question. |
 | **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. | The note tells whether the work landed. |
 | **A session died between `git merge` and `item accept`** | The runner parks it: `session ended without result ... branch item/<id> is merged into <branch>`. The item is now `open` with that question. | `close-stories` names it. If the human decides the work is accepted: `ccpr item set <id> --state resolved`, then `ccpr item accept <id>`. Without their word, leave it. |
@@ -265,6 +271,9 @@ write.
 | the main checkout is on '<branch>', the runner started on '<branch>'; on a detached HEAD; branch item/<id> is checked out | A session switched branches | Check out the starting branch |
 | a merge is in progress (or another git operation, index lock) | A session left git busy | Finish or abort it (2.2) |
 | a session changed protected paths (<paths>); a human must look | A non-engine commit touched `.ccpr-state/`, `.claude/` (not agent memory), `.ccpr-local/`, `ccpr.config.yml`, merged-in commits included | `git log -- <path>`, decide. Only a human changes these. |
+| a session of this run is still running (pid <pid>, item <id>) | A start found a marker whose process group is alive: a session of an earlier runner (killed) still runs. Nothing was started or changed. | Wait for it or stop it, then start again |
+| a previous session ended uncleanly and its re-check failed: <reason>; marker: <path> | A start found a marker whose session is gone, and the checks over `head_before..HEAD` (the reasons above and below) failed. Nothing was started; the marker stays. | Handle the reason, then remove the marker file by hand and start again |
+| the session marker <path> is unreadable or malformed | `session.json` is not the JSON object the runner writes | Look at the file; remove it only if no session of the run is running |
 | <id> is done but item/<id> is not merged | Set `done` without a merge commit naming `(<id>)` | Check it; `close-stories` can reopen it with `item set <id> --state open` |
 | loop guard: <id> was already started in this run | An item started in this call is pickable again | Find out why it is `ready` again |
 | step 'build' was marked done by a session while <id> is still pickable | A session ran `step done` too early | Read the logs |

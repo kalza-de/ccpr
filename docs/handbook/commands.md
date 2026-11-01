@@ -708,7 +708,13 @@ step), a sprint is recorded, the tracker can write `open`, `in-progress`,
 `resolved` and `done` (for `youtrack`, `state_map` needs an entry for each;
 `resolved` must be non-terminal), the main checkout is on a branch, clean
 (changes under `.claude/agent-memory/` do not count) with no git operation and no
-`item/*` branch, and the installed ccpr can continue the run.
+`item/*` branch, and the installed ccpr can continue the run. It also refuses
+while a session marker (`session.json` under the runner's local directory)
+names a process group that is still alive, naming the pid and the item. If the
+marker's session is gone (the earlier runner was killed), it first re-runs the
+checks that follow a session over `head_before..HEAD` and removes the marker
+when they are clean, else it refuses with the reason and keeps the marker. A
+marker it cannot read or parse is refused too, naming the file.
 
 Each session is a headless `claude -p` run in the project root with
 `--permission-mode acceptEdits` (never a bypass mode), an allow-list limited to
@@ -717,7 +723,7 @@ Each session is a headless `claude -p` run in the project root with
 The runner changes project state in one way only: when
 a session ends without a result it parks the item with the same engine call as
 `ccpr item ask` (question under `## Open Questions`, item back to `open`). It
-also writes a session binding and a log file per session; all other writes come
+also writes a session binding, a log file and the session marker per session; all other writes come
 from the sessions it starts. It prints progress lines and a summary of done,
 parked and ended items, plus the reason if it stopped early (and the interrupted
 item, if any).

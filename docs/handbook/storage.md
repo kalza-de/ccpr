@@ -194,6 +194,7 @@ example `.claude/settings.json`) is left for you to commit.
 | `<git common dir>/ccpr/sessions/<session id>` | One file per Claude Code session holding the id of the run it is bound to | The engine: `runs start`, automatic selection of the sole open run, `runs select`, `ccpr sprint run` (a new session id per headless session) |
 | `<git common dir>/ccpr/inbox-last-seen` | An ISO timestamp. Findings filed after it count as "new". | `ccpr inbox mark-seen` |
 | `<git common dir>/ccpr/runner/<run id>/<UTC timestamp>-<item id>.log` (and `...-final.log`) | Output of one headless session of `ccpr sprint run`. Timestamp format `YYYYMMDDTHHMMSS`; the closing session is `final`. | `ccpr sprint run` |
+| `<git common dir>/ccpr/runner/<run id>/session.json` | The headless session of `ccpr sprint run` that is running (or ended without its checks): `pid` and `pgid` of the session leader, `item` (`final` for the closing session), `head_before`. | `ccpr sprint run`: written before a session starts, removed after the checks that follow it ran. An interrupted or killed runner leaves it; the next start re-checks it or refuses ([ending a run](ending-a-run.md)). |
 | `~/.config/ccpr/credentials.yml` (Linux, macOS), `%APPDATA%\ccpr\credentials.yml` (Windows) or `$CCPR_CONFIG_DIR/credentials.yml` | Tracker credentials, see [Credentials](#credentials-and-security) | `ccpr config write` |
 | `.ccpr-state/workitems.lock` | Write lock of the work item store (`files` provider) | The engine |
 | `.<name>.<pid>.<uuid>.tmp` next to a target file | Temp file of an atomic write; normally gone right after | The engine |
@@ -205,7 +206,8 @@ worktrees. These files are personal and machine-local.
   clone) and by `runs abandon`. The sprint runner creates one per headless
   session and does not remove them per item, so they accumulate until the run
   closes.
-- Nothing deletes the runner logs. Remove old ones by hand.
+- Nothing deletes the runner logs. Remove old ones by hand. `session.json` is
+  not a log: the runner removes it itself (or refuses to start with it).
 - `.ccpr-state/.gitignore` ignores `*.lock` and `*.tmp` inside `.ccpr-state/`
   only. A temp file elsewhere is not ignored but exists only during the write.
 
