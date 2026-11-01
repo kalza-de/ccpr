@@ -705,6 +705,31 @@ def test_an_item_marker_whose_item_reads_done_without_a_merge_refuses_the_start(
     assert marker.exists() and _calls(tmp_path) == []
 
 
+def test_a_marker_whose_item_left_the_sprint_and_reads_done_without_a_merge_does_not_refuse_the_start(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    marker = _write_marker(project_root, run_id, _dead_group_pid(), item)
+    moved = run_ccpr(project_root, "item", "set", item, "--state", "done", "--clear-sprint")
+    assert moved.returncode == 0, moved.stderr
+
+    result = _run(project_root, tmp_path, {"final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not marker.exists()
+
+
+def test_a_marker_naming_an_item_the_provider_cannot_read_refuses_the_start_and_keeps_the_marker(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    marker = _write_marker(project_root, run_id, _dead_group_pid(), "NOPE-999")
+
+    result = _run(project_root, tmp_path, {"final": [["step-done"]]})
+
+    assert result.returncode == 1
+    assert "item NOPE-999 could not be read" in result.stderr and f"marker: {marker}" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert marker.exists() and _calls(tmp_path) == []
+
+
 @pytest.mark.parametrize(
     "content",
     [

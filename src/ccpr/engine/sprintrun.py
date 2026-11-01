@@ -305,16 +305,26 @@ def unmerged_done_reason(item_id, start_branch):
     )
 
 
-def recheck_unclean_end(project_root, marker, marker_path, start_branch, provider, say):
+def recheck_unclean_end(project_root, marker, marker_path, start_branch, sprint, provider, say):
     """A marker whose session is gone means the previous runner ended before its
     post-session checks: run them now over `head_before..HEAD`. Clean: remove the
-    marker and go on. Not clean: `RunnerRefusedError`, the marker stays.
+    marker and go on. Not clean, or the marker's item cannot be read:
+    `RunnerRefusedError`, the marker stays. As after a live session, an item that
+    left `sprint` is not held to the done-means-merged check.
     """
     head_before, item = marker["head_before"], marker["item"]
     reason = unsafe_since(project_root, start_branch, head_before)
-    if reason is None and item != FINAL_SESSION and provider.get_item(item).fields.state == "done":
-        if not done_is_merged(project_root, item, head_before):
-            reason = unmerged_done_reason(item, start_branch)
+    if reason is None and item != FINAL_SESSION:
+        try:
+            current = provider.get_item(item)
+        except EngineError as exc:
+            raise RunnerRefusedError(
+                f"a previous session ended uncleanly and item {item} could not be read for the re-check: {exc}; "
+                f"marker: {marker_path}"
+            ) from exc
+        if current.fields.sprint == sprint and current.fields.state == "done":
+            if not done_is_merged(project_root, item, head_before):
+                reason = unmerged_done_reason(item, start_branch)
     if reason is not None:
         raise RunnerRefusedError(f"a previous session ended uncleanly and its re-check failed: {reason}; marker: {marker_path}")
     marker_path.unlink(missing_ok=True)
@@ -430,7 +440,7 @@ def run_sprint(
     provider.check_states_settable(RUNNER_STATES)
     start_branch = check_main_checkout(project_root)
     if unchecked is not None:
-        recheck_unclean_end(project_root, unchecked, marker_path, start_branch, provider, say)
+        recheck_unclean_end(project_root, unchecked, marker_path, start_branch, sprint, provider, say)
     common = gitops.common_dir(project_root)
     logs = _log_dir(project_root, run_id)
     logs.mkdir(parents=True, exist_ok=True)
