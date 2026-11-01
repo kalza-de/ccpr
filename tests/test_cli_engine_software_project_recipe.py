@@ -325,7 +325,7 @@ ARCHITECTURE_SECTIONS = [
     "Stack", "Components", "Data Model", "Interfaces", "Non-Functional Requirements",
     "Decisions", "Test Strategy", "Infrastructure", "Open Questions",
 ]
-P3_ARCHITECTURE_STEPS = ["architecture", "infrastructure", "specialize/facts", "specialize/apply"]
+P3_ARCHITECTURE_STEPS = ["architecture", "infrastructure", "specialize/ask", "specialize/facts", "specialize/apply"]
 STACK = "docs/project/stack.md"
 STACK_SECTIONS = ["Facts", "Agent Rules"]
 UX = "docs/project/ux.md"

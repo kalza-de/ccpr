@@ -19,6 +19,7 @@ def _project_at_dod_gate(tmp_path):
         "ask",
         "write",
         "check",
+        "specialize/ask",
         "specialize/facts",
         "specialize/apply",
         "constitution",

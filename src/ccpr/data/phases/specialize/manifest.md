@@ -9,6 +9,7 @@ inputs: []
 outputs:
   - docs/project/stack.md
 steps:
+  - ask
   - facts
   - apply
 exit: []
@@ -17,8 +18,8 @@ exit: []
 
 Reusable steps, referenced from the phases that know the project's stack
 (`setup` from the code, `p3-architecture` from the architecture document)
-as `specialize/facts` and `specialize/apply`. Once the stack is known, the
-agents that need it get short, role-specific stack rules in their own
+as `specialize/ask`, `specialize/facts` and `specialize/apply`. Once the
+stack is known, the agents that need it get short, role-specific stack rules in their own
 Claude Code project memory. Agent definition files are never copied or
 edited.
 
@@ -33,8 +34,12 @@ The directory is tracked project content, committed with the project.
 
 ## Who does what
 
+- `ask` (orchestrator) asks the human seven fixed questions about the stack
+  in one round, prefilled from what is already known, and writes the answers
+  as the `## Stated` section of `docs/project/stack.md`. Headless it asks
+  and writes nothing.
 - `facts` (`system-architekt`) writes the fact sheet `docs/project/stack.md`
-  and, per target agent, a draft block of rules in the same document. It
+  around the `## Stated` section, which it keeps, and, per target agent, a draft block of rules in the same document. It
   writes no memory file.
 - `apply` (orchestrator) shows the drafts, gets the human's confirmation,
   writes each confirmed block into the agent's `MEMORY.md` between

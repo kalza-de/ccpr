@@ -31,8 +31,10 @@ def _frontmatter(*parts):
     return yaml.safe_load(extract_frontmatter(_text(*parts)).text)
 
 
-def test_the_phase_has_a_facts_step_for_the_architect_and_an_apply_step_for_the_orchestrator():
-    assert _frontmatter("phases", "specialize", "manifest.md")["steps"] == ["facts", "apply"]
+def test_the_phase_has_an_ask_step_for_the_orchestrator_and_a_facts_step_for_the_architect_and_an_apply_step_for_the_orchestrator():
+    assert _frontmatter("phases", "specialize", "manifest.md")["steps"] == ["ask", "facts", "apply"]
+    assert _frontmatter("phases", "specialize", "ask.md")["agent"] == "orchestrator"
+    assert "outputs" not in _frontmatter("phases", "specialize", "ask.md")
     assert _frontmatter("phases", "specialize", "facts.md")["agent"] == "system-architekt"
     assert _frontmatter("phases", "specialize", "apply.md")["agent"] == "orchestrator"
     assert _frontmatter("phases", "specialize", "manifest.md")["team"] == ["system-architekt"]
@@ -142,12 +144,13 @@ def test_the_setup_phase_and_the_architecture_phase_reference_the_same_two_steps
         "ask",
         "write",
         "check",
+        "specialize/ask",
         "specialize/facts",
         "specialize/apply",
         "constitution",
         "commit",
     ]
-    assert architecture["steps"] == ["architecture", "infrastructure", "specialize/facts", "specialize/apply"]
+    assert architecture["steps"] == ["architecture", "infrastructure", "specialize/ask", "specialize/facts", "specialize/apply"]
     assert "system-architekt" in setup["team"]
 
 
@@ -179,8 +182,63 @@ def test_the_handbook_lists_agent_memory_as_tracked_project_content():
     assert re.search(r"\| `\.claude/agent-memory/<agent>/MEMORY\.md` \|", text)
 
 
-@pytest.mark.parametrize("name", ["facts", "apply", "manifest"])
+@pytest.mark.parametrize("name", ["ask", "facts", "apply", "manifest"])
 def test_the_phase_files_carry_no_bare_colon_in_plain_frontmatter_scalars(name):
     frontmatter = extract_frontmatter(_text("phases", "specialize", f"{name}.md")).text
 
     assert yaml.safe_load(frontmatter)
+
+
+SEVEN_POINTS = (
+    "languages and versions",
+    "frameworks and defining libraries",
+    "data storage",
+    "test, lint and format tools",
+    "build, CI and hosting",
+    "conventions and no-gos",
+    "what is legacy and what is target",
+)
+
+
+def _ask():
+    return _flat("phases", "specialize", "ask.md")
+
+
+def test_ask_names_exactly_the_seven_points():
+    text = _ask()
+
+    for point in SEVEN_POINTS:
+        assert point in text
+    assert "exactly seven points" in text
+
+
+def test_ask_is_one_round_prefilled_from_detect_in_setup_and_from_the_architecture_in_the_architecture_phase():
+    text = _ask()
+
+    assert "One round: all seven points are shown at once" in text
+    assert "`ccpr config detect`" in text
+    assert "`docs/project/architecture.md`" in text
+    assert "confirms everything with one answer or corrects single points" in text
+
+
+def test_ask_records_dont_know_as_such():
+    text = _ask()
+
+    assert '"don\'t know" is a valid answer and is recorded as "don\'t know"' in text
+
+
+def test_ask_writes_a_stated_section_of_the_stack_sheet_with_the_source_marker():
+    text = _ask()
+
+    assert "`## Stated` section of `docs/project/stack.md`" in text
+    assert "heading `# Stack` if the file does not exist yet" in text
+    assert "each bullet ends with `(stated by the human)`" in text
+
+
+def test_ask_is_skipped_headless_and_writes_nothing_then():
+    text = _ask()
+    headless = text[text.index("**Headless.**") :]
+
+    assert "no human to ask" in headless
+    assert "nothing is asked and nothing is written" in headless
+    assert "the step is done as it is" in headless

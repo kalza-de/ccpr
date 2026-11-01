@@ -17,6 +17,7 @@ outputs:
 steps:
   - architecture
   - infrastructure
+  - specialize/ask
   - specialize/facts
   - specialize/apply
 exit:
@@ -87,15 +88,18 @@ described and extended, not redesigned from scratch), `concept.md` and
 
 Both steps write into the same document; each adds only its own section.
 
-- `specialize/facts` and `specialize/apply` are the shared steps of the
-  `specialize` phase (`phases/specialize/manifest.md`), last on purpose:
-  they read the finished `## Stack` and the key decisions. `system-architekt`
+- `specialize/ask`, `specialize/facts` and `specialize/apply` are the shared
+  steps of the `specialize` phase (`phases/specialize/manifest.md`), last on
+  purpose: they read the finished `## Stack` and the key decisions.
+  The orchestrator first shows the human the seven stack points prefilled
+  from `architecture.md` and records the answers as the `## Stated` section
+  of `docs/project/stack.md`. `system-architekt`
   writes `docs/project/stack.md` (the facts with their source paths and a
   draft of stack rules per agent), the orchestrator shows the drafts and,
   once the human confirmed them, writes them into the agents' project
   memory and commits it. `apply` first asks the human to confirm the stack, so
   no memory is written or committed on an unconfirmed one. After a failed gate that
-  changes the stack, the two specialize steps are repeated. Their two exit
+  changes the stack, `specialize/facts` and `specialize/apply` are repeated. Their two exit
   criteria are last, so the ids of the earlier ones stay put.
 
 ## The constitution check

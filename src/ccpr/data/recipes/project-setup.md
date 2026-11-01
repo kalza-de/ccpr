@@ -59,10 +59,9 @@ without a Claude Code session in the loop at all.
 
 ## Phases
 
-One phase, eight ordered steps. The orchestrator does all of it
+One phase, nine ordered steps. The orchestrator does all of it
 directly, same shape as the `tutor` recipe's single `explain` phase,
-except the first of the two shared `specialize` steps, which the
-`system-architekt` runs:
+except `specialize/facts`, which the `system-architekt` runs:
 
 1. **detect** -- `ccpr config detect`: local, network-free facts
    (languages, git host guess, greenfield-ness, suggested test/lint
@@ -75,23 +74,30 @@ except the first of the two shared `specialize` steps, which the
    first to show the diff, then for real once confirmed.
 4. **check** -- `ccpr config show` plus a full `ccpr init` self-test,
    and the human's confirmation of the summary.
-5. **specialize/facts** -- the `system-architekt` reads the code
+5. **specialize/ask** -- the orchestrator shows the human seven fixed points
+   about the stack (languages, frameworks, storage, tooling, build and
+   hosting, conventions, legacy versus target) in one round, prefilled with
+   what detection found. The human confirms or corrects; "don't know" is
+   valid. The answers become the `## Stated` section of
+   `docs/project/stack.md`. Headless, nothing is asked.
+6. **specialize/facts** -- the `system-architekt` reads the code
    (dependency manifests, language-version files, build/CI/linter
    configuration) and writes `docs/project/stack.md`: the facts with their
-   source paths and a draft of stack rules per agent. A project without
-   code gets one greenfield line and nothing else.
-6. **specialize/apply** -- the orchestrator shows the drafts, and the
+   source paths and a draft of stack rules per agent. The stated section is kept and a contradiction with it is marked. A
+   project with no code and nothing stated gets one greenfield line and
+   nothing else; one with stated answers gets rules marked as planned.
+7. **specialize/apply** -- the orchestrator shows the drafts, and the
    confirmed ones are written into the agents' own project memory
    (`.claude/agent-memory/<agent>/MEMORY.md`, between markers), committed
    by the step; `docs/project/stack.md` was committed by `specialize/facts`. Shared with `p3-architecture`,
    see `phases/specialize/manifest.md`.
-7. **constitution** -- the orchestrator derives candidate rules from what
+8. **constitution** -- the orchestrator derives candidate rules from what
    exists (code, `docs/project/stack.md`, ADRs), asks four fixed questions
    (data protection, hosting, licensing, security), the human confirms each
    rule one by one, and `.claude/rules/constitution.md` is written and
    committed. A re-run revises it: ids stay, removed rules are deleted and
    their ids never reused. See `phases/setup/constitution.md`.
-8. **commit** -- the setup paths are committed by explicit path after
+9. **commit** -- the setup paths are committed by explicit path after
    the human confirmed them, and `git status --short` is shown as
    evidence. See `phases/setup/commit.md`.
 

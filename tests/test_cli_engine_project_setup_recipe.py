@@ -16,6 +16,7 @@ SETUP_STEPS = (
     "ask",
     "write",
     "check",
+    "specialize/ask",
     "specialize/facts",
     "specialize/apply",
     "constitution",
@@ -162,12 +163,13 @@ def test_check_is_followed_by_the_shared_specialize_steps_then_the_constitution_
         assert run_step_done(project_root, step_id).returncode == 0
 
     seen = []
-    for step_id in ("specialize/facts", "specialize/apply", "constitution", "commit"):
+    for step_id in ("specialize/ask", "specialize/facts", "specialize/apply", "constitution", "commit"):
         action = json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]
         seen.append(action["agents"])
         assert run_step_done(project_root, step_id).returncode == 0
 
     assert seen == [
+        {"specialize/ask": "orchestrator"},
         {"specialize/facts": "system-architekt"},
         {"specialize/apply": "orchestrator"},
         {"constitution": "orchestrator"},
@@ -251,7 +253,7 @@ def test_dod_fails_without_the_constitution_file(tmp_path):
 def test_step_done_of_a_step_referenced_from_another_phase_commits_its_outputs(tmp_path):
     project_root = _make_real_project(tmp_path)
     assert run_ccpr(project_root, "runs", "start", "project-setup").returncode == 0
-    for step_id in ("detect", "ask", "write", "check", "specialize/facts"):
+    for step_id in ("detect", "ask", "write", "check", "specialize/ask", "specialize/facts"):
         assert run_step_done(project_root, step_id).returncode == 0
 
     subjects = git(project_root, "log", "--format=%s").splitlines()

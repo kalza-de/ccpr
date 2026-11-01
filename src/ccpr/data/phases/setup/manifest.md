@@ -16,6 +16,7 @@ steps:
   - ask
   - write
   - check
+  - specialize/ask
   - specialize/facts
   - specialize/apply
   - constitution
@@ -28,12 +29,12 @@ The orchestrator configures the project with the human: detect what it
 can on its own, ask only what it can't, write `ccpr.config.yml`
 through `ccpr config write`, verify the result, then commit the
 setup so it reaches the teammates. Between the check and the commit,
-the shared `specialize` steps record the project's stack and offer the
-agents stack rules for their project memory (see
+the shared `specialize` steps ask the human about the stack, record it and
+offer the agents stack rules for their project memory (see
 `phases/specialize/manifest.md`). Every step is the orchestrator's own
 except `specialize/facts`, which the `system-architekt` runs: that is why
-it is the phase's only team member. For a project without code the step
-records one line and finishes, so nothing is asked. The `constitution` step
+it is the phase's only team member. For a project without code and without
+stated stack answers, `specialize/facts` records one line and finishes. The `constitution` step
 then writes the project's rules with the human
 (`.claude/rules/constitution.md`) (committed by `ccpr step done constitution`).
 

@@ -216,6 +216,7 @@ def test_the_architecture_phase_specializes_the_agents_after_the_infrastructure(
     assert steps == [
         ("architecture", "system-architekt"),
         ("infrastructure", "devops"),
+        ("specialize/ask", "orchestrator"),
         ("specialize/facts", "system-architekt"),
         ("specialize/apply", "orchestrator"),
     ]
