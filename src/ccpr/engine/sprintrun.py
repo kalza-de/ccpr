@@ -208,13 +208,15 @@ def _marker_path(project_root, run_id):
     return _log_dir(project_root, run_id) / MARKER_NAME
 
 
-def _write_marker(path, pid, item, head_before):
+def _write_marker(path, pid, item, head_before, start_branch):
     """Record the session that is about to run: its process group (the leader's
-    pid, since the session starts its own), the item (or `FINAL_SESSION`) and the
-    head it started from. The runner removes it once the post-session checks ran;
-    an interrupted or killed runner leaves it, and the next start re-checks.
+    pid, since the session starts its own), the item (or `FINAL_SESSION`), the
+    head it started from and the branch the runner started on (the sprint
+    branch). The runner removes it once the post-session checks ran; an
+    interrupted or killed runner leaves it, and the next start re-checks. A
+    marker without `start_branch` was written by an older version and stays valid.
     """
-    marker = {"pid": pid, "pgid": pid, "item": item, "head_before": head_before}
+    marker = {"pid": pid, "pgid": pid, "item": item, "head_before": head_before, "start_branch": start_branch}
     write_atomic(path, json.dumps(marker, indent=2) + "\n")
 
 
@@ -253,6 +255,8 @@ def _marker_problem(marker):
     for name in ("item", "head_before"):
         if not isinstance(marker.get(name), str) or not marker[name]:
             return f"{name} is not a non-empty string"
+    if "start_branch" in marker and (not isinstance(marker["start_branch"], str) or not marker["start_branch"]):
+        return "start_branch is not a non-empty string"
     return None
 
 
@@ -307,13 +311,16 @@ def unmerged_done_reason(item_id, start_branch):
 
 def recheck_unclean_end(project_root, marker, marker_path, start_branch, sprint, provider, say):
     """A marker whose session is gone means the previous runner ended before its
-    post-session checks: run them now over `head_before..HEAD`. Clean: remove the
-    marker and go on. Not clean, or the marker's item cannot be read:
+    post-session checks: run them now over `head_before..HEAD`, with the checkout
+    required to be on the marker's `start_branch` (the current branch for a marker
+    of an older version, which has none). Clean: remove the marker and go on. Not clean, or the marker's item cannot be read:
     `RunnerRefusedError`, the marker stays. As after a live session, an item that
     left `sprint` is not held to the done-means-merged check.
     """
     head_before, item = marker["head_before"], marker["item"]
-    reason = unsafe_since(project_root, start_branch, head_before)
+    # The branch the interrupted runner started on; an older marker has none, the current branch stands in.
+    recorded_branch = marker.get("start_branch", start_branch)
+    reason = unsafe_since(project_root, recorded_branch, head_before)
     if reason is None and item != FINAL_SESSION:
         try:
             current = provider.get_item(item)
@@ -462,7 +469,7 @@ def run_sprint(
         ]
 
         def on_start(pid):
-            _write_marker(marker_path, pid, item, head_before)
+            _write_marker(marker_path, pid, item, head_before, start_branch)
 
         return run_session(argv, project_root, log_path, timeout, on_start=on_start), log_path
 

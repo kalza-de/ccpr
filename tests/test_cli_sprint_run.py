@@ -579,6 +579,23 @@ def test_a_running_session_leaves_a_marker_naming_its_group_item_and_starting_he
     assert fields["pid"] == fields["pgid"] and isinstance(fields["pid"], int)
 
 
+def test_a_new_marker_records_the_branch_the_runner_started_on(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    start_branch = _git_output(project_root, "branch", "--show-current")
+    process = _start_runner(project_root, tmp_path, {item: [["sleep", 60]]})
+    try:
+        marker = _marker_path(project_root, run_id)
+        _wait_for(marker)
+        fields = json.loads(marker.read_text(encoding="utf-8"))
+    finally:
+        process.send_signal(signal.SIGTERM)
+        process.communicate(timeout=30)
+
+    assert start_branch.startswith("sprint/")
+    assert fields["start_branch"] == start_branch
+
+
 def test_the_marker_is_gone_after_a_session_whose_checks_ran(tmp_path):
     project_root, run_id = _project(tmp_path)
     item = _item(project_root, "A")
@@ -628,12 +645,13 @@ def test_the_marker_stays_when_the_runner_is_interrupted_because_its_checks_did_
     assert marker.exists()
 
 
-def _write_marker(project_root, run_id, pid, item, head_before=None):
+def _write_marker(project_root, run_id, pid, item, head_before=None, **extra):
+    """A marker in the shape of the previous version; `extra` adds fields of the newer one."""
     head_before = head_before or _git_output(project_root, "rev-parse", "HEAD")
     marker = _marker_path(project_root, run_id)
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(
-        json.dumps({"pid": pid, "pgid": pid, "item": item, "head_before": head_before}), encoding="utf-8"
+        json.dumps({"pid": pid, "pgid": pid, "item": item, "head_before": head_before, **extra}), encoding="utf-8"
     )
     return marker
 
@@ -675,6 +693,44 @@ def test_a_marker_of_a_dead_session_with_clean_commits_is_rechecked_removed_and_
     assert result.returncode == 0, result.stdout + result.stderr
     assert f"a previous session ended uncleanly; re-checked {head[:7]}..HEAD: clean" in result.stdout
     assert not marker.exists() and _state(project_root, item) == "done"
+
+
+def test_a_marker_without_start_branch_is_accepted_and_takes_the_current_branch_as_start_branch(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    marker = _write_marker(project_root, run_id, _dead_group_pid(), item)
+    assert "start_branch" not in json.loads(marker.read_text(encoding="utf-8"))
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not marker.exists()
+
+
+def test_a_marker_whose_start_branch_is_the_current_branch_is_rechecked_and_removed(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    start_branch = _git_output(project_root, "branch", "--show-current")
+    marker = _write_marker(project_root, run_id, _dead_group_pid(), item, start_branch=start_branch)
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not marker.exists()
+
+
+def test_a_marker_whose_start_branch_differs_from_the_current_branch_refuses_the_start_naming_both(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    marker = _write_marker(project_root, run_id, _dead_group_pid(), item, start_branch="sprint/elsewhere")
+    current = _git_output(project_root, "branch", "--show-current")
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 1
+    assert f"the main checkout is on {current!r}, the runner started on 'sprint/elsewhere'" in result.stderr
+    assert str(marker.name) in result.stderr
+    assert marker.exists() and _calls(tmp_path) == []
 
 
 def test_a_protected_commit_made_after_the_marker_head_refuses_the_start_and_keeps_the_marker(tmp_path):
@@ -741,6 +797,8 @@ def test_a_marker_naming_an_item_the_provider_cannot_read_refuses_the_start_and_
         json.dumps({"pid": 1, "pgid": 0, "item": "x", "head_before": "abc"}),
         json.dumps({"pid": 1, "pgid": 1, "item": 7, "head_before": "abc"}),
         json.dumps({"pid": True, "pgid": True, "item": "x", "head_before": "abc"}),
+        json.dumps({"pid": 1, "pgid": 1, "item": "x", "head_before": "abc", "start_branch": 7}),
+        json.dumps({"pid": 1, "pgid": 1, "item": "x", "head_before": "abc", "start_branch": ""}),
     ],
 )
 def test_a_malformed_marker_refuses_the_start_naming_the_file(tmp_path, content):
