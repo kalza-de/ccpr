@@ -90,7 +90,8 @@ P5 of a software project: "build the next slice." One iteration of this
 phase is one sprint; the recipe entry has `repeat: per-sprint`, so it is a
 single entry that runs once per sprint. When the gate passes, the engine
 opens a decision: `next-iteration` starts another sprint, `phase-complete`
-moves on. Only the human decides that.
+moves on. Only the human decides that. That `decide` also merges the
+sprint into the branch it started from (see "The sprint branch").
 
 It produces `docs/project/sprint.md` -- one per project, overwritten by
 each sprint; git keeps the history of earlier sprints. The retro
@@ -114,21 +115,25 @@ under the run's epic.
 - `start` (orchestrator) shows the proposal and, with the human, answers the
   questions in the tickets, sets the dependencies, and sets the items the
   human confirmed to `ready` (Definition of Ready: the human confirmed that
-  nothing is undecided). Then `ccpr sprint start`, `ccpr item set <id> --sprint <name>`
-  for each confirmed item, and the resulting listing into `## Items`.
+  nothing is undecided). Then, from a clean checkout, `ccpr sprint start`
+  (it creates and checks out the sprint branch, see "The sprint branch"),
+  `ccpr item set <id> --sprint <name>` for each confirmed item, and the
+  resulting listing into `## Items`.
 - `build` (orchestrator, **`unattended: true`**) takes the pickable items
   one after the other (`ccpr sprint next-item`: in the sprint, `ready`,
   every dependency `done`). Per item: `senior-developer` builds it test-first
   in a linked worktree on branch `item/<id>`, `code-reviewer` reviews
-  `main..item/<id>` (at most three rounds), the full tests run, the item is
+  `<sprint branch>..item/<id>` (at most three rounds), the full tests run, the item is
   `resolved`, `qa-tester` judges it against its acceptance criteria, and an
-  accepted item is merged into `main` and set `done` (`item accept`). Anything
+  accepted item is merged into the sprint branch (never into the base
+  branch) and set `done` (`item accept`). Anything
   undecided becomes a question in the ticket (`item ask`) and the item goes
   back to `open`. The orchestrator records each item in `## Implementation`
   and `## Review`. The step ends when nothing is pickable. The flag
   `unattended` only says the step needs no human while it runs; the sprint
   runner refuses a step that does not declare it.
-- `close-stories` (orchestrator) shows the human what is `done`, what is
+- `close-stories` (orchestrator) first merges the base branch into the sprint
+  branch (a conflict goes to the human), then shows the human what is `done`, what is
   parked (open with questions) and anything else; every item that is not
   `done` leaves the sprint (`--clear-sprint`, state kept) and goes back into
   the backlog.
@@ -138,6 +143,24 @@ under the run's epic.
   holistic review is last on purpose: it must see the final state, and the
   retro's instinct commits (they touch files outside `.ccpr-state/`)
   land before it.
+
+## The sprint branch
+
+`ccpr sprint start` creates `sprint/<sprint name>` (whitespace in the name
+becomes `-`) from the branch that is checked out and checks it out; the run
+records that branch as `sprint_base`. It refuses a dirty checkout, a detached
+HEAD, a git operation in progress and a checkout that is already on a
+`sprint/*` or `item/*` branch. Everything of the sprint (items, the sprint
+document, the engine's run and `files` provider commits) lands on the sprint
+branch; the base branch stays as it was. `close-stories` merges the base
+branch into the sprint branch, and the last exit criterion (`sprint-branch`)
+fails until the checkout is on the sprint branch with `sprint_base` merged in,
+so the gate covers `<base>..sprint/<n>`. The human's `ccpr decide`
+(`next-iteration` or `phase-complete`) then records the decision on the sprint
+branch, checks out the base branch and merges the sprint branch into it with
+`--no-ff`; the sprint branch is kept. `decide` refuses first, with nothing
+written, while the checkout is dirty or the base is not merged into the sprint
+branch. Throwing a sprint away is not part of this yet.
 
 ## Why these sections
 
@@ -153,7 +176,7 @@ listing, what was done, what went back to the backlog);
 ## Commit order
 
 The code is committed per item, in its worktree branch; `build` merges an
-accepted item into `main` and commits the sprint document on `main`
+accepted item into the sprint branch and commits the sprint document on it
 after each item. `ccpr step done` of `close-stories` commits the last of it, before the retro. The engine commits its state
 (`.ccpr-state/`: the sprint list, the tracker state, the run file) itself,
 at every write; never commit it by hand.
@@ -210,11 +233,12 @@ label.
 ## The constitution check
 
 The project's constitution (`.claude/rules/constitution.md`, written by the
-human) binds the whole iteration: the last criterion has a fresh
+human) binds the whole iteration: the last judged criterion has a fresh
 `code-reviewer` check that no **Must** rule is broken, by the diff or by a
 commit message of `iteration_base..HEAD` (see "The constitution check" in
 `phases/holistic-review/manifest.md`). The judge has no shell, so at gate time
 the orchestrator briefs it with the diff, the `git log` messages of the range
 (read fresh) and the Must rules inline, or says explicitly "no constitution
-file" (then the criterion passes). It is last so the ids of the others stay
-put.
+file" (then the criterion passes). It is last among the judged ones so the
+ids of the others stay put; the engine-checked `sprint-branch` criterion,
+which needs no judge, is appended after it for the same reason.
