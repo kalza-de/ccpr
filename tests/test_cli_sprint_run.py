@@ -509,6 +509,38 @@ def test_a_park_text_says_whether_the_items_branch_is_merged(tmp_path):
     assert f"branch item/{merged} is merged into " in body
 
 
+def _wait_until_gone(pid):
+    for _ in range(40):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.1)
+    os.kill(pid, 9)
+    return False
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP])
+def test_a_signalled_runner_takes_the_whole_session_with_it(tmp_path, sig):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    pidfile = tmp_path / "orphan.pid"
+    scenario = {item: [["spawn-orphan", str(pidfile)], ["sleep", 60]]}
+    process = subprocess.Popen(
+        ccpr_argv("sprint", "run"),
+        cwd=project_root, env=ccpr_env(copy_src_root(project_root), _env(tmp_path, scenario)),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+    )
+    for _ in range(100):  # wait until the session has started its grandchild
+        if pidfile.exists() and pidfile.read_text().strip():
+            break
+        time.sleep(0.1)
+    process.send_signal(sig)
+    process.communicate(timeout=30)
+
+    assert _wait_until_gone(int(pidfile.read_text())), "the grandchild survived the signalled runner"
+
+
 def test_the_summary_names_the_item_whose_session_was_interrupted(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")
