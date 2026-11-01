@@ -240,6 +240,46 @@ def refuse_if_session_alive(marker_path):
     return marker
 
 
+def unsafe_since(project_root, start_branch, head_before):
+    """Why the commits since `head_before` or the checkout cannot be accepted
+    (the checkout must be as the runner left it, no non-engine commit may have
+    touched what only a human changes), or `None`. The same conditions after a
+    session and when a start finds the marker of an unchecked one.
+    """
+    try:
+        check_main_checkout(project_root, start_branch)
+    except EngineError as exc:
+        return str(exc)
+    changed = protected_path_changes(project_root, head_before)
+    if changed:
+        paths = ", ".join(sorted({path for _sha, path in changed}))
+        return f"a session changed protected paths ({paths}); a human must look"
+    return None
+
+
+def unmerged_done_reason(item_id, start_branch):
+    return (
+        f"{item_id} is done but item/{item_id} is not merged into {start_branch!r} -- "
+        "something set it done without the build flow; a human must look"
+    )
+
+
+def recheck_unclean_end(project_root, marker, marker_path, start_branch, provider, say):
+    """A marker whose session is gone means the previous runner ended before its
+    post-session checks: run them now over `head_before..HEAD`. Clean: remove the
+    marker and go on. Not clean: `RunnerRefusedError`, the marker stays.
+    """
+    head_before, item = marker["head_before"], marker["item"]
+    reason = unsafe_since(project_root, start_branch, head_before)
+    if reason is None and item != FINAL_SESSION and provider.get_item(item).fields.state == "done":
+        if not done_is_merged(project_root, item, head_before):
+            reason = unmerged_done_reason(item, start_branch)
+    if reason is not None:
+        raise RunnerRefusedError(f"a previous session ended uncleanly and its re-check failed: {reason}; marker: {marker_path}")
+    marker_path.unlink(missing_ok=True)
+    say(f"a previous session ended uncleanly; re-checked {head_before[:7]}..HEAD: clean")
+
+
 def _first_line(entry):
     return entry.split("\n", 1)[0]
 
@@ -344,9 +384,12 @@ def run_sprint(
         raise RunnerRefusedError(f"run {run_id!r} has no sprint for this iteration -- run `ccpr sprint start` first")
     sprint = run_state.sprint
     marker_path = _marker_path(project_root, run_id)
-    refuse_if_session_alive(marker_path)
-    make_provider().check_states_settable(RUNNER_STATES)
+    unchecked = refuse_if_session_alive(marker_path)
+    provider = make_provider()
+    provider.check_states_settable(RUNNER_STATES)
     start_branch = check_main_checkout(project_root)
+    if unchecked is not None:
+        recheck_unclean_end(project_root, unchecked, marker_path, start_branch, provider, say)
     common = gitops.common_dir(project_root)
     logs = _log_dir(project_root, run_id)
     logs.mkdir(parents=True, exist_ok=True)
@@ -381,15 +424,8 @@ def run_sprint(
         non-engine commit may have touched what only a human changes. Returns the
         reason to stop, or `None`.
         """
-        try:
-            check_main_checkout(project_root, start_branch)
-        except EngineError as exc:
-            return f"{exc}; log: {log_path}"
-        changed = protected_path_changes(project_root, head_before)
-        if changed:
-            paths = ", ".join(sorted({path for _sha, path in changed}))
-            return f"a session changed protected paths ({paths}); a human must look; log: {log_path}"
-        return None
+        reason = unsafe_since(project_root, start_branch, head_before)
+        return None if reason is None else f"{reason}; log: {log_path}"
 
     try:
         while True:
@@ -442,10 +478,7 @@ def run_sprint(
                 say(f"{item_id}: left the sprint")
             elif state == "done":
                 if done_unmerged:
-                    result.stopped = (
-                        f"{item_id} is done but item/{item_id} is not merged into {start_branch!r} -- "
-                        f"something set it done without the build flow; a human must look; log: {log_path}"
-                    )
+                    result.stopped = f"{unmerged_done_reason(item_id, start_branch)}; log: {log_path}"
                     return result
                 result.done.append(item_id)
                 say(f"{item_id}: done")

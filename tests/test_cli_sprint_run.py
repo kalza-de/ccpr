@@ -663,6 +663,48 @@ def test_a_start_is_refused_while_a_session_of_the_run_is_still_alive(tmp_path):
     assert marker.exists()
 
 
+def test_a_marker_of_a_dead_session_with_clean_commits_is_rechecked_removed_and_the_run_goes_on(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    marker = _write_marker(project_root, run_id, _dead_group_pid(), item)
+    head = _git_output(project_root, "rev-parse", "HEAD")
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"a previous session ended uncleanly; re-checked {head[:7]}..HEAD: clean" in result.stdout
+    assert not marker.exists() and _state(project_root, item) == "done"
+
+
+def test_a_protected_commit_made_after_the_marker_head_refuses_the_start_and_keeps_the_marker(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    marker = _write_marker(project_root, run_id, _dead_group_pid(), item)
+    with (project_root / "ccpr.config.yml").open("a", encoding="utf-8") as config:
+        config.write("# changed by an orphan\n")
+    git(project_root, "add", "ccpr.config.yml")
+    git(project_root, "commit", "-q", "-m", "feat: sneaky")
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 1
+    assert "protected paths (ccpr.config.yml)" in result.stderr and str(marker.name) in result.stderr
+    assert marker.exists() and _calls(tmp_path) == []
+
+
+def test_an_item_marker_whose_item_reads_done_without_a_merge_refuses_the_start(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    marker = _write_marker(project_root, run_id, _dead_group_pid(), item)
+    assert run_ccpr(project_root, "item", "set", item, "--state", "done").returncode == 0
+
+    result = _run(project_root, tmp_path, {"final": [["step-done"]]})
+
+    assert result.returncode == 1
+    assert f"{item} is done but item/{item} is not merged" in result.stderr
+    assert marker.exists() and _calls(tmp_path) == []
+
+
 def test_the_summary_names_the_item_whose_session_was_interrupted(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")
