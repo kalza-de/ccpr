@@ -82,7 +82,8 @@ If a subagent call or tool use is blocked (by a hook, a permission
 prompt, or any other guard), do not perform the blocked action
 yourself as a workaround. Report the block and ask the human what to
 do next -- a block is a signal to stop, not an obstacle to route around.
-If a human-only action (`ccpr decide`, judging a `manual` criterion, `ccpr runs abandon`, `ccpr config pin-version`) is
+If a human-only action (`ccpr decide`, judging a `manual` criterion, `ccpr runs abandon`, `ccpr config pin-version`,
+`ccpr config permission-mode`) is
 denied because the permission mode cannot prompt, tell the human to switch
 to a prompting mode and never try another way.
 

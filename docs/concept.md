@@ -49,8 +49,8 @@ Each principle comes with the reason for it.
   and repetitions, so the process is data that can be validated, not habit.
 - **The orchestrator leads, the human decides.** You talk in natural
   language. Human-only actions (`ccpr decide`, `ccpr runs abandon`,
-  judging a `manual` criterion with `ccpr gate-manual` and
-  `ccpr config pin-version`) raise a permission
+  judging a `manual` criterion with `ccpr gate-manual`,
+  `ccpr config pin-version` and `ccpr config permission-mode`) raise a permission
   prompt, so an agent cannot decide for you
   ([ADR 0010](adr/0010-wall-check-request.md)).
 - **Fixed order, no deviations.** Someone who needs another process uses or
@@ -119,7 +119,7 @@ concerned (who works, who decides), not to protect files.
 | Level | Mechanisms |
 | --- | --- |
 | Wall (hook) | Team guard, the only hook that blocks; it fails closed on any error, including a missing `ccpr` executable |
-| Wall (Claude Code built-ins) | `SendMessage` deny; `ask` rules for the human decisions (`decide`, `runs abandon`, `gate-manual`, `config pin-version`); deny rules for writes to run files, `.claude/settings*.json` and `ccpr.config.yml`; in the autopilot the allow-list of the headless sessions |
+| Wall (Claude Code built-ins) | `SendMessage` deny; `ask` rules for the human decisions (`decide`, `runs abandon`, `gate-manual`, `config pin-version`, `config permission-mode`); deny rules for writes to run files, `.claude/settings*.json` and `ccpr.config.yml`; in the autopilot the allow-list of the headless sessions |
 | Check | Gate criterion `unchanged`; read-only phases leave the working tree unchanged; schema check of all frontmatter; run file valid (a difference from `HEAD` only warns); inbox validation on ingest; protected paths before each runner merge; version mismatch |
 | Request | Everything else: engine transitions only by the orchestrator, no subagent sets items to `done`, agent definitions are not adapted |
 
@@ -148,7 +148,8 @@ Summary of [ADR 0009](adr/0009-installation-as-a-python-package.md).
 - The `project-setup` recipe does the configuration: provider, gate
   commands, constitution, and on request the permission mode for this
   person and project (`.claude/settings.local.json`, never global, never
-  committed). ccpr never changes the mode on its own.
+  committed). ccpr never changes the mode on its own: the human-only command
+  `ccpr config permission-mode` writes it, on request.
 - Project knowledge: `specialize` first asks the human a fixed list
   (languages and versions, frameworks, data storage, test/lint/format tools,
   build/CI/hosting, conventions and no-gos, legacy versus target), shows what
