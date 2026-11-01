@@ -378,10 +378,10 @@ def test_facts_does_not_recreate_the_stack_sheet_and_keeps_the_stated_section_by
     assert "Otherwise create it with the heading `# Stack` and the sections" in paragraph
 
 
-def test_ask_runs_before_the_code_and_the_architecture_are_read_and_is_performed_by_the_orchestrator():
+def test_ask_runs_before_facts_reads_the_code_and_the_architecture_and_is_performed_by_the_orchestrator():
     intro = _ask()[: _ask().index("**Headless.**")]
 
-    assert "before the code or the architecture document is read" in intro
+    assert "before `specialize/facts` reads the code or the architecture document" in intro
     assert "Performed by the orchestrator directly" in intro
 
 

@@ -2,8 +2,8 @@
 id: ask
 agent: orchestrator
 ---
-Ask the human about the project's stack before the code or the architecture
-document is read, so that `specialize/facts` has a third source and can
+Ask the human about the project's stack before `specialize/facts` reads the code or the architecture
+document, so that `specialize/facts` has a third source and can
 mark where it contradicts the human. Performed by the orchestrator directly.
 
 **Headless.** If there is no human to ask (a run driven by a job or a
