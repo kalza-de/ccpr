@@ -276,15 +276,25 @@ def test_ask_step_asks_the_permission_mode_per_person_and_project_with_no_change
     assert "ccpr never sets a permission mode" not in text
 
 
-def test_ask_step_skips_the_permission_mode_question_when_headless():
-    text = _normalized_setup_step("ask")
+def _numbered_item(text, marker):
+    start = text.index(marker)
+    following = re.search(r" \d+\. ", text[start:])
+    return text[start : start + following.start()] if following else text[start:]
 
-    assert "Headless" in text
-    assert "question is skipped" in text
+
+def test_ask_step_skips_the_permission_mode_question_when_headless():
+    item = _numbered_item(_normalized_setup_step("ask"), "**Permission mode**")
+
+    assert "Headless, with no human to ask: `no change`, and the question is skipped." in item
 
 
 def test_write_step_runs_permission_mode_only_for_a_chosen_mode_after_the_write():
     text = _normalized_setup_step("write")
+    item = _numbered_item(text, "**Permission mode.**")
 
     assert "ccpr config permission-mode <acceptEdits|auto>" in text
     assert "On `no change` nothing is run" in text
+    write_instruction = "run the same command again without `--dry-run`"
+    assert text.index(write_instruction) < text.index("ccpr config permission-mode <acceptEdits|auto>")
+    assert item.startswith("**Permission mode.** After the write is done")
+    assert "Headless, nothing is run" in item

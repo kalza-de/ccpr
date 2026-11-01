@@ -1789,8 +1789,8 @@ def test_permission_mode_creates_settings_local_json_with_just_that_key(capsys, 
 
     assert code == 0, err
     assert _local_settings(project) == {"permissions": {"defaultMode": mode}}
-    assert mode in out
-    assert "was" not in out
+    assert "(was " not in out
+    assert out.strip() == f"set permissions.defaultMode {mode} in {_local_settings_path(project)}"
 
 
 @pytest.mark.parametrize("mode", ["default", "bypassPermissions", "plan", "dontAsk", "", "AUTO", "auto "])
@@ -1855,7 +1855,8 @@ def test_permission_mode_adds_the_key_to_permissions_that_have_none(capsys, proj
 
     assert code == 0, err
     assert _local_settings(project) == {"permissions": {"allow": ["Bash(ls:*)"], "defaultMode": "acceptEdits"}}
-    assert "was" not in out
+    assert "(was " not in out
+    assert out.strip() == f"set permissions.defaultMode acceptEdits in {_local_settings_path(project)}"
 
 
 def test_permission_mode_names_the_replaced_value(capsys, project, home_dir):
