@@ -12,23 +12,41 @@ constraints:
 Write the stack fact sheet and, from it, draft role-specific rules for the
 agents that need them. The orchestrator writes the memory files, not you.
 
-**Source.** In a run of the `p3-architecture` phase, the source is
-`docs/project/architecture.md`: its `## Stack` and its key decisions
-(`## Decisions`, `## Test Strategy`, `## Infrastructure`). In any other
-run (`project-setup`), the source is the code: dependency manifests,
-language-version files, build/CI/linter configuration. Read them; do not
-infer from directory names.
+**Source.** There are three sources. In a run of the `p3-architecture`
+phase, the source is `docs/project/architecture.md`: its `## Stack` and its
+key decisions (`## Decisions`, `## Test Strategy`, `## Infrastructure`). In
+any other run (`project-setup`), the source is the code: dependency
+manifests, language-version files, build/CI/linter configuration. Read
+them; do not infer from directory names. The third source is the
+`## Stated` section of `docs/project/stack.md`, written by
+`specialize/ask`: what the human said about the stack. A stated point is a
+statement, not a verified fact; "don't know" is not a fact either.
 
-**Greenfield.** If there is no code and no architecture document to
-read, write `docs/project/stack.md` with the heading `# Stack` and exactly
+**Contradictions.** If a fact you found contradicts a stated point, write
+the fact in `## Facts` as usual and end its bullet with
+`contradicts stated: <the stated point>`. Never overwrite or drop the stated
+point, and never decide which of the two is right.
+
+**Greenfield.** The line "greenfield -- no existing code" is written only
+if there is no code, no architecture document and no `## Stated` content.
+Then write `docs/project/stack.md` with the heading `# Stack` and exactly
 one line, "greenfield -- no existing code", and stop. There are no sections
 and no drafts. In a `project-setup` run, greenfield also means there is no
 architecture document, and an existing `docs/project/stack.md` that already
 has `## Facts` (written by an earlier architecture phase) is not replaced
 by the stub: say so in your result and stop, leaving the file as it is.
 
-Otherwise create `docs/project/stack.md` with the heading `# Stack` and two
-sections:
+**No code but stated answers.** A project with no code but stated answers
+(no code, no architecture document, a `## Stated` section with answers)
+has nothing to find: write
+no `## Facts`, and draft the `## Agent Rules` from what was stated. Every
+such rule is tied to the stated point it rests on and ends with
+`(planned)`, because nothing in the project backs it yet.
+
+**The file.** `docs/project/stack.md` is not recreated from scratch. An
+existing `## Stated` section is kept verbatim, byte for byte; `## Facts` and
+`## Agent Rules` are written around it. Otherwise create it with the
+heading `# Stack` and the sections:
 
 - `## Facts`: languages with versions, frameworks and libraries, datastore,
   build/test/lint tooling, CI and hosting, project conventions. One bullet

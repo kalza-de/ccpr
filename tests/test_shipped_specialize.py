@@ -242,3 +242,30 @@ def test_ask_is_skipped_headless_and_writes_nothing_then():
     assert "no human to ask" in headless
     assert "nothing is asked and nothing is written" in headless
     assert "the step is done as it is" in headless
+
+
+def test_facts_keeps_an_existing_stated_section_verbatim_and_writes_around_it():
+    text = _flat("phases", "specialize", "facts.md")
+
+    assert "An existing `## Stated` section is kept verbatim" in text
+    assert "`## Facts` and `## Agent Rules` are written around it" in text
+
+
+def test_facts_marks_a_contradiction_between_a_stated_and_a_found_fact():
+    text = _flat("phases", "specialize", "facts.md")
+
+    assert "third source" in text
+    assert "`contradicts stated: <the stated point>`" in text
+
+
+def test_facts_keeps_the_greenfield_line_only_if_nothing_was_stated_either():
+    text = _flat("phases", "specialize", "facts.md")
+
+    assert "no code, no architecture document and no `## Stated` content" in text
+
+
+def test_facts_drafts_rules_from_stated_answers_for_a_project_without_code_and_marks_them_planned():
+    text = _flat("phases", "specialize", "facts.md")
+
+    assert "No code but stated answers" in text
+    assert "ends with `(planned)`" in text
