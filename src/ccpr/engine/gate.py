@@ -33,9 +33,9 @@ from ..schema.criteria import (
     ArtifactCriterion,
     CommandCriterion,
     InboxCriterion,
-    SprintBranchCriterion,
     ManualCriterion,
     ReviewCriterion,
+    SprintBranchCriterion,
     UnchangedCriterion,
     WorkItemsCriterion,
 )
