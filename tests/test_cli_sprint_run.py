@@ -538,6 +538,7 @@ def test_a_signalled_runner_takes_the_whole_session_with_it(tmp_path, sig):
     process.send_signal(sig)
     process.communicate(timeout=30)
 
+    assert pidfile.exists() and pidfile.read_text().strip(), "the session never started its grandchild (no pidfile)"
     assert _wait_until_gone(int(pidfile.read_text())), "the grandchild survived the signalled runner"
 
 

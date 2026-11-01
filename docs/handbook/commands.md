@@ -723,8 +723,8 @@ Each session is a headless `claude -p` run in the project root with
 The runner changes project state in one way only: when
 a session ends without a result it parks the item with the same engine call as
 `ccpr item ask` (question under `## Open Questions`, item back to `open`). It
-also writes a session binding, a log file and the session marker per session; all other writes come
-from the sessions it starts. It prints progress lines and a summary of done,
+also writes a session binding, a log file and the session marker per
+session; all other writes come from the sessions it starts. It prints progress lines and a summary of done,
 parked and ended items, plus the reason if it stopped early (and the interrupted
 item, if any).
 

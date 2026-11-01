@@ -451,7 +451,6 @@ def run_sprint(
     started = set()
     current_item = None
 
-
     def start_session(label, prompt, item, head_before):
         session_id = str(uuid.uuid4())
         session.bind(project_root, session_id, run_id)
