@@ -85,6 +85,18 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
         assert (project / rel).is_file()
 
 
+def test_init_writes_the_ask_rule_for_config_permission_mode(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    settings = json.loads((project / ".claude" / "settings.json").read_text())
+    assert "Bash(ccpr config permission-mode:*)" in settings["permissions"]["ask"]
+
+
 def test_team_guard_hook_registration_passes_the_init_self_test(tmp_path):
     project = tmp_path / "project"
     project.mkdir()

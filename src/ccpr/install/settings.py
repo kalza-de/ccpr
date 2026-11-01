@@ -52,7 +52,7 @@ from ccpr.hooknames import HOOK_KINDS, SAFE_NAME_PATTERN
 DENIED_TOOL = "SendMessage"
 
 # Actions only the human decides, asked as plain rules.
-_HUMAN_ACTIONS = ("decide", "runs abandon", "gate-manual", "config pin-version")
+_HUMAN_ACTIONS = ("decide", "runs abandon", "gate-manual", "config pin-version", "config permission-mode")
 _ASK_RULES = tuple(f"Bash(ccpr {action}:*)" for action in _HUMAN_ACTIONS)
 
 # Rules ccpr keeps in `permissions.<list>`. `Edit(...)` rather than `Write(...)`:

@@ -102,8 +102,14 @@ def test_fresh_settings_json_gets_exactly_the_permission_rules(tmp_path):
         "Bash(ccpr runs abandon:*)",
         "Bash(ccpr gate-manual:*)",
         "Bash(ccpr config pin-version:*)",
+        "Bash(ccpr config permission-mode:*)",
     ]
     assert permissions["allow"] == ["Bash(ccpr:*)"]
+
+
+def test_config_permission_mode_is_a_human_only_ask_rule():
+    assert "Bash(ccpr config permission-mode:*)" in PERMISSION_RULES["ask"]
+    assert "Bash(ccpr config permission-mode:*)" not in PERMISSION_RULES["allow"]
 
 
 def test_permission_rules_keep_user_entries_and_never_duplicate(tmp_path):
