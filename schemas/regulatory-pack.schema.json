@@ -57,6 +57,9 @@
               "$ref": "#/$defs/InboxCriterion"
             },
             {
+              "$ref": "#/$defs/SprintBranchCriterion"
+            },
+            {
               "$ref": "#/$defs/UnchangedCriterion"
             }
           ],
@@ -247,6 +250,23 @@
         "type"
       ],
       "description": "Checks that no inbox entry is `open` (every finding was converted or\nrejected with `ccpr inbox resolve`) and no finding waits in `incoming/`\n(not yet ingested). Needs no work-item provider; the detail lists the open\nentry ids and the number waiting."
+    },
+    "SprintBranchCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "sprint-branch"
+          ],
+          "description": "discriminator for the criteria union"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "description": "Checks that the sprint gate covers the whole sprint: the checkout is on the\nrun's sprint branch (`sprint/<sprint name>`, see `ccpr.engine.gitops.sprint_branch`)\nand the branch the sprint started from (`sprint_base` in the run state) is\nmerged into it, i.e. an ancestor of `HEAD`. Fails, never passes, for a run with no\nsprint or no recorded base branch. Needs no work-item provider."
     },
     "UnchangedCriterion": {
       "type": "object",

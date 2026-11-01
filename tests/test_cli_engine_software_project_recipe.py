@@ -15,6 +15,7 @@ from _cli_engine_test_helpers import (
     REPO_ROOT,
     SHIPPED_DATA_ROOT,
     ccpr_argv,
+    commit_all,
     ccpr_env,
     init_repo,
     make_project,
@@ -531,6 +532,7 @@ def _write_holistic_report(project_root):
 
 def _prepare_p5_gate(project_root, item_state="done"):
     _write_sprint(project_root)
+    commit_all(project_root, "sprint proposal")  # `ccpr sprint start` needs a clean checkout
     _start_sprint_with_item(project_root, item_state)
     _steps_done(project_root, P5_STEPS)
     _write_retro(project_root)

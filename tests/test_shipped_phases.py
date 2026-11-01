@@ -207,8 +207,12 @@ def test_each_review_phase_has_a_review_criterion_that_no_must_rule_is_broken():
 def test_the_constitution_criterion_is_appended_so_the_earlier_criterion_ids_stay_put():
     for phase in CONSTITUTION_CHECKS:
         exit_ = _frontmatter(phase, "manifest.md")["exit"]
+        # p5-sprint ends with the engine-checked sprint-branch criterion, appended after it
+        appended_after = 1 if phase == "p5-sprint" else 0
+        last_judged = exit_[len(exit_) - 1 - appended_after]
 
-        assert "Must rule" in exit_[-1].get("check", ""), phase
+        assert "Must rule" in last_judged.get("check", ""), phase
+        assert [c["type"] for c in exit_[len(exit_) - appended_after:]] == (["sprint-branch"] if appended_after else [])
 
 
 def test_the_constitution_criterion_passes_when_the_project_has_no_constitution_file():

@@ -1234,6 +1234,7 @@ def test_the_sprint_checks_fail_with_no_sprint_after_the_next_iteration_began(pr
     from ccpr.schema.criteria import WorkItemsCriterion
 
     epic_id = make_work_item(project, type="epic")
+    commit_all(project, "the epic")
     resolution = make_resolution(
         "software-project",
         ["sprint"],

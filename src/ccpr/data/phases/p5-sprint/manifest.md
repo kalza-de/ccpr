@@ -82,6 +82,7 @@ exit:
       otherwise unchecked); a project with no such file passes this
       criterion
     fresh: true
+  - type: sprint-branch
 ---
 # Sprint phase
 

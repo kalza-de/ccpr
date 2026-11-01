@@ -18,7 +18,7 @@ import pytest
 from _engine_test_helpers import commit_all, evaluate_report, init_repo, make_resolution
 from ccpr.engine import gitops, runs
 from ccpr.resolver import resolve
-from ccpr.schema.criteria import ArtifactCriterion
+from ccpr.schema.criteria import ArtifactCriterion, SprintBranchCriterion
 
 
 RETRO_PATH = "docs/retros/{run}-{phase}-{iteration}.md"
@@ -220,3 +220,11 @@ def test_the_architecture_phase_specializes_the_agents_after_the_infrastructure(
         ("specialize/facts", "system-architekt"),
         ("specialize/apply", "orchestrator"),
     ]
+
+
+def test_the_sprint_gate_ends_with_the_sprint_branch_check_so_the_other_ids_stay_put(shipped_phases):
+    exit_criteria = shipped_phases["p5-sprint"].manifest.exit
+
+    assert exit_criteria[-1] == SprintBranchCriterion(type="sprint-branch")
+    assert [c.type for c in exit_criteria[:-1]].count("sprint-branch") == 0
+    assert [c.type for c in exit_criteria[-4:-1]] == ["review", "review", "review"]

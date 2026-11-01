@@ -120,6 +120,18 @@ class InboxCriterion:
 
 
 @dataclass
+class SprintBranchCriterion:
+    """Checks that the sprint gate covers the whole sprint: the checkout is on the
+    run's sprint branch (`sprint/<sprint name>`, see `ccpr.engine.gitops.sprint_branch`)
+    and the branch the sprint started from (`sprint_base` in the run state) is
+    merged into it, i.e. an ancestor of `HEAD`. Fails, never passes, for a run with no
+    sprint or no recorded base branch. Needs no work-item provider.
+    """
+
+    type: Literal["sprint-branch"]  # discriminator for the criteria union
+
+
+@dataclass
 class UnchangedCriterion:
     """Checks that the given paths are unchanged since the phase started: no
     file under them differs from the phase's base commit, and no new file
@@ -158,6 +170,7 @@ Criterion = (
     | ManualCriterion
     | WorkItemsCriterion
     | InboxCriterion
+    | SprintBranchCriterion
     | UnchangedCriterion
 )
 

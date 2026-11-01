@@ -11,6 +11,7 @@ from ccpr.schema.criteria import (
     CommandCriterion,
     Criterion,
     InboxCriterion,
+    SprintBranchCriterion,
     ManualCriterion,
     ReviewCriterion,
     UnchangedCriterion,
@@ -145,6 +146,13 @@ def test_inbox_criterion_loads_with_nothing_but_its_type():
     assert instance == InboxCriterion(type="inbox")
 
 
+def test_sprint_branch_criterion_loads_with_nothing_but_its_type():
+    instance, issues = load_dataclass({"type": "sprint-branch"}, SprintBranchCriterion)
+
+    assert issues == []
+    assert instance == SprintBranchCriterion(type="sprint-branch")
+
+
 def test_criterion_union_dispatches_on_type_field():
     from dataclasses import dataclass
 
@@ -160,6 +168,7 @@ def test_criterion_union_dispatches_on_type_field():
             {"type": "manual", "check": "z"},
             {"type": "workitems", "check": "milestone-exists"},
             {"type": "inbox"},
+            {"type": "sprint-branch"},
             {"type": "unchanged", "paths": ["docs/"]},
         ]
     }
@@ -174,6 +183,7 @@ def test_criterion_union_dispatches_on_type_field():
         "ManualCriterion",
         "WorkItemsCriterion",
         "InboxCriterion",
+        "SprintBranchCriterion",
         "UnchangedCriterion",
     ]
 

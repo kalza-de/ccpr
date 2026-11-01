@@ -33,6 +33,7 @@ from ..schema.criteria import (
     ArtifactCriterion,
     CommandCriterion,
     InboxCriterion,
+    SprintBranchCriterion,
     ManualCriterion,
     ReviewCriterion,
     UnchangedCriterion,
@@ -125,7 +126,7 @@ class CriterionResult:
     """The outcome of judging one criterion, machine-checked or not."""
 
     id: str  # stable within the phase/dod scope, e.g. "exit[2]", "dod[0]", "regulatory:gdpr[1]", "read-only"
-    type: str  # "artifact" | "command" | "review" | "manual" | "read-only" | "workitems" | "inbox" | "unchanged"
+    type: str  # "artifact" | "command" | "review" | "manual" | "read-only" | "workitems" | "inbox" | "sprint-branch" | "unchanged"
     status: str  # "pass" | "fail" | "error" | "pending"
     detail: str  # human-readable explanation (machine output, missing sections, a judge's note, ...)
     judge: str | None = None  # the agent (or None for "the human") expected to judge a pending criterion
@@ -369,6 +370,8 @@ def _evaluate_criterion(
         return _evaluate_workitems(criterion_id, criterion, run_state, workitems_provider, scope)
     if isinstance(criterion, InboxCriterion):
         return _evaluate_inbox(criterion_id, project_root)
+    if isinstance(criterion, SprintBranchCriterion):
+        return _evaluate_sprint_branch(criterion_id, project_root, run_state)
     if isinstance(criterion, UnchangedCriterion):
         return _evaluate_unchanged(criterion_id, "unchanged", _unchanged_base(run_state, scope), criterion.paths, project_root)
     if isinstance(criterion, ReviewCriterion):
@@ -460,6 +463,43 @@ def _evaluate_inbox(criterion_id, project_root):
     if problems:
         return CriterionResult(criterion_id, "inbox", "fail", detail="; ".join(problems))
     return CriterionResult(criterion_id, "inbox", "pass", detail="no open inbox entry, nothing waiting in incoming/")
+
+
+def _evaluate_sprint_branch(criterion_id, project_root, run_state):
+    """Pass when the checkout is on the run's sprint branch and the run's
+    `sprint_base` is an ancestor of `HEAD`; `fail` names which of the two is wrong
+    and the way out.
+    """
+
+    def fail(detail):
+        return CriterionResult(criterion_id, "sprint-branch", "fail", detail=detail)
+
+    if run_state.sprint is None:
+        return fail("the run has no sprint for this iteration -- start one with `ccpr sprint start`")
+    branch = gitops.sprint_branch(run_state.sprint)
+    shown_branch = sanitize_for_terminal(branch)
+    base = run_state.sprint_base
+    if not base:
+        return fail(
+            f"no base branch recorded for the sprint (sprint_base) -- it was started before the sprint branch "
+            f"existed; merge the branch it came from into {shown_branch} by hand and decide with the human"
+        )
+    shown_base = sanitize_for_terminal(base)
+    current = gitops.current_branch(project_root)
+    if current != branch:
+        shown_current = sanitize_for_terminal(current) if current else "detached HEAD"
+        return fail(
+            f"not on the sprint branch (checked out: {shown_current!r}, expected: {shown_branch!r}) -- "
+            f"check out {shown_branch}"
+        )
+    if not gitops.is_ancestor(project_root, base, "HEAD"):
+        return fail(
+            f"the base branch {shown_base!r} is not merged into {shown_branch} -- "
+            f"merge it: git merge --no-ff {shown_base}"
+        )
+    return CriterionResult(
+        criterion_id, "sprint-branch", "pass", detail=f"on {shown_branch}, base branch {shown_base!r} is merged in"
+    )
 
 
 # ---------------------------------------------------------------------------
