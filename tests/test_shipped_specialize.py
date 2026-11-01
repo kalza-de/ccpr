@@ -312,3 +312,99 @@ def test_apply_shows_stated_points_as_the_basis_of_a_draft_when_there_are_no_fac
     text = _flat("phases", "specialize", "apply.md")
 
     assert "together with the facts or stated points it rests on" in text
+
+
+def _facts_paragraph(start, end=None):
+    text = _flat("phases", "specialize", "facts.md")
+    return text[text.index(start) : text.index(end) if end else None]
+
+
+def test_facts_reads_the_stated_section_as_a_third_source_but_not_as_a_verified_fact():
+    paragraph = _facts_paragraph("**Source.**", "**Contradictions.**")
+
+    assert "The third source is the `## Stated` section of `docs/project/stack.md`" in paragraph
+    assert 'A stated point is a statement, not a verified fact; "don\'t know" is not a fact either' in paragraph
+
+
+def test_facts_never_overwrites_a_stated_point_nor_decides_between_it_and_a_found_fact():
+    paragraph = _facts_paragraph("**Contradictions.**", "**Greenfield.**")
+
+    assert "write the fact in `## Facts` as usual" in paragraph
+    assert "Never overwrite or drop the stated point" in paragraph
+    assert "never decide which of the two is right" in paragraph
+
+
+def test_facts_writes_the_greenfield_stub_with_no_facts_no_rules_and_no_drafts_and_stops():
+    paragraph = _greenfield_paragraph()
+
+    assert 'with the heading `# Stack` and the line "greenfield -- no existing code"' in paragraph
+    assert "Write no `## Facts`, no `## Agent Rules` and no drafts, and stop" in paragraph
+
+
+def test_facts_applies_the_stated_answers_rule_only_with_one_answer_other_than_dont_know():
+    paragraph = _facts_paragraph("**No code but stated answers.**", "**The file.**")
+
+    assert (
+        'no code, no architecture document, a `## Stated` section with at least one answer other than "don\'t know"'
+        in paragraph
+    )
+
+
+def test_facts_drafts_the_stated_answers_rules_from_what_was_stated_and_ties_each_to_its_point():
+    paragraph = _facts_paragraph("**No code but stated answers.**", "**The file.**")
+
+    assert "draft the `## Agent Rules` from what was stated" in paragraph
+    assert "Every such rule is tied to the stated point it rests on" in paragraph
+    assert "ends with `(planned)`" in paragraph
+
+
+def test_facts_does_not_recreate_the_stack_sheet_and_keeps_the_stated_section_byte_for_byte():
+    paragraph = _facts_paragraph("**The file.**", "- `## Facts`:")
+
+    assert "is not recreated from scratch" in paragraph
+    assert "kept verbatim, byte for byte" in paragraph
+    assert "Otherwise create it with the heading `# Stack` and the sections" in paragraph
+
+
+def test_ask_runs_before_the_code_and_the_architecture_are_read_and_is_performed_by_the_orchestrator():
+    intro = _ask()[: _ask().index("**Headless.**")]
+
+    assert "before the code or the architecture document is read" in intro
+    assert "Performed by the orchestrator directly" in intro
+
+
+def test_ask_has_exactly_seven_points_in_a_fixed_order():
+    text = _ask()
+    points = text[text.index("**The points.**") : text.index("**One round.**")]
+
+    assert "no more and no fewer" in points
+    positions = [points.find(f"{n}. {point}") for n, point in enumerate(SEVEN_POINTS, start=1)]
+    assert positions == sorted(positions) and min(positions) >= 0
+
+
+def test_ask_shows_every_point_prefilled_and_a_point_without_a_source_as_empty():
+    text = _ask()
+    one_round = text[text.index("**One round.**") : text.index("The human confirms")]
+    setup = one_round[one_round.index("- In `project-setup`") : one_round.index("- In `p3-architecture`")]
+    architecture = one_round[one_round.index("- In `p3-architecture`") :]
+
+    assert "each prefilled, and the human answers once" in one_round
+    assert "A point detection knows nothing about is shown as empty" in setup
+    assert "A point it does not state is shown as empty" in architecture
+
+
+def test_ask_never_fills_a_dont_know_in_from_a_guess_and_asks_no_follow_up_questions():
+    text = _ask()
+    answers = text[text.index("The human confirms") : text.index("**Writing.**")]
+
+    assert "never filled in from a guess" in answers
+    assert "Do not ask follow-up questions; the round is over after the answer" in answers
+
+
+def test_ask_writes_one_bullet_per_point_in_the_order_of_the_list_and_no_other_file_and_commits_nothing():
+    text = _ask()
+    writing = text[text.index("**Writing.**") :]
+
+    assert "One bullet per point, in the order above" in writing
+    assert "Write no other file" in writing
+    assert "this step commits nothing" in writing
