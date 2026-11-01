@@ -49,7 +49,8 @@ never appears in a project file.
   missing and keeping every existing entry; it never touches a project's
   own hooks (a hook counts as ccpr's only if its command exactly matches
   the generated form) or any other existing entry, and never sets
-  `permissions.defaultMode`,
+  `permissions.defaultMode` (only `ccpr config permission-mode`, run by the
+  human on request, sets it, and only in `.claude/settings.local.json`),
 - ends with a self-test of its own writes and exits non-zero if
   anything looks off.
 

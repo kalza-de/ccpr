@@ -85,6 +85,13 @@ never sets `permissions.defaultMode`
 (`scripts/ccpr/install/settings.py`). How often Claude Code asks is the
 project's or the person's choice in their own Claude settings.
 
+> **Note 2026-11-01 (IC-198), see [ADR 0009](0009-installation-as-a-python-package.md):**
+> `init` still sets no permission mode, but "ccpr sets no permission mode" no
+> longer holds as a whole. The human-only command `ccpr config permission-mode`
+> writes `permissions.defaultMode` on request into the person's
+> `.claude/settings.local.json`, never into `settings.json`. The ask rules are
+> now one per human action (five), not the eight named above (see ADR 0009).
+
 **`init` is technical only.**
 
 - Idempotent: a second run changes nothing. Safe on every clone and in CI.
@@ -121,4 +128,6 @@ project's or the person's choice in their own Claude settings.
 - **A `ccpr update` command.** Rejected: the update is a git operation on the
   project's own submodule, so ccpr leaves it to the human.
 - **ccpr setting a permission mode.** Rejected: the permission mode is not
-  ccpr's call.
+  ccpr's call. *Superseded 2026-11-01 (IC-198, [ADR 0009](0009-installation-as-a-python-package.md)):
+  only on request, only per person and project, through the human-only
+  `ccpr config permission-mode`.*

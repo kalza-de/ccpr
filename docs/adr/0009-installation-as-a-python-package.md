@@ -88,9 +88,9 @@ is the job of the `project-setup` recipe. Two changes to today's `init`:
   no diff and no prompt. The session start warns when a copy differs from
   the installed definition.
 - The permission rules it merges: the `SendMessage` deny, `Edit(...)` deny
-  rules for run files and the settings files, `ask` rules for the four human
-  actions (`decide`, `runs abandon`, `runs upgrade`, `gate-manual`; eight
-  rules, two command prefixes each) and a narrow allow rule for ccpr's own
+  rules for run files and the settings files, `ask` rules for the five human
+  actions (`decide`, `runs abandon`, `gate-manual`, `config pin-version`,
+  `config permission-mode`; one rule each) and a narrow allow rule for ccpr's own
   commands ([ADR 0010](0010-wall-check-request.md)). This part has landed.
 
 > **Note 2026-10-22 (IC-192), see the Addendum 14.10.2026 below:** `runs upgrade` is removed, so the `ask` rules cover `decide`, `runs abandon`, `gate-manual` and `config pin-version`.
@@ -122,9 +122,15 @@ never globally. `init` adds the allow rule for ccpr's own commands, so ccpr
 works in the mode the human picked; deny and ask rules keep precedence over
 allow. The `project-setup` recipe asks whether to change the mode for this
 project (no change by default, accept edits, auto) and, only on request,
-writes it through the engine into `.claude/settings.local.json` (per person
-and project, gitignored). Never into `~/.claude`, never into the committed
-`settings.json`, since a mode can behave differently for a colleague.
+writes it into `.claude/settings.local.json` (per person and project,
+gitignored) with `ccpr config permission-mode <acceptEdits|auto>`, a separate
+command and not a field of `ccpr config write`. It is human-only: an `ask`
+rule makes Claude Code prompt on every call, because `Bash(ccpr:*)` is allowed
+and `settings.local.json` is not committed, so an agent could otherwise raise
+the mode unseen. An existing `permissions.defaultMode` is replaced and the
+command names the old value; every other entry stays. Never into `~/.claude`,
+never into the committed `settings.json`, since a mode can behave differently
+for a colleague.
 
 **Versions.** `ccpr.config.yml` records `ccpr_version`, the version the
 project expects; a run file records the version it started with (this
@@ -215,7 +221,9 @@ virtual environment.
   `runs abandon` plus `runs start --at-phase`. The ask rules currently cover
   three human actions (`decide`, `runs abandon`, `gate-manual`), one rule
   each; K5 (IC-192) may add one for changing `ccpr_version`. The
-  `.ccpr/bin/ccpr` prefix was dropped before K3.
+  `.ccpr/bin/ccpr` prefix was dropped before K3. Since IC-192 and IC-198 the
+  ask rules also cover `config pin-version` and `config permission-mode`
+  (five rules in all).
 - **Autonomous operation (Kalza).** The instance owns the ccpr version;
   operators update `ccpr_version` in the project configs when they update
   the instance.
