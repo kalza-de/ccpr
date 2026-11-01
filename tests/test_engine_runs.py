@@ -1963,7 +1963,7 @@ def test_start_sprint_is_refused_while_a_decision_is_open(project, ccpr_root):
     assert workitems.FilesWorkItemProvider(project).list_sprints() == []
 
 
-# -- start_sprint: the sprint branch (IC-201) ----------------------------------------
+# -- start_sprint: the sprint branch ------------------------------------------------
 
 
 def _run_file_on(project, branch, run_id):

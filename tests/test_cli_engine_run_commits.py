@@ -7,7 +7,8 @@ run file to sweep into its own commit.
 import json
 
 import pytest
-from _cli_engine_test_helpers import git, make_project, run_ccpr
+from _cli_engine_test_helpers import commit_all, git, make_project, run_ccpr
+from ccpr.install.layout import STATE_GITIGNORE
 
 PASS = ("gate-manual", "--judge", "exit[0]=pass")
 FAIL = ("gate-manual", "--judge", "exit[0]=fail:not ready")
@@ -99,13 +100,21 @@ def _assert_one_engine_commit(project_root, before, event, *, other_commits=0, r
 @pytest.mark.parametrize("setup, command, event", [s[1:] for s in SCENARIOS], ids=[s[0] for s in SCENARIOS])
 def test_an_engine_command_commits_exactly_the_run_file_and_leaves_the_run_store_clean(tmp_path, setup, command, event):
     project_root = make_project(tmp_path)
+    state = project_root / ".ccpr-state"  # as `ccpr init` leaves it: the store's lock file is ignored
+    state.mkdir(exist_ok=True)
+    (state / ".gitignore").write_text(STATE_GITIGNORE, encoding="utf-8")
+    commit_all(project_root, "ignore state locks")
     for step in setup:
         _run_json(project_root, _commands_with_decision(project_root, step))
     before = _commit_count(project_root)
 
     _run_json(project_root, _commands_with_decision(project_root, command))
 
-    # `sprint start` first commits the sprint list it creates
+    # `sprint start` first commits the sprint list it creates; `decide` on the sprint branch
+    # records the decision there and then adds the merge commit on the base branch
+    if event == "decision":
+        _assert_one_engine_commit(project_root, before, event, other_commits=1, run_commit="HEAD^2")
+        return
     _assert_one_engine_commit(project_root, before, event, other_commits=1 if event == "sprint" else 0)
 
 

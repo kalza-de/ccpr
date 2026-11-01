@@ -3363,7 +3363,7 @@ def test_a_glob_exception_lets_the_phase_add_a_nested_file_but_keeps_the_other_p
 
 
 
-# -- sprint-branch: the base branch is merged into the sprint branch (IC-201) -----------
+# -- sprint-branch: the base branch is merged into the sprint branch ----------------
 
 
 def _sprint_branch_gate(project, ccpr_root, *, with_base=True):
