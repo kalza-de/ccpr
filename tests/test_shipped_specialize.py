@@ -436,3 +436,14 @@ def test_facts_allows_an_agent_rule_without_code_to_be_tied_to_a_stated_point():
     bullet = text[: text.index("- `senior-developer`")]
 
     assert "either a stable idiom or tied to a fact above, or, without code, tied to a stated point" in bullet
+
+
+def test_ask_inserts_a_missing_stated_section_directly_after_the_stack_heading():
+    text = _ask()
+    writing = text[text.index("**Writing.**") :]
+    rerun = writing[writing.index("If the file already has a `## Stated` section") :]
+
+    assert (
+        "If the file exists without a `## Stated` section, insert it directly after the `# Stack` heading"
+        in rerun
+    )

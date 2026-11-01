@@ -47,6 +47,7 @@ exist yet. One bullet per point, in the order above, each bullet ends with
 ```
 
 If the file already has a `## Stated` section (a re-run), replace only that
-section with the new answers and leave every other section as it is. Write
-no other file. `specialize/facts` commits `docs/project/stack.md`; this
-step commits nothing.
+section with the new answers and leave every other section as it is.
+If the file exists without a `## Stated` section, insert it directly after the
+`# Stack` heading. Write no other file. `specialize/facts` commits
+`docs/project/stack.md`; this step commits nothing.
