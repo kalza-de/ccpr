@@ -3,6 +3,7 @@ per-sprint iteration is created and recorded by `start`, `list` is read-only.
 """
 
 import json
+import subprocess
 
 from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project, run_ccpr, use_copy_data
 
@@ -27,6 +28,22 @@ def test_sprint_start_creates_the_first_sprint_and_records_it_in_the_run(tmp_pat
     assert payload["sprint"] == "project Sprint 1"
     listed = json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"]
     assert listed[0]["sprint"] == "project Sprint 1"
+
+
+def test_sprint_start_checks_out_the_sprint_branch_and_records_the_base_branch(tmp_path):
+    project_root, _run_id = _start_sprint_run(tmp_path, config=KEYED_CONFIG)
+    base = subprocess.run(
+        ["git", "-C", str(project_root), "branch", "--show-current"], capture_output=True, text=True
+    ).stdout.strip()
+
+    result = run_ccpr(project_root, "sprint", "start", "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["sprint_base"] == base
+    current = subprocess.run(
+        ["git", "-C", str(project_root), "branch", "--show-current"], capture_output=True, text=True
+    ).stdout.strip()
+    assert current == "sprint/APP-Sprint-1"
 
 
 def test_sprint_start_names_the_sprint_after_the_configured_project_key(tmp_path):

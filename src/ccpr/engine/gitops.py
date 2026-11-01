@@ -65,6 +65,16 @@ class ItemBranchCheckedOutError(GitError):
 ITEM_BRANCH_PREFIX = "item/"
 
 
+SPRINT_BRANCH_PREFIX = "sprint/"
+
+
+def sprint_branch(sprint_name):
+    """The branch a sprint is built on: `sprint/` and the sprint's name with
+    every run of whitespace turned into `-` (`APP Sprint 2` -> `sprint/APP-Sprint-2`).
+    """
+    return SPRINT_BRANCH_PREFIX + "-".join(sprint_name.split())
+
+
 class GitIndexLockedError(GitError):
     """`index.lock` exists: a git process is running, or one was killed and left it."""
 
@@ -179,6 +189,21 @@ def branch_exists(repo_root, branch):
         text=True,
     )
     return result.returncode == 0
+
+
+def create_and_check_out_branch(repo_root, branch):
+    """Create `branch` at the current `HEAD` and check it out. Refuses a name
+    `git check-ref-format --branch` rejects and a branch that already exists;
+    nothing is changed in either case. Raises `GitError`.
+    """
+    valid = run_git(
+        ["git", "-C", str(repo_root), "check-ref-format", "--branch", branch], capture_output=True, text=True
+    )
+    if valid.returncode != 0:
+        raise GitError(f"{branch!r} is not a valid branch name")
+    if branch_exists(repo_root, branch):
+        raise GitError(f"the branch {branch!r} already exists")
+    run(repo_root, ["checkout", "-q", "-b", branch])
 
 
 def merge_subjects(repo_root, base, head):

@@ -9,6 +9,7 @@ path (see `ccpr.engine.gitops.commit_only`).
 import os
 import re
 import shutil
+import subprocess
 
 import pytest
 
@@ -1840,6 +1841,7 @@ def test_start_sprint_continues_the_project_wide_counter(project, ccpr_root):
     provider = workitems.FilesWorkItemProvider(project)
     provider.create_sprint("APP Sprint 4")
     provider.create_sprint("OTHER Sprint 9")
+    commit_all(project, "existing sprints")
 
     started = _start_sprint(resolution, project, state.run, project_key="APP")
 
@@ -1959,6 +1961,154 @@ def test_start_sprint_is_refused_while_a_decision_is_open(project, ccpr_root):
         _start_sprint(resolution, project, state.run, project_key="APP")
 
     assert workitems.FilesWorkItemProvider(project).list_sprints() == []
+
+
+# -- start_sprint: the sprint branch (IC-201) ----------------------------------------
+
+
+def _run_file_on(project, branch, run_id):
+    return git(project, "show", f"{branch}:.ccpr-state/runs/{run_id}.md")
+
+
+def test_start_sprint_creates_and_checks_out_the_sprint_branch_and_records_its_base(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    base = gitops.current_branch(project)
+
+    started = _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert gitops.current_branch(project) == "sprint/APP-Sprint-1"
+    assert started.sprint_base == base
+    assert runs.load_run(project, state.run).sprint_base == base
+
+
+def test_start_sprint_commits_the_run_file_on_the_sprint_branch_and_not_on_the_base(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    base = gitops.current_branch(project)
+
+    _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert git(project, "log", "-1", "--format=%s", "sprint/APP-Sprint-1", "--").strip() == f"chore(ccpr): {state.run} sprint"
+    assert "sprint: APP Sprint 1" in _run_file_on(project, "sprint/APP-Sprint-1", state.run)
+    assert "sprint: APP Sprint 1" not in _run_file_on(project, base, state.run)
+    assert "sprint_base: null" in _run_file_on(project, base, state.run)
+
+
+def test_start_sprint_starts_the_branch_at_the_head_it_was_called_on(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    head = gitops.rev_parse_head(project)
+
+    _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert gitops.is_ancestor(project, head, "sprint/APP-Sprint-1")
+
+
+def test_start_sprint_that_cannot_record_the_sprint_returns_to_the_base_and_removes_the_branch(
+    project, ccpr_root, monkeypatch
+):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    base = gitops.current_branch(project)
+
+    def _fail(*_args, **_kwargs):
+        raise EngineError("disk full")
+
+    monkeypatch.setattr(runs, "update", _fail)
+    with pytest.raises(runs.SprintNotRecordedError, match="disk full") as caught:
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert "remove 'APP Sprint 1' from the sprint list" in str(caught.value)
+    assert gitops.current_branch(project) == base
+    assert not gitops.branch_exists(project, "sprint/APP-Sprint-1")
+
+
+def _detach(project):
+    git(project, "checkout", "-q", "--detach")
+
+
+def _dirty(project):
+    (project / "README.md").write_text("changed\n")
+
+
+def _in_merge(project):
+    (project / "MERGE.md").write_text("x\n")
+    commit_all(project, "side")
+    side = gitops.current_branch(project)
+    git(project, "checkout", "-q", "-b", "other", "HEAD~1")
+    (project / "MERGE.md").write_text("y\n")
+    commit_all(project, "other side")
+    git(project, "checkout", "-q", side)
+    subprocess.run(["git", "-C", str(project), "merge", "other"], capture_output=True, text=True)
+
+
+def _on_sprint_branch(project):
+    git(project, "checkout", "-q", "-b", "sprint/APP-Sprint-0")
+
+
+def _on_item_branch(project):
+    git(project, "checkout", "-q", "-b", "item/IC-1")
+
+
+@pytest.mark.parametrize(
+    "prepare, message",
+    [
+        (_detach, "detached HEAD"),
+        (_dirty, "uncommitted changes"),
+        (_in_merge, "merge is in progress"),
+        (_on_sprint_branch, "sprint/APP-Sprint-0"),
+        (_on_item_branch, "item/IC-1"),
+    ],
+    ids=["detached", "dirty", "git-operation", "sprint-branch", "item-branch"],
+)
+def test_start_sprint_refuses_an_unsuitable_checkout_before_anything_is_created(project, ccpr_root, prepare, message):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    prepare(project)
+    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
+
+    with pytest.raises(EngineError, match=message):
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert workitems.FilesWorkItemProvider(project).list_sprints() == []
+    assert gitops.rev_parse_head(project) == head and gitops.current_branch(project) == branch
+    assert not gitops.branch_exists(project, "sprint/APP-Sprint-1")
+    assert runs.load_run(project, state.run).sprint is None
+
+
+def test_start_sprint_with_an_invalid_branch_name_records_nothing_and_names_the_way_out(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    branch = gitops.current_branch(project)
+
+    with pytest.raises(runs.SprintNotRecordedError) as caught:
+        _start_sprint(resolution, project, state.run, project_key="A..B")
+
+    message = str(caught.value)
+    assert "'A..B Sprint 1' was created" in message and "sprint/A..B-Sprint-1" in message
+    assert "remove 'A..B Sprint 1' from the sprint list" in message
+    assert gitops.current_branch(project) == branch
+    assert runs.load_run(project, state.run).sprint is None
+
+
+def test_start_sprint_with_an_existing_branch_records_nothing_and_names_the_way_out(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    branch = gitops.current_branch(project)
+    git(project, "branch", "sprint/APP-Sprint-1")
+
+    with pytest.raises(runs.SprintNotRecordedError, match="already exists") as caught:
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert "remove 'APP Sprint 1' from the sprint list" in str(caught.value)
+    assert gitops.current_branch(project) == branch
+    assert runs.load_run(project, state.run).sprint is None
+
+
+def test_a_recorded_sprint_is_handed_back_without_touching_branches(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    _start_sprint(resolution, project, state.run, project_key="APP")
+    _dirty(project)
+
+    again = _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert again.sprint == "APP Sprint 1"
+    assert gitops.current_branch(project) == "sprint/APP-Sprint-1"
+    assert git(project, "branch", "--list", "sprint/*", "--format=%(refname:short)").split() == ["sprint/APP-Sprint-1"]
 
 
 # -- a run file with git conflict markers (IC-122) ------------------------------------

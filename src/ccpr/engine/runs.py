@@ -665,17 +665,61 @@ def start_sprint(resolution, project_root, run_id, *, work_items_config=None, pr
             raise SprintNotAllowedError(
                 f"run {run_id!r} has an open decision -- resolve it before starting a sprint"
             )
+        base = _require_checkout_for_sprint_branch(project_root)
         provider = _work_items_provider(project_root, work_items_config, project_key=project_key)
         sprint = provider.create_next_sprint()
+        branch = gitops.sprint_branch(sprint.name)
+        way_out = (
+            f"the run has no sprint yet and another `ccpr sprint start` would create the next one; remove "
+            f"{sprint.name!r} from the sprint list first if it should not stay"
+        )
         try:
-            run_state = update(project_root, run_id, "sprint", f"sprint: {sprint.name}", sprint=sprint.name)
-        except (EngineError, OSError) as exc:
+            gitops.create_and_check_out_branch(project_root, branch)
+        except EngineError as exc:
             raise SprintNotRecordedError(
-                f"sprint {sprint.name!r} was created, but recording it in run {run_id!r} failed: {exc} -- the run "
-                "has no sprint yet and another `ccpr sprint start` would create the next one; remove "
-                f"{sprint.name!r} from the sprint list first if it should not stay"
+                f"sprint {sprint.name!r} was created, but its branch {branch!r} could not be created: {exc} -- {way_out}"
+            ) from exc
+        try:
+            run_state = update(
+                project_root, run_id, "sprint", f"sprint: {sprint.name}", sprint=sprint.name, sprint_base=base
+            )
+        except (EngineError, OSError) as exc:
+            leftover = _leave_unused_branch(project_root, base, branch)
+            raise SprintNotRecordedError(
+                f"sprint {sprint.name!r} was created, but recording it in run {run_id!r} failed: {exc} -- "
+                f"{leftover}; {way_out}"
             ) from exc
     return run_state
+
+
+def _require_checkout_for_sprint_branch(project_root):
+    """The branch the sprint branch will start from: the main checkout must be on a
+    branch, clean, with no git operation in progress, and neither on an `item/*` nor
+    on a `sprint/*` branch. Raises before anything was created.
+    """
+    # sprintrun imports this module, so it is imported here rather than at the top.
+    from . import sprintrun
+
+    base = sprintrun.check_main_checkout(project_root)
+    if base.startswith(gitops.SPRINT_BRANCH_PREFIX):
+        raise SprintNotAllowedError(
+            f"the main checkout is on the sprint branch {base!r} -- check out the branch the new sprint should "
+            "start from first"
+        )
+    return base
+
+
+def _leave_unused_branch(project_root, base, branch):
+    """Back to `base` and drop the still empty `branch`; says what state the checkout is in."""
+    try:
+        gitops.run(project_root, ["checkout", "-q", base])
+        gitops.run(project_root, ["branch", "-q", "-d", branch])
+    except EngineError:
+        return (
+            f"branch {branch!r} is still there (the checkout may still be on it); return with "
+            f"`git checkout {base}` and remove it with `git branch -d {branch}`"
+        )
+    return f"branch {branch!r} was removed again and {base!r} is checked out"
 
 
 def update(project_root, run_id, event, detail=None, **changes):
