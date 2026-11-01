@@ -8,8 +8,9 @@ Put the confirmed rule drafts into the agents' project memory. Performed
 by the orchestrator directly; the agents' definition files are never
 touched.
 
-1. Read `docs/project/stack.md`. If it holds only the line "greenfield --
-   no existing code", tell the human there is nothing to apply yet, skip to
+1. Read `docs/project/stack.md`. If it holds the line "greenfield --
+   no existing code" (with or without a `## Stated` section) and no
+   `## Agent Rules`, tell the human there is nothing to apply yet, skip to
    step 6.
 
    In a run of the `p3-architecture` phase, first ask the human to confirm

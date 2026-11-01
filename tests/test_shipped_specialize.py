@@ -314,6 +314,17 @@ def test_apply_shows_stated_points_as_the_basis_of_a_draft_when_there_are_no_fac
     assert "together with the facts or stated points it rests on" in text
 
 
+def test_apply_skips_a_greenfield_sheet_also_when_it_keeps_a_stated_section():
+    text = _flat("phases", "specialize", "apply.md")
+    step = text[text.index("1. Read `docs/project/stack.md`") : text.index("2. Show the human")]
+    skip = step[: step.index("In a run of the")]
+
+    assert 'the line "greenfield -- no existing code"' in skip
+    assert "(with or without a `## Stated` section)" in skip
+    assert "and no `## Agent Rules`" in skip
+    assert "skip to step 6" in skip
+
+
 def _facts_paragraph(start, end=None):
     text = _flat("phases", "specialize", "facts.md")
     return text[text.index(start) : text.index(end) if end else None]
