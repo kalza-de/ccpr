@@ -33,7 +33,7 @@ ccpr runs start project-setup
 ```
 
 The recipe has no work item (`work_item.mode: none`). It has one phase,
-`setup`, with eight steps. The orchestrator does every step itself except
+`setup`, with nine steps. The orchestrator does every step itself except
 `specialize/facts`, which the `system-architekt` runs.
 
 ## The steps
@@ -44,7 +44,8 @@ The recipe has no work item (`work_item.mode: none`). It has one phase,
 | `ask` | Asks only what detection could not know, in one round (see below). | Answer |
 | `write` | Writes your answers to a scratch file outside the repo and runs `ccpr config write --dry-run`, shows the diff, then writes for real. With `youtrack` it writes twice (see below). | Confirm each diff |
 | `check` | `ccpr config show` and a full `ccpr init` self-test. | Confirm the printed summary |
-| `specialize/facts` | The `system-architekt` reads the code and writes `docs/project/stack.md`. | Nothing |
+| `specialize/ask` | Shows seven fixed points about the stack, prefilled with what detection found, in one round. Writes your answers as the `## Stated` section of `docs/project/stack.md`. | Confirm everything or correct single points; "don't know" is valid |
+| `specialize/facts` | The `system-architekt` reads the code and writes `docs/project/stack.md` around your stated answers. | Nothing |
 | `specialize/apply` | Shows each agent's stack rules draft and writes the confirmed ones into the agents' project memory. | Confirm or drop per agent |
 | `constitution` | Writes the project's rules with you. | Answer four questions, confirm each rule |
 | `commit` | Commits the setup paths by explicit path. | Confirm the list |
@@ -141,18 +142,31 @@ answers. A tracker value may not appear under two ccpr values.
 
 ## The stack step
 
-`specialize/facts` and `specialize/apply` record what the project is built on
-and hand the agents rules for it.
+`specialize/ask`, `specialize/facts` and `specialize/apply` record what the
+project is built on and hand the agents rules for it.
 
+- **Ask.** One round with seven fixed points: languages and versions;
+  frameworks and defining libraries; data storage; test, lint and format
+  tools; build, CI and hosting; conventions and no-gos; what is legacy and
+  what is target. All seven are shown at once, prefilled with what
+  `ccpr config detect` found. You confirm everything with one answer or
+  correct single points; "don't know" is a valid answer and is recorded as
+  such. The answers go into `docs/project/stack.md` as the `## Stated`
+  section, each marked "stated by the human". A run without a human (headless)
+  asks and writes nothing.
 - **Facts.** The `system-architekt` reads dependency manifests, language
   version files and build, CI and linter configuration, and writes
   `docs/project/stack.md`: every fact with its source path, and a draft of
   rules for each of `senior-developer`, `code-reviewer`, `qa-tester`,
   `debugger`, `devops` and `security-master`. Anything it could not verify in a
   file is marked `verify`. An agent with nothing stack-specific gets the line
-  "nothing stack-specific for this agent".
-- **Greenfield.** A project with no code gets a stack file with one line,
-  "greenfield -- no existing code", and nothing is asked. An existing stack
+  "nothing stack-specific for this agent". Your stated answers stay as they are
+  (the `## Stated` section is kept); a found fact that contradicts one is
+  marked `contradicts stated: ...`.
+- **Greenfield.** A project with no code, no architecture document and
+  nothing stated gets a stack file with one line,
+  "greenfield -- no existing code". With stated answers but no code, the rules
+  are drafted from what you stated and each is marked `(planned)`. An existing stack
   file that already has facts from an earlier architecture phase is left as
   it is.
 - **Apply.** You see each draft next to the facts it rests on, and confirm or
@@ -168,8 +182,9 @@ and hand the agents rules for it.
   untouched. If a memory file has only one of the two markers, or a second
   pair, the orchestrator stops and asks you rather than guess.
 
-The same two steps run again in the architecture phase of `software-project`,
-from the architecture document instead of the code.
+The same three steps run again in the architecture phase of `software-project`,
+from the architecture document instead of the code: the round of seven points
+is then prefilled from `docs/project/architecture.md`.
 
 ## The constitution step
 

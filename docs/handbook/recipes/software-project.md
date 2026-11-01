@@ -72,7 +72,9 @@ the concept in a new run.
 
 - Architecture: stack, components, data model, interfaces, measurable
   non-functional requirements, key decisions, test strategy, infrastructure.
-  At the end the orchestrator shows each agent's draft of stack rules; you
+  At the end the orchestrator first asks seven fixed questions about the
+  stack in one round, prefilled from the architecture document, then shows
+  each agent's draft of stack rules; you
   confirm or decline each one. Confirmed rules are written into the agent's
   project memory and committed together with `docs/project/stack.md`.
 - UX: the first question is whether there is a user interface. Without one
