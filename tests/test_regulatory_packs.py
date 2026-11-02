@@ -5,6 +5,7 @@ from, and the real phase manifests, so a dropped tag, a renamed pack or a lost
 `fresh: true` fails here.
 """
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from ccpr.engine import gate
@@ -119,3 +120,40 @@ def test_gate_rejects_an_in_team_judge_without_fresh():
     assert rejected.status == "error"
     assert "must not be a member of the effective team" in rejected.detail
 
+
+
+SETUP_DIR = Path(__file__).resolve().parent.parent / "src" / "ccpr" / "data" / "phases" / "setup"
+
+
+def _shipped_pack_stems():
+    stems = {path.stem for path in (data_root() / "regulatory").glob("*.md")}
+    assert stems == set(PACKS)
+    return stems
+
+
+def _setup_ask_regulatory_item():
+    lines = (SETUP_DIR / "ask.md").read_text(encoding="utf-8").splitlines()
+    starts = [i for i, line in enumerate(lines) if line.startswith("4. **Regulatory**")]
+    ends = [i for i, line in enumerate(lines) if line.startswith("5. **Git host**")]
+    assert len(starts) == 1 and len(ends) == 1
+    assert starts[0] < ends[0]
+    return "\n".join(lines[starts[0] : ends[0]])
+
+
+def test_setup_ask_regulatory_item_names_every_shipped_pack():
+    item = _setup_ask_regulatory_item()
+    for stem in _shipped_pack_stems():
+        assert f"`{stem}`" in item
+
+
+def test_setup_ask_regulatory_item_refuses_other_pack_names():
+    item = " ".join(_setup_ask_regulatory_item().split())
+    assert "do not let the human name another one" in item
+
+
+def test_setup_write_example_names_every_shipped_pack():
+    lines = (SETUP_DIR / "write.md").read_text(encoding="utf-8").splitlines()
+    example = [line for line in lines if "regulatory: []" in line]
+    assert len(example) == 1
+    for stem in _shipped_pack_stems():
+        assert stem in example[0]
