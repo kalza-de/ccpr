@@ -45,9 +45,10 @@ token for it, which also returns that `base_url`, so address and secret
 cannot come from different reads. A name never matches a URL (names cannot
 contain `:` or `/`). A missing entry is a hard failure naming the instance
 and `ccpr config write`. `ccpr config show`, the session-start warning and failure messages
-name the instance, not the host. `ccpr config write` with an instance
+name the instance, not the host. `ccpr config write`
 files the host under the name, and the answers file is validated before
-anything is written. Re-filing a name under a different host is not refused
+anything is written. With the youtrack provider an invalid credentials file
+stops `config write` before anything is written (a dry run too). Re-filing a name under a different host is not refused
 but stated (`rebinding: <old> -> <new>`, dry run included), so the human sees
 it in the command output they confirm. The `ccpr init` self-test names the host it is about
 to contact, so the human sees where the secret goes.
