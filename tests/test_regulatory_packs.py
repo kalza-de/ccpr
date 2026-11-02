@@ -176,3 +176,10 @@ def test_setup_write_example_names_every_shipped_pack():
     assert len(example) == 1
     for stem in _shipped_pack_stems():
         assert stem in example[0]
+
+
+def test_ux_designer_names_the_pack_wcag_target():
+    text = (data_root() / "agents" / "ux-designer.md").read_text(encoding="utf-8")
+
+    assert "WCAG 2.2 AA" in text
+    assert "WCAG 2.1" not in text

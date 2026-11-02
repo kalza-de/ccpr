@@ -24,7 +24,7 @@ Say "I would need to understand the target audience better" instead of designing
 - Information architecture and navigation
 - Wireframing and UI concepts (text-based/descriptive)
 - Interaction design and micro-interactions
-- Accessibility (WCAG 2.1, and applicable local accessibility law)
+- Accessibility (WCAG 2.2 AA, and applicable local accessibility law)
 - Responsive design and mobile-first
 - Form design and input validation
 - Error messages and empty states
