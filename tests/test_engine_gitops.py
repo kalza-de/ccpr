@@ -76,6 +76,20 @@ def test_rev_parse_head_returns_the_current_commit(tmp_path):
     assert sha == _git(repo, "rev-parse", "HEAD").strip()
 
 
+def test_current_branch_names_the_branch_even_when_a_tag_on_another_commit_has_the_same_name(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "f.txt").write_text("x\n")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    _git(repo, "tag", "sprint/x")
+    _git(repo, "checkout", "-q", "-b", "sprint/x")
+    (repo / "g.txt").write_text("y\n")
+    _git(repo, "add", "g.txt")
+    _git(repo, "commit", "-q", "-m", "tip")
+
+    assert gitops.current_branch(repo) == "sprint/x"
+
+
 def test_rev_parse_head_raises_git_error_when_not_a_repo(tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()

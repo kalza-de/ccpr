@@ -394,11 +394,9 @@ def ensure_git_idle(repo_root):
 
 def current_branch(repo_root):
     """The checked-out branch of `repo_root`, or `None` on a detached HEAD."""
-    result = run_git(
-        ["git", "-C", str(repo_root), "symbolic-ref", "--short", "-q", "HEAD"], capture_output=True, text=True
-    )
-    branch = result.stdout.strip() if result.returncode == 0 else ""
-    return branch or None
+    result = run_git(["git", "-C", str(repo_root), "symbolic-ref", "-q", "HEAD"], capture_output=True, text=True)
+    ref = result.stdout.strip() if result.returncode == 0 else ""
+    return ref.removeprefix("refs/heads/") or None
 
 
 # The agents' own memory: an agent writes it during any session, so it never makes a checkout "dirty".
