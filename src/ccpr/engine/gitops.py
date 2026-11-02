@@ -198,13 +198,16 @@ def local_branches(repo_root, prefix):
 
 
 def show_ref_content(repo_root, ref, path):
-    """The content of `path` as committed at `ref`, or `None` if it isn't there."""
+    """The content of `path` as committed at `ref`, or `None` if it isn't there or isn't UTF-8 text."""
     rel = str(path).replace("\\", "/")
-    result = run_git(
-        ["git", "-C", str(repo_root), "show", f"{ref}:{rel}"],
-        capture_output=True,
-        text=True,
-    )
+    try:
+        result = run_git(
+            ["git", "-C", str(repo_root), "show", f"{ref}:{rel}"],
+            capture_output=True,
+            text=True,
+        )
+    except UnicodeDecodeError:
+        return None
     if result.returncode != 0:
         return None
     return result.stdout

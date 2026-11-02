@@ -1093,7 +1093,10 @@ def _unknown_decision_message(project_root, run_id, decision_id):
     checkout is not on one of them.
     """
     message = f"unknown decision {decision_id!r}"
-    branches = runs.sprint_branches_holding_open_decision(project_root, run_id, decision_id)
+    try:
+        branches = runs.sprint_branches_holding_open_decision(project_root, run_id, decision_id)
+    except EngineError:
+        return message
     if not branches:
         return message
     if len(branches) == 1:

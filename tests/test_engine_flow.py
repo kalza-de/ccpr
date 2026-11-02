@@ -1562,6 +1562,58 @@ def test_a_sprint_branch_whose_run_file_does_not_parse_is_skipped(project, ccpr_
     assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
+def _commit_non_utf8_run_file_on_new_sprint_branch(project, run_id, branch, source):
+    run_file = runs._run_path(project, run_id)
+    git(project, "checkout", "-q", "-b", branch, source)
+    run_file.write_bytes(run_file.read_bytes() + b"\xff\xfe\n")
+    commit_all(project, f"damage the run file on {branch}")
+
+
+def test_a_sprint_branch_whose_run_file_is_not_utf8_is_skipped(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    _commit_non_utf8_run_file_on_new_sprint_branch(project, run_id, "sprint/binary", "sprint/APP-Sprint-1")
+    git(project, "checkout", "-q", base)
+    git(project, "branch", "-D", "sprint/APP-Sprint-1")
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == f"unknown decision {decision_id!r}"
+
+
+def test_a_sprint_branch_whose_run_file_is_not_utf8_does_not_hide_another_matching_branch(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    _commit_non_utf8_run_file_on_new_sprint_branch(project, run_id, "sprint/binary", "sprint/APP-Sprint-1")
+    git(project, "checkout", "-q", base)
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == (
+        f"unknown decision {decision_id!r} on this checkout: it is recorded on the sprint branch "
+        "sprint/APP-Sprint-1 of this run -- check it out first (git checkout sprint/APP-Sprint-1), "
+        "then decide again"
+    )
+
+
+def test_a_failing_branch_lookup_leaves_the_plain_unknown_decision_message(project, ccpr_root, monkeypatch):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "checkout", "-q", base)
+
+    def failing_lookup(*_args):
+        raise gitops.GitError("git for-each-ref failed: simulated")
+
+    monkeypatch.setattr(runs, "sprint_branches_holding_open_decision", failing_lookup)
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == f"unknown decision {decision_id!r}"
+
+
 def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_this_runs_decision(
     project, ccpr_root
 ):
