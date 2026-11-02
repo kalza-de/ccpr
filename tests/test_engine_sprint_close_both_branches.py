@@ -522,3 +522,34 @@ def test_off_the_sprint_branch_abort_and_abandon_are_unchanged(project, ccpr_roo
     assert {ref: git(project, "rev-parse", ref).strip() for ref in others} == others_before
     assert [call for provider in tracker for call in provider.set_states] == [(item, "open")]
     assert (project / "README.md").read_text().startswith("an uncommitted edit")
+
+
+def test_an_unusable_tracker_refuses_the_close_on_the_sprint_branch_before_anything_is_written(
+    project, ccpr_root, tracker
+):
+    resolution, run_id, _item = _sprint_run(project)
+    refs, status = git(project, "for-each-ref"), git(project, "status", "--porcelain")
+
+    with pytest.raises(runs.WorkItemConfigMissingError):
+        runs.abandon(project, run_id, "changed my mind", work_items_config=None)
+
+    assert git(project, "for-each-ref") == refs
+    assert git(project, "status", "--porcelain") == status
+    assert gitops.current_branch(project) == SPRINT_BRANCH
+    assert runs.load_run(project, run_id).status == "open"
+
+
+def test_a_run_without_a_work_item_is_closed_on_both_branches_without_asking_the_tracker(
+    project, ccpr_root, tracker
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    runs.update(project, run_id, "unbind", work_item=None)
+    tracker.clear()
+
+    runs.abandon(project, run_id, "no item", work_items_config=None)
+
+    assert gitops.current_branch(project) == base
+    assert "status: closed" in _run_file_on(project, base, run_id)
+    assert "status: closed" in _run_file_on(project, SPRINT_BRANCH, run_id)
+    assert tracker == []
