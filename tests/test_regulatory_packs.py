@@ -79,7 +79,9 @@ def test_shipped_packs_load_and_validate():
 
 
 def test_pack_criteria_selected_per_shipped_phase():
-    for manifest in _phase_manifests():
+    manifests = _phase_manifests()
+    assert set(EXPECTED_SELECTION) <= {manifest.id for manifest in manifests}
+    for manifest in manifests:
         expected = EXPECTED_SELECTION.get(manifest.id, set())
 
         assert _selected_ids(manifest) == expected, manifest.id
