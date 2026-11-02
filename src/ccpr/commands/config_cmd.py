@@ -337,6 +337,12 @@ def _run_write(args):
         )
         return context.EXIT_ENGINE_ERROR
 
+    if merged.work_items.provider == "youtrack":
+        _, credentials_error = credentials.load_credentials_file(project_root=project_root)
+        if credentials_error is not None:
+            print(f"ccpr config write: error: {credentials_error} -- nothing written", file=sys.stderr)
+            return context.EXIT_ENGINE_ERROR
+
     new_text = render_config_yaml(merged)
     old_text = config_path.read_text(encoding="utf-8") if config_path.is_file() else ""
     diff_text = _unified_diff(old_text, new_text)

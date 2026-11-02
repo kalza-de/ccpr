@@ -262,7 +262,9 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
   and the config gets only the name. A `base_url` in `work_items.youtrack` is
   refused (non-zero exit, nothing written, the message points to `instance`). A
   credentials file with an entry keyed by a URL is refused too; delete that
-  entry. The answers file is validated before anything is written. If the name is already filed under another host, the output adds
+  entry, then write again. With the `youtrack` provider an invalid credentials
+  file stops `config write` before anything is written (a dry run too); with the
+  `files` provider it is not read. The answers file is validated before anything is written. If the name is already filed under another host, the output adds
   `rebinding: <old> -> <new>` (dry run too, and `credentials_previous_base_url`
   in `--json`); read it before you confirm. The
   exact binding (token source to host) is printed; the token value itself is

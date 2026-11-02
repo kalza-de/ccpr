@@ -1940,3 +1940,83 @@ def test_permission_mode_never_writes_through_a_symlink(capsys, project, home_di
     assert code == 1
     assert "symlink" in err
     assert target.read_text(encoding="utf-8") == "{}"
+
+
+# ------------------------------------- credentials pre-check before any write
+
+URL_KEYED_CREDENTIALS = (
+    "credentials:\n"
+    "  tracker-1:\n    base_url: https://youtrack.invalid\n    token_env: YOUTRACK_TOKEN\n"
+    "  https://old.example.com:\n    token_env: OLD_TOKEN\n"
+)
+
+
+def _file_url_keyed_credentials(credentials_dir):
+    credentials_dir.mkdir(parents=True, exist_ok=True)
+    path = credentials_dir / "credentials.yml"
+    path.write_text(URL_KEYED_CREDENTIALS, encoding="utf-8")
+    return path
+
+
+def _assert_refused_before_writing(code, err):
+    assert code != 0
+    assert "https://old.example.com" in err
+    assert "nothing written" in err
+    assert "delete that entry, then run `ccpr config write`" in err
+
+
+@pytest.mark.parametrize("credentials_answer", ["", YOUTRACK_CREDENTIALS], ids=["no-credentials-answer", "credentials-answer"])
+def test_write_with_an_invalid_credentials_file_changes_neither_file(capsys, project, credentials_dir, credentials_answer):
+    (project / "ccpr.config.yml").write_text(MINIMAL_CONFIG, encoding="utf-8")
+    credentials_path = _file_url_keyed_credentials(credentials_dir)
+    config_before = (project / "ccpr.config.yml").read_bytes()
+    credentials_before = credentials_path.read_bytes()
+    answers = _write_answers(project, YOUTRACK_ANSWERS + credentials_answer)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    _assert_refused_before_writing(code, err)
+    assert (project / "ccpr.config.yml").read_bytes() == config_before
+    assert credentials_path.read_bytes() == credentials_before
+
+
+def test_write_with_an_invalid_credentials_file_creates_no_config(capsys, project, credentials_dir):
+    _file_url_keyed_credentials(credentials_dir)
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    _assert_refused_before_writing(code, err)
+    assert not (project / "ccpr.config.yml").exists()
+
+
+def test_write_dry_run_refuses_an_invalid_credentials_file_like_a_real_write(capsys, project, credentials_dir):
+    (project / "ccpr.config.yml").write_text(MINIMAL_CONFIG, encoding="utf-8")
+    _file_url_keyed_credentials(credentials_dir)
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+    real_code, _, real_err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run")
+
+    _assert_refused_before_writing(code, err)
+    assert (code, err) == (real_code, real_err)
+
+
+def test_write_with_the_files_provider_ignores_an_invalid_credentials_file(capsys, project, credentials_dir):
+    _file_url_keyed_credentials(credentials_dir)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert (project / "ccpr.config.yml").is_file()
+
+
+def test_write_youtrack_without_a_credentials_file_writes_the_config(capsys, project, credentials_dir):
+    answers = _write_answers(project, YOUTRACK_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert (project / "ccpr.config.yml").is_file()
+    assert not credentials_dir.exists()
