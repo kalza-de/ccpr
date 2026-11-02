@@ -62,7 +62,7 @@ one without writing anything.
 | Work-item provider | `files` (items under `.ccpr-state/workitems/`, nothing to configure) or `youtrack`. |
 | Companion level | `step`, `phase` or `exceptions`: how often the orchestrator checks in with you. Unrelated to Claude Code's own plan mode, which ccpr never sets. |
 | Permission mode | `no change` (default), `accept edits` or `auto`, for you only. A choice is written by `ccpr config permission-mode` into `.claude/settings.local.json` after the config write; Claude Code asks you to confirm it. Asked only in a session with a human, never headless. |
-| Regulatory | Names of packs shipped in the package under `src/ccpr/data/regulatory/` (the directory does not exist yet; it is created with the first pack). A name with no pack file is refused at write time. The package ships no pack, so leave this empty. |
+| Regulatory | Names of packs shipped in the package under `src/ccpr/data/regulatory/` (`gdpr` and `accessibility`). A name with no pack file is refused at write time. Leave it empty if no regime applies. |
 | Git host | Only if detection found no remote or an unknown one. Needs the project type. |
 | Test and lint commands | Confirm or correct the suggestions; asked outright if there are none. |
 
@@ -194,7 +194,7 @@ The constitution is the short list of rules **this project** decides on top of
 the law: where data may live, what it may run on, which licences are
 acceptable, which security practices are non-negotiable. A legal regime such
 as GDPR is not a rule; it belongs under `regulatory:` in the configuration
-(once the package ships a pack for it; it ships none now).
+(the package ships the packs `gdpr` and `accessibility`).
 
 - **Must** rules are never broken; a review that finds one broken fails.
   **Should** rules are advice a review may note.

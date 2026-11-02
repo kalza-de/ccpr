@@ -41,7 +41,7 @@ The layout of the ccpr source tree; the files under `src/ccpr/data/` ship inside
 | `src/ccpr/data/agents/*.md` | The 15 shipped subagent definitions. `ccpr init` copies them into the project. |
 | `src/ccpr/data/recipes/*.md` | Shipped recipes: `tutor`, `bugfix`, `inbox-triage`, `project-setup`, `software-project` |
 | `src/ccpr/data/phases/<id>/` | Reusable phases (`manifest.md` plus one file per step) |
-| `src/ccpr/data/regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`. The directory does not exist yet; it is created with the first pack. |
+| `src/ccpr/data/regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`: `gdpr` and `accessibility`. |
 | `src/ccpr/data/orchestrator/BRIEF.md` | The brief injected at session start |
 | `src/ccpr/data/hooks/registry.yml` | The list of what `init` registers |
 | `schemas/*.schema.json` | JSON Schemas generated from the code, for editor support |

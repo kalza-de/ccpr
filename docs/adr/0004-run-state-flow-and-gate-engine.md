@@ -135,8 +135,8 @@ runs every machine-checkable criterion and never writes:
 - `review`/`manual`: reported `pending` with their judge.
 - Regulatory packs (`regulatory/<name>.md`) are project-wide, listed under
   `regulatory:` in `ccpr.config.yml`, and add criteria to phases whose `tags`
-  match the criterion's tags. The mechanism is built; no pack is shipped
-  (`regulatory/` holds only a `.gitkeep`).
+  match the criterion's tags. The package ships the packs `gdpr` and
+  `accessibility` under `src/ccpr/data/regulatory/`.
 
 So there are seven declared criterion types (`artifact`, `command`, `review`,
 `manual`, `workitems`, `inbox`, `unchanged`) and one derived from the phase, `read-only`.

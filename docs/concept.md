@@ -274,7 +274,7 @@ session the runner checks the checkout and the protected paths.
 - `software-project` runs from discovery through QA. It has no release or
   operations phases. A `release` recipe is planned, not built.
 - The regulatory-pack mechanism is built (`regulatory:` in the config); the
-  first pack is in progress.
+  package ships the packs `gdpr` and `accessibility`.
 - Work-item providers `files` and `youtrack`, both in the package.
 
 **Open outside the rebuild:** build or drop the `release` recipe, more

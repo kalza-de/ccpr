@@ -60,7 +60,7 @@ advise in `sight`.
   sentence (one sentence, at most 200 characters, checkable by reading a diff
   or a commit message) and whether it is a Must or a Should rule. A legal
   regime such as GDPR is not a rule; it belongs under `regulatory:` in the
-  configuration (once the package ships a pack for it; it ships none now). The id `C<n>` is one more than the highest id that ever
+  configuration (the package ships the packs `gdpr` and `accessibility`). The id `C<n>` is one more than the highest id that ever
   appeared in the file, including removed rules; ids are never reused. The
   file and its format are described in [project setup](project-setup.md#the-constitution-step).
 - **Instincts** follow the same rules as in `retro`: your own wording of what
