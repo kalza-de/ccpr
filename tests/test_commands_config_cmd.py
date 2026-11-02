@@ -4,9 +4,8 @@ Calls `ccpr.commands.config_cmd.run()` in-process against a plain
 `--project <tmp_path>` -- no `.ccpr/` submodule layout is needed here
 since these commands never touch a run, only `ccpr.config.yml` itself.
 `ccpr_root` is this repo's own worktree root (REPO_ROOT) and the packaged
-data is the real one: it ships no regulatory packs yet, which is exactly what
-the "unknown regulatory pack" test below relies on. A test needing a pack
-passes a fixture directory as `packaged_data`.
+data is the real one, which ships the `gdpr` and `accessibility` packs. A test
+needing a different pack passes a fixture directory as `packaged_data`.
 """
 
 import contextlib
@@ -574,6 +573,17 @@ def test_write_accepts_a_regulatory_pack_that_actually_resolves(capsys, project,
 
     assert code == 0, err
     assert "gdpr" in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+def test_write_accepts_the_shipped_packs(capsys, project):
+    answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - gdpr\n  - accessibility\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "- gdpr" in text
+    assert "- accessibility" in text
 
 
 def test_write_rejects_a_regulatory_pack_whose_file_fails_to_parse(capsys, project, tmp_path):

@@ -1,0 +1,121 @@
+"""The regulatory packs ccpr ships (`gdpr`, `accessibility`).
+
+Reads the real package data root, the one `ccpr config write` resolves packs
+from, and the real phase manifests, so a dropped tag, a renamed pack or a lost
+`fresh: true` fails here.
+"""
+
+from types import SimpleNamespace
+
+from ccpr.engine import gate
+from ccpr.paths import data_root
+from ccpr.resolver import Source
+from ccpr.schema import document
+from ccpr.schema.config import ProjectConfig, WorkItemsConfig
+from ccpr.schema.criteria import ReviewCriterion
+from ccpr.schema.phase import PhaseManifest
+
+PACKS = ("gdpr", "accessibility")
+
+# (tags, type, by, fresh) per criterion index; the order is the gate id.
+EXPECTED_CRITERIA = {
+    "gdpr": [
+        (["security"], "review", "security-master", True),
+        (["security"], "review", "security-master", True),
+        (["implementation", "review"], "review", "security-master", False),
+        (["qa"], "manual", None, False),
+    ],
+    "accessibility": [
+        (["ux"], "review", "qa-tester", False),
+        (["implementation", "review"], "review", "ux-designer", False),
+        (["qa"], "review", "ux-designer", False),
+        (["qa"], "manual", None, False),
+    ],
+}
+
+EXPECTED_SELECTION = {
+    "p3-security": {"gdpr[0]", "gdpr[1]"},
+    "p3-ux": {"accessibility[0]"},
+    "p5-sprint": {"gdpr[2]", "accessibility[1]"},
+    "review": {"gdpr[2]", "accessibility[1]"},
+    "holistic-review": {"gdpr[2]", "accessibility[1]"},
+    "p6-qa": {"gdpr[3]", "accessibility[2]", "accessibility[3]"},
+}
+
+
+def _phase_manifests():
+    phases_dir = data_root() / "phases"
+    manifests = []
+    for path in sorted(phases_dir.glob("*/manifest.md")):
+        result = document.load_markdown_document(path, PhaseManifest)
+        assert result.ok, [issue.format() for issue in result.issues]
+        manifests.append(result.document)
+    assert manifests, "no shipped phase found"
+    return manifests
+
+
+def _selected_ids(manifest):
+    resolution = SimpleNamespace(sources=[Source("ccpr", "ccpr", data_root())])
+    config = ProjectConfig(
+        version=1, work_items=WorkItemsConfig(provider="files"), companion_level="phase", regulatory=list(PACKS)
+    )
+    selected = gate._regulatory_criteria(resolution, config, manifest.tags)
+    return {criterion_id.removeprefix("regulatory:") for criterion_id, _ in selected}
+
+
+def test_shipped_packs_load_and_validate():
+    for name in PACKS:
+        pack = gate.load_regulatory_pack(data_root(), name)
+
+        assert pack.id == name
+        actual = []
+        for entry in pack.criteria:
+            criterion = entry.criterion
+            by = getattr(criterion, "by", None)
+            fresh = getattr(criterion, "fresh", False)
+            actual.append((entry.tags, criterion.type, by, fresh))
+        assert actual == EXPECTED_CRITERIA[name]
+
+
+def test_pack_criteria_selected_per_shipped_phase():
+    for manifest in _phase_manifests():
+        expected = EXPECTED_SELECTION.get(manifest.id, set())
+
+        assert _selected_ids(manifest) == expected, manifest.id
+
+
+def test_in_team_judges_pass_the_team_check_only_because_fresh():
+    in_team_checked = []
+    for manifest in _phase_manifests():
+        for name in PACKS:
+            pack = gate.load_regulatory_pack(data_root(), name)
+            for i, entry in enumerate(pack.criteria):
+                criterion = entry.criterion
+                if not isinstance(criterion, ReviewCriterion) or not set(entry.tags) & set(manifest.tags):
+                    continue
+                if criterion.by in manifest.team:
+                    in_team_checked.append((manifest.id, f"{name}[{i}]"))
+                    assert criterion.fresh, (manifest.id, name, i)
+                else:
+                    assert not criterion.fresh, (manifest.id, name, i)
+
+    assert in_team_checked == [("p3-security", "gdpr[0]"), ("p3-security", "gdpr[1]")]
+
+
+def test_gate_rejects_an_in_team_judge_without_fresh():
+    pack = gate.load_regulatory_pack(data_root(), "gdpr")
+    security = next(m for m in _phase_manifests() if m.id == "p3-security")
+    fresh = pack.criteria[0].criterion
+    assert isinstance(fresh, ReviewCriterion) and fresh.fresh
+    stale = ReviewCriterion(type="review", by=fresh.by, check=fresh.check, fresh=False)
+
+    def evaluate(criterion):
+        return gate._evaluate_criterion(
+            "regulatory:gdpr[0]", criterion, None, None, None, team=security.team
+        )
+
+    assert evaluate(fresh).status == "pending"
+    rejected = evaluate(stale)
+    assert rejected.status == "error"
+    assert "must not be a member of the effective team" in rejected.detail
+
