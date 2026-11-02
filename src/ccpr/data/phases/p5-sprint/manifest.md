@@ -90,8 +90,9 @@ P5 of a software project: "build the next slice." One iteration of this
 phase is one sprint; the recipe entry has `repeat: per-sprint`, so it is a
 single entry that runs once per sprint. When the gate passes, the engine
 opens a decision: `next-iteration` starts another sprint, `phase-complete`
-moves on. Only the human decides that. That `decide` also merges the
-sprint into the branch it started from (see "The sprint branch").
+moves on, `discard-sprint` throws the sprint away. Only the human decides
+that. The first two also merge the sprint into the branch it started from;
+`discard-sprint` merges nothing (see "The sprint branch").
 
 It produces `docs/project/sprint.md` -- one per project, overwritten by
 each sprint; git keeps the history of earlier sprints. The retro
@@ -161,7 +162,20 @@ branch, checks out the base branch and merges the sprint branch into it with
 `--no-ff`; the sprint branch is kept. `decide` refuses first, with nothing
 written, while the checkout is not on the sprint branch (on the base, another
 branch or a detached HEAD: check out `sprint/<n>` and decide again), is dirty,
-or the base is not merged into the sprint branch. Throwing a sprint away is not part of this yet.
+or the base is not merged into the sprint branch.
+
+`discard-sprint` is the third option of that decision. It records the decision
+on the sprint branch, checks out the base branch and keeps `sprint/<n>`
+(deleting it is the human's step); the base branch gets no commit. It refuses
+on the same conditions as above, except that the base need not be merged into
+the sprint branch. Its output lists the sprint's items already `done` in the
+tracker. With the `youtrack` provider they stay `done` there and the human
+cleans them up; with the `files` provider the items live on the sprint branch
+and go with it, so the base branch shows their state from before the sprint,
+and the sprint's entry in `.ccpr-state/sprints.yml` stays on the base branch
+(`sprint start` committed it there before the branch existed). `abort` of a
+three-failure gate decision and `ccpr runs abandon` during a sprint leave the
+checkout on the sprint branch; nothing returns it to the base.
 
 ## Why these sections
 

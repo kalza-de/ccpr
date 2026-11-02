@@ -36,7 +36,8 @@ item any state but `open`.
    idempotent within an iteration: a re-run returns the sprint already
    recorded and changes no branch. Use that exact name below. From here on
    the checkout stays on the sprint branch until `ccpr decide` merges it
-   back.
+   back or discards the sprint (`discard-sprint`, which checks out the base
+   branch and keeps the sprint branch).
 4. For each confirmed item run `ccpr item set <id> --sprint "<name>"`.
    Re-entrant: skip items that already carry the sprint.
 5. Definition of Ready: for each confirmed item the human says that nothing
