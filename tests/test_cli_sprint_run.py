@@ -885,6 +885,17 @@ def test_a_fresh_branch_without_commits_of_its_own_is_not_called_merged(tmp_path
     assert "is merged" not in body
 
 
+def test_a_tag_named_like_an_unmerged_item_branch_does_not_make_the_park_text_call_it_merged(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    parked = _run(project_root, tmp_path, {item: [["tagged-unmerged-branch"]], "final": [["step-done"]]})
+
+    assert parked.returncode == 0, parked.stdout + parked.stderr
+    body = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
+    assert f"branch item/{item} is not merged" in body
+
+
 def test_done_with_only_an_empty_branch_is_not_trusted(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")

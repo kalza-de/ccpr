@@ -351,7 +351,7 @@ def _branch_note(project_root, item_id, start_branch):
         if merged_with_own_commits(project_root, item_id):
             return f"branch {branch} was merged into {start_branch} and deleted"
         return f"branch {branch} does not exist"
-    if not gitops.is_ancestor(project_root, branch, "HEAD"):
+    if not gitops.is_ancestor(project_root, f"refs/heads/{branch}", "HEAD"):
         return f"branch {branch} is not merged"
     if merged_with_own_commits(project_root, item_id):
         return f"branch {branch} is merged into {start_branch}"

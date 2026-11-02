@@ -21,6 +21,8 @@ An action is a list of steps:
   ["dirty"]            leave an uncommitted file
   ["protected-commit"] commit a change to ccpr.config.yml with a non-engine subject
   ["empty-branch"]     create branch item/<id> at the current commit, with no commits of its own
+  ["tagged-unmerged-branch"]  tag item/<id> on the current commit, then create branch item/<id> with a commit of its own
+  ["tagged-unmerged-branch"]  tag item/<id> on the current commit, then create branch item/<id> with one empty commit of its own, unmerged
   ["memory"]           write an agent memory file (an uncommitted change under .claude/agent-memory/)
   ["memory-commit"]    commit an agent memory file
   ["dirty-settings"]   leave an uncommitted .claude/settings.json
@@ -120,6 +122,12 @@ for step in scenario.get(key, []):
         git("commit", "-q", "-m", "feat: sneaky")
     elif name == "empty-branch":
         git("branch", f"item/{key}")
+    elif name == "tagged-unmerged-branch":
+        start = git("rev-parse", "--abbrev-ref", "HEAD")
+        git("tag", f"item/{key}")
+        git("checkout", "-q", "-b", f"item/{key}")
+        git("commit", "-q", "--allow-empty", "-m", "feat: work")
+        git("checkout", "-q", start)
     elif name in ("memory", "memory-commit"):
         os.makedirs(".claude/agent-memory/dev", exist_ok=True)
         with open(".claude/agent-memory/dev/MEMORY.md", "a") as memory:
