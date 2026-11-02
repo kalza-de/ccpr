@@ -351,7 +351,7 @@ def _url_key_error_for_entry(tmp_path, entry_yaml):
     _write_credentials(path, f"  '{URL_KEY_WITH_SECRET}':\n{entry_yaml}")
     doc, error = credentials.load_credentials_file(path)
     assert doc is None
-    return error
+    return error.replace(str(path), "")
 
 
 @pytest.mark.parametrize("entry_yaml", ["    token: abc\n", "    {}\n", "    login: someone\n"])
