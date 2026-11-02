@@ -282,8 +282,12 @@ the item. If the base branch's copy is already closed, run
 `ccpr item set <id> --state open` instead (only if the item is still
 `in-progress`). A tracker error of the reset comes after both closes; the run is
 closed on both branches then, and the error names
-`ccpr item set <id> --state open`. The close commits on the sprint branch
-record no `mirror:` line, because the reset is a separate step.
+`ccpr item set <id> --state open`. The close commit on the base branch
+carries `mirror: open`, although the reset runs only afterwards, so the repair
+in section 2.4 shows it after a kill between the two. If the base branch's copy
+is closed or missing, the only close commit, the one on `sprint/<name>`, carries
+`mirror: open` instead; otherwise the sprint-branch commit carries no `mirror:`
+line. A run without a work item records none.
 
 ### 3.4 `ccpr runs abandon` and the item reset
 
