@@ -236,6 +236,9 @@ def test_load_credentials_file_ignores_project_root_check_when_not_given(tmp_pat
 
     doc, error = credentials.load_credentials_file(directory / "credentials.yml")
 
+    assert error is None
+    assert doc.credentials == {}
+
 
 def _write_credentials(path, entries_yaml):
     _write_private_file(path, "credentials:\n" + entries_yaml)
@@ -315,7 +318,7 @@ def test_load_credentials_file_refuses_an_entry_keyed_by_a_url_and_names_the_way
     assert doc is None
     assert "https://youtrack.example.com" in error
     assert "delete" in error
-    assert "then" in error
+    assert "delete that entry, then run" in error
     assert "instance" in error
     assert "ccpr config write" in error
     assert "or set" not in error

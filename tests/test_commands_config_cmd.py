@@ -1498,14 +1498,27 @@ def test_write_with_an_instance_rejects_missing_or_unusable_credentials_base_url
     assert not credentials.credentials_path().exists()
 
 
-@pytest.mark.parametrize("instance_line", ["", "    instance: tracker-1\n"], ids=["base_url alone", "next to instance"])
-def test_write_refuses_answers_with_a_base_url_and_writes_nothing(capsys, project, credentials_dir, instance_line):
+LEGACY_URL_KEYED_CREDENTIALS = "youtrack_credentials:\n  token_env: YOUTRACK_TOKEN\n"
+
+
+@pytest.mark.parametrize(
+    ("instance_line", "credentials_answer"),
+    [
+        ("", YOUTRACK_CREDENTIALS),
+        ("    instance: tracker-1\n", YOUTRACK_CREDENTIALS),
+        ("", LEGACY_URL_KEYED_CREDENTIALS),
+    ],
+    ids=["base_url alone", "next to instance", "base_url alone, credentials without base_url"],
+)
+def test_write_refuses_answers_with_a_base_url_and_writes_nothing(
+    capsys, project, credentials_dir, instance_line, credentials_answer
+):
     config = project / "ccpr.config.yml"
     config.write_text(MINIMAL_CONFIG, encoding="utf-8")
     answers = _write_answers(
         project,
         YOUTRACK_ANSWERS.replace("    instance: tracker-1\n", instance_line + "    base_url: https://youtrack.example.com\n")
-        + YOUTRACK_CREDENTIALS,
+        + credentials_answer,
     )
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
@@ -1513,8 +1526,8 @@ def test_write_refuses_answers_with_a_base_url_and_writes_nothing(capsys, projec
     assert code != 0
     assert config.read_text(encoding="utf-8") == MINIMAL_CONFIG
     assert not credentials.credentials_path().exists()
-    assert "instance" in err
-    assert "base_url" in err
+    assert "base_url is no longer allowed in ccpr.config.yml" in err
+    assert "ccpr config write" in err
     assert "youtrack.example.com" not in out + err
 
 
