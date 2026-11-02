@@ -5,7 +5,6 @@ from, and the real phase manifests, so a dropped tag, a renamed pack or a lost
 `fresh: true` fails here.
 """
 
-from pathlib import Path
 from types import SimpleNamespace
 
 from ccpr.engine import gate
@@ -123,8 +122,7 @@ def test_gate_rejects_an_in_team_judge_without_fresh():
     assert "must not be a member of the effective team" in rejected.detail
 
 
-
-SETUP_DIR = Path(__file__).resolve().parent.parent / "src" / "ccpr" / "data" / "phases" / "setup"
+SETUP_DIR = data_root() / "phases" / "setup"
 
 
 def _shipped_pack_stems():
