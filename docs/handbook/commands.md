@@ -664,8 +664,11 @@ Resolves an open decision (ids look like `decision-1`).
 - Taking a decision on the base branch while the run's sprint branch holds it
   exits `1` with `unknown decision '<id>' on this checkout: it is recorded on the
   sprint branch sprint/<name> of this run -- check it out first (git checkout
-  sprint/<name>), then decide again`. Without such a branch it stays `unknown
-  decision '<id>'`.
+  sprint/<name>), then decide again`. If several `sprint/*` branches of the run
+  hold the decision as open, the message names all of them, sorted by name: `...
+  it is recorded as open on several sprint branches of this run: sprint/<a>,
+  sprint/<b> -- check out the one this sprint runs on (git checkout <branch>),
+  then decide again`. Without such a branch it stays `unknown decision '<id>'`.
 - `retry` clears the decision and resets the attempt counter. `abort` closes the
   run (`result: aborted`) and sets the work item back to `open` under the same
   rules as `runs abandon`.

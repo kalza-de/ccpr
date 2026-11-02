@@ -1478,6 +1478,38 @@ def test_a_sprint_branch_that_does_not_hold_the_decision_is_not_named(project, c
     assert str(caught.value) == "unknown decision 'decision-99'"
 
 
+def test_several_sprint_branches_holding_the_decision_are_all_named_in_sorted_order(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "branch", "sprint/ZZ-copy", "sprint/APP-Sprint-1")
+    git(project, "branch", "sprint/AA-copy", "sprint/APP-Sprint-1")
+    git(project, "checkout", "-q", base)
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == (
+        f"unknown decision {decision_id!r} on this checkout: it is recorded as open on several sprint "
+        "branches of this run: sprint/AA-copy, sprint/APP-Sprint-1, sprint/ZZ-copy -- check out the one "
+        "this sprint runs on (git checkout <branch>), then decide again"
+    )
+
+
+def test_one_sprint_branch_holding_the_decision_is_named_with_the_single_branch_message(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "checkout", "-q", base)
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == (
+        f"unknown decision {decision_id!r} on this checkout: it is recorded on the sprint branch "
+        "sprint/APP-Sprint-1 of this run -- check it out first (git checkout sprint/APP-Sprint-1), "
+        "then decide again"
+    )
+
+
 def test_a_sprint_branch_of_another_run_is_not_named_for_this_runs_unknown_decision(project, ccpr_root):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)

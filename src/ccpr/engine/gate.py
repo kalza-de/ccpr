@@ -1089,16 +1089,23 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
 
 
 def _unknown_decision_message(project_root, run_id, decision_id):
-    """`unknown decision`, plus the sprint branch that holds the decision when this
-    checkout is not on it.
+    """`unknown decision`, plus the sprint branches that hold the decision when this
+    checkout is not on one of them.
     """
     message = f"unknown decision {decision_id!r}"
-    branch = runs.sprint_branch_holding_open_decision(project_root, run_id, decision_id)
-    if branch is None:
+    branches = runs.sprint_branches_holding_open_decision(project_root, run_id, decision_id)
+    if not branches:
         return message
+    if len(branches) == 1:
+        branch = branches[0]
+        return (
+            f"{message} on this checkout: it is recorded on the sprint branch {branch} of this run "
+            f"-- check it out first (git checkout {branch}), then decide again"
+        )
     return (
-        f"{message} on this checkout: it is recorded on the sprint branch {branch} of this run "
-        f"-- check it out first (git checkout {branch}), then decide again"
+        f"{message} on this checkout: it is recorded as open on several sprint branches of this run: "
+        f"{', '.join(branches)} -- check out the one this sprint runs on (git checkout <branch>), "
+        "then decide again"
     )
 
 
