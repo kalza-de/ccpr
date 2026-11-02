@@ -173,9 +173,21 @@ tracker. With the `youtrack` provider they stay `done` there and the human
 cleans them up; with the `files` provider the items live on the sprint branch
 and go with it, so the base branch shows their state from before the sprint,
 and the sprint's entry in `.ccpr-state/sprints.yml` stays on the base branch
-(`sprint start` committed it there before the branch existed). `abort` of a
-three-failure gate decision and `ccpr runs abandon` during a sprint leave the
-checkout on the sprint branch; nothing returns it to the base.
+(`sprint start` committed it there before the branch existed).
+
+`abort` of a three-failure gate decision and `ccpr runs abandon` on the sprint
+branch close the run there as always, then check out the base branch and close
+the run there in one more commit. `sprint/<n>` is kept (deleting it is the
+human's step), the tracker is mirrored once and the base branch gets exactly
+one commit. They refuse, writing nothing, on the same conditions as
+`discard-sprint` (a dirty checkout, a busy git, a missing base branch); the
+base need not be merged into the sprint branch. A copy of the run on the base
+branch that is already closed or missing is skipped, and the output says so.
+If the checkout or the second close fails after the first close, nothing is
+undone; the error names `git checkout <base>`, then `ccpr runs abandon <run>
+--reason <why>` on the base branch. `ccpr runs abandon` on the base branch
+while `sprint/<n>` still shows the run open closes the run there and names
+that branch, which can be deleted.
 
 ## Why these sections
 

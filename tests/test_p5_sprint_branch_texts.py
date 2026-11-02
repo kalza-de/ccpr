@@ -92,11 +92,60 @@ def test_manifest_says_how_the_providers_differ_after_discard_sprint():
     assert "the sprint's entry in `.ccpr-state/sprints.yml` stays on the base branch" in discard
 
 
-def test_manifest_names_the_known_limit_that_abort_and_abandon_leave_the_checkout_on_the_sprint_branch():
-    discard = _prose_paragraph("manifest", "`discard-sprint` is the third option")
+def _end_of_run_paragraph():
+    return _prose_paragraph("manifest", "`abort` of a three-failure gate decision")
 
-    assert "`abort` of a three-failure gate decision and `ccpr runs abandon` during a sprint" in discard
-    assert "leave the checkout on the sprint branch; nothing returns it to the base" in discard
+
+def test_manifest_says_abort_and_abandon_on_the_sprint_branch_close_the_run_on_the_base_branch_too():
+    ending = _end_of_run_paragraph()
+
+    assert "`abort` of a three-failure gate decision and `ccpr runs abandon` on the sprint branch" in ending
+    assert "close the run there as always, then check out the base branch and close the run there in one more commit" in ending
+
+
+def test_manifest_says_the_sprint_branch_is_kept_and_the_tracker_is_mirrored_once():
+    ending = _end_of_run_paragraph()
+
+    assert "`sprint/<n>` is kept (deleting it is the human's step)" in ending
+    assert "the tracker is mirrored once" in ending
+    assert "the base branch gets exactly one commit" in ending
+
+
+def test_manifest_says_what_abort_and_abandon_refuse_before_leaving_the_sprint_branch():
+    ending = _end_of_run_paragraph()
+
+    assert (
+        "They refuse, writing nothing, on the same conditions as `discard-sprint` "
+        "(a dirty checkout, a busy git, a missing base branch)"
+    ) in ending
+    assert "the base need not be merged into the sprint branch" in ending
+
+
+def test_manifest_says_a_closed_or_missing_base_copy_of_the_run_is_skipped_and_reported():
+    ending = _end_of_run_paragraph()
+
+    assert "A copy of the run on the base branch that is already closed or missing is skipped, and the output says so" in ending
+
+
+def test_manifest_gives_the_way_out_when_the_second_close_fails():
+    ending = _end_of_run_paragraph()
+
+    assert "If the checkout or the second close fails after the first close, nothing is undone" in ending
+    assert "`git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch" in ending
+
+
+def test_manifest_says_abandon_on_the_base_branch_names_the_sprint_branch_that_still_shows_the_run_open():
+    ending = _end_of_run_paragraph()
+
+    assert "`ccpr runs abandon` on the base branch while `sprint/<n>` still shows the run open" in ending
+    assert "closes the run there and names that branch, which can be deleted" in ending
+
+
+def test_manifest_no_longer_says_that_abort_and_abandon_leave_the_checkout_on_the_sprint_branch():
+    text = " ".join(_text("manifest").split())
+
+    assert "leave the checkout on the sprint branch" not in text
+    assert "nothing returns it to the base" not in text
 
 
 def test_manifest_no_longer_says_that_throwing_a_sprint_away_is_missing():
