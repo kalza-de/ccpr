@@ -176,18 +176,24 @@ and the sprint's entry in `.ccpr-state/sprints.yml` stays on the base branch
 (`sprint start` committed it there before the branch existed).
 
 `abort` of a three-failure gate decision and `ccpr runs abandon` on the sprint
-branch close the run there as always, then check out the base branch and close
-the run there in one more commit. `sprint/<n>` is kept (deleting it is the
-human's step), the tracker is mirrored once and the base branch gets exactly
-one commit. They refuse, writing nothing, on the same conditions as
-`discard-sprint` (a dirty checkout, a busy git, a missing base branch); the
-base need not be merged into the sprint branch. A copy of the run on the base
-branch that is already closed or missing is skipped, and the output says so.
-If the checkout or the second close fails after the first close, nothing is
-undone; the error names `git checkout <base>`, then `ccpr runs abandon <run>
---reason <why>` on the base branch. `ccpr runs abandon` on the base branch
-while `sprint/<n>` still shows the run open closes the run there and names
-that branch, which can be deleted.
+branch close the run there as always, without touching the tracker yet, then
+check out the base branch and close the run there in one more commit.
+`sprint/<n>` is kept (deleting it is the human's step). Only then, on the base
+branch, the work item is set back to `open` once (an item that is
+`in-progress`): with the `files` provider the base branch gets the run close
+commit and the item commit, with `youtrack` nothing is committed for it. They
+refuse, writing nothing, on the same conditions as `discard-sprint` (a dirty
+checkout, a busy git, a missing base branch); the base need not be merged into
+the sprint branch. A copy of the run on the base branch that is already closed
+or missing is skipped, and the output says so; the work item is reset all the
+same. If the checkout or the second close fails after the first close, nothing
+is undone and the work item is not reset yet; the error names `git checkout
+<base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch, which
+also resets the work item, or `ccpr item set <id> --state open` when the copy
+there is already closed. A tracker failure of that reset is raised last, after
+both closes, and names `ccpr item set <id> --state open`. `ccpr runs abandon`
+on the base branch while `sprint/<n>` still shows the run open closes the run
+there and names that branch, which can be deleted.
 
 ## Why these sections
 

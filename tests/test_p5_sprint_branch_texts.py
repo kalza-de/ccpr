@@ -100,15 +100,30 @@ def test_manifest_says_abort_and_abandon_on_the_sprint_branch_close_the_run_on_t
     ending = _end_of_run_paragraph()
 
     assert "`abort` of a three-failure gate decision and `ccpr runs abandon` on the sprint branch" in ending
-    assert "close the run there as always, then check out the base branch and close the run there in one more commit" in ending
+    assert (
+        "close the run there as always, without touching the tracker yet, then check out the base branch "
+        "and close the run there in one more commit"
+    ) in ending
 
 
-def test_manifest_says_the_sprint_branch_is_kept_and_the_tracker_is_mirrored_once():
+def test_manifest_says_the_sprint_branch_is_kept():
     ending = _end_of_run_paragraph()
 
     assert "`sprint/<n>` is kept (deleting it is the human's step)" in ending
-    assert "the tracker is mirrored once" in ending
-    assert "the base branch gets exactly one commit" in ending
+
+
+def test_manifest_says_the_work_item_is_reset_once_on_the_base_branch_after_both_closes():
+    ending = _end_of_run_paragraph()
+
+    assert (
+        "Only then, on the base branch, the work item is set back to `open` once (an item that is `in-progress`)"
+    ) in ending
+    assert (
+        "with the `files` provider the base branch gets the run close commit and the item commit, "
+        "with `youtrack` nothing is committed for it"
+    ) in ending
+    assert "the tracker is mirrored once" not in ending
+    assert "the base branch gets exactly one commit" not in ending
 
 
 def test_manifest_says_what_abort_and_abandon_refuse_before_leaving_the_sprint_branch():
@@ -124,14 +139,32 @@ def test_manifest_says_what_abort_and_abandon_refuse_before_leaving_the_sprint_b
 def test_manifest_says_a_closed_or_missing_base_copy_of_the_run_is_skipped_and_reported():
     ending = _end_of_run_paragraph()
 
-    assert "A copy of the run on the base branch that is already closed or missing is skipped, and the output says so" in ending
+    assert (
+        "A copy of the run on the base branch that is already closed or missing is skipped, and the output "
+        "says so; the work item is reset all the same"
+    ) in ending
 
 
 def test_manifest_gives_the_way_out_when_the_second_close_fails():
     ending = _end_of_run_paragraph()
 
-    assert "If the checkout or the second close fails after the first close, nothing is undone" in ending
-    assert "`git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch" in ending
+    assert (
+        "If the checkout or the second close fails after the first close, nothing is undone and the work item "
+        "is not reset yet"
+    ) in ending
+    assert (
+        "`git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch, which also "
+        "resets the work item, or `ccpr item set <id> --state open` when the copy there is already closed"
+    ) in ending
+
+
+def test_manifest_says_a_tracker_failure_of_the_reset_is_raised_last_and_names_item_set():
+    ending = _end_of_run_paragraph()
+
+    assert (
+        "A tracker failure of that reset is raised last, after both closes, and names "
+        "`ccpr item set <id> --state open`"
+    ) in ending
 
 
 def test_manifest_says_abandon_on_the_base_branch_names_the_sprint_branch_that_still_shows_the_run_open():
