@@ -246,11 +246,17 @@ uses the checked-out branch as integration branch and records it as
 `start_branch` in its session marker, so a restart notices a session that
 switched branches.
 
-**Planned: discarding a sprint** (IC-246). The three outcomes of a sprint
-are merge, fix on the sprint branch and run the gate again, or discard. A
-discarded sprint would leave the base branch untouched; the tracker is not
-quarantined, so the engine would list the items already `done` there and the
-human cleans up. Until then a sprint is thrown away by hand.
+**Discarding a sprint.** The three outcomes of a sprint are merge, fix on the
+sprint branch and run the gate again, or discard. `ccpr decide <id>
+discard-sprint` records the decision on the sprint branch, checks out the base
+branch and keeps `sprint/<n>`; the base branch gets no commit, and deleting the
+sprint branch is the human's step. The tracker is not quarantined: the engine
+lists the items already `done` there. With the `youtrack` provider they stay
+`done` and the human cleans up; with the `files` provider they live on the sprint
+branch and go with it, except the sprint's entry in `.ccpr-state/sprints.yml`,
+which `sprint start` committed on the base branch before the branch existed.
+`abort` of a three-failure decision and `ccpr runs abandon` during a sprint still
+leave the checkout on the sprint branch (IC-247).
 
 Protection in the autopilot: the headless sessions' allow-list contains no
 `git push` and only the commands of the build step; `acceptEdits` with

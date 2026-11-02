@@ -177,7 +177,7 @@ tried.
 `abort` is an option of a gate decision only. It opens after the third failed
 gate attempt in a row (`retry`, `pass-with-conditions`, `abort`). A
 `repeat: per-sprint` phase opens a different decision after its gate passes
-(`next-iteration`, `phase-complete`), and deciding it on the sprint branch merges the sprint into its base branch (below). To end a run that cannot go on, was
+(`next-iteration`, `phase-complete`, and `discard-sprint` while the run has a sprint branch). Deciding it on the sprint branch merges the sprint into its base branch, or with `discard-sprint` throws it away (below). To end a run that cannot go on, was
 started with the wrong recipe, or has a broken file, use `runs abandon`.
 
 ### 3.2.1 The sprint's end: the merge in `decide`
@@ -198,8 +198,39 @@ or the merge fails after the decision was recorded, the command exits `1` and
 says which branch is checked out and what to run by hand
 (`git checkout <base>`, `git merge --no-ff sprint/<name>`, after a
 `git merge --abort` if a merge is in progress); nothing is undone, and the
-decision stays recorded. Throwing a sprint away is not available yet: leave the
-sprint branch unmerged and check out the base branch by hand.
+decision stays recorded.
+
+### 3.2.2 Discarding a sprint: `discard-sprint`
+
+`ccpr decide <id> discard-sprint` is the third option of the same decision and
+is offered only while the run has a sprint branch. It refuses on the same
+conditions as the merge above (wrong checkout, dirty checkout, busy git,
+missing base branch), writing nothing, except that the base branch need not be
+merged into the sprint branch: nothing is merged. Otherwise it records the
+decision in one commit on `sprint/<name>` and checks out the base branch. The
+base branch gets no commit, and `sprint/<name>` is kept; deleting it is your
+step. If the checkout fails after the record, the command exits `1` with the
+branch that is checked out and `git checkout <base>` to finish; nothing is
+undone. The run on the base branch is back in the sprint phase without a sprint,
+as before `sprint start`, so you can start a new sprint.
+
+The command lists the sprint's items the tracker already reads as `done`. What
+that means depends on the work-item provider:
+
+| Provider | The finished items | What to do |
+| --- | --- | --- |
+| `youtrack` | stay `done` in the tracker, which the branch does not quarantine | clean them up in the tracker |
+| `files` | live in `.ccpr-state/workitems/` on the sprint branch and go with it; the base branch shows their state from before the sprint | nothing |
+
+With the `files` provider one trace stays on the base branch: `sprint start`
+committed the sprint's entry in `.ccpr-state/sprints.yml` there before the
+branch existed. It is not removed; delete the entry by hand if the sprint should
+not appear in the list.
+
+**Known limit.** `abort` of a three-failure gate decision and `ccpr runs
+abandon` during a sprint leave the checkout on `sprint/<name>`; nothing returns
+it to the base branch (follow-up item IC-247). Check the base branch out by hand
+afterwards.
 
 ### 3.3 Interruption of the close itself
 

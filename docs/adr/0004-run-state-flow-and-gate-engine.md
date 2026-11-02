@@ -217,15 +217,23 @@ branch that was checked out when `ccpr sprint start` created and checked out
 `sprint/<sprint name>`; it is reset together with `sprint`. A new engine-checked
 criterion type, `sprint-branch`, appended last to the exit criteria of
 `p5-sprint`, passes only on the run's sprint branch with `sprint_base` an
-ancestor of `HEAD`. A repeat decision (`next-iteration`, `phase-complete`)
+ancestor of `HEAD`. A repeat decision (`next-iteration`, `phase-complete`,
+and `discard-sprint`, which is offered only when the run has a sprint and a base)
 of a run with `sprint_base` is refused, with nothing written, unless the
 checkout is on the sprint branch; there it records the decision and
 then checks out the base and merges the sprint branch with `--no-ff`
 (`flow.apply_repeat_decision`); before it writes anything it refuses unless the
 checkout is clean and the base is merged into the sprint branch, and a failure
-after the record leaves everything as it is and names how to finish by hand. The
+after the record leaves everything as it is and names how to finish by hand. `discard-sprint` is applied by `flow.discard_sprint`:
+the same refusals except that the base need not be merged in, then the decision
+is recorded on the sprint branch and the base is checked out; nothing is merged,
+the base gets no commit and the sprint branch is kept. It lists the sprint's items
+the tracker reads as `done` (read before the write, so an unreachable tracker
+refuses it). A decision taken on the base branch, which does not know the sprint
+or its decision, looks the run's open decision up in the `sprint/*` branches and
+names the branch to check out. The
 runner's session marker gains `start_branch`; a marker without it keeps today's
-meaning. The runner itself is unchanged. Discarding a sprint is not part of this.
+meaning. The runner itself is unchanged.
 
 ## Consequences
 

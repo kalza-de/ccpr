@@ -110,7 +110,8 @@ Every item needs a milestone, or the P4 gate (`epic-planned`) fails.
 ## The sprint loop (P5)
 
 P5 repeats once per sprint. After each sprint's gate you decide: another
-sprint (`next-iteration`) or move on to P6 (`phase-complete`). The steps:
+sprint (`next-iteration`), move on to P6 (`phase-complete`), or throw the sprint
+away (`discard-sprint`). The steps:
 
 | Step | Needs you? | What happens |
 | --- | --- | --- |
@@ -325,8 +326,18 @@ on the sprint branch and then checks out the base branch and merges the sprint
 branch into it (`--no-ff`; the sprint branch is kept): the base branch gets the
 whole sprint only now, with your decision as the approval. It refuses before
 writing anything while the checkout is dirty or the base is not merged into the
-sprint branch. The next sprint's plan picks up the returned items. Throwing a
-sprint away instead of merging it is not available yet.
+sprint branch. The next sprint's plan picks up the returned items.
+
+`discard-sprint` merges nothing: it records your decision on the sprint branch,
+checks out the base branch and keeps `sprint/<name>`; the base branch gets no
+commit and deleting the sprint branch is up to you. It lists the sprint's items
+that already read `done`. With the `youtrack` provider they stay `done` in the
+tracker and you clean them up; with the `files` provider they went with the
+branch, so the base branch shows their state from before the sprint, but the
+sprint's entry in `.ccpr-state/sprints.yml` stays on the base branch. Known
+limit: `abort` of a three-failure decision or `ccpr runs abandon` during a sprint
+leaves the checkout on the sprint branch (IC-247). See
+[ending a run](../ending-a-run.md).
 
 ## P6 quality assurance
 

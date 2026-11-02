@@ -621,7 +621,7 @@ Resolves an open decision (ids look like `decision-1`).
 
 | Decision | Options |
 | --- | --- |
-| Repeat (after a `repeat: per-sprint` gate passed) | `next-iteration`, `phase-complete` |
+| Repeat (after a `repeat: per-sprint` gate passed) | `next-iteration`, `phase-complete`, and `discard-sprint` while the run has a sprint branch |
 | Phase or definition-of-done gate (after three failures) | `retry`, `pass-with-conditions`, `abort` |
 
 | Flag | Meaning |
@@ -647,6 +647,25 @@ Resolves an open decision (ids look like `decision-1`).
   names the checked-out branch and the git commands to finish. A run without
   `sprint_base` records the decision as before, on whatever branch is checked
   out.
+- `discard-sprint` (only offered while the run has a sprint branch) is taken on
+  the sprint branch like the other two, with the same refusals except that the
+  base need not be merged into the sprint branch. It records the decision on
+  `sprint/<name>` and checks out the base branch; the base gets no commit and
+  the sprint branch is kept (deleting it is up to you). Off the sprint branch it
+  exits `1` and names `git checkout sprint/<name>`. The output (and `--json`,
+  under `discarded`) lists the sprint's items already `done` in the tracker.
+  With the `youtrack` provider they stay `done` there and you clean them up; with
+  the `files` provider they went with the branch and the base shows their state
+  from before the sprint, but the sprint's entry in `.ccpr-state/sprints.yml`
+  stays on the base. If the checkout fails after the record it exits `1` with
+  how to finish by hand. Known limit: `abort` of a three-failure gate decision
+  and `ccpr runs abandon` during a sprint leave the checkout on `sprint/<name>`
+  (follow-up IC-247). Details: [ending a run](ending-a-run.md).
+- Taking a decision on the base branch while the run's sprint branch holds it
+  exits `1` with `unknown decision '<id>' on this checkout: it is recorded on the
+  sprint branch sprint/<name> of this run -- check it out first (git checkout
+  sprint/<name>), then decide again`. Without such a branch it stays `unknown
+  decision '<id>'`.
 - `retry` clears the decision and resets the attempt counter. `abort` closes the
   run (`result: aborted`) and sets the work item back to `open` under the same
   rules as `runs abandon`.
