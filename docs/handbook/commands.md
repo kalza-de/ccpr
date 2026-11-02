@@ -342,7 +342,8 @@ unseen. The `project-setup` recipe runs it when you ask for a mode.
   `defaultMode` in `.claude/settings.local.json`, and in auto mode the `ask`
   rule for `ccpr decide` still raised the permission prompt (checked by hand
   on 2026-11-02 on macOS with the interactive
-  [live checks](../../tools/live-checks/README.md)).
+  [live checks](../../tools/live-checks/README.md)). The `ask` rule for
+  `ccpr config permission-mode` itself was not part of this check.
 - A missing file is created with just that key. In an existing file every
   other entry stays as it is; an existing `permissions.defaultMode` is
   replaced and the output names the old value.
