@@ -340,7 +340,7 @@ def _url_key_error(tmp_path, key):
     _write_credentials(path, f"  '{key}':\n    token_env: X\n")
     doc, error = credentials.load_credentials_file(path)
     assert doc is None
-    return error
+    return error.replace(str(path), "")
 
 
 URL_KEY_WITH_SECRET = "https://user:secret@tracker.example.com"
