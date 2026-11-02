@@ -60,6 +60,7 @@ def test_decide_discard_sprint_json_names_the_branch_the_items_and_the_provider(
     assert discarded["provider"] == "files"
     assert [entry["id"] for entry in discarded["done_items"]] == [item]
     assert any("sprints.yml" in note for note in discarded["notes"])
+    assert not any("stay done in the tracker" in note for note in discarded["notes"])
 
 
 def test_decide_discard_sprint_with_the_youtrack_provider_says_the_items_stay_done_in_the_tracker():
