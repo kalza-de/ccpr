@@ -193,8 +193,8 @@ def branch_exists(repo_root, branch):
 
 def local_branches(repo_root, prefix):
     """The names of the local branches that start with `prefix`, sorted."""
-    names = run(repo_root, ["for-each-ref", "--format=%(refname:short)", f"refs/heads/{prefix}"])
-    return sorted(names.splitlines())
+    names = run(repo_root, ["for-each-ref", "--format=%(refname)", f"refs/heads/{prefix}"])
+    return sorted(name.removeprefix("refs/heads/") for name in names.splitlines())
 
 
 def show_ref_content(repo_root, ref, path):

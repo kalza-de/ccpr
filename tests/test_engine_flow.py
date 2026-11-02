@@ -1614,6 +1614,23 @@ def test_a_failing_branch_lookup_leaves_the_plain_unknown_decision_message(proje
     assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
+def test_a_tag_named_like_the_sprint_branch_does_not_change_the_branch_name_shown(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "tag", "sprint/APP-Sprint-1", "sprint/APP-Sprint-1")
+    git(project, "checkout", "-q", base)
+
+    assert gitops.local_branches(project, gitops.SPRINT_BRANCH_PREFIX) == ["sprint/APP-Sprint-1"]
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == (
+        f"unknown decision {decision_id!r} on this checkout: it is recorded on the sprint branch "
+        "sprint/APP-Sprint-1 of this run -- check it out first (git checkout sprint/APP-Sprint-1), "
+        "then decide again"
+    )
+
+
 def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_this_runs_decision(
     project, ccpr_root
 ):
