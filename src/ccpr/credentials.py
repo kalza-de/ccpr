@@ -1,8 +1,8 @@
 """Resolves a work-item tracker's bearer token from the user-local
 credentials file (`ccpr.schema.credentials.CredentialsFile`), keyed by the
-tracker's `base_url` after `normalize_base_url()` -- never from
-`ccpr.config.yml`. The repo config only names a host; the token source lives
-outside the repo, so a tampered config cannot pick which secret is read.
+tracker's instance name -- never from `ccpr.config.yml`. The repo config only
+names an instance; the host and the token source live outside the repo, so a
+tampered config cannot pick which secret is read nor where it is sent.
 
 `resolve_token()` is the one lookup every work-item provider goes through.
 `CredentialEntry` is re-exported so callers need not reach into
@@ -44,7 +44,7 @@ class ResolvedToken:
 
     value: str
     source_description: str  # e.g. "token file ~/.yt-token" or "$YOUTRACK_TOKEN"
-    base_url: str | None = None  # the tracker address the token is cleared for (from the entry for an instance)
+    base_url: str | None = None  # the tracker address the token is cleared for (from the entry)
 
 
 class CredentialsError(EngineError):
@@ -75,8 +75,8 @@ def normalize_base_url(base_url):
     """scheme + lowercased host + explicit/default port + path without a
     trailing slash.
 
-    Config `base_url`s and credentials keys are compared only in this form, so
-    equivalent spellings match and distinct entries never collide.
+    Two `base_url`s are compared only in this form (`ccpr config write` uses it
+    to tell a rebinding from a respelling), so equivalent spellings match.
 
     An IPv6 host keeps its brackets (`parts.hostname` strips them; without them
     `host:port` would be ambiguous).
@@ -145,32 +145,22 @@ def _verify_credentials_location(target, project_root):
     return None
 
 
-def _require_exactly_one(base_url, instance):
-    if (base_url is None) == (instance is None):
-        raise CredentialsError("exactly one of base_url or instance is required")
-
-
-def _label(base_url, instance):
-    """What messages call the tracker: its base_url, or the instance name -- never
-    the host a local entry holds.
+def _label(instance):
+    """What messages call the tracker: the instance name -- never the host the
+    local entry holds.
     """
-    return base_url if base_url is not None else f"instance {instance!r}"
+    return f"instance {instance!r}"
 
 
-def _locate(credentials_file, base_url, instance):
-    """`(effective_base_url, entry)`, `entry` being `None` when nothing is filed.
+def _entry_for(credentials_file, instance):
+    """The entry keyed by exactly `instance`, or `None` when nothing is filed.
 
-    An instance finds only the entry keyed by exactly that name (the base_url comes
-    from the entry); a base_url finds only the entry keyed by its normalized form.
-    A key is never both: an instance name cannot contain ':' or '/'.
-
-    Raises `ValueError` for a base_url that `normalize_base_url()` refuses.
+    Only name-shaped keys are instance entries, so a URL given as the
+    "instance" finds nothing.
     """
-    if instance is not None:
-        # Only name-shaped keys are instance entries; a url-shaped "instance" must not reach a url-keyed one.
-        entry = credentials_file.credentials.get(instance) if INSTANCE_NAME_RE.match(instance) else None
-        return (entry.base_url if entry is not None else None), entry
-    return base_url, credentials_file.credentials.get(normalize_base_url(base_url))
+    if not INSTANCE_NAME_RE.match(instance):
+        return None
+    return credentials_file.credentials.get(instance)
 
 
 def load_credentials_file(path=None, *, project_root=None):
@@ -194,50 +184,37 @@ def load_credentials_file(path=None, *, project_root=None):
     return result.document, None
 
 
-def resolve_token(base_url=None, *, instance=None, path=None, project_root=None):
+def resolve_token(instance, *, path=None, project_root=None):
     """Returns `(ResolvedToken, None)` or `(None, error_message)`. The message
-    never contains a secret value. Exactly one of `base_url` (the entry keyed by
-    its normalized form) or `instance` (the entry keyed by that name, which then
-    holds the base_url) names the tracker.
+    never contains a secret value. `instance` names the entry (keyed by that
+    name) that holds the tracker's `base_url` and its token source.
 
     Raises `CredentialsError` (not the tuple) when the token would not be sent
-    to the host the credentials entry names (`base_url_shape_problem()`) or over
-    a safe transport, so no caller can log-and-ignore it: deny-by-default
-    for every scheme except `https`; plain `http` only to a loopback host, or a
-    literal private IP whose entry sets `allow_insecure_http: true`.
+    to the host the entry names (`base_url_shape_problem()`) or over a safe
+    transport, so no caller can log-and-ignore it: deny-by-default for every
+    scheme except `https`; plain `http` only to a loopback host, or a literal
+    private IP whose entry sets `allow_insecure_http: true`.
 
-    This is the actual security boundary -- it applies even when `base_url` did
-    not come from a schema-validated config, and to the base_url stored in an
-    instance's entry. Messages about an instance name the instance, not its host.
+    This is the actual security boundary. The returned `base_url` is the one
+    checked here, from the same read that yields the token. Messages name the
+    instance, not its host.
     """
-    _require_exactly_one(base_url, instance)
-    label = _label(base_url, instance)
-    # Not a duplicate of the check inside normalize_base_url(): that one raises
-    # ValueError (callers there fail closed in their own idiom, here it would
-    # become an error tuple), this one must raise CredentialsError so no caller
-    # can log-and-ignore a misleading address.
-    problem = base_url_shape_problem(base_url) if base_url is not None else None
-    if problem is not None:
-        raise CredentialsError(f"refusing to send a token to {base_url!r}: base_url {problem}")
-
+    label = _label(instance)
     credentials_file, error = load_credentials_file(path, project_root=project_root)
     if error is not None:
         return None, error
 
-    try:
-        effective_base_url, entry = _locate(credentials_file, base_url, instance)
-    except ValueError as exc:
-        return None, f"malformed base_url {base_url!r}: {exc}"
-
+    entry = _entry_for(credentials_file, instance)
     target = Path(path) if path is not None else credentials_path()
     if entry is None:
         return None, f"no credentials for {label}; run `ccpr config write --answers <file>` to add them (checked {target})"
 
-    problem = base_url_shape_problem(effective_base_url)
+    base_url = entry.base_url
+    problem = base_url_shape_problem(base_url)
     if problem is not None:
         raise CredentialsError(f"refusing to send a token to {label}: base_url {problem} (checked {target})")
 
-    scheme = urlsplit(effective_base_url).scheme
+    scheme = urlsplit(base_url).scheme
     if scheme != "https":
         if scheme != "http":
             raise CredentialsError(
@@ -245,7 +222,7 @@ def resolve_token(base_url=None, *, instance=None, path=None, project_root=None)
                 f"base_url must be https, or plain http to a loopback host or a literal private IP "
                 f"(checked {target})"
             )
-        kind = classify_plain_http_host(effective_base_url)
+        kind = classify_plain_http_host(base_url)
         if kind is None:
             raise CredentialsError(
                 f"{label}: refusing to send a token over plain http -- base_url must be https, a "
@@ -259,33 +236,28 @@ def resolve_token(base_url=None, *, instance=None, path=None, project_root=None)
 
     resolved, error = _resolve_entry(entry)
     if resolved is not None:
-        resolved = dataclasses.replace(resolved, base_url=effective_base_url)
+        resolved = dataclasses.replace(resolved, base_url=base_url)
     return resolved, error
 
 
-def insecure_http_warning(base_url=None, *, instance=None, path=None, project_root=None):
-    """A warning line if the tracker's base_url is plain http to a literal private
+def insecure_http_warning(instance, *, path=None, project_root=None):
+    """A warning line if the instance's base_url is plain http to a literal private
     IP *and* its entry sets `allow_insecure_http: true`, else `None`.
 
     Display only (`ccpr config show`, session-start brief): never raises, and a
     broken credentials file degrades to `None`. The gate is `resolve_token()`.
-    An instance is named in the line, its host is not.
+    The instance is named in the line, its host is not.
     """
-    if (base_url is None) == (instance is None):
-        return None
     credentials_file, error = load_credentials_file(path, project_root=project_root)
     if error is not None:
         return None
-    try:
-        effective_base_url, entry = _locate(credentials_file, base_url, instance)
-    except ValueError:
-        return None
+    entry = _entry_for(credentials_file, instance)
     if entry is None or not entry.allow_insecure_http:
         return None
-    if classify_plain_http_host(effective_base_url) != "private-ip":
+    if classify_plain_http_host(entry.base_url) != "private-ip":
         return None
     target = Path(path) if path is not None else credentials_path()
-    return f"token is sent unencrypted to {_label(base_url, instance)} (allow_insecure_http in {target})"
+    return f"token is sent unencrypted to {_label(instance)} (allow_insecure_http in {target})"
 
 
 def describe_credential_source(entry):
@@ -319,43 +291,34 @@ def _resolve_entry(entry):
     return ResolvedToken(value, describe_credential_source(entry)), None
 
 
-def has_credential(base_url=None, *, instance=None, path=None, project_root=None):
-    """`(True, source_description)` or `(False, None)`: whether an entry exists
-    for the `base_url` or `instance`, without resolving the token.
-
-    Raises `CredentialsError` if the credentials file exists but fails to load
-    (a broken setup must not read as "not configured"). An unparseable
-    `base_url` yields `(False, None)`: it can never match an entry.
-    """
-    _require_exactly_one(base_url, instance)
+def _load_or_raise(path, project_root):
     credentials_file, error = load_credentials_file(path, project_root=project_root)
     if error is not None:
         raise CredentialsError(error)
-    try:
-        _effective_base_url, entry = _locate(credentials_file, base_url, instance)
-    except ValueError:
-        return False, None
+    return credentials_file
+
+
+def has_credential(instance, *, path=None, project_root=None):
+    """`(True, source_description)` or `(False, None)`: whether an entry exists
+    for the `instance`, without resolving the token.
+
+    Raises `CredentialsError` if the credentials file exists but fails to load
+    (a broken setup must not read as "not configured").
+    """
+    entry = _entry_for(_load_or_raise(path, project_root), instance)
     if entry is None:
         return False, None
     return True, describe_credential_source(entry)
 
 
-def resolve_login(base_url=None, *, instance=None, path=None, project_root=None):
-    """The person's tracker login from the `base_url`'s or `instance`'s entry, or
-    `None` when the entry has none or there is no entry (an unparseable `base_url`
-    can never match one).
+def resolve_login(instance, *, path=None, project_root=None):
+    """The person's tracker login from the `instance`'s entry, or `None` when the
+    entry has none or there is no entry.
 
     Raises `CredentialsError` if the credentials file exists but fails to load,
     like `has_credential()`.
     """
-    _require_exactly_one(base_url, instance)
-    credentials_file, error = load_credentials_file(path, project_root=project_root)
-    if error is not None:
-        raise CredentialsError(error)
-    try:
-        _effective_base_url, entry = _locate(credentials_file, base_url, instance)
-    except ValueError:
-        return None
+    entry = _entry_for(_load_or_raise(path, project_root), instance)
     return entry.login if entry is not None else None
 
 
@@ -365,45 +328,29 @@ def filed_instance_base_url(instance, *, path=None, project_root=None):
     Lets `ccpr config write` tell the human that a write rebinds an instance to
     another host. Raises `CredentialsError` if the file fails to load.
     """
-    credentials_file, error = load_credentials_file(path, project_root=project_root)
-    if error is not None:
-        raise CredentialsError(error)
-    return _locate(credentials_file, None, instance)[0]
+    entry = _entry_for(_load_or_raise(path, project_root), instance)
+    return entry.base_url if entry is not None else None
 
 
-def upsert_credential(base_url, entry, *, instance=None, path=None, project_root=None):
-    """Add or replace the entry for `base_url`'s normalized key -- or, for an
-    `instance`, the entry keyed by that name, which must carry the `base_url` (a
-    base_url-keyed entry must not) -- keeping all other entries. Returns the path
-    written.
+def upsert_credential(instance, entry, *, path=None, project_root=None):
+    """Add or replace the entry keyed by `instance`, which must carry the
+    `base_url`, keeping all other entries. Returns the path written.
 
     An `entry` without a `login` keeps the one already filed under the same key.
 
-    Raises `CredentialsError` for an invalid `entry`, an unparseable `base_url`,
-    an existing file that fails to load, or a location
-    `_verify_credentials_location()` refuses; nothing is written in these cases.
+    Raises `CredentialsError` for an invalid `entry` or `instance`, an existing
+    file that fails to load, or a location `_verify_credentials_location()`
+    refuses; nothing is written in these cases.
     File and directory get `0600`/`0700` (POSIX): the file holds a token
     *source*, which deserves the same handling as a secret.
     """
-    _require_exactly_one(base_url, instance)
     issues = entry.validate()
     if issues:
         raise CredentialsError("; ".join(issues))
-
-    if instance is not None:
-        key = _instance_key(instance, entry)
-    else:
-        if entry.base_url is not None:
-            raise CredentialsError("an entry keyed by a base_url must not carry a 'base_url' of its own")
-        try:
-            key = normalize_base_url(base_url)
-        except ValueError as exc:
-            raise CredentialsError(f"malformed base_url {base_url!r}: {exc}") from exc
+    key = _instance_key(instance, entry)
 
     target = Path(path) if path is not None else credentials_path()
-    credentials_file, error = load_credentials_file(target, project_root=project_root)
-    if error is not None:
-        raise CredentialsError(error)
+    credentials_file = _load_or_raise(target, project_root)
 
     updated_entries = dict(credentials_file.credentials)
     existing = updated_entries.get(key)

@@ -127,27 +127,9 @@
           "type": "string",
           "description": "project key/id within the tracker"
         },
-        "base_url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "base URL of the tracker instance; exactly one of base_url/instance"
-        },
         "instance": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "name of an entry in the user-local credentials file that holds the base URL"
+          "type": "string",
+          "description": "name of the entry in the user-local credentials file that holds the base URL"
         },
         "type_map": {
           "anyOf": [
@@ -234,9 +216,10 @@
       },
       "additionalProperties": false,
       "required": [
-        "project"
+        "project",
+        "instance"
       ],
-      "description": "Connection details for the youtrack work-item provider.\n\nDeliberately carries no credential fields. `ccpr.config.yml` is\nversioned and reviewed like any other repo file, so a config that\ncould name an environment variable or file path as a token source\nwould let a tampered config send that content as a bearer token to\nwhatever `base_url` it named. The token source lives in a\nuser-local credentials file instead (see `ccpr.credentials`),\nbound to this exact `base_url` after normalisation;\n`token_env`/`token_file` are rejected hard here, with no\ncompatibility shim, via `_removed_fields` below.\n\nInstead of a `base_url`, a config may name a symbolic `instance`: the\nhost then lives only in the user-local credentials file, under that\nname, so the versioned config holds no tracker host and can only pick\namong the user's own local entries."
+      "description": "Connection details for the youtrack work-item provider.\n\nDeliberately carries no credential fields. `ccpr.config.yml` is\nversioned and reviewed like any other repo file, so a config that\ncould name an environment variable or file path as a token source\nwould let a tampered config send that content as a bearer token to\nwhatever host it named. The token source and the host live in a\nuser-local credentials file instead (see `ccpr.credentials`), in the\nentry keyed by `instance`; `token_env`/`token_file` and `base_url` are\nrejected hard here, with no compatibility shim, via `_removed_fields`\nbelow. So the versioned config holds no tracker host and can only pick\namong the user's own local entries."
     },
     "ProjectMeta": {
       "type": "object",

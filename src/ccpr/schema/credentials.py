@@ -3,8 +3,8 @@
 
 Never part of a project's own repo, and therefore never scanned by
 `ccpr check` or listed in `ccpr.schema.jsonschema_gen.SCHEMA_REGISTRY`
--- it lives outside any project, keyed by tracker `base_url` after
-`ccpr.credentials.normalize_base_url()`.
+-- it lives outside any project, keyed by the instance name that
+`work_items.youtrack.instance` names.
 """
 
 import re
@@ -16,9 +16,8 @@ MAX_LOGIN_LENGTH = 100
 
 _ENV_VAR_NAME_RE = re.compile(r"\A[A-Za-z_][A-Za-z0-9_]*\Z")
 
-# A symbolic tracker name (`work_items.youtrack.instance`) and the key of a
-# name-keyed entry below. Never contains ':' or '/', so it can not collide with
-# a normalized base_url key.
+# A symbolic tracker name (`work_items.youtrack.instance`) and the only valid
+# key of an entry below. Never contains ':' or '/', so a URL is never one.
 INSTANCE_NAME_RE = re.compile(r"\A[A-Za-z0-9_-]+\Z")
 
 
@@ -39,8 +38,9 @@ class CredentialEntry:
     # (the token belongs to a shared account, not to a person). Not checked
     # against the tracker when stored.
     login: str | None = None
-    # The tracker's address. Only for an entry keyed by an instance name, where
-    # it is the one place the host lives (a base_url-keyed entry IS its address).
+    # The tracker's address: the one place the host lives. Optional on the
+    # dataclass because `ccpr config write` answers (`youtrack_credentials`)
+    # reuse it before the key is known; `CredentialsFile.validate` requires it.
     base_url: str | None = None
 
     def validate(self):
@@ -56,22 +56,26 @@ class CredentialEntry:
         return []
 
 
+_URL_KEY_HINT = (
+    "its key is not an instance name -- delete the entry, or set `instance` in ccpr.config.yml "
+    "and run `ccpr config write` to file it under that name"
+)
+
+
 @dataclass
 class CredentialsFile:
-    """Top-level `credentials.yml`: normalized `base_url` or instance name ->
-    `CredentialEntry`. Defaults to empty so a new or missing file needs no
-    special-casing.
+    """Top-level `credentials.yml`: instance name -> `CredentialEntry`.
+    Defaults to empty so a new or missing file needs no special-casing.
     """
 
-    # Key: a normalized base_url, or an instance name (`INSTANCE_NAME_RE`) whose entry carries the base_url.
+    # Key: an instance name (`INSTANCE_NAME_RE`); its entry carries the base_url.
     credentials: dict[str, CredentialEntry] = field(default_factory=dict)
 
     def validate(self):
         issues = []
         for key, entry in self.credentials.items():
-            if INSTANCE_NAME_RE.match(key):
-                if entry.base_url is None:
-                    issues.append(f"credentials.{key}: an entry keyed by an instance name needs a 'base_url'")
-            elif entry.base_url is not None:
-                issues.append(f"credentials.{key}: 'base_url' is only allowed in an entry keyed by an instance name")
+            if not INSTANCE_NAME_RE.match(key):
+                issues.append(f"credentials.{key}: {_URL_KEY_HINT}")
+            elif entry.base_url is None:
+                issues.append(f"credentials.{key}: an entry keyed by an instance name needs a 'base_url'")
         return issues

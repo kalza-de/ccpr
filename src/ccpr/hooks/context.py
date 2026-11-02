@@ -251,7 +251,7 @@ def insecure_http_warning_line(project_root):
     if config is None or config.work_items.provider != "youtrack" or config.work_items.youtrack is None:
         return None
     youtrack = config.work_items.youtrack
-    return credentials.insecure_http_warning(youtrack.base_url, instance=youtrack.instance, project_root=project_root)
+    return credentials.insecure_http_warning(youtrack.instance, project_root=project_root)
 
 
 def self_test_warning_lines(project_root, data_root):

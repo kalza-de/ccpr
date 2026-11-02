@@ -17,16 +17,16 @@ Checks:
 - `ccpr.config.yml`: absent -> `info` (a later recipe creates it); present ->
   must validate.
 - work-item provider: `files` -> its state directory exists or is created
-  lazily; `youtrack` -> a token resolves for its `base_url`/`instance` from the user-local
+  lazily; `youtrack` -> a token resolves for its `instance` from the user-local
   credentials file and (unless `quick`) the API answers. Never falls back to
   `files` on a youtrack problem: that would hide a broken provider behind
   wrong data.
 
-Only `youtrack.base_url` or `youtrack.instance` is read from the project config;
-which secret is sent is resolved from the user-local credentials file bound to
-that URL, or to the named instance's own stored URL (see
-`ccpr.credentials` and docs/adr/0003-credentials-outside-the-repository.md). No
-redirect away from `base_url` is followed
+Only `youtrack.instance` is read from the project config; which secret is
+sent, and to which host, is resolved from the user-local credentials entry of
+that name (see `ccpr.credentials` and
+docs/adr/0003-credentials-outside-the-repository.md). No
+redirect away from the entry's `base_url` is followed
 (`ccpr.engine.workitems.http.NoRedirectHandler`) and the token never appears in
 a message.
 """
@@ -255,9 +255,7 @@ def _check_files_provider(project_root):
 
 def _check_youtrack_provider(youtrack, project_root):
     try:
-        resolved, token_error = credentials.resolve_token(
-            youtrack.base_url, instance=youtrack.instance, project_root=project_root
-        )
+        resolved, token_error = credentials.resolve_token(youtrack.instance, project_root=project_root)
     except credentials.CredentialsError as exc:
         # resolve_token() raises for plain http to a non-loopback host without
         # the allow_insecure_http opt-in; report it as an ordinary failing check.
@@ -282,11 +280,9 @@ def _check_youtrack_provider(youtrack, project_root):
 
 
 def _checking_target(youtrack, resolved):
-    """The tracker as named in the config; for an instance also the host the
-    local entry stores, so the human sees where the secret goes before it is sent.
+    """The tracker as named in the config plus the host the local entry stores,
+    so the human sees where the secret goes before it is sent.
     """
-    if youtrack.instance is None:
-        return youtrack.label
     return f"{youtrack.label} ({resolved.base_url})"
 
 

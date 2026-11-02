@@ -77,7 +77,7 @@ def test_no_config_is_a_usage_error_naming_the_project_root(tmp_path, capsys):
 
 
 def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_path, capsys):
-    # IC-58: the youtrack provider is implemented, but a base_url +
+    # IC-58: the youtrack provider is implemented, but an instance +
     # project alone isn't enough to construct it -- type/state/priority
     # mapping is required (see YouTrackWorkItemProvider's own
     # docstring), so this is still an engine-level "no usable provider"
@@ -88,7 +88,7 @@ def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_pat
         "work_items:\n"
         "  provider: youtrack\n"
         "  youtrack:\n"
-        "    base_url: https://youtrack.invalid\n"
+        "    instance: tracker-1\n"
         "    project: CCP\n"
         "companion_level: phase\n",
         encoding="utf-8",

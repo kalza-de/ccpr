@@ -171,6 +171,11 @@ def _validate_hostname(base_url):
         raise WorkItemValidationError(f"base_url: {base_url!r} has no parseable hostname")
 
 
+# The address a client built with the `token=` test seam talks to: no
+# credentials entry is read there, so no real host is involved.
+_TEST_SEAM_BASE_URL = "https://tracker.example.com"
+
+
 class _YouTrackClient:
     """What reaching the tracker needs: the validated project/base_url, the
     token resolved through `ccpr.credentials` (never passed in by a caller
@@ -184,8 +189,6 @@ class _YouTrackClient:
         needs no credentials, only a request does.
         """
         _validate_id_shape("project", config.project)
-        if config.base_url is not None:
-            _validate_hostname(config.base_url)
 
         self._project_root = project_root
         self._config = config
@@ -195,19 +198,18 @@ class _YouTrackClient:
     # -- token / transport -------------------------------------------
 
     def _resolve_endpoint(self):
-        """`(base_url, token)`. For an `instance` config the base_url is the one
-        the local credentials entry stores, checked in the same lookup that
+        """`(base_url, token)`. The base_url is the one the local credentials entry
+        of the configured instance stores, checked in the same lookup that
         clears the token for it, so the two cannot come from different reads.
+        The `token=` test seam answers with `_TEST_SEAM_BASE_URL` instead.
         """
         if self._token_override is not None:
-            return self._config.base_url, self._token_override
+            return _TEST_SEAM_BASE_URL, self._token_override
         # resolve_token() raises CredentialsError for a base_url it refuses
         # to send a token over; fold it into WorkItemError like every other
         # resolution/transport failure. Its message never holds the token.
         try:
-            resolved, error = resolve_token(
-                self._config.base_url, instance=self._config.instance, project_root=self._project_root
-            )
+            resolved, error = resolve_token(self._config.instance, project_root=self._project_root)
         except CredentialsError as exc:
             raise WorkItemError(f"could not resolve a youtrack token: {exc}") from exc
         if error is not None:
@@ -297,9 +299,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         if self._login_override is not None:
             return self._login_override
         try:
-            return credentials.resolve_login(
-                self._config.base_url, instance=self._config.instance, project_root=self._project_root
-            ) or None
+            return credentials.resolve_login(self._config.instance, project_root=self._project_root) or None
         except CredentialsError as exc:
             raise WorkItemError(f"could not read the youtrack login: {exc}") from exc
 

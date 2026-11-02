@@ -170,17 +170,16 @@ from the project's own config.
   `ccpr.schema.config.SetupAnswers` and the credentials file's own
   schema reject a literal `token` field outright.
 - **A youtrack token source never goes into `ccpr.config.yml`.** Since
-  IC-45, `ccpr.config.yml`'s `youtrack` block carries `base_url` (or
-  `instance`),
+  IC-45, `ccpr.config.yml`'s `youtrack` block carries `instance`,
   `project`, the maps, `milestone_mode` and `sprint_field`, never a token
   source -- a `token_env`/`token_file` there is rejected
   hard, with no compatibility shim. The token source instead goes to
   the answers file's `youtrack_credentials` field; `ccpr config write`
   sends it to the user-local credentials file (`ccpr.credentials`,
-  `~/.config/ccpr/credentials.yml` by default), bound to the exact
-  `base_url` being configured (or, for an `instance` config, under that
-  name together with the `base_url` the answers give), and reports where
-  that file lives.
+  `~/.config/ccpr/credentials.yml` by default), under the `instance` name
+  together with the `base_url` the answers give, and reports where that
+  file lives. A `base_url` in the `youtrack` block is refused, so the
+  committed config never names the tracker host.
   `ccpr.config.yml` is versioned and reviewed like code -- whoever can
   edit it can also change `.ccpr-local/` and `.claude/` (settings, hooks,
   rules), so it must never be able to name an arbitrary secret and host

@@ -36,6 +36,11 @@ _RENAMED_RECIPE_CONFIG_KEYS = {
     "default_recipe": _DEFAULT_RECIPE_REMOVED_REASON,
 }
 
+_BASE_URL_FIELD_REMOVED_REASON = (
+    "base_url is no longer allowed in ccpr.config.yml -- the tracker host lives only in your user-local "
+    "credentials file; name the tracker with `instance` and run `ccpr config write --answers <file>` to file its host there"
+)
+
 _TOKEN_FIELD_REMOVED_REASON = (
     "no longer allowed in ccpr.config.yml -- a token source now lives in your "
     "user-local credentials file, outside the repo; run `ccpr config write --answers <file>` to set it"
@@ -57,36 +62,26 @@ class YouTrackConfig:
     versioned and reviewed like any other repo file, so a config that
     could name an environment variable or file path as a token source
     would let a tampered config send that content as a bearer token to
-    whatever `base_url` it named. The token source lives in a
-    user-local credentials file instead (see `ccpr.credentials`),
-    bound to this exact `base_url` after normalisation;
-    `token_env`/`token_file` are rejected hard here, with no
-    compatibility shim, via `_removed_fields` below.
-
-    Instead of a `base_url`, a config may name a symbolic `instance`: the
-    host then lives only in the user-local credentials file, under that
-    name, so the versioned config holds no tracker host and can only pick
+    whatever host it named. The token source and the host live in a
+    user-local credentials file instead (see `ccpr.credentials`), in the
+    entry keyed by `instance`; `token_env`/`token_file` and `base_url` are
+    rejected hard here, with no compatibility shim, via `_removed_fields`
+    below. So the versioned config holds no tracker host and can only pick
     among the user's own local entries.
     """
 
     project: str  # project key/id within the tracker
-    base_url: str | None = None  # base URL of the tracker instance; exactly one of base_url/instance
-    instance: str | None = None  # name of an entry in the user-local credentials file that holds the base URL
+    instance: str  # name of the entry in the user-local credentials file that holds the base URL
 
     _removed_fields = {
+        "base_url": _BASE_URL_FIELD_REMOVED_REASON,
         "token_env": _TOKEN_FIELD_REMOVED_REASON,
         "token_file": _TOKEN_FIELD_REMOVED_REASON,
     }
 
     def validate(self):
         issues = []
-        if (self.base_url is None) == (self.instance is None):
-            issues.append("exactly one of 'base_url' or 'instance' is required")
-        if self.base_url is not None:
-            scheme_issue = validate_base_url_scheme(self.base_url)
-            if scheme_issue:
-                issues.append(scheme_issue)
-        if self.instance is not None and not INSTANCE_NAME_RE.match(self.instance):
+        if not INSTANCE_NAME_RE.match(self.instance):
             issues.append(
                 f"instance: must match {INSTANCE_NAME_RE.pattern} (letters, digits, underscore, hyphen only), "
                 f"got {self.instance!r}"
@@ -100,10 +95,10 @@ class YouTrackConfig:
 
     @property
     def label(self):
-        """What to call the tracker in messages: its `base_url`, or `instance
-        '<name>'` -- never the host a local entry holds.
+        """What to call the tracker in messages: `instance '<name>'` -- never
+        the host a local entry holds.
         """
-        return self.base_url if self.base_url is not None else f"instance {self.instance!r}"
+        return f"instance {self.instance!r}"
 
     # type_map/state_map/priority_map: ccpr value -> tracker value, e.g.
     # {"epic": "Epic"}. None means "not configured yet"; the provider
@@ -297,8 +292,7 @@ class SetupAnswers:
     loader rejects a raw token in an answers file the same way.
     `youtrack_credentials` never reaches `ccpr.config.yml`: it is written
     to the user-local credentials file, keyed by
-    `work_items.youtrack.base_url`, or by `work_items.youtrack.instance`, in
-    which case it carries the `base_url` itself (and otherwise must not).
+    `work_items.youtrack.instance` and carries the tracker's `base_url`.
     """
 
     work_items: WorkItemsConfig
@@ -320,11 +314,7 @@ class SetupAnswers:
         if self.youtrack_credentials is None or youtrack is None:
             return []
         entry_base_url = self.youtrack_credentials.base_url
-        if youtrack.instance is None:
-            if entry_base_url is not None:
-                return ["youtrack_credentials.base_url: only allowed when work_items.youtrack names an instance"]
-            return []
         if entry_base_url is None:
-            return ["youtrack_credentials.base_url: required when work_items.youtrack names an instance"]
+            return ["youtrack_credentials.base_url: required"]
         scheme_issue = validate_base_url_scheme(entry_base_url)
         return [f"youtrack_credentials.{scheme_issue}"] if scheme_issue else []

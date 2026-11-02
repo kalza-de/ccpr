@@ -312,7 +312,7 @@ def test_valid_config_with_files_provider_and_symlinked_workitems_dir_is_a_fail(
     assert "symlink" in workitems_result.message.lower()
 
 
-def _youtrack_config_text(base_url):
+def _youtrack_config_text(instance="tracker-1"):
     # Since IC-45, ccpr.config.yml never carries a token source -- see
     # ccpr.credentials for where token_env/token_file now live.
     return "\n".join(
@@ -321,7 +321,7 @@ def _youtrack_config_text(base_url):
             "work_items:",
             "  provider: youtrack",
             "  youtrack:",
-            f"    base_url: {base_url}",
+            f"    instance: {instance}",
             "    project: CCP",
             "companion_level: phase",
             "",
@@ -342,8 +342,7 @@ def credentials_dir(monkeypatch, tmp_path):
 
 
 def _write_credentials(directory, base_url, *, token_env=None, token_file=None, allow_insecure_http=None):
-    key = credentials.normalize_base_url(base_url)
-    lines = ["credentials:", f"  {key}:"]
+    lines = ["credentials:", "  tracker-1:", f"    base_url: {base_url}"]
     if token_env is not None:
         lines.append(f"    token_env: {token_env}")
     if token_file is not None:
@@ -365,7 +364,7 @@ def test_youtrack_provider_refuses_a_credentials_dir_inside_the_project(ccpr_roo
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text("https://youtrack.invalid"))
+    _write_project_config(project_root, _youtrack_config_text())
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(project_root / ".ccpr-secrets"))
 
     results = self_test(project_root, ccpr_root)
@@ -379,15 +378,36 @@ def test_youtrack_provider_with_no_matching_credentials_entry_is_a_fail(ccpr_roo
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text("https://youtrack.invalid"))
+    _write_project_config(project_root, _youtrack_config_text())
 
     results = self_test(project_root, ccpr_root)
 
     fails = _fails(results)
     assert any(r.id == "workitems-youtrack-token" for r in fails)
-    assert any("no credentials for https://youtrack.invalid" in r.message for r in fails)
+    assert any("no credentials for instance 'tracker-1'" in r.message for r in fails)
     assert any("ccpr config" in r.message for r in fails)
     # No network result should be attempted once the token can't be resolved.
+    assert _result(results, "workitems-youtrack-reachable") is None
+
+
+def test_youtrack_provider_with_a_url_keyed_credentials_entry_is_a_fail_naming_the_key(
+    ccpr_root, tmp_path, credentials_dir
+):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _youtrack_config_text())
+    _write_credentials(credentials_dir, "https://youtrack.example.com", token_env="CCPR_TEST_YT_TOKEN")
+    credentials_path = credentials_dir / "credentials.yml"
+    credentials_path.write_text(
+        credentials_path.read_text(encoding="utf-8") + "  https://youtrack.example.com:\n    token_env: X\n",
+        encoding="utf-8",
+    )
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    assert any(r.id == "workitems-youtrack-token" and "https://youtrack.example.com" in r.message for r in fails)
     assert _result(results, "workitems-youtrack-reachable") is None
 
 
@@ -395,7 +415,7 @@ def test_youtrack_provider_with_unset_token_env_is_a_fail(ccpr_root, tmp_path, m
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text("https://youtrack.invalid"))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, "https://youtrack.invalid", token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.delenv("CCPR_TEST_YT_TOKEN", raising=False)
 
@@ -413,7 +433,7 @@ def test_youtrack_provider_with_missing_token_file_is_a_fail(ccpr_root, tmp_path
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
     missing_token_path = tmp_path / "no-such-token-file"
-    _write_project_config(project_root, _youtrack_config_text("https://youtrack.invalid"))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, "https://youtrack.invalid", token_file=str(missing_token_path))
 
     results = self_test(project_root, ccpr_root)
@@ -429,7 +449,7 @@ def test_youtrack_provider_with_oversized_token_file_is_a_fail_not_a_big_read(cc
     _write_healthy_project(ccpr_root, project_root)
     token_path = tmp_path / "huge-token-file"
     token_path.write_text("x" * (8192 + 1), encoding="utf-8")
-    _write_project_config(project_root, _youtrack_config_text("https://youtrack.invalid"))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, "https://youtrack.invalid", token_file=str(token_path))
 
     results = self_test(project_root, ccpr_root)
@@ -449,7 +469,7 @@ def test_youtrack_provider_with_private_ip_http_base_url_without_opt_in_is_a_fai
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text("http://10.0.0.5:8080"))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, "http://10.0.0.5:8080", token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
 
@@ -472,8 +492,8 @@ def test_youtrack_provider_with_a_userinfo_base_url_fails_before_any_request(
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text("https://legit.invalid:443@evil.invalid"))
-    _write_credentials(credentials_dir, "https://evil.invalid", token_env="CCPR_TEST_YT_TOKEN")
+    _write_project_config(project_root, _youtrack_config_text())
+    _write_credentials(credentials_dir, "https://legit.invalid:443@evil.invalid", token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
 
     results = self_test(project_root, ccpr_root)
@@ -534,7 +554,7 @@ def test_youtrack_reachable_with_valid_token_is_ok(ccpr_root, tmp_path, monkeypa
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text(_base_url(youtrack_server)))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
 
@@ -551,7 +571,7 @@ def test_youtrack_reachable_prints_a_checking_line_with_host_and_token_source_no
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text(_base_url(youtrack_server)))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
 
@@ -575,7 +595,7 @@ def test_youtrack_reachable_with_401_is_a_fail_and_never_leaks_the_token(
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text(_base_url(youtrack_server)))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
 
@@ -593,7 +613,7 @@ def test_youtrack_reachable_with_404_is_a_fail(ccpr_root, tmp_path, monkeypatch,
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text(_base_url(youtrack_server)))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "irrelevant-token")
 
@@ -615,7 +635,7 @@ def test_youtrack_reachable_never_follows_a_redirect_off_base_url(
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text(_base_url(youtrack_server)))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
 
@@ -641,7 +661,7 @@ def test_youtrack_reachable_never_follows_a_redirect_for_an_http_base_url_with_t
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text(_base_url(youtrack_server)))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(
         credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN", allow_insecure_http=True
     )
@@ -668,7 +688,7 @@ def test_youtrack_token_with_an_embedded_newline_is_a_fail_and_never_leaks_the_t
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text(_base_url(youtrack_server)))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "secret-value\r\nX-Injected: evil")
 
@@ -691,7 +711,7 @@ def test_youtrack_unreachable_host_is_a_fail(ccpr_root, tmp_path, monkeypatch, c
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
     base_url = f"http://127.0.0.1:{closed_port}"
-    _write_project_config(project_root, _youtrack_config_text(base_url))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, base_url, token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "irrelevant-token")
 
@@ -711,7 +731,7 @@ def test_quick_mode_performs_no_network_access(ccpr_root, tmp_path, monkeypatch,
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
-    _write_project_config(project_root, _youtrack_config_text("https://192.0.2.1"))
+    _write_project_config(project_root, _youtrack_config_text())
     _write_credentials(credentials_dir, "https://192.0.2.1", token_env="CCPR_TEST_YT_TOKEN")
     monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "irrelevant-token")
 
@@ -744,7 +764,7 @@ def test_quick_mode_still_reports_config_validity(ccpr_root, tmp_path):
 
 
 def _instance_config_text(instance):
-    return _youtrack_config_text("X").replace("    base_url: X", f"    instance: {instance}")
+    return _youtrack_config_text(instance)
 
 
 def _write_named_credentials(directory, instance, base_url, token_env="CCPR_TEST_YT_TOKEN"):

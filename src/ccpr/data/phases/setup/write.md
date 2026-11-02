@@ -22,7 +22,7 @@ orchestrator directly.
    work_items:
      provider: youtrack            # or `files` (then no `youtrack:` block)
      youtrack:
-       base_url: https://youtrack.example.com
+       instance: tracker-1          # a name of your choosing; the host goes to youtrack_credentials
        project: CT
        type_map: {epic: Epic, story: Story, task: Task, bug: Bug}
        # ready: optional, a tracker state meaning "can be built without a human"
@@ -42,19 +42,22 @@ orchestrator directly.
    recipe_sources:
      - ../shared-recipes
    youtrack_credentials:           # goes to the user-local credentials file
+     base_url: https://youtrack.example.com
      token_env: YOUTRACK_TOKEN     # or `token_file: <path>` -- exactly one
      allow_insecure_http: false
    ```
 
-   **Instance form.** To keep the tracker host out of the committed
-   config, replace `base_url: <url>` with `instance: <name>` (letters,
-   digits, `_` and `-`) and give the host in the credentials answer:
-   `youtrack_credentials` then carries `base_url: <url>` next to its token
+   **Instance only.** The tracker is named by `instance: <name>` (letters,
+   digits, `_` and `-`), and the host goes in the credentials answer:
+   `youtrack_credentials` carries `base_url: <url>` next to its token
    source. `ccpr config write` files that host and token source under the
    name in the user-local credentials file and writes only the name into
-   `ccpr.config.yml`. With `base_url` in the config, the credentials answer
-   must not carry one. The answers file holds the host, so it stays outside
+   `ccpr.config.yml`. The answers file holds the host, so it stays outside
    the repo like any answers file.
+
+   **No `base_url` in the config.** A `base_url` in the `youtrack` block is
+   refused, and so is a user-local credentials file with an entry keyed by a
+   URL: delete that entry, then write again with `instance`.
 
    A `git_host` or `project_key` needs `project_type` (given in the
    answers or already in the config); otherwise the write is rejected.
@@ -80,8 +83,8 @@ orchestrator directly.
    and skip a-c: a write without them would drop them, since
    `work_items` is replaced as a whole.
    a. Write the answers without the maps (maps are optional in the
-      schema), with `youtrack_credentials` (its `base_url` too, in the
-      instance form), through steps 2-4.
+      schema), with `youtrack_credentials` (its `base_url` too), through
+      steps 2-4.
    b. Run `ccpr config propose-mappings --project <root>`. It reads
       `work_items.youtrack` from the written config, prints which token
       source it uses for which host on stderr, and prints a proposal

@@ -46,7 +46,7 @@ def test_get_provider_returns_a_youtrack_provider_for_youtrack_config(project):
     config = WorkItemsConfig(
         provider="youtrack",
         youtrack=YouTrackConfig(
-            base_url="https://youtrack.invalid",
+            instance="tracker-1",
             project="0-0",
             type_map={"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"},
             state_map={"open": "Open", "in-progress": "In Progress", "done": "Fixed", "wont-do": "Won't fix"},

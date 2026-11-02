@@ -2,7 +2,7 @@
 
 import pytest
 
-from ccpr.schema.config import ProjectConfig, SetupAnswers, YouTrackConfig
+from ccpr.schema.config import ProjectConfig, SetupAnswers
 from ccpr.schema.loader import load_dataclass
 
 VALID_FILES = {
@@ -32,14 +32,14 @@ def test_youtrack_provider_without_youtrack_block_is_rejected():
     assert any("youtrack" in i.reason.lower() for i in issues)
 
 
-def test_youtrack_provider_with_base_url_and_project_only_passes():
+def test_youtrack_provider_with_instance_and_project_only_passes():
     # Since IC-45, ccpr.config.yml never carries a token source itself
-    # -- base_url + project is a complete, valid youtrack block.
+    # -- instance + project is a complete, valid youtrack block.
     data = {
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"base_url": "https://example.invalid", "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "CCP"},
         },
         "companion_level": "phase",
     }
@@ -59,7 +59,7 @@ def test_youtrack_provider_with_token_env_in_repo_config_is_rejected_hard():
         "work_items": {
             "provider": "youtrack",
             "youtrack": {
-                "base_url": "https://example.invalid",
+                "instance": "tracker-1",
                 "project": "CCP",
                 "token_env": "YOUTRACK_TOKEN",
             },
@@ -80,7 +80,7 @@ def test_youtrack_provider_with_token_file_in_repo_config_is_rejected_hard():
         "work_items": {
             "provider": "youtrack",
             "youtrack": {
-                "base_url": "https://example.invalid",
+                "instance": "tracker-1",
                 "project": "CCP",
                 "token_file": "/run/secrets/youtrack",
             },
@@ -101,7 +101,7 @@ def test_youtrack_config_accepts_type_state_priority_maps_and_milestone_mode():
         "work_items": {
             "provider": "youtrack",
             "youtrack": {
-                "base_url": "https://example.invalid",
+                "instance": "tracker-1",
                 "project": "CCP",
                 "type_map": {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"},
                 "state_map": {"open": "Open", "in-progress": "In Progress", "done": "Fixed", "wont-do": "Won't fix"},
@@ -134,7 +134,7 @@ def test_youtrack_config_accepts_a_list_valued_map_entry():
         "work_items": {
             "provider": "youtrack",
             "youtrack": {
-                "base_url": "https://example.invalid",
+                "instance": "tracker-1",
                 "project": "CCP",
                 "priority_map": {
                     "critical": ["Critical", "Show-stopper"],
@@ -158,7 +158,7 @@ def test_youtrack_config_maps_and_milestone_mode_default_when_omitted():
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"base_url": "https://example.invalid", "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "CCP"},
         },
         "companion_level": "phase",
     }
@@ -178,7 +178,7 @@ def test_youtrack_config_rejects_an_unknown_milestone_mode():
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"base_url": "https://example.invalid", "project": "CCP", "milestone_mode": "auto"},
+            "youtrack": {"instance": "tracker-1", "project": "CCP", "milestone_mode": "auto"},
         },
         "companion_level": "phase",
     }
@@ -200,7 +200,7 @@ def test_youtrack_project_rejects_a_path_traversal_shape():
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"base_url": "https://example.invalid", "project": "PROJ/../../../admin/users"},
+            "youtrack": {"instance": "tracker-1", "project": "PROJ/../../../admin/users"},
         },
         "companion_level": "phase",
     }
@@ -220,7 +220,7 @@ def test_youtrack_project_rejects_a_trailing_newline_shape():
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"base_url": "https://example.invalid", "project": "PROJ\n"},
+            "youtrack": {"instance": "tracker-1", "project": "PROJ\n"},
         },
         "companion_level": "phase",
     }
@@ -237,7 +237,7 @@ def test_youtrack_project_accepts_typical_shapes(project):
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"base_url": "https://example.invalid", "project": project},
+            "youtrack": {"instance": "tracker-1", "project": project},
         },
         "companion_level": "phase",
     }
@@ -248,16 +248,7 @@ def test_youtrack_project_accepts_typical_shapes(project):
 
 
 def test_youtrack_base_url_must_be_https():
-    data = {
-        "version": 1,
-        "work_items": {
-            "provider": "youtrack",
-            "youtrack": {"base_url": "http://example.invalid", "project": "CCP"},
-        },
-        "companion_level": "phase",
-    }
-
-    instance, issues = load_dataclass(data, ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data("http://example.invalid"), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
@@ -265,16 +256,7 @@ def test_youtrack_base_url_must_be_https():
 
 @pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "[::1]"])
 def test_youtrack_base_url_allows_plain_http_for_loopback_hosts(host):
-    data = {
-        "version": 1,
-        "work_items": {
-            "provider": "youtrack",
-            "youtrack": {"base_url": f"http://{host}:8080", "project": "CCP"},
-        },
-        "companion_level": "phase",
-    }
-
-    instance, issues = load_dataclass(data, ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data(f"http://{host}:8080"), SetupAnswers)
 
     assert issues == []
 
@@ -283,13 +265,16 @@ def test_youtrack_base_url_allows_plain_http_for_loopback_hosts(host):
 
 
 def _youtrack_data(base_url):
+    """`ccpr config write` answers whose credentials entry carries `base_url`:
+    the one place a tracker host is still written, so where its shape is checked.
+    """
     return {
-        "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"base_url": base_url, "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "CCP"},
         },
         "companion_level": "phase",
+        "youtrack_credentials": {"token_env": "YOUTRACK_TOKEN", "base_url": base_url},
     }
 
 
@@ -311,7 +296,7 @@ def test_youtrack_base_url_allows_plain_http_for_a_literal_private_ip_host(base_
     # private-IP host -- whether a token is actually ever sent there
     # still depends on the user-local `allow_insecure_http` opt-in,
     # enforced separately at token-resolution time (ccpr.credentials).
-    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data(base_url), SetupAnswers)
 
     assert issues == []
 
@@ -331,7 +316,7 @@ def test_youtrack_base_url_rejects_plain_http_for_cgnat_shared_address_space(bas
     # arbitrary other customer behind the same carrier-grade NAT could
     # share that address, so it's no longer treated as "private"
     # enough for the plain-http exception.
-    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data(base_url), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
@@ -349,14 +334,14 @@ def test_youtrack_base_url_rejects_plain_http_for_cgnat_shared_address_space(bas
     ],
 )
 def test_youtrack_base_url_rejects_plain_http_just_outside_a_private_range(base_url):
-    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data(base_url), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
 
 
 def test_youtrack_base_url_rejects_plain_http_for_a_public_ip():
-    instance, issues = load_dataclass(_youtrack_data("http://8.8.8.8"), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data("http://8.8.8.8"), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
@@ -372,7 +357,7 @@ def test_youtrack_base_url_rejects_plain_http_for_a_public_ip():
     ],
 )
 def test_youtrack_base_url_rejects_plain_http_for_a_non_private_ipv6_address(base_url):
-    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data(base_url), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
@@ -382,14 +367,14 @@ def test_youtrack_base_url_rejects_plain_http_for_a_hostname_even_if_it_looks_li
     # No DNS resolution anywhere in this check -- a hostname that
     # merely embeds an IP-looking prefix must never be treated as the
     # literal IP itself.
-    instance, issues = load_dataclass(_youtrack_data("http://10.0.0.5.evil.com"), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data("http://10.0.0.5.evil.com"), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
 
 
 def test_youtrack_base_url_rejects_plain_http_for_an_ordinary_hostname():
-    instance, issues = load_dataclass(_youtrack_data("http://internal-tracker"), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data("http://internal-tracker"), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
@@ -399,7 +384,7 @@ def test_youtrack_base_url_rejects_an_ipv4_mapped_ipv6_private_address():
     # ::ffff:10.0.0.5 technically maps to a private IPv4 address, but
     # is a known IP-filter-bypass trick -- fail closed rather than
     # unwrap it.
-    instance, issues = load_dataclass(_youtrack_data("http://[::ffff:10.0.0.5]"), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data("http://[::ffff:10.0.0.5]"), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
@@ -409,7 +394,7 @@ def test_youtrack_base_url_rejects_a_private_ip_host_with_userinfo():
     # http://user@10.0.0.5 is a classic host-confusion vector -- fail
     # closed even though `urlsplit` unambiguously resolves the host to
     # a private IP here.
-    instance, issues = load_dataclass(_youtrack_data("http://x@10.0.0.5"), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data("http://x@10.0.0.5"), SetupAnswers)
 
     assert instance is None
     assert any("userinfo" in i.reason.lower() for i in issues)
@@ -419,7 +404,7 @@ def test_youtrack_base_url_rejects_a_malformed_ipv4_in_brackets():
     # http://[10.0.0.5] is malformed (brackets are IPv6-only per RFC
     # 3986) -- urlsplit() itself raises ValueError; the schema check
     # must turn that into a validation issue, not crash.
-    instance, issues = load_dataclass(_youtrack_data("http://[10.0.0.5]"), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data("http://[10.0.0.5]"), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
@@ -428,7 +413,7 @@ def test_youtrack_base_url_rejects_a_malformed_ipv4_in_brackets():
 def test_youtrack_base_url_rejects_a_loopback_host_with_userinfo():
     # L1 (security review): userinfo is a host-confusion vector on a
     # loopback host too, not only a private-IP one.
-    instance, issues = load_dataclass(_youtrack_data("http://x@127.0.0.1"), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data("http://x@127.0.0.1"), SetupAnswers)
 
     assert instance is None
     assert any("userinfo" in i.reason.lower() for i in issues)
@@ -439,7 +424,7 @@ def test_youtrack_base_url_rejects_an_invalid_port(base_url):
     # Orchestrator probe: urlsplit().port raises ValueError lazily for
     # a non-numeric or out-of-range port -- accessing .hostname alone
     # (the old check) never triggers that validation.
-    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data(base_url), SetupAnswers)
 
     assert instance is None
     assert any("https" in i.reason.lower() for i in issues)
@@ -452,7 +437,7 @@ def test_youtrack_base_url_rejects_an_ipv6_zone_id(base_url):
     # reports the address as being inside a private network -- must
     # not let an attacker-chosen interface name smuggle a host past
     # the private-IP check.
-    instance, issues = load_dataclass(_youtrack_data(base_url), ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_data(base_url), SetupAnswers)
 
     assert instance is None
     assert any("percent" in i.reason.lower() for i in issues)
@@ -543,7 +528,7 @@ def test_setup_answers_raw_token_field_under_youtrack_is_rejected_not_written():
         "work_items": {
             "provider": "youtrack",
             "youtrack": {
-                "base_url": "https://example.invalid",
+                "instance": "tracker-1",
                 "project": "CCP",
                 "token": "secret-value-that-must-never-be-written",
             },
@@ -588,10 +573,10 @@ def test_setup_answers_youtrack_credentials_with_token_env_loads():
     data = {
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"base_url": "https://example.invalid", "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "CCP"},
         },
         "companion_level": "phase",
-        "youtrack_credentials": {"token_env": "YOUTRACK_TOKEN"},
+        "youtrack_credentials": {"token_env": "YOUTRACK_TOKEN", "base_url": "https://youtrack.example.com"},
     }
 
     instance, issues = load_dataclass(data, SetupAnswers)
@@ -663,7 +648,7 @@ def test_default_recipe_is_rejected_as_removed(cls):
 
 
 def test_youtrack_config_sprint_field_defaults_to_sprints_and_is_configurable():
-    base = {"base_url": "https://example.invalid", "project": "CCP"}
+    base = {"instance": "tracker-1", "project": "CCP"}
 
     def load(youtrack):
         data = {
@@ -732,7 +717,7 @@ def test_a_login_in_the_repo_config_is_rejected(where):
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"base_url": "https://example.invalid", "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "CCP"},
         },
         "companion_level": "phase",
     }
@@ -760,9 +745,10 @@ def test_a_login_in_the_repo_config_is_rejected(where):
     ],
 )
 def test_youtrack_base_url_that_url_parsers_read_differently_is_rejected(base_url):
-    config = YouTrackConfig(base_url=base_url, project="CCP")
+    instance, issues = load_dataclass(_youtrack_data(base_url), SetupAnswers)
 
-    assert any("base_url" in issue for issue in config.validate())
+    assert instance is None
+    assert any("base_url" in i.reason for i in issues)
 
 
 # ------------------------------------------------- symbolic instance (IC-154)
@@ -776,28 +762,37 @@ def _youtrack_config_data(**youtrack_fields):
     }
 
 
-def test_youtrack_instance_without_base_url_passes():
+def _issue_text(issue):
+    return f"{issue.field_path}: {issue.reason}"
+
+
+def test_youtrack_with_a_valid_instance_only_passes():
     instance, issues = load_dataclass(_youtrack_config_data(instance="tracker-1"), ProjectConfig)
 
     assert issues == []
     assert instance.work_items.youtrack.instance == "tracker-1"
-    assert instance.work_items.youtrack.base_url is None
 
 
-def test_youtrack_with_both_base_url_and_instance_is_rejected():
-    data = _youtrack_config_data(base_url="https://example.invalid", instance="tracker-1")
+@pytest.mark.parametrize("with_instance", [False, True], ids=["base_url alone", "base_url next to instance"])
+def test_youtrack_with_a_base_url_is_refused_with_the_way_out_and_without_echoing_the_host(with_instance):
+    url = "https://youtrack.example.com"
+    fields = {"base_url": url, **({"instance": "tracker-1"} if with_instance else {})}
 
-    instance, issues = load_dataclass(data, ProjectConfig)
+    instance, issues = load_dataclass(_youtrack_config_data(**fields), ProjectConfig)
 
     assert instance is None
-    assert any("exactly one of" in i.reason and "base_url" in i.reason for i in issues)
+    text = " ".join(_issue_text(i) for i in issues if i.field_path.endswith("base_url"))
+    assert "base_url" in text
+    assert "instance" in text
+    assert "ccpr config write" in text
+    assert url not in " ".join(_issue_text(i) for i in issues)
 
 
-def test_youtrack_with_neither_base_url_nor_instance_is_rejected():
+def test_youtrack_with_neither_base_url_nor_instance_says_instance_is_required():
     instance, issues = load_dataclass(_youtrack_config_data(), ProjectConfig)
 
     assert instance is None
-    assert any("exactly one of" in i.reason and "instance" in i.reason for i in issues)
+    assert any("instance" in _issue_text(i) and "required" in _issue_text(i) for i in issues)
 
 
 @pytest.mark.parametrize("name", ["", "has space", "https://example.invalid", "a/b", "x\n", "name:1"])

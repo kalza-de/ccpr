@@ -72,7 +72,7 @@ def test_item_set_setup_error_is_reported_before_the_nothing_to_update_check(tmp
 
 
 def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_path, capsys):
-    # IC-58: the youtrack provider is implemented, but a base_url +
+    # IC-58: the youtrack provider is implemented, but an instance +
     # project alone isn't enough to construct it -- type/state/priority
     # mapping is required (see YouTrackWorkItemProvider's own
     # docstring), so this is still an engine-level "no usable provider"
@@ -83,7 +83,7 @@ def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_pat
         "work_items:\n"
         "  provider: youtrack\n"
         "  youtrack:\n"
-        "    base_url: https://youtrack.invalid\n"
+        "    instance: tracker-1\n"
         "    project: CCP\n"
         "companion_level: phase\n",
         encoding="utf-8",
@@ -492,7 +492,7 @@ def test_item_show_sanitizes_hostile_fix_version_names_in_the_error(project, cap
         }
 
     config = YouTrackConfig(
-        base_url="https://example.invalid",
+        instance="tracker-1",
         project="0-0",
         type_map={"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"},
         state_map={"open": "Open", "in-progress": "In Progress", "done": "Fixed", "wont-do": "Won't fix"},

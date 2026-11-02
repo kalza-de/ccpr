@@ -479,10 +479,10 @@ def test_config_status_line_offers_the_project_setup_recipe_when_missing(tmp_pat
 # ---------------------------------------------------------------------------
 
 
-def _write_youtrack_config(project, base_url):
+def _write_youtrack_config(project):
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        f"    base_url: {base_url}\n    project: CCP\ncompanion_level: step\n",
+        "    instance: tracker-1\n    project: CCP\ncompanion_level: step\n",
         encoding="utf-8",
     )
 
@@ -507,9 +507,11 @@ def test_insecure_http_warning_line_is_none_for_a_files_provider(tmp_path):
 def test_insecure_http_warning_line_is_none_without_the_opt_in(tmp_path, monkeypatch):
     project = tmp_path / "project"
     init_repo(project)
-    _write_youtrack_config(project, "http://10.0.0.5:8080")
+    _write_youtrack_config(project)
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))
-    credentials.upsert_credential("http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X"))
+    credentials.upsert_credential(
+        "tracker-1", credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080")
+    )
 
     assert context.insecure_http_warning_line(project) is None
 
@@ -517,24 +519,26 @@ def test_insecure_http_warning_line_is_none_without_the_opt_in(tmp_path, monkeyp
 def test_insecure_http_warning_line_shown_with_the_opt_in(tmp_path, monkeypatch):
     project = tmp_path / "project"
     init_repo(project)
-    _write_youtrack_config(project, "http://10.0.0.5:8080")
+    _write_youtrack_config(project)
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))
     credentials.upsert_credential(
-        "http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X", allow_insecure_http=True)
+        "tracker-1",
+        credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080", allow_insecure_http=True),
     )
 
     line = context.insecure_http_warning_line(project)
 
     assert line is not None
-    assert "http://10.0.0.5:8080" in line
+    assert "instance 'tracker-1'" in line
 
 
 def test_build_session_start_context_includes_the_insecure_http_warning_when_set(tmp_path, monkeypatch):
     project = _new_project(tmp_path)
-    _write_youtrack_config(project, "http://10.0.0.5:8080")
+    _write_youtrack_config(project)
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))
     credentials.upsert_credential(
-        "http://10.0.0.5:8080", credentials.CredentialEntry(token_env="X", allow_insecure_http=True)
+        "tracker-1",
+        credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080", allow_insecure_http=True),
     )
 
     result = context.build_session_start_context(
@@ -1142,9 +1146,8 @@ def test_insecure_http_warning_line_with_an_instance_names_the_instance(tmp_path
     )
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))
     credentials.upsert_credential(
-        None,
+        "tracker-1",
         credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080", allow_insecure_http=True),
-        instance="tracker-1",
     )
 
     line = context.insecure_http_warning_line(project)

@@ -229,17 +229,13 @@ def _youtrack_insecure_http_warning(work_items, project_root):
     """
     if work_items.provider != "youtrack" or work_items.youtrack is None:
         return None
-    return credentials.insecure_http_warning(
-        work_items.youtrack.base_url, instance=work_items.youtrack.instance, project_root=project_root
-    )
+    return credentials.insecure_http_warning(work_items.youtrack.instance, project_root=project_root)
 
 
 def _rebound_from(youtrack, new_base_url, project_root):
     """The host an existing instance entry is bound to when this write binds it to
-    another one, else `None` (a new entry, a base_url-keyed one, or the same host).
+    another one, else `None` (a new entry, or the same host).
     """
-    if youtrack.instance is None:
-        return None
     try:
         filed = credentials.filed_instance_base_url(youtrack.instance, project_root=project_root)
     except credentials.CredentialsError:
@@ -256,7 +252,7 @@ def _rebound_from(youtrack, new_base_url, project_root):
 def _filed_login(youtrack, project_root):
     """The login already filed for the tracker, which a write without one keeps; `None` if there is none."""
     try:
-        return credentials.resolve_login(youtrack.base_url, instance=youtrack.instance, project_root=project_root)
+        return credentials.resolve_login(youtrack.instance, project_root=project_root)
     except credentials.CredentialsError:
         return None
 
@@ -271,9 +267,7 @@ def _youtrack_credentials_status(work_items, project_root):
     if work_items.provider != "youtrack" or work_items.youtrack is None:
         return None
     try:
-        exists, source = credentials.has_credential(
-            work_items.youtrack.base_url, instance=work_items.youtrack.instance, project_root=project_root
-        )
+        exists, source = credentials.has_credential(work_items.youtrack.instance, project_root=project_root)
     except credentials.CredentialsError as exc:
         return "error", str(exc)
     return ("found", source) if exists else ("missing", None)
@@ -353,8 +347,7 @@ def _run_write(args):
         written = True
 
     # A token source goes to the user-local credentials file, keyed by the
-    # merged config's base_url (the host actually being configured) or, for an
-    # instance, by its name (the entry then holds the host).
+    # merged config's instance name (the entry holds the host).
     credentials_path = None
     credentials_written = False
     credentials_source = None
@@ -367,16 +360,13 @@ def _run_write(args):
         credentials_path = credentials.credentials_path()
         credentials_source = credentials.describe_credential_source(answers.youtrack_credentials)
         credentials_instance = youtrack.instance
-        credentials_base_url = youtrack.base_url or answers.youtrack_credentials.base_url
+        credentials_base_url = answers.youtrack_credentials.base_url
         credentials_login = answers.youtrack_credentials.login or _filed_login(youtrack, project_root)
         credentials_previous_base_url = _rebound_from(youtrack, credentials_base_url, project_root)
         if not args.dry_run:
             try:
                 credentials_path = credentials.upsert_credential(
-                    youtrack.base_url,
-                    answers.youtrack_credentials,
-                    instance=youtrack.instance,
-                    project_root=project_root,
+                    youtrack.instance, answers.youtrack_credentials, project_root=project_root
                 )
             except credentials.CredentialsError as exc:
                 # config_path is already written here; don't claim "nothing written".
@@ -413,7 +403,7 @@ def _run_write(args):
             # The human sees which secret binds to which host before it is
             # written (dry-run too); never the token value.
             login_part = f" (login {credentials_login})" if credentials_login else ""
-            target = credentials_base_url if credentials_instance is None else f"{credentials_base_url} (instance {credentials_instance!r})"
+            target = f"{credentials_base_url} (instance {credentials_instance!r})"
             print(f"binding {credentials_source} to {target} in {credentials_path}{login_part}")
             if credentials_previous_base_url is not None:
                 print(f"rebinding: {credentials_previous_base_url} -> {credentials_base_url}")

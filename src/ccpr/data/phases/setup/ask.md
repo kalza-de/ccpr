@@ -11,10 +11,10 @@ Ask about, in one focused round rather than one message per field:
    `mobile`, `other`. Detection never guesses this.
 2. **Work-item provider** -- `files` (a local
    `.ccpr-state/workitems/` directory, nothing to configure) or
-   `youtrack` (its base URL -- or, when the config is committed to a
-   public repository and must not name the host, an instance name of
-   the human's choosing, with the base URL then going only to the
-   user-local credentials file -- and project key -- either the short name
+   `youtrack` (an instance name of the human's choosing -- letters,
+   digits, `_` and `-` -- and the tracker's base URL, which goes only to
+   the user-local credentials file, never to `ccpr.config.yml`, since
+   tracker hosts are usually not public -- and project key -- either the short name
    shown in the tracker's UI, e.g. `CT`, or the internal id, e.g.
    `0-7`; `YouTrackWorkItemProvider` resolves whichever form is missing
    from whichever one is given, see `_resolve_project_ids()`). For
@@ -29,7 +29,7 @@ Ask about, in one focused round rather than one message per field:
    answers file's `youtrack_credentials` field, which `ccpr config
    write` sends to the user-local credentials file instead (see
    `ccpr.credentials` and this recipe's own "Rules" section below) --
-   the repo config holds `base_url` (or `instance`), `project`, the maps,
+   the repo config holds `instance`, `project`, the maps,
    `milestone_mode` and `sprint_field`, never the token source.
 
    Since IC-58, `youtrack` also needs a complete `type_map`/
@@ -48,8 +48,8 @@ Ask about, in one focused round rather than one message per field:
    conversation: the `write` step runs `ccpr config propose-mappings`
    (it resolves the token itself from the user-local credentials file)
    and writes again with the confirmed maps. Here, record
-   `base_url` (or `instance` plus the base URL for the credentials
-   file), `project`, the token source and `milestone_mode` (asked
+   `instance`, the base URL for the credentials file, `project`, the token
+   source and `milestone_mode` (asked
    below); the maps wait for that proposal, which is
    presented for confirmation instead of asking the human to type out
    all fourteen values by hand. It matches tracker names to ccpr values
