@@ -55,7 +55,6 @@ def test_credentials_dir_uses_appdata_on_windows(monkeypatch, tmp_path):
     assert credentials.credentials_dir() == tmp_path / "AppData" / "Roaming" / "ccpr"
 
 
-
 # --------------------------------------------------------- normalisation
 
 

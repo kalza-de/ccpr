@@ -1966,8 +1966,10 @@ URL_KEYED_CREDENTIALS = (
 
 def _file_url_keyed_credentials(credentials_dir):
     credentials_dir.mkdir(parents=True, exist_ok=True)
+    credentials_dir.chmod(0o700)
     path = credentials_dir / "credentials.yml"
     path.write_text(URL_KEYED_CREDENTIALS, encoding="utf-8")
+    path.chmod(0o600)
     return path
 
 
