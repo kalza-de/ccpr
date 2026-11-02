@@ -633,8 +633,7 @@ def _record_repeat_decision(resolved, project_root, run_id, run_state, decision,
             **_fresh_phase_state(project_root, run_id, entry, next_iteration),
         )
 
-    if option != "phase-complete":
-        raise IllegalTransitionError(f"{option!r} is not an option of a repeat decision")
+    # Only `phase-complete` is left: `discard-sprint` and `next-iteration` returned above.
     next_entry = _next_entry(resolved, run_state.phase)
     if next_entry is None:
         # Final phase: renew the attempt budget for the DoD gate, as in `gate_passed()`.
