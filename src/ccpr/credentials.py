@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 import yaml
 from .atomic import write_atomic
 from .schema.config import base_url_shape_problem, classify_plain_http_host, validate_base_url_scheme
-from .schema.credentials import INSTANCE_NAME_RE, CredentialEntry, CredentialsFile  # noqa: F401 -- re-exported, see module docstring
+from .schema.credentials import INSTANCE_NAME_RE, CredentialEntry, CredentialsFile, url_key_issues  # noqa: F401 -- re-exported, see module docstring
 from .schema.document import load_yaml_document
 
 CREDENTIALS_FILENAME = "credentials.yml"
@@ -171,7 +171,7 @@ def load_credentials_file(path=None, *, project_root=None):
     if not target.is_file():
         return CredentialsFile(), None
 
-    result = load_yaml_document(target, CredentialsFile)
+    result = load_yaml_document(target, CredentialsFile, precheck=url_key_issues)
     if not result.ok:
         details = "; ".join(issue.format() for issue in result.issues)
         return None, f"{target}: invalid credentials file: {details}"

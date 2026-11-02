@@ -80,6 +80,24 @@ def _shown_key(key):
     return f"{parts.scheme}://{host}" + (f":{port}" if port is not None else "")
 
 
+def _is_instance_name(key):
+    return isinstance(key, str) and INSTANCE_NAME_RE.match(key) is not None
+
+
+def _url_key_issue(key):
+    return f"credentials.{_shown_key(key)}", _URL_KEY_HINT
+
+
+def url_key_issues(data):
+    """`(field_path, reason)` for each key of a raw `credentials` mapping that
+    is not an instance name; empty when `data` has no such mapping.
+    """
+    entries = data.get("credentials") if isinstance(data, dict) else None
+    if not isinstance(entries, dict):
+        return []
+    return [_url_key_issue(key) for key in entries if not _is_instance_name(key)]
+
+
 @dataclass
 class CredentialsFile:
     """Top-level `credentials.yml`: instance name -> `CredentialEntry`.
@@ -92,8 +110,8 @@ class CredentialsFile:
     def validate(self):
         issues = []
         for key, entry in self.credentials.items():
-            if not INSTANCE_NAME_RE.match(key):
-                issues.append(f"credentials.{_shown_key(key)}: {_URL_KEY_HINT}")
+            if not _is_instance_name(key):
+                issues.append("{}: {}".format(*_url_key_issue(key)))
             elif entry.base_url is None:
                 issues.append(f"credentials.{key}: an entry keyed by an instance name needs a 'base_url'")
         return issues

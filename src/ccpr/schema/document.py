@@ -11,7 +11,7 @@ import yaml
 from .agent import Agent
 from .frontmatter import FrontmatterError, extract_frontmatter
 from .invisible import find_invisible_characters
-from .loader import load_dataclass
+from .loader import FieldIssue, load_dataclass
 from .step import Step
 from .workitem import WorkItem
 
@@ -149,10 +149,12 @@ def load_markdown_text(raw, cls, *, file="<text>", require_nonempty_body=False):
     return LoadResult(instance if not issues else None, fm.body, issues)
 
 
-def load_yaml_document(path, cls, *, no_follow_symlink=False):
+def load_yaml_document(path, cls, *, no_follow_symlink=False, precheck=None):
     """Load a plain YAML file (no frontmatter fences) into `cls`.
 
-    `no_follow_symlink`: see `load_markdown_document()`.
+    `no_follow_symlink`: see `load_markdown_document()`. `precheck`, when
+    given, gets the parsed YAML and returns `(field_path, reason)` pairs;
+    if there are any, they are the only issues reported and `cls` is not loaded.
     """
     file = str(path)
     try:
@@ -169,8 +171,12 @@ def load_yaml_document(path, cls, *, no_follow_symlink=False):
     except yaml.YAMLError as exc:
         return LoadResult(None, None, [Issue(file, "<document>", f"invalid YAML: {exc}")])
 
-    instance, field_issues = load_dataclass(data, cls)
     yaml_lines = raw.split("\n")
+    precheck_issues = [FieldIssue(field, reason) for field, reason in (precheck(data) if precheck else [])]
+    if precheck_issues:
+        return LoadResult(None, None, _field_issues_to_issues(file, precheck_issues, yaml_lines, 1))
+
+    instance, field_issues = load_dataclass(data, cls)
     issues = _field_issues_to_issues(file, field_issues, yaml_lines, 1)
 
     return LoadResult(instance if not issues else None, None, issues)

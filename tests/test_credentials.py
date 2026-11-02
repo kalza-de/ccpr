@@ -343,6 +343,37 @@ def _url_key_error(tmp_path, key):
     return error
 
 
+URL_KEY_WITH_SECRET = "https://user:secret@tracker.example.com"
+
+
+def _url_key_error_for_entry(tmp_path, entry_yaml):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, f"  '{URL_KEY_WITH_SECRET}':\n{entry_yaml}")
+    doc, error = credentials.load_credentials_file(path)
+    assert doc is None
+    return error
+
+
+@pytest.mark.parametrize("entry_yaml", ["    token: abc\n", "    {}\n", "    login: someone\n"])
+def test_a_url_key_is_reported_alone_whatever_its_entry_gets_wrong(tmp_path, entry_yaml):
+    error = _url_key_error_for_entry(tmp_path, entry_yaml)
+
+    assert "https://tracker.example.com" in error
+    assert "delete that entry, then run" in error
+    for leaked in ("user:", "secret", "unknown field"):
+        assert leaked not in error
+
+
+def test_an_unknown_field_in_an_instance_entry_is_still_reported(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  tracker-1:\n    token: abc\n")
+
+    doc, error = credentials.load_credentials_file(path)
+
+    assert doc is None
+    assert "unknown field" in error
+
+
 def test_url_key_message_shows_only_scheme_and_host_of_a_key_with_userinfo_path_and_query(tmp_path):
     error = _url_key_error(tmp_path, "https://user:secret@tracker.example.com/x?token=abc")
 
