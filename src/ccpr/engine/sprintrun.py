@@ -130,7 +130,7 @@ def merged_with_own_commits(project_root, item_id, base=None):
     ancestor of HEAD too, so ancestry alone proves nothing.
     """
     branch = f"{gitops.ITEM_BRANCH_PREFIX}{item_id}"
-    if gitops.branch_exists(project_root, branch) and not gitops.is_ancestor(project_root, branch, "HEAD"):
+    if gitops.branch_exists(project_root, branch) and not gitops.is_ancestor(project_root, f"refs/heads/{branch}", "HEAD"):
         return False
     return any(f"({item_id})" in subject for subject in gitops.merge_subjects(project_root, base, "HEAD"))
 
