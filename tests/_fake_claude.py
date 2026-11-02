@@ -21,7 +21,6 @@ An action is a list of steps:
   ["dirty"]            leave an uncommitted file
   ["protected-commit"] commit a change to ccpr.config.yml with a non-engine subject
   ["empty-branch"]     create branch item/<id> at the current commit, with no commits of its own
-  ["tagged-unmerged-branch"]  tag item/<id> on the current commit, then create branch item/<id> with a commit of its own
   ["tagged-unmerged-branch"]  tag item/<id> on the current commit, then create branch item/<id> with one empty commit of its own, unmerged
   ["memory"]           write an agent memory file (an uncommitted change under .claude/agent-memory/)
   ["memory-commit"]    commit an agent memory file
