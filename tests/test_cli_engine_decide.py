@@ -5,7 +5,8 @@ or one opened after three consecutive gate failures) through
 
 import json
 
-from _cli_engine_test_helpers import make_project, run_ccpr
+from _cli_engine_test_helpers import git, make_project, run_ccpr
+from ccpr.engine import runs
 
 
 def _open_decision_id(project_root):
@@ -191,3 +192,69 @@ def test_status_in_the_bound_session_after_abort_says_no_open_run(tmp_path):
 
     assert status.returncode == 3
     assert "no open run" in status.stderr + status.stdout
+
+
+def _fail_the_gate_on_a_sprint_branch(project_root):
+    """The three-strikes decision of a run that is on its sprint branch (what `sprint start` leaves)."""
+    _fail_triage_gate_three_times(project_root)
+    [run_id] = [r["run"] for r in json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"]]
+    base = git(project_root, "branch", "--show-current").strip()
+    git(project_root, "checkout", "-q", "-b", "sprint/Sprint-1")
+    runs.update(project_root, run_id, "sprint", "sprint: Sprint 1", sprint="Sprint 1", sprint_base=base)
+    return run_id, base
+
+
+def test_decide_abort_on_the_sprint_branch_says_it_closed_the_run_on_the_base_too_and_kept_the_branch(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id, base = _fail_the_gate_on_a_sprint_branch(project_root)
+
+    result = run_ccpr(project_root, "decide", _open_decision_id(project_root), "abort")
+
+    assert result.returncode == 0, result.stderr
+    assert f"run {run_id} closed\n" in result.stdout
+    assert (
+        f"the run is closed on sprint/Sprint-1 and on '{base}', which is checked out now; "
+        "sprint/Sprint-1 is kept, deleting it is up to you"
+    ) in result.stdout
+    assert git(project_root, "branch", "--show-current").strip() == base
+
+
+def test_decide_abort_json_on_the_sprint_branch_names_the_second_close(tmp_path):
+    project_root = make_project(tmp_path)
+    _run_id, base = _fail_the_gate_on_a_sprint_branch(project_root)
+
+    result = run_ccpr(project_root, "decide", _open_decision_id(project_root), "abort", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["closed"] is True
+    assert payload["sprint_close"] == {
+        "branch": "sprint/Sprint-1", "base": base, "branch_kept": True, "base_skipped": None,
+    }
+
+
+def test_decide_abort_on_the_sprint_branch_says_why_the_base_copy_was_left_alone(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id, base = _fail_the_gate_on_a_sprint_branch(project_root)
+    decision_id = _open_decision_id(project_root)
+    git(project_root, "checkout", "-q", base)
+    runs.update(project_root, run_id, "closed-by-hand", status="closed")
+    git(project_root, "checkout", "-q", "sprint/Sprint-1")
+
+    result = run_ccpr(project_root, "decide", decision_id, "abort")
+
+    assert result.returncode == 0, result.stderr
+    assert (
+        f"the run is closed on sprint/Sprint-1; '{base}' is checked out now and left alone: "
+        "its copy of the run file is already closed; sprint/Sprint-1 is kept, deleting it is up to you"
+    ) in result.stdout
+
+
+def test_decide_abort_without_a_sprint_says_nothing_about_a_second_close(tmp_path):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+
+    text = run_ccpr(project_root, "decide", _open_decision_id(project_root), "abort")
+
+    assert text.stdout.splitlines()[1:] == []
+    assert text.stdout.startswith("run ") and text.stdout.endswith(" closed\n")

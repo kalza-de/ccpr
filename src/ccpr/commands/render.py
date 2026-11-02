@@ -92,3 +92,42 @@ def criterion_line(criterion):
         first, rows = sanitize_for_terminal(criterion.detail), []
     header = f"[{criterion.status}] {criterion.id} ({criterion.type}){judge}: {first}"
     return "\n".join([header, *(f"    {row}" for row in rows)])
+
+
+def sprint_close_payload(sprint_close):
+    """`flow.SprintClose` as data for `--json`; `None` when the run was not closed on a sprint branch."""
+    if sprint_close is None:
+        return None
+    return {
+        "branch": sprint_close.branch,
+        "base": sprint_close.base,
+        "branch_kept": True,
+        "base_skipped": sprint_close.skipped,
+    }
+
+
+def sprint_close_line(sprint_close):
+    """What a close on a sprint branch tells the human about the base branch."""
+    branch, base = sprint_close.branch, sprint_close.base
+    kept = f"{branch} is kept, deleting it is up to you"
+    if sprint_close.skipped is None:
+        line = f"the run is closed on {branch} and on {base!r}, which is checked out now; {kept}"
+    else:
+        line = f"the run is closed on {branch}; {base!r} is checked out now and left alone: {sprint_close.skipped}; {kept}"
+    return sanitize_for_terminal(line)
+
+
+def open_sprint_branches_line(run_id, branches):
+    """After a close on the base branch: the sprint branches whose copy of the run is still open."""
+    if len(branches) == 1:
+        [branch] = branches
+        line = (
+            f"the sprint branch {branch} still shows run {run_id} as open -- the run is closed on this "
+            f"branch, so {branch} can be deleted"
+        )
+    else:
+        line = (
+            f"the sprint branches {', '.join(branches)} still show run {run_id} as open -- the run is closed on "
+            "this branch, so they can be deleted"
+        )
+    return sanitize_for_terminal(line)

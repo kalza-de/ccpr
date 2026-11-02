@@ -224,24 +224,38 @@ def _read_with_text(project_root, run_id):
     return result.document, result.body, raw
 
 
-def sprint_branches_holding_open_decision(project_root, run_id, decision_id):
-    """The `sprint/*` branches, sorted by name, whose copy of the run file records
-    `decision_id` of `run_id` as open. A sprint is recorded only after its branch was
-    created, so the base branch's run file does not know the sprint or the decision
-    that its gate opened; the branches are the only place that does.
+def _sprint_branch_copies(project_root, run_id):
+    """`(branch, RunState)` for every `sprint/*` branch, sorted by name, whose copy of the
+    run file of `run_id` loads. A sprint is recorded only after its branch was created, so
+    the base branch's run file does not know the sprint or the decision that its gate
+    opened; the branches are the only place that does.
     """
     path = _relative_to_project(_run_path(project_root, run_id), project_root)
-    holding = []
+    copies = []
     for branch in gitops.local_branches(project_root, gitops.SPRINT_BRANCH_PREFIX):
         raw = gitops.show_ref_content(project_root, f"refs/heads/{branch}", path)
         if raw is None:
             continue
         loaded = document.load_markdown_text(raw, RunState, file=f"{branch}:{path}")
-        if not loaded.ok or loaded.document.run != run_id:
-            continue
-        if any(d.id == decision_id and d.state == "open" for d in loaded.document.decisions):
-            holding.append(branch)
-    return holding
+        if loaded.ok and loaded.document.run == run_id:
+            copies.append((branch, loaded.document))
+    return copies
+
+
+def sprint_branches_holding_open_decision(project_root, run_id, decision_id):
+    """The `sprint/*` branches, sorted by name, whose copy of the run file records
+    `decision_id` of `run_id` as open.
+    """
+    return [
+        branch
+        for branch, state in _sprint_branch_copies(project_root, run_id)
+        if any(d.id == decision_id and d.state == "open" for d in state.decisions)
+    ]
+
+
+def sprint_branches_holding_open_run(project_root, run_id):
+    """The `sprint/*` branches, sorted by name, whose copy of the run file of `run_id` is still open."""
+    return [branch for branch, state in _sprint_branch_copies(project_root, run_id) if state.status == "open"]
 
 
 def _write(project_root, run_id, run_state, body):
@@ -924,6 +938,7 @@ class AbandonOutcome:
     closed: bool
     work_item: str | None = None
     sprint_close: object = None  # flow.SprintClose, iff the run was closed on its sprint branch
+    sprint_branches_open: list = dataclasses.field(default_factory=list)  # sprint branches still showing the run open
 
 
 _RAW_WORK_ITEM_RE = re.compile(r"""^work_item:\s*["']?([A-Za-z0-9][A-Za-z0-9._-]*)""", re.MULTILINE)
@@ -973,8 +988,21 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
             project_root, run_state, result="abandoned", work_items_config=work_items_config, mirror="open",
             detail=f"reason: {reason.strip()}", event="abandon",
         )
-        return AbandonOutcome(closed=True, sprint_close=sprint_close)
+        return AbandonOutcome(
+            closed=True, sprint_close=sprint_close,
+            sprint_branches_open=_sprint_branches_still_open(project_root, run_id) if sprint_close is None else [],
+        )
     return _delete_run_file(project_root, run_id, path, reason.strip())
+
+
+def _sprint_branches_still_open(project_root, run_id):
+    """The sprint branches that still show `run_id` as open after it was closed on another
+    branch; empty when they cannot be read, the closing is not worth failing over.
+    """
+    try:
+        return sprint_branches_holding_open_run(project_root, run_id)
+    except EngineError:
+        return []
 
 
 def _delete_run_file(project_root, run_id, path, reason):

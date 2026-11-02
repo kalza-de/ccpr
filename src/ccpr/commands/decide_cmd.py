@@ -11,7 +11,7 @@ import sys
 
 from ..engine import gate as gate_mod, runs as runs_mod
 from ..text_safety import sanitize_for_terminal
-from . import context
+from . import context, render
 
 @context.guarded("ccpr decide")
 def run(argv):
@@ -61,6 +61,9 @@ def run(argv):
         report = discard_report(outcome.discarded, ctx.config.work_items.provider)
         payload["discarded"] = report
 
+    if outcome.sprint_close is not None:
+        payload["sprint_close"] = render.sprint_close_payload(outcome.sprint_close)
+
     if args.json:
         print(json.dumps(payload, indent=2))
     elif report is not None:
@@ -68,6 +71,8 @@ def run(argv):
         print("\n".join(discard_lines(report)))
     elif closed:
         print(f"run {run_id} closed")
+        if outcome.sprint_close is not None:
+            print(render.sprint_close_line(outcome.sprint_close))
     else:
         print(f"decision {args.decision_id!r} -> {args.option!r}; now at phase {phase!r}")
 

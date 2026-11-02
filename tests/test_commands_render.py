@@ -82,3 +82,13 @@ def test_criterion_line_keeps_other_criterion_types_on_one_line():
 
     assert len(line.splitlines()) == 1
     assert "\\x0a" in line
+
+
+def test_the_sprint_branch_lines_make_control_characters_in_a_branch_name_visible():
+    from ccpr.engine.flow import SprintClose
+
+    closed = render.sprint_close_line(SprintClose(branch="sprint/a\x1b[2Jb", base="main"))
+    still_open = render.open_sprint_branches_line("bugfix-1", ["sprint/a\x1b[2Jb"])
+
+    assert "\x1b" not in closed and "sprint/a\\x1b[2Jb" in closed
+    assert "\x1b" not in still_open and "sprint/a\\x1b[2Jb" in still_open

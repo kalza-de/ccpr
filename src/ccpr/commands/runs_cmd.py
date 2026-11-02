@@ -170,11 +170,17 @@ def _run_abandon(args):
     work_items_config = ctx.config.work_items if ctx.config is not None else None
     outcome = runs_mod.abandon(ctx.project_root, args.target, args.reason, work_items_config=work_items_config)
 
-    if outcome.closed:
+    if args.json:
+        print(json.dumps(_abandon_payload(args.target, outcome), indent=2))
+    elif outcome.closed:
         print(f"abandoned {args.target}")
-        return context.EXIT_OK
-    print(f"deleted the run file of {args.target}")
-    if outcome.work_item is not None:
+        if outcome.sprint_close is not None:
+            print(render.sprint_close_line(outcome.sprint_close))
+        if outcome.sprint_branches_open:
+            print(render.open_sprint_branches_line(args.target, outcome.sprint_branches_open))
+    else:
+        print(f"deleted the run file of {args.target}")
+    if not outcome.closed and outcome.work_item is not None:
         context.print_notice(
             "ccpr runs abandon",
             f"the tracker was not touched -- if work item {outcome.work_item} is still in-progress for this run, "
@@ -183,13 +189,23 @@ def _run_abandon(args):
     return context.EXIT_OK
 
 
+def _abandon_payload(run_id, outcome):
+    payload = {"run": run_id, "closed": outcome.closed}
+    if outcome.closed:
+        payload["sprint_close"] = render.sprint_close_payload(outcome.sprint_close)
+        payload["sprint_branches_open"] = outcome.sprint_branches_open
+    else:
+        payload["work_item"] = outcome.work_item
+    return payload
+
+
 SUBCOMMANDS = (
     context.Subcommand("start", "start a run of a recipe and bind this session to it", _configure_start, _run_start),
     context.Subcommand("select", "bind this session to an open run", _configure_select, _run_select),
     context.Subcommand("bind", "bind the work item of a run started with `work_item.mode: later`", _configure_bind, _run_bind),
     context.Subcommand(
         "abandon",
-        "end a run without completing it (human only): an open run is closed like an abort and its work item goes back to open, a run file that no longer loads is deleted",
+        "end a run without completing it (human only): an open run is closed like an abort and its work item goes back to open (on a sprint branch it is closed on the base branch too, which is checked out then), a run file that no longer loads is deleted",
         _configure_abandon,
         _run_abandon,
     ),
