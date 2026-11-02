@@ -338,8 +338,11 @@ makes Claude Code prompt on every call, so an agent cannot raise the mode
 unseen. The `project-setup` recipe runs it when you ask for a mode.
 
 - The mode is exactly `acceptEdits` or `auto`; any other value is a usage
-  error and nothing is written. Whether Claude Code accepts `auto` as a
-  `defaultMode` value is not verified here.
+  error and nothing is written. Claude Code 2.1.316 accepted both values as
+  `defaultMode` in `.claude/settings.local.json`, and in auto mode the `ask`
+  rule for `ccpr decide` still raised the permission prompt (checked by hand
+  on 2026-11-02 on macOS with the interactive
+  [live checks](../../tools/live-checks/README.md)).
 - A missing file is created with just that key. In an existing file every
   other entry stays as it is; an existing `permissions.defaultMode` is
   replaced and the output names the old value.
