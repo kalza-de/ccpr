@@ -245,12 +245,18 @@ refusals as `discard-sprint` first, with nothing written (a dirty checkout,
 agent memory included, a busy git, a missing base branch; the base need not be
 merged in, and a missing base branch is refused with the commit `sprint start`
 branched from, so it can be recreated), then the close on the sprint branch as
-before (the tracker is mirrored there, once), then the base is checked out and
-its copy is closed in one more commit without a mirror. A copy that is already
-closed or missing is skipped and reported. A failure after the first commit
-undoes nothing; the error names `git checkout <base>` and `ccpr runs abandon`
-on the base. A tracker failure of the first close does not skip the base. The
-sprint branch is kept. `runs abandon` on another branch names the `sprint/*`
+before but without the tracker mirror, then the base is checked out and its copy
+is closed in one more commit, also without a mirror. A copy that is already
+closed or missing is skipped and reported. Only then is the work item mirrored,
+once, on the base branch (with the `files` provider the item commit lands on the
+base, so the base gets the close commit and the item commit; with `youtrack`
+nothing is committed). The mirror comes after the base close because the `files`
+provider commits on the checked-out branch, and on the sprint branch that left
+the base showing the item `in-progress`. A failure after the first commit undoes
+nothing and no mirror has happened; the error names `git checkout <base>`, then
+`ccpr runs abandon` on the base (which also resets the item), or
+`ccpr item set <id> --state open` when the base copy is already closed. A
+tracker failure of the mirror is raised last. The sprint branch is kept. `runs abandon` on another branch names the `sprint/*`
 branches whose copy of the run is still open (the same lookup as the decision's
 branch hint). Both commands print the result as text and `--json`.
 

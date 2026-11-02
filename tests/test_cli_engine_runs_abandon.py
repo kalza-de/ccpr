@@ -364,3 +364,11 @@ def test_the_help_says_a_run_on_the_sprint_branch_is_closed_on_the_base_branch_t
     assert "on a sprint branch it is closed on the base branch too, which is checked out then" in " ".join(
         result.stdout.split()
     )
+
+
+def test_the_help_says_the_item_is_reset_on_the_base_branch_after_the_second_close(tmp_path):
+    project_root = make_project(tmp_path)
+
+    result = run_ccpr(project_root, "runs", "--help")
+
+    assert "which is checked out then, and the work item is reset there last" in " ".join(result.stdout.split())

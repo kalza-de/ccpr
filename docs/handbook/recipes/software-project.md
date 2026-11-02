@@ -338,7 +338,9 @@ sprint's entry in `.ccpr-state/sprints.yml` stays on the base branch.
 
 `abort` of a three-failure decision and `ccpr runs abandon`, taken on the sprint
 branch, close the run there, check out the base branch and close the run there
-in one more commit; the sprint branch is kept and the tracker is updated once.
+in one more commit; the sprint branch is kept. Only then, on the base branch,
+the work item is reset once: with the `files` provider the base branch gets the
+close commit and the item commit.
 They refuse first, writing nothing, over a dirty checkout, a busy git or a
 missing base branch. See [ending a run](../ending-a-run.md).
 

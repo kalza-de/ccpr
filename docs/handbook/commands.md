@@ -500,9 +500,11 @@ into the commit.
 An open run that loads is closed like an abort
 (`chore(ccpr): <run> abandon`, `result: abandoned`), its work item goes back to
 `open` under the abort rules, and session bindings are removed. On the run's
-sprint branch it also checks out the base branch and closes the run there in one
-more commit, with the refusals and the way out of a failure that `decide ...
-abort` has; `sprint/<name>` is kept. On another branch, while a `sprint/*`
+sprint branch it closes the run there without the tracker update, checks out
+the base branch, closes the run there in one more commit and only then resets
+the work item on the base branch (with the `files` provider the base branch gets
+the close commit and the item commit), with the refusals and the way out of a
+failure that `decide ... abort` has; `sprint/<name>` is kept. On another branch, while a `sprint/*`
 branch still shows the run as open, the output (and `--json`, under
 `sprint_branches_open`) names it: the run is closed on the current branch, the
 sprint branch can be deleted. `--json` prints `run`, `closed`, `sprint_close`
@@ -686,14 +688,18 @@ Resolves an open decision (ids look like `decision-1`).
 - `retry` clears the decision and resets the attempt counter. `abort` closes the
   run (`result: aborted`) and sets the work item back to `open` under the same
   rules as `runs abandon`. On the run's sprint branch it also checks out the
-  base branch and closes the run there in one more commit (the tracker is
-  updated once, `sprint/<name>` is kept); the output and `--json` (under
+  base branch and closes the run there in one more commit; only then, on the
+  base branch, the work item is reset once (with the `files` provider the base
+  branch gets the close commit and the item commit), and `sprint/<name>` is kept;
+  the output and `--json` (under
   `sprint_close`) say so, or say why the base branch's copy was left alone
   (already closed, or no run file). It refuses first, writing nothing, over a
   dirty checkout (agent memory included), a busy git or a missing base branch,
   naming the way out; if the checkout or the second close fails after the first
-  commit it exits `1` and names `git checkout <base>` and
-  `ccpr runs abandon <run> --reason <why>` on the base branch. Details:
+  commit it exits `1`, the work item is not reset yet, and the error names
+  `git checkout <base>` and `ccpr runs abandon <run> --reason <why>` on the base
+  branch, or `ccpr item set <id> --state open` when the base copy is already
+  closed. A tracker error of the reset comes last, after both closes. Details:
   [ending a run](ending-a-run.md).
 - `pass-with-conditions` needs at least one `--item`, records the ids as
   deferred items, then behaves like a pass. The gate creates no items: create

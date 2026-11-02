@@ -205,7 +205,7 @@ SUBCOMMANDS = (
     context.Subcommand("bind", "bind the work item of a run started with `work_item.mode: later`", _configure_bind, _run_bind),
     context.Subcommand(
         "abandon",
-        "end a run without completing it (human only): an open run is closed like an abort and its work item goes back to open (on a sprint branch it is closed on the base branch too, which is checked out then), a run file that no longer loads is deleted",
+        "end a run without completing it (human only): an open run is closed like an abort and its work item goes back to open (on a sprint branch it is closed on the base branch too, which is checked out then, and the work item is reset there last), a run file that no longer loads is deleted",
         _configure_abandon,
         _run_abandon,
     ),

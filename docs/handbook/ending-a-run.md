@@ -243,14 +243,19 @@ close it on both:
    operation, or recreate the base branch where the sprint started
    (`git branch <base> <commit>`, the commit is in the message). The run stays
    open until the obstacle is gone; then run the same command again.
-2. The run is closed on `sprint/<name>` as before (same commit, same result;
-   the tracker is mirrored here, once).
+2. The run is closed on `sprint/<name>` as before (same commit, same result),
+   but the tracker is not touched yet.
 3. The base branch is checked out and its copy of the run file is closed in
-   one more commit with the same result and no second tracker update. The base
-   branch gets exactly one commit; `sprint/<name>` is kept, and deleting it is
-   your step.
+   one more commit with the same result, again without a tracker update.
+   `sprint/<name>` is kept, and deleting it is your step.
 4. If the base branch's copy is already closed or missing, nothing is
    committed there and the output says so; that is not an error.
+5. Last, on the base branch, the work item is set back to `open` once (an item
+   that is `in-progress`, as in 3.4). With the `files` provider the base branch
+   gets two commits, the run close and the item state; with `youtrack` nothing
+   is committed for the item. Step 5 runs whether step 3 closed the copy or
+   skipped it. A tracker error is raised at the very end, after both closes
+   (3.3).
 
 `ccpr runs abandon` on the base branch (or any other branch) while a
 `sprint/*` branch still shows the run as open closes the run there as usual,
@@ -266,14 +271,19 @@ If the close commit fails, the previous file is back and the run stays open, so
 removed (best effort) and the tracker is updated. A tracker error at this point
 leaves the run closed and prints the repair (section 2.4).
 
-On the sprint branch the close has two commits (3.2.3). If the checkout of the
-base branch or the second close fails after the first commit (or the process is
-killed between them), the run is closed on `sprint/<name>` and still open on the
-base branch; nothing is undone. The error says what is done, which branch is
+On the sprint branch the close has two commits and then the item reset (3.2.3).
+If the checkout of the base branch or the second close fails after the first
+commit (or the process is killed between them), the run is closed on
+`sprint/<name>` and still open on the base branch, and the work item is not
+reset yet; nothing is undone. The error says what is done, which branch is
 checked out now and the way out: `git checkout <base>`, then
-`ccpr runs abandon <run> --reason <why>` on the base branch. Nothing is left to
-do if the base branch's copy is already closed. A tracker error of the first
-close does not stop the second one; it is raised afterwards.
+`ccpr runs abandon <run> --reason <why>` on the base branch, which also resets
+the item. If the base branch's copy is already closed, run
+`ccpr item set <id> --state open` instead (only if the item is still
+`in-progress`). A tracker error of the reset comes after both closes; the run is
+closed on both branches then, and the error names
+`ccpr item set <id> --state open`. The close commits on the sprint branch
+record no `mirror:` line, because the reset is a separate step.
 
 ### 3.4 `ccpr runs abandon` and the item reset
 
