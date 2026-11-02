@@ -162,6 +162,7 @@ class DecideOutcome:
     """
 
     run_state: object  # ccpr.schema.run.RunState | None
+    discarded: object = None  # ccpr.engine.flow.SprintDiscard, iff the option was `discard-sprint`
 
 
 # ---------------------------------------------------------------------------
@@ -1072,6 +1073,11 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
     if option not in decision.options:
         raise GateError(f"{option!r} is not one of decision {decision_id!r}'s options {decision.options}")
 
+    if decision.kind == "repeat" and option == flow.DISCARD_SPRINT:
+        discarded = flow.discard_sprint(
+            resolution, project_root, run_id, decision, _done_items_of_sprint(project_root, config)
+        )
+        return DecideOutcome(run_state=discarded.run_state, discarded=discarded)
     if decision.kind == "repeat":
         return DecideOutcome(
             run_state=flow.apply_repeat_decision(resolution, project_root, run_id, decision, option)
@@ -1080,6 +1086,23 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
         resolution, project_root, run_id, run_state, decision, option,
         items=items, config=config,
     )
+
+
+def _done_items_of_sprint(project_root, config):
+    """`flow.discard_sprint()`'s lister: the items of a sprint whose state is `done`, read
+    from the configured work-item provider.
+    """
+
+    def done_items_of(sprint):
+        if config is None:
+            raise WorkItemsUnavailableError(
+                "discard-sprint lists the sprint's finished items and needs work_items configured "
+                "in ccpr.config.yml, but no config was given"
+            )
+        provider = _workitems_provider(project_root, config)
+        return provider.list_items(sprint=sprint, state="done")
+
+    return done_items_of
 
 
 def _decide_gate(resolution, project_root, run_id, run_state, decision, option, *, items, config):

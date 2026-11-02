@@ -31,6 +31,7 @@ from ..text_safety import sanitize_for_terminal
 from . import artifact_paths, gitops, readonly, runs
 
 _REPEAT_OPTIONS = ("next-iteration", "phase-complete")
+DISCARD_SPRINT = "discard-sprint"  # offered besides `_REPEAT_OPTIONS` while the run has a sprint branch
 
 
 class IllegalStateError(EngineError):
@@ -43,7 +44,8 @@ class IllegalTransitionError(EngineError):
 
 class SprintMergeRefusedError(EngineError):
     """The decision on a sprint was refused before anything was written: merging
-    the sprint branch into its base branch would not be clean.
+    the sprint branch into its base branch (or checking the base branch out, for
+    `discard-sprint`) would not be clean.
     """
 
 
@@ -51,6 +53,19 @@ class SprintMergeIncompleteError(EngineError):
     """The decision on a sprint was recorded, but checking out the base branch
     or merging the sprint branch into it failed. Nothing is undone.
     """
+
+
+@dataclass(frozen=True)
+class SprintDiscard:
+    """What `discard_sprint()` did: the run state recorded on the sprint branch and
+    the sprint's items the tracker already reads as `done`.
+    """
+
+    run_state: object  # RunState, as recorded on the sprint branch
+    sprint: str
+    branch: str
+    base: str
+    done_items: list  # provider `Item`s of the sprint whose state is `done`
 
 
 @dataclass(frozen=True)
@@ -336,13 +351,14 @@ def record_outcome(resolution, project_root, run_id, option):
 
 
 def _repeat_decision(run_state):
+    has_sprint_branch = bool(run_state.sprint and run_state.sprint_base)
     return Decision(
         id=run_state.new_decision_id(),
         question=(
             f"Phase {run_state.phase!r}, iteration {run_state.iteration}: "
             "another iteration, or is the phase complete?"
         ),
-        options=list(_REPEAT_OPTIONS),
+        options=[*_REPEAT_OPTIONS, *([DISCARD_SPRINT] if has_sprint_branch else [])],
         state="open",
         kind="repeat",
     )
@@ -464,7 +480,8 @@ def apply_repeat_decision(resolution, project_root, run_id, decision, option):
 
     `next-iteration` restarts the phase's steps at `iteration + 1`;
     `phase-complete` advances (on the last phase it only records the choice and
-    `next_action()` surfaces `DodDue`).
+    `next_action()` surfaces `DodDue`). `discard-sprint` is applied by
+    `discard_sprint()` instead.
 
     A sprint that has a base branch (`sprint_base`) must be decided on its sprint
     branch and is then merged into the base branch (`--no-ff`); the base is checked
@@ -472,6 +489,8 @@ def apply_repeat_decision(resolution, project_root, run_id, decision, option):
     (`SprintMergeRefusedError`, nothing written); a failure after the decision was
     recorded raises `SprintMergeIncompleteError`, nothing is undone.
     """
+    if option == DISCARD_SPRINT:
+        raise IllegalTransitionError(f"{DISCARD_SPRINT} is applied by discard_sprint(), not apply_repeat_decision()")
     resolved, _entry, run_state = _load_open(resolution, project_root, run_id)
     merge = _sprint_merge_into_base(project_root, run_state)
     recorded = _record_repeat_decision(resolved, project_root, run_id, run_state, decision, option)
@@ -490,17 +509,33 @@ def _sprint_merge_into_base(project_root, run_state):
         return None
     branch = gitops.sprint_branch(run_state.sprint)
     base = run_state.sprint_base
+    _require_checkout_ready_to_leave_sprint_branch(
+        project_root, run_state, branch, base, f"deciding merges {branch} into {base!r}"
+    )
+    if not gitops.is_ancestor(project_root, f"refs/heads/{base}", "HEAD"):
+        raise SprintMergeRefusedError(
+            f"the base branch {base!r} is not merged into {branch} -- merge it first (git merge --no-ff {base}), "
+            "then decide again"
+        )
+    return branch, base, run_state.sprint
+
+
+def _require_checkout_ready_to_leave_sprint_branch(project_root, run_state, branch, base, consequence):
+    """Refuses (`SprintMergeRefusedError`, or git's own busy-state error) unless the
+    checkout is on the sprint branch, clean, and `base` exists to be checked out.
+    `consequence` ends each message: what the decision does.
+    """
     checked_out = gitops.current_branch(project_root)
     if checked_out != branch:
         where = "detached HEAD" if checked_out is None else f"the checkout is on {checked_out!r}"
         raise SprintMergeRefusedError(
             f"{where}, not on the sprint branch {branch} -- check out {branch} (git checkout {branch}), "
-            f"then decide again; deciding merges {branch} into {base!r}"
+            f"then decide again; {consequence}"
         )
     gitops.ensure_git_idle(project_root)
     if gitops.has_uncommitted_changes(project_root):
         raise SprintMergeRefusedError(
-            f"the checkout has uncommitted changes -- commit or stash them first; deciding merges {branch} into {base!r}"
+            f"the checkout has uncommitted changes -- commit or stash them first; {consequence}"
         )
     memory_changes = gitops.agent_memory_changes(project_root)
     if memory_changes:
@@ -508,16 +543,52 @@ def _sprint_merge_into_base(project_root, run_state):
         more = f" and {len(memory_changes) - 5} more" if len(memory_changes) > 5 else ""
         raise SprintMergeRefusedError(
             f"the agent memory has uncommitted changes ({shown}{more}) -- commit or stash them first; "
-            f"checking out {base!r} would fail over them; deciding merges {branch} into {base!r}"
+            f"checking out {base!r} would fail over them; {consequence}"
         )
     if not gitops.branch_exists(project_root, base):
         raise SprintMergeRefusedError(f"the base branch {base!r} of sprint {run_state.sprint!r} no longer exists")
-    if not gitops.is_ancestor(project_root, f"refs/heads/{base}", "HEAD"):
-        raise SprintMergeRefusedError(
-            f"the base branch {base!r} is not merged into {branch} -- merge it first (git merge --no-ff {base}), "
-            "then decide again"
+
+
+def discard_sprint(resolution, project_root, run_id, decision, done_items_of):
+    """Apply `discard-sprint` on an open `repeat` decision: record it in one
+    `decision` commit on the sprint branch, then check out the base branch. The
+    base branch gets no commit and the sprint branch is kept.
+
+    Refused before anything is written: a run without a sprint and a base branch
+    (`IllegalTransitionError`), and every state the merge path refuses
+    except that the base need not be merged into the sprint branch
+    (`SprintMergeRefusedError`, or git's own busy-state error). A failure of the
+    checkout after the decision was recorded raises `SprintMergeIncompleteError`,
+    nothing is undone.
+
+    `done_items_of(sprint)` lists the sprint's items the tracker reads as `done`;
+    it runs before the write, so an unreachable tracker refuses the discard.
+    """
+    resolved, _entry, run_state = _load_open(resolution, project_root, run_id)
+    if not run_state.sprint or not run_state.sprint_base:
+        raise IllegalTransitionError(
+            f"{DISCARD_SPRINT} needs a sprint with a base branch; run {run_id!r} has "
+            f"{'none recorded' if not run_state.sprint else 'no base branch recorded for sprint ' + repr(run_state.sprint)}"
         )
-    return branch, base, run_state.sprint
+    branch = gitops.sprint_branch(run_state.sprint)
+    base = run_state.sprint_base
+    _require_checkout_ready_to_leave_sprint_branch(
+        project_root, run_state, branch, base, f"discarding checks out {base!r}"
+    )
+    done_items = done_items_of(run_state.sprint)
+    recorded = _record_repeat_decision(resolved, project_root, run_id, run_state, decision, DISCARD_SPRINT)
+    try:
+        gitops.check_out(project_root, base)
+    except EngineError as exc:
+        now = gitops.current_branch(project_root)
+        raise SprintMergeIncompleteError(
+            f"decision {decision.id} is recorded on {branch}, but checking out {base!r} failed: {exc} -- "
+            f"checked out now: {now!r}. Finish by hand: `git checkout {base}`. "
+            "The decision stays recorded, nothing was undone."
+        ) from exc
+    return SprintDiscard(
+        run_state=recorded, sprint=run_state.sprint, branch=branch, base=base, done_items=done_items
+    )
 
 
 def _merge_sprint_into_base(project_root, run_id, decision_id, branch, base, sprint):
@@ -545,6 +616,11 @@ def _record_repeat_decision(resolved, project_root, run_id, run_state, decision,
     decided = dataclasses.replace(decision, state="decided", choice=option)
     new_decisions = [decided if d.id == decision_id else d for d in run_state.decisions]
 
+    if option == DISCARD_SPRINT:
+        return runs.update(
+            project_root, run_id, "decision", f"decision: {decision_id} -> {option}", decisions=new_decisions
+        )
+
     if option == "next-iteration":
         next_iteration = run_state.iteration + 1
         entry = current_entry(resolved, run_state)
@@ -557,7 +633,8 @@ def _record_repeat_decision(resolved, project_root, run_id, run_state, decision,
             **_fresh_phase_state(project_root, run_id, entry, next_iteration),
         )
 
-    # the only other option: "phase-complete"
+    if option != "phase-complete":
+        raise IllegalTransitionError(f"{option!r} is not an option of a repeat decision")
     next_entry = _next_entry(resolved, run_state.phase)
     if next_entry is None:
         # Final phase: renew the attempt budget for the DoD gate, as in `gate_passed()`.
