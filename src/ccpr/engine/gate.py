@@ -1067,7 +1067,7 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
 
     decision = next((d for d in run_state.decisions if d.id == decision_id), None)
     if decision is None:
-        raise GateError(f"unknown decision {decision_id!r}")
+        raise GateError(_unknown_decision_message(project_root, run_id, decision_id))
     if decision.state != "open":
         raise GateError(f"decision {decision_id!r} is not open")
     if option not in decision.options:
@@ -1085,6 +1085,20 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
     return _decide_gate(
         resolution, project_root, run_id, run_state, decision, option,
         items=items, config=config,
+    )
+
+
+def _unknown_decision_message(project_root, run_id, decision_id):
+    """`unknown decision`, plus the sprint branch that holds the decision when this
+    checkout is not on it.
+    """
+    message = f"unknown decision {decision_id!r}"
+    branch = runs.sprint_branch_holding_open_decision(project_root, run_id, decision_id)
+    if branch is None:
+        return message
+    return (
+        f"{message} on this checkout: it is recorded on the sprint branch {branch} of this run "
+        f"-- check it out first (git checkout {branch}), then decide again"
     )
 
 

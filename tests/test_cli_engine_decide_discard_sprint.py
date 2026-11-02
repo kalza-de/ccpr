@@ -97,3 +97,16 @@ def test_decide_discard_sprint_does_not_print_control_characters_of_tracker_text
     lines = decide_cmd.discard_lines(decide_cmd.discard_report(discarded, "files"))
 
     assert "\x1b" not in "\n".join(lines)
+
+
+def test_decide_on_the_base_branch_names_the_sprint_branch_and_says_to_check_it_out(tmp_path):
+    project_root, decision_id = _p5_with_a_passed_gate(tmp_path)
+    sprint_branch = _git_out(project_root, "branch", "--show-current")
+    _git_out(project_root, "checkout", "-q", "main")
+
+    result = run_ccpr(project_root, "decide", decision_id, "discard-sprint")
+
+    assert result.returncode == 1
+    assert f"unknown decision {decision_id!r}" in result.stderr
+    assert f"git checkout {sprint_branch}" in result.stderr
+    assert _git_out(project_root, "branch", "--show-current") == "main"

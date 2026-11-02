@@ -10,6 +10,7 @@ through `ccpr.engine.runs.update`, which commits exactly the run file at once.
 
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -1435,8 +1436,6 @@ def test_a_decision_taken_off_the_sprint_branch_is_refused_and_writes_nothing(
     assert git(project, "for-each-ref") == refs_before
 
 
-# Pins today's "unknown decision" outcome; inbox entry 8c57f922ae23b088 tracks a better message, and
-# whoever fixes it rewrites this test.
 def test_a_decision_taken_on_the_base_branch_is_refused_because_the_base_does_not_know_it(project, ccpr_root):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
@@ -1444,12 +1443,67 @@ def test_a_decision_taken_on_the_base_branch_is_refused_because_the_base_does_no
     head_before = git(project, "rev-parse", "HEAD")
     refs_before = git(project, "for-each-ref")
 
-    with pytest.raises(gate.GateError, match="unknown decision"):
+    with pytest.raises(gate.GateError) as caught:
         decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
 
+    message = str(caught.value)
+    assert f"unknown decision {decision_id!r}" in message
+    assert "recorded on the sprint branch sprint/APP-Sprint-1 of this run" in message
+    assert "git checkout sprint/APP-Sprint-1" in message
     assert git(project, "rev-parse", "HEAD") == head_before
     assert git(project, "for-each-ref") == refs_before
     assert git(project, "status", "--porcelain") == ""
+
+
+def test_an_unknown_decision_without_a_sprint_branch_of_the_run_stays_a_plain_unknown_decision(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "checkout", "-q", base)
+    git(project, "branch", "-D", "sprint/APP-Sprint-1")
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == f"unknown decision {decision_id!r}"
+
+
+def test_a_sprint_branch_that_does_not_hold_the_decision_is_not_named(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "checkout", "-q", base)
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, "decision-99", "next-iteration")
+
+    assert str(caught.value) == "unknown decision 'decision-99'"
+
+
+def test_a_sprint_branch_of_another_run_is_not_named_for_this_runs_unknown_decision(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "checkout", "-q", base)
+    git(project, "branch", "sprint/unrelated", base)
+    git(project, "branch", "-D", "sprint/APP-Sprint-1")
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert "sprint/" not in str(caught.value)
+
+
+def test_a_decision_already_decided_on_the_sprint_branch_is_not_pointed_to(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    gate.decide(
+        resolution, project, run_id, decision_id, "discard-sprint",
+        config=SimpleNamespace(work_items=FILES_WORK_ITEMS_CONFIG),
+    )
+    assert gitops.current_branch(project) == base
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
 def test_a_failed_checkout_after_the_decision_was_recorded_says_what_state_the_repo_is_in(

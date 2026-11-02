@@ -191,6 +191,25 @@ def branch_exists(repo_root, branch):
     return result.returncode == 0
 
 
+def local_branches(repo_root, prefix):
+    """The names of the local branches that start with `prefix`, sorted."""
+    names = run(repo_root, ["for-each-ref", "--format=%(refname:short)", f"refs/heads/{prefix}"])
+    return sorted(names.splitlines())
+
+
+def show_ref_content(repo_root, ref, path):
+    """The content of `path` as committed at `ref`, or `None` if it isn't there."""
+    rel = str(path).replace("\\", "/")
+    result = run_git(
+        ["git", "-C", str(repo_root), "show", f"{ref}:{rel}"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
 def create_and_check_out_branch(repo_root, branch):
     """Create `branch` at the current `HEAD` and check it out. Refuses a name
     `git check-ref-format --branch` rejects and a branch that already exists;

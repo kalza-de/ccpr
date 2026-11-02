@@ -224,6 +224,27 @@ def _read_with_text(project_root, run_id):
     return result.document, result.body, raw
 
 
+def sprint_branch_holding_open_decision(project_root, run_id, decision_id):
+    """The `sprint/*` branch whose copy of the run file records `decision_id` of
+    `run_id` as open, or `None`. A sprint is recorded only after its branch was
+    created, so the base branch's run file does not know the sprint or the decision
+    that its gate opened; the branch is the only place that does.
+    """
+    path = _relative_to_project(_run_path(project_root, run_id), project_root)
+    for branch in gitops.local_branches(project_root, gitops.SPRINT_BRANCH_PREFIX):
+        raw = gitops.show_ref_content(project_root, branch, path)
+        if raw is None:
+            continue
+        loaded = document.load_markdown_text(raw, RunState, file=f"{branch}:{path}")
+        if not loaded.ok or loaded.document.run != run_id or not loaded.document.sprint:
+            continue
+        if gitops.sprint_branch(loaded.document.sprint) != branch:
+            continue
+        if any(d.id == decision_id and d.state == "open" for d in loaded.document.decisions):
+            return branch
+    return None
+
+
 def _write(project_root, run_id, run_state, body):
     _verify_runs_dir(project_root, create=True)
     path = _run_path(project_root, run_id)
