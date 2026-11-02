@@ -315,14 +315,15 @@ locked; see [commands](commands.md).
 ## Credentials and security
 
 `ccpr.config.yml` is versioned and reviewed like code, so it names only the
-tracker (`base_url`, `project`), never a secret. Tokens live in the
-user-local credentials file (location under [C. Local only](#c-local-only)),
-keyed by the normalised `base_url`. A public repository can keep the host out
-of the config too: name an `instance` instead of the `base_url`, and the
-credentials file holds an entry under that name which carries the `base_url`
-next to the token source. The config then cannot name a host, only pick one of
-your own entries; a missing entry is an error naming the instance, and the
-https rule and the private-IP rule apply to the stored URL. An entry names the token source
+tracker (`instance`, `project`), never a secret and never a host. Tokens live
+in the user-local credentials file (location under [C. Local only](#c-local-only)),
+in an entry keyed by the `instance` name, which carries the `base_url` next to
+the token source. Tracker hosts are usually not public, so a `base_url` in the
+config is refused. The config cannot name a host, only pick one of your own
+entries; a missing entry is an error naming the instance, and the https rule
+and the private-IP rule apply to the stored URL. A credentials file with an
+entry keyed by a URL (the old form) is invalid as a whole: the error names that
+key; delete the entry, or set `instance` and run `ccpr config write`. An entry names the token source
 (`token_env` or `token_file`) and may carry `login`, the person the engine
 assigns work items to. Logins are compared ignoring case. The login is not
 checked when it is stored: an unknown login makes the tracker reject the
@@ -353,7 +354,7 @@ The work item provider is set in `ccpr.config.yml` under
 | Sprints | `.ccpr-state/sprints.yml` | In the tracker, in a multi-version field (`sprint_field`, default `Sprints`) |
 | Assignees | None | The login from your credentials entry |
 | Dependencies | `depends_on` list in the item frontmatter | The built-in `Depend` link type, which must exist in the tracker |
-| Repo holds | All of the above | Only `base_url` (or an `instance` name) and the project name |
+| Repo holds | All of the above | Only an `instance` name and the project name |
 
 With `youtrack`, token source and login come from the local credentials file,
 run files still hold the work item id and are committed as usual, and a

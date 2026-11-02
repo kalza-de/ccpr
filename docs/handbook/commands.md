@@ -257,10 +257,12 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
 - A raw `token` in the answers is rejected. `youtrack_credentials`
   (`token_env` or `token_file`, optional `login`) goes to the user-local
   credentials file, never the config, and needs the `youtrack` provider.
-  With `instance: <name>` instead of `base_url` in `work_items.youtrack`, the
-  credentials answer also carries the `base_url` (and without an instance it
-  must not): the host is filed under the name and the config gets only the
-  name. The answers file is validated before anything is written. If the name is already filed under another host, the output adds
+  `work_items.youtrack` names the tracker with `instance: <name>`, and the
+  credentials answer carries the `base_url`: the host is filed under the name
+  and the config gets only the name. A `base_url` in `work_items.youtrack` is
+  refused (non-zero exit, nothing written, the message points to `instance`). A
+  credentials file with an entry keyed by a URL is refused too; delete that
+  entry. The answers file is validated before anything is written. If the name is already filed under another host, the output adds
   `rebinding: <old> -> <new>` (dry run too, and `credentials_previous_base_url`
   in `--json`); read it before you confirm. The
   exact binding (token source to host) is printed; the token value itself is

@@ -69,8 +69,9 @@ one without writing anything.
 The test and lint answers become the `commands` mapping (name to shell
 command), which the sprint runner and gate checks use by name.
 
-For `youtrack` the orchestrator also asks for the tracker URL (or an instance
-name, see [Credentials](#credentials)), the project key
+For `youtrack` the orchestrator also asks for an instance name and the tracker
+URL (the URL goes to your credentials file only, see
+[Credentials](#credentials)), the project key
 (the short name, for example `CT`, or the internal id) and `milestone_mode`:
 `engine` lets ccpr create a new Fix version itself and needs project-admin
 rights, `human` only reads existing ones. If you do not answer it, the default
@@ -84,19 +85,20 @@ You name where it comes from:
 - `token_env`: the name of an environment variable that holds it, or
 - `token_file`: the path of a file that holds it. Give exactly one.
 
-`ccpr config write` files that source outside the project, bound to the
-tracker URL. The dry run prints the binding line (`binding <source> to <url>
-in <path>`) and writes nothing. Read it there, before you confirm the real
+`ccpr config write` files that source outside the project, under the instance
+name together with the tracker URL. The dry run prints the binding line
+(`binding <source> to <url> (instance '<name>') in <path>`) and writes nothing. Read it there, before you confirm the real
 write. A raw token in the answers is rejected. An optional `login` is your
 tracker login, the person work items are assigned to.
 
-**Keeping the host out of the repo.** If the config is committed to a public
-repository, name an instance instead of the URL: the config then holds
-`instance: <name>`, and the credentials answer carries the URL next to the
-token source (`base_url:`). The URL is filed under that name in the credentials
-file and never reaches `ccpr.config.yml`; the dry run's binding line shows it
-together with the name. The full `ccpr init` check later names the host it
-contacts.
+**The host stays out of the repo.** Tracker hosts are usually not public, so the
+config never holds the URL: it holds `instance: <name>`, and the credentials
+answer carries the URL next to the token source (`base_url:`). The URL is filed
+under that name in the credentials file and never reaches `ccpr.config.yml`; the
+dry run's binding line shows it together with the name. A `base_url` in the
+config is refused, and so is a credentials file with an entry keyed by a URL
+(the old form): delete that entry. The full `ccpr init` check later names the
+host it contacts.
 
 Location, permissions, the https rule and the rest:
 [storage](../storage.md#credentials-and-security).
