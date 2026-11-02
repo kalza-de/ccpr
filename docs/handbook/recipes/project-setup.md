@@ -97,7 +97,7 @@ answer carries the URL next to the token source (`base_url:`). The URL is filed
 under that name in the credentials file and never reaches `ccpr.config.yml`; the
 dry run's binding line shows it together with the name. A `base_url` in the
 config is refused, and so is a credentials file with an entry keyed by a URL
-(the old form): delete that entry. The full `ccpr init` check later names the
+(the old form): delete that entry, then write again with `instance`. The full `ccpr init` check later names the
 host it contacts.
 
 Location, permissions, the https rule and the rest:

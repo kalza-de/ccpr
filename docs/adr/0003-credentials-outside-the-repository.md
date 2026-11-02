@@ -30,7 +30,7 @@ ccpr otherwise installs nothing into the user's home directory.
   No match is a hard failure, never a fuzzy match or a silent "no token".
 - An entry whose key is not an instance name (the old URL-keyed form) makes
   the whole file invalid. The message names that key and the way out: delete
-  the entry, or set `instance` in the config and run `ccpr config write`.
+  that entry, then run `ccpr config write` with `instance` set in the config.
 
 **Instance names.** A committed config must not carry a tracker host:
 tracker hosts are usually not public, so a committed host leaks

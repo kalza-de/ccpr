@@ -315,8 +315,10 @@ def test_load_credentials_file_refuses_an_entry_keyed_by_a_url_and_names_the_way
     assert doc is None
     assert "https://youtrack.example.com" in error
     assert "delete" in error
+    assert "then" in error
     assert "instance" in error
     assert "ccpr config write" in error
+    assert "or set" not in error
 
 
 def test_a_url_keyed_entry_makes_the_whole_file_invalid_next_to_a_valid_instance_entry(tmp_path):

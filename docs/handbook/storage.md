@@ -323,7 +323,7 @@ config is refused. The config cannot name a host, only pick one of your own
 entries; a missing entry is an error naming the instance, and the https rule
 and the private-IP rule apply to the stored URL. A credentials file with an
 entry keyed by a URL (the old form) is invalid as a whole: the error names that
-key; delete the entry, or set `instance` and run `ccpr config write`. An entry names the token source
+key; delete that entry, then run `ccpr config write` with `instance`. An entry names the token source
 (`token_env` or `token_file`) and may carry `login`, the person the engine
 assigns work items to. Logins are compared ignoring case. The login is not
 checked when it is stored: an unknown login makes the tracker reject the

@@ -57,8 +57,8 @@ class CredentialEntry:
 
 
 _URL_KEY_HINT = (
-    "its key is not an instance name -- delete the entry, or set `instance` in ccpr.config.yml "
-    "and run `ccpr config write` to file it under that name"
+    "its key is not an instance name -- delete that entry, then run `ccpr config write` with `instance` "
+    "set in ccpr.config.yml to file it under that name"
 )
 
 
