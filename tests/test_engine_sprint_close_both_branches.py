@@ -68,7 +68,7 @@ def tracker(monkeypatch):
     return providers
 
 
-def _sprint_run(project):
+def _sprint_run(project, *, start_sprint=True):
     """A run with a work item, a started sprint (checkout on its branch) and an open gate decision."""
     _ignore_state_locks(project)
     item = make_work_item(project, state="open")
@@ -81,7 +81,8 @@ def _sprint_run(project):
         work_item_mode="optional",
     )
     state = runs.start(resolution, "software-project", project, work_item=item, work_items_config=FILES_WORK_ITEMS_CONFIG)
-    runs.start_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
+    if start_sprint:
+        runs.start_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
     gate_decision = Decision(
         id="decision-gate", question="retry?", options=["retry", "abort"], state="open", kind="phase-gate"
     )
@@ -356,3 +357,58 @@ def test_a_tracker_failure_of_the_sprint_close_still_closes_the_base_copy_and_is
     assert gitops.current_branch(project) == base
     assert "status: closed" in _run_file_on(project, base, run_id)
     assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "1"
+
+
+def _base_copy_already_closed(project, base, run_id):
+    runs.update(project, run_id, "closed-by-hand", status="closed")
+    return flow.SKIPPED_ALREADY_CLOSED
+
+
+def _base_copy_missing(project, base, run_id):
+    git(project, "rm", "-q", f".ccpr-state/runs/{run_id}.md")
+    git(project, "commit", "-q", "-m", "drop the run file")
+    return flow.SKIPPED_NO_RUN_FILE
+
+
+@pytest.mark.parametrize("prepare_base", [_base_copy_already_closed, _base_copy_missing], ids=["closed", "missing"])
+@CLOSERS
+def test_base_copy_already_closed_or_missing_is_skipped_with_a_note(project, ccpr_root, close, result, prepare_base):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    git(project, "checkout", "-q", base)
+    reason = prepare_base(project, base, run_id)
+    git(project, "checkout", "-q", SPRINT_BRANCH)
+    base_tip_before = git(project, "rev-parse", base).strip()
+
+    outcome = close(resolution, project, run_id)
+
+    assert outcome.sprint_close == flow.SprintClose(branch=SPRINT_BRANCH, base=base, skipped=reason)
+    assert gitops.current_branch(project) == base
+    assert git(project, "rev-parse", base).strip() == base_tip_before
+    assert "status: closed" in _run_file_on(project, SPRINT_BRANCH, run_id)
+
+
+@pytest.mark.parametrize("start_sprint", [False, True], ids=["no-sprint", "sprint-checkout-elsewhere"])
+@CLOSERS
+def test_off_the_sprint_branch_abort_and_abandon_are_unchanged(project, ccpr_root, tracker, close, result, start_sprint):
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project, start_sprint=start_sprint)
+    on = "scratch" if start_sprint else base
+    if start_sprint:
+        git(project, "checkout", "-q", "-b", on)
+    (project / "README.md").write_text("an uncommitted edit that does not matter off the sprint branch\n")
+    tracker.clear()
+    others = [ref for ref in (base, SPRINT_BRANCH) if ref != on and gitops.branch_exists(project, ref)]
+    others_before = {ref: git(project, "rev-parse", ref).strip() for ref in others}
+    here_before = git(project, "rev-parse", "HEAD").strip()
+    run_file = f".ccpr-state/runs/{run_id}.md"
+
+    outcome = close(resolution, project, run_id)
+
+    assert outcome.sprint_close is None
+    assert gitops.current_branch(project) == on
+    assert git(project, "rev-list", "--count", f"{here_before}..HEAD", "--", run_file).strip() == "1"
+    assert f"result: {result}" in _run_file_commit_message(project, "HEAD", run_id)
+    assert {ref: git(project, "rev-parse", ref).strip() for ref in others} == others_before
+    assert [call for provider in tracker for call in provider.set_states] == [(item, "open")]
+    assert (project / "README.md").read_text().startswith("an uncommitted edit")
