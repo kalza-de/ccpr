@@ -9,6 +9,7 @@ Never part of a project's own repo, and therefore never scanned by
 
 import re
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 # The longest login a tracker provider reads back as an assignee, so a longer
 # one could never be recognised as the person's own.
@@ -62,6 +63,23 @@ _URL_KEY_HINT = (
 )
 
 
+_UNSHOWN_KEY = "<a key that is not an instance name>"
+
+
+def _shown_key(key):
+    """A key that is not an instance name, reduced to scheme, host and port.
+    Anything else of it (userinfo, path, query) may be a secret.
+    """
+    try:
+        parts = urlsplit(key)
+        host, port = parts.hostname, parts.port
+    except ValueError:
+        return _UNSHOWN_KEY
+    if not host or not parts.scheme:
+        return _UNSHOWN_KEY
+    return f"{parts.scheme}://{host}" + (f":{port}" if port is not None else "")
+
+
 @dataclass
 class CredentialsFile:
     """Top-level `credentials.yml`: instance name -> `CredentialEntry`.
@@ -75,7 +93,7 @@ class CredentialsFile:
         issues = []
         for key, entry in self.credentials.items():
             if not INSTANCE_NAME_RE.match(key):
-                issues.append(f"credentials.{key}: {_URL_KEY_HINT}")
+                issues.append(f"credentials.{_shown_key(key)}: {_URL_KEY_HINT}")
             elif entry.base_url is None:
                 issues.append(f"credentials.{key}: an entry keyed by an instance name needs a 'base_url'")
         return issues

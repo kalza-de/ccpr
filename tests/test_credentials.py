@@ -335,6 +335,49 @@ def test_url_key_message_says_the_instance_goes_in_the_answers_not_in_the_config
     assert "set in ccpr.config.yml" not in error
 
 
+def _url_key_error(tmp_path, key):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, f"  '{key}':\n    token_env: X\n")
+    doc, error = credentials.load_credentials_file(path)
+    assert doc is None
+    return error
+
+
+def test_url_key_message_shows_only_scheme_and_host_of_a_key_with_userinfo_path_and_query(tmp_path):
+    error = _url_key_error(tmp_path, "https://user:secret@tracker.example.com/x?token=abc")
+
+    assert "https://tracker.example.com" in error
+    for leaked in ("user", "secret", "token=abc", "/x"):
+        assert leaked not in error
+
+
+def test_url_key_message_keeps_the_port_of_the_key(tmp_path):
+    error = _url_key_error(tmp_path, "https://tracker.example.com:8443")
+
+    assert "https://tracker.example.com:8443" in error
+
+
+def test_url_key_message_shows_a_placeholder_for_a_key_that_cannot_be_parsed(tmp_path):
+    error = _url_key_error(tmp_path, "http://[10.0.0.5]")
+
+    assert "<a key that is not an instance name>" in error
+    assert "10.0.0.5" not in error
+
+
+def test_url_key_message_shows_a_placeholder_for_a_key_with_an_invalid_port(tmp_path):
+    error = _url_key_error(tmp_path, "https://tracker.example.com:notaport/secret-path")
+
+    assert "<a key that is not an instance name>" in error
+    assert "secret-path" not in error
+
+
+def test_url_key_message_shows_a_placeholder_for_a_key_without_a_host(tmp_path):
+    error = _url_key_error(tmp_path, "not an instance, token=abc")
+
+    assert "<a key that is not an instance name>" in error
+    assert "token=abc" not in error
+
+
 def test_a_url_keyed_entry_makes_the_whole_file_invalid_next_to_a_valid_instance_entry(tmp_path):
     path = tmp_path / "credentials.yml"
     _write_credentials(
