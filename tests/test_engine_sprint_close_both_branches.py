@@ -278,3 +278,81 @@ def test_a_missing_base_branch_without_a_findable_start_commit_names_where_to_lo
     _abandon(resolution, project, run_id)
 
     _assert_closed_on_both_branches(project, run_id, item, base, tracker, base_tip_before, "abandoned")
+
+
+def _the_checkout_fails(monkeypatch):
+    real_run = gitops.run
+
+    def run(repo_root, args, **kwargs):
+        if args[:1] == ["checkout"]:
+            raise gitops.GitError("git checkout failed: simulated")
+        return real_run(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run", run)
+    return "checking out {base!r} failed: git checkout failed: simulated", SPRINT_BRANCH
+
+
+def _the_close_on_the_base_fails(monkeypatch):
+    real_close = runs.close
+    calls = []
+
+    def close(*args, **kwargs):
+        calls.append(1)
+        if len(calls) > 1:
+            raise runs.RunFileError("simulated")
+        return real_close(*args, **kwargs)
+
+    monkeypatch.setattr(runs, "close", close)
+    return "closing the run on {base!r} failed: simulated", "{base}"
+
+
+@pytest.mark.parametrize("break_it", [_the_checkout_fails, _the_close_on_the_base_fails], ids=["checkout-fails", "base-close-fails"])
+@CLOSERS
+def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
+    project, ccpr_root, tracker, monkeypatch, break_it, close, result
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    base_tip_before = git(project, "rev-parse", base).strip()
+    what_failed, checked_out = break_it(monkeypatch)
+
+    with pytest.raises(flow.SprintCloseIncompleteError) as caught:
+        close(resolution, project, run_id)
+
+    message = str(caught.value)
+    assert f"run {run_id} is closed on {SPRINT_BRANCH}, but {what_failed.format(base=base)}" in message
+    assert f"checked out now: {checked_out.format(base=base)!r}" in message
+    assert f"Finish by hand: `git checkout {base}` (if not already there), then " in message
+    assert f"`ccpr runs abandon {run_id} --reason <why>` on {base!r}" in message
+    assert "; nothing more is needed if its copy of the run file is already closed. Nothing was undone." in message
+    assert gitops.current_branch(project) == checked_out.format(base=base)
+    assert "status: closed" in _run_file_on(project, SPRINT_BRANCH, run_id)
+    monkeypatch.undo()
+
+    git(project, "checkout", "-q", base)
+    runs.abandon(project, run_id, "finishing by hand", work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    assert "status: closed" in _run_file_on(project, base, run_id)
+    run_file = f".ccpr-state/runs/{run_id}.md"
+    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}", "--", run_file).strip() == "1"
+    assert gitops.current_branch(project) == base
+
+
+def test_a_tracker_failure_of_the_sprint_close_still_closes_the_base_copy_and_is_then_raised(
+    project, ccpr_root, tracker, monkeypatch
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    base_tip_before = git(project, "rev-parse", base).strip()
+
+    def mirror_fails(provider, run_state, mirror):
+        raise runs.WorkItemMirrorError("tracker down")
+
+    monkeypatch.setattr(runs, "_mirror_close", mirror_fails)
+
+    with pytest.raises(runs.WorkItemMirrorError, match="tracker down"):
+        _abandon(resolution, project, run_id)
+
+    assert gitops.current_branch(project) == base
+    assert "status: closed" in _run_file_on(project, base, run_id)
+    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "1"
