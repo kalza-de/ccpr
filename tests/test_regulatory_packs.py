@@ -151,6 +151,19 @@ def test_setup_ask_regulatory_item_refuses_other_pack_names():
     assert "do not let the human name another one" in item
 
 
+def test_setup_ask_regulatory_item_accepts_only_packs_config_write_finds():
+    item = " ".join(_setup_ask_regulatory_item().split())
+    assert (
+        "Only pack names that `ccpr config write` can actually find under the "
+        "package's `src/ccpr/data/regulatory/*.md` are accepted"
+    ) in item
+
+
+def test_setup_ask_regulatory_item_says_another_name_fails_at_write_time():
+    item = " ".join(_setup_ask_regulatory_item().split())
+    assert "it would fail at write time" in item
+
+
 def test_setup_write_example_names_every_shipped_pack():
     lines = (SETUP_DIR / "write.md").read_text(encoding="utf-8").splitlines()
     example = [line for line in lines if "regulatory: []" in line]
