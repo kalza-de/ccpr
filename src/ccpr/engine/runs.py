@@ -233,7 +233,7 @@ def sprint_branches_holding_open_decision(project_root, run_id, decision_id):
     path = _relative_to_project(_run_path(project_root, run_id), project_root)
     holding = []
     for branch in gitops.local_branches(project_root, gitops.SPRINT_BRANCH_PREFIX):
-        raw = gitops.show_ref_content(project_root, branch, path)
+        raw = gitops.show_ref_content(project_root, f"refs/heads/{branch}", path)
         if raw is None:
             continue
         loaded = document.load_markdown_text(raw, RunState, file=f"{branch}:{path}")
