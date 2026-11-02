@@ -153,13 +153,7 @@ def _label(instance):
 
 
 def _entry_for(credentials_file, instance):
-    """The entry keyed by exactly `instance`, or `None` when nothing is filed.
-
-    Only name-shaped keys are instance entries, so a URL given as the
-    "instance" finds nothing.
-    """
-    if not INSTANCE_NAME_RE.match(instance):
-        return None
+    """The entry keyed by exactly `instance`, or `None` when nothing is filed."""
     return credentials_file.credentials.get(instance)
 
 

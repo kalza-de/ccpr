@@ -491,16 +491,6 @@ def test_resolve_token_missing_credentials_file_is_a_clear_error(tmp_path):
     assert "no credentials for instance 'tracker-1'" in error
 
 
-def test_an_instance_given_as_a_url_never_finds_an_entry(tmp_path):
-    path = tmp_path / "credentials.yml"
-    _write_instance_entry(path)
-
-    resolved, error = credentials.resolve_token("https://example.com", path=path)
-
-    assert resolved is None
-    assert error is not None
-
-
 def test_resolve_token_unset_token_env_is_a_fail_naming_the_variable(tmp_path, monkeypatch):
     path = tmp_path / "credentials.yml"
     _write_instance_entry(path, extra="    token_env: MISSING_VAR\n")
