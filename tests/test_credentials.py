@@ -364,6 +364,24 @@ def test_a_url_key_is_reported_alone_whatever_its_entry_gets_wrong(tmp_path, ent
         assert leaked not in error
 
 
+@pytest.mark.parametrize("raw_key", ["5", "true", "yes", "null", "1.5"])
+def test_a_non_string_credentials_key_is_left_to_the_loader_and_returned_as_an_error(tmp_path, raw_key):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, f"  {raw_key}:\n    token_env: X\n")
+
+    doc, error = credentials.load_credentials_file(path)
+
+    assert doc is None
+    assert "must be a string" in error
+
+
+def test_the_shown_key_of_a_non_string_is_the_placeholder():
+    from ccpr.schema.credentials import _shown_key
+
+    assert _shown_key(5) == "<a key that is not an instance name>"
+    assert _shown_key(None) == "<a key that is not an instance name>"
+
+
 def test_an_unknown_field_in_an_instance_entry_is_still_reported(tmp_path):
     path = tmp_path / "credentials.yml"
     _write_credentials(path, "  tracker-1:\n    token: abc\n")

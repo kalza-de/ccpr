@@ -70,6 +70,8 @@ def _shown_key(key):
     """A key that is not an instance name, reduced to scheme, host and port.
     Anything else of it (userinfo, path, query) may be a secret.
     """
+    if not isinstance(key, str):
+        return _UNSHOWN_KEY
     try:
         parts = urlsplit(key)
         host, port = parts.hostname, parts.port
@@ -90,12 +92,13 @@ def _url_key_issue(key):
 
 def url_key_issues(data):
     """`(field_path, reason)` for each key of a raw `credentials` mapping that
-    is not an instance name; empty when `data` has no such mapping.
+    is a string but not an instance name; empty when `data` has no such mapping.
+    A non-string key is left to the loader's own key check.
     """
     entries = data.get("credentials") if isinstance(data, dict) else None
     if not isinstance(entries, dict):
         return []
-    return [_url_key_issue(key) for key in entries if not _is_instance_name(key)]
+    return [_url_key_issue(key) for key in entries if isinstance(key, str) and not _is_instance_name(key)]
 
 
 @dataclass
