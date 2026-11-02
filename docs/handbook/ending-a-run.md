@@ -158,8 +158,8 @@ tried.
 | --- | --- | --- | --- |
 | Definition of done passes | `ccpr gate` on the last phase; also `decide <id> pass-with-conditions` on that gate | `done` | `done` |
 | Phase passes with an ending outcome | `ccpr outcome <name>` (the recipe maps it to `end:<reason>` or `handoff:<recipe>`), then the phase gate passes | `<reason>`, or `handoff` with `handoff: <recipe>` | `end:` back to `open`; `handoff:` unchanged |
-| Abort | `ccpr decide <decision-id> abort` | `aborted` | back to `open` |
-| Abandon | `ccpr runs abandon <run-id> --reason <text>` | `abandoned`; a run file that does not load is deleted instead (3.4) | back to `open` (not for a deleted file) |
+| Abort | `ccpr decide <decision-id> abort` (on the sprint branch also closes the run on the base branch, 3.2.3) | `aborted` | back to `open` |
+| Abandon | `ccpr runs abandon <run-id> --reason <text>` (on the sprint branch also closes the run on the base branch, 3.2.3) | `abandoned`; a run file that does not load is deleted instead (3.4) | back to `open` (not for a deleted file) |
 
 - Result and handoff are recorded in the close commit body (`recipe:`,
   `result:`, `handoff:`, `work-item:`, `mirror:`), not in the run file, which
@@ -227,10 +227,37 @@ committed the sprint's entry in `.ccpr-state/sprints.yml` there before the
 branch existed. It is not removed; delete the entry by hand if the sprint should
 not appear in the list.
 
-**Known limit.** `abort` of a three-failure gate decision and `ccpr runs
-abandon` during a sprint leave the checkout on `sprint/<name>`; nothing returns
-it to the base branch (follow-up item IC-247). Check the base branch out by hand
-afterwards.
+### 3.2.3 Abort and abandon on the sprint branch
+
+During a sprint the run file on `sprint/<name>` records the sprint and its base
+branch; on the base branch it is still the copy from before the sprint, open
+and without a sprint. So a close on the sprint branch alone would leave the
+base branch showing the run open. `ccpr decide <id> abort` of a three-failure
+gate decision and `ccpr runs abandon`, taken on the sprint branch of the run,
+close it on both:
+
+1. Before anything is written they refuse, as `discard-sprint` does, while the
+   checkout is dirty (also the agent memory), git is busy or the base branch is
+   missing; the base need not be merged into the sprint branch. The message
+   names the reason and the way out: commit or stash, finish or abort the git
+   operation, or recreate the base branch where the sprint started
+   (`git branch <base> <commit>`, the commit is in the message). The run stays
+   open until the obstacle is gone; then run the same command again.
+2. The run is closed on `sprint/<name>` as before (same commit, same result;
+   the tracker is mirrored here, once).
+3. The base branch is checked out and its copy of the run file is closed in
+   one more commit with the same result and no second tracker update. The base
+   branch gets exactly one commit; `sprint/<name>` is kept, and deleting it is
+   your step.
+4. If the base branch's copy is already closed or missing, nothing is
+   committed there and the output says so; that is not an error.
+
+`ccpr runs abandon` on the base branch (or any other branch) while a
+`sprint/*` branch still shows the run as open closes the run there as usual,
+switches nothing, and names those branches in its output (text and `--json`,
+`sprint_branches_open`): the run still looks open on them and they can be
+deleted. A run file that does not load is deleted as before, with no branch
+handling.
 
 ### 3.3 Interruption of the close itself
 
@@ -239,12 +266,22 @@ If the close commit fails, the previous file is back and the run stays open, so
 removed (best effort) and the tracker is updated. A tracker error at this point
 leaves the run closed and prints the repair (section 2.4).
 
+On the sprint branch the close has two commits (3.2.3). If the checkout of the
+base branch or the second close fails after the first commit (or the process is
+killed between them), the run is closed on `sprint/<name>` and still open on the
+base branch; nothing is undone. The error says what is done, which branch is
+checked out now and the way out: `git checkout <base>`, then
+`ccpr runs abandon <run> --reason <why>` on the base branch. Nothing is left to
+do if the base branch's copy is already closed. A tracker error of the first
+close does not stop the second one; it is raised afterwards.
+
 ### 3.4 `ccpr runs abandon` and the item reset
 
 - `--reason` is required and recorded in the commit. It never picks a run for
   you and ignores `--run`.
 - **Run file loads and is open:** closed like an
-  abort in one commit (`chore(ccpr): <run> abandon`). The work item is reset
+  abort in one commit (`chore(ccpr): <run> abandon`); on the sprint branch of
+  the run also on the base branch (3.2.3). The work item is reset
   as described below. The provider is resolved and health-checked before
   anything is written: for an open run that has a work item, a
   missing `work_items` config or a tracker that is down refuses the abandon
@@ -361,6 +398,8 @@ error (exit 2).
 | the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |
 | was created, but marking work item / was updated, but marking work item | The repair in the message |
 | closed, but updating work item | Fix the tracker, then `ccpr item set <id> --state done` or `open` |
+| is closed on sprint/..., but checking out / closing the run on ... failed | `git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch (3.3) |
+| the base branch ... no longer exists -- recreate it | Run the `git branch <base> <commit>` it names, then repeat the command (3.2.3) |
 | run ... needs ccpr >= ..., installed is ... | Install the newer tag, or abandon and `runs start --at-phase` |
 | no longer has the recipe / phase ... that run ... needs | `ccpr runs abandon`, then `runs start --at-phase` |
 | is checked out in ... never in an item's worktree | Check out the integration branch in the main checkout |

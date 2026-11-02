@@ -334,10 +334,13 @@ commit and deleting the sprint branch is up to you. It lists the sprint's items
 that already read `done`. With the `youtrack` provider they stay `done` in the
 tracker and you clean them up; with the `files` provider they went with the
 branch, so the base branch shows their state from before the sprint, but the
-sprint's entry in `.ccpr-state/sprints.yml` stays on the base branch. Known
-limit: `abort` of a three-failure decision or `ccpr runs abandon` during a sprint
-leaves the checkout on the sprint branch (IC-247). See
-[ending a run](../ending-a-run.md).
+sprint's entry in `.ccpr-state/sprints.yml` stays on the base branch.
+
+`abort` of a three-failure decision and `ccpr runs abandon`, taken on the sprint
+branch, close the run there, check out the base branch and close the run there
+in one more commit; the sprint branch is kept and the tracker is updated once.
+They refuse first, writing nothing, over a dirty checkout, a busy git or a
+missing base branch. See [ending a run](../ending-a-run.md).
 
 ## P6 quality assurance
 

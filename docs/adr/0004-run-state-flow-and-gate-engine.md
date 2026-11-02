@@ -236,6 +236,24 @@ all of them, sorted, and leaves the choice to the human. The
 runner's session marker gains `start_branch`; a marker without it keeps today's
 meaning. The runner itself is unchanged.
 
+**Note 02.11.2026: closing a run on the sprint branch.** `sprint start`
+commits the sprint and its base only on the sprint branch, so the run file on
+the base branch stays open, in the sprint phase, without a sprint. `decide ...
+abort` and `runs abandon`, taken on the sprint branch of a run, therefore close
+the run on both branches (`flow.close_leaving_the_sprint_branch`): the same
+refusals as `discard-sprint` first, with nothing written (a dirty checkout,
+agent memory included, a busy git, a missing base branch; the base need not be
+merged in, and a missing base branch is refused with the commit `sprint start`
+branched from, so it can be recreated), then the close on the sprint branch as
+before (the tracker is mirrored there, once), then the base is checked out and
+its copy is closed in one more commit without a mirror. A copy that is already
+closed or missing is skipped and reported. A failure after the first commit
+undoes nothing; the error names `git checkout <base>` and `ccpr runs abandon`
+on the base. A tracker failure of the first close does not skip the base. The
+sprint branch is kept. `runs abandon` on another branch names the `sprint/*`
+branches whose copy of the run is still open (the same lookup as the decision's
+branch hint). Both commands print the result as text and `--json`.
+
 ## Consequences
 
 - Resuming after restart, `/compact` or pull needs no memory of the model.

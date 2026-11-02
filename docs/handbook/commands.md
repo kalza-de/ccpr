@@ -499,7 +499,15 @@ into the commit.
 
 An open run that loads is closed like an abort
 (`chore(ccpr): <run> abandon`, `result: abandoned`), its work item goes back to
-`open` under the abort rules, and session bindings are removed. A run file that
+`open` under the abort rules, and session bindings are removed. On the run's
+sprint branch it also checks out the base branch and closes the run there in one
+more commit, with the refusals and the way out of a failure that `decide ...
+abort` has; `sprint/<name>` is kept. On another branch, while a `sprint/*`
+branch still shows the run as open, the output (and `--json`, under
+`sprint_branches_open`) names it: the run is closed on the current branch, the
+sprint branch can be deleted. `--json` prints `run`, `closed`, `sprint_close`
+and `sprint_branches_open` (for a deleted run file: `run`, `closed`,
+`work_item`). A run file that
 does not load is deleted instead (a commit if tracked, plain
 removal if not) and the tracker is not touched. An already closed run is
 refused. In the first case, a run with a work item needs a configured,
@@ -666,9 +674,7 @@ Resolves an open decision (ids look like `decision-1`).
   the `files` provider they went with the branch and the base shows their state
   from before the sprint, but the sprint's entry in `.ccpr-state/sprints.yml`
   stays on the base. If the checkout fails after the record it exits `1` with
-  how to finish by hand. Known limit: `abort` of a three-failure gate decision
-  and `ccpr runs abandon` during a sprint leave the checkout on `sprint/<name>`
-  (follow-up IC-247). Details: [ending a run](ending-a-run.md).
+  how to finish by hand. Details: [ending a run](ending-a-run.md).
 - Taking a decision on the base branch while the run's sprint branch holds it
   exits `1` with `unknown decision '<id>' on this checkout: it is recorded on the
   sprint branch sprint/<name> of this run -- check it out first (git checkout
@@ -679,7 +685,16 @@ Resolves an open decision (ids look like `decision-1`).
   then decide again`. Without such a branch it stays `unknown decision '<id>'`.
 - `retry` clears the decision and resets the attempt counter. `abort` closes the
   run (`result: aborted`) and sets the work item back to `open` under the same
-  rules as `runs abandon`.
+  rules as `runs abandon`. On the run's sprint branch it also checks out the
+  base branch and closes the run there in one more commit (the tracker is
+  updated once, `sprint/<name>` is kept); the output and `--json` (under
+  `sprint_close`) say so, or say why the base branch's copy was left alone
+  (already closed, or no run file). It refuses first, writing nothing, over a
+  dirty checkout (agent memory included), a busy git or a missing base branch,
+  naming the way out; if the checkout or the second close fails after the first
+  commit it exits `1` and names `git checkout <base>` and
+  `ccpr runs abandon <run> --reason <why>` on the base branch. Details:
+  [ending a run](ending-a-run.md).
 - `pass-with-conditions` needs at least one `--item`, records the ids as
   deferred items, then behaves like a pass. The gate creates no items: create
   the follow-up first (`ccpr item add`), then link it with `--item`. It is

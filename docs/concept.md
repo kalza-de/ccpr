@@ -255,8 +255,9 @@ lists the items already `done` there. With the `youtrack` provider they stay
 `done` and the human cleans up; with the `files` provider they live on the sprint
 branch and go with it, except the sprint's entry in `.ccpr-state/sprints.yml`,
 which `sprint start` committed on the base branch before the branch existed.
-`abort` of a three-failure decision and `ccpr runs abandon` during a sprint still
-leave the checkout on the sprint branch (IC-247).
+`abort` of a three-failure decision and `ccpr runs abandon` on the sprint branch
+close the run there, check out the base branch and close it there in one more
+commit; the sprint branch is kept.
 
 Protection in the autopilot: the headless sessions' allow-list contains no
 `git push` and only the commands of the build step; `acceptEdits` with
