@@ -236,9 +236,7 @@ def sprint_branch_holding_open_decision(project_root, run_id, decision_id):
         if raw is None:
             continue
         loaded = document.load_markdown_text(raw, RunState, file=f"{branch}:{path}")
-        if not loaded.ok or loaded.document.run != run_id or not loaded.document.sprint:
-            continue
-        if gitops.sprint_branch(loaded.document.sprint) != branch:
+        if not loaded.ok or loaded.document.run != run_id:
             continue
         if any(d.id == decision_id and d.state == "open" for d in loaded.document.decisions):
             return branch

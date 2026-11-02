@@ -9,7 +9,6 @@ import pytest
 
 from ccpr.engine import flow, gate, gitops, runs
 from ccpr.engine.workitems.files import FilesWorkItemProvider
-from ccpr.errors import EngineError
 from ccpr.schema.run import Decision
 
 from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo
@@ -140,7 +139,7 @@ def _merge_in_progress(project, base):
         (_base_branch_deleted, flow.SprintMergeRefusedError, "no longer exists"),
         (_other_branch, flow.SprintMergeRefusedError, "git checkout sprint/APP-Sprint-1"),
         (_detached_head, flow.SprintMergeRefusedError, "detached HEAD"),
-        (_merge_in_progress, EngineError, "merge is in progress"),
+        (_merge_in_progress, gitops.GitOperationInProgressError, "a merge is in progress"),
     ],
     ids=["dirty", "agent-memory", "base-missing", "other-branch", "detached-head", "git-busy"],
 )
