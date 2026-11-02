@@ -553,3 +553,75 @@ def test_a_run_without_a_work_item_is_closed_on_both_branches_without_asking_the
     assert "status: closed" in _run_file_on(project, base, run_id)
     assert "status: closed" in _run_file_on(project, SPRINT_BRANCH, run_id)
     assert tracker == []
+
+
+def _mirror_lines(message):
+    return [line for line in message.splitlines() if line.startswith("mirror:")]
+
+
+@CLOSERS
+def test_the_base_close_commit_records_mirror_open_and_the_sprint_close_does_not(
+    project, ccpr_root, non_committing_tracker, close, result
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    non_committing_tracker()
+
+    close(resolution, project, run_id)
+
+    assert _mirror_lines(_run_file_commit_message(project, base, run_id)) == ["mirror: open"]
+    assert _mirror_lines(_run_file_commit_message(project, SPRINT_BRANCH, run_id)) == []
+
+
+@pytest.mark.parametrize("prepare_base", [_base_copy_already_closed, _base_copy_missing], ids=["closed", "missing"])
+@CLOSERS
+def test_with_the_base_copy_skipped_the_sprint_close_commit_records_mirror_open(
+    project, ccpr_root, non_committing_tracker, close, result, prepare_base
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    git(project, "checkout", "-q", base)
+    prepare_base(project, base, run_id)
+    git(project, "checkout", "-q", SPRINT_BRANCH)
+    base_tip_before = git(project, "rev-parse", base).strip()
+    non_committing_tracker()
+
+    close(resolution, project, run_id)
+
+    assert git(project, "rev-parse", base).strip() == base_tip_before
+    assert _mirror_lines(_run_file_commit_message(project, SPRINT_BRANCH, run_id)) == ["mirror: open"]
+
+
+@CLOSERS
+def test_a_crash_before_the_reset_leaves_mirror_open_readable_on_the_base(
+    project, ccpr_root, monkeypatch, close, result
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project)
+
+    def crash(*args, **kwargs):
+        raise KeyboardInterrupt("simulated crash")
+
+    monkeypatch.setattr(runs, "mirror_closed_run", crash)
+
+    with pytest.raises(KeyboardInterrupt):
+        close(resolution, project, run_id)
+
+    assert gitops.current_branch(project) == base
+    log = git(project, "log", "-1", "--format=%B", "--", f".ccpr-state/runs/{run_id}.md")
+    assert _mirror_lines(log) == ["mirror: open"]
+    assert f"work-item: {item}" in log
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
+
+
+def test_a_run_without_a_work_item_has_no_mirror_line_on_either_branch(project, ccpr_root, tracker):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    for branch in (base, SPRINT_BRANCH):
+        git(project, "checkout", "-q", branch)
+        runs.update(project, run_id, "unbind", work_item=None)
+
+    runs.abandon(project, run_id, "no item", work_items_config=None)
+
+    for branch in (base, SPRINT_BRANCH):
+        assert _mirror_lines(_run_file_commit_message(project, branch, run_id)) == []

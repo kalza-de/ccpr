@@ -264,6 +264,18 @@ def _write(project_root, run_id, run_state, body):
     atomic.write_atomic(path, _render(run_state, body))
 
 
+def load_run_from_branch(project_root, run_id, branch):
+    """The copy of `run_id`'s run file on `branch` (without checking it out): its `RunState`,
+    or `None` if the branch has no such file or the copy does not load.
+    """
+    path = _relative_to_project(_run_path(project_root, run_id), project_root)
+    raw = gitops.show_ref_content(project_root, f"refs/heads/{branch}", path)
+    if raw is None:
+        return None
+    loaded = document.load_markdown_text(raw, RunState, file=f"{branch}:{path}")
+    return loaded.document if loaded.ok else None
+
+
 def load_run(project_root, run_id):
     """Load and validate the run file for `run_id`.
 
@@ -891,7 +903,7 @@ def mirror_closed_run(provider, run_state, mirror):
 
 def close(
     project_root, run_id, result, *, handoff=None, work_items_config=None, mirror=None, provider=None, detail=None,
-    last_gate=None, event="close",
+    last_gate=None, event="close", record_mirror=None,
 ):
     """Close a run: one `update()` to `status: closed` (event `close`); the file
     stays as history. The commit body records recipe, result, `handoff` (nothing
@@ -912,6 +924,10 @@ def close(
     finished run stuck open; its failure raises `WorkItemMirrorError`.
 
     `provider`, if given, is used as-is (the caller already resolved and health-checked it).
+
+    `record_mirror` (`"done"` | `"open"` | `None`) writes the `mirror:` line into the
+    commit body without mirroring anything: for a close whose mirror a later step makes.
+    `mirror`, if given, wins.
     """
     run_state, _body = _read(project_root, run_id)
     if run_state.status != "open":
@@ -926,8 +942,9 @@ def close(
         lines.append(f"handoff: {handoff}")
     if run_state.work_item is not None:
         lines.append(f"work-item: {run_state.work_item}")
-        if mirror is not None:
-            lines.append(f"mirror: {mirror}")
+        recorded = mirror if mirror is not None else record_mirror
+        if recorded is not None:
+            lines.append(f"mirror: {recorded}")
     if detail:
         lines.append(detail)
     changes = {"status": "closed"}

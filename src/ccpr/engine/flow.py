@@ -639,7 +639,8 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
     checks `discard_sprint()` makes, except that the base need not be merged into the
     sprint branch. Then the run is closed there without a tracker mirror, the base branch
     is checked out and its copy of the run file, the one from before the sprint, is closed
-    in one more commit, also without a mirror. A copy that is already closed or missing is
+    in one more commit, also without a mirror; that commit records `mirror: open` (the sprint-branch
+    one does so only when the base copy is skipped), so a crash before the reset can be read from `git log`. A copy that is already closed or missing is
     left alone. Last, on the base branch, the work item is mirrored once
     (`runs.mirror_closed_run()`); with the files provider that is one more commit there. The
     sprint branch is kept. A failure after the first commit raises `SprintCloseIncompleteError`,
@@ -661,13 +662,15 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
     mirror = close_kwargs.get("mirror")
     provider = runs.mirror_provider(project_root, run_state, mirror, close_kwargs.get("work_items_config"))
     without_mirror = {**close_kwargs, "mirror": None, "work_items_config": None}
-    runs.close(project_root, run_id, **without_mirror)
+    base_copy = runs.load_run_from_branch(project_root, run_id, base)
+    base_close_follows = base_copy is not None and base_copy.status == "open"
+    runs.close(project_root, run_id, **without_mirror, record_mirror=None if base_close_follows else mirror)
     closed = SprintClose(branch=branch, base=base)
     action = f"checking out {base!r}"
     try:
         gitops.check_out(project_root, base)
         action = f"closing the run on {base!r}"
-        closed = _close_on_base(project_root, run_id, closed, without_mirror)
+        closed = _close_on_base(project_root, run_id, closed, {**without_mirror, "record_mirror": mirror})
     except EngineError as exc:
         now = gitops.current_branch(project_root)
         raise SprintCloseIncompleteError(
