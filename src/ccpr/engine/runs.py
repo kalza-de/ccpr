@@ -871,6 +871,24 @@ def _mirror_close(provider, run_state, mirror):
         ) from exc
 
 
+def mirror_provider(project_root, run_state, mirror, work_items_config):
+    """The health-checked provider `close()` would resolve for `mirror`, or `None` when nothing
+    is to be mirrored (no `mirror` requested, or the run has no work item). Lets a caller that
+    closes without a mirror refuse an unusable tracker before it writes anything.
+    """
+    if run_state.work_item is None or mirror is None:
+        return None
+    return _work_items_provider(project_root, work_items_config)
+
+
+def mirror_closed_run(provider, run_state, mirror):
+    """The tracker mirror of a run closed earlier without one (see `_mirror_close()`); a
+    `None` provider mirrors nothing.
+    """
+    if provider is not None:
+        _mirror_close(provider, run_state, mirror)
+
+
 def close(
     project_root, run_id, result, *, handoff=None, work_items_config=None, mirror=None, provider=None, detail=None,
     last_gate=None, event="close",

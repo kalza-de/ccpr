@@ -637,12 +637,14 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
     On the sprint branch, everything that would make leaving it fail is refused first,
     with nothing written (`SprintMergeRefusedError`, or git's own busy-state error): the
     checks `discard_sprint()` makes, except that the base need not be merged into the
-    sprint branch. Then the run is closed there (the tracker mirror runs here, once), the
-    base branch is checked out and its copy of the run file, the one from before the
-    sprint, is closed in one more commit without a mirror. A copy that is already closed
-    or missing is left alone. The sprint branch is kept. A failure after the first commit
-    raises `SprintCloseIncompleteError`, nothing is undone; a tracker failure of the first
-    close is raised after the base branch was dealt with.
+    sprint branch. Then the run is closed there without a tracker mirror, the base branch
+    is checked out and its copy of the run file, the one from before the sprint, is closed
+    in one more commit, also without a mirror. A copy that is already closed or missing is
+    left alone. Last, on the base branch, the work item is mirrored once
+    (`runs.mirror_closed_run()`); with the files provider that is one more commit there. The
+    sprint branch is kept. A failure after the first commit raises `SprintCloseIncompleteError`,
+    nothing is undone and no mirror has happened; a tracker failure of the mirror is raised
+    last (`WorkItemMirrorError`).
 
     Returns a `SprintClose`, or `None` when the checkout was not on the sprint branch.
     """
@@ -656,28 +658,35 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
         project_root, run_state, branch, base, f"closing the run checks out {base!r}",
         base_missing_way_out=lambda: _recreate_base_hint(project_root, run_state, base),
     )
-    mirror_error = None
-    try:
-        runs.close(project_root, run_id, **close_kwargs)
-    except runs.WorkItemMirrorError as exc:
-        mirror_error = exc
+    mirror = close_kwargs.get("mirror")
+    provider = runs.mirror_provider(project_root, run_state, mirror, close_kwargs.get("work_items_config"))
+    without_mirror = {**close_kwargs, "mirror": None, "work_items_config": None}
+    runs.close(project_root, run_id, **without_mirror)
     closed = SprintClose(branch=branch, base=base)
     action = f"checking out {base!r}"
     try:
         gitops.check_out(project_root, base)
         action = f"closing the run on {base!r}"
-        closed = _close_on_base(project_root, run_id, closed, close_kwargs)
+        closed = _close_on_base(project_root, run_id, closed, without_mirror)
     except EngineError as exc:
         now = gitops.current_branch(project_root)
         raise SprintCloseIncompleteError(
             f"run {run_id} is closed on {branch}, but {action} failed: {exc} -- "
-            f"checked out now: {now!r}. Finish by hand: `git checkout {base}` (if not already there), then "
-            f"`ccpr runs abandon {run_id} --reason <why>` on {base!r}; nothing more is needed if its copy of "
-            "the run file is already closed. Nothing was undone."
+            f"checked out now: {now!r}. {_incomplete_way_out(run_state, base)} Nothing was undone."
         ) from exc
-    if mirror_error is not None:
-        raise mirror_error
+    runs.mirror_closed_run(provider, run_state, mirror)
     return closed
+
+
+def _incomplete_way_out(run_state, base):
+    finish = f"Finish by hand: `git checkout {base}` (if not already there), then `ccpr runs abandon {run_state.run} --reason <why>` on {base!r}"
+    if run_state.work_item is None:
+        return f"{finish}; nothing more is needed if its copy of the run file is already closed."
+    return (
+        f"The work item {run_state.work_item} is not reset yet. {finish}, which also resets the work item; "
+        f"if its copy of the run file is already closed, run `ccpr item set {run_state.work_item} --state open` "
+        "instead (only if the item is still in-progress)."
+    )
 
 
 def _close_on_base(project_root, run_id, closed, close_kwargs):
@@ -687,7 +696,7 @@ def _close_on_base(project_root, run_id, closed, close_kwargs):
         return dataclasses.replace(closed, skipped=SKIPPED_NO_RUN_FILE)
     if on_base.status != "open":
         return dataclasses.replace(closed, skipped=SKIPPED_ALREADY_CLOSED)
-    runs.close(project_root, run_id, **{**close_kwargs, "mirror": None, "work_items_config": None})
+    runs.close(project_root, run_id, **close_kwargs)
     return closed
 
 

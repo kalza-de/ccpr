@@ -68,6 +68,36 @@ def tracker(monkeypatch):
     return providers
 
 
+class NonCommittingProvider:
+    """A tracker that only records each `set_state` call and the branch the checkout is on at that moment."""
+
+    def __init__(self, project, state="in-progress", fail=None):
+        self._project = project
+        self._state = state
+        self._fail = fail
+        self.calls = []
+
+    def get_item(self, item_id):
+        return SimpleNamespace(fields=SimpleNamespace(state=self._state))
+
+    def set_state(self, item_id, state):
+        self.calls.append((item_id, state, gitops.current_branch(self._project)))
+        if self._fail is not None:
+            raise self._fail
+
+
+@pytest.fixture
+def non_committing_tracker(monkeypatch, project):
+    """Every provider the engine resolves from now on is one `NonCommittingProvider`; install it after the setup."""
+
+    def install(**kwargs):
+        provider = NonCommittingProvider(project, **kwargs)
+        monkeypatch.setattr(runs, "_work_items_provider", lambda *args, **kw: provider)
+        return provider
+
+    return install
+
+
 def _sprint_run(project, *, start_sprint=True):
     """A run with a work item, a started sprint (checkout on its branch) and an open gate decision."""
     _ignore_state_locks(project)
@@ -109,13 +139,15 @@ def _run_file_commit_message(project, branch, run_id):
 
 
 def _assert_closed_on_both_branches(project, run_id, item, base, providers, base_tip_before, result):
+    """With the files provider: the run close and the item state are the base branch's two new commits."""
     assert gitops.current_branch(project) == base
     assert gitops.branch_exists(project, SPRINT_BRANCH)
     for branch in (base, SPRINT_BRANCH):
         shown = _run_file_on(project, branch, run_id)
         assert "status: closed" in shown
     assert runs.load_run(project, run_id).status == "closed"
-    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "1"
+    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "2"
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
     base_message = _run_file_commit_message(project, base, run_id)
     sprint_message = _run_file_commit_message(project, SPRINT_BRANCH, run_id)
     assert f"result: {result}" in base_message and f"result: {result}" in sprint_message
@@ -124,33 +156,62 @@ def _assert_closed_on_both_branches(project, run_id, item, base, providers, base
     assert mirrored == [(item, "open")]
 
 
-def test_abort_on_the_sprint_branch_closes_the_run_on_both_branches(project, ccpr_root, tracker):
+def _closes_on_both_branches_and_mirrors_once_on_the_base(project, non_committing_tracker, close, result):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
-    tracker.clear()  # what the setup mirrored does not count
+    provider = non_committing_tracker()
     base_tip_before = git(project, "rev-parse", base).strip()
 
-    _abort(resolution, project, run_id)
+    close(resolution, project, run_id)
 
-    _assert_closed_on_both_branches(project, run_id, item, base, tracker, base_tip_before, "aborted")
+    assert provider.calls == [(item, "open", base)]
+    assert gitops.current_branch(project) == base
+    assert gitops.branch_exists(project, SPRINT_BRANCH)
+    for branch in (base, SPRINT_BRANCH):
+        assert "status: closed" in _run_file_on(project, branch, run_id)
+    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "1"
+    assert f"result: {result}" in _run_file_commit_message(project, base, run_id)
+    return run_id
+
+
+def test_abort_on_the_sprint_branch_closes_the_run_on_both_branches(project, ccpr_root, non_committing_tracker):
+    run_id = _closes_on_both_branches_and_mirrors_once_on_the_base(project, non_committing_tracker, _abort, "aborted")
+
     assert "decision: decision-gate -> abort" in _run_file_commit_message(project, SPRINT_BRANCH, run_id)
 
 
-def test_abandon_on_the_sprint_branch_closes_the_run_on_both_branches(project, ccpr_root, tracker):
-    base = gitops.current_branch(project)
-    resolution, run_id, item = _sprint_run(project)
-    tracker.clear()  # what the setup mirrored does not count
-    base_tip_before = git(project, "rev-parse", base).strip()
+def test_abandon_on_the_sprint_branch_closes_the_run_on_both_branches(project, ccpr_root, non_committing_tracker):
+    run_id = _closes_on_both_branches_and_mirrors_once_on_the_base(
+        project, non_committing_tracker, _abandon, "abandoned"
+    )
 
-    _abandon(resolution, project, run_id)
-
-    _assert_closed_on_both_branches(project, run_id, item, base, tracker, base_tip_before, "abandoned")
-    assert "reason: changed my mind" in _run_file_commit_message(project, base, run_id)
+    assert "reason: changed my mind" in _run_file_commit_message(project, SPRINT_BRANCH, run_id)
 
 
 CLOSERS = pytest.mark.parametrize(
     ("close", "result"), [(_abort, "aborted"), (_abandon, "abandoned")], ids=["abort", "abandon"]
 )
+
+
+@CLOSERS
+def test_with_the_files_provider_the_item_is_open_on_the_base_after_abort_and_abandon(
+    project, ccpr_root, close, result
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project)
+    base_tip_before = git(project, "rev-parse", base).strip()
+    sprint_tip_before = git(project, "rev-parse", SPRINT_BRANCH).strip()
+    run_file = f".ccpr-state/runs/{run_id}.md"
+
+    close(resolution, project, run_id)
+
+    assert gitops.current_branch(project) == base
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
+    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "2"
+    assert git(project, "diff", "--name-only", f"{base}~1..{base}").split() != [run_file]
+    assert git(project, "diff", "--name-only", f"{base}~2..{base}~1").split() == [run_file]
+    assert git(project, "rev-list", "--count", f"{sprint_tip_before}..{SPRINT_BRANCH}").strip() == "1"
+    assert git(project, "diff", "--name-only", f"{sprint_tip_before}..{SPRINT_BRANCH}").split() == [run_file]
 
 
 def _refuses_writes_nothing_and_its_way_out_works(project, tracker, break_it, key_text, way_out, close, result):
@@ -313,8 +374,9 @@ def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
     project, ccpr_root, tracker, monkeypatch, break_it, close, result
 ):
     base = gitops.current_branch(project)
-    resolution, run_id, _item = _sprint_run(project)
+    resolution, run_id, item = _sprint_run(project)
     base_tip_before = git(project, "rev-parse", base).strip()
+    tracker.clear()
     what_failed, checked_out = break_it(monkeypatch)
 
     with pytest.raises(flow.SprintCloseIncompleteError) as caught:
@@ -323,11 +385,14 @@ def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
     message = str(caught.value)
     assert f"run {run_id} is closed on {SPRINT_BRANCH}, but {what_failed.format(base=base)}" in message
     assert f"checked out now: {checked_out.format(base=base)!r}" in message
+    assert f"work item {item} is not reset yet" in message
     assert f"Finish by hand: `git checkout {base}` (if not already there), then " in message
-    assert f"`ccpr runs abandon {run_id} --reason <why>` on {base!r}" in message
-    assert "; nothing more is needed if its copy of the run file is already closed. Nothing was undone." in message
+    assert f"`ccpr runs abandon {run_id} --reason <why>` on {base!r}, which also resets the work item" in message
+    assert message.endswith("Nothing was undone.")
+    assert "nothing more is needed" not in message
     assert gitops.current_branch(project) == checked_out.format(base=base)
     assert "status: closed" in _run_file_on(project, SPRINT_BRANCH, run_id)
+    assert all(provider.set_states == [] for provider in tracker)
     monkeypatch.undo()
 
     git(project, "checkout", "-q", base)
@@ -337,26 +402,67 @@ def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
     run_file = f".ccpr-state/runs/{run_id}.md"
     assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}", "--", run_file).strip() == "1"
     assert gitops.current_branch(project) == base
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
 
 
-def test_a_tracker_failure_of_the_sprint_close_still_closes_the_base_copy_and_is_then_raised(
+def test_failure_after_the_sprint_close_with_the_base_copy_closed_names_item_set_and_that_way_out_works(
     project, ccpr_root, tracker, monkeypatch
 ):
     base = gitops.current_branch(project)
-    resolution, run_id, _item = _sprint_run(project)
-    base_tip_before = git(project, "rev-parse", base).strip()
+    resolution, run_id, item = _sprint_run(project)
+    git(project, "checkout", "-q", base)
+    runs.update(project, run_id, "closed-by-hand", status="closed")
+    git(project, "checkout", "-q", SPRINT_BRANCH)
+    what_failed, _checked_out = _the_checkout_fails(monkeypatch)
 
-    def mirror_fails(provider, run_state, mirror):
-        raise runs.WorkItemMirrorError("tracker down")
-
-    monkeypatch.setattr(runs, "_mirror_close", mirror_fails)
-
-    with pytest.raises(runs.WorkItemMirrorError, match="tracker down"):
+    with pytest.raises(flow.SprintCloseIncompleteError) as caught:
         _abandon(resolution, project, run_id)
 
+    message = str(caught.value)
+    assert (
+        f"if its copy of the run file is already closed, run `ccpr item set {item} --state open` instead "
+        "(only if the item is still in-progress)"
+    ) in message
+    monkeypatch.undo()
+    git(project, "checkout", "-q", base)
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
+
+    FilesWorkItemProvider(project).set_state(item, "open")
+
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
+
+
+def test_failure_after_the_sprint_close_of_a_run_without_a_work_item_does_not_mention_one(
+    project, ccpr_root, monkeypatch
+):
+    resolution, run_id, _item = _sprint_run(project)
+    runs.update(project, run_id, "unbind", work_item=None)
+    _the_checkout_fails(monkeypatch)
+
+    with pytest.raises(flow.SprintCloseIncompleteError) as caught:
+        _abandon(resolution, project, run_id)
+
+    message = str(caught.value)
+    assert "work item" not in message
+    assert "nothing more is needed if its copy of the run file is already closed. Nothing was undone." in message
+
+
+def test_a_tracker_failure_after_the_base_close_is_raised_last_with_its_way_out(
+    project, ccpr_root, non_committing_tracker
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project)
+    provider = non_committing_tracker(fail=runs.workitems.WorkItemError("tracker down"))
+
+    with pytest.raises(runs.WorkItemMirrorError) as caught:
+        _abandon(resolution, project, run_id)
+
+    assert f"ccpr item set {item} --state open" in str(caught.value)
+    assert "tracker down" in str(caught.value)
+    assert provider.calls == [(item, "open", base)]
     assert gitops.current_branch(project) == base
-    assert "status: closed" in _run_file_on(project, base, run_id)
-    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "1"
+    for branch in (base, SPRINT_BRANCH):
+        assert "status: closed" in _run_file_on(project, branch, run_id)
 
 
 def _base_copy_already_closed(project, base, run_id):
@@ -372,16 +478,20 @@ def _base_copy_missing(project, base, run_id):
 
 @pytest.mark.parametrize("prepare_base", [_base_copy_already_closed, _base_copy_missing], ids=["closed", "missing"])
 @CLOSERS
-def test_base_copy_already_closed_or_missing_is_skipped_with_a_note(project, ccpr_root, close, result, prepare_base):
+def test_base_copy_already_closed_or_missing_is_skipped_with_a_note(
+    project, ccpr_root, non_committing_tracker, close, result, prepare_base
+):
     base = gitops.current_branch(project)
-    resolution, run_id, _item = _sprint_run(project)
+    resolution, run_id, item = _sprint_run(project)
     git(project, "checkout", "-q", base)
     reason = prepare_base(project, base, run_id)
     git(project, "checkout", "-q", SPRINT_BRANCH)
     base_tip_before = git(project, "rev-parse", base).strip()
+    provider = non_committing_tracker()
 
     outcome = close(resolution, project, run_id)
 
+    assert provider.calls == [(item, "open", base)]
     assert outcome.sprint_close == flow.SprintClose(branch=SPRINT_BRANCH, base=base, skipped=reason)
     assert gitops.current_branch(project) == base
     assert git(project, "rev-parse", base).strip() == base_tip_before
