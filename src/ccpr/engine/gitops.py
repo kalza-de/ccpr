@@ -236,8 +236,9 @@ def check_out(repo_root, branch):
 def merge_no_ff(repo_root, branch, message):
     """Merge `branch` into the checked-out branch with a merge commit (`--no-ff`)
     carrying `message`. Raises `GitError`; a conflict leaves the merge in progress.
+    The branch goes to git by its full ref name, so a same-named tag is not merged instead.
     """
-    run(repo_root, ["merge", "-q", "--no-ff", "-m", message, branch])
+    run(repo_root, ["merge", "-q", "--no-ff", "-m", message, f"refs/heads/{branch}"])
 
 
 def merge_subjects(repo_root, base, head):

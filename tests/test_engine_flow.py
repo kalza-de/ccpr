@@ -1243,6 +1243,22 @@ def test_deciding_a_sprint_merges_the_sprint_branch_into_the_base_with_a_merge_c
     assert run_id in message.splitlines()[0] and "sprint: APP Sprint 1" in message
 
 
+@pytest.mark.parametrize("option", ["next-iteration", "phase-complete"])
+def test_a_tag_on_an_older_commit_named_like_the_sprint_branch_does_not_stand_in_for_it_in_the_merge(
+    project, ccpr_root, option
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root, ("sprint", "p-final"))
+    sprint_branch = "sprint/APP-Sprint-1"
+    git(project, "tag", sprint_branch, base)
+
+    decide_repeat(resolution, project, run_id, decision_id, option)
+
+    assert gitops.is_ancestor(project, f"refs/heads/{sprint_branch}", f"refs/heads/{base}")
+    subject = git(project, "log", "-1", "--format=%s", f"refs/heads/{base}", "--").strip()
+    assert subject == f"chore(ccpr): {run_id} merge {sprint_branch}"
+
+
 def test_deciding_a_sprint_records_the_decision_as_its_own_commit_on_the_sprint_branch(project, ccpr_root):
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
 
