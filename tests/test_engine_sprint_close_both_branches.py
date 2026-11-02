@@ -2,12 +2,15 @@
 branches: on `sprint/<n>` as always, then on the base branch, which is checked out.
 """
 
+import re
 import subprocess
 from types import SimpleNamespace
 
 import pytest
 
 from ccpr.engine import flow, gate, gitops, runs
+from ccpr.engine.workitems.files import FilesWorkItemProvider
+from ccpr.errors import EngineError
 from ccpr.schema.run import Decision
 
 from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution, make_work_item
@@ -142,3 +145,136 @@ def test_abandon_on_the_sprint_branch_closes_the_run_on_both_branches(project, c
 
     _assert_closed_on_both_branches(project, run_id, item, base, tracker, base_tip_before, "abandoned")
     assert "reason: changed my mind" in _run_file_commit_message(project, base, run_id)
+
+
+CLOSERS = pytest.mark.parametrize(
+    ("close", "result"), [(_abort, "aborted"), (_abandon, "abandoned")], ids=["abort", "abandon"]
+)
+
+
+def _refuses_writes_nothing_and_its_way_out_works(project, tracker, break_it, key_text, way_out, close, result):
+    base = gitops.current_branch(project)
+    key_text = key_text.format(base=base)
+    resolution, run_id, item = _sprint_run(project)
+    tracker.clear()
+    break_it(project, base)
+    refs, status = git(project, "for-each-ref"), git(project, "status", "--porcelain")
+
+    with pytest.raises(EngineError) as caught:
+        close(resolution, project, run_id)
+
+    message = str(caught.value)
+    assert key_text in message
+    assert git(project, "for-each-ref") == refs
+    assert git(project, "status", "--porcelain") == status
+    assert gitops.current_branch(project) == SPRINT_BRANCH
+    assert runs.load_run(project, run_id).status == "open"
+    assert all(provider.set_states == [] for provider in tracker)
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
+
+    base_tip_before = way_out(project, base, message)
+    tracker.clear()
+    close(resolution, project, run_id)
+
+    _assert_closed_on_both_branches(project, run_id, item, base, tracker, base_tip_before, result)
+
+
+def _dirty_checkout(project, base):
+    (project / "README.md").write_text("edited\n")
+
+
+def _commit_everything(project, base, message):
+    commit_all(project, "commit as the message says")
+    return git(project, "rev-parse", base).strip()
+
+
+def _untracked_agent_memory(project, base):
+    memory = project / ".claude" / "agent-memory" / "qa" / "new.md"
+    memory.parent.mkdir(parents=True)
+    memory.write_text("new\n")
+
+
+def _merge_in_progress(project, base):
+    (project / "CLASH.md").write_text("sprint side\n")
+    commit_all(project, "clash on the sprint branch")
+    git(project, "checkout", "-q", "-b", "other", base)
+    (project / "CLASH.md").write_text("other side\n")
+    commit_all(project, "clash on another branch")
+    git(project, "checkout", "-q", SPRINT_BRANCH)
+    subprocess.run(["git", "-C", str(project), "merge", "other"], capture_output=True, text=True)
+
+
+def _abort_the_merge(project, base, message):
+    assert "git merge --abort" in message
+    git(project, "merge", "--abort")
+    return git(project, "rev-parse", base).strip()
+
+
+def _base_branch_deleted(project, base):
+    git(project, "branch", "-D", base)
+
+
+def _recreate_the_base_as_the_message_says(project, base, message):
+    hint = re.search(r"\(git branch (\S+) ([0-9a-f]{40})\)", message)
+    assert hint is not None and hint.group(1) == base
+    git(project, "branch", hint.group(1), hint.group(2))
+    return hint.group(2)
+
+
+@CLOSERS
+def test_a_dirty_checkout_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
+    _refuses_writes_nothing_and_its_way_out_works(
+        project, tracker, _dirty_checkout, "the checkout has uncommitted changes -- commit or stash them first",
+        _commit_everything, close, result,
+    )
+
+
+@CLOSERS
+def test_uncommitted_agent_memory_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
+    _refuses_writes_nothing_and_its_way_out_works(
+        project, tracker, _untracked_agent_memory, "the agent memory has uncommitted changes (.claude/agent-memory/qa/new.md)",
+        _commit_everything, close, result,
+    )
+
+
+@CLOSERS
+def test_a_git_operation_in_progress_refuses_writes_nothing_and_its_way_out_works(
+    project, ccpr_root, tracker, close, result
+):
+    _refuses_writes_nothing_and_its_way_out_works(
+        project, tracker, _merge_in_progress, "a merge is in progress", _abort_the_merge, close, result
+    )
+
+
+@CLOSERS
+def test_a_missing_base_branch_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
+    _refuses_writes_nothing_and_its_way_out_works(
+        project, tracker, _base_branch_deleted,
+        "the base branch '{base}' of sprint 'APP Sprint 1' no longer exists -- recreate it where the sprint started (git branch {base} ",
+        _recreate_the_base_as_the_message_says, close, result,
+    )
+
+
+def test_a_missing_base_branch_without_a_findable_start_commit_names_where_to_look_and_that_way_out_works(
+    project, ccpr_root, tracker, monkeypatch
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project)
+    base_tip_before = git(project, "rev-parse", base).strip()
+    git(project, "branch", "-D", base)
+    monkeypatch.setattr(flow, "_sprint_start_parent", lambda project_root, run_state: None)
+
+    with pytest.raises(flow.SprintMergeRefusedError) as caught:
+        _abandon(resolution, project, run_id)
+
+    assert (
+        f"no longer exists -- recreate it at the commit sprint 'APP Sprint 1' branched from (the parent of the "
+        f"'chore(ccpr): {run_id} sprint' commit on the sprint branch), then run this again"
+    ) in str(caught.value)
+    start = git(project, "log", "--format=%H", f"--grep=chore(ccpr): {run_id} sprint", SPRINT_BRANCH).strip()
+    git(project, "branch", base, f"{start}^")
+    tracker.clear()
+
+    _abandon(resolution, project, run_id)
+
+    _assert_closed_on_both_branches(project, run_id, item, base, tracker, base_tip_before, "abandoned")
