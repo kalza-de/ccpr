@@ -166,6 +166,12 @@ def test_setup_ask_regulatory_item_says_another_name_fails_at_write_time():
     assert "it would fail at write time" in item
 
 
+def test_setup_ask_regulatory_item_drops_the_no_pack_guidance():
+    item = " ".join(_setup_ask_regulatory_item().split())
+    for removed in ("does not exist yet", "created with the first pack", "none are shipped", "say plainly if none"):
+        assert removed not in item
+
+
 def test_setup_write_example_names_every_shipped_pack():
     lines = (SETUP_DIR / "write.md").read_text(encoding="utf-8").splitlines()
     example = [line for line in lines if "regulatory: []" in line]
