@@ -58,7 +58,7 @@ class CredentialEntry:
 
 _URL_KEY_HINT = (
     "its key is not an instance name -- delete that entry, then run `ccpr config write` with `instance` "
-    "set in ccpr.config.yml to file it under that name"
+    "in the answers and the tracker's `base_url` under `youtrack_credentials` to file it under that name"
 )
 
 

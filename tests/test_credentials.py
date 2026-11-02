@@ -323,6 +323,18 @@ def test_load_credentials_file_refuses_an_entry_keyed_by_a_url_and_names_the_way
     assert "or set" not in error
 
 
+def test_url_key_message_says_the_instance_goes_in_the_answers_not_in_the_config(tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_credentials(path, "  https://youtrack.example.com:\n    token_env: X\n")
+
+    _, error = credentials.load_credentials_file(path)
+
+    assert "delete that entry, then run `ccpr config write`" in error
+    assert "answers" in error
+    assert "youtrack_credentials" in error
+    assert "set in ccpr.config.yml" not in error
+
+
 def test_a_url_keyed_entry_makes_the_whole_file_invalid_next_to_a_valid_instance_entry(tmp_path):
     path = tmp_path / "credentials.yml"
     _write_credentials(
