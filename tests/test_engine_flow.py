@@ -1510,7 +1510,7 @@ def test_one_sprint_branch_holding_the_decision_is_named_with_the_single_branch_
     )
 
 
-def test_a_sprint_branch_of_another_run_is_not_named_for_this_runs_unknown_decision(project, ccpr_root):
+def test_a_sprint_branch_forked_from_the_base_without_the_decision_is_not_named(project, ccpr_root):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
     git(project, "checkout", "-q", base)
@@ -1520,7 +1520,67 @@ def test_a_sprint_branch_of_another_run_is_not_named_for_this_runs_unknown_decis
     with pytest.raises(gate.GateError) as caught:
         decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
 
-    assert "sprint/" not in str(caught.value)
+    assert str(caught.value) == f"unknown decision {decision_id!r}"
+
+
+def _commit_run_file_on_new_sprint_branch(project, run_id, branch, source, rewrite):
+    """A branch `branch` cut from `source` whose run file content is `rewrite(content)`."""
+    run_file = runs._run_path(project, run_id)
+    git(project, "checkout", "-q", "-b", branch, source)
+    run_file.write_text(rewrite(run_file.read_text()))
+    commit_all(project, f"rewrite the run file on {branch}")
+
+
+def test_a_sprint_branch_without_the_runs_file_is_skipped(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    git(project, "checkout", "-q", base)
+    git(project, "checkout", "-q", "-b", "sprint/no-run-file", "sprint/APP-Sprint-1")
+    git(project, "rm", "-q", str(runs._run_path(project, run_id)))
+    commit_all(project, "drop the run file")
+    git(project, "checkout", "-q", base)
+    git(project, "branch", "-D", "sprint/APP-Sprint-1")
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == f"unknown decision {decision_id!r}"
+
+
+def test_a_sprint_branch_whose_run_file_does_not_parse_is_skipped(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    _commit_run_file_on_new_sprint_branch(
+        project, run_id, "sprint/broken", "sprint/APP-Sprint-1", lambda _content: "not a run file\n"
+    )
+    git(project, "checkout", "-q", base)
+    git(project, "branch", "-D", "sprint/APP-Sprint-1")
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == f"unknown decision {decision_id!r}"
+
+
+def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_this_runs_decision(
+    project, ccpr_root
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    _commit_run_file_on_new_sprint_branch(
+        project,
+        run_id,
+        "sprint/other-run",
+        "sprint/APP-Sprint-1",
+        lambda content: content.replace(f"run: {run_id}", "run: software-project-ffff", 1),
+    )
+    git(project, "checkout", "-q", base)
+    git(project, "branch", "-D", "sprint/APP-Sprint-1")
+
+    with pytest.raises(gate.GateError) as caught:
+        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
 def test_a_decision_already_decided_on_the_sprint_branch_is_not_pointed_to(project, ccpr_root):
