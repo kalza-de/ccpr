@@ -55,6 +55,23 @@ class SprintMergeIncompleteError(EngineError):
     """
 
 
+class SprintCloseIncompleteError(EngineError):
+    """The run was closed on its sprint branch, but checking out the base branch or
+    closing the run there failed. Nothing is undone.
+    """
+
+
+@dataclass(frozen=True)
+class SprintClose:
+    """What `close_leaving_the_sprint_branch()` did on the base branch, which is checked out
+    now: the run file there was closed (`skipped` is `None`) or left alone (`skipped` says why).
+    """
+
+    branch: str
+    base: str
+    skipped: str | None = None
+
+
 @dataclass(frozen=True)
 class SprintDiscard:
     """What `discard_sprint()` did: the run state recorded on the sprint branch and
@@ -520,10 +537,13 @@ def _sprint_merge_into_base(project_root, run_state):
     return branch, base, run_state.sprint
 
 
-def _require_checkout_ready_to_leave_sprint_branch(project_root, run_state, branch, base, consequence):
+def _require_checkout_ready_to_leave_sprint_branch(
+    project_root, run_state, branch, base, consequence, *, base_missing_way_out=None
+):
     """Refuses (`SprintMergeRefusedError`, or git's own busy-state error) unless the
     checkout is on the sprint branch, clean, and `base` exists to be checked out.
-    `consequence` ends each message: what the decision does.
+    `consequence` ends each message: what the decision does. `base_missing_way_out()`,
+    if given, supplies the text that tells how to get a missing `base` back.
     """
     checked_out = gitops.current_branch(project_root)
     if checked_out != branch:
@@ -546,7 +566,10 @@ def _require_checkout_ready_to_leave_sprint_branch(project_root, run_state, bran
             f"checking out {base!r} would fail over them; {consequence}"
         )
     if not gitops.branch_exists(project_root, base):
-        raise SprintMergeRefusedError(f"the base branch {base!r} of sprint {run_state.sprint!r} no longer exists")
+        way_out = f" -- {base_missing_way_out()}" if base_missing_way_out else ""
+        raise SprintMergeRefusedError(
+            f"the base branch {base!r} of sprint {run_state.sprint!r} no longer exists{way_out}"
+        )
 
 
 def discard_sprint(resolution, project_root, run_id, decision, done_items_of):
@@ -589,6 +612,112 @@ def discard_sprint(resolution, project_root, run_id, decision, done_items_of):
     return SprintDiscard(
         run_state=recorded, sprint=run_state.sprint, branch=branch, base=base, done_items=done_items
     )
+
+
+SKIPPED_ALREADY_CLOSED = "its copy of the run file is already closed"
+SKIPPED_NO_RUN_FILE = "it has no run file for this run"
+
+
+def sprint_exit(project_root, run_state):
+    """`(sprint branch, base branch)` if the main checkout is on the sprint branch of a
+    run that recorded a sprint and its base; `None` otherwise (nothing to leave).
+    """
+    if not run_state.sprint or not run_state.sprint_base:
+        return None
+    branch = gitops.sprint_branch(run_state.sprint)
+    if gitops.current_branch(project_root) != branch:
+        return None
+    return branch, run_state.sprint_base
+
+
+def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
+    """`runs.close(project_root, run_state.run, **close_kwargs)`, and, when the checkout is on
+    the sprint branch of the run (`sprint_exit()`), the same close on the base branch.
+
+    On the sprint branch, everything that would make leaving it fail is refused first,
+    with nothing written (`SprintMergeRefusedError`, or git's own busy-state error): the
+    checks `discard_sprint()` makes, except that the base need not be merged into the
+    sprint branch. Then the run is closed there (the tracker mirror runs here, once), the
+    base branch is checked out and its copy of the run file, the one from before the
+    sprint, is closed in one more commit without a mirror. A copy that is already closed
+    or missing is left alone. The sprint branch is kept. A failure after the first commit
+    raises `SprintCloseIncompleteError`, nothing is undone; a tracker failure of the first
+    close is raised after the base branch was dealt with.
+
+    Returns a `SprintClose`, or `None` when the checkout was not on the sprint branch.
+    """
+    run_id = run_state.run
+    target = sprint_exit(project_root, run_state)
+    if target is None:
+        runs.close(project_root, run_id, **close_kwargs)
+        return None
+    branch, base = target
+    _require_checkout_ready_to_leave_sprint_branch(
+        project_root, run_state, branch, base, f"closing the run checks out {base!r}",
+        base_missing_way_out=lambda: _recreate_base_hint(project_root, run_state, base),
+    )
+    mirror_error = None
+    try:
+        runs.close(project_root, run_id, **close_kwargs)
+    except runs.WorkItemMirrorError as exc:
+        mirror_error = exc
+    closed = SprintClose(branch=branch, base=base)
+    action = f"checking out {base!r}"
+    try:
+        gitops.check_out(project_root, base)
+        action = f"closing the run on {base!r}"
+        closed = _close_on_base(project_root, run_id, closed, close_kwargs)
+    except EngineError as exc:
+        now = gitops.current_branch(project_root)
+        raise SprintCloseIncompleteError(
+            f"run {run_id} is closed on {branch}, but {action} failed: {exc} -- "
+            f"checked out now: {now!r}. Finish by hand: `git checkout {base}` (if not already there), then "
+            f"`ccpr runs abandon {run_id} --reason <why>` on {base!r}; nothing more is needed if its copy of "
+            "the run file is already closed. Nothing was undone."
+        ) from exc
+    if mirror_error is not None:
+        raise mirror_error
+    return closed
+
+
+def _close_on_base(project_root, run_id, closed, close_kwargs):
+    try:
+        on_base = runs.load_run(project_root, run_id)
+    except runs.RunNotFoundError:
+        return dataclasses.replace(closed, skipped=SKIPPED_NO_RUN_FILE)
+    if on_base.status != "open":
+        return dataclasses.replace(closed, skipped=SKIPPED_ALREADY_CLOSED)
+    runs.close(project_root, run_id, **{**close_kwargs, "mirror": None, "work_items_config": None})
+    return closed
+
+
+def _recreate_base_hint(project_root, run_state, base):
+    start = _sprint_start_parent(project_root, run_state)
+    if start is None:
+        return (
+            f"recreate it at the commit sprint {run_state.sprint!r} branched from (the parent of the "
+            f"'chore(ccpr): {run_state.run} sprint' commit on the sprint branch), then run this again"
+        )
+    return f"recreate it where the sprint started (git branch {base} {start}), then run this again"
+
+
+def _sprint_start_parent(project_root, run_state):
+    """The commit `sprint start` branched the sprint branch from, or `None` if the
+    sprint branch no longer shows the commit that recorded the sprint.
+    """
+    subject = f"chore(ccpr): {run_state.run} sprint"
+    try:
+        log = gitops.run(
+            project_root, ["log", "--first-parent", "-F", f"--grep={subject}", "--format=%H%x1f%B%x1e", "HEAD"]
+        )
+        for entry in log.split("\x1e"):
+            sha, _, message = entry.strip().partition("\x1f")
+            lines = message.splitlines()
+            if lines[:1] == [subject] and f"sprint: {run_state.sprint}" in lines:
+                return gitops.run(project_root, ["rev-parse", f"{sha}^"])
+    except EngineError:
+        return None
+    return None
 
 
 def _merge_sprint_into_base(project_root, run_id, decision_id, branch, base, sprint):

@@ -163,6 +163,7 @@ class DecideOutcome:
 
     run_state: object  # ccpr.schema.run.RunState | None
     discarded: object = None  # ccpr.engine.flow.SprintDiscard, iff the option was `discard-sprint`
+    sprint_close: object = None  # ccpr.engine.flow.SprintClose, iff `abort` closed the run on a sprint branch
 
 
 # ---------------------------------------------------------------------------
@@ -1157,15 +1158,15 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
         # health-checks the mirror provider first and restores the run file if
         # its commit fails, so a failed abort leaves the decision open. The
         # choice is recorded in the close commit.
-        runs.close(
+        sprint_close = flow.close_leaving_the_sprint_branch(
             project_root,
-            run_id,
+            run_state,
             result="aborted",
             work_items_config=config.work_items if config else None,
             mirror="open",
             detail=f"decision: {decision_id} -> abort",
         )
-        return DecideOutcome(run_state=None)
+        return DecideOutcome(run_state=None, sprint_close=sprint_close)
 
     decided = dataclasses.replace(decision, state="decided", choice=option)
     new_decisions = [decided if d.id == decision_id else d for d in run_state.decisions]

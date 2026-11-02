@@ -923,6 +923,7 @@ class AbandonOutcome:
 
     closed: bool
     work_item: str | None = None
+    sprint_close: object = None  # flow.SprintClose, iff the run was closed on its sprint branch
 
 
 _RAW_WORK_ITEM_RE = re.compile(r"""^work_item:\s*["']?([A-Za-z0-9][A-Za-z0-9._-]*)""", re.MULTILINE)
@@ -965,11 +966,14 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
     if run_state is not None:
         if run_state.status != "open":
             raise RunNotOpenError(f"run {run_id!r} is already closed")
-        close(
-            project_root, run_id, result="abandoned", work_items_config=work_items_config, mirror="open",
+        # flow imports this module, so it is imported here rather than at the top.
+        from . import flow
+
+        sprint_close = flow.close_leaving_the_sprint_branch(
+            project_root, run_state, result="abandoned", work_items_config=work_items_config, mirror="open",
             detail=f"reason: {reason.strip()}", event="abandon",
         )
-        return AbandonOutcome(closed=True)
+        return AbandonOutcome(closed=True, sprint_close=sprint_close)
     return _delete_run_file(project_root, run_id, path, reason.strip())
 
 
