@@ -10,6 +10,7 @@ import json
 import sys
 
 from ..engine import gate as gate_mod, runs as runs_mod
+from ..text_safety import sanitize_for_terminal
 from . import context
 
 @context.guarded("ccpr decide")
@@ -55,8 +56,16 @@ def run(argv):
         "phase": phase,
     }
 
+    report = None
+    if outcome.discarded is not None:
+        report = discard_report(outcome.discarded, ctx.config.work_items.provider)
+        payload["discarded"] = report
+
     if args.json:
         print(json.dumps(payload, indent=2))
+    elif report is not None:
+        print(f"decision {args.decision_id!r} -> {args.option!r}")
+        print("\n".join(discard_lines(report)))
     elif closed:
         print(f"run {run_id} closed")
     else:
@@ -76,3 +85,54 @@ def _closed_and_phase(project_root, run_id, run_state):
     if reloaded.status != "open":
         return True, None
     return False, reloaded.phase
+
+
+def discard_report(discarded, provider):
+    """What a `discard-sprint` tells the human, as data: the kept branch, the
+    sprint's items the tracker already reads as `done`, and what that means for
+    the configured `provider`.
+    """
+    base, branch = discarded.base, discarded.branch
+    done_items = [{"id": item.fields.id, "title": item.fields.title} for item in discarded.done_items]
+    if done_items:
+        done_summary = f"{len(done_items)} item(s) of the sprint already done in the tracker:"
+    else:
+        done_summary = "no item of the sprint is done in the tracker"
+    if provider == "youtrack":
+        tracker_notes = [
+            "with the youtrack provider these items stay done in the tracker; cleaning them up there is up to you"
+        ]
+    else:
+        tracker_notes = [
+            f"with the files provider these items live on {branch} and went with it; "
+            f"{base!r} shows their state from before the sprint",
+            f"the sprint's entry in .ccpr-state/sprints.yml stays on {base!r} "
+            "(sprint start committed it there before the branch existed)",
+        ]
+    return {
+        "sprint": discarded.sprint,
+        "branch": branch,
+        "base": base,
+        "branch_kept": True,
+        "provider": provider,
+        "done_summary": done_summary,
+        "done_items": done_items,
+        "notes": [
+            f"{branch} was kept; deleting it is up to you",
+            *tracker_notes,
+        ],
+    }
+
+
+def discard_lines(report):
+    """The human-facing text of `discard_report()`; tracker text is made safe for the terminal."""
+    kept, *tracker_notes = report["notes"]
+    items = [f"  {item['id']}  {item['title']}" for item in report["done_items"]]
+    lines = [
+        f"sprint {report['sprint']} discarded: {report['base']!r} is checked out and got no new commit",
+        kept,
+        report["done_summary"],
+        *items,
+        *tracker_notes,
+    ]
+    return [sanitize_for_terminal(line) for line in lines]
