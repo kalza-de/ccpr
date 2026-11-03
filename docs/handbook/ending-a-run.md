@@ -298,7 +298,8 @@ carries `mirror: open`, although the reset runs only afterwards, so the repair
 in section 2.4 shows it after a kill between the two. If the base branch's copy
 is closed or missing, the only close commit, the one on `sprint/<name>`, carries
 `mirror: open` instead; otherwise the sprint-branch commit carries no `mirror:`
-line. A run without a work item records none.
+line. If git fails while reading the base branch's copy, the error is raised
+before anything is written. A run without a work item records none.
 
 ### 3.4 `ccpr runs abandon` and the item reset
 

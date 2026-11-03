@@ -437,3 +437,54 @@ def test_uncommitted_paths_of_no_paths_is_empty_not_the_whole_repository(tmp_pat
     (tmp_path / "dirty.txt").write_text("x\n")
 
     assert gitops.uncommitted_paths(tmp_path, no_paths) == []
+
+
+def _repo_with_a_file_on_main(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "note.md").write_text("hello\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "note")
+    return repo
+
+
+def test_read_ref_file_returns_the_committed_content_and_none_for_a_path_the_ref_does_not_have(tmp_path):
+    repo = _repo_with_a_file_on_main(tmp_path)
+    (repo / "note.md").write_text("edited\n")
+
+    assert gitops.read_ref_file(repo, "HEAD", "note.md") == "hello\n"
+    assert gitops.read_ref_file(repo, "HEAD", "missing.md") is None
+
+
+def test_read_ref_file_returns_none_for_a_file_that_is_not_utf8_text(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "blob.md").write_bytes(b"\xff\xfe\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "blob")
+
+    assert gitops.read_ref_file(repo, "HEAD", "blob.md") is None
+
+
+def test_read_ref_file_raises_when_git_cannot_list_or_show_the_path(tmp_path, monkeypatch):
+    repo = _repo_with_a_file_on_main(tmp_path)
+
+    with pytest.raises(gitops.GitError):
+        gitops.read_ref_file(repo, "refs/heads/nope", "note.md")
+
+    real_run_git = gitops.run_git
+
+    def fail_the_show(args, **kwargs):
+        if "show" in args:
+            return subprocess.CompletedProcess(args, 128, stdout="", stderr="fatal: simulated\n")
+        return real_run_git(args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_git", fail_the_show)
+
+    with pytest.raises(gitops.GitError, match="simulated"):
+        gitops.read_ref_file(repo, "HEAD", "note.md")
+
+
+def test_show_ref_content_returns_none_instead_of_raising_when_git_fails(tmp_path):
+    repo = _repo_with_a_file_on_main(tmp_path)
+
+    assert gitops.show_ref_content(repo, "HEAD", "note.md") == "hello\n"
+    assert gitops.show_ref_content(repo, "refs/heads/nope", "note.md") is None

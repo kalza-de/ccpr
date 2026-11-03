@@ -197,9 +197,14 @@ def local_branches(repo_root, prefix):
     return sorted(name.removeprefix("refs/heads/") for name in names.splitlines())
 
 
-def show_ref_content(repo_root, ref, path):
-    """The content of `path` as committed at `ref`, or `None` if it isn't there or isn't UTF-8 text."""
+def read_ref_file(repo_root, ref, path):
+    """The content of `path` as committed at `ref`; `None` if `ref` has no such path or the
+    file isn't UTF-8 text. Raises `GitError` when git itself fails, so a failure is never
+    mistaken for a missing file.
+    """
     rel = str(path).replace("\\", "/")
+    if not run(repo_root, ["ls-tree", "--name-only", ref, "--", rel]):
+        return None
     try:
         result = run_git(
             ["git", "-C", str(repo_root), "show", f"{ref}:{rel}"],
@@ -209,8 +214,19 @@ def show_ref_content(repo_root, ref, path):
     except UnicodeDecodeError:
         return None
     if result.returncode != 0:
-        return None
+        raise GitError(
+            f"git show {ref}:{rel} failed in {repo_root}: {first_stderr_line(result.stderr.strip())}",
+            stderr=result.stderr.strip(),
+        )
     return result.stdout
+
+
+def show_ref_content(repo_root, ref, path):
+    """`read_ref_file()`, with `None` also when git fails."""
+    try:
+        return read_ref_file(repo_root, ref, path)
+    except GitError:
+        return None
 
 
 def create_and_check_out_branch(repo_root, branch):

@@ -266,10 +266,11 @@ def _write(project_root, run_id, run_state, body):
 
 def load_run_from_branch(project_root, run_id, branch):
     """The copy of `run_id`'s run file on `branch` (without checking it out): its `RunState`,
-    or `None` if the branch has no such file or the copy does not load.
+    or `None` if the branch has no such file or the copy does not load. A git failure
+    while reading it raises `gitops.GitError`.
     """
     path = _relative_to_project(_run_path(project_root, run_id), project_root)
-    raw = gitops.show_ref_content(project_root, f"refs/heads/{branch}", path)
+    raw = gitops.read_ref_file(project_root, f"refs/heads/{branch}", path)
     if raw is None:
         return None
     loaded = document.load_markdown_text(raw, RunState, file=f"{branch}:{path}")

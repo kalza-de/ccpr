@@ -834,6 +834,60 @@ def test_a_crash_before_the_reset_leaves_mirror_open_readable_on_the_base(
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
 
 
+def test_a_git_failure_reading_the_base_copy_is_raised_before_anything_is_written(
+    project, ccpr_root, tracker, monkeypatch
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project)
+    base_tip_before = git(project, "rev-parse", base).strip()
+    tracker.clear()
+    refs, status = git(project, "for-each-ref"), git(project, "status", "--porcelain")
+    real_run = gitops.run
+
+    def fail_the_listing(repo_root, args, **kwargs):
+        if args[:1] == ["ls-tree"]:
+            raise gitops.GitError("git ls-tree failed: simulated")
+        return real_run(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run", fail_the_listing)
+
+    with pytest.raises(gitops.GitError, match="git ls-tree failed: simulated"):
+        _abandon(resolution, project, run_id)
+
+    assert git(project, "for-each-ref") == refs
+    assert git(project, "status", "--porcelain") == status
+    assert gitops.current_branch(project) == SPRINT_BRANCH
+    assert runs.load_run(project, run_id).status == "open"
+    assert all(provider.set_states == [] for provider in tracker)
+    monkeypatch.setattr(gitops, "run", real_run)
+
+    _abandon(resolution, project, run_id)
+
+    _assert_closed_on_both_branches(project, run_id, item, base, tracker, base_tip_before, "abandoned")
+    assert _mirror_lines(_run_file_commit_message(project, base, run_id)) == ["mirror: open"]
+    assert _mirror_lines(_run_file_commit_message(project, SPRINT_BRANCH, run_id)) == []
+
+
+@CLOSERS
+def test_a_base_copy_that_is_not_text_leaves_exactly_one_close_commit_with_mirror_open(
+    project, ccpr_root, non_committing_tracker, close, result
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    git(project, "checkout", "-q", base)
+    (project / ".ccpr-state" / "runs" / f"{run_id}.md").write_bytes(b"\xff\xfe not utf-8\n")
+    commit_all(project, "break the run file")
+    git(project, "checkout", "-q", SPRINT_BRANCH)
+    base_tip_before = git(project, "rev-parse", base).strip()
+    non_committing_tracker()
+
+    with pytest.raises(flow.SprintCloseIncompleteError):
+        close(resolution, project, run_id)
+
+    assert git(project, "rev-parse", base).strip() == base_tip_before
+    assert _mirror_lines(_run_file_commit_message(project, SPRINT_BRANCH, run_id)) == ["mirror: open"]
+
+
 def test_a_run_without_a_work_item_has_no_mirror_line_on_either_branch(project, ccpr_root, tracker):
     base = gitops.current_branch(project)
     resolution, run_id, _item = _sprint_run(project)
