@@ -577,6 +577,23 @@ def test_off_the_sprint_branch_abort_and_abandon_are_unchanged(project, ccpr_roo
     assert (project / "README.md").read_text().startswith("an uncommitted edit")
 
 
+@CLOSERS
+def test_a_sprint_without_a_recorded_base_closes_as_before(project, ccpr_root, tracker, close, result):
+    resolution, run_id, item = _sprint_run(project)
+    runs.update(project, run_id, "forget the base", sprint_base=None)
+    tracker.clear()
+    tip_before = git(project, "rev-parse", "HEAD").strip()
+
+    outcome = close(resolution, project, run_id)
+
+    assert outcome.sprint_close is None
+    assert gitops.current_branch(project) == SPRINT_BRANCH
+    assert git(project, "rev-list", "--count", f"{tip_before}..HEAD").strip() == "2"
+    assert f"result: {result}" in _run_file_commit_message(project, "HEAD", run_id)
+    assert _mirror_lines(_run_file_commit_message(project, "HEAD", run_id)) == ["mirror: open"]
+    assert [call for provider in tracker for call in provider.set_states] == [(item, "open")]
+
+
 def test_an_unusable_tracker_refuses_the_close_on_the_sprint_branch_before_anything_is_written(
     project, ccpr_root, tracker
 ):
