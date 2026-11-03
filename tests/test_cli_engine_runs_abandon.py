@@ -4,6 +4,7 @@ completing it, and is the way out of a run file that no longer loads.
 
 import json
 import os
+import re
 
 import pytest
 
@@ -537,3 +538,11 @@ def test_abandon_on_the_sprint_branch_with_a_failing_item_reset_exits_1_and_says
     )
     assert "Traceback" not in result.stderr
     assert git(project_root, "branch", "--show-current").strip() == base
+
+    hook.unlink()
+    way_out = re.search(r"`(ccpr item set \S+ --state open)`", result.stderr).group(1)
+    assert way_out == f"ccpr item set {item} --state open"
+    reset = run_ccpr(project_root, *way_out.split()[1:])
+    assert reset.returncode == 0, reset.stderr
+    shown = run_ccpr(project_root, "item", "show", item, "--json")
+    assert json.loads(shown.stdout)["fields"]["state"] == "open"
