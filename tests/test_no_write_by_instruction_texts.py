@@ -36,8 +36,11 @@ OLD_CLAIMS = (
     "read-only:",
     "an agent with a write tool",
     "read-only agent",
+    "an agent allowed to write files",
+    "an agent told not to write files",
 )
 
+# A block is also split at a line starting with "- " (a list item): a reflow must not start a paragraph line with "- ".
 _BLOCK_START = re.compile(r"\n\n|\n(?=- )|\n(?=  - )")
 
 
@@ -97,8 +100,8 @@ PARAGRAPH_SENTENCES = [
     pytest.param(
         BRIEF,
         "An agent that notices something outside its own assigned step",
-        "An agent allowed to write files files it itself, as one entry in `.ccpr-state/inbox/incoming/`. "
-        "An agent told not to write files (e.g. a reviewer) does not write that file -- it reports the "
+        "An agent whose instructions let it write files writes the finding itself, as one entry in `.ccpr-state/inbox/incoming/`. "
+        "An agent whose instructions say not to write files (e.g. a reviewer) does not write that file -- it reports the "
         "finding in its result instead, and you file it into `.ccpr-state/inbox/incoming/` on its behalf.",
         id="brief-out-of-scope-findings",
     ),
@@ -143,8 +146,8 @@ PARAGRAPH_SENTENCES = [
     pytest.param(
         HANDBOOK_STORAGE,
         "`.ccpr-state/inbox/incoming/<name>.md` | A finding an agent files",
-        "An agent allowed to write files creates a new `*.md` here (asked to create only, not to overwrite). "
-        "An agent told not to write files (a reviewer) reports it and the main session files it.",
+        "An agent whose instructions let it write files creates a new `*.md` here (asked to create only, not to overwrite). "
+        "An agent whose instructions say not to write files (a reviewer) reports it and the main session files it.",
         id="handbook-storage-inbox-row",
     ),
     pytest.param(
