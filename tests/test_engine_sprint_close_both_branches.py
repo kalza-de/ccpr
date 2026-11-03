@@ -225,7 +225,7 @@ def test_with_the_files_provider_the_item_is_open_on_the_base_after_abort_and_ab
     assert gitops.current_branch(project) == base
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
     assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "2"
-    assert git(project, "diff", "--name-only", f"{base}~1..{base}").split() != [run_file]
+    assert git(project, "diff", "--name-only", f"{base}~1..{base}").split() == [f".ccpr-state/workitems/{item}.md"]
     assert git(project, "diff", "--name-only", f"{base}~2..{base}~1").split() == [run_file]
     assert git(project, "rev-list", "--count", f"{sprint_tip_before}..{SPRINT_BRANCH}").strip() == "1"
     assert git(project, "diff", "--name-only", f"{sprint_tip_before}..{SPRINT_BRANCH}").split() == [run_file]
@@ -236,7 +236,7 @@ def _refuses_writes_nothing_and_its_way_out_works(project, tracker, break_it, ke
     key_text = key_text.format(base=base)
     resolution, run_id, item = _sprint_run(project)
     tracker.clear()
-    break_it(project, base)
+    broken = break_it(project, base)
     refs, status = git(project, "for-each-ref"), git(project, "status", "--porcelain")
 
     with pytest.raises(EngineError) as caught:
@@ -251,7 +251,7 @@ def _refuses_writes_nothing_and_its_way_out_works(project, tracker, break_it, ke
     assert all(provider.set_states == [] for provider in tracker)
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
 
-    base_tip_before = way_out(project, base, message)
+    base_tip_before = way_out(project, base, message, broken)
     tracker.clear()
     close(resolution, project, run_id)
 
@@ -262,7 +262,7 @@ def _dirty_checkout(project, base):
     (project / "README.md").write_text("edited\n")
 
 
-def _commit_everything(project, base, message):
+def _commit_everything(project, base, message, broken):
     commit_all(project, "commit as the message says")
     return git(project, "rev-parse", base).strip()
 
@@ -283,26 +283,23 @@ def _merge_in_progress(project, base):
     subprocess.run(["git", "-C", str(project), "merge", "other"], capture_output=True, text=True)
 
 
-def _abort_the_merge(project, base, message):
+def _abort_the_merge(project, base, message, broken):
     assert "git merge --abort" in message
     git(project, "merge", "--abort")
     return git(project, "rev-parse", base).strip()
 
 
-_BASE_TIP_BEFORE_DELETION = {}
-
-
 def _base_branch_deleted(project, base):
-    _BASE_TIP_BEFORE_DELETION[base] = git(project, "rev-parse", base).strip()
+    base_tip = git(project, "rev-parse", base).strip()
     git(project, "branch", "-D", base)
+    return base_tip
 
 
-def _recreate_the_base_as_the_message_says(project, base, message):
-    hint = re.search(r"\(git branch (\S+) ([0-9a-f]{40})\), then run this again$", message)
-    assert hint is not None and hint.group(1) == base
-    assert hint.group(2) == _BASE_TIP_BEFORE_DELETION[base]
-    git(project, "branch", hint.group(1), hint.group(2))
-    return hint.group(2)
+def _recreate_the_base_as_the_message_says(project, base, message, base_tip_before_deletion):
+    sha = _recreate_hint_sha(message, base)
+    assert sha == base_tip_before_deletion
+    git(project, "branch", base, sha)
+    return sha
 
 
 @CLOSERS
