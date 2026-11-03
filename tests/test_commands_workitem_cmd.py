@@ -257,6 +257,30 @@ def test_item_set_empty_body_file_is_a_usage_error_and_keeps_the_body(
 
 
 @pytest.mark.parametrize("content", ["", " \n\t\n"], ids=["zero-byte", "whitespace-only"])
+def test_item_set_empty_body_file_with_other_fields_writes_nothing(
+    project, tmp_path, capsys, content, monkeypatch
+):
+    real = tmp_path / "real.md"
+    real.write_text("Real body", encoding="utf-8")
+    item = _add_item(project, capsys, "--body-file", str(real))
+    item_id = item["fields"]["id"]
+    empty = tmp_path / "empty.md"
+    empty.write_text(content, encoding="utf-8")
+    update_item = _spy_on_provider_write(monkeypatch, "update_item")
+
+    exit_code = run_item(project, "set", item_id, "--title", "New title", "--body-file", str(empty))
+
+    update_item.assert_not_called()
+    assert exit_code == workitem_cmd.context.EXIT_USAGE_ERROR
+    err = capsys.readouterr().err
+    assert f"--body-file {empty}: file is empty -- nothing written" in err
+    assert run_item(project, "show", item_id, "--json") == 0
+    shown = json.loads(capsys.readouterr().out)
+    assert shown["fields"]["title"] == "A"
+    assert shown["body"] == "Real body"
+
+
+@pytest.mark.parametrize("content", ["", " \n\t\n"], ids=["zero-byte", "whitespace-only"])
 def test_item_add_empty_body_file_is_a_usage_error_and_creates_nothing(
     project, tmp_path, capsys, content, monkeypatch
 ):
