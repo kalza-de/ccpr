@@ -407,7 +407,7 @@ def test_youtrack_base_url_rejects_a_malformed_ipv4_in_brackets():
     instance, issues = load_dataclass(_youtrack_data("http://[10.0.0.5]"), SetupAnswers)
 
     assert instance is None
-    assert any("https" in i.reason.lower() for i in issues)
+    assert any("is not a parsable url" in i.reason.lower() for i in issues)
 
 
 def test_youtrack_base_url_rejects_a_loopback_host_with_userinfo():
@@ -427,7 +427,7 @@ def test_youtrack_base_url_rejects_an_invalid_port(base_url):
     instance, issues = load_dataclass(_youtrack_data(base_url), SetupAnswers)
 
     assert instance is None
-    assert any("https" in i.reason.lower() for i in issues)
+    assert any("has an invalid port" in i.reason.lower() for i in issues)
 
 
 @pytest.mark.parametrize("base_url", ["http://[fd00::1%eth0]", "http://[fd00::1%25eth0]:8080"])

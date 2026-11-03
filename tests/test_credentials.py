@@ -11,6 +11,7 @@ import json
 import pytest
 
 from ccpr import credentials
+from ccpr.schema import config as config_schema
 from ccpr.schema.credentials import MAX_LOGIN_LENGTH, CredentialEntry
 
 
@@ -545,6 +546,50 @@ def test_describe_credential_source_for_token_file():
 
 
 # -------------------------------------------------------------- resolve_token
+
+
+UNPARSABLE_BASE_URLS = ["http://[192.0.2.1]", "https://h.example:99999", "https://h.example:abc"]
+
+
+@pytest.mark.parametrize("base_url", UNPARSABLE_BASE_URLS)
+def test_resolve_token_refuses_a_base_url_urlsplit_cannot_parse_with_a_credentials_error(base_url, monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_instance_entry(path, base_url=base_url)
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token(INSTANCE, path=path)
+
+    assert "refusing to send a token to" in str(excinfo.value)
+    assert f"base_url {config_schema.base_url_shape_problem(base_url)} (checked" in str(excinfo.value)
+
+
+def test_base_url_shape_problem_names_a_url_urlsplit_cannot_parse():
+    problem = config_schema.base_url_shape_problem("http://[192.0.2.1]")
+
+    assert problem == "is not a parsable URL: An IPv4 address cannot be in brackets"
+
+
+@pytest.mark.parametrize(
+    "base_url, reason",
+    [
+        ("https://h.example:99999", "Port out of range 0-65535"),
+        ("https://h.example:abc", "Port could not be cast to integer value as 'abc'"),
+    ],
+)
+def test_base_url_shape_problem_names_an_invalid_port(base_url, reason):
+    assert config_schema.base_url_shape_problem(base_url) == f"has an invalid port: {reason}"
+
+
+@pytest.mark.parametrize("base_url", ["https://h.example:", "https://h.example:8443"])
+def test_base_url_shape_problem_accepts_an_empty_or_valid_port(base_url):
+    assert config_schema.base_url_shape_problem(base_url) is None
+
+
+def test_normalize_base_url_raises_value_error_for_an_invalid_port():
+    with pytest.raises(ValueError, match="invalid port"):
+        credentials.normalize_base_url("https://h.example:99999")
+
 
 
 def test_resolve_token_via_token_env_returns_the_stored_base_url(monkeypatch, tmp_path):

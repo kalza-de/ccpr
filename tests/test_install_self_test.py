@@ -374,6 +374,23 @@ def test_youtrack_provider_refuses_a_credentials_dir_inside_the_project(ccpr_roo
     assert any("outside the project" in r.message for r in fails)
 
 
+def test_youtrack_provider_with_an_unparsable_base_url_is_a_fail_not_an_exception(
+    ccpr_root, tmp_path, credentials_dir, monkeypatch
+):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, _youtrack_config_text())
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "t")
+    _write_credentials(credentials_dir, "http://[192.0.2.1]", token_env="CCPR_TEST_YT_TOKEN")
+
+    results = self_test(project_root, ccpr_root)
+
+    fails = _fails(results)
+    assert any(r.id == "workitems-youtrack-token" and "not a parsable URL" in r.message for r in fails)
+    assert _result(results, "workitems-youtrack-reachable") is None
+
+
 def test_youtrack_provider_with_no_matching_credentials_entry_is_a_fail(ccpr_root, tmp_path, credentials_dir):
     project_root = tmp_path / "project"
     project_root.mkdir()

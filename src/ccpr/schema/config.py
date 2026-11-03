@@ -179,6 +179,8 @@ def classify_plain_http_host(base_url):
 def base_url_shape_problem(base_url):
     """Why `base_url` is refused as a tracker address, or `None`.
 
+    A URL `urlsplit()` cannot parse, or whose port is not a valid number, is refused too.
+
     `urlsplit()` (which keys the credentials entry in
     `ccpr.credentials.normalize_base_url()`) and the HTTP client's connect
     host disagree on userinfo, a query or fragment and a backslash
@@ -193,8 +195,12 @@ def base_url_shape_problem(base_url):
         return "must not contain a query or fragment"
     try:
         parts = urlsplit(base_url)
-    except ValueError:
-        return None  # unparseable: refused by the callers' own urlsplit() handling
+    except ValueError as exc:
+        return f"is not a parsable URL: {exc}"
+    try:
+        parts.port  # noqa: B018 -- the port is validated only when read
+    except ValueError as exc:
+        return f"has an invalid port: {exc}"
     if "@" in parts.netloc:
         return "must not contain userinfo (user@host)"
     if "%" in parts.netloc:
