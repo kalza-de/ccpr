@@ -928,8 +928,9 @@ defaults to `open`; `ready` is refused with open questions in the body.
 `--parent` must be an existing epic; `--milestone` and `--sprint` must exist
 (`ccpr sprint list`). `--depends-on` (repeatable) means build only after that
 item is `done`; it may cross epics, and the item itself, an unknown id or a cycle
-is refused. `--body-file` is at most 1 MiB, symlinks and special files refused,
-not limited to the project directory. Commits `chore(ccpr): item <id> add`
+is refused. `--body-file` is at most 1 MiB; symlinks, special files and an empty
+or whitespace-only file are refused (exit `2`, nothing created); it is not limited
+to the project directory. Commits `chore(ccpr): item <id> add`
 (`files`) or calls the tracker (`youtrack`).
 
 ### `ccpr item show`, `ccpr item list`
@@ -959,7 +960,8 @@ ccpr item set [--title <title>] [--type <type>] [--state <state>]
 
 - Changes only the fields you give; at least one is required. A flag and its
   `--clear-` twin are mutually exclusive (exit `2`). `--body-file` replaces the
-  body.
+  body; an empty or whitespace-only file is refused (exit `2`) and nothing is
+  written, including the other fields given, so `item set` cannot clear a body.
 - `--depends-on` **replaces the whole list**; `--clear-depends-on` empties it.
   Only the effect of this write is judged, so a problem elsewhere in the store
   neither blocks it nor is hidden by it.
