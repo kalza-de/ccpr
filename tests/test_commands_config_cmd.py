@@ -1345,6 +1345,152 @@ def test_write_over_a_config_still_carrying_default_recipe_says_the_field_was_re
     assert "default_recipe" not in (project / "ccpr.config.yml").read_text(encoding="utf-8")
 
 
+# ------------------------------------- invalid existing config and ccpr_version
+
+INVALID_YOUTRACK_BODY = "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\n"
+PIN_REFUSAL = (
+    "ccpr config write: error: {path} is invalid and its ccpr_version cannot be kept ({reason}) -- "
+    "nothing written; repair the file by hand, or delete it, run ``ccpr config write`` again "
+    "and have the human run ``ccpr config pin-version``."
+)
+
+
+def _write_existing_config(project, text):
+    path = project / "ccpr.config.yml"
+    path.write_bytes(text.encode("utf-8"))
+    return path
+
+
+def test_write_over_an_invalid_config_with_a_valid_pin_keeps_the_pin_and_says_so(capsys, project):
+    config_path = _write_existing_config(project, INVALID_YOUTRACK_BODY + "ccpr_version: 0.4.2\n")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "ccpr_version: 0.4.2" in config_path.read_text(encoding="utf-8")
+    assert "provider: files" in config_path.read_text(encoding="utf-8")
+    assert f"{config_path} is invalid, so nothing is carried over from it except ccpr_version 0.4.2: " in err
+    assert "youtrack" in err
+
+
+def test_write_dry_run_over_an_invalid_config_with_a_valid_pin_keeps_the_pin_in_the_diff(capsys, project):
+    original = INVALID_YOUTRACK_BODY + "ccpr_version: 0.4.2\n"
+    config_path = _write_existing_config(project, original)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run")
+
+    assert code == 0, err
+    assert "except ccpr_version 0.4.2" in err
+    assert "-ccpr_version" not in out and "+ccpr_version" not in out
+    assert " ccpr_version: 0.4.2" in out
+    assert config_path.read_text(encoding="utf-8") == original
+
+
+@pytest.mark.parametrize(
+    "pin_line, reason",
+    [
+        ("ccpr_version: banana", "ccpr_version 'banana' is not a PEP 440 version"),
+        ("ccpr_version: 1", "ccpr_version must be a string, got int"),
+        ("ccpr_version: 0.4", "ccpr_version must be a string, got float"),
+        ("ccpr_version: 2026-01-01", "ccpr_version must be a string, got date"),
+    ],
+)
+@pytest.mark.parametrize("extra_args", [["--dry-run"], []])
+def test_write_over_an_invalid_config_with_an_invalid_pin_is_refused_and_leaves_the_file(
+    capsys, project, pin_line, reason, extra_args
+):
+    original = INVALID_YOUTRACK_BODY + pin_line + "\n"
+    config_path = _write_existing_config(project, original)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), *extra_args)
+
+    assert code == 1
+    assert err.strip() == PIN_REFUSAL.format(path=config_path, reason=reason)
+    assert out == ""
+    assert config_path.read_bytes() == original.encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    "body, reason",
+    [
+        ("version: 1\nwork_items: [\nccpr_version: 0.4.2\n", "not valid YAML: "),
+        ("ccpr_version: 2026-99-99\n", "not valid YAML: "),
+        ("ccpr_version: 0.4.2\nnested: " + "[" * 3000 + "]" * 3000 + "\n", "not valid YAML: "),
+    ],
+)
+def test_write_over_a_config_that_is_not_readable_yaml_is_refused_and_leaves_the_file(
+    capsys, project, body, reason
+):
+    config_path = _write_existing_config(project, body)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert "unexpected" not in err
+    assert len(err.strip().splitlines()) == 1
+    assert err.startswith(f"ccpr config write: error: {config_path} is invalid and its ccpr_version cannot be kept ({reason}")
+    assert err.strip().endswith(
+        ") -- nothing written; repair the file by hand, or delete it, run ``ccpr config write`` again "
+        "and have the human run ``ccpr config pin-version``."
+    )
+    assert config_path.read_bytes() == body.encode("utf-8")
+
+
+def test_write_over_a_config_that_cannot_be_decoded_is_refused_and_leaves_the_file(capsys, project):
+    config_path = project / "ccpr.config.yml"
+    config_path.write_bytes(b"version: 1\nccpr_version: \xff\xfe\n")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert "its ccpr_version cannot be kept (could not read file: " in err
+    assert config_path.read_bytes() == b"version: 1\nccpr_version: \xff\xfe\n"
+
+
+@pytest.mark.parametrize("body", ["- a\n- b\n", "just text\n", ""])
+def test_write_over_a_config_whose_top_level_is_not_a_mapping_is_written_as_before(capsys, project, body):
+    config_path = _write_existing_config(project, body)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "nothing is carried over from it:" in err and "except" not in err
+    assert "ccpr_version" not in config_path.read_text(encoding="utf-8")
+
+
+def test_write_over_an_invalid_config_with_a_null_pin_is_written_as_before(capsys, project):
+    config_path = _write_existing_config(project, INVALID_YOUTRACK_BODY + "ccpr_version:\n")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "nothing is carried over from it:" in err and "except" not in err
+    assert "ccpr_version" not in config_path.read_text(encoding="utf-8")
+
+
+def test_the_way_out_of_a_refused_pin_works_through_the_cli(capsys, project):
+    config_path = _write_existing_config(project, INVALID_YOUTRACK_BODY + "ccpr_version: banana\n")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+    assert code == 1
+    assert "delete it, run ``ccpr config write`` again and have the human run ``ccpr config pin-version``" in err
+
+    config_path.unlink()
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+    assert code == 0, err
+    code, _, err = _run(capsys, "pin-version", "0.4.2", "--project", str(project))
+    assert code == 0, err
+
+    assert "ccpr_version: 0.4.2" in config_path.read_text(encoding="utf-8")
+
+
 # ------------------------------------------------ symbolic instance (IC-154)
 
 def _file_instance_credentials(base_url="https://youtrack.invalid", **entry_fields):

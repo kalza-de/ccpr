@@ -7,7 +7,8 @@ hand-writes the YAML.
 prints a unified diff against the existing file (a second run is a
 reconfigure) and writes atomically unless `--dry-run`. `show` prints the
 config on disk. `pin-version [<version>]` is the only way `ccpr_version` is set
-(`write` carries it over and never sets it): it writes the installed version, or
+(`write` never sets it; it carries a valid one over, even from an invalid
+config, and refuses an unreadable or invalid one): it writes the installed version, or
 exactly the version it is given, and refuses (exit 1, file untouched) an unknown
 installed version without an argument and a string that is not a PEP 440 version.
 Its ask rule and the deny on editing `ccpr.config.yml` keep an agent from
@@ -51,7 +52,7 @@ from ..paths import data_root
 from ..resolver import load_config
 from ..schema.check import CONFIG_FILENAME
 from ..schema.config import ProjectConfig, ProjectMeta, SetupAnswers
-from ..schema.document import load_yaml_document
+from ..schema.document import DocumentReadError, load_yaml_document, read_text_no_follow
 from ..schema.loader import dump_dataclass, load_dataclass
 from ..setup.detect import detect
 from ..text_safety import sanitize_for_terminal
@@ -314,12 +315,25 @@ def _run_write(args):
         )
         return context.EXIT_ENGINE_ERROR
 
-    existing_config, existing_issues = _load_existing_config_for_carryover(config_path)
+    try:
+        existing_config, existing_issues, kept_pin = _load_existing_config_for_carryover(config_path)
+    except _PinCannotBeKept as exc:
+        refusal = (
+            f"{config_path} is invalid and its ccpr_version cannot be kept ({exc}) -- nothing written; "
+            "repair the file by hand, or delete it, run ``ccpr config write`` again and have the human "
+            "run ``ccpr config pin-version``."
+        )
+        context.print_error("ccpr config write", refusal)
+        return context.EXIT_ENGINE_ERROR
     if existing_issues:
-        context.print_notice("ccpr config write", _invalid_existing_config_notice(config_path, existing_issues))
+        context.print_notice(
+            "ccpr config write", _invalid_existing_config_notice(config_path, existing_issues, kept_pin)
+        )
 
     detected = detect(project_root)
     merged = build_config(detected, answers, existing_config=existing_config)
+    if kept_pin is not None:
+        merged = dataclasses.replace(merged, ccpr_version=kept_pin)
 
     validation_issues = _validate_merged_config(merged)
     if validation_issues:
@@ -508,25 +522,60 @@ def _run_permission_mode(args):
     return context.EXIT_OK
 
 
+class _PinCannotBeKept(Exception):
+    """The `ccpr_version` of an invalid existing config is unreadable or invalid."""
+
+
 def _load_existing_config_for_carryover(config_path):
-    """`(config, issues)`: the existing `ccpr.config.yml`, the base
-    `build_config()` applies the answers onto, or `(None, [])` if absent, or
-    `(None, issues)` if it fails validation (an invalid one is not carried
-    over from, which the caller says).
+    """`(config, issues, kept_pin)`: the existing `ccpr.config.yml`, the base
+    `build_config()` applies the answers onto, or `(None, [], None)` if absent.
+    If it fails validation nothing is carried over from it except a valid
+    `ccpr_version`: `(None, issues, pin)`, `pin` being `None` when the file
+    sets none. Raises `_PinCannotBeKept` when the file is not readable YAML or
+    its `ccpr_version` is present but invalid.
     """
     if not config_path.is_file():
-        return None, []
-    result = load_yaml_document(config_path, ProjectConfig)
-    return result.document, result.issues
+        return None, [], None
+    try:
+        result = load_yaml_document(config_path, ProjectConfig)
+    except (ValueError, RecursionError) as exc:
+        raise _PinCannotBeKept(_not_valid_yaml(exc)) from exc
+    if result.ok:
+        return result.document, [], None
+    return None, result.issues, _read_pin_of_invalid_config(config_path)
+
+
+def _not_valid_yaml(exc):
+    lines = str(exc).splitlines()
+    return f"not valid YAML: {lines[0] if lines else type(exc).__name__}"
+
+
+def _read_pin_of_invalid_config(config_path):
+    try:
+        data = yaml.safe_load(read_text_no_follow(config_path))
+    except DocumentReadError as exc:
+        raise _PinCannotBeKept(str(exc)) from exc
+    except (yaml.YAMLError, ValueError, RecursionError) as exc:
+        raise _PinCannotBeKept(_not_valid_yaml(exc)) from exc
+    pin = data.get("ccpr_version") if isinstance(data, dict) else None
+    if pin is None:
+        return None
+    if not isinstance(pin, str):
+        raise _PinCannotBeKept(f"ccpr_version must be a string, got {type(pin).__name__}")
+    reason = versioning.invalid_version_reason(pin)
+    if reason is not None:
+        raise _PinCannotBeKept(f"ccpr_version {reason}")
+    return pin
 
 
 _MAX_NOTICE_ISSUES = 3
 
 
-def _invalid_existing_config_notice(config_path, issues):
+def _invalid_existing_config_notice(config_path, issues, kept_pin=None):
     shown = "; ".join(f"{issue.field}: {issue.reason}" for issue in issues[:_MAX_NOTICE_ISSUES])
     more = f" (+{len(issues) - _MAX_NOTICE_ISSUES} more)" if len(issues) > _MAX_NOTICE_ISSUES else ""
-    return f"{config_path} is invalid, so nothing is carried over from it: {shown}{more}"
+    except_pin = f" except ccpr_version {kept_pin}" if kept_pin is not None else ""
+    return f"{config_path} is invalid, so nothing is carried over from it{except_pin}: {shown}{more}"
 
 
 def build_config(detected, answers, *, existing_config=None):
