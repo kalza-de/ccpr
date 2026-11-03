@@ -747,7 +747,8 @@ def _sprint_start_from_reflog(project_root, branch):
     of the branch's own reflog, or `None` if that entry is gone or the reflog cannot be read.
     Only the exact subject `git checkout -b` writes counts: a branch recreated by hand at a sha
     writes `branch: Created from <sha>`, which would name the sprint tip. A later switch or
-    squash cannot change the sha of the creation entry.
+    squash cannot change the sha of the creation entry. A branch recreated by hand with
+    `git checkout -b` carries the same line with whatever HEAD was then.
     """
     try:
         reflog = gitops.run(project_root, ["reflog", "show", "--format=%H%x1f%gs", f"refs/heads/{branch}"])

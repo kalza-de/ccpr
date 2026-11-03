@@ -244,7 +244,8 @@ close it on both:
    (`git branch <base> <commit>`, the commit is in the message: the parent of
    the commit that recorded the sprint, or, when the sprint branch no longer
    shows that commit, the `branch: Created from HEAD` line of the sprint branch's own
-   reflog, `git reflog show sprint/<name>`, which only `sprint start` writes). If
+   reflog, `git reflog show sprint/<name>`, the line `sprint start` writes; a sprint branch
+   recreated by hand can carry the same line with another commit, so check the sha). If
    ccpr could not read that line, the message names the reflog and the line, and
    you pick its sha yourself; it ends with a pointer to this section for the case
    that the line is gone. If the entry has expired, find the pre-sprint commit
