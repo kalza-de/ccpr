@@ -321,6 +321,22 @@ def test_abandon_json_on_the_base_names_the_sprint_branches_that_still_show_the_
     assert payload["sprint_close"] is None
 
 
+def test_abandon_on_the_base_names_every_sprint_branch_that_still_shows_the_run_open(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+    base = _start_a_sprint_by_hand(project_root, run_id)
+    git(project_root, "branch", "sprint/Sprint-2")
+    git(project_root, "checkout", "-q", base)
+
+    result = _abandon(project_root, run_id)
+
+    assert result.returncode == 0, result.stderr
+    assert (
+        f"the sprint branches sprint/Sprint-1, sprint/Sprint-2 still show run {run_id} as open -- the run is "
+        "closed on this branch, so they can be deleted"
+    ) in result.stdout
+
+
 def test_abandon_on_the_base_says_nothing_about_branches_when_none_shows_the_run_open(tmp_path):
     project_root = make_project(tmp_path)
     run_id = _start(project_root)
