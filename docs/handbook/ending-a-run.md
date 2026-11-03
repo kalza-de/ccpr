@@ -244,9 +244,11 @@ close it on both:
    (`git branch <base> <commit>`, the commit is in the message: the parent of
    the commit that recorded the sprint, or, when the sprint branch no longer
    shows that commit, the `branch: Created from` line of the sprint branch's own
-   reflog, `git reflog show sprint/<name>`, which only `sprint start` writes; if the
-   reflog has none either, the message names that reflog and line and you pick
-   its sha yourself). The run stays
+   reflog, `git reflog show sprint/<name>`, which only `sprint start` writes). If
+   ccpr could not read that line, the message names the reflog and the line, and
+   you pick its sha yourself. If the entry has expired, find the pre-sprint commit
+   another way, for example `git reflog --all` or the `Deleted branch <base> (was
+   <sha>)` output of the branch deletion. The run stays
    open until the obstacle is gone; then run the same command again.
 2. The run is closed on `sprint/<name>` as before (same commit, same result),
    but the tracker is not touched yet.
