@@ -213,15 +213,12 @@ def validate_base_url_scheme(base_url):
     """https-only, except loopback or literal private-IP hosts (via
     `classify_plain_http_host()`), so `ccpr check` catches a bad
     `base_url` before any token is sent. A URL `urlsplit()` rejects
-    with `ValueError` is treated as a rejection (fail closed).
+    with `ValueError` is refused by the shape check (fail closed).
     """
     problem = base_url_shape_problem(base_url)
     if problem is not None:
         return f"base_url {problem}, got {base_url!r}"
-    try:
-        scheme = urlsplit(base_url).scheme
-    except ValueError:
-        return _HTTPS_ONLY_REASON.format(base_url=base_url)
+    scheme = urlsplit(base_url).scheme
     if scheme == "https":
         return None
     if scheme == "http" and classify_plain_http_host(base_url) is not None:

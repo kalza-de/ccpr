@@ -603,7 +603,6 @@ def test_normalize_base_url_raises_value_error_for_an_invalid_port():
         credentials.normalize_base_url("https://h.example:99999")
 
 
-
 def test_resolve_token_via_token_env_returns_the_stored_base_url(monkeypatch, tmp_path):
     path = tmp_path / "credentials.yml"
     _write_instance_entry(path)
