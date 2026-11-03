@@ -251,7 +251,11 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
 
 - A given answer wins; an omitted one keeps the existing value; an explicit empty
   list or dict clears it. `work_items` is replaced whole. An invalid existing
-  config is not carried over (a notice names the first problems).
+  config is not carried over except a valid `ccpr_version` (a notice names the
+  first problems and the kept version). If the file is not valid YAML, or its
+  `ccpr_version` is present but not a PEP 440 version string, the write is
+  refused with exit 1 and nothing written; repair the file by hand, or delete
+  it, run `config write` again and have the human run `config pin-version`.
 - The result is validated (including the shipped regulatory packs), a unified
   diff is printed, the file is written atomically. A symlinked config is refused.
 - A raw `token` in the answers is rejected. `youtrack_credentials`

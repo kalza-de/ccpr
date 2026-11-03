@@ -269,8 +269,12 @@ shows the diff against the current file before it changes anything.
   the three maps, or a write drops them. If `ccpr config show` already lists
   all three maps and neither the tracker nor the project changed, restate them
   and skip the proposal.
-- An invalid existing config is not carried over; a notice names the first
-  problems and the write starts from your answers.
+- An invalid existing config is not carried over except a valid
+  `ccpr_version`; a notice names the first problems and the kept version, and
+  the write starts from your answers. A file that is not valid YAML, or whose
+  `ccpr_version` is present but invalid, is refused with nothing written:
+  repair it by hand, or delete it, write again and have the human run
+  `ccpr config pin-version`.
 - The stack step writes the stack file again and replaces the managed block in
   each confirmed agent's memory. Text outside the markers stays as it is.
 - The constitution step shows the current rules, keeps their ids and asks you
