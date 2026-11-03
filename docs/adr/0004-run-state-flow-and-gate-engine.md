@@ -245,7 +245,7 @@ refusals as `discard-sprint` first, with nothing written (a dirty checkout,
 agent memory included, a busy git, a missing base branch; the base need not be
 merged in, and a missing base branch is refused with the commit `sprint start`
 branched from, so it can be recreated: the parent of the sprint commit, else the
-`branch: Created from` entry of the sprint branch's own reflog (only `sprint
+`branch: Created from HEAD` entry of the sprint branch's own reflog (only `sprint
 start` writes it, so a later switch or squash cannot change it; HEAD checkout
 lines are no source, as a later switch carries the sprint tip), else the message
 names that reflog and line), then the close on the sprint branch as

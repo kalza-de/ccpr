@@ -243,7 +243,7 @@ close it on both:
    operation, or recreate the base branch where the sprint started
    (`git branch <base> <commit>`, the commit is in the message: the parent of
    the commit that recorded the sprint, or, when the sprint branch no longer
-   shows that commit, the `branch: Created from` line of the sprint branch's own
+   shows that commit, the `branch: Created from HEAD` line of the sprint branch's own
    reflog, `git reflog show sprint/<name>`, which only `sprint start` writes). If
    ccpr could not read that line, the message names the reflog and the line, and
    you pick its sha yourself. If the entry has expired, find the pre-sprint commit

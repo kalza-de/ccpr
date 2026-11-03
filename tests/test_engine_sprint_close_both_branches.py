@@ -411,14 +411,14 @@ def test_a_missing_base_branch_takes_the_reflog_line_when_the_log_lookup_fails(p
 def _no_reflog_hint(base):
     return (
         f"no longer exists -- recreate it from the reflog of the sprint branch: run `git reflog show {SPRINT_BRANCH}`, "
-        f"find the line 'branch: Created from', then `git branch {base} <sha of that line>`, "
+        f"find the line 'branch: Created from HEAD', then `git branch {base} <sha of that line>`, "
         "then run this again"
     )
 
 
 def _sha_of_the_creation_line(project):
     lines = [
-        line for line in git(project, "reflog", "show", SPRINT_BRANCH).splitlines() if "branch: Created from" in line
+        line for line in git(project, "reflog", "show", SPRINT_BRANCH).splitlines() if "branch: Created from HEAD" in line
     ]
     assert len(lines) == 1
     return lines[0].split()[0]
@@ -472,6 +472,24 @@ def test_a_missing_base_branch_does_not_name_the_sprint_tip_when_only_the_creati
     refused = _refused_for_the_missing_base(project, expire_the_creation_entry)
 
     assert _no_reflog_hint(refused.base) in refused.message
+    assert "(git branch " not in refused.message
+
+
+def test_a_missing_base_branch_does_not_name_a_sha_from_a_sprint_branch_recreated_by_hand(project, ccpr_root):
+    def recreate_the_sprint_branch_by_hand(project, base, base_tip, run_id):
+        _squash_the_sprint_branch(project, base_tip, run_id)
+        tip = git(project, "rev-parse", SPRINT_BRANCH).strip()
+        git(project, "checkout", "-q", base)
+        git(project, "branch", "-D", SPRINT_BRANCH)
+        git(project, "branch", SPRINT_BRANCH, tip)
+        git(project, "checkout", "-q", SPRINT_BRANCH)
+        assert f"branch: Created from {tip}" in git(project, "reflog", "show", "--format=%gs", SPRINT_BRANCH)
+
+    refused = _refused_for_the_missing_base(project, recreate_the_sprint_branch_by_hand)
+
+    tip = git(project, "rev-parse", SPRINT_BRANCH).strip()
+    assert _no_reflog_hint(refused.base) in refused.message
+    assert f"git branch {refused.base} {tip}" not in refused.message
     assert "(git branch " not in refused.message
 
 

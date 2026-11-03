@@ -739,13 +739,15 @@ def _recreate_base_hint(project_root, run_state, base):
     return f"recreate it where the sprint started (git branch {base} {start}), then run this again"
 
 
-_CREATION_ENTRY_SUBJECT = "branch: Created from"
+_CREATION_ENTRY_SUBJECT = "branch: Created from HEAD"
 
 
 def _sprint_start_from_reflog(project_root, branch):
     """The tip of the base branch when `sprint start` created `branch`, from the creation entry
     of the branch's own reflog, or `None` if that entry is gone or the reflog cannot be read.
-    Only the creation writes such an entry, so a later switch or squash cannot change its sha.
+    Only the exact subject `git checkout -b` writes counts: a branch recreated by hand at a sha
+    writes `branch: Created from <sha>`, which would name the sprint tip. A later switch or
+    squash cannot change the sha of the creation entry.
     """
     try:
         reflog = gitops.run(project_root, ["reflog", "show", "--format=%H%x1f%gs", f"refs/heads/{branch}"])
@@ -754,7 +756,7 @@ def _sprint_start_from_reflog(project_root, branch):
     shas = [
         sha
         for sha, _, entry in (line.partition("\x1f") for line in reflog.splitlines())
-        if entry.startswith(_CREATION_ENTRY_SUBJECT)
+        if entry == _CREATION_ENTRY_SUBJECT
     ]
     return shas[-1] if shas else None
 
