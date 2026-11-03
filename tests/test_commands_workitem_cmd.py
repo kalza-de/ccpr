@@ -212,6 +212,56 @@ def test_item_add_body_file_refuses_a_symlink(project, tmp_path, capsys):
     assert capsys.readouterr().err  # some clean usage-error message, no traceback
 
 
+def _add_item(project, capsys, *extra):
+    exit_code = run_item(
+        project, "add", "--title", "A", "--type", "task", "--priority", "low", "--json", *extra
+    )
+    assert exit_code == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def _item_count(project, capsys):
+    assert run_item(project, "list", "--json") == 0
+    return len(json.loads(capsys.readouterr().out))
+
+
+@pytest.mark.parametrize("content", ["", " \n\t\n"], ids=["zero-byte", "whitespace-only"])
+def test_item_set_empty_body_file_is_a_usage_error_and_keeps_the_body(project, tmp_path, capsys, content):
+    real = tmp_path / "real.md"
+    real.write_text("Real body", encoding="utf-8")
+    item_id = _add_item(project, capsys, "--body-file", str(real))["fields"]["id"]
+    empty = tmp_path / "empty.md"
+    empty.write_text(content, encoding="utf-8")
+
+    exit_code = run_item(project, "set", item_id, "--body-file", str(empty))
+
+    assert exit_code == workitem_cmd.context.EXIT_USAGE_ERROR
+    err = capsys.readouterr().err
+    assert f"--body-file {empty}: file is empty -- nothing written" in err
+    assert run_item(project, "show", item_id, "--json") == 0
+    assert json.loads(capsys.readouterr().out)["body"] == "Real body"
+
+
+@pytest.mark.parametrize("content", ["", " \n\t\n"], ids=["zero-byte", "whitespace-only"])
+def test_item_add_empty_body_file_is_a_usage_error_and_creates_nothing(project, tmp_path, capsys, content):
+    empty = tmp_path / "empty.md"
+    empty.write_text(content, encoding="utf-8")
+
+    exit_code = run_item(
+        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--body-file", str(empty)
+    )
+
+    assert exit_code == workitem_cmd.context.EXIT_USAGE_ERROR
+    assert f"--body-file {empty}: file is empty -- nothing written" in capsys.readouterr().err
+    assert _item_count(project, capsys) == 0
+
+
+def test_item_add_without_body_file_still_creates_an_empty_body_item(project, capsys):
+    payload = _add_item(project, capsys)
+
+    assert payload["body"] == ""
+
+
 def test_item_add_rejects_unknown_type_at_the_flag(project, capsys):
     # argparse's own usage error (invalid choice) exits the process
     # directly, the same way every other engine command's parse_args()

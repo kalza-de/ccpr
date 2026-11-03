@@ -340,8 +340,8 @@ def _run_milestone_list(args):
 
 def _read_body_file(path_str, *, default=""):
     """The Markdown body given via `--body-file`, or `default` if none. Returns
-    an `int` (exit code) if the file can't be read, so callers check
-    `isinstance(result, int)` first.
+    an `int` (exit code) if the file can't be read or is empty or
+    whitespace-only, so callers check `isinstance(result, int)` first.
 
     Deliberately not restricted to the project directory (an agent calling this
     CLI already has Bash, so a check would stop nothing). Enforced via
@@ -350,10 +350,14 @@ def _read_body_file(path_str, *, default=""):
     if path_str is None:
         return default
     try:
-        return saferead.read_text(path_str, _MAX_BODY_FILE_SIZE)
+        text = saferead.read_text(path_str, _MAX_BODY_FILE_SIZE)
     except saferead.UnsafeFileReadError as exc:
         context.print_error("ccpr item", f"--body-file {path_str}: {exc}")
         return context.EXIT_USAGE_ERROR
+    if text.strip() == "":
+        context.print_error("ccpr item", f"--body-file {path_str}: file is empty -- nothing written")
+        return context.EXIT_USAGE_ERROR
+    return text
 
 
 # ------------------------------------------- ask / resolve / accept / reject
