@@ -1374,6 +1374,30 @@ def test_write_over_an_invalid_config_with_a_valid_pin_keeps_the_pin_and_says_so
     assert "youtrack" in err
 
 
+def test_write_over_an_invalid_config_with_an_invisible_character_and_a_valid_pin_keeps_the_pin(capsys, project):
+    config_path = _write_existing_config(project, "ccpr_version: 0.4.2\n# \u200b\nwork_items: x\n")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "ccpr_version: 0.4.2" in config_path.read_text(encoding="utf-8")
+    assert "except ccpr_version 0.4.2" in err
+
+
+def test_write_json_over_an_invalid_config_with_a_valid_pin_carries_the_pin_and_keeps_the_notice_on_stderr(
+    capsys, project
+):
+    _write_existing_config(project, INVALID_YOUTRACK_BODY + "ccpr_version: 0.4.2\n")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json")
+
+    assert code == 0, err
+    assert json.loads(out)["config"]["ccpr_version"] == "0.4.2"
+    assert "except ccpr_version 0.4.2" in err
+
+
 def test_write_dry_run_over_an_invalid_config_with_a_valid_pin_keeps_the_pin_in_the_diff(capsys, project):
     original = INVALID_YOUTRACK_BODY + "ccpr_version: 0.4.2\n"
     config_path = _write_existing_config(project, original)
