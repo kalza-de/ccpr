@@ -340,72 +340,62 @@ def test_a_missing_base_branch_refuses_writes_nothing_and_its_way_out_works(proj
     )
 
 
-def test_a_missing_base_branch_without_a_findable_start_commit_names_where_to_look_and_that_way_out_works(
-    project, ccpr_root, tracker, monkeypatch
-):
-    base = gitops.current_branch(project)
-    resolution, run_id, item = _sprint_run(project)
-    base_tip_before = git(project, "rev-parse", base).strip()
-    git(project, "branch", "-D", base)
-    monkeypatch.setattr(flow, "_sprint_start_parent", lambda project_root, run_state: None)
-
-    with pytest.raises(flow.SprintMergeRefusedError) as caught:
-        _abandon(resolution, project, run_id)
-
-    assert (
-        f"no longer exists -- recreate it at the commit sprint 'APP Sprint 1' branched from (the parent of the "
-        f"'chore(ccpr): {run_id} sprint' commit on the sprint branch), then run this again"
-    ) in str(caught.value)
-    start = git(project, "log", "--format=%H", f"--grep=chore(ccpr): {run_id} sprint", SPRINT_BRANCH).strip()
-    git(project, "branch", base, f"{start}^")
-    tracker.clear()
-
-    _abandon(resolution, project, run_id)
-
-    _assert_closed_on_both_branches(project, run_id, item, base, tracker, base_tip_before, "abandoned")
-
-
-def _fallback_start_hint(run_id):
-    return (
-        "no longer exists -- recreate it at the commit sprint 'APP Sprint 1' branched from (the parent of the "
-        f"'chore(ccpr): {run_id} sprint' commit on the sprint branch), then run this again"
-    )
-
-
-def _fallback_hint_is_named_and_the_hint_works(project, tracker, break_lookup, repair_lookup=lambda: None):
-    base = gitops.current_branch(project)
-    resolution, run_id, item = _sprint_run(project)
-    base_tip_before = git(project, "rev-parse", base).strip()
-    break_lookup(project, base_tip_before, run_id)
-    git(project, "branch", "-D", base)
-
-    with pytest.raises(flow.SprintMergeRefusedError) as caught:
-        _abandon(resolution, project, run_id)
-
-    assert _fallback_start_hint(run_id) in str(caught.value)
-    assert "(git branch " not in str(caught.value)
-    repair_lookup()
-    git(project, "branch", base, base_tip_before)
-    tracker.clear()
-
-    _abandon(resolution, project, run_id)
-
-    assert gitops.current_branch(project) == base
-    assert "status: closed" in _run_file_on(project, base, run_id)
-    assert "status: closed" in _run_file_on(project, SPRINT_BRANCH, run_id)
-    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
-
-
 def _squash_the_sprint_branch(project, base_tip, run_id):
     git(project, "reset", "--soft", base_tip)
     git(project, "commit", "-q", "-m", f"chore(ccpr): {run_id} update")
 
 
-def test_the_sprint_start_commit_lookup_falls_back_when_no_commit_matches(project, ccpr_root, tracker):
-    _fallback_hint_is_named_and_the_hint_works(project, tracker, _squash_the_sprint_branch)
+def _switch_back_and_forth(project, base):
+    """Writes the reflog subject of the sprint start again, with the sprint tip as its sha."""
+    git(project, "checkout", "-q", base)
+    git(project, "checkout", "-q", SPRINT_BRANCH)
 
 
-def test_the_sprint_start_commit_lookup_falls_back_when_git_fails(project, ccpr_root, tracker, monkeypatch):
+def _refused_for_the_missing_base(project, break_lookup):
+    """A run on the sprint branch whose base branch was deleted after `break_lookup`;
+    returns what the refusal says, with everything needed to finish the close.
+    """
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project)
+    base_tip_before = git(project, "rev-parse", base).strip()
+    break_lookup(project, base, base_tip_before, run_id)
+    git(project, "branch", "-D", base)
+    with pytest.raises(flow.SprintMergeRefusedError) as caught:
+        _abandon(resolution, project, run_id)
+    return SimpleNamespace(
+        message=str(caught.value), base=base, base_tip=base_tip_before, resolution=resolution, run_id=run_id, item=item
+    )
+
+
+def _closes_on_both_branches_after_the_way_out(project, tracker, refused):
+    tracker.clear()
+    _abandon(refused.resolution, project, refused.run_id)
+    _assert_closed_on_both_branches(
+        project, refused.run_id, refused.item, refused.base, tracker, refused.base_tip, "abandoned"
+    )
+    assert git(project, "rev-parse", f"{refused.base}~2").strip() == refused.base_tip
+
+
+def _squash_and_switch_back_and_forth(project, base, base_tip, run_id):
+    _squash_the_sprint_branch(project, base_tip, run_id)
+    _switch_back_and_forth(project, base)
+
+
+def test_a_missing_base_branch_without_the_start_commit_is_recreated_from_the_reflog_line_the_message_gives(
+    project, ccpr_root, tracker
+):
+    refused = _refused_for_the_missing_base(project, _squash_and_switch_back_and_forth)
+
+    sha = _recreate_hint_sha(refused.message, refused.base)
+    assert "no longer exists -- recreate it where the sprint started (git branch " in refused.message
+    assert "parent of" not in refused.message
+    assert sha != git(project, "rev-parse", SPRINT_BRANCH).strip()
+    git(project, "branch", refused.base, sha)
+
+    _closes_on_both_branches_after_the_way_out(project, tracker, refused)
+
+
+def test_a_missing_base_branch_takes_the_reflog_line_when_the_log_lookup_fails(project, ccpr_root, tracker, monkeypatch):
     real_run = gitops.run
 
     def fail_the_log(repo_root, args, **kwargs):
@@ -413,9 +403,67 @@ def test_the_sprint_start_commit_lookup_falls_back_when_git_fails(project, ccpr_
             raise EngineError("git log failed: simulated")
         return real_run(repo_root, args, **kwargs)
 
-    _fallback_hint_is_named_and_the_hint_works(
-        project, tracker, lambda *_args: monkeypatch.setattr(gitops, "run", fail_the_log), monkeypatch.undo
+    refused = _refused_for_the_missing_base(project, lambda *_args: monkeypatch.setattr(gitops, "run", fail_the_log))
+    monkeypatch.setattr(gitops, "run", real_run)
+
+    git(project, "branch", refused.base, _recreate_hint_sha(refused.message, refused.base))
+
+    _closes_on_both_branches_after_the_way_out(project, tracker, refused)
+
+
+def _no_reflog_hint(base):
+    return (
+        f"no longer exists -- recreate it from the local reflog: run `git reflog`, find the oldest line "
+        f"'checkout: moving from {base} to {SPRINT_BRANCH}', then `git branch {base} <sha of that line>`, "
+        "then run this again"
     )
+
+
+def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_reflog_read_fails(
+    project, ccpr_root, tracker, monkeypatch
+):
+    real_run = gitops.run
+
+    def fail_the_reflog(repo_root, args, **kwargs):
+        if args[:1] == ["reflog"]:
+            raise gitops.GitError("git reflog failed: simulated")
+        return real_run(repo_root, args, **kwargs)
+
+    def break_it(project, base, base_tip, run_id):
+        _squash_and_switch_back_and_forth(project, base, base_tip, run_id)
+        monkeypatch.setattr(gitops, "run", fail_the_reflog)
+
+    refused = _refused_for_the_missing_base(project, break_it)
+    monkeypatch.setattr(gitops, "run", real_run)
+
+    assert _no_reflog_hint(refused.base) in refused.message
+    assert "(git branch " not in refused.message
+    assert "parent of" not in refused.message
+    lines = [line for line in git(project, "reflog").splitlines() if line.endswith(f"checkout: moving from {refused.base} to {SPRINT_BRANCH}")]
+    assert len(lines) == 2
+    git(project, "branch", refused.base, lines[-1].split()[0])
+
+    _closes_on_both_branches_after_the_way_out(project, tracker, refused)
+
+
+def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_reflog_has_no_such_entry(
+    project, ccpr_root
+):
+    def expire_the_reflog(project, base, base_tip, run_id):
+        _squash_the_sprint_branch(project, base_tip, run_id)
+        git(project, "reflog", "expire", "--expire=now", "--all")
+
+    refused = _refused_for_the_missing_base(project, expire_the_reflog)
+
+    assert _no_reflog_hint(refused.base) in refused.message
+    assert "(git branch " not in refused.message
+    assert "parent of" not in refused.message
+
+
+def _recreate_hint_sha(message, base):
+    hint = re.search(r"\(git branch (\S+) ([0-9a-f]{40})\), then run this again$", message)
+    assert hint is not None and hint.group(1) == base
+    return hint.group(2)
 
 
 def _the_checkout_fails(monkeypatch):

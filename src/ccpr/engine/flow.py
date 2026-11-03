@@ -720,13 +720,36 @@ def _close_on_base(project_root, run_id, closed, close_kwargs):
 
 
 def _recreate_base_hint(project_root, run_state, base):
-    start = _sprint_start_parent(project_root, run_state)
+    """How to get a missing `base` back: where the sprint started if the sprint branch's history
+    or the local HEAD reflog still shows it; otherwise where to look in the reflog.
+    """
+    branch = gitops.sprint_branch(run_state.sprint)
+    start = _sprint_start_parent(project_root, run_state) or _sprint_start_from_reflog(project_root, base, branch)
     if start is None:
         return (
-            f"recreate it at the commit sprint {run_state.sprint!r} branched from (the parent of the "
-            f"'chore(ccpr): {run_state.run} sprint' commit on the sprint branch), then run this again"
+            "recreate it from the local reflog: run `git reflog`, find the oldest line "
+            f"'{_sprint_start_reflog_subject(base, branch)}', then `git branch {base} <sha of that line>`, "
+            "then run this again"
         )
     return f"recreate it where the sprint started (git branch {base} {start}), then run this again"
+
+
+def _sprint_start_reflog_subject(base, branch):
+    return f"checkout: moving from {base} to {branch}"
+
+
+def _sprint_start_from_reflog(project_root, base, branch):
+    """The tip of `base` when `sprint start` created `branch`, from the local HEAD reflog, or
+    `None` if the reflog has no such entry or cannot be read. A later switch between the two
+    branches writes the same subject with the sprint tip, so the oldest entry is the start.
+    """
+    try:
+        reflog = gitops.run(project_root, ["reflog", "show", "--format=%H%x1f%gs", "HEAD"])
+    except EngineError:
+        return None
+    subject = _sprint_start_reflog_subject(base, branch)
+    shas = [sha for sha, _, entry in (line.partition("\x1f") for line in reflog.splitlines()) if entry == subject]
+    return shas[-1] if shas else None
 
 
 def _sprint_start_parent(project_root, run_state):
