@@ -61,6 +61,10 @@ class SprintCloseIncompleteError(EngineError):
     """
 
 
+class BaseCopyUnloadableError(EngineError):
+    """The run file on the base branch does not load, so it cannot be closed there."""
+
+
 @dataclass(frozen=True)
 class SprintClose:
     """What `close_leaving_the_sprint_branch()` did on the base branch, which is checked out
@@ -675,13 +679,15 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
         now = gitops.current_branch(project_root)
         raise SprintCloseIncompleteError(
             f"run {run_id} is closed on {branch}, but {action} failed: {exc} -- "
-            f"checked out now: {now!r}. {_incomplete_way_out(run_state, base)} Nothing was undone."
+            f"checked out now: {now!r}. {_incomplete_way_out(run_state, base, exc)} Nothing was undone."
         ) from exc
     runs.mirror_closed_run(provider, run_state, mirror)
     return closed
 
 
-def _incomplete_way_out(run_state, base):
+def _incomplete_way_out(run_state, base, failure):
+    if isinstance(failure, BaseCopyUnloadableError):
+        return _unloadable_base_copy_way_out(run_state, base)
     finish = f"Finish by hand: `git checkout {base}` (if not already there), then `ccpr runs abandon {run_state.run} --reason <why>` on {base!r}"
     if run_state.work_item is None:
         return f"{finish}; nothing more is needed if its copy of the run file is already closed."
@@ -692,11 +698,21 @@ def _incomplete_way_out(run_state, base):
     )
 
 
+def _unloadable_base_copy_way_out(run_state, base):
+    start = f"The run file on {base!r} does not load. Finish by hand: `git checkout {base}` (if not already there), "
+    abandon = f"`ccpr runs abandon {run_state.run} --reason <why>` on {base!r} (removes the broken copy)"
+    if run_state.work_item is None:
+        return f"{start}then {abandon}."
+    return f"{start}{abandon}, then `ccpr item set {run_state.work_item} --state open` (only if the item is still in-progress)."
+
+
 def _close_on_base(project_root, run_id, closed, close_kwargs):
     try:
         on_base = runs.load_run(project_root, run_id)
     except runs.RunNotFoundError:
         return dataclasses.replace(closed, skipped=SKIPPED_NO_RUN_FILE)
+    except runs.RunFileError as exc:
+        raise BaseCopyUnloadableError(str(exc)) from exc
     if on_base.status != "open":
         return dataclasses.replace(closed, skipped=SKIPPED_ALREADY_CLOSED)
     runs.close(project_root, run_id, **close_kwargs)

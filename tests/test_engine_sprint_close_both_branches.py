@@ -485,6 +485,66 @@ def test_failure_after_the_sprint_close_with_the_base_copy_closed_names_item_set
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
 
 
+def _break_the_base_copy(project, base, run_id):
+    git(project, "checkout", "-q", base)
+    path = project / ".ccpr-state" / "runs" / f"{run_id}.md"
+    path.write_text(path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"))
+    commit_all(project, "break the run file")
+    git(project, "checkout", "-q", SPRINT_BRANCH)
+
+
+@CLOSERS
+def test_an_unloadable_base_copy_names_abandon_and_item_set_and_that_way_out_works(
+    project, ccpr_root, tracker, close, result
+):
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project)
+    _break_the_base_copy(project, base, run_id)
+    tracker.clear()
+
+    with pytest.raises(flow.SprintCloseIncompleteError) as caught:
+        close(resolution, project, run_id)
+
+    message = str(caught.value)
+    assert f"run {run_id} is closed on {SPRINT_BRANCH}, but closing the run on {base!r} failed: " in message
+    assert (
+        f"The run file on {base!r} does not load. Finish by hand: `git checkout {base}` (if not already there), "
+        f"`ccpr runs abandon {run_id} --reason <why>` on {base!r} (removes the broken copy), "
+        f"then `ccpr item set {item} --state open` (only if the item is still in-progress). Nothing was undone."
+    ) in message
+    assert message.endswith("Nothing was undone.")
+    assert "which also resets the work item" not in message
+    assert _mirror_lines(_run_file_commit_message(project, SPRINT_BRANCH, run_id)) == ["mirror: open"]
+    assert all(provider.set_states == [] for provider in tracker)
+    assert gitops.current_branch(project) == base
+
+    git(project, "checkout", "-q", base)
+    runs.abandon(project, run_id, "finishing by hand", work_items_config=FILES_WORK_ITEMS_CONFIG)
+    assert not (project / ".ccpr-state" / "runs" / f"{run_id}.md").exists()
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
+    FilesWorkItemProvider(project).set_state(item, "open")
+
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
+    assert gitops.current_branch(project) == base
+
+
+def test_an_unloadable_base_copy_of_a_run_without_a_work_item_names_no_item_step(project, ccpr_root):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    runs.update(project, run_id, "unbind", work_item=None)
+    _break_the_base_copy(project, base, run_id)
+
+    with pytest.raises(flow.SprintCloseIncompleteError) as caught:
+        _abandon(resolution, project, run_id)
+
+    assert (
+        f"The run file on {base!r} does not load. Finish by hand: `git checkout {base}` (if not already there), "
+        f"then `ccpr runs abandon {run_id} --reason <why>` on {base!r} (removes the broken copy). "
+        "Nothing was undone."
+    ) in str(caught.value)
+    assert "work item" not in str(caught.value)
+
+
 def test_failure_after_the_sprint_close_of_a_run_without_a_work_item_does_not_mention_one(
     project, ccpr_root, monkeypatch
 ):
