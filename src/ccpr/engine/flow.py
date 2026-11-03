@@ -665,7 +665,7 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
     )
     mirror = close_kwargs.get("mirror")
     provider = runs.mirror_provider(project_root, run_state, mirror, close_kwargs.get("work_items_config"))
-    without_mirror = {**close_kwargs, "mirror": None, "work_items_config": None}
+    without_mirror = {**close_kwargs, "mirror": None}
     base_copy = runs.load_run_from_branch(project_root, run_id, base)
     base_close_follows = base_copy is not None and base_copy.status == "open"
     runs.close(project_root, run_id, **without_mirror, record_mirror=None if base_close_follows else mirror)
