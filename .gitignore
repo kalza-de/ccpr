@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 .idea/
 .claude/settings.local.json
+uv.lock
 
 # >>> ccpr managed >>>
 .claude/agents/business-analyst.md
