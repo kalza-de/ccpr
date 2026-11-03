@@ -250,6 +250,45 @@ def test_decide_abort_on_the_sprint_branch_says_why_the_base_copy_was_left_alone
     ) in result.stdout
 
 
+def _remove_the_run_file_on_the_base_branch(project_root, run_id, base):
+    git(project_root, "checkout", "-q", base)
+    git(project_root, "rm", "-q", "--", f".ccpr-state/runs/{run_id}.md")
+    git(project_root, "commit", "-q", "-m", "test: no run file on the base branch")
+    git(project_root, "checkout", "-q", "sprint/Sprint-1")
+
+
+def test_decide_abort_on_the_sprint_branch_with_no_base_copy_says_so_and_exits_0(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id, base = _fail_the_gate_on_a_sprint_branch(project_root)
+    decision_id = _open_decision_id(project_root)
+    _remove_the_run_file_on_the_base_branch(project_root, run_id, base)
+
+    result = run_ccpr(project_root, "decide", decision_id, "abort")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ""
+    assert f"run {run_id} closed\n" in result.stdout
+    assert (
+        f"the run is closed on sprint/Sprint-1; '{base}' is checked out now and left alone: "
+        "it has no run file for this run; sprint/Sprint-1 is kept, deleting it is up to you"
+    ) in result.stdout
+
+
+def test_decide_abort_json_on_the_sprint_branch_with_no_base_copy_names_the_skip(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id, base = _fail_the_gate_on_a_sprint_branch(project_root)
+    decision_id = _open_decision_id(project_root)
+    _remove_the_run_file_on_the_base_branch(project_root, run_id, base)
+
+    result = run_ccpr(project_root, "decide", decision_id, "abort", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["closed"] is True
+    assert payload["phase"] is None
+    assert payload["sprint_close"]["base_skipped"] == "it has no run file for this run"
+
+
 def test_decide_abort_without_a_sprint_says_nothing_about_a_second_close(tmp_path):
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)

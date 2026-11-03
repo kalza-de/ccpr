@@ -47,7 +47,10 @@ def run(argv):
         return context.EXIT_USAGE_ERROR
     run_state = outcome.run_state
 
-    closed, phase = _closed_and_phase(ctx.project_root, run_id, run_state)
+    if outcome.sprint_close is not None:
+        closed, phase = True, None  # an abort on a sprint branch; the checkout is on the base branch now
+    else:
+        closed, phase = _closed_and_phase(ctx.project_root, run_id, run_state)
     payload = {
         "run": run_id,
         "decision": args.decision_id,
