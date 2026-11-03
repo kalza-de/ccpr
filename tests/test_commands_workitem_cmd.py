@@ -225,16 +225,30 @@ def _item_count(project, capsys):
     return len(json.loads(capsys.readouterr().out))
 
 
+def _spy_on_provider_write(monkeypatch, method_name):
+    from unittest import mock
+
+    from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+    spy = mock.Mock(name=method_name)
+    monkeypatch.setattr(FilesWorkItemProvider, method_name, spy)
+    return spy
+
+
 @pytest.mark.parametrize("content", ["", " \n\t\n"], ids=["zero-byte", "whitespace-only"])
-def test_item_set_empty_body_file_is_a_usage_error_and_keeps_the_body(project, tmp_path, capsys, content):
+def test_item_set_empty_body_file_is_a_usage_error_and_keeps_the_body(
+    project, tmp_path, capsys, content, monkeypatch
+):
     real = tmp_path / "real.md"
     real.write_text("Real body", encoding="utf-8")
     item_id = _add_item(project, capsys, "--body-file", str(real))["fields"]["id"]
     empty = tmp_path / "empty.md"
     empty.write_text(content, encoding="utf-8")
+    update_item = _spy_on_provider_write(monkeypatch, "update_item")
 
     exit_code = run_item(project, "set", item_id, "--body-file", str(empty))
 
+    update_item.assert_not_called()
     assert exit_code == workitem_cmd.context.EXIT_USAGE_ERROR
     err = capsys.readouterr().err
     assert f"--body-file {empty}: file is empty -- nothing written" in err
@@ -243,14 +257,18 @@ def test_item_set_empty_body_file_is_a_usage_error_and_keeps_the_body(project, t
 
 
 @pytest.mark.parametrize("content", ["", " \n\t\n"], ids=["zero-byte", "whitespace-only"])
-def test_item_add_empty_body_file_is_a_usage_error_and_creates_nothing(project, tmp_path, capsys, content):
+def test_item_add_empty_body_file_is_a_usage_error_and_creates_nothing(
+    project, tmp_path, capsys, content, monkeypatch
+):
     empty = tmp_path / "empty.md"
     empty.write_text(content, encoding="utf-8")
+    create_item = _spy_on_provider_write(monkeypatch, "create_item")
 
     exit_code = run_item(
         project, "add", "--title", "X", "--type", "task", "--priority", "low", "--body-file", str(empty)
     )
 
+    create_item.assert_not_called()
     assert exit_code == workitem_cmd.context.EXIT_USAGE_ERROR
     err = capsys.readouterr().err
     assert f"--body-file {empty}: file is empty -- nothing created" in err
