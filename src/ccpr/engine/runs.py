@@ -1002,7 +1002,9 @@ def _raw_work_item(text):
         return None
     try:
         value = yaml.safe_load(match.group(1))
-    except yaml.YAMLError:
+    except Exception:
+        # Broad on purpose: safe_load also raises ValueError (an invalid date) and RecursionError
+        # (deep nesting), and this function must be total on the way out for a broken run file.
         return None
     if isinstance(value, str) and _WORK_ITEM_ID_RE.fullmatch(value):
         return value

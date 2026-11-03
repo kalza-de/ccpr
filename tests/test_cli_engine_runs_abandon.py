@@ -578,7 +578,7 @@ def _broken_run_with_raw_work_item(project_root, run_id, raw):
     _commit_run_file(project_root, run_id, broken)
 
 
-@pytest.mark.parametrize("raw", [" null", " Null", " NULL", " ~", "", " true", " False", " 0", " 1.5", " [unclosed"])
+@pytest.mark.parametrize("raw", [" null", " Null", " NULL", " ~", "", " true", " False", " 0", " 1.5", " [unclosed", " 2024-13-45", " " + "[" * 5000])
 def test_abandon_of_an_unloadable_run_file_whose_work_item_is_no_string_names_no_work_item(tmp_path, raw):
     project_root = make_project(tmp_path)
     run_id = _start(project_root)
@@ -591,7 +591,7 @@ def test_abandon_of_an_unloadable_run_file_whose_work_item_is_no_string_names_no
     assert "item set" not in result.stderr
 
 
-@pytest.mark.parametrize("raw", [" null", "", " true", " 0"])
+@pytest.mark.parametrize("raw", [" null", "", " true", " 0", " 2024-13-45", " " + "[" * 5000])
 def test_abandon_outcome_of_an_unloadable_run_file_has_no_work_item_for_a_non_string_value(tmp_path, raw):
     project_root = make_project(tmp_path)
     run_id = _start(project_root)

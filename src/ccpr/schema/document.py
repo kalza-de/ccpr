@@ -136,7 +136,7 @@ def load_markdown_text(raw, cls, *, file="<text>", require_nonempty_body=False):
 
     try:
         data = yaml.safe_load(fm.text) or {}
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, ValueError, RecursionError) as exc:  # ValueError: invalid date; RecursionError: deep nesting
         return LoadResult(None, None, [Issue(file, "<frontmatter>", f"invalid YAML: {exc}", line=fm.start_line)])
 
     instance, field_issues = load_dataclass(data, cls)
