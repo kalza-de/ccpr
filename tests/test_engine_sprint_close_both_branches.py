@@ -2,6 +2,7 @@
 branches: on `sprint/<n>` as always, then on the base branch, which is checked out.
 """
 
+import os
 import re
 import subprocess
 from types import SimpleNamespace
@@ -272,13 +273,18 @@ def _abort_the_merge(project, base, message):
     return git(project, "rev-parse", base).strip()
 
 
+_BASE_TIP_BEFORE_DELETION = {}
+
+
 def _base_branch_deleted(project, base):
+    _BASE_TIP_BEFORE_DELETION[base] = git(project, "rev-parse", base).strip()
     git(project, "branch", "-D", base)
 
 
 def _recreate_the_base_as_the_message_says(project, base, message):
-    hint = re.search(r"\(git branch (\S+) ([0-9a-f]{40})\)", message)
+    hint = re.search(r"\(git branch (\S+) ([0-9a-f]{40})\), then run this again$", message)
     assert hint is not None and hint.group(1) == base
+    assert hint.group(2) == _BASE_TIP_BEFORE_DELETION[base]
     git(project, "branch", hint.group(1), hint.group(2))
     return hint.group(2)
 
@@ -286,7 +292,7 @@ def _recreate_the_base_as_the_message_says(project, base, message):
 @CLOSERS
 def test_a_dirty_checkout_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
     _refuses_writes_nothing_and_its_way_out_works(
-        project, tracker, _dirty_checkout, "the checkout has uncommitted changes -- commit or stash them first",
+        project, tracker, _dirty_checkout, "the checkout has uncommitted changes -- commit or stash them first; closing the run checks out '{base}'",
         _commit_everything, close, result,
     )
 
@@ -294,7 +300,8 @@ def test_a_dirty_checkout_refuses_writes_nothing_and_its_way_out_works(project, 
 @CLOSERS
 def test_uncommitted_agent_memory_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
     _refuses_writes_nothing_and_its_way_out_works(
-        project, tracker, _untracked_agent_memory, "the agent memory has uncommitted changes (.claude/agent-memory/qa/new.md)",
+        project, tracker, _untracked_agent_memory, "the agent memory has uncommitted changes (.claude/agent-memory/qa/new.md) -- commit or stash them first; "
+        "checking out '{base}' would fail over them; closing the run checks out '{base}'",
         _commit_everything, close, result,
     )
 
@@ -637,10 +644,11 @@ def test_off_the_sprint_branch_abort_and_abandon_are_unchanged(project, ccpr_roo
     assert (project / "README.md").read_text().startswith("an uncommitted edit")
 
 
+@pytest.mark.parametrize("forget", [{"sprint_base": None}, {"sprint": None}], ids=["no-base", "no-sprint"])
 @CLOSERS
-def test_a_sprint_without_a_recorded_base_closes_as_before(project, ccpr_root, tracker, close, result):
+def test_a_sprint_without_a_recorded_base_closes_as_before(project, ccpr_root, tracker, close, result, forget):
     resolution, run_id, item = _sprint_run(project)
-    runs.update(project, run_id, "forget the base", sprint_base=None)
+    runs.update(project, run_id, "forget part of the sprint", **forget)
     tracker.clear()
     tip_before = git(project, "rev-parse", "HEAD").strip()
 
@@ -773,3 +781,98 @@ def test_abandon_on_the_base_reports_when_the_sprint_branches_cannot_be_read(pro
     assert gitops.current_branch(project) == base
     assert outcome.sprint_branches_open == []
     assert outcome.sprint_branches_error == "git for-each-ref failed: broken ref store"
+
+
+def test_the_sprint_start_commit_lookup_skips_commits_that_only_look_like_the_start(project, ccpr_root, tracker):
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project)
+    base_tip = git(project, "rev-parse", base).strip()
+    subject = f"chore(ccpr): {run_id} sprint"
+    git(project, "commit", "-q", "--allow-empty", "-m", f"{subject}\n\nsprint: Another Sprint")
+    git(project, "commit", "-q", "--allow-empty", "-m", f"mentions it\n\n{subject}\nsprint: APP Sprint 1")
+    git(project, "checkout", "-q", "-b", "side")
+    future = {**os.environ, "GIT_COMMITTER_DATE": "2099-01-01T00:00:00"}
+    subprocess.run(
+        ["git", "-C", str(project), "commit", "-q", "--allow-empty", "-m", f"{subject}\n\nsprint: APP Sprint 1"],
+        check=True, env=future,
+    )
+    git(project, "checkout", "-q", SPRINT_BRANCH)
+    git(project, "merge", "-q", "--no-ff", "side", "-m", "merge the side branch")
+    git(project, "branch", "-D", base)
+
+    with pytest.raises(flow.SprintMergeRefusedError) as caught:
+        _abandon(resolution, project, run_id)
+
+    assert f"(git branch {base} {base_tip}), then run this again" in str(caught.value)
+    git(project, "branch", base, base_tip)
+    tracker.clear()
+
+    _abandon(resolution, project, run_id)
+
+    assert gitops.current_branch(project) == base
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
+
+
+def test_a_close_without_a_mirror_asks_no_tracker_and_resets_no_item(project, ccpr_root, tracker):
+    base = gitops.current_branch(project)
+    _resolution, run_id, item = _sprint_run(project)
+    tracker.clear()
+
+    outcome = flow.close_leaving_the_sprint_branch(project, runs.load_run(project, run_id), result="aborted")
+
+    assert outcome == flow.SprintClose(branch=SPRINT_BRANCH, base=base)
+    assert tracker == []
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
+    for branch in (base, SPRINT_BRANCH):
+        assert _mirror_lines(_run_file_commit_message(project, branch, run_id)) == []
+
+
+def test_close_writes_the_mirror_it_performs_and_not_the_one_it_only_records(project, ccpr_root, tracker):
+    _resolution, run_id, _item = _sprint_run(project)
+
+    runs.close(
+        project, run_id, result="aborted", mirror="open", record_mirror="done", work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    assert _mirror_lines(_run_file_commit_message(project, "HEAD", run_id)) == ["mirror: open"]
+
+
+def test_abandon_on_the_sprint_branch_does_not_name_other_sprint_branches_that_show_the_run_open(
+    project, ccpr_root, tracker
+):
+    resolution, run_id, _item = _sprint_run(project)
+    git(project, "branch", "sprint/Other")
+
+    outcome = _abandon(resolution, project, run_id)
+
+    assert outcome.sprint_close is not None
+    assert outcome.sprint_branches_open == []
+    assert outcome.sprint_branches_error is None
+
+
+def test_abandon_on_the_base_names_only_sprint_branches_whose_copy_is_still_open(project, ccpr_root, tracker):
+    base = gitops.current_branch(project)
+    resolution, run_id, _item = _sprint_run(project)
+    git(project, "branch", "sprint/Other")
+    runs.update(project, run_id, "closed-by-hand", status="closed")
+    git(project, "checkout", "-q", base)
+
+    outcome = _abandon(resolution, project, run_id)
+
+    assert outcome.sprint_branches_open == ["sprint/Other"]
+
+
+def test_the_copy_of_a_run_file_on_a_branch_loads_only_when_it_is_there_and_valid(project, ccpr_root):
+    base = gitops.current_branch(project)
+    _resolution, run_id, _item = _sprint_run(project)
+
+    on_sprint = runs.load_run_from_branch(project, run_id, SPRINT_BRANCH)
+    on_base = runs.load_run_from_branch(project, run_id, base)
+    missing = runs.load_run_from_branch(project, "software-project-0000", SPRINT_BRANCH)
+    _break_the_base_copy(project, base, run_id)
+    unloadable = runs.load_run_from_branch(project, run_id, base)
+
+    assert on_sprint.sprint == "APP Sprint 1" and on_sprint.run == run_id
+    assert on_base.sprint is None and on_base.status == "open"
+    assert missing is None
+    assert unloadable is None
