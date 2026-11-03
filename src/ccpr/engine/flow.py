@@ -726,34 +726,36 @@ def _close_on_base(project_root, run_id, closed, close_kwargs):
 
 def _recreate_base_hint(project_root, run_state, base):
     """How to get a missing `base` back: where the sprint started if the sprint branch's history
-    or the local HEAD reflog still shows it; otherwise where to look in the reflog.
+    or the creation entry of its own reflog still shows it; otherwise where to look in that reflog.
     """
     branch = gitops.sprint_branch(run_state.sprint)
-    start = _sprint_start_parent(project_root, run_state) or _sprint_start_from_reflog(project_root, base, branch)
+    start = _sprint_start_parent(project_root, run_state) or _sprint_start_from_reflog(project_root, branch)
     if start is None:
         return (
-            "recreate it from the local reflog: run `git reflog`, find the oldest line "
-            f"'{_sprint_start_reflog_subject(base, branch)}', then `git branch {base} <sha of that line>`, "
+            f"recreate it from the reflog of the sprint branch: run `git reflog show {branch}`, "
+            f"find the line '{_CREATION_ENTRY_SUBJECT}', then `git branch {base} <sha of that line>`, "
             "then run this again"
         )
     return f"recreate it where the sprint started (git branch {base} {start}), then run this again"
 
 
-def _sprint_start_reflog_subject(base, branch):
-    return f"checkout: moving from {base} to {branch}"
+_CREATION_ENTRY_SUBJECT = "branch: Created from"
 
 
-def _sprint_start_from_reflog(project_root, base, branch):
-    """The tip of `base` when `sprint start` created `branch`, from the local HEAD reflog, or
-    `None` if the reflog has no such entry or cannot be read. A later switch between the two
-    branches writes the same subject with the sprint tip, so the oldest entry is the start.
+def _sprint_start_from_reflog(project_root, branch):
+    """The tip of the base branch when `sprint start` created `branch`, from the creation entry
+    of the branch's own reflog, or `None` if that entry is gone or the reflog cannot be read.
+    Only the creation writes such an entry, so a later switch or squash cannot change its sha.
     """
     try:
-        reflog = gitops.run(project_root, ["reflog", "show", "--format=%H%x1f%gs", "HEAD"])
+        reflog = gitops.run(project_root, ["reflog", "show", "--format=%H%x1f%gs", f"refs/heads/{branch}"])
     except EngineError:
         return None
-    subject = _sprint_start_reflog_subject(base, branch)
-    shas = [sha for sha, _, entry in (line.partition("\x1f") for line in reflog.splitlines()) if entry == subject]
+    shas = [
+        sha
+        for sha, _, entry in (line.partition("\x1f") for line in reflog.splitlines())
+        if entry.startswith(_CREATION_ENTRY_SUBJECT)
+    ]
     return shas[-1] if shas else None
 
 

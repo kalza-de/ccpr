@@ -410,10 +410,18 @@ def test_a_missing_base_branch_takes_the_reflog_line_when_the_log_lookup_fails(p
 
 def _no_reflog_hint(base):
     return (
-        f"no longer exists -- recreate it from the local reflog: run `git reflog`, find the oldest line "
-        f"'checkout: moving from {base} to {SPRINT_BRANCH}', then `git branch {base} <sha of that line>`, "
+        f"no longer exists -- recreate it from the reflog of the sprint branch: run `git reflog show {SPRINT_BRANCH}`, "
+        f"find the line 'branch: Created from', then `git branch {base} <sha of that line>`, "
         "then run this again"
     )
+
+
+def _sha_of_the_creation_line(project):
+    lines = [
+        line for line in git(project, "reflog", "show", SPRINT_BRANCH).splitlines() if "branch: Created from" in line
+    ]
+    assert len(lines) == 1
+    return lines[0].split()[0]
 
 
 def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_reflog_read_fails(
@@ -436,9 +444,7 @@ def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_refl
     assert _no_reflog_hint(refused.base) in refused.message
     assert "(git branch " not in refused.message
     assert "parent of" not in refused.message
-    lines = [line for line in git(project, "reflog").splitlines() if line.endswith(f"checkout: moving from {refused.base} to {SPRINT_BRANCH}")]
-    assert len(lines) == 2
-    git(project, "branch", refused.base, lines[-1].split()[0])
+    git(project, "branch", refused.base, _sha_of_the_creation_line(project))
 
     _closes_on_both_branches_after_the_way_out(project, tracker, refused)
 
@@ -455,6 +461,18 @@ def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_refl
     assert _no_reflog_hint(refused.base) in refused.message
     assert "(git branch " not in refused.message
     assert "parent of" not in refused.message
+
+
+def test_a_missing_base_branch_does_not_name_the_sprint_tip_when_only_the_creation_entry_expired(project, ccpr_root):
+    def expire_the_creation_entry(project, base, base_tip, run_id):
+        _squash_and_switch_back_and_forth(project, base, base_tip, run_id)
+        git(project, "reflog", "expire", "--expire=now", f"refs/heads/{SPRINT_BRANCH}")
+        assert f"checkout: moving from {base} to {SPRINT_BRANCH}" in git(project, "reflog", "show", "HEAD")
+
+    refused = _refused_for_the_missing_base(project, expire_the_creation_entry)
+
+    assert _no_reflog_hint(refused.base) in refused.message
+    assert "(git branch " not in refused.message
 
 
 def _recreate_hint_sha(message, base):
