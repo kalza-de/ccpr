@@ -122,7 +122,7 @@ def _configure_item_add(parser):
 def _run_item_add(args):
     ctx, provider = _setup(args)
 
-    body = _read_body_file(args.body_file)
+    body = _read_body_file(args.body_file, empty_leaves="nothing created")
     if isinstance(body, int):
         return body
 
@@ -267,7 +267,7 @@ def _run_item_set(args):
     elif args.depends_on is not None:
         fields["depends_on"] = args.depends_on
 
-    body = _read_body_file(args.body_file, default=None)
+    body = _read_body_file(args.body_file, default=None, empty_leaves="nothing written")
     if isinstance(body, int):
         return body
     if body is not None:
@@ -338,10 +338,11 @@ def _run_milestone_list(args):
 # --------------------------------------------------------------- shared
 
 
-def _read_body_file(path_str, *, default=""):
+def _read_body_file(path_str, *, empty_leaves, default=""):
     """The Markdown body given via `--body-file`, or `default` if none. Returns
     an `int` (exit code) if the file can't be read or is empty or
     whitespace-only, so callers check `isinstance(result, int)` first.
+    `empty_leaves` names what the refusal leaves undone ("nothing created").
 
     Deliberately not restricted to the project directory (an agent calling this
     CLI already has Bash, so a check would stop nothing). Enforced via
@@ -355,7 +356,7 @@ def _read_body_file(path_str, *, default=""):
         context.print_error("ccpr item", f"--body-file {path_str}: {exc}")
         return context.EXIT_USAGE_ERROR
     if text.strip() == "":
-        context.print_error("ccpr item", f"--body-file {path_str}: file is empty -- nothing written")
+        context.print_error("ccpr item", f"--body-file {path_str}: file is empty -- {empty_leaves}")
         return context.EXIT_USAGE_ERROR
     return text
 

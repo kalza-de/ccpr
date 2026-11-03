@@ -252,7 +252,9 @@ def test_item_add_empty_body_file_is_a_usage_error_and_creates_nothing(project, 
     )
 
     assert exit_code == workitem_cmd.context.EXIT_USAGE_ERROR
-    assert f"--body-file {empty}: file is empty -- nothing written" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert f"--body-file {empty}: file is empty -- nothing created" in err
+    assert "nothing written" not in err
     assert _item_count(project, capsys) == 0
 
 
