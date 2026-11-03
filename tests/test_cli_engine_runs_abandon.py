@@ -532,6 +532,7 @@ def test_abandon_on_the_sprint_branch_with_a_failing_item_reset_exits_1_and_says
     result = _abandon(project_root, run_id)
 
     assert result.returncode == 1
+    assert "the commit of work item" in result.stderr
     assert f"ccpr item set {item} --state open" in result.stderr
     assert result.stderr.rstrip("\n").endswith(
         f". The run is closed on sprint/Sprint-1 and '{base}', and '{base}' is checked out now."
