@@ -255,8 +255,10 @@ provider commits on the checked-out branch, and on the sprint branch that left
 the base showing the item `in-progress`. A failure after the first commit undoes
 nothing and no mirror has happened; the error names `git checkout <base>`, then
 `ccpr runs abandon` on the base (which also resets the item), or
-`ccpr item set <id> --state open` when the base copy is already closed. A
-tracker failure of the mirror is raised last. The sprint branch is kept. `runs abandon` on another branch names the `sprint/*`
+`ccpr item set <id> --state open` when the base copy is already closed. A base
+copy that does not load gets three steps: `git checkout <base>`,
+`ccpr runs abandon` (deletes the broken copy, no item reset), then
+`ccpr item set <id> --state open`. A tracker failure of the mirror is raised last. The sprint branch is kept. `runs abandon` on another branch names the `sprint/*`
 branches whose copy of the run is still open (the same lookup as the decision's
 branch hint). Both commands print the result as text and `--json`.
 

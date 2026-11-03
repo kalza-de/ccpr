@@ -190,7 +190,10 @@ same. If the checkout or the second close fails after the first close, nothing
 is undone and the work item is not reset yet; the error names `git checkout
 <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch, which
 also resets the work item, or `ccpr item set <id> --state open` when the copy
-there is already closed. A tracker failure of that reset is raised last, after
+there is already closed. If the copy of the run on the base branch does not load,
+the error says so and names `git checkout <base>`, `ccpr runs abandon <run>
+--reason <why>` (which removes the broken copy) and then `ccpr item set <id>
+--state open`. A tracker failure of that reset is raised last, after
 both closes, and names `ccpr item set <id> --state open`. `ccpr runs abandon`
 on the base branch while `sprint/<n>` still shows the run open closes the run
 there and names that branch, which can be deleted.

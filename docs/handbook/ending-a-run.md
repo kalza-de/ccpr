@@ -282,7 +282,11 @@ checked out now and the way out: `git checkout <base>`, then
 `ccpr runs abandon <run> --reason <why>` on the base branch, which also resets
 the item. If the base branch's copy is already closed, run
 `ccpr item set <id> --state open` instead (only if the item is still
-`in-progress`). A tracker error of the reset comes after both closes; the run is
+`in-progress`). If the base branch's copy does not load, the error says so and
+names three steps: `git checkout <base>`, `ccpr runs abandon <run> --reason
+<why>` (it removes the broken copy but does not reset the item), then
+`ccpr item set <id> --state open` (only if the item is still `in-progress`).
+A tracker error of the reset comes after both closes; the run is
 closed on both branches then, and the error names
 `ccpr item set <id> --state open`. The close commit on the base branch
 carries `mirror: open`, although the reset runs only afterwards, so the repair
@@ -414,7 +418,7 @@ error (exit 2).
 | the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |
 | was created, but marking work item / was updated, but marking work item | The repair in the message |
 | closed, but updating work item | Fix the tracker, then `ccpr item set <id> --state done` or `open` |
-| is closed on sprint/..., but checking out / closing the run on ... failed | `git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch (3.3) |
+| is closed on sprint/..., but checking out / closing the run on ... failed | `git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch; with an unloadable base copy also `ccpr item set <id> --state open` (3.3) |
 | the base branch ... no longer exists -- recreate it | Run the `git branch <base> <commit>` it names, then repeat the command (3.2.3) |
 | run ... needs ccpr >= ..., installed is ... | Install the newer tag, or abandon and `runs start --at-phase` |
 | no longer has the recipe / phase ... that run ... needs | `ccpr runs abandon`, then `runs start --at-phase` |

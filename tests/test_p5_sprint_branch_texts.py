@@ -158,6 +158,16 @@ def test_manifest_gives_the_way_out_when_the_second_close_fails():
     ) in ending
 
 
+def test_manifest_gives_the_three_steps_out_of_an_unloadable_base_copy():
+    ending = _end_of_run_paragraph()
+
+    assert (
+        "If the copy of the run on the base branch does not load, the error says so and names "
+        "`git checkout <base>`, `ccpr runs abandon <run> --reason <why>` (which removes the broken copy) "
+        "and then `ccpr item set <id> --state open`."
+    ) in ending
+
+
 def test_manifest_says_a_tracker_failure_of_the_reset_is_raised_last_and_names_item_set():
     ending = _end_of_run_paragraph()
 
