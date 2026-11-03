@@ -7,10 +7,11 @@ hand-writes the YAML.
 prints a unified diff against the existing file (a second run is a
 reconfigure) and writes atomically unless `--dry-run`. `show` prints the
 config on disk. `pin-version [<version>]` is the only way `ccpr_version` is set
-(`write` never sets it; it carries a valid one over, even from an invalid
-config, and refuses an unreadable or invalid one): it writes the installed version, or
-exactly the version it is given, and refuses (exit 1, file untouched) an unknown
-installed version without an argument and a string that is not a PEP 440 version.
+(`write` never sets it: over an invalid config it keeps a valid one, writes as
+before when there is none, and refuses when a present one is invalid or the
+file cannot be read as YAML): it writes the installed version, or exactly the
+version it is given, and refuses (exit 1, file untouched) an unknown installed
+version without an argument and a string that is not a PEP 440 version.
 Its ask rule and the deny on editing `ccpr.config.yml` keep an agent from
 changing the pin.
 
