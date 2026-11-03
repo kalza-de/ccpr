@@ -429,6 +429,7 @@ error (exit 2).
 | the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |
 | was created, but marking work item / was updated, but marking work item | The repair in the message |
 | closed, but updating work item | Fix the tracker, then `ccpr item set <id> --state done` or `open` |
+| closed, but the commit of work item | Fix the cause the message names (e.g. a pre-commit hook), then `ccpr item set <id> --state done` or `open` |
 | is closed on sprint/..., but checking out / closing the run on ... failed | `git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch; with an unloadable base copy also `ccpr item set <id> --state open` (3.3) |
 | the base branch ... no longer exists -- recreate it | Run the `git branch <base> <commit>` it names, then repeat the command (3.2.3) |
 | run ... needs ccpr >= ..., installed is ... | Install the newer tag, or abandon and `runs start --at-phase` |
