@@ -271,8 +271,9 @@ shows the diff against the current file before it changes anything.
   and skip the proposal.
 - An invalid existing config is not carried over except a valid
   `ccpr_version`; a notice names the first problems and the kept version, and
-  the write starts from your answers. A file that is not valid YAML, or whose
-  `ccpr_version` is present but invalid, is refused with nothing written:
+  the write starts from your answers. A file that cannot be read as YAML (not
+  valid UTF-8 or not valid YAML), or whose `ccpr_version` is present but
+  invalid, is refused with nothing written:
   repair it by hand, or delete it, write again and have the human run
   `ccpr config pin-version`.
 - The stack step writes the stack file again and replaces the managed block in
