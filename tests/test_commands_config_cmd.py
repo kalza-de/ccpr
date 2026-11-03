@@ -1464,6 +1464,35 @@ def test_write_over_a_config_that_is_not_readable_yaml_is_refused_and_leaves_the
     assert config_path.read_bytes() == body.encode("utf-8")
 
 
+@pytest.mark.parametrize("extra_args", [[], ["--dry-run"]])
+@pytest.mark.parametrize(
+    "body",
+    [
+        "ccpr_version: 0.4.2\n# \u200b\nwork_items: [\n",
+        "ccpr_version: 2026-99-99\n# \u200b\n",
+    ],
+)
+def test_write_over_a_config_with_an_invisible_character_that_is_not_readable_yaml_is_refused_and_leaves_the_file(
+    capsys, project, body, extra_args
+):
+    config_path = _write_existing_config(project, body)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), *extra_args)
+
+    assert code == 1
+    assert "unexpected" not in err
+    assert len(err.strip().splitlines()) == 1
+    assert err.startswith(
+        f"ccpr config write: error: {config_path} is invalid and its ccpr_version cannot be kept (not valid YAML: "
+    )
+    assert err.strip().endswith(
+        ") -- nothing written; repair the file by hand, or delete it, run ``ccpr config write`` again "
+        "and have the human run ``ccpr config pin-version``."
+    )
+    assert config_path.read_bytes() == body.encode("utf-8")
+
+
 def test_write_over_a_config_that_cannot_be_decoded_is_refused_and_leaves_the_file(capsys, project):
     config_path = project / "ccpr.config.yml"
     config_path.write_bytes(b"version: 1\nccpr_version: \xff\xfe\n")
