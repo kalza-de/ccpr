@@ -117,6 +117,11 @@ def sprint_close_line(sprint_close):
     return sanitize_for_terminal(line)
 
 
+def unchecked_sprint_branches_line(run_id, reason):
+    """After a close on the base branch: the sprint branches could not be searched for an open copy."""
+    return sanitize_for_terminal(f"could not check the sprint branches for an open copy of run {run_id}: {reason}")
+
+
 def open_sprint_branches_line(run_id, branches):
     """After a close on the base branch: the sprint branches whose copy of the run is still open."""
     if len(branches) == 1:

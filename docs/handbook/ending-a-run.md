@@ -261,8 +261,10 @@ close it on both:
 `sprint/*` branch still shows the run as open closes the run there as usual,
 switches nothing, and names those branches in its output (text and `--json`,
 `sprint_branches_open`): the run still looks open on them and they can be
-deleted. A run file that does not load is deleted as before, with no branch
-handling.
+deleted. If the sprint branches cannot be read, the abandon stands (exit 0) and
+the output says so with the reason (`--json`: `sprint_branches_error`); check
+the branches by hand. A run file that does not load is deleted as before, with
+no branch handling.
 
 ### 3.3 Interruption of the close itself
 

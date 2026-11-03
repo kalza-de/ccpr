@@ -337,6 +337,47 @@ def test_abandon_on_the_base_names_every_sprint_branch_that_still_shows_the_run_
     ) in result.stdout
 
 
+def _abandon_in_process_with_unreadable_sprint_branches(project_root, monkeypatch, run_id, *extra):
+    from ccpr.commands import runs_cmd
+    from ccpr.errors import EngineError
+    from _cli_engine_test_helpers import use_copy_data
+
+    use_copy_data(monkeypatch, project_root)
+
+    def _unreadable(*args, **kwargs):
+        raise EngineError("git for-each-ref failed: broken ref store")
+
+    monkeypatch.setattr(runs, "sprint_branches_holding_open_run", _unreadable)
+    return runs_cmd.run(["abandon", run_id, "--reason", "x", *extra, "--project", str(project_root)])
+
+
+def test_abandon_on_the_base_says_when_the_sprint_branches_could_not_be_checked(tmp_path, monkeypatch, capsys):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+
+    code = _abandon_in_process_with_unreadable_sprint_branches(project_root, monkeypatch, run_id)
+
+    assert code == 0
+    assert capsys.readouterr().out == (
+        f"abandoned {run_id}\n"
+        f"could not check the sprint branches for an open copy of run {run_id}: "
+        "git for-each-ref failed: broken ref store\n"
+    )
+
+
+def test_abandon_json_on_the_base_carries_the_sprint_branch_check_error(tmp_path, monkeypatch, capsys):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+
+    code = _abandon_in_process_with_unreadable_sprint_branches(project_root, monkeypatch, run_id, "--json")
+
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["closed"] is True
+    assert payload["sprint_branches_open"] == []
+    assert payload["sprint_branches_error"] == "git for-each-ref failed: broken ref store"
+
+
 def test_abandon_on_the_base_says_nothing_about_branches_when_none_shows_the_run_open(tmp_path):
     project_root = make_project(tmp_path)
     run_id = _start(project_root)

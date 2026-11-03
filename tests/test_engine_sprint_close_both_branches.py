@@ -625,3 +625,21 @@ def test_a_run_without_a_work_item_has_no_mirror_line_on_either_branch(project, 
 
     for branch in (base, SPRINT_BRANCH):
         assert _mirror_lines(_run_file_commit_message(project, branch, run_id)) == []
+
+
+def test_abandon_on_the_base_reports_when_the_sprint_branches_cannot_be_read(project, ccpr_root, monkeypatch):
+    base = gitops.current_branch(project)
+    _, run_id, _ = _sprint_run(project, start_sprint=False)
+
+    def _unreadable(*args, **kwargs):
+        raise EngineError("git for-each-ref failed: broken ref store")
+
+    monkeypatch.setattr(runs, "sprint_branches_holding_open_run", _unreadable)
+
+    outcome = runs.abandon(project, run_id, "changed my mind", work_items_config=FILES_WORK_ITEMS_CONFIG)
+
+    assert outcome.closed is True
+    assert runs.load_run(project, run_id).status == "closed"
+    assert gitops.current_branch(project) == base
+    assert outcome.sprint_branches_open == []
+    assert outcome.sprint_branches_error == "git for-each-ref failed: broken ref store"

@@ -178,6 +178,8 @@ def _run_abandon(args):
             print(render.sprint_close_line(outcome.sprint_close))
         if outcome.sprint_branches_open:
             print(render.open_sprint_branches_line(args.target, outcome.sprint_branches_open))
+        if outcome.sprint_branches_error is not None:
+            print(render.unchecked_sprint_branches_line(args.target, outcome.sprint_branches_error))
     else:
         print(f"deleted the run file of {args.target}")
     if not outcome.closed and outcome.work_item is not None:
@@ -194,6 +196,8 @@ def _abandon_payload(run_id, outcome):
     if outcome.closed:
         payload["sprint_close"] = render.sprint_close_payload(outcome.sprint_close)
         payload["sprint_branches_open"] = outcome.sprint_branches_open
+        if outcome.sprint_branches_error is not None:
+            payload["sprint_branches_error"] = outcome.sprint_branches_error
     else:
         payload["work_item"] = outcome.work_item
     return payload

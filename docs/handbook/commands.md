@@ -507,9 +507,11 @@ the close commit and the item commit), with the refusals and the way out of a
 failure that `decide ... abort` has; `sprint/<name>` is kept. On another branch, while a `sprint/*`
 branch still shows the run as open, the output (and `--json`, under
 `sprint_branches_open`) names it: the run is closed on the current branch, the
-sprint branch can be deleted. `--json` prints `run`, `closed`, `sprint_close`
-and `sprint_branches_open` (for a deleted run file: `run`, `closed`,
-`work_item`). A run file that
+sprint branch can be deleted. If the sprint branches cannot be read, the
+abandon stands (exit 0) and the output says so with the reason (`--json`:
+`sprint_branches_error`, present only then). `--json` prints `run`, `closed`,
+`sprint_close` and `sprint_branches_open` (for a deleted run file: `run`,
+`closed`, `work_item`). A run file that
 does not load is deleted instead (a commit if tracked, plain
 removal if not) and the tracker is not touched. An already closed run is
 refused. In the first case, a run with a work item needs a configured,
