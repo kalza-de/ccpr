@@ -547,3 +547,22 @@ def test_abandon_on_the_sprint_branch_with_a_failing_item_reset_exits_1_and_says
     assert reset.returncode == 0, reset.stderr
     shown = run_ccpr(project_root, "item", "show", item, "--json")
     assert json.loads(shown.stdout)["fields"]["state"] == "open"
+
+
+def test_abandon_off_the_sprint_branch_with_a_failing_item_reset_exits_1_and_names_the_item_set_way_out(tmp_path):
+    project_root = make_project(tmp_path)
+    item = _item(project_root)
+    git(project_root, "add", "-A")
+    git(project_root, "commit", "-q", "-m", "work item")
+    run_id = _start(project_root, "--work-item", item)
+    hook = project_root / ".git" / "hooks" / "pre-commit"
+    hook.write_text(f"#!/bin/sh\n! git diff --cached --name-only | grep -q {item}\n")
+    hook.chmod(0o755)
+
+    result = _abandon(project_root, run_id)
+
+    assert result.returncode == 1
+    assert f"run '{run_id}' closed, but the commit of work item '{item}' failed" in result.stderr
+    assert f"`ccpr item set {item} --state open`" in result.stderr
+    assert "Traceback" not in result.stderr
+    assert runs.load_run(project_root, run_id).status == "closed"

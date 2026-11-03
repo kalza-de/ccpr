@@ -868,7 +868,7 @@ def _mirror_close(provider, run_state, mirror):
     (abort, `end:<reason>`) resets an `in-progress` item to `open`, whoever is
     assigned and whatever other runs reference it; the assignee stays.
 
-    Raises `WorkItemMirrorError` on tracker failure.
+    Raises `WorkItemMirrorError` on tracker failure or a failed commit of the item state.
     """
     work_item = run_state.work_item
     try:
@@ -876,7 +876,7 @@ def _mirror_close(provider, run_state, mirror):
             provider.set_state(work_item, "done")
         elif mirror == "open" and provider.get_item(work_item).fields.state == "in-progress":
             provider.set_state(work_item, "open")
-    except workitems.WorkItemError as exc:
+    except (workitems.WorkItemError, gitops.GitError) as exc:  # GitError: the files provider's item commit
         raise _mirror_failure(run_state, mirror, exc) from exc
 
 
@@ -910,11 +910,7 @@ def mirror_closed_run(provider, run_state, mirror):
     """
     if provider is None:
         return
-    try:
-        _mirror_close(provider, run_state, mirror)
-    except gitops.GitError as exc:
-        # the files provider commits the item state, and that commit failed
-        raise _mirror_failure(run_state, mirror, exc) from exc
+    _mirror_close(provider, run_state, mirror)
 
 
 def close(

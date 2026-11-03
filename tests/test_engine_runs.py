@@ -1015,6 +1015,27 @@ def test_close_mirror_error_names_no_planning_agent_as_able_to_run_the_repair(pr
     assert "planning agent" not in str(excinfo.value)
 
 
+@pytest.mark.parametrize("mirror, start_state", [("open", "open"), ("done", "open")])
+def test_close_says_the_run_is_closed_and_names_the_item_set_way_out_when_the_item_commit_fails(
+    project, ccpr_root, mirror, start_state
+):
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
+    item_id = make_work_item(project, state=start_state)
+    state = runs.start(
+        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    hook = project / ".git" / "hooks" / "pre-commit"
+    hook.write_text(f"#!/bin/sh\n! git diff --cached --name-only | grep -q {item_id}\n")
+    hook.chmod(0o755)
+
+    with pytest.raises(runs.WorkItemMirrorError) as excinfo:
+        runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror=mirror)
+
+    assert runs.load_run(project, state.run).status == "closed"
+    assert "closed, but the commit of work item" in str(excinfo.value)
+    assert f"`ccpr item set {item_id} --state {mirror}`" in str(excinfo.value)
+
+
 def test_list_open_returns_only_open_runs(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     open_state = runs.start(resolution, "bugfix", project)
