@@ -682,6 +682,42 @@ def test_a_tracker_failure_off_the_sprint_branch_says_nothing_about_two_branches
     )
 
 
+class _FailingProvider:
+    def __init__(self, failure):
+        self._failure = failure
+
+    def get_item(self, item_id):
+        return SimpleNamespace(fields=SimpleNamespace(state="in-progress"))
+
+    def set_state(self, item_id, state):
+        raise self._failure
+
+
+def _mirror_failure_message(failure):
+    state = SimpleNamespace(run="run-1", work_item="wi-1")
+    with pytest.raises(runs.WorkItemMirrorError) as caught:
+        runs.mirror_closed_run(_FailingProvider(failure), state, "open")
+    return str(caught.value)
+
+
+def test_a_failed_item_commit_says_the_commit_failed_and_names_the_item_set_way_out():
+    message = _mirror_failure_message(gitops.GitError("git commit failed: hook rejected"))
+
+    assert message == (
+        "run 'run-1' closed, but the commit of work item 'wi-1' failed: git commit failed: hook rejected -- "
+        "fix that cause, then run `ccpr item set wi-1 --state open` from the main session or a human terminal"
+    )
+
+
+def test_a_tracker_failure_still_says_to_fix_the_tracker():
+    message = _mirror_failure_message(runs.workitems.WorkItemError("tracker down"))
+
+    assert message == (
+        "run 'run-1' closed, but updating work item 'wi-1' to 'open' failed: tracker down -- fix the "
+        "tracker, then run `ccpr item set wi-1 --state open` from the main session or a human terminal"
+    )
+
+
 def _base_copy_already_closed(project, base, run_id):
     runs.update(project, run_id, "closed-by-hand", status="closed")
     return flow.SKIPPED_ALREADY_CLOSED

@@ -882,10 +882,15 @@ def _mirror_close(provider, run_state, mirror):
 
 def _mirror_failure(run_state, mirror, failure):
     work_item = run_state.work_item
+    if isinstance(failure, gitops.GitError):
+        what = f"the commit of work item {work_item!r} failed"
+        cause = "fix that cause"
+    else:
+        what = f"updating work item {work_item!r} to {mirror!r} failed"
+        cause = "fix the tracker"
     return WorkItemMirrorError(
-        f"run {run_state.run!r} closed, but updating work item {work_item!r} to {mirror!r} failed: "
-        f"{failure} -- fix the tracker, then run `ccpr item set {work_item} --state {mirror}` from the "
-        "main session or a human terminal"
+        f"run {run_state.run!r} closed, but {what}: {failure} -- {cause}, then run "
+        f"`ccpr item set {work_item} --state {mirror}` from the main session or a human terminal"
     )
 
 
