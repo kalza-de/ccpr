@@ -256,5 +256,16 @@ def test_decide_abort_without_a_sprint_says_nothing_about_a_second_close(tmp_pat
 
     text = run_ccpr(project_root, "decide", _open_decision_id(project_root), "abort")
 
+    assert text.returncode == 0, text.stderr
     assert text.stdout.splitlines()[1:] == []
     assert text.stdout.startswith("run ") and text.stdout.endswith(" closed\n")
+
+
+def test_decide_abort_json_without_a_sprint_has_no_sprint_close_key(tmp_path):
+    project_root = make_project(tmp_path)
+    _fail_triage_gate_three_times(project_root)
+
+    result = run_ccpr(project_root, "decide", _open_decision_id(project_root), "abort", "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert "sprint_close" not in json.loads(result.stdout)
