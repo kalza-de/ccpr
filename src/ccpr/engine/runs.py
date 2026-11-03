@@ -876,11 +876,16 @@ def _mirror_close(provider, run_state, mirror):
         elif mirror == "open" and provider.get_item(work_item).fields.state == "in-progress":
             provider.set_state(work_item, "open")
     except workitems.WorkItemError as exc:
-        raise WorkItemMirrorError(
-            f"run {run_state.run!r} closed, but updating work item {work_item!r} to {mirror!r} failed: "
-            f"{exc} -- fix the tracker, then run `ccpr item set {work_item} --state {mirror}` from the "
-            "main session or a human terminal"
-        ) from exc
+        raise _mirror_failure(run_state, mirror, exc) from exc
+
+
+def _mirror_failure(run_state, mirror, failure):
+    work_item = run_state.work_item
+    return WorkItemMirrorError(
+        f"run {run_state.run!r} closed, but updating work item {work_item!r} to {mirror!r} failed: "
+        f"{failure} -- fix the tracker, then run `ccpr item set {work_item} --state {mirror}` from the "
+        "main session or a human terminal"
+    )
 
 
 def mirror_provider(project_root, run_state, mirror, work_items_config):
@@ -897,8 +902,13 @@ def mirror_closed_run(provider, run_state, mirror):
     """The tracker mirror of a run closed earlier without one (see `_mirror_close()`); a
     `None` provider mirrors nothing.
     """
-    if provider is not None:
+    if provider is None:
+        return
+    try:
         _mirror_close(provider, run_state, mirror)
+    except gitops.GitError as exc:
+        # the files provider commits the item state, and that commit failed
+        raise _mirror_failure(run_state, mirror, exc) from exc
 
 
 def close(

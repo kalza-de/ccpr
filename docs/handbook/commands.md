@@ -702,7 +702,7 @@ Resolves an open decision (ids look like `decision-1`).
   `git checkout <base>` and `ccpr runs abandon <run> --reason <why>` on the base
   branch, or `ccpr item set <id> --state open` when the base copy is already
   closed; when the base copy does not load, `runs abandon` removes it and
-  `ccpr item set <id> --state open` resets the item. A tracker error of the reset comes last, after both closes. Details:
+  `ccpr item set <id> --state open` resets the item. A tracker error of the reset comes last, after both closes (exit `1`); it says the run is closed on both branches and the base branch is checked out. Details:
   [ending a run](ending-a-run.md).
 - `pass-with-conditions` needs at least one `--item`, records the ids as
   deferred items, then behaves like a pass. The gate creates no items: create

@@ -649,7 +649,7 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
     (`runs.mirror_closed_run()`); with the files provider that is one more commit there. The
     sprint branch is kept. A failure after the first commit raises `SprintCloseIncompleteError`,
     nothing is undone and no mirror has happened; a tracker failure of the mirror is raised
-    last (`WorkItemMirrorError`).
+    last (`WorkItemMirrorError`, which also says both branches are closed and the base is checked out).
 
     Returns a `SprintClose`, or `None` when the checkout was not on the sprint branch.
     """
@@ -681,7 +681,12 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
             f"run {run_id} is closed on {branch}, but {action} failed: {exc} -- "
             f"checked out now: {now!r}. {_incomplete_way_out(run_state, base, exc)} Nothing was undone."
         ) from exc
-    runs.mirror_closed_run(provider, run_state, mirror)
+    try:
+        runs.mirror_closed_run(provider, run_state, mirror)
+    except runs.WorkItemMirrorError as exc:
+        raise runs.WorkItemMirrorError(
+            f"{exc}. The run is closed on {branch} and {base!r}, and {base!r} is checked out now."
+        ) from exc
     return closed
 
 

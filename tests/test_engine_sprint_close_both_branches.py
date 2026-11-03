@@ -643,10 +643,28 @@ def test_a_tracker_failure_after_the_base_close_is_raised_last_with_its_way_out(
 
     assert f"ccpr item set {item} --state open" in str(caught.value)
     assert "tracker down" in str(caught.value)
+    assert str(caught.value).endswith(
+        f". The run is closed on {SPRINT_BRANCH} and {base!r}, and {base!r} is checked out now."
+    )
     assert provider.calls == [(item, "open", base)]
     assert gitops.current_branch(project) == base
     for branch in (base, SPRINT_BRANCH):
         assert "status: closed" in _run_file_on(project, branch, run_id)
+
+
+def test_a_tracker_failure_off_the_sprint_branch_says_nothing_about_two_branches(
+    project, ccpr_root, non_committing_tracker
+):
+    resolution, run_id, item = _sprint_run(project, start_sprint=False)
+    non_committing_tracker(fail=runs.workitems.WorkItemError("tracker down"))
+
+    with pytest.raises(runs.WorkItemMirrorError) as caught:
+        _abandon(resolution, project, run_id)
+
+    assert str(caught.value) == (
+        f"run '{run_id}' closed, but updating work item '{item}' to 'open' failed: tracker down -- fix the "
+        f"tracker, then run `ccpr item set {item} --state open` from the main session or a human terminal"
+    )
 
 
 def _base_copy_already_closed(project, base, run_id):

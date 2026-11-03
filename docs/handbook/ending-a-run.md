@@ -290,8 +290,9 @@ the item. If the base branch's copy is already closed, run
 names three steps: `git checkout <base>`, `ccpr runs abandon <run> --reason
 <why>` (it removes the broken copy but does not reset the item), then
 `ccpr item set <id> --state open` (only if the item is still `in-progress`).
-A tracker error of the reset comes after both closes; the run is
-closed on both branches then, and the error names
+A tracker error of the reset (with the `files` provider also a failed commit of
+the item state) comes after both closes; the error says the run is closed on both
+branches and the base branch is checked out, and names
 `ccpr item set <id> --state open`. The close commit on the base branch
 carries `mirror: open`, although the reset runs only afterwards, so the repair
 in section 2.4 shows it after a kill between the two. If the base branch's copy

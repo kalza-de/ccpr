@@ -515,3 +515,25 @@ def test_abandon_json_says_when_the_base_copy_was_already_closed(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["sprint_close"]["base_skipped"] == "its copy of the run file is already closed"
+
+
+def test_abandon_on_the_sprint_branch_with_a_failing_item_reset_exits_1_and_says_both_branches_are_closed(tmp_path):
+    project_root = make_project(tmp_path)
+    item = _item(project_root)
+    git(project_root, "add", "-A")
+    git(project_root, "commit", "-q", "-m", "work item")
+    run_id = _start(project_root, "--work-item", item)
+    base = _start_a_sprint_by_hand(project_root, run_id)
+    hook = project_root / ".git" / "hooks" / "pre-commit"
+    hook.write_text(f"#!/bin/sh\n! git diff --cached --name-only | grep -q {item}\n")
+    hook.chmod(0o755)
+
+    result = _abandon(project_root, run_id)
+
+    assert result.returncode == 1
+    assert f"ccpr item set {item} --state open" in result.stderr
+    assert result.stderr.rstrip("\n").endswith(
+        f". The run is closed on sprint/Sprint-1 and '{base}', and '{base}' is checked out now."
+    )
+    assert "Traceback" not in result.stderr
+    assert git(project_root, "branch", "--show-current").strip() == base
