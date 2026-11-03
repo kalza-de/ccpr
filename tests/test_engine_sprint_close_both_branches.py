@@ -15,6 +15,7 @@ from ccpr.errors import EngineError
 from ccpr.schema.run import Decision
 
 from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution, make_work_item
+from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_argv, launch_kwargs
 from test_engine_flow import _ignore_state_locks
 
 SPRINT_BRANCH = "sprint/APP-Sprint-1"
@@ -26,8 +27,23 @@ def project(tmp_path):
     root = tmp_path / "project"
     init_repo(root)
     (root / "README.md").write_text("project\n")
+    (root / "ccpr.config.yml").write_text(DEFAULT_CONFIG, encoding="utf-8")
     commit_all(root, "initial project state")
     return root
+
+
+def _ccpr(project, *args):
+    """A command an error message names, run for real; it must succeed."""
+    result = subprocess.run(ccpr_argv(*args), capture_output=True, text=True, **launch_kwargs(project))
+    assert result.returncode == 0, result.stderr
+
+
+def _ccpr_item_set_open(project, item):
+    _ccpr(project, "item", "set", item, "--state", "open")
+
+
+def _ccpr_runs_abandon(project, run_id):
+    _ccpr(project, "runs", "abandon", run_id, "--reason", "finishing by hand")
 
 
 @pytest.fixture
@@ -456,7 +472,7 @@ def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
     monkeypatch.undo()
 
     git(project, "checkout", "-q", base)
-    runs.abandon(project, run_id, "finishing by hand", work_items_config=FILES_WORK_ITEMS_CONFIG)
+    _ccpr_runs_abandon(project, run_id)
 
     assert "status: closed" in _run_file_on(project, base, run_id)
     run_file = f".ccpr-state/runs/{run_id}.md"
@@ -487,7 +503,7 @@ def test_failure_after_the_sprint_close_with_the_base_copy_closed_names_item_set
     git(project, "checkout", "-q", base)
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
 
-    FilesWorkItemProvider(project).set_state(item, "open")
+    _ccpr_item_set_open(project, item)
 
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
 
@@ -526,10 +542,10 @@ def test_an_unloadable_base_copy_names_abandon_and_item_set_and_that_way_out_wor
     assert gitops.current_branch(project) == base
 
     git(project, "checkout", "-q", base)
-    runs.abandon(project, run_id, "finishing by hand", work_items_config=FILES_WORK_ITEMS_CONFIG)
+    _ccpr_runs_abandon(project, run_id)
     assert not (project / ".ccpr-state" / "runs" / f"{run_id}.md").exists()
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
-    FilesWorkItemProvider(project).set_state(item, "open")
+    _ccpr_item_set_open(project, item)
 
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
     assert gitops.current_branch(project) == base
