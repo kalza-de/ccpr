@@ -342,6 +342,59 @@ def test_a_missing_base_branch_without_a_findable_start_commit_names_where_to_lo
     _assert_closed_on_both_branches(project, run_id, item, base, tracker, base_tip_before, "abandoned")
 
 
+def _fallback_start_hint(run_id):
+    return (
+        "no longer exists -- recreate it at the commit sprint 'APP Sprint 1' branched from (the parent of the "
+        f"'chore(ccpr): {run_id} sprint' commit on the sprint branch), then run this again"
+    )
+
+
+def _fallback_hint_is_named_and_the_hint_works(project, tracker, break_lookup, repair_lookup=lambda: None):
+    base = gitops.current_branch(project)
+    resolution, run_id, item = _sprint_run(project)
+    base_tip_before = git(project, "rev-parse", base).strip()
+    break_lookup(project, base_tip_before, run_id)
+    git(project, "branch", "-D", base)
+
+    with pytest.raises(flow.SprintMergeRefusedError) as caught:
+        _abandon(resolution, project, run_id)
+
+    assert _fallback_start_hint(run_id) in str(caught.value)
+    assert "(git branch " not in str(caught.value)
+    repair_lookup()
+    git(project, "branch", base, base_tip_before)
+    tracker.clear()
+
+    _abandon(resolution, project, run_id)
+
+    assert gitops.current_branch(project) == base
+    assert "status: closed" in _run_file_on(project, base, run_id)
+    assert "status: closed" in _run_file_on(project, SPRINT_BRANCH, run_id)
+    assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
+
+
+def _squash_the_sprint_branch(project, base_tip, run_id):
+    git(project, "reset", "--soft", base_tip)
+    git(project, "commit", "-q", "-m", f"chore(ccpr): {run_id} update")
+
+
+def test_the_sprint_start_commit_lookup_falls_back_when_no_commit_matches(project, ccpr_root, tracker):
+    _fallback_hint_is_named_and_the_hint_works(project, tracker, _squash_the_sprint_branch)
+
+
+def test_the_sprint_start_commit_lookup_falls_back_when_git_fails(project, ccpr_root, tracker, monkeypatch):
+    real_run = gitops.run
+
+    def fail_the_log(repo_root, args, **kwargs):
+        if args[:1] == ["log"]:
+            raise EngineError("git log failed: simulated")
+        return real_run(repo_root, args, **kwargs)
+
+    _fallback_hint_is_named_and_the_hint_works(
+        project, tracker, lambda *_args: monkeypatch.setattr(gitops, "run", fail_the_log), monkeypatch.undo
+    )
+
+
 def _the_checkout_fails(monkeypatch):
     real_run = gitops.run
 
