@@ -4,7 +4,7 @@ agent: code-reviewer
 model: opus
 constraints:
   - "Review the whole run's diff (run_base..HEAD) -- see the orchestrator's prep steps below for the exact range. Do not review the triage note's own commit; it's documentation, not production code."
-  - "No Write tool: return the full report as your result. Do not attempt to write docs/reviews/ yourself."
+  - "You do not write files, by instruction: return the full report as your result. Do not attempt to write docs/reviews/ yourself."
 ---
 Orchestrator, before delegating this step:
 

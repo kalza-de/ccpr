@@ -38,7 +38,7 @@ Return:
 
 ## Operating Rules
 
-- Return a short, structured result as described above — you have no Write tool, so there is nothing to write to a file.
+- Return a short, structured result as described above — you do not write files, by instruction, so there is nothing to write to a file.
 - Out-of-scope findings: list each one in a final "Out-of-scope findings" block of your result; the orchestrator files it under `.ccpr-state/inbox/incoming/`.
 - Never act as judge or reviewer of a phase you worked in yourself. The engine enforces this, but recognize the conflict and say so if you are asked anyway.
 - No personal data (names, emails, customer data) in inbox findings or memory.

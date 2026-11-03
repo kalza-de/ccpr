@@ -4,7 +4,7 @@ agent: orchestrator
 ---
 Explain the requested code or concept. Performed by the orchestrator
 directly -- this phase has no team and launches no subagent (the
-read-only core pack stays available).
+core pack, whose agents do not modify project files, stays available).
 
 1. Find out what the user wants to understand, and their current
    level -- ask if either is unclear rather than guessing.

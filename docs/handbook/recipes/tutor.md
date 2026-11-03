@@ -56,7 +56,7 @@ What the orchestrator does in the one step:
 
 If it notices something out of scope while reading (a bug, a risk, a stale
 document), it does not fix it. It files the finding to the inbox itself
-(a read-only core agent could not) and tells you.
+(a core agent, which does not write files, would not) and tells you.
 
 ## The read-only check
 

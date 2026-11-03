@@ -90,10 +90,10 @@ to a prompting mode and never try another way.
 ## Out-of-scope findings
 
 An agent that notices something outside its own assigned step must
-not act on it or expand its own scope. An agent with a Write tool
-files it itself, as one entry in `.ccpr-state/inbox/incoming/`. A
-read-only agent (e.g. a reviewer) can't write that file -- it reports
-the finding in its result instead, and you file it into
+not act on it or expand its own scope. An agent allowed to write files
+files it itself, as one entry in `.ccpr-state/inbox/incoming/`. An
+agent told not to write files (e.g. a reviewer) does not write that file
+-- it reports the finding in its result instead, and you file it into
 `.ccpr-state/inbox/incoming/` on its behalf. Either way, the agent
 then continues with its assigned step.
 

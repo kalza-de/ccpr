@@ -4,7 +4,7 @@ agent: code-reviewer
 model: opus
 constraints:
   - "Review the whole range from iteration_base to HEAD, not just the latest commit or the latest step's diff."
-  - "No Write tool: return the full report as your result. Do not attempt to write docs/reviews/ yourself."
+  - "You do not write files, by instruction: return the full report as your result. Do not attempt to write docs/reviews/ yourself."
 ---
 Orchestrator, before delegating this step:
 

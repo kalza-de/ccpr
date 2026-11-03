@@ -4,8 +4,8 @@ agent: orchestrator
 ---
 Find out what can be determined about the project without asking the
 human anything. Performed by the orchestrator directly -- this phase
-has no team and launches no subagent (the read-only core pack stays
-available).
+has no team and launches no subagent (the core pack, whose agents do not modify
+project files, stays available).
 
 1. Run `ccpr config detect --json` (`ccpr` is on the
    `PATH`) against the project root -- a local, network-free check of
