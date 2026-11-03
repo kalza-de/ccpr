@@ -429,3 +429,31 @@ def test_the_help_says_the_item_is_reset_on_the_base_branch_after_the_second_clo
     result = run_ccpr(project_root, "runs", "--help")
 
     assert "which is checked out then, and the work item is reset there last" in " ".join(result.stdout.split())
+
+
+def test_abandon_of_a_deleted_run_file_prints_its_line_on_stdout_and_the_tracker_notice_on_stderr(tmp_path):
+    project_root = make_project(tmp_path)
+    item = _item(project_root)
+    run_id = _start(project_root, "--work-item", item)
+    path = project_root / _file(run_id)
+    _commit_run_file(project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"))
+
+    result = _abandon(project_root, run_id)
+
+    assert result.stdout == f"deleted the run file of {run_id}\n"
+    assert f"ccpr item set {item} --state open" in result.stderr
+
+
+def test_abandon_of_a_deleted_run_file_without_a_work_item_prints_no_tracker_notice(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+    path = project_root / _file(run_id)
+    old_format = path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1")
+    assert "work_item: null\n" in old_format
+    _commit_run_file(project_root, run_id, old_format.replace("work_item: null\n", ""))
+
+    result = _abandon(project_root, run_id)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == f"deleted the run file of {run_id}\n"
+    assert "item set" not in result.stderr and "tracker" not in result.stderr
