@@ -412,7 +412,7 @@ def _no_reflog_hint(base):
     return (
         f"no longer exists -- recreate it from the reflog of the sprint branch: run `git reflog show {SPRINT_BRANCH}`, "
         f"find the line 'branch: Created from HEAD', then `git branch {base} <sha of that line>`, "
-        "then run this again"
+        "then run this again; if that line is gone, see the handbook, ending-a-run 3.2.3"
     )
 
 

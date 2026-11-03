@@ -246,7 +246,8 @@ close it on both:
    shows that commit, the `branch: Created from HEAD` line of the sprint branch's own
    reflog, `git reflog show sprint/<name>`, which only `sprint start` writes). If
    ccpr could not read that line, the message names the reflog and the line, and
-   you pick its sha yourself. If the entry has expired, find the pre-sprint commit
+   you pick its sha yourself; it ends with a pointer to this section for the case
+   that the line is gone. If the entry has expired, find the pre-sprint commit
    another way, for example `git reflog --all` or the `Deleted branch <base> (was
    <sha>)` output of the branch deletion. The run stays
    open until the obstacle is gone; then run the same command again.

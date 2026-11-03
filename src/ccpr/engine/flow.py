@@ -734,7 +734,7 @@ def _recreate_base_hint(project_root, run_state, base):
         return (
             f"recreate it from the reflog of the sprint branch: run `git reflog show {branch}`, "
             f"find the line '{_CREATION_ENTRY_SUBJECT}', then `git branch {base} <sha of that line>`, "
-            "then run this again"
+            "then run this again; if that line is gone, see the handbook, ending-a-run 3.2.3"
         )
     return f"recreate it where the sprint started (git branch {base} {start}), then run this again"
 
