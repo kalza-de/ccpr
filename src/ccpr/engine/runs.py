@@ -989,7 +989,24 @@ class AbandonOutcome:
     sprint_branches_error: str | None = None  # why the sprint branches could not be checked
 
 
-_RAW_WORK_ITEM_RE = re.compile(r"""^work_item:\s*["']?([A-Za-z0-9][A-Za-z0-9._-]*)""", re.MULTILINE)
+_RAW_WORK_ITEM_RE = re.compile(r"^work_item:[ \t]*(.*)$", re.MULTILINE)
+_WORK_ITEM_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+
+
+def _raw_work_item(text):
+    """The work item id the `work_item:` line of a run file's raw text names, or `None`: a YAML
+    null, bool, number, empty or unparsable value names none.
+    """
+    match = _RAW_WORK_ITEM_RE.search(text)
+    if match is None:
+        return None
+    try:
+        value = yaml.safe_load(match.group(1))
+    except yaml.YAMLError:
+        return None
+    if isinstance(value, str) and _WORK_ITEM_ID_RE.fullmatch(value):
+        return value
+    return None
 
 
 def abandon(project_root, run_id, reason, *, work_items_config=None):
@@ -1050,9 +1067,7 @@ def _delete_run_file(project_root, run_id, path, reason):
     relative_path = _relative_to_project(path, project_root)
     present = path.is_file() or path.is_symlink()
     original = path.read_bytes() if present and not path.is_symlink() else None
-    work_item = None
-    if original is not None and (match := _RAW_WORK_ITEM_RE.search(original.decode("utf-8", errors="replace"))):
-        work_item = match.group(1)
+    work_item = _raw_work_item(original.decode("utf-8", errors="replace")) if original is not None else None
 
     path.unlink(missing_ok=True)
     if gitops.show_head_content(project_root, relative_path) is None:

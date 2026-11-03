@@ -566,3 +566,49 @@ def test_abandon_off_the_sprint_branch_with_a_failing_item_reset_exits_1_and_nam
     assert f"`ccpr item set {item} --state open`" in result.stderr
     assert "Traceback" not in result.stderr
     assert runs.load_run(project_root, run_id).status == "closed"
+
+
+def _broken_run_with_raw_work_item(project_root, run_id, raw):
+    path = project_root / _file(run_id)
+    text = path.read_text()
+    assert "work_item: null\nmilestone: null\n" in text
+    broken = text.replace("work_item: null\n", f"work_item:{raw}\n").replace(
+        "gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"
+    )
+    _commit_run_file(project_root, run_id, broken)
+
+
+@pytest.mark.parametrize("raw", [" null", " Null", " NULL", " ~", "", " true", " False", " 0", " 1.5", " [unclosed"])
+def test_abandon_of_an_unloadable_run_file_whose_work_item_is_no_string_names_no_work_item(tmp_path, raw):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+    _broken_run_with_raw_work_item(project_root, run_id, raw)
+
+    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {"run": run_id, "closed": False, "work_item": None}
+    assert "item set" not in result.stderr
+
+
+@pytest.mark.parametrize("raw", [" null", "", " true", " 0"])
+def test_abandon_outcome_of_an_unloadable_run_file_has_no_work_item_for_a_non_string_value(tmp_path, raw):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+    _broken_run_with_raw_work_item(project_root, run_id, raw)
+
+    outcome = runs.abandon(project_root, run_id, "x")
+
+    assert outcome.work_item is None
+
+
+@pytest.mark.parametrize("raw", [" IC-1", " 'IC-1'", ' "IC-1"'])
+def test_abandon_of_an_unloadable_run_file_with_a_real_work_item_id_still_prints_the_item_set_hint(tmp_path, raw):
+    project_root = make_project(tmp_path)
+    run_id = _start(project_root)
+    _broken_run_with_raw_work_item(project_root, run_id, raw)
+
+    outcome_json = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+
+    assert json.loads(outcome_json.stdout)["work_item"] == "IC-1"
+    assert "ccpr item set IC-1 --state open" in outcome_json.stderr
