@@ -54,13 +54,15 @@ def test_decide_discard_sprint_json_names_the_branch_the_items_and_the_provider(
     result = run_ccpr(project_root, "decide", decision_id, "discard-sprint", "--json")
 
     assert result.returncode == 0, result.stderr
-    discarded = json.loads(result.stdout)["discarded"]
+    payload = json.loads(result.stdout)
+    discarded = payload["discarded"]
     assert discarded["branch"] == sprint_branch and discarded["base"] == "main"
     assert discarded["branch_kept"] is True
     assert discarded["provider"] == "files"
     assert [entry["id"] for entry in discarded["done_items"]] == [item]
     assert any("sprints.yml" in note for note in discarded["notes"])
     assert not any("stay done in the tracker" in note for note in discarded["notes"])
+    assert "sprint_close" in payload and payload["sprint_close"] is None
 
 
 def test_decide_discard_sprint_with_the_youtrack_provider_says_the_items_stay_done_in_the_tracker():

@@ -57,15 +57,13 @@ def run(argv):
         "choice": args.option,
         "closed": closed,
         "phase": phase,
+        "sprint_close": render.sprint_close_payload(outcome.sprint_close),
     }
 
     report = None
     if outcome.discarded is not None:
         report = discard_report(outcome.discarded, ctx.config.work_items.provider)
         payload["discarded"] = report
-
-    if outcome.sprint_close is not None:
-        payload["sprint_close"] = render.sprint_close_payload(outcome.sprint_close)
 
     if args.json:
         print(json.dumps(payload, indent=2))

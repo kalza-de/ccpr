@@ -695,7 +695,9 @@ Resolves an open decision (ids look like `decision-1`).
   branch gets the close commit and the item commit), and `sprint/<name>` is kept;
   the output and `--json` (under
   `sprint_close`) say so, or say why the base branch's copy was left alone
-  (already closed, or no run file). It refuses first, writing nothing, over a
+  (already closed, or no run file). `decide --json` always has the key
+  `sprint_close`, `null` for every decision that closed nothing on a sprint
+  branch, as `runs abandon --json` has it. It refuses first, writing nothing, over a
   dirty checkout (agent memory included), a busy git or a missing base branch,
   naming the way out; if the checkout or the second close fails after the first
   commit it exits `1`, the work item is not reset yet, and the error names
