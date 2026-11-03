@@ -567,7 +567,19 @@ def test_resolve_token_refuses_a_base_url_urlsplit_cannot_parse_with_a_credentia
 def test_base_url_shape_problem_names_a_url_urlsplit_cannot_parse():
     problem = config_schema.base_url_shape_problem("http://[192.0.2.1]")
 
-    assert problem == "is not a parsable URL: An IPv4 address cannot be in brackets"
+    assert problem == "is not a parsable URL"
+
+
+def test_resolve_token_error_for_a_netloc_urlsplit_rejects_names_no_host(monkeypatch, tmp_path):
+    path = tmp_path / "credentials.yml"
+    _write_instance_entry(path, base_url="https://exa\u2100mple.com")
+    monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
+
+    with pytest.raises(credentials.CredentialsError) as excinfo:
+        credentials.resolve_token(INSTANCE, path=path)
+
+    assert "is not a parsable URL" in str(excinfo.value)
+    assert "mple.com" not in str(excinfo.value)
 
 
 @pytest.mark.parametrize(

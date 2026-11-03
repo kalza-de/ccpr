@@ -195,8 +195,8 @@ def base_url_shape_problem(base_url):
         return "must not contain a query or fragment"
     try:
         parts = urlsplit(base_url)
-    except ValueError as exc:
-        return f"is not a parsable URL: {exc}"
+    except ValueError:
+        return "is not a parsable URL"
     try:
         parts.port  # noqa: B018 -- the port is validated only when read
     except ValueError as exc:
