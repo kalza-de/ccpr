@@ -694,6 +694,38 @@ def test_milestone_release_of_a_released_milestone_is_an_engine_error_and_writes
     assert path.read_text(encoding="utf-8") == before
 
 
+def test_milestone_release_with_youtrack_in_human_mode_exits_1_names_the_tracker_and_sends_no_request(
+    project, capsys, monkeypatch
+):
+    from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
+    from ccpr.schema.config import YouTrackConfig
+
+    requests = []
+
+    def stub_request(url, *, token, method="GET", body=None, timeout=10):
+        requests.append((method, url))
+        return {}
+
+    config = YouTrackConfig(
+        instance="tracker-1",
+        project="0-0",
+        type_map={"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"},
+        state_map={"open": "Open", "in-progress": "In Progress", "done": "Fixed", "wont-do": "Won't fix"},
+        priority_map={"critical": "Critical", "high": "High", "medium": "Normal", "low": "Low"},
+        milestone_mode="human",
+    )
+    provider = YouTrackWorkItemProvider(project, config, token="t", request_json=stub_request)
+    monkeypatch.setattr(workitem_cmd.workitems, "get_provider", lambda *a, **k: provider)
+
+    exit_code = run_milestone(project, "release", "v1")
+
+    assert exit_code == 1
+    err = capsys.readouterr().err
+    assert "milestone_mode: human" in err
+    assert "mark the Fix version as released directly in the tracker instead" in err
+    assert requests == []
+
+
 def test_milestone_release_is_not_a_read_only_command():
     from ccpr import cli
 
