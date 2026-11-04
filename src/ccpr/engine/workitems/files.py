@@ -83,7 +83,11 @@ def _render_item(item, body):
 
 
 def _render_milestones(milestones_file):
-    return yaml.safe_dump(dump_dataclass(milestones_file, drop_none=True), sort_keys=False, default_flow_style=False)
+    data = dump_dataclass(milestones_file, drop_none=True)
+    for milestone in data["milestones"]:
+        if not milestone["released"]:
+            del milestone["released"]  # written only once released, so a ccpr without the field still reads the file
+    return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
 
 
 def _render_sprints(sprints_file):

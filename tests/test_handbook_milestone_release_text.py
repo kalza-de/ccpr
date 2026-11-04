@@ -17,6 +17,13 @@ Each claim names the behaviour test that backs it:
   test_commands_workitem_cmd.py::test_milestone_release_of_a_released_milestone_is_an_engine_error_and_writes_nothing
 - `roadmap --json` key:
   test_commands_roadmap_cmd.py::test_roadmap_json_shows_whether_a_milestone_is_released
+- the key is written only when true (unreleased milestone has no key; released one has `released: true`):
+  test_engine_workitems.py::test_a_created_milestone_is_written_without_the_released_key
+  test_engine_workitems.py::test_releasing_one_milestone_writes_released_true_only_for_that_one
+  test_engine_workitems.py::test_an_unreleased_milestone_file_has_only_the_keys_an_older_ccpr_allows
+- an older ccpr rejects the key as `unknown field` (not testable in-suite without an old install; the loader rule
+  is pinned by the schema loader tests):
+  test_schema_loader.py::test_unknown_field_is_reported_with_field_path
 - missing key reads as not released:
   test_engine_workitems.py::test_a_milestones_file_without_the_released_key_loads_as_not_released
 - the command is a writing one (not in the read-only list):
@@ -89,9 +96,12 @@ def test_storage_handbook_describes_the_released_flag():
     text = (DOCS / "handbook" / "storage.md").read_text(encoding="utf-8")
 
     assert (
-        "| All milestones, each with a `released` flag (`false` when the key is missing). `files` provider only. "
+        "| All milestones. The `released: true` key is written only for a released milestone; a missing key "
+        "means not released. Once a milestone is released, a ccpr older than `milestone release` cannot read "
+        "the file (`unknown field`). `files` provider only. "
         "| `ccpr milestone add`, `ccpr milestone release` |"
     ) in text
+    assert "each with a `released` flag (`false` when the key is missing)" not in text
     assert (
         "| Milestones | `.ccpr-state/milestones.yml`, with a `released` flag | In the tracker (Fix versions); "
         "`milestone release` sets the Fix version's released flag |"

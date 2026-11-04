@@ -101,7 +101,7 @@ per write, containing only the files that write touched. ccpr never pushes.
 | --- | --- | --- |
 | `.ccpr-state/runs/<recipe>-<4 hex>.md` | One file per run. The frontmatter is the state (phase, iteration, steps done, decisions, last gate verdict, work item, sprint and `sprint_base` (the branch the sprint branch was created from), base commits, `ccpr_version`). The body is empty at start; the engine carries it over unchanged. | The engine only |
 | `.ccpr-state/workitems/wi-<6 hex>.md` | One work item per file (frontmatter plus body). `files` provider only. | `ccpr item ...` |
-| `.ccpr-state/milestones.yml` | All milestones, each with a `released` flag (`false` when the key is missing). `files` provider only. | `ccpr milestone add`, `ccpr milestone release` |
+| `.ccpr-state/milestones.yml` | All milestones. The `released: true` key is written only for a released milestone; a missing key means not released. Once a milestone is released, a ccpr older than `milestone release` cannot read the file (`unknown field`). `files` provider only. | `ccpr milestone add`, `ccpr milestone release` |
 | `.ccpr-state/sprints.yml` | Known sprints (`<KEY> Sprint <N>`). `files` provider only. Committed on the branch that is checked out when `ccpr sprint start` runs (the base branch); the run file and everything after it go to `sprint/<sprint name>`. | `ccpr sprint start` |
 | `.ccpr-state/inbox/entries/<fingerprint>.md` | One validated, de-duplicated finding. The id is a 16-character hash. | `ccpr inbox ingest`, `ccpr inbox resolve` |
 | `.ccpr-state/inbox/rejected/<name>.md` and `<name>.md.reason` | A malformed finding and why it was rejected. Nothing is dropped silently. | `ccpr inbox ingest` |

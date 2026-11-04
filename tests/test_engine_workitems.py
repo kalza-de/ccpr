@@ -486,24 +486,36 @@ def test_release_milestone_leaves_the_other_milestones_unreleased(provider):
     assert {m.name: m.released for m in provider.list_milestones()} == {"v1": False, "v2": True}
 
 
-def _written_released_flags(project):
+def _written_milestones(project):
     data = yaml.safe_load((project / ".ccpr-state" / "milestones.yml").read_text(encoding="utf-8"))
-    return {m["name"]: m["released"] for m in data["milestones"]}
+    return {m["name"]: m for m in data["milestones"]}
 
 
-def test_a_created_milestone_is_written_with_released_false(project, provider):
+def test_a_created_milestone_is_written_without_the_released_key(project, provider):
     provider.create_milestone("v1")
 
-    assert _written_released_flags(project) == {"v1": False}
+    assert "released" not in _written_milestones(project)["v1"]
 
 
-def test_releasing_one_milestone_keeps_released_false_written_for_the_other(project, provider):
+def test_releasing_one_milestone_writes_released_true_only_for_that_one(project, provider):
     provider.create_milestone("v1")
     provider.create_milestone("v2")
 
     provider.release_milestone("v2")
 
-    assert _written_released_flags(project) == {"v1": False, "v2": True}
+    written = _written_milestones(project)
+    assert "released" not in written["v1"]
+    assert written["v2"]["released"] is True
+
+
+def test_an_unreleased_milestone_file_has_only_the_keys_an_older_ccpr_allows(project, provider):
+    provider.create_milestone("v1", target="2026-09-30", description="First")
+    provider.create_milestone("v2")
+
+    written = _written_milestones(project)
+
+    assert written["v1"] == {"name": "v1", "target": "2026-09-30", "description": "First"}
+    assert written["v2"] == {"name": "v2"}
 
 
 def test_release_milestone_rejects_an_unknown_name_and_writes_nothing(project, provider):
