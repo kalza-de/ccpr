@@ -99,7 +99,8 @@ class Recipe:
         """Errors for a `dod` `workitems` criterion this recipe's own
         `work_item`/`milestone` policy can never satisfy:
         `epic-done`/`epic-planned`/`epic-bound` need a work item allowed (and `epic`
-        among `types` if restricted); `milestone-done` needs a milestone.
+        among `types` if restricted); `milestone-done` and `milestone-released`
+        need a milestone.
 
         A phase manifest's `exit` criteria get the equivalent check in
         `ccpr.resolver._cross_check()`, per recipe/phase pairing,

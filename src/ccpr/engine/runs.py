@@ -358,7 +358,7 @@ def _enforce_work_item_needed_by_criteria(resolved, work_item, *, from_phase=Non
 
 
 def _enforce_milestone_needed_by_criteria(resolved, milestone, *, from_phase=None):
-    """Same guard for a `milestone-done` criterion and the milestone."""
+    """Same guard for a `milestone-done` or `milestone-released` criterion and the milestone."""
     if milestone is not None:
         return
     for criterion in _workitems_criteria(resolved, from_phase=from_phase):
