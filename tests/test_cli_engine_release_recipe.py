@@ -264,6 +264,21 @@ def test_release_close_gate_fails_until_the_milestone_is_released(tmp_path):
     assert current_phase(project_root) == "retro"
 
 
+def test_release_close_gate_counts_every_early_gate_and_the_third_opens_a_decision(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id, open_item = _start_release(project_root)
+    _walk_prepare(project_root, run_id, open_item)
+    _walk_deploy(project_root, run_id)
+    _close_documents(project_root, run_id)
+
+    attempts = [_gate(project_root).returncode for _ in range(3)]
+
+    assert attempts == [1, 1, 1]
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    assert status["next_action"]["type"] == "decision_pending"
+    assert status["phase"] == "release-close"
+
+
 def test_release_recipe_walks_start_to_close_via_the_cli(tmp_path):
     project_root = make_real_project(tmp_path)
     run_id, open_item = _start_release(project_root)

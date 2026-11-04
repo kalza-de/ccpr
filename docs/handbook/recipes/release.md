@@ -138,5 +138,8 @@ milestone is released. Then `retro` runs like in the other recipes.
 - **An open item blocks the first gate.** Finish it or set it to `wont-do`,
   then gate again.
 - **`pass-with-conditions` is not for a failed deployment.** See Deploy.
+- **Do not gate `release-close` before the milestone is marked released.**
+  Each early gate counts as a failed attempt, and the third opens a decision.
+  Mark the version released first, then gate.
 - **A `youtrack` project in `milestone_mode: human` needs you at the end.**
   Mark the Fix version released in the tracker, then gate.

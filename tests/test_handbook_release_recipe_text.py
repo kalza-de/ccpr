@@ -18,6 +18,8 @@ the behaviour itself:
   test_cli_engine_release_recipe.py::test_release_deploy_gate_needs_the_humans_go_live_through_gate_manual
 - failed deployment, third attempt, the decision options:
   test_cli_engine_release_recipe.py::test_release_deploy_that_failed_goes_through_the_ordinary_gate_and_opens_a_decision_after_three_attempts
+- every early `release-close` gate is a failed attempt and the third opens a decision:
+  test_cli_engine_release_recipe.py::test_release_close_gate_counts_every_early_gate_and_the_third_opens_a_decision
 - `not released yet` until the milestone is released:
   test_cli_engine_release_recipe.py::test_release_close_gate_fails_until_the_milestone_is_released
 - the empty DoD gate after `retro`:
@@ -293,6 +295,15 @@ TEXT_CLAIMS = {
         PAGE,
         "**`pass-with-conditions` is not for a failed deployment.** See Deploy.",
     ),
+    "page-early-close-gate-pitfall-title": (
+        PAGE,
+        "**Do not gate `release-close` before the milestone is marked released.**",
+    ),
+    "page-early-close-gate-counts-as-a-failed-attempt": (
+        PAGE,
+        "Each early gate counts as a failed attempt, and the third opens a decision.",
+    ),
+    "page-early-close-gate-mark-first": (PAGE, "Mark the version released first, then gate."),
     "page-human-mode-pitfall": (
         PAGE,
         "**A `youtrack` project in `milestone_mode: human` needs you at the end.** Mark the Fix version released "
