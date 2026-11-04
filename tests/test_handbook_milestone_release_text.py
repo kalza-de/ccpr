@@ -26,6 +26,8 @@ Each claim names the behaviour test that backs it:
   test_schema_loader.py::test_unknown_field_is_reported_with_field_path
 - missing key reads as not released:
   test_engine_workitems.py::test_a_milestones_file_without_the_released_key_loads_as_not_released
+- the kill-recovery row names `milestone release` next to `milestone add` (same atomic write and commit):
+  test_ending_a_run_handbook_lists_milestone_release_in_the_kill_recovery_row below
 - the command is a writing one (not in the read-only list):
   test_commands_workitem_cmd.py::test_milestone_release_is_not_a_read_only_command
 """
@@ -106,3 +108,10 @@ def test_storage_handbook_describes_the_released_flag():
         "| Milestones | `.ccpr-state/milestones.yml`, with a `released` flag | In the tracker (Fix versions); "
         "`milestone release` sets the Fix version's released flag |"
     ) in text
+
+
+def test_ending_a_run_handbook_lists_milestone_release_in_the_kill_recovery_row():
+    text = (DOCS / "handbook" / "ending-a-run.md").read_text(encoding="utf-8")
+
+    assert "| **Kill during `init`, `config write`, `item ...`, `milestone add`, `milestone release`** |" in text
+    assert "`milestone add`** |" not in text
