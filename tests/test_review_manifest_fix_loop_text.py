@@ -54,6 +54,7 @@ def test_loop_says_failed_gate_only_counts_and_step_done_refuses() -> None:
 
 def test_loop_says_fix_is_outside_any_step_and_report_not_rewritten() -> None:
     loop = _loop()
+    assert "The orchestrator then has `senior-developer` fix the finding" in loop
     assert "test-first in follow-up commits outside any step" in loop
     assert "report is not rewritten" in loop
 
