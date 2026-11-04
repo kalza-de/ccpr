@@ -130,6 +130,7 @@ class Milestone:
     name: str  # unique -- the key milestones and work items reference each other by
     target: str | None = None  # ISO date (YYYY-MM-DD), informational only
     description: str | None = None
+    released: bool = False  # set by `ccpr milestone release`; a file without the key is not released
 
     def validate(self):
         if self.target is None:

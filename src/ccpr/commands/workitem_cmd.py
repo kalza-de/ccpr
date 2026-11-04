@@ -331,7 +331,8 @@ def _run_milestone_list(args):
         print(f"{len(milestones)} milestone(s)")
         for milestone in milestones:
             suffix = f" (target: {milestone.target})" if milestone.target else ""
-            print(f"  {milestone.name}{suffix}")
+            marker = " [released]" if milestone.released else ""
+            print(f"  {milestone.name}{suffix}{marker}")
     return context.EXIT_OK
 
 

@@ -1197,6 +1197,14 @@ def test_list_milestones_converts_a_release_date_to_iso(provider, fake):
     assert milestones[0].target == "2025-01-15"
 
 
+def test_list_milestones_reads_the_released_flag_of_a_fix_version(provider, fake):
+    fake.bundle_values["Fix versions"] = [{"name": "v1", "released": True}, {"name": "v2", "released": False}, {"name": "v3"}]
+
+    released = {m.name: m.released for m in provider.list_milestones()}
+
+    assert released == {"v1": True, "v2": False, "v3": False}
+
+
 def test_list_milestones_empty_bundle_is_an_empty_list(provider, fake):
     assert provider.list_milestones() == []
 

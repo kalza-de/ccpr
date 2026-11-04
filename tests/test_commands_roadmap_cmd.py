@@ -140,6 +140,18 @@ def test_roadmap_lists_an_open_item_under_its_milestone(project, capsys):
     assert payload["unassigned_open_items"] == []
 
 
+def test_roadmap_json_shows_whether_a_milestone_is_released(project, capsys):
+    (project / ".ccpr-state").mkdir(exist_ok=True)
+    (project / ".ccpr-state" / "milestones.yml").write_text(
+        "milestones:\n  - name: v1\n    released: true\n  - name: v2\n", encoding="utf-8"
+    )
+
+    assert run_roadmap(project, "--json") == 0
+
+    released = {m["name"]: m["released"] for m in json.loads(capsys.readouterr().out)["milestones"]}
+    assert released == {"v1": True, "v2": False}
+
+
 def test_roadmap_counts_done_and_wont_do_separately(project, capsys):
     add_milestone(project, "sprint-1", capsys=capsys)
     add_item_json(project, title="A", type="task", priority="low", state="done", milestone="sprint-1", capsys=capsys)

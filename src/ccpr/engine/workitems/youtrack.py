@@ -904,8 +904,8 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
 
     # -- milestones ---------------------------------------------------
 
-    def _build_milestone(self, name, *, target, description):
-        data = {"name": name}
+    def _build_milestone(self, name, *, target, description, released=False):
+        data = {"name": name, "released": released}
         if target is not None:
             data["target"] = target
         if description is not None:
@@ -916,12 +916,13 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return instance
 
     def list_milestones(self):
-        values = self._request(f"{self._bundle_values_path(_FIELD_FIX_VERSIONS)}?fields=name,description,releaseDate,archived")
+        values = self._request(f"{self._bundle_values_path(_FIELD_FIX_VERSIONS)}?fields=name,description,releaseDate,archived,released")
         return [
             self._build_milestone(
                 v["name"],
                 target=_epoch_millis_to_iso(v["releaseDate"]) if v.get("releaseDate") else None,
                 description=v.get("description"),
+                released=v.get("released") is True,
             )
             for v in (values or [])
         ]

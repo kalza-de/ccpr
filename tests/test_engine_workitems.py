@@ -458,6 +458,13 @@ def test_create_milestone_rejects_a_malformed_target(provider):
         provider.create_milestone("Sprint 24", target="30.09.2026")
 
 
+def test_a_milestones_file_without_the_released_key_loads_as_not_released(project, provider):
+    (project / ".ccpr-state").mkdir(exist_ok=True)
+    (project / ".ccpr-state" / "milestones.yml").write_text("milestones:\n  - name: Sprint 24\n", encoding="utf-8")
+
+    assert [m.released for m in provider.list_milestones()] == [False]
+
+
 def test_list_milestones_on_an_empty_store_is_empty(provider):
     assert provider.list_milestones() == []
 

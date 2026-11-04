@@ -39,6 +39,10 @@
               "type": "null"
             }
           ]
+        },
+        "released": {
+          "type": "boolean",
+          "description": "set by `ccpr milestone release`; a file without the key is not released"
         }
       },
       "additionalProperties": false,

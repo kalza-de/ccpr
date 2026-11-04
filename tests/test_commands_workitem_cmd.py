@@ -627,6 +627,22 @@ def test_milestone_add_duplicate_is_an_engine_error(project, capsys):
     assert "Sprint 24" in capsys.readouterr().err
 
 
+def test_milestone_list_marks_a_released_milestone_and_json_has_the_key(project, capsys):
+    (project / ".ccpr-state").mkdir(exist_ok=True)
+    (project / ".ccpr-state" / "milestones.yml").write_text(
+        "milestones:\n  - name: v1\n    released: true\n  - name: v2\n", encoding="utf-8"
+    )
+
+    assert run_milestone(project, "list") == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1:] == ["  v1 [released]", "  v2"]
+
+    assert run_milestone(project, "list", "--json") == 0
+    by_name = {m["name"]: m for m in json.loads(capsys.readouterr().out)}
+    assert by_name["v1"]["released"] is True
+    assert by_name["v2"]["released"] is False
+
+
 def test_milestone_list_on_empty_store(project, capsys):
     exit_code = run_milestone(project, "list")
 

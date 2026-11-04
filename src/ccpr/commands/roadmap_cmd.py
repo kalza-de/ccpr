@@ -37,6 +37,7 @@ def _milestone_payload(milestone, items, *, today):
         "name": milestone.name,
         "target": milestone.target,
         "description": milestone.description,
+        "released": milestone.released,
         "overdue": is_overdue(milestone, open_item_count=len(open_items), today=today),
         "counts": {
             "open": len(open_items),
