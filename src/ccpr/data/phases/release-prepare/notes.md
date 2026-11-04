@@ -13,8 +13,9 @@ Write `docs/releases/<run>-release-notes.md` (the run id is `ccpr status --json`
 `run` field) for the milestone of this run.
 
 1. Read the listing of the milestone's items from your briefing. It comes from
-   `ccpr item list --milestone <name>`; ask for `ccpr item show <id>` of an item
-   you cannot describe from its line.
+   `ccpr item list --milestone <name>`. For an item whose line does not say
+   enough, the orchestrator runs `ccpr item show <id>` and puts its text into
+   your briefing; you cannot run it and do not ask for it.
 2. Write the notes in plain language for the people who will use this version:
 
    ```markdown
