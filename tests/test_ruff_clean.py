@@ -1,4 +1,5 @@
-"""Guard test: src/ and tests/ stay free of ruff findings.
+"""Guard test: the whole repository stays free of ruff findings, as the gate's
+`commands.lint` (`ruff check .`) sees it.
 
 The ruleset (pyflakes + syntax errors) lives in pyproject.toml. ruff is a
 dev dependency, so a missing install must fail loudly instead of silently
@@ -12,9 +13,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_ruff_reports_no_findings_in_scripts_and_tests():
+def test_ruff_reports_no_findings_in_the_whole_repo():
     result = subprocess.run(
-        [sys.executable, "-m", "ruff", "check", str(REPO_ROOT / "src"), str(REPO_ROOT / "tests")],
+        [sys.executable, "-m", "ruff", "check", "."],
+        cwd=REPO_ROOT,
         capture_output=True,
         text=True,
     )
