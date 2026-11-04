@@ -32,6 +32,25 @@ the behaviour itself:
   test_engine_gate.py::test_evaluate_workitems_milestone_released_fails_when_the_milestone_no_longer_exists
 - `milestone-released` needs `--milestone` at start:
   test_engine_runs.py::test_start_refuses_an_optional_milestone_omitted_when_the_dod_needs_it_released
+- the phases-at-a-glance table (who works, gate judge, result):
+  test_texts_release_recipe.py::test_release_teams_are_the_ones_the_recipe_names
+  test_texts_release_recipe.py::test_release_steps_run_in_the_order_and_by_the_agent_the_texts_name
+  test_texts_release_recipe.py::test_release_prepare_gate_starts_with_milestone_done_then_both_documents_then_a_fresh_security_review
+  test_texts_release_recipe.py::test_release_deploy_gate_has_the_log_sections_a_fresh_qa_review_and_the_manual_go_live
+  test_texts_release_recipe.py::test_release_close_gate_needs_the_close_document_and_the_released_milestone
+  test_texts_release_recipe.py::test_release_phases_declare_the_documents_they_write_under_docs_releases
+  test_texts_release_recipe.py::test_release_retro_is_the_orchestrators_and_its_gate_is_only_an_engine_checked_report
+  (`0 to 3 instincts`: test_texts_release_recipe.py::test_release_text_claim[retro-reflect-allows-zero-to-three-instincts])
+- `ccpr item list --milestone <name>` lists only that milestone's items:
+  test_commands_workitem_cmd.py::test_item_list_filters_by_milestone
+- the run's milestone is in `ccpr runs --json`, and `ccpr status --json` has `run`:
+  test_cli_engine_release_recipe.py::test_release_run_binds_to_the_milestone_and_starts_in_release_prepare
+  test_cli_engine_status.py::test_status_json_has_the_documented_keys
+- `ccpr milestone release` refuses an unknown milestone, a released one and `milestone_mode: human`, and
+  `ccpr milestone list` shows `[released]`:
+  test_commands_workitem_cmd.py::test_milestone_release_of_an_unknown_milestone_is_an_engine_error_and_writes_nothing
+  test_commands_workitem_cmd.py::test_milestone_release_of_a_released_milestone_is_an_engine_error_and_writes_nothing
+  test_commands_workitem_cmd.py::test_milestone_list_marks_a_released_milestone_and_json_has_the_key
 """
 
 from pathlib import Path
@@ -179,6 +198,39 @@ TEXT_CLAIMS = {
         "The gate has the close document with its two sections and `workitems: milestone-released`, which fails "
         "with `not released yet` until the milestone is released.",
     ),
+    # -- second pass: remaining sentences and table cells of the page
+    "page-takes-the-finished-version-through-the-three-parts": (
+        PAGE,
+        "this recipe takes the finished version through preparation, deployment and the release mark.",
+    ),
+    "page-the-human-confirms-the-go-live": (PAGE, "You confirm the go-live yourself."),
+    "page-glance-row-prepare": (
+        PAGE,
+        "| `release-prepare` | `tech-writer`, `devops`, `security-master` | a fresh `security-master`; the engine "
+        "checks the milestone | `docs/releases/<run>-release-notes.md`, `docs/releases/<run>-prepare.md` |",
+    ),
+    "page-glance-row-deploy": (
+        PAGE,
+        "| `release-deploy` | `devops`, then `qa-tester` | a fresh `qa-tester`, and you | "
+        "`docs/releases/<run>-deploy.md` |",
+    ),
+    "page-glance-row-close": (
+        PAGE,
+        "| `release-close` | `devops`, then the orchestrator | the engine | `docs/releases/<run>-close.md`, the "
+        "milestone marked released |",
+    ),
+    "page-glance-row-retro": (
+        PAGE,
+        "| `retro` | the orchestrator | none (the report is checked by the engine) | "
+        "`docs/retros/<run>-retro-0.md`, 0 to 3 instincts |",
+    ),
+    "page-use-something-else-when-items-are-open": (
+        PAGE,
+        "| Items of the milestone are still open: finish them with `software-project` or [bugfix](bugfix.md) "
+        "first |",
+    ),
+    "page-use-something-else-to-fix-one-bug": (PAGE, "| | You want to fix one bug: [bugfix](bugfix.md) |"),
+    "page-retro-runs-like-in-the-other-recipes": (PAGE, "Then `retro` runs like in the other recipes."),
     "page-open-item-pitfall": (
         PAGE,
         "**An open item blocks the first gate.** Finish it or set it to `wont-do`, then gate again.",

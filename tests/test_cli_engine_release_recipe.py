@@ -110,6 +110,7 @@ def test_release_start_is_refused_for_a_work_item(tmp_path):
     result = run_ccpr(project_root, "runs", "start", "release", "--milestone", "v1", "--work-item", item)
 
     assert result.returncode == 1
+    assert "this recipe does not use work items, but one was given" in result.stderr
     assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
 
 

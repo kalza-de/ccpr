@@ -4,6 +4,27 @@ what the engine does, and each rule sentence is pinned.
 Structure claims are asserted against the resolved recipe. Text claims are rows
 of `TEXT_CLAIMS`: a phrase that must occur exactly once in a whitespace-
 normalised shipped file. The test id is the claim name.
+
+Claims about engine behaviour are backed by tests of that behaviour:
+
+- `ccpr runs start` refuses without a milestone, for an unknown one and with a work item (and the reason is
+  printed): test_cli_engine_release_recipe.py::test_release_start_is_refused_without_a_milestone_and_for_an_unknown_one_and_writes_no_run
+  and ::test_release_start_is_refused_for_a_work_item
+- `milestone-done` names the open items and passes once they are done:
+  test_cli_engine_release_recipe.py::test_release_prepare_gate_fails_while_an_item_of_the_milestone_is_open_and_passes_once_it_is_done
+- `ccpr item list --milestone <name>` lists only that milestone's items:
+  test_commands_workitem_cmd.py::test_item_list_filters_by_milestone
+- the run's milestone is in `ccpr runs --json`, and `ccpr status --json` has `run`:
+  test_cli_engine_release_recipe.py::test_release_run_binds_to_the_milestone_and_starts_in_release_prepare
+  test_cli_engine_status.py::test_status_json_has_the_documented_keys
+- `ccpr milestone release` exits 1 and says why for an unknown milestone, a released one and `milestone_mode:
+  human`; `ccpr milestone list` shows `[released]`:
+  test_commands_workitem_cmd.py::test_milestone_release_of_an_unknown_milestone_is_an_engine_error_and_writes_nothing
+  test_commands_workitem_cmd.py::test_milestone_release_of_a_released_milestone_is_an_engine_error_and_writes_nothing
+  test_commands_workitem_cmd.py::test_milestone_release_with_youtrack_in_human_mode_exits_1_names_the_tracker_and_sends_no_request
+  test_commands_workitem_cmd.py::test_milestone_list_marks_a_released_milestone_and_json_has_the_key
+- `milestone-released` and its `not released yet` failure, the manual go-live and the third failed attempt:
+  test_cli_engine_release_recipe.py (the walk-through tests) and test_engine_gate.py
 """
 
 import pytest
@@ -306,6 +327,206 @@ TEXT_CLAIMS = {
         "phases/release-close/mark-released.md",
         "Check with `ccpr milestone list` that the milestone shows `[released]`.",
     ),
+
+    # -- second pass: every remaining rule, instruction and template sentence
+    "recipe-rule-title-run-belongs-to-a-milestone": (
+        RECIPE,
+        "- **The run belongs to a milestone, not to a work item.**",
+    ),
+    "recipe-rule-title-no-release-while-work-is-open": (RECIPE, "- **No release while work is open.**"),
+    "recipe-rule-title-no-go-live-without-deployment-and-rollback-plan": (
+        RECIPE,
+        "- **No go-live without a successful deployment and a rollback plan.**",
+    ),
+    "recipe-rule-title-version-is-marked-released-at-the-end": (
+        RECIPE,
+        "- **The version is marked released at the end.**",
+    ),
+    "recipe-rule-title-deployment-is-the-projects-own-way": (
+        RECIPE,
+        "- **Deployment is the project's own way.**",
+    ),
+    "recipe-rule-title-no-definition-of-done-of-its-own": (
+        RECIPE,
+        "- **No definition of done of its own.**",
+    ),
+    "recipe-says-what-each-phase-does": (
+        RECIPE,
+        "Four phases: `release-prepare` checks the milestone is done and gets release notes and a checklist ready, "
+        "`release-deploy` deploys and smoke-tests, `release-close` writes the monitoring notes and marks the "
+        "milestone released, and `retro` closes the run out (the shipped library phase, see "
+        "`phases/retro/manifest.md`).",
+    ),
+    "recipe-takes-the-finished-milestone-to-its-users": (
+        RECIPE,
+        "this recipe takes the finished milestone to the people who use it.",
+    ),
+    "recipe-privacy-regime-is-checked-elsewhere": (
+        RECIPE,
+        "A privacy regime that the project configures under `regulatory:` is checked where that applies, not here.",
+    ),
+    # -- release-prepare manifest
+    "prepare-gets-one-milestone-ready-to-ship": (P_MANIFEST, "Gets one milestone ready to ship."),
+    "prepare-checklist-step-is-devops": (
+        P_MANIFEST,
+        "`checklist` (`devops`) writes the preparation checklist.",
+    ),
+    "prepare-first-criterion-is-first-on-purpose": (
+        P_MANIFEST,
+        "It is the first criterion on purpose: nothing else is worth checking while work is open.",
+    ),
+    "prepare-security-master-is-on-the-team": (
+        P_MANIFEST,
+        "`security-master` wrote the security check, so it is on the team.",
+    ),
+    # -- release-prepare steps
+    "notes-intro-names-the-document-and-the-run-id-source": (
+        "phases/release-prepare/notes.md",
+        "Write `docs/releases/<run>-release-notes.md` (the run id is `ccpr status --json`'s `run` field) for the "
+        "milestone of this run.",
+    ),
+    "notes-step-1-reads-the-listing-from-the-briefing": (
+        "phases/release-prepare/notes.md",
+        "1. Read the listing of the milestone's items from your briefing. It comes from "
+        "`ccpr item list --milestone <name>`.",
+    ),
+    "notes-the-orchestrator-runs-item-show-and-hands-over-the-text": (
+        "phases/release-prepare/notes.md",
+        "For an item whose line does not say enough, the orchestrator runs `ccpr item show <id>` and puts its "
+        "text into your briefing; you cannot run it and do not ask for it.",
+    ),
+    "notes-are-written-in-plain-language-for-the-users": (
+        "phases/release-prepare/notes.md",
+        "2. Write the notes in plain language for the people who will use this version:",
+    ),
+    "notes-template": (
+        "phases/release-prepare/notes.md",
+        "# Release notes: <milestone> ## Changes [One line per finished item: what changed for the user, with "
+        "the item id.] ## Upgrade Notes [What a user or operator must do to move to this version, or \"none\".] "
+        "## Known Issues [Items left out and anything known to be limited, or \"none\".]",
+    ),
+    "checklist-intro-names-the-document-and-says-not-to-assume": (
+        "phases/release-prepare/checklist.md",
+        "Write `docs/releases/<run>-prepare.md` (the run id is `ccpr status --json`'s `run` field). Check each "
+        "item against the project as it is; do not assume.",
+    ),
+    "checklist-template": (
+        "phases/release-prepare/checklist.md",
+        "# Release preparation: <milestone> ## Config and Secrets - [ ] Every setting the new version needs exists "
+        "in the target environment. - [ ] Every secret it needs is in place, named by where it lives. "
+        "## Data Changes - [ ] Schema or data migrations, in order, or `not applicable: <reason>`. - [ ] How they "
+        "are undone, or why they cannot be. ## Rollback Plan - [ ] The concrete steps to return to the previous "
+        "version. - [ ] Who decides to roll back and on which signal. ## Version Tag and CI - [ ] The version tag "
+        "the release will carry, and that it is not yet taken. - [ ] CI is green on the commit that will be "
+        "released.",
+    ),
+    "checklist-runs-the-checks-it-can": (
+        "phases/release-prepare/checklist.md",
+        "Run the checks you can (read the config, the CI result, the existing tags);",
+    ),
+    "security-check-intro-adds-the-last-section-of-the-prepare-document": (
+        "phases/release-prepare/security-check.md",
+        "Add `## Security Check` as the last section of `docs/releases/<run>-prepare.md` (the run id is "
+        "`ccpr status --json`'s `run` field).",
+    ),
+    "security-check-step-1-reads-checklist-and-notes": (
+        "phases/release-prepare/security-check.md",
+        "1. Read the checklist and the release notes.",
+    ),
+    "security-check-step-2-checks-the-security-topics": (
+        "phases/release-prepare/security-check.md",
+        "2. Check what this release changes against security: new or changed dependencies, secrets and "
+        "configuration, authentication and access, exposed ports and endpoints, and the data changes of the "
+        "checklist.",
+    ),
+    "security-check-step-3-writes-checked-found-and-verdict": (
+        "phases/release-prepare/security-check.md",
+        "3. Write the section: what you checked, what you found (with the file or checklist line), and whether "
+        "the release may go ahead.",
+    ),
+    # -- release-deploy manifest
+    "deploy-step-deploys-smoke-tests-and-writes-the-log": (
+        D_MANIFEST,
+        "`deploy` (`devops`) deploys, runs the smoke tests and writes the log.",
+    ),
+    # -- release-deploy steps
+    "deploy-intro-names-the-document-and-the-run-id-source": (
+        "phases/release-deploy/deploy.md",
+        "Deploy the release and write `docs/releases/<run>-deploy.md` (the run id is `ccpr status --json`'s "
+        "`run` field).",
+    ),
+    "deploy-step-1-reads-tag-checklist-and-rollback-plan": (
+        "phases/release-deploy/deploy.md",
+        "1. Read `docs/releases/<run>-prepare.md`: the version tag, the checklist and the rollback plan.",
+    ),
+    "deploy-step-2-logs-each-step-right-after-it-is-done": (
+        "phases/release-deploy/deploy.md",
+        "2. Deploy step by step. Write each step into the log right after you did it, with what you ran and what "
+        "it printed (shortened).",
+    ),
+    "deploy-step-3-runs-and-records-the-smoke-tests": (
+        "phases/release-deploy/deploy.md",
+        "3. Run the smoke tests: the few checks that show the new version serves its main paths. Record each "
+        "with its result.",
+    ),
+    "deploy-step-4-writes-the-document": ("phases/release-deploy/deploy.md", "4. Write the document:"),
+    "deploy-template": (
+        "phases/release-deploy/deploy.md",
+        "# Deployment: <milestone> ## Deployment Steps [Numbered, in the order done, per environment (staging "
+        "first where one exists).] ## Smoke Tests [One line per test: what it checks, the result, `green` or "
+        "`red`.] ## Status [`deployed` or `rolled back`, the version now running, and for a failure what failed "
+        "and what the rollback restored.]",
+    ),
+    "second-opinion-intro-adds-its-section-last": (
+        "phases/release-deploy/second-opinion.md",
+        "Read `docs/releases/<run>-deploy.md` against the rollback plan of `docs/releases/<run>-prepare.md` and "
+        "add `## Second Opinion` as the last section.",
+    ),
+    "second-opinion-says-what-to-judge": (
+        "phases/release-deploy/second-opinion.md",
+        "Say whether the steps in the log lead to the stated version, whether each smoke test covers a main path "
+        "and its result is credible from what the log shows, whether a red test or a rollback is explained, and "
+        "whether the rollback plan could be carried out as written.",
+    ),
+    # -- release-close
+    "close-records-monitoring-and-marks-the-milestone": (
+        C_MANIFEST,
+        "Records how the release is watched and marks the milestone released.",
+    ),
+    "monitoring-intro-names-the-document-and-the-run-id-source": (
+        "phases/release-close/monitoring.md",
+        "Write `docs/releases/<run>-close.md` (the run id is `ccpr status --json`'s `run` field) from the "
+        "deployment log.",
+    ),
+    "monitoring-template": (
+        "phases/release-close/monitoring.md",
+        "# Release close: <milestone> ## Monitoring [What to watch after this release: the signals, where they "
+        "are read, and what level calls for action. Or `not applicable: <reason>`.] ## Runbook [How to operate "
+        "the new version: start, stop, the usual failures and the first response to each. Or `not applicable: "
+        "<reason>`.]",
+    ),
+    "mark-released-is-performed-by-the-orchestrator-directly": (
+        "phases/release-close/mark-released.md",
+        "Mark the run's milestone released. Performed by the orchestrator directly.",
+    ),
+    "mark-released-step-1-takes-the-milestone-from-the-run": (
+        "phases/release-close/mark-released.md",
+        "1. Take the milestone from this run's entry in `ccpr runs --json`.",
+    ),
+    "mark-released-step-2-runs-the-command-and-exit-1-is-a-refusal-with-a-reason": (
+        "phases/release-close/mark-released.md",
+        "2. Run `ccpr milestone release <name>`. Exit 1 means it refused, and it says why: an unknown "
+        "milestone, one already released, or a tracker in `milestone_mode: human`.",
+    ),
+    "mark-released-step-3-waits-for-the-human-on-a-human-mode-refusal": (
+        "phases/release-close/mark-released.md",
+        "3. For a refusal by `milestone_mode: human`, ask the human to mark the version released in the tracker "
+        "and wait for their word.",
+    ),
+    "retro-reflect-allows-zero-to-three-instincts": (
+        "phases/retro/reflect.md",
+        "0-3 instincts. Nothing learned is a complete, valid result",
+    ),
 }
 
 
@@ -442,3 +663,11 @@ def test_every_release_step_writes_into_a_declared_output_of_its_phase(release):
         for step in entry.steps:
             written = set(_frontmatter(f"phases/{entry.use}/{step.id}.md").get("outputs", []))
             assert written <= declared, (entry.use, step.id)
+
+
+def test_release_retro_is_the_orchestrators_and_its_gate_is_only_an_engine_checked_report(release):
+    retro = next(entry for entry in release.phases if entry.use == "retro")
+
+    assert [(step.id, step.agent) for step in retro.steps] == [("reflect", "orchestrator")]
+    assert [criterion.type for criterion in retro.manifest.exit] == ["artifact"]
+    assert retro.manifest.exit[0].path == "docs/retros/{run}-{phase}-{iteration}.md"
