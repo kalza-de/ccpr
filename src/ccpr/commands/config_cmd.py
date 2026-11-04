@@ -23,12 +23,13 @@ raising the mode: `settings.local.json` is not committed, so nobody would see it
 
 An answers file's `youtrack_credentials` never lands in `ccpr.config.yml`:
 `write` sends it to the user-local credentials file
-(`credentials.upsert_credential()`). In dry-run and real mode, text and
-`--json`, it states the exact binding (`binding $YOUTRACK_TOKEN to
-https://yt.example in <path>`) before touching the token, so a tampered
-answers file cannot bind a secret to another host unseen. With an
-`instance` the entry is keyed by that name and carries the host, so the
-config holds no host. `show` reports only whether a credentials entry
+(`credentials.upsert_credential()`) and states the exact binding
+(`binding $YOUTRACK_TOKEN to https://yt.example in <path>`; with `--json`
+the `credentials_*` fields). In a real write the binding is stated right
+after the config and the credentials file are written; with `--dry-run` it
+is stated without writing either, so it can be read before confirming.
+With an `instance` the entry is keyed by that name and carries the host, so
+the config holds no host. `show` reports only whether a credentials entry
 exists, never the token or a host from the credentials file.
 
 Exit codes as in `ccpr check`/`ccpr init`: 0 ok; 1 validation error (invalid
@@ -421,8 +422,10 @@ def _run_write(args):
         elif args.dry_run:
             print(f"dry run -- {config_path} not written")
         if credentials_path is not None:
-            # The human sees which secret binds to which host before it is
-            # written (dry-run too); never the token value.
+            # Printed right after the config and the credentials file are
+            # written; with `--dry-run` it is printed without writing either,
+            # so the human reads which secret binds to which host before
+            # confirming. Never the token value.
             login_part = f" (login {credentials_login})" if credentials_login else ""
             target = f"{credentials_base_url} (instance {credentials_instance!r})"
             print(f"binding {credentials_source} to {target} in {credentials_path}{login_part}")
