@@ -948,6 +948,29 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         self._request(self._bundle_values_path(_FIELD_FIX_VERSIONS), method="POST", body=body)
         return milestone
 
+    def release_milestone(self, name):
+        if self._config.milestone_mode == "human":
+            raise WorkItemValidationError(
+                f"milestone {name!r}: this project's youtrack provider is configured with "
+                "milestone_mode: human -- mark the Fix version as released directly in the tracker instead"
+            )
+
+        values_path = self._bundle_values_path(_FIELD_FIX_VERSIONS)
+        values = self._request(f"{values_path}?fields=id,name,description,releaseDate,released")
+        current = next((v for v in (values or []) if v["name"] == name), None)
+        if current is None:
+            raise WorkItemValidationError(f"milestone: unknown milestone {name!r}")
+        if current.get("released") is True:
+            raise WorkItemValidationError(f"milestone {name!r} is already released")
+
+        self._request(f"{values_path}/{quote(str(current['id']), safe='')}", method="POST", body={"released": True})
+        return self._build_milestone(
+            name,
+            target=_epoch_millis_to_iso(current["releaseDate"]) if current.get("releaseDate") else None,
+            description=current.get("description"),
+            released=True,
+        )
+
     # -- sprints ------------------------------------------------------
 
     def sprint_key(self):

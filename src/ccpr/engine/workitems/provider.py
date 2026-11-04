@@ -208,6 +208,14 @@ class WorkItemProvider(abc.ABC):
         """
 
     @abc.abstractmethod
+    def release_milestone(self, name):
+        """Mark the milestone `name` released and return it. Raises
+        `WorkItemValidationError` if there is no such milestone, it is
+        already released, or the provider cannot write the flag itself.
+        Nothing is written on a refusal.
+        """
+
+    @abc.abstractmethod
     def list_sprints(self):
         """Every `Sprint`, in provider-defined order."""
 

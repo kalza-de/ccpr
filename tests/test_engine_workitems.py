@@ -465,6 +465,49 @@ def test_a_milestones_file_without_the_released_key_loads_as_not_released(projec
     assert [m.released for m in provider.list_milestones()] == [False]
 
 
+def test_release_milestone_stores_released_true_and_returns_the_milestone(project, provider):
+    provider.create_milestone("Sprint 24", target="2026-09-30")
+
+    milestone = provider.release_milestone("Sprint 24")
+
+    assert milestone.released is True
+    assert milestone.target == "2026-09-30"
+    assert [m.released for m in provider.list_milestones()] == [True]
+    assert "released: true" in (project / ".ccpr-state" / "milestones.yml").read_text(encoding="utf-8")
+
+
+def test_release_milestone_leaves_the_other_milestones_unreleased(provider):
+    provider.create_milestone("v1")
+    provider.create_milestone("v2")
+
+    provider.release_milestone("v2")
+
+    assert {m.name: m.released for m in provider.list_milestones()} == {"v1": False, "v2": True}
+
+
+def test_release_milestone_rejects_an_unknown_name_and_writes_nothing(project, provider):
+    provider.create_milestone("v1")
+    path = project / ".ccpr-state" / "milestones.yml"
+    before = path.read_text(encoding="utf-8")
+
+    with pytest.raises(workitems.WorkItemValidationError, match="unknown milestone 'v9'"):
+        provider.release_milestone("v9")
+
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_release_milestone_rejects_an_already_released_one_and_writes_nothing(project, provider):
+    provider.create_milestone("v1")
+    provider.release_milestone("v1")
+    path = project / ".ccpr-state" / "milestones.yml"
+    before = path.read_text(encoding="utf-8")
+
+    with pytest.raises(workitems.WorkItemValidationError, match="milestone 'v1' is already released"):
+        provider.release_milestone("v1")
+
+    assert path.read_text(encoding="utf-8") == before
+
+
 def test_list_milestones_on_an_empty_store_is_empty(provider):
     assert provider.list_milestones() == []
 
@@ -723,12 +766,14 @@ def test_the_commit_callback_gets_the_relative_path_and_message_of_each_write(pr
     item = provider.create_item(title="t", type="task", priority="medium")
     provider.update_item(item.fields.id, title="u")
     provider.create_milestone("m1")
+    provider.release_milestone("m1")
     sprint = provider.create_next_sprint()
 
     assert calls == [
         (f".ccpr-state/workitems/{item.fields.id}.md", f"chore(ccpr): item {item.fields.id} add"),
         (f".ccpr-state/workitems/{item.fields.id}.md", f"chore(ccpr): item {item.fields.id} set"),
         (".ccpr-state/milestones.yml", "chore(ccpr): milestone m1 add"),
+        (".ccpr-state/milestones.yml", "chore(ccpr): milestone m1 release"),
         (".ccpr-state/sprints.yml", f"chore(ccpr): sprint {sprint.name} create"),
     ]
 

@@ -13,7 +13,7 @@ See docs/adr/0002-work-items-and-conditional-gate-passes.md.
 
 import contextlib
 import secrets
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from ... import paths as ccpr_paths
@@ -347,6 +347,24 @@ class FilesWorkItemProvider(WorkItemProvider):
                 f"milestone {_one_line(name)} add",
             )
             return instance
+
+    def release_milestone(self, name):
+        with self._locked():
+            universe = self._load_universe()
+            current = next((m for m in universe.milestones if m.name == name), None)
+            if current is None:
+                raise WorkItemValidationError(f"milestone: unknown milestone {name!r}")
+            if current.released:
+                raise WorkItemValidationError(f"milestone {name!r} is already released")
+
+            released = replace(current, released=True)
+            updated = MilestonesFile(milestones=[released if m.name == name else m for m in universe.milestones])
+            self._write(
+                schema_check.milestones_file_path(self._project_root),
+                _render_milestones(updated),
+                f"milestone {_one_line(name)} release",
+            )
+            return released
 
     # -- sprints ------------------------------------------------------
 

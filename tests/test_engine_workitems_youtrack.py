@@ -202,6 +202,7 @@ class _FakeYouTrack:
         # a bundle value that already exists (verified live); set True to
         # simulate a tracker that accepts duplicates.
         self.accept_duplicate_bundle_values = False
+        self.bundle_value_updates = []  # (field name, value id, request body) per POST to one value
         # The link types the tracker defines; `Depend` is built in on a real
         # instance but an administrator can delete it.
         self.link_types = ["Subtask", "Depend"]
@@ -435,6 +436,16 @@ class _FakeYouTrack:
                 raise TransportError(f"POST {url}: HTTP 400 -- Element name should be unique")
             existing.append(body)
             return self._respond(body, fields_param)
+
+        if method == "POST" and "/bundle/values/" in path and any(
+            path.startswith(p + "/customFields/") for p in self._admin_project_paths()
+        ):
+            pcf_id, value_id = path.rsplit("/customFields/", 1)[1].split("/bundle/values/")
+            field_name = next(name for name, id_ in self.custom_field_ids.items() if id_ == pcf_id)
+            value = next(v for v in self.bundle_values[field_name] if v["id"] == value_id)
+            value.update(body)
+            self.bundle_value_updates.append((field_name, value_id, body))
+            return self._respond(value, fields_param)
 
         raise AssertionError(f"unhandled fake request: {method} {path}")
 
@@ -1251,6 +1262,54 @@ def test_create_milestone_in_human_mode_refuses_with_a_clear_message(fake, tmp_p
         human_provider.create_milestone("Sprint 1")
 
     assert fake.bundle_values["Fix versions"] == []
+
+
+def test_release_milestone_in_engine_mode_posts_released_true_to_the_fix_version(provider, fake):
+    fake.bundle_values["Fix versions"] = [{"id": "v-1", "name": "v1"}, {"id": "v-2", "name": "v2"}]
+
+    milestone = provider.release_milestone("v2")
+
+    assert milestone.name == "v2"
+    assert milestone.released is True
+    assert fake.bundle_value_updates == [("Fix versions", "v-2", {"released": True})]
+    assert fake.seen_urls[-1].endswith("/customFields/pcf-fixversions/bundle/values/v-2")
+    assert {m.name: m.released for m in provider.list_milestones()} == {"v1": False, "v2": True}
+
+
+def test_release_milestone_in_engine_mode_rejects_an_unknown_name_without_a_write(provider, fake):
+    fake.bundle_values["Fix versions"] = [{"id": "v-1", "name": "v1"}]
+
+    with pytest.raises(WorkItemValidationError, match="unknown milestone 'v9'"):
+        provider.release_milestone("v9")
+
+    assert fake.bundle_value_updates == []
+
+
+def test_release_milestone_in_engine_mode_rejects_an_already_released_one_without_a_write(provider, fake):
+    fake.bundle_values["Fix versions"] = [{"id": "v-1", "name": "v1", "released": True}]
+
+    with pytest.raises(WorkItemValidationError, match="milestone 'v1' is already released"):
+        provider.release_milestone("v1")
+
+    assert fake.bundle_value_updates == []
+
+
+def test_release_milestone_in_human_mode_refuses_and_sends_no_request(fake, tmp_path):
+    fake.bundle_values["Fix versions"] = [{"id": "v-1", "name": "v1"}]
+    human_provider = YouTrackWorkItemProvider(
+        tmp_path, make_config(milestone_mode="human"), token=fake.token, request_json=fake
+    )
+    urls_before = list(fake.seen_urls)
+
+    with pytest.raises(WorkItemValidationError) as exc_info:
+        human_provider.release_milestone("v1")
+
+    assert str(exc_info.value) == (
+        "milestone 'v1': this project's youtrack provider is configured with milestone_mode: human -- "
+        "mark the Fix version as released directly in the tracker instead"
+    )
+    assert fake.seen_urls == urls_before
+    assert fake.bundle_value_updates == []
 
 
 # -- create_item ------------------------------------------------------
