@@ -10,6 +10,7 @@ import os
 import sys
 
 import pytest
+import yaml
 
 from ccpr.engine import filelock, workitems
 from ccpr.engine.workitems import files as workitems_files
@@ -483,6 +484,26 @@ def test_release_milestone_leaves_the_other_milestones_unreleased(provider):
     provider.release_milestone("v2")
 
     assert {m.name: m.released for m in provider.list_milestones()} == {"v1": False, "v2": True}
+
+
+def _written_released_flags(project):
+    data = yaml.safe_load((project / ".ccpr-state" / "milestones.yml").read_text(encoding="utf-8"))
+    return {m["name"]: m["released"] for m in data["milestones"]}
+
+
+def test_a_created_milestone_is_written_with_released_false(project, provider):
+    provider.create_milestone("v1")
+
+    assert _written_released_flags(project) == {"v1": False}
+
+
+def test_releasing_one_milestone_keeps_released_false_written_for_the_other(project, provider):
+    provider.create_milestone("v1")
+    provider.create_milestone("v2")
+
+    provider.release_milestone("v2")
+
+    assert _written_released_flags(project) == {"v1": False, "v2": True}
 
 
 def test_release_milestone_rejects_an_unknown_name_and_writes_nothing(project, provider):
