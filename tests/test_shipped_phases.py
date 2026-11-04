@@ -338,6 +338,7 @@ def test_no_shipped_text_or_run_file_docstring_promises_handover_prose():
 
     assert shipped
     assert [t for t in texts if "handover prose" in " ".join(t.split())] == []
+    assert [t for t in texts if "notes for the next" in " ".join(t.split()).lower()] == []
 
 
 def test_run_file_docstrings_describe_the_body_as_empty_at_start_and_carried_over_unchanged():
