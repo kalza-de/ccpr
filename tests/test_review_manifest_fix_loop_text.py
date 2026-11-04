@@ -62,3 +62,25 @@ def test_loop_says_gate_runs_again_and_failures_count_toward_three() -> None:
     loop = _loop()
     assert "`ccpr gate` runs again with fresh judges" in loop
     assert "Every failed attempt counts toward the three that open a decision" in loop
+
+
+POINTER = 'as described under "Why not `read_only`" below'
+HEADING = "## Why not `read_only`"
+
+
+def test_intro_points_to_the_why_not_read_only_section() -> None:
+    assert POINTER in _intro()
+
+
+def test_pointer_target_heading_exists_after_the_intro() -> None:
+    body = _body()
+    assert HEADING in body
+    assert body.index(HEADING) > body.index("`code-reviewer` reviews the run's diff")
+
+
+def test_loop_paragraph_sits_in_the_why_not_read_only_section() -> None:
+    body = _body()
+    start = body.index(HEADING)
+    end = body.find("\n## ", start + 1)
+    section = body[start:end]
+    assert "`address-findings` runs once" in section
