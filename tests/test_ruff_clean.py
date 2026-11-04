@@ -1,5 +1,7 @@
 """Guard test: the whole repository stays free of ruff findings, as the gate's
-`commands.lint` (`ruff check .`) sees it.
+`commands.lint` (`ruff check .`) sees it. It runs from a throwaway working
+directory (tests never use the repository root as one); ruff finds the
+configuration from the checked path.
 
 The ruleset (pyflakes + syntax errors) lives in pyproject.toml. ruff is a
 dev dependency, so a missing install must fail loudly instead of silently
@@ -13,10 +15,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_ruff_reports_no_findings_in_the_whole_repo():
+def test_ruff_reports_no_findings_in_the_whole_repo(tmp_path):
     result = subprocess.run(
-        [sys.executable, "-m", "ruff", "check", "."],
-        cwd=REPO_ROOT,
+        [sys.executable, "-m", "ruff", "check", str(REPO_ROOT)],
+        cwd=tmp_path,
         capture_output=True,
         text=True,
     )
