@@ -28,7 +28,8 @@ entry; the orchestrator carries it out. Then `retro` closes the run
   fix: a fix becomes a bug item that goes through `bugfix`. Deferring is
   a work item with low priority.
 - **No report.** Each decision is recorded in its entry (`reference` or
-  `reason`, see `ccpr inbox --all`).
+  `reason`, read back with `ccpr inbox --all --json`; the text output
+  shows neither).
 - **No work item for the run itself** (`work_item.mode: none`); the items
   it creates are its output, not its subject.
 

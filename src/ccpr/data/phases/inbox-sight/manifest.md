@@ -51,4 +51,5 @@ The `inbox` criterion fails while any entry is open or a finding waits
 in `incoming/` (a late one, e.g. filed by `security-master` during `sight`),
 and lists the open ids and the number waiting. The `manual` criterion is the human's confirmation that every
 decision is theirs. No report: each decision lives in its entry's
-`reference` or `reason` (`ccpr inbox --all`).
+`reference` or `reason`, which `ccpr inbox --all --json` shows (the text
+output shows neither).
