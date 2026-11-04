@@ -365,6 +365,18 @@ def test_item_list_filters_by_state(project, capsys):
     assert "0 item(s)" in capsys.readouterr().out
 
 
+def test_item_list_filters_by_milestone(project, capsys):
+    run_milestone(project, "add", "v1")
+    run_milestone(project, "add", "v2")
+    capsys.readouterr()
+    in_v1 = _add_item(project, capsys, "--milestone", "v1")["fields"]["id"]
+    _add_item(project, capsys, "--milestone", "v2")
+
+    assert run_item(project, "list", "--milestone", "v1", "--json") == 0
+
+    assert [item["fields"]["id"] for item in json.loads(capsys.readouterr().out)] == [in_v1]
+
+
 # -- item set -------------------------------------------------------------
 
 
