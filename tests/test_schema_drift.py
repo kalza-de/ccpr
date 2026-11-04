@@ -49,3 +49,12 @@ def test_contributing_points_to_the_readme_section_on_regenerating_schemas():
     assert "[README.md](README.md)" in contributing
     assert "regenerat" in contributing
     assert REGENERATE_COMMAND not in contributing
+
+
+def test_contributing_names_a_readme_paragraph_that_exists():
+    paragraph_name = "The JSON Schemas under `schemas/`"
+    contributing = " ".join((REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8").split())
+    readme_paragraphs = (REPO_ROOT / "README.md").read_text(encoding="utf-8").split("\n\n")
+
+    assert f'the paragraph "{paragraph_name}"' in contributing
+    assert any(p.startswith(paragraph_name) for p in readme_paragraphs)
