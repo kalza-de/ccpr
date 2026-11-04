@@ -563,16 +563,27 @@ def _resolve_epic(run_state, provider):
     return item, None
 
 
+def _lookup_milestone(run_state, provider):
+    """`(milestone, None)` for the run's milestone as the tracker lists it, or
+    `(None, detail)`; one `list_milestones()` call.
+    """
+    name = run_state.milestone
+    if not name:
+        return None, "the run has no milestone; this criterion requires the run's milestone to be set"
+    milestone = next((m for m in provider.list_milestones() if m.name == name), None)
+    if milestone is None:
+        return None, f"milestone {name!r} not found"
+    return milestone, None
+
+
 def _resolve_milestone(run_state, provider):
     """`(milestone_name, None)` for the run's milestone, or `(None, detail)`;
     same shape and reasoning as `_resolve_epic()`.
     """
-    milestone = run_state.milestone
-    if not milestone:
-        return None, "the run has no milestone; this criterion requires the run's milestone to be set"
-    if milestone not in {m.name for m in provider.list_milestones()}:
-        return None, f"milestone {milestone!r} not found"
-    return milestone, None
+    milestone, detail = _lookup_milestone(run_state, provider)
+    if detail is not None:
+        return None, detail
+    return milestone.name, None
 
 
 def _check_epic_done(criterion_id, run_state, provider, scope):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
@@ -624,15 +635,15 @@ def _check_milestone_released(
     criterion_id, run_state, provider, scope
 ):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
     """`pass` iff the run's milestone is marked released in the tracker."""
-    milestone, detail = _resolve_milestone(run_state, provider)
+    milestone, detail = _lookup_milestone(run_state, provider)
     if detail is not None:
         return CriterionResult(criterion_id, "workitems", "fail", detail=detail)
 
-    if not next(m for m in provider.list_milestones() if m.name == milestone).released:
+    if not milestone.released:
         return CriterionResult(
-            criterion_id, "workitems", "fail", detail=f"milestone {milestone!r}: not released yet"
+            criterion_id, "workitems", "fail", detail=f"milestone {milestone.name!r}: not released yet"
         )
-    return CriterionResult(criterion_id, "workitems", "pass", detail=f"milestone {milestone!r}: released")
+    return CriterionResult(criterion_id, "workitems", "pass", detail=f"milestone {milestone.name!r}: released")
 
 
 def _check_milestone_exists(

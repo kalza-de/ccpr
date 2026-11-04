@@ -2477,6 +2477,55 @@ def test_evaluate_workitems_milestone_released_fails_when_the_milestone_no_longe
     assert "milestone 'release-1' not found" in report.criteria[0].detail
 
 
+def test_evaluate_workitems_milestone_released_asks_the_tracker_for_the_milestones_once(
+    project, ccpr_root, monkeypatch
+):
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    resolution = _released_check_resolution()
+    state = runs.start(
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    real_list_milestones = FilesWorkItemProvider.list_milestones
+    calls = []
+
+    def _counting_list_milestones(self):
+        calls.append(1)
+        return real_list_milestones(self)
+
+    monkeypatch.setattr(FilesWorkItemProvider, "list_milestones", _counting_list_milestones)
+
+    report = evaluate_report(resolution, project, state.run, _config())
+
+    assert report.criteria[0].detail == "milestone 'release-1': not released yet"
+    assert len(calls) == 1
+
+
+def test_evaluate_workitems_milestone_released_with_a_missing_milestone_asks_the_tracker_once(
+    project, ccpr_root, monkeypatch
+):
+    FilesWorkItemProvider(project).create_milestone("release-1")
+    resolution = _released_check_resolution()
+    state = runs.start(
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    real_list_milestones = FilesWorkItemProvider.list_milestones
+    calls = []
+
+    def _list_without_the_milestone(self):
+        calls.append(1)
+        return [m for m in real_list_milestones(self) if m.name != "release-1"]
+
+    monkeypatch.setattr(FilesWorkItemProvider, "list_milestones", _list_without_the_milestone)
+
+    report = evaluate_report(resolution, project, state.run, _config())
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "workitems", "fail", detail="milestone 'release-1' not found"
+    )
+    assert len(calls) == 1
+
+
 def test_evaluate_workitems_milestone_exists_reports_the_full_criterion_result(project, ccpr_root):
     FilesWorkItemProvider(project).create_milestone("release-1")
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])
