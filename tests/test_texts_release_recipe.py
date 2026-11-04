@@ -23,6 +23,10 @@ Claims about engine behaviour are backed by tests of that behaviour:
   test_commands_workitem_cmd.py::test_milestone_release_of_a_released_milestone_is_an_engine_error_and_writes_nothing
   test_commands_workitem_cmd.py::test_milestone_release_with_youtrack_in_human_mode_exits_1_names_the_tracker_and_sends_no_request
   test_commands_workitem_cmd.py::test_milestone_list_marks_a_released_milestone_and_json_has_the_key
+- a staging that was never followed by a production deploy fails the gate on the missing `Production` section,
+  and the gate is not due while `go-ahead` is open:
+  test_cli_engine_release_recipe.py::test_release_deploy_gate_fails_when_production_was_never_deployed
+  test_cli_engine_release_recipe.py::test_release_deploy_gate_is_not_due_while_the_go_ahead_step_is_open
 - `milestone-released` and its `not released yet` failure, the manual go-live and the third failed attempt:
   test_cli_engine_release_recipe.py (the walk-through tests) and test_engine_gate.py
 """
@@ -202,10 +206,6 @@ TEXT_CLAIMS = {
         D_MANIFEST,
         "Deploys the release the project's own way and records what happened.",
     ),
-    "deploy-staging-before-production": (
-        D_MANIFEST,
-        "It deploys to staging first where the project has a staging environment.",
-    ),
     "deploy-second-opinion-has-no-shell": (
         D_MANIFEST,
         "`second-opinion` (`qa-tester`, no shell) reads the log and says whether it supports the claim that "
@@ -217,21 +217,10 @@ TEXT_CLAIMS = {
         "`docs/releases/{run}-prepare.md` is missing, or the log holds a secret value, token or internal host "
         "name, address or URL.",
     ),
-    "deploy-go-live-is-the-humans-manual-criterion": (
-        D_MANIFEST,
-        "`exit[2]` is the human's own confirmation of the go-live, judged with `ccpr gate-manual` together "
-        "with the other verdicts.",
-    ),
     "deploy-failure-uses-the-ordinary-gate-path": (
         D_MANIFEST,
         "There is no mechanism of its own for it. A failed deployment, rolled back, makes `exit[1]` fail, "
         "and that is an ordinary failed gate attempt.",
-    ),
-    "deploy-failure-fixed-outside-a-step-then-fresh-judge": (
-        D_MANIFEST,
-        "`devops` then fixes the cause or redeploys outside any step and updates the log, and the gate runs "
-        "again with a fresh judge. The third failed attempt in a row opens a decision: `retry`, "
-        "`pass-with-conditions` or `abort`.",
     ),
     "deploy-failure-is-retry-or-abort-never-pass-with-conditions": (
         D_MANIFEST,
@@ -242,37 +231,6 @@ TEXT_CLAIMS = {
         D_MANIFEST,
         "`qa-tester` is on the team (it gave the second opinion), so it may judge only as a new instance, "
         "reading the committed log.",
-    ),
-    "deploy-step-follows-the-projects-own-way": (
-        "phases/release-deploy/deploy.md",
-        "Deploy the project's own way, as the repository and its documentation describe it; do not introduce "
-        "a new tool or pipeline for this release.",
-    ),
-    "deploy-step-stages-before-production": (
-        "phases/release-deploy/deploy.md",
-        "Where the project has a staging environment, deploy there and run the smoke tests before production.",
-    ),
-    "deploy-step-rolls-back-on-a-failed-smoke-test": (
-        "phases/release-deploy/deploy.md",
-        "If a smoke test fails, roll back as the rollback plan in docs/releases/<run>-prepare.md says, and "
-        "record the failure and the rollback in `## Status`.",
-    ),
-    "deploy-step-never-holds-a-secret": (
-        "phases/release-deploy/deploy.md",
-        "Never write a secret value, token, or internal host name, address or URL into the log: name them by role "
-        "(for example 'the production host'), not by what they are.",
-    ),
-    "deploy-step-does-not-push-or-touch-the-tracker": (
-        "phases/release-deploy/deploy.md",
-        "Do not push, do not run engine transitions and do not change work items or the milestone.",
-    ),
-    "deploy-step-stops-when-the-rollback-plan-is-missing": (
-        "phases/release-deploy/deploy.md",
-        "Stop and say so if the rollback plan is missing.",
-    ),
-    "deploy-step-leaves-the-second-opinion-out": (
-        "phases/release-deploy/deploy.md",
-        "The `second-opinion` step adds `## Second Opinion`; leave it out here.",
     ),
     "second-opinion-has-no-shell-and-judges-from-the-log": (
         "phases/release-deploy/second-opinion.md",
@@ -457,38 +415,7 @@ TEXT_CLAIMS = {
         "the release may go ahead.",
     ),
     # -- release-deploy manifest
-    "deploy-step-deploys-smoke-tests-and-writes-the-log": (
-        D_MANIFEST,
-        "`deploy` (`devops`) deploys, runs the smoke tests and writes the log.",
-    ),
     # -- release-deploy steps
-    "deploy-intro-names-the-document-and-the-run-id-source": (
-        "phases/release-deploy/deploy.md",
-        "Deploy the release and write `docs/releases/<run>-deploy.md` (the run id is `ccpr status --json`'s "
-        "`run` field).",
-    ),
-    "deploy-step-1-reads-tag-checklist-and-rollback-plan": (
-        "phases/release-deploy/deploy.md",
-        "1. Read `docs/releases/<run>-prepare.md`: the version tag, the checklist and the rollback plan.",
-    ),
-    "deploy-step-2-logs-each-step-right-after-it-is-done": (
-        "phases/release-deploy/deploy.md",
-        "2. Deploy step by step. Write each step into the log right after you did it, with what you ran and what "
-        "it printed (shortened).",
-    ),
-    "deploy-step-3-runs-and-records-the-smoke-tests": (
-        "phases/release-deploy/deploy.md",
-        "3. Run the smoke tests: the few checks that show the new version serves its main paths. Record each "
-        "with its result.",
-    ),
-    "deploy-step-4-writes-the-document": ("phases/release-deploy/deploy.md", "4. Write the document:"),
-    "deploy-template": (
-        "phases/release-deploy/deploy.md",
-        "# Deployment: <milestone> ## Deployment Steps [Numbered, in the order done, per environment (staging "
-        "first where one exists).] ## Smoke Tests [One line per test: what it checks, the result, `green` or "
-        "`red`.] ## Status [`deployed` or `rolled back`, the version now running, and for a failure what failed "
-        "and what the rollback restored.]",
-    ),
     "second-opinion-intro-adds-its-section-last": (
         "phases/release-deploy/second-opinion.md",
         "Read `docs/releases/<run>-deploy.md` against the rollback plan of `docs/releases/<run>-prepare.md` and "
@@ -508,6 +435,235 @@ TEXT_CLAIMS = {
         "Say whether the steps in the log lead to the stated version, whether each smoke test covers a main path "
         "and its result is credible from what the log shows, whether a red test or a rollback is explained, and "
         "whether the rollback plan could be carried out as written.",
+    ),
+    # -- release-deploy, split into staging, go-ahead and production
+    "deploy-production-only-after-the-go-ahead": (
+        D_MANIFEST,
+        "Production is deployed only after the human's go-ahead.",
+    ),
+    "deploy-staging-deploys-to-staging-runs-smoke-tests-and-starts-the-log": (
+        D_MANIFEST,
+        '`deploy-staging` (`devops`) deploys to staging where the project has a staging environment, runs the smoke tests there and starts the log.',
+    ),
+    "deploy-staging-without-a-staging-environment-deploys-nothing": (
+        D_MANIFEST,
+        'Where the project has none, it deploys nothing and writes down the production steps.',
+    ),
+    "deploy-staging-never-deploys-to-production": (
+        D_MANIFEST,
+        'It never deploys to production.',
+    ),
+    "go-ahead-is-the-orchestrators-in-the-main-session": (
+        D_MANIFEST,
+        '`go-ahead` (the orchestrator, in the main session, never a subagent) puts `## Staging` of the log in front of the human and asks for the go to deploy to production.',
+    ),
+    "deploy-production-needs-the-go-in-its-briefing": (
+        D_MANIFEST,
+        '`deploy-production` (`devops`) deploys to production, runs the smoke tests and completes the log, only when its briefing says the human gave the go after reading the staging log.',
+    ),
+    "go-ahead-is-where-the-human-is-asked": (
+        D_MANIFEST,
+        '`go-ahead` is where the human is asked.',
+    ),
+    "go-ahead-with-the-go-marks-done-and-briefs-the-production-step": (
+        D_MANIFEST,
+        'With the go, the orchestrator marks the step done and puts into the `deploy-production` briefing that the human gave it after reading the staging log.',
+    ),
+    "go-ahead-without-the-go-the-run-waits": (
+        D_MANIFEST,
+        'Without the go, `go-ahead` stays open and the run waits: the human can give the go later or end the run.',
+    ),
+    "go-ahead-after-a-failed-staging-does-not-ask": (
+        D_MANIFEST,
+        'If staging failed (a red smoke test or a rollback), the orchestrator does not ask: it tells the human, marks `go-ahead` done and briefs `deploy-production` without a go, so `devops` stops and deploys nothing.',
+    ),
+    "deploy-go-live-is-the-humans-manual-criterion": (
+        D_MANIFEST,
+        "`exit[2]` is the human's own confirmation of the go-live, judged with `ccpr gate-manual` together with the other verdicts.",
+    ),
+    "deploy-go-live-confirms-the-result-after-production": (
+        D_MANIFEST,
+        'It confirms the result after the production deploy; the go before it is the `go-ahead` step.',
+    ),
+    "deploy-failed-staging-smoke-test-ends-the-same-way": (
+        D_MANIFEST,
+        'A staging smoke test that fails ends the same way: nothing goes to production, and the gate fails because `## Production` is missing.',
+    ),
+    "deploy-failure-fixed-outside-a-step-then-fresh-judge": (
+        D_MANIFEST,
+        '`devops` then fixes the cause or redeploys outside any step and updates the log, and the gate runs again with a fresh judge.',
+    ),
+    "deploy-redeploy-to-production-needs-the-go-again": (
+        D_MANIFEST,
+        "A redeploy to production needs the human's go again.",
+    ),
+    "deploy-third-failed-attempt-opens-a-decision": (
+        D_MANIFEST,
+        'The third failed attempt in a row opens a decision: `retry`, `pass-with-conditions` or `abort`.',
+    ),
+    "staging-step-follows-the-projects-own-way": (
+        "phases/release-deploy/deploy-staging.md",
+        "Deploy the project's own way, as the repository and its documentation describe it; do not introduce a new tool or pipeline for this release.",
+    ),
+    "staging-step-deploys-only-to-staging": (
+        "phases/release-deploy/deploy-staging.md",
+        'Deploy only to staging, where the project has one; never to production in this step, whatever the plan says.',
+    ),
+    "staging-step-rolls-back-a-failed-smoke-test": (
+        "phases/release-deploy/deploy-staging.md",
+        'If a smoke test fails on staging, roll back as the rollback plan in docs/releases/<run>-prepare.md says, and record the failure and the rollback in `## Status`.',
+    ),
+    "staging-step-never-holds-a-secret-token-or-internal-address": (
+        "phases/release-deploy/deploy-staging.md",
+        "Never write a secret value, token, or internal host name, address or URL into the log: name them by role (for example 'the production host'), not by what they are.",
+    ),
+    "staging-step-does-not-push-or-touch-the-tracker": (
+        "phases/release-deploy/deploy-staging.md",
+        'Do not push, do not run engine transitions and do not change work items or the milestone.',
+    ),
+    "staging-step-writes-only-its-sections": (
+        "phases/release-deploy/deploy-staging.md",
+        'Write only the sections named below; `deploy-production` adds `## Production` and `## Status`, `second-opinion` adds `## Second Opinion`.',
+    ),
+    "staging-intro-names-the-document-and-the-run-id-source": (
+        "phases/release-deploy/deploy-staging.md",
+        "Deploy the release to staging and write `docs/releases/<run>-deploy.md` (the run id is `ccpr status --json`'s `run` field).",
+    ),
+    "staging-step-1-reads-tag-checklist-and-rollback-plan": (
+        "phases/release-deploy/deploy-staging.md",
+        '1. Read `docs/releases/<run>-prepare.md`: the version tag, the checklist and the rollback plan.',
+    ),
+    "staging-step-1-stops-when-the-rollback-plan-is-missing": (
+        "phases/release-deploy/deploy-staging.md",
+        'Stop and say so if the rollback plan is missing.',
+    ),
+    "staging-step-2-deploys-step-by-step-and-logs-each-step": (
+        "phases/release-deploy/deploy-staging.md",
+        '2. Where the project has a staging environment, deploy there step by step. Write each step into the log right after you did it, with what you ran and what it printed (shortened).',
+    ),
+    "staging-step-2-runs-and-records-the-smoke-tests": (
+        "phases/release-deploy/deploy-staging.md",
+        'Then run the smoke tests: the few checks that show the new version serves its main paths. Record each with its result.',
+    ),
+    "staging-step-3-without-a-staging-environment-deploys-nothing": (
+        "phases/release-deploy/deploy-staging.md",
+        '3. Where the project has no staging environment, deploy nothing. Write down the steps you will run in production and the smoke tests you will run after them.',
+    ),
+    "staging-step-4-writes-the-document": (
+        "phases/release-deploy/deploy-staging.md",
+        '4. Write the document:',
+    ),
+    "staging-template": (
+        "phases/release-deploy/deploy-staging.md",
+        '# Deployment: <milestone> ## Staging [Numbered steps, in the order done, each with what you ran and what it printed (shortened). Then one line per smoke test: what it checks, the result, `green` or `red`. Where the project has no staging environment: `not applicable: <reason>`, then the numbered production steps and the smoke tests you will run.]',
+    ),
+    "staging-failed-smoke-test-adds-a-status-section": (
+        "phases/release-deploy/deploy-staging.md",
+        'After a failed smoke test also add `## Status`: `rolled back`, what failed and what the rollback restored.',
+    ),
+    "staging-step-5-stops-before-production": (
+        "phases/release-deploy/deploy-staging.md",
+        '5. Stop here. Production is not deployed in this step: the orchestrator puts the log in front of the human next and asks for the go-ahead.',
+    ),
+    "go-ahead-asks-through-the-interactive-selection-in-the-main-session": (
+        "phases/release-deploy/go-ahead.md",
+        'Ask the human in the main session through the interactive selection, with `## Staging` of docs/releases/<run>-deploy.md in front of them; a subagent does not ask.',
+    ),
+    "go-ahead-only-an-explicit-go-counts": (
+        "phases/release-deploy/go-ahead.md",
+        'Only an explicit go counts: any other answer is no go.',
+    ),
+    "go-ahead-briefs-the-go-only-when-the-human-gave-it-after-the-log": (
+        "phases/release-deploy/go-ahead.md",
+        'Put the go into the `deploy-production` briefing only when the human gave it after reading the staging log.',
+    ),
+    "go-ahead-intro-asks-for-the-go-and-is-the-orchestrators": (
+        "phases/release-deploy/go-ahead.md",
+        'Ask the human for the go to deploy to production. Performed by the orchestrator directly.',
+    ),
+    "go-ahead-step-1-reads-staging-and-status": (
+        "phases/release-deploy/go-ahead.md",
+        '1. Read `## Staging` of `docs/releases/<run>-deploy.md`, and `## Status` if it is there.',
+    ),
+    "go-ahead-step-2-does-not-ask-after-a-failed-staging": (
+        "phases/release-deploy/go-ahead.md",
+        '2. If staging failed (a red smoke test, or `## Status` says `rolled back`), do not ask: tell the human what failed, mark this step done and brief `deploy-production` without a go, so that it deploys nothing.',
+    ),
+    "go-ahead-step-3-shows-the-staging-log-and-asks": (
+        "phases/release-deploy/go-ahead.md",
+        '3. Otherwise show the human `## Staging`: what was run, each smoke test and its result, and, where the project has no staging environment, the production steps `devops` will run. Ask whether `devops` may deploy to production.',
+    ),
+    "go-ahead-step-4-with-the-go-marks-done-and-briefs": (
+        "phases/release-deploy/go-ahead.md",
+        '4. With the go, mark this step done and put into the `deploy-production` briefing that the human gave the go after reading the staging log.',
+    ),
+    "go-ahead-step-5-without-the-go-the-step-stays-open": (
+        "phases/release-deploy/go-ahead.md",
+        '5. Without the go, leave this step open and tell the human that the run waits: the human can give the go later or end the run.',
+    ),
+    "production-step-needs-the-go-in-the-briefing": (
+        "phases/release-deploy/deploy-production.md",
+        'Deploy to production only when your briefing says the human gave the go after reading the staging log; without it, stop and say so.',
+    ),
+    "production-step-follows-the-projects-own-way": (
+        "phases/release-deploy/deploy-production.md",
+        "Deploy the project's own way, as the repository and its documentation describe it; do not introduce a new tool or pipeline for this release.",
+    ),
+    "production-step-rolls-back-a-failed-smoke-test": (
+        "phases/release-deploy/deploy-production.md",
+        'If a smoke test fails, roll back as the rollback plan in docs/releases/<run>-prepare.md says, and record the failure and the rollback in `## Status`.',
+    ),
+    "production-step-never-holds-a-secret-token-or-internal-address": (
+        "phases/release-deploy/deploy-production.md",
+        "Never write a secret value, token, or internal host name, address or URL into the log: name them by role (for example 'the production host'), not by what they are.",
+    ),
+    "production-step-does-not-push-or-touch-the-tracker": (
+        "phases/release-deploy/deploy-production.md",
+        'Do not push, do not run engine transitions and do not change work items or the milestone.',
+    ),
+    "production-step-adds-only-production-and-status": (
+        "phases/release-deploy/deploy-production.md",
+        'Add only `## Production` and `## Status`; keep `## Staging` untouched.',
+    ),
+    "production-intro-names-the-document-and-the-run-id-source": (
+        "phases/release-deploy/deploy-production.md",
+        "Deploy the release to production and complete `docs/releases/<run>-deploy.md` (the run id is `ccpr status --json`'s `run` field).",
+    ),
+    "production-step-1-reads-staging-and-the-rollback-plan": (
+        "phases/release-deploy/deploy-production.md",
+        '1. Read `## Staging` of the log and the rollback plan of `docs/releases/<run>-prepare.md`. Stop and say so if the rollback plan is missing.',
+    ),
+    "production-step-2-deploys-step-by-step-and-logs-each-step": (
+        "phases/release-deploy/deploy-production.md",
+        '2. Deploy step by step. Write each step into the log right after you did it, with what you ran and what it printed (shortened).',
+    ),
+    "production-step-3-runs-and-records-the-smoke-tests": (
+        "phases/release-deploy/deploy-production.md",
+        '3. Run the smoke tests: the few checks that show the new version serves its main paths. Record each with its result.',
+    ),
+    "production-step-4-adds-the-sections": (
+        "phases/release-deploy/deploy-production.md",
+        '4. Add the sections:',
+    ),
+    "production-template": (
+        "phases/release-deploy/deploy-production.md",
+        '## Production [Numbered steps, in the order done, each with what you ran and what it printed (shortened). Then one line per smoke test: what it checks, the result, `green` or `red`.] ## Status [`deployed` or `rolled back`, the version now running, and for a failure what failed and what the rollback restored.]',
+    ),
+    "production-step-leaves-the-second-opinion-out": (
+        "phases/release-deploy/deploy-production.md",
+        'The `second-opinion` step adds `## Second Opinion`; leave it out here.',
+    ),
+    "recipe-rule-title-no-production-deploy-without-the-go-ahead": (
+        RECIPE,
+        '- **No production deploy without your go-ahead.**',
+    ),
+    "recipe-devops-stops-after-staging-and-production-needs-the-go": (
+        RECIPE,
+        '`devops` deploys to staging, where the project has one, and stops. The orchestrator shows you the log and asks for your go; only with it `devops` deploys to production.',
+    ),
+    "recipe-the-confirmation-at-the-gate-confirms-the-result": (
+        RECIPE,
+        'Your confirmation at the gate comes after that and confirms the result.',
     ),
     # -- release-close
     "close-records-monitoring-and-marks-the-milestone": (
@@ -574,13 +730,33 @@ def test_a_release_step_for_an_agent_without_a_shell_does_not_send_it_to_ccpr_st
     assert "ccpr status" not in _normalised(relative)
 
 
+DEPLOY_FILES = [
+    "phases/release-deploy/manifest.md",
+    "phases/release-deploy/deploy-staging.md",
+    "phases/release-deploy/go-ahead.md",
+    "phases/release-deploy/deploy-production.md",
+    "phases/release-deploy/second-opinion.md",
+    "recipes/release.md",
+]
+
+
+@pytest.mark.parametrize("relative", DEPLOY_FILES)
+def test_a_release_deploy_text_names_neither_the_old_sections_nor_the_old_single_step(relative):
+    text = _normalised(relative)
+
+    assert "## Deployment Steps" not in text
+    assert "## Smoke Tests" not in text
+    assert "`deploy` (`devops`)" not in text
+
+
 OLD_SECRET_WORDING = {
     "recipes/release.md": "No document holds a secret value:",
     "phases/release-prepare/checklist.md": "Never write a secret value into the checklist",
     "phases/release-prepare/security-check.md": "Never write a secret value into the document.",
     "phases/release-prepare/notes.md": "password or internal address",
     "phases/release-prepare/manifest.md": "no secret value appears in the document",
-    "phases/release-deploy/deploy.md": "Never write a secret value into the log.",
+    "phases/release-deploy/deploy-staging.md": "Never write a secret value into the log.",
+    "phases/release-deploy/deploy-production.md": "Never write a secret value into the log.",
     "phases/release-close/monitoring.md": "Never write a secret value into the document.",
 }
 
@@ -628,7 +804,12 @@ def test_release_steps_run_in_the_order_and_by_the_agent_the_texts_name(release)
         ("checklist", "devops"),
         ("security-check", "security-master"),
     ]
-    assert steps["release-deploy"] == [("deploy", "devops"), ("second-opinion", "qa-tester")]
+    assert steps["release-deploy"] == [
+        ("deploy-staging", "devops"),
+        ("go-ahead", "orchestrator"),
+        ("deploy-production", "devops"),
+        ("second-opinion", "qa-tester"),
+    ]
     assert steps["release-close"] == [("monitoring", "devops"), ("mark-released", "orchestrator")]
 
 
@@ -669,7 +850,7 @@ def test_release_deploy_gate_has_the_log_sections_a_fresh_qa_review_and_the_manu
 
     assert [c.type for c in criteria] == ["artifact", "review", "manual"]
     assert criteria[0].path == "docs/releases/{run}-deploy.md"
-    assert criteria[0].sections == ["Deployment Steps", "Smoke Tests", "Status", "Second Opinion"]
+    assert criteria[0].sections == ["Staging", "Production", "Status", "Second Opinion"]
     assert (criteria[1].by, criteria[1].fresh) == ("qa-tester", True)
     assert criteria[2].check == "The human confirmed the go-live of this release"
 

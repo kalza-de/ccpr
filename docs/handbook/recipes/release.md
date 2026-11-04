@@ -2,8 +2,8 @@
 
 Ships one milestone (a version). The milestone collects work from several
 runs of `software-project` and `bugfix`; this recipe takes the finished
-version through preparation, deployment and the release mark. You confirm the
-go-live yourself.
+version through preparation, deployment and the release mark. Nothing goes to
+production without your go, and you confirm the go-live yourself.
 
 Related pages: [commands](../commands.md) (syntax, who may run what, the
 `workitems` checks), [ending a run](../ending-a-run.md) (abort, abandon),
@@ -14,7 +14,7 @@ Related pages: [commands](../commands.md) (syntax, who may run what, the
 | Phase | Who works | Gate judge | Result |
 | --- | --- | --- | --- |
 | `release-prepare` | `tech-writer`, `devops`, `security-master` | a fresh `security-master`; the engine checks the milestone | `docs/releases/<run>-release-notes.md`, `docs/releases/<run>-prepare.md` |
-| `release-deploy` | `devops`, then `qa-tester` | a fresh `qa-tester`, and you | `docs/releases/<run>-deploy.md` |
+| `release-deploy` | `devops` (staging), the orchestrator (asks you), `devops` (production), then `qa-tester` | a fresh `qa-tester`, and you | `docs/releases/<run>-deploy.md` |
 | `release-close` | `devops`, then the orchestrator | the engine | `docs/releases/<run>-close.md`, the milestone marked released |
 | `retro` | the orchestrator | none (the report is checked by the engine) | `docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
 
@@ -76,26 +76,41 @@ them.
 
 ## Deploy
 
-1. `deploy`: `devops` deploys the project's own way, to staging first where the
-   project has one, runs the smoke tests and writes
-   `docs/releases/<run>-deploy.md` with `Deployment Steps`, `Smoke Tests` and
-   `Status`. A failed smoke test is rolled back as the rollback plan says, and
-   the failure and the rollback go into `Status`.
-2. `second-opinion`: `qa-tester` (no shell) reads the log and adds the section
-   `Second Opinion`; every gap becomes a line starting `Doubt:`, a secret or internal address it sees in the log included.
+1. `deploy-staging`: `devops` deploys the project's own way to staging, where
+   the project has one, runs the smoke tests there and starts
+   `docs/releases/<run>-deploy.md` with the section `Staging`. Where the
+   project has no staging environment, `Staging` says `not applicable` with the
+   reason and lists the production steps `devops` will run. It does not deploy
+   to production.
+2. `go-ahead`: the orchestrator puts `Staging` in front of you and asks for your
+   go to deploy to production. Without your go nothing goes to production and
+   the run waits: you can give the go later or end the run. If staging failed,
+   you are not asked.
+3. `deploy-production`: with your go in its briefing, `devops` deploys to
+   production, runs the smoke tests and adds `Production` and `Status`. A
+   failed smoke test is rolled back as the rollback plan says, and the failure
+   and the rollback go into `Status`. Without your go in the briefing it
+   deploys nothing.
+4. `second-opinion`: `qa-tester` (no shell) reads the log and adds the section
+   `Second Opinion`; every gap becomes a line starting `Doubt:`, a secret or
+   internal address it sees in the log included.
 
-The gate has three criteria: the four sections, a fresh `qa-tester` who judges
-that the deployment succeeded, every smoke test is green, a rollback plan is
-present and the log holds no secret value, token or internal host name, address
-or URL, and your confirmation of the go-live. A `manual` criterion goes
-through `ccpr gate-manual` with all verdicts of the gate in one call; plain
-`ccpr gate --judge` refuses it.
+The gate has three criteria: the four sections (`Staging`, `Production`,
+`Status` and `Second Opinion`), a fresh `qa-tester` who judges that the
+deployment succeeded, every smoke test is green, a rollback plan is present and
+the log holds no secret value, token or internal host name, address or URL, and
+your confirmation of the go-live. That confirmation comes after the production
+deploy and confirms its result; your go before it is step 2. A `manual`
+criterion goes through `ccpr gate-manual` with all verdicts of the gate in one
+call; plain `ccpr gate --judge` refuses it.
 
 A failed deployment has no mechanism of its own. A rolled-back deployment makes
-the review criterion fail, which counts as a failed gate attempt. `devops`
-fixes the cause or redeploys outside any step and updates the log, and the gate
-runs again with a fresh judge. The third failed attempt in a row opens a
-decision (`retry`, `pass-with-conditions` or `abort`, see
+the review criterion fail, which counts as a failed gate attempt. A failed
+staging smoke test ends the same way: nothing goes to production and the gate
+fails because `Production` is missing. `devops` fixes the cause or redeploys
+outside any step and updates the log, and the gate runs again with a fresh
+judge. A redeploy to production needs your go again. The third failed attempt
+in a row opens a decision (`retry`, `pass-with-conditions` or `abort`, see
 [commands](../commands.md#ccpr-decide)); for a failed deployment that is
 `retry` or `abort`, because `pass-with-conditions` would go live without a
 successful deployment.

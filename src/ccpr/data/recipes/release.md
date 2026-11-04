@@ -39,6 +39,10 @@ nothing in another recipe starts it.
 - **No go-live without a successful deployment and a rollback plan.** The
   `release-deploy` gate judges both, and you confirm the go-live yourself
   (a `manual` criterion).
+- **No production deploy without your go-ahead.** `devops` deploys to staging,
+  where the project has one, and stops. The orchestrator shows you the log and
+  asks for your go; only with it `devops` deploys to production. Your
+  confirmation at the gate comes after that and confirms the result.
 - **The version is marked released at the end.** `release-close` passes only
   when the milestone is released, checked by `workitems: milestone-released`.
 - **Deployment is the project's own way.** The recipe prescribes no tool, host

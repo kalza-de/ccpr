@@ -10,7 +10,8 @@ from _cli_engine_test_helpers import run_ccpr, run_step_done
 
 NOTES_SECTIONS = ["Changes", "Upgrade Notes", "Known Issues"]
 PREPARE_SECTIONS = ["Config and Secrets", "Data Changes", "Rollback Plan", "Version Tag and CI", "Security Check"]
-DEPLOY_SECTIONS = ["Deployment Steps", "Smoke Tests", "Status", "Second Opinion"]
+DEPLOY_SECTIONS = ["Staging", "Production", "Status", "Second Opinion"]
+DEPLOY_STEPS = ["deploy-staging", "go-ahead", "deploy-production", "second-opinion"]
 CLOSE_SECTIONS = ["Monitoring", "Runbook"]
 RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Instincts", "Proposals"]
 
@@ -61,9 +62,9 @@ def _walk_prepare(project_root, run_id, open_item):
     assert current_phase(project_root) == "release-deploy"
 
 
-def _deploy_documents(project_root, run_id):
-    write_sections(project_root, f"docs/releases/{run_id}-deploy.md", DEPLOY_SECTIONS)
-    for step in ("deploy", "second-opinion"):
+def _deploy_documents(project_root, run_id, sections=DEPLOY_SECTIONS, steps=DEPLOY_STEPS):
+    write_sections(project_root, f"docs/releases/{run_id}-deploy.md", sections)
+    for step in steps:
         assert run_step_done(project_root, step).returncode == 0
 
 
@@ -193,6 +194,34 @@ def test_release_deploy_gate_needs_the_humans_go_live_through_gate_manual(tmp_pa
 
     assert passed.returncode == 0
     assert current_phase(project_root) == "release-close"
+
+
+def test_release_deploy_gate_is_not_due_while_the_go_ahead_step_is_open(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id, open_item = _start_release(project_root)
+    _walk_prepare(project_root, run_id, open_item)
+    _deploy_documents(project_root, run_id, steps=["deploy-staging"])
+
+    gate = _gate(project_root, "exit[1]=pass", "exit[2]=pass", manual=True)
+
+    assert gate.returncode == 1
+    assert "next action is RunSteps" in gate.stderr
+    assert current_phase(project_root) == "release-deploy"
+
+
+def test_release_deploy_gate_fails_when_production_was_never_deployed(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id, open_item = _start_release(project_root)
+    _walk_prepare(project_root, run_id, open_item)
+    _deploy_documents(project_root, run_id, sections=["Staging", "Status", "Second Opinion"])
+
+    gate = _gate(project_root, "exit[1]=pass", "exit[2]=pass", manual=True)
+
+    assert gate.returncode == 1
+    first = _criteria(gate)["exit[0]"]
+    assert first["status"] == "fail"
+    assert "Production" in first["detail"]
+    assert current_phase(project_root) == "release-deploy"
 
 
 def test_release_deploy_that_failed_goes_through_the_ordinary_gate_and_opens_a_decision_after_three_attempts(
