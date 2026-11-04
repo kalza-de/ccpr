@@ -181,6 +181,17 @@ def test_a_failed_start_commit_leaves_no_pinned_refs(project, ccpr_root, monkeyp
     assert _pinned_refs(project) == []
 
 
+def test_start_writes_a_run_file_with_an_empty_body(project, ccpr_root):
+    resolution = make_resolution("bugfix", ["p5-implementation"])
+
+    state = runs.start(resolution, "bugfix", project)
+
+    run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
+    _, frontmatter_end, body = run_file.read_text().partition("\n---\n")
+    assert frontmatter_end == "\n---\n"
+    assert body == ""
+
+
 def test_start_writes_a_file_that_round_trips_through_the_schema(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
 

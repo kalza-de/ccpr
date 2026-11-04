@@ -54,6 +54,7 @@ def test_gate_judge_pass_records_the_verdict_and_advances_the_phase(tmp_path):
 
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["phase"] == "fix"
+    assert json.loads(status.stdout)["last_gate"]["verdict"] == report["verdict"]
 
 
 def test_gate_judge_fail_records_the_verdict_and_stays_on_the_phase(tmp_path):
@@ -68,6 +69,7 @@ def test_gate_judge_fail_records_the_verdict_and_stays_on_the_phase(tmp_path):
 
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["phase"] == "triage"
+    assert json.loads(status.stdout)["last_gate"]["verdict"] == report["verdict"]
 
 
 def test_gate_judge_with_malformed_syntax_is_a_usage_error(tmp_path):
