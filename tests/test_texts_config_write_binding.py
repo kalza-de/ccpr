@@ -115,8 +115,6 @@ def test_a_dry_run_prints_the_binding_and_writes_neither_the_config_nor_changes_
     assert credentials.credentials_path().read_bytes() == credentials_before
 
 
-
-
 def test_json_output_carries_the_binding_as_credentials_fields_in_a_dry_run_and_a_real_write(
     tmp_path, monkeypatch, capsys
 ):
