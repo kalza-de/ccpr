@@ -49,8 +49,9 @@ resolves whatever Critical
 or Important findings come back, then the phase's own gate re-checks
 the result. This is the recipe's only quality gate before
 `retro` closes the run out -- the recipe's `dod` (see
-`recipes/bugfix.md`) adds one more, independent check after that, but
-this is where findings actually get fixed.
+`recipes/bugfix.md`) adds one more, independent check after that.
+Findings are fixed here, in `address-findings`, or after a failed gate
+as described under "Why not `read_only`" below.
 
 ## Determining the diff range
 
@@ -112,6 +113,14 @@ manifest cannot be conditional), but its own instructions make it a
 documented no-op when there is nothing to fix -- and the fresh review
 at `exit[1]` is what actually re-checks whether that was the right
 call, not a self-report the step gets to make unchallenged.
+
+`address-findings` runs once, before the first gate attempt. If a fresh
+judge then finds an unresolved Critical finding (`exit[1]`) or a broken Must
+rule (`exit[2]`), the gate fails and only counts the attempt; `step done`
+refuses the step again because it is already done. The orchestrator then has
+`senior-developer` fix the finding test-first in follow-up commits outside any
+step, the report is not rewritten, and `ccpr gate` runs again with fresh
+judges. Every failed attempt counts toward the three that open a decision.
 
 ## Judge: `exit[1]` needs `fresh: true`
 

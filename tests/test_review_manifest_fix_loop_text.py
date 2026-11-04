@@ -1,0 +1,64 @@
+"""The review manifest must describe the loop after a failed gate."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+MANIFEST = (
+    Path(__file__).resolve().parent.parent
+    / "src/ccpr/data/phases/review/manifest.md"
+)
+
+
+def _body() -> str:
+    text = MANIFEST.read_text(encoding="utf-8")
+    return text.split("\n---\n", 1)[1]
+
+
+def _paragraph(start: str) -> str:
+    for paragraph in _body().split("\n\n"):
+        if paragraph.startswith(start):
+            return " ".join(paragraph.split())
+    raise AssertionError(f"no paragraph starts with {start!r}")
+
+
+def _intro() -> str:
+    return _paragraph("`code-reviewer` reviews the run's diff")
+
+
+def _loop() -> str:
+    return _paragraph("`address-findings` runs once")
+
+
+def test_old_claim_that_findings_get_fixed_in_the_step_is_gone() -> None:
+    assert "this is where findings actually get fixed" not in " ".join(_body().split())
+
+
+def test_intro_names_both_fix_paths() -> None:
+    intro = _intro()
+    assert "`senior-developer`" in intro
+    assert "in `address-findings`, or after a failed gate" in intro
+
+
+def test_loop_says_step_runs_once_before_first_gate_attempt() -> None:
+    assert "runs once, before the first gate attempt" in _loop()
+
+
+def test_loop_says_failed_gate_only_counts_and_step_done_refuses() -> None:
+    loop = _loop()
+    assert "unresolved Critical finding (`exit[1]`)" in loop
+    assert "broken Must rule (`exit[2]`)" in loop
+    assert "only counts the attempt" in loop
+    assert "`step done` refuses the step again" in loop
+
+
+def test_loop_says_fix_is_outside_any_step_and_report_not_rewritten() -> None:
+    loop = _loop()
+    assert "test-first in follow-up commits outside any step" in loop
+    assert "report is not rewritten" in loop
+
+
+def test_loop_says_gate_runs_again_and_failures_count_toward_three() -> None:
+    loop = _loop()
+    assert "`ccpr gate` runs again with fresh judges" in loop
+    assert "Every failed attempt counts toward the three that open a decision" in loop
