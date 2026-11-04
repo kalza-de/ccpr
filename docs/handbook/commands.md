@@ -267,7 +267,7 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
   repair the file by hand, or delete it, run `config write` again and have the
   human run `config pin-version`.
 - The result is validated (including the shipped regulatory packs), a unified
-  diff is printed, the file is written atomically. A symlinked config is refused.
+  diff is printed, the file is written atomically. A symlinked config is refused. A config that is not a regular file (for example a directory) is refused and nothing is written, also with `--dry-run`.
 - A raw `token` in the answers is rejected. `youtrack_credentials`
   (`token_env` or `token_file`, optional `login`) goes to the user-local
   credentials file, never the config, and needs the `youtrack` provider.
