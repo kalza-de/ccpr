@@ -144,8 +144,7 @@ The gate checks three things:
 
 If findings remain, the orchestrator has the `senior-developer` fix them,
 test-first, outside any step; the report is not rewritten. Then run
-`ccpr gate` again. Every failed attempt counts toward the three that open a
-decision.
+`ccpr gate` again. The third failed attempt in a row opens a decision.
 
 ## Retro
 

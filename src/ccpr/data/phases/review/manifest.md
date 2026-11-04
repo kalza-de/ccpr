@@ -120,7 +120,7 @@ rule (`exit[2]`), the gate fails and only counts the attempt; `step done`
 refuses the step again because it is already done. The orchestrator then has
 `senior-developer` fix the finding test-first in follow-up commits outside any
 step, the report is not rewritten, and `ccpr gate` runs again with fresh
-judges. Every failed attempt counts toward the three that open a decision.
+judges. The third failed attempt in a row opens a decision.
 
 ## Judge: `exit[1]` needs `fresh: true`
 

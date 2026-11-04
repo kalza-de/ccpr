@@ -58,10 +58,11 @@ def test_loop_says_fix_is_outside_any_step_and_report_not_rewritten() -> None:
     assert "report is not rewritten" in loop
 
 
-def test_loop_says_gate_runs_again_and_failures_count_toward_three() -> None:
+def test_loop_says_gate_runs_again_and_third_failure_in_a_row_opens_decision() -> None:
     loop = _loop()
     assert "`ccpr gate` runs again with fresh judges" in loop
-    assert "Every failed attempt counts toward the three that open a decision" in loop
+    assert "The third failed attempt in a row opens a decision" in loop
+    assert "Every failed attempt counts toward the three" not in loop
 
 
 POINTER = 'as described under "Why not `read_only`" below'
