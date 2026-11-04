@@ -59,9 +59,10 @@ reviewed and any findings resolved, `retro` closes the run out
   Anything broader -- a refactor, an unrelated cleanup, a second bug
   noticed along the way -- becomes its own work item, not part of this
   run. `fix`'s own exit criterion checks scope, not just correctness.
-- **The recipe ends with the merged, reviewed fix.** Deployment
-  happens the project's usual way, outside this recipe -- there is no
-  deploy phase here.
+- **The recipe ends with the reviewed fix, committed on the checked-out
+  branch.** No phase of this recipe creates a branch or merges one.
+  Deployment happens the project's usual way, outside this recipe --
+  there is no deploy phase here.
 - **Prefer fixing a planned bug where it's already planned.** If the
   bug being reported is already a story or item in an open sprint of a
   project run, say so before starting this recipe and prefer fixing
@@ -74,9 +75,9 @@ reviewed and any findings resolved, `retro` closes the run out
 Started with `--work-item <id>`, that id is available to every step via
 `ccpr runs --json`'s `work_item` field for referencing in commit
 messages; started without one, nothing about the flow changes, only
-that reference is absent. `types: [bug]` is enforced by the engine at
-`runs start`: the referenced item must exist, be a `bug`, and not
-already be `done`/`wont-do` -- see `ccpr.engine.runs.start()`. Starting
+that reference is absent. `types: [bug]` is enforced by `ccpr runs start`:
+it refuses, and writes no run file, when the referenced item does not
+exist, is not a `bug`, or is already `done`/`wont-do`. Starting
 the run also mirrors the item's state to `in-progress` and assigns it to the
 person. The run closing
 mirrors it back: `done` on the DoD passing, `open` on an abort or an
@@ -89,5 +90,5 @@ early `end:...` outcome (`change_request`/`not_reproducible` below) --
 (see `phases/triage/manifest.md`): `bug` continues to `fix`; both
 `change_request` and `not_reproducible` end the run immediately
 (`end:change-request` / `end:rejected`) -- there is no path back to
-`triage` from later in the run, since phase order in `ccpr.engine.flow`
-only ever moves forward through a recipe's own `phases` list.
+`triage` from later in the run: a passed gate moves the run only to
+the next phase in the recipe's own `phases` list.
