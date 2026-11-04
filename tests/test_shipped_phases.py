@@ -11,11 +11,11 @@ such as "the retro step never proposes writing into the installed
 ccpr package itself."
 """
 
-from ccpr.paths import data_root
 import ast
 from pathlib import Path
 
 import yaml
+from ccpr.paths import data_root
 from ccpr.schema.frontmatter import extract_frontmatter
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
