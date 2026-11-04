@@ -469,11 +469,18 @@ def test_provider_requires_priority_map():
         )
 
 
-def test_provider_rejects_a_type_map_with_duplicate_tracker_values():
-    bad_map = {**TYPE_MAP, "task": "Story"}  # story and task both map to "Story"
-    with pytest.raises(WorkItemValidationError, match="type_map"):
+@pytest.mark.parametrize(
+    ("map_name", "bad_map"),
+    [
+        ("type_map", {**TYPE_MAP, "task": "Story"}),  # story and task both map to "Story"
+        ("state_map", {**STATE_MAP, "in-progress": "Open"}),  # open and in-progress both map to "Open"
+        ("priority_map", {**PRIORITY_MAP, "low": "Normal"}),  # medium and low both map to "Normal"
+    ],
+)
+def test_provider_rejects_a_map_with_duplicate_tracker_values(map_name, bad_map):
+    with pytest.raises(WorkItemValidationError, match=map_name):
         YouTrackWorkItemProvider(
-            "/proj", make_config(type_map=bad_map), token="t", request_json=lambda *a, **k: None
+            "/proj", make_config(**{map_name: bad_map}), token="t", request_json=lambda *a, **k: None
         )
 
 
