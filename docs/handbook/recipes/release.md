@@ -53,7 +53,7 @@ items (`ccpr item list --milestone <name>`). Three steps, in this order:
 2. `checklist`: `devops` writes `docs/releases/<run>-prepare.md` with the
    sections `Config and Secrets`, `Data Changes`, `Rollback Plan` and
    `Version Tag and CI`. Every item is checkable; one that does not apply is
-   marked `not applicable` with a reason. No secret value goes into it.
+   marked `not applicable` with a reason. No secret value, token or internal host name, address or URL goes into it.
 3. `security-check`: `security-master` adds the section `Security Check` to
    the same document.
 
@@ -68,7 +68,7 @@ The gate has four criteria:
 | `exit[0]` | `workitems: milestone-done`: no item of the milestone is open, in progress or resolved; the detail names the open ones |
 | `exit[1]` | the release notes have their three sections |
 | `exit[2]` | the checklist has its five sections |
-| `exit[3]` | a fresh `security-master` judges that the security check names what was checked and found, every checklist item is checked or marked not applicable with a reason, the rollback plan names concrete steps, and no secret value appears |
+| `exit[3]` | a fresh `security-master` judges that the security check names what was checked and found, every checklist item is checked or marked not applicable with a reason, the rollback plan names concrete steps, and no secret value, token or internal host name, address or URL appears |
 
 `exit[0]` is first on purpose: nothing else is worth checking while work is
 open. The version tag and CI are judged in `exit[3]`; the engine does not check
@@ -82,11 +82,12 @@ them.
    `Status`. A failed smoke test is rolled back as the rollback plan says, and
    the failure and the rollback go into `Status`.
 2. `second-opinion`: `qa-tester` (no shell) reads the log and adds the section
-   `Second Opinion`; every gap becomes a line starting `Doubt:`.
+   `Second Opinion`; every gap becomes a line starting `Doubt:`, a secret or internal address it sees in the log included.
 
 The gate has three criteria: the four sections, a fresh `qa-tester` who judges
-that the deployment succeeded, every smoke test is green and a rollback plan is
-present, and your confirmation of the go-live. A `manual` criterion goes
+that the deployment succeeded, every smoke test is green, a rollback plan is
+present and the log holds no secret value, token or internal host name, address
+or URL, and your confirmation of the go-live. A `manual` criterion goes
 through `ccpr gate-manual` with all verdicts of the gate in one call; plain
 `ccpr gate --judge` refuses it.
 

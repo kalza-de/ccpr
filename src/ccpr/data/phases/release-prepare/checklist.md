@@ -4,7 +4,7 @@ agent: devops
 outputs:
   - docs/releases/{run}-prepare.md
 constraints:
-  - "Never write a secret value into the checklist: name where a secret lives (the variable, the vault entry), not what it is."
+  - "Never write a secret value, token, or internal host name, address or URL into the checklist: name where a secret lives (the variable, the vault entry) and a host by its role (for example 'the production host'), not what it is."
   - "Every item is checkable (`- [ ]` or `- [x]`); an item that does not apply is marked `not applicable` with a reason, never deleted."
   - "Do not deploy, push or change the repository's version here: you only check and write."
   - "Add the sections listed below; leave `## Security Check` to the `security-check` step."

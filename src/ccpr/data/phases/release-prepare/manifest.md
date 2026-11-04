@@ -38,7 +38,8 @@ exit:
       judging by docs/releases/{run}-prepare.md, the release security check
       names what was checked and what it found, every checklist item is
       checked or marked not applicable with a reason, the rollback plan names
-      concrete steps, and no secret value appears in the document
+      concrete steps, and no secret value, token or internal host name, address or
+      URL appears in the document
     fresh: true
 ---
 # Release preparation phase

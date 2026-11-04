@@ -20,4 +20,6 @@ Say whether the steps in the log lead to the stated version, whether each
 smoke test covers a main path and its result is credible from what the log
 shows, whether a red test or a rollback is explained, and whether the rollback
 plan could be carried out as written. Name every gap as a line starting
-`Doubt:` with the log line it concerns; with none, say so.
+`Doubt:` with the log line it concerns; with none, say so. A secret value,
+token, or internal host name, address or URL that you see in the log is a gap
+too: name its log line without repeating it.

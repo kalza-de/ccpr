@@ -26,8 +26,10 @@ exit:
     check: >-
       judging by docs/releases/{run}-deploy.md and the rollback plan of
       docs/releases/{run}-prepare.md, the deployment succeeded, every smoke
-      test is green, and a rollback plan is present; a deployment that was
-      rolled back, or a smoke test that failed, does not pass
+      test is green, and a rollback plan is present, and no secret value,
+      token or internal host name, address or URL appears in the log; a
+      deployment that was rolled back, or a smoke test that failed, does not
+      pass
     fresh: true
   - type: manual
     check: "The human confirmed the go-live of this release"
@@ -45,8 +47,9 @@ Deploys the release the project's own way and records what happened.
 
 ## No go-live without a successful deployment and a rollback plan
 
-`exit[1]` fails when the deployment did not succeed, a smoke test is not green
-or the rollback plan of `docs/releases/{run}-prepare.md` is missing.
+`exit[1]` fails when the deployment did not succeed, a smoke test is not green,
+the rollback plan of `docs/releases/{run}-prepare.md` is missing, or the log
+holds a secret value, token or internal host name, address or URL.
 `exit[2]` is the human's own confirmation of the go-live, judged with
 `ccpr gate-manual` together with the other verdicts.
 

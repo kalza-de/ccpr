@@ -61,8 +61,9 @@ nothing in another recipe starts it.
 
 Every run writes its documents under `docs/releases/`, named by run id:
 `<run>-release-notes.md`, `<run>-prepare.md`, `<run>-deploy.md` and
-`<run>-close.md`. No document holds a secret value: a secret is named by where
-it lives, never by what it is.
+`<run>-close.md`. No document holds a secret value, token, or internal host name,
+address or URL: a secret is named by where it lives and a host by its role,
+never by what it is.
 
 ## Marking the milestone released
 

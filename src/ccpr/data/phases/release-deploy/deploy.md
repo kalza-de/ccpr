@@ -9,7 +9,7 @@ constraints:
   - "Deploy the project's own way, as the repository and its documentation describe it; do not introduce a new tool or pipeline for this release."
   - "Where the project has a staging environment, deploy there and run the smoke tests before production."
   - "If a smoke test fails, roll back as the rollback plan in docs/releases/<run>-prepare.md says, and record the failure and the rollback in `## Status`."
-  - "Never write a secret value into the log."
+  - "Never write a secret value, token, or internal host name, address or URL into the log: name them by role (for example 'the production host'), not by what they are."
   - "Do not push, do not run engine transitions and do not change work items or the milestone."
 ---
 Deploy the release and write `docs/releases/<run>-deploy.md` (the run id is

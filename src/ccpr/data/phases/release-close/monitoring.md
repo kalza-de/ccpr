@@ -7,7 +7,7 @@ outputs:
   - docs/releases/{run}-close.md
 constraints:
   - "Write only what applies: a section the project does not need says `not applicable` with the reason."
-  - "Never write a secret value into the document."
+  - "Never write a secret value, token, or internal host name, address or URL into the document: name them by role (for example 'the production host'), not by what they are."
   - "Do not run engine transitions, do not push and do not mark the milestone released: that is the next step, in the main session."
 ---
 Write `docs/releases/<run>-close.md` (the run id is `ccpr status --json`'s `run`

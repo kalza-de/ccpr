@@ -92,7 +92,8 @@ TEXT_CLAIMS = {
     ),
     "recipe-no-secret-value-in-a-document": (
         RECIPE,
-        "No document holds a secret value: a secret is named by where it lives, never by what it is.",
+        "No document holds a secret value, token, or internal host name, address or URL: a secret is named by "
+        "where it lives and a host by its role, never by what it is.",
     ),
     "recipe-main-session-marks-the-milestone-released": (
         RECIPE,
@@ -142,7 +143,7 @@ TEXT_CLAIMS = {
     ),
     "notes-never-hold-a-secret": (
         "phases/release-prepare/notes.md",
-        "Never put a secret value, token, password or internal address into the notes.",
+        "Never put a secret value, token, password, or internal host name, address or URL into the notes.",
     ),
     "notes-only-write-the-document": (
         "phases/release-prepare/notes.md",
@@ -154,7 +155,8 @@ TEXT_CLAIMS = {
     ),
     "checklist-never-holds-a-secret-value": (
         "phases/release-prepare/checklist.md",
-        "Never write a secret value into the checklist: name where a secret lives (the variable, the vault entry), "
+        "Never write a secret value, token, or internal host name, address or URL into the checklist: name where a "
+        "secret lives (the variable, the vault entry) and a host by its role (for example 'the production host'), "
         "not what it is.",
     ),
     "checklist-items-are-checkable-and-not-deleted": (
@@ -184,7 +186,8 @@ TEXT_CLAIMS = {
     ),
     "security-check-never-holds-a-secret": (
         "phases/release-prepare/security-check.md",
-        "Never write a secret value into the document.",
+        "Never write a secret value, token, or internal host name, address or URL into the document: name them by "
+        "role (for example 'the production host'), not by what they are.",
     ),
     "security-check-lists-what-was-not-checked": (
         "phases/release-prepare/security-check.md",
@@ -210,8 +213,9 @@ TEXT_CLAIMS = {
     ),
     "deploy-gate-fails-without-success-smoke-tests-or-rollback-plan": (
         D_MANIFEST,
-        "`exit[1]` fails when the deployment did not succeed, a smoke test is not green or the rollback plan "
-        "of `docs/releases/{run}-prepare.md` is missing.",
+        "`exit[1]` fails when the deployment did not succeed, a smoke test is not green, the rollback plan of "
+        "`docs/releases/{run}-prepare.md` is missing, or the log holds a secret value, token or internal host "
+        "name, address or URL.",
     ),
     "deploy-go-live-is-the-humans-manual-criterion": (
         D_MANIFEST,
@@ -255,7 +259,8 @@ TEXT_CLAIMS = {
     ),
     "deploy-step-never-holds-a-secret": (
         "phases/release-deploy/deploy.md",
-        "Never write a secret value into the log.",
+        "Never write a secret value, token, or internal host name, address or URL into the log: name them by role "
+        "(for example 'the production host'), not by what they are.",
     ),
     "deploy-step-does-not-push-or-touch-the-tracker": (
         "phases/release-deploy/deploy.md",
@@ -307,7 +312,8 @@ TEXT_CLAIMS = {
     ),
     "monitoring-never-holds-a-secret": (
         "phases/release-close/monitoring.md",
-        "Never write a secret value into the document.",
+        "Never write a secret value, token, or internal host name, address or URL into the document: name them by "
+        "role (for example 'the production host'), not by what they are.",
     ),
     "monitoring-does-not-mark-the-milestone": (
         "phases/release-close/monitoring.md",
@@ -492,6 +498,11 @@ TEXT_CLAIMS = {
         "phases/release-deploy/second-opinion.md",
         "The orchestrator puts the run id and the document path into your briefing; you have no shell to look them up.",
     ),
+    "second-opinion-doubts-a-secret-or-internal-address-in-the-log": (
+        "phases/release-deploy/second-opinion.md",
+        "A secret value, token, or internal host name, address or URL that you see in the log is a gap too: name "
+        "its log line without repeating it.",
+    ),
     "second-opinion-says-what-to-judge": (
         "phases/release-deploy/second-opinion.md",
         "Say whether the steps in the log lead to the stated version, whether each smoke test covers a main path "
@@ -563,6 +574,22 @@ def test_a_release_step_for_an_agent_without_a_shell_does_not_send_it_to_ccpr_st
     assert "ccpr status" not in _normalised(relative)
 
 
+OLD_SECRET_WORDING = {
+    "recipes/release.md": "No document holds a secret value:",
+    "phases/release-prepare/checklist.md": "Never write a secret value into the checklist",
+    "phases/release-prepare/security-check.md": "Never write a secret value into the document.",
+    "phases/release-prepare/notes.md": "password or internal address",
+    "phases/release-prepare/manifest.md": "no secret value appears in the document",
+    "phases/release-deploy/deploy.md": "Never write a secret value into the log.",
+    "phases/release-close/monitoring.md": "Never write a secret value into the document.",
+}
+
+
+@pytest.mark.parametrize("relative", sorted(OLD_SECRET_WORDING))
+def test_a_release_text_does_not_name_only_the_secret_value(relative):
+    assert OLD_SECRET_WORDING[relative] not in _normalised(relative)
+
+
 def _frontmatter(relative):
     return yaml.safe_load(extract_frontmatter((data_root() / relative).read_text(encoding="utf-8")).text)
 
@@ -632,8 +659,8 @@ def test_release_prepare_review_checks_the_security_check_completeness_and_rollb
 
     assert (
         "the release security check names what was checked and what it found, every checklist item is checked "
-        "or marked not applicable with a reason, the rollback plan names concrete steps, and no secret value "
-        "appears in the document"
+        "or marked not applicable with a reason, the rollback plan names concrete steps, and no secret value, "
+        "token or internal host name, address or URL appears in the document"
     ) in check
 
 
@@ -651,8 +678,9 @@ def test_release_deploy_review_demands_success_green_smoke_tests_and_a_rollback_
     check = " ".join(_exit(release, "release-deploy")[1].check.split())
 
     assert (
-        "the deployment succeeded, every smoke test is green, and a rollback plan is present; a deployment "
-        "that was rolled back, or a smoke test that failed, does not pass"
+        "the deployment succeeded, every smoke test is green, and a rollback plan is present, and no secret "
+        "value, token or internal host name, address or URL appears in the log; a deployment that was rolled "
+        "back, or a smoke test that failed, does not pass"
     ) in check
     assert "docs/releases/{run}-prepare.md" in check
 

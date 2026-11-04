@@ -113,7 +113,7 @@ TEXT_CLAIMS = {
     "page-checklist-items-are-checkable-and-hold-no-secret": (
         PAGE,
         "Every item is checkable; one that does not apply is marked `not applicable` with a reason. "
-        "No secret value goes into it.",
+        "No secret value, token or internal host name, address or URL goes into it.",
     ),
     "page-security-check-section": (
         PAGE,
@@ -136,7 +136,7 @@ TEXT_CLAIMS = {
         PAGE,
         "a fresh `security-master` judges that the security check names what was checked and found, every "
         "checklist item is checked or marked not applicable with a reason, the rollback plan names concrete "
-        "steps, and no secret value appears",
+        "steps, and no secret value, token or internal host name, address or URL appears",
     ),
     "page-exit0-is-first-on-purpose": (
         PAGE,
@@ -159,12 +159,13 @@ TEXT_CLAIMS = {
     "page-second-opinion-step": (
         PAGE,
         "`second-opinion`: `qa-tester` (no shell) reads the log and adds the section `Second Opinion`; every gap "
-        "becomes a line starting `Doubt:`.",
+        "becomes a line starting `Doubt:`, a secret or internal address it sees in the log included.",
     ),
     "page-deploy-gate-criteria": (
         PAGE,
         "The gate has three criteria: the four sections, a fresh `qa-tester` who judges that the deployment "
-        "succeeded, every smoke test is green and a rollback plan is present, and your confirmation of the go-live.",
+        "succeeded, every smoke test is green, a rollback plan is present and the log holds no secret value, token "
+        "or internal host name, address or URL, and your confirmation of the go-live.",
     ),
     "page-manual-go-live-goes-through-gate-manual": (
         PAGE,
