@@ -16,9 +16,10 @@ Reflect on the run and apply what it taught. Performed by the orchestrator
 directly, without asking the human about each instinct.
 
 1. Gather the evidence. Run `ccpr status --json` for `run`, `phase` and
-   `iteration`. That output does not carry the handover prose or the
-   decision texts: read them from the run file
-   `.ccpr-state/runs/<run>.md` with Read on that path. Also read the
+   `iteration`. That output names the open decisions by id and carries
+   the last gate verdict, but not the question, options and choice of a
+   decision already taken: read those from the frontmatter of the run
+   file `.ccpr-state/runs/<run>.md` with Read on that path. Also read the
    review reports this run produced (`docs/reviews/`). Then look at this session: above all the corrections
    and instructions the human gave in the conversation, and anything an
    agent got wrong more than once. What the human had to correct is

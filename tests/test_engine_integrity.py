@@ -41,8 +41,8 @@ def test_verify_accepts_frontmatter_matching_the_committed_head(project):
 
 
 def test_verify_ignores_a_body_only_edit_of_the_committed_run_file(project):
-    """The Markdown body is free-form handover prose `ccpr.engine.runs`
-    carries over verbatim regardless of who last touched it -- only the
+    """The Markdown body is empty at start and `ccpr.engine.runs` carries
+    it over unchanged regardless of who last touched it -- only the
     frontmatter is in this module's scope (see its docstring's
     "Scope"). A committed run file whose *body* changed, with the exact
     same frontmatter, still verifies.

@@ -1,6 +1,6 @@
 """The run-file lifecycle: `.ccpr-state/runs/<run>.md` is the single source of
 truth for one recipe run. YAML frontmatter is structured state (written only
-here); the Markdown body is free handover prose, carried over verbatim.
+here); the Markdown body is empty at start and carried over unchanged.
 
 Every write commits the run file at once (`start()` and `update()` via
 `gitops.commit_only()`; `close()` is an `update()` to `status: closed`, the

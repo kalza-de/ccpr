@@ -416,3 +416,29 @@ def test_gate_attempts_left_is_null_for_a_closed_run(tmp_path):
 
     assert payload["gate_attempts_left"] is None
     assert f"gate attempts: {payload['gate_attempts']}\n" in text
+
+
+def test_status_json_carries_neither_question_nor_choice_of_a_decided_decision(tmp_path):
+    import json
+
+    project_root = make_project(tmp_path)
+    run_id = _start_run(project_root)
+    decision = (
+        "decisions:\n"
+        "- id: decision-1\n"
+        "  question: Which storage layout?\n"
+        "  options:\n"
+        "  - flat\n"
+        "  - nested\n"
+        "  state: decided\n"
+        "  kind: repeat\n"
+        "  choice: nested"
+    )
+    _edit_run_file(project_root, run_id, "decisions: []", decision)
+
+    result = run_ccpr(project_root, "status", "--json")
+
+    assert result.returncode == 0
+    assert json.loads(result.stdout)["decisions_open"] == []
+    assert "Which storage layout?" not in result.stdout
+    assert "nested" not in result.stdout

@@ -12,6 +12,7 @@ ccpr package itself."
 """
 
 from ccpr.paths import data_root
+import ast
 from pathlib import Path
 
 import yaml
@@ -23,8 +24,8 @@ PHASES_DIR = data_root() / "phases"
 FORBIDDEN_SUBSTRINGS = (
     "~/.claude",
     # Unlike agents/*.md, neither "handover" nor "instinct" is banned
-    # here: ccpr.engine.runs itself documents a run file's free
-    # Markdown body as "free handover prose", and "Instinct:"/
+    # here: the word is ordinary vocabulary (a run is handed over
+    # between sessions), and "Instinct:"/
     # "Instinct-Revoked:" is this phase's own commit-trailer convention
     # (see test_retro_step_mentions_the_instinct_commit_trailer_and_its_reversal
     # below) -- a learning incorporated as a change, not the old
@@ -291,3 +292,57 @@ def test_the_p5_sprint_team_has_every_role_the_build_step_starts():
         assert role in team, role
     qa = [c for c in _frontmatter("p5-sprint", "manifest.md")["exit"] if c.get("by") == "qa-tester"]
     assert qa and all(c.get("fresh") is True for c in qa), "a judge on the team must be a fresh instance"
+
+
+def _paragraph(text, start_marker, end_marker):
+    start = text.index(start_marker)
+    return text[start : text.index(end_marker, start)]
+
+
+def test_retro_manifest_reads_the_run_record_without_handover_prose():
+    text = _read("retro", "manifest.md")
+    paragraph = " ".join(_paragraph(text, "It reads the run's record", "\n\n").split())
+
+    assert paragraph.startswith(
+        "It reads the run's record (its gate verdicts, decisions, review reports) and this session."
+    )
+    assert "handover" not in paragraph
+
+
+def test_retro_step_one_reads_decision_texts_from_the_run_file_and_the_ids_from_status():
+    text = _read("retro", "reflect.md")
+    step_one = " ".join(_paragraph(text, "1. Gather the evidence.", "\n2. Pick").split())
+
+    assert "Run `ccpr status --json` for `run`, `phase` and `iteration`." in step_one
+    assert (
+        "That output names the open decisions by id and carries the last gate verdict, but not "
+        "the question, options and choice of a decision already taken: read those from the "
+        "frontmatter of the run file `.ccpr-state/runs/<run>.md` with Read on that path."
+    ) in step_one
+    assert "handover" not in step_one
+    assert "prose" not in step_one
+
+
+def _docstrings(path):
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    nodes = [tree] + [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+    return [d for d in (ast.get_docstring(n) for n in nodes) if d]
+
+
+def test_no_shipped_text_or_run_file_docstring_promises_handover_prose():
+    src = REPO_ROOT / "src" / "ccpr"
+    shipped = [p for p in (src / "data").rglob("*") if p.is_file() and p.suffix in (".md", ".yml", ".yaml", ".json")]
+    texts = [p.read_text(encoding="utf-8") for p in shipped]
+    for module in (src / "engine" / "runs.py", src / "schema" / "run.py"):
+        texts.extend(_docstrings(module))
+
+    assert shipped
+    assert [t for t in texts if "handover prose" in " ".join(t.split())] == []
+
+
+def test_run_file_docstrings_describe_the_body_as_empty_at_start_and_carried_over_unchanged():
+    src = REPO_ROOT / "src" / "ccpr"
+    for module in (src / "engine" / "runs.py", src / "schema" / "run.py"):
+        text = " ".join(_docstrings(module)[0].split())
+
+        assert "Markdown body is empty at start and carried over unchanged" in text, module

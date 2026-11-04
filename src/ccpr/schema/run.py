@@ -1,7 +1,7 @@
 """Per-run state file schema.
 
 Written only by the engine; the frontmatter below is the machine part,
-the Markdown body is free handover prose for the next session/agent.
+the Markdown body is empty at start and carried over unchanged.
 """
 
 from dataclasses import dataclass, field

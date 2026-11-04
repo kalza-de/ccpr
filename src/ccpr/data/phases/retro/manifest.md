@@ -48,8 +48,8 @@ inherit it only because they declare the same `may_change`.
 
 ## What it reads and what it writes
 
-It reads the run's record (its handover prose, gate verdicts, decisions,
-review reports) and this session. It writes 0-3 instincts, each to exactly
+It reads the run's record (its gate verdicts, decisions, review
+reports) and this session. It writes 0-3 instincts, each to exactly
 one target:
 
 - knowledge one specific agent needs goes into that agent's
