@@ -47,7 +47,10 @@ nothing in another recipe starts it.
   when the milestone is released, checked by `workitems: milestone-released`.
 - **Deployment is the project's own way.** The recipe prescribes no tool, host
   or pipeline. `devops` follows what the project already does and writes down
-  what it did.
+  what it did. The version tag is created by you or by the project's own
+  pipeline, not by an agent: an agent never pushes, so where the project deploys
+  by pushing a tag, you or the pipeline push it and `devops` takes the
+  deployment from there.
 - **No definition of done of its own.** The recipe declares no `dod`: the
   gates of `release-prepare` and `release-close` already check the milestone,
   so a final check would only repeat them. The definition-of-done gate after `retro`

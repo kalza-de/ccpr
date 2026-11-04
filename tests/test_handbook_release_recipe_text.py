@@ -275,6 +275,16 @@ TEXT_CLAIMS = {
     ),
     "page-use-something-else-to-fix-one-bug": (PAGE, "| | You want to fix one bug: [bugfix](bugfix.md) |"),
     "page-retro-runs-like-in-the-other-recipes": (PAGE, "Then `retro` runs like in the other recipes."),
+    "page-tag-pitfall-the-tag-is-not-made-by-an-agent": (
+        PAGE,
+        "**The version tag is not made by an agent.** You or the project's own pipeline create and push it.",
+    ),
+    "page-tag-pitfall-devops-never-pushes": (PAGE, "`devops` never pushes,"),
+    "page-tag-pitfall-a-tag-triggered-deploy": (
+        PAGE,
+        "so where the project deploys by pushing a tag, you or the pipeline push it and `devops` takes the "
+        "deployment from there.",
+    ),
     "page-open-item-pitfall": (
         PAGE,
         "**An open item blocks the first gate.** Finish it or set it to `wont-do`, then gate again.",

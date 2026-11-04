@@ -11,6 +11,7 @@ constraints:
   - "If a smoke test fails on staging, roll back as the rollback plan in docs/releases/<run>-prepare.md says, and record the failure and the rollback in `## Status`."
   - "Never write a secret value, token, or internal host name, address or URL into the log: name them by role (for example 'the production host'), not by what they are."
   - "Do not push, do not run engine transitions and do not change work items or the milestone."
+  - "Do not create or push the version tag: where the project's own way starts with a tag, the human or the project's pipeline creates and pushes it, and you take the deployment from there."
   - "Write only the sections named below; `deploy-production` adds `## Production` and `## Status`, `second-opinion` adds `## Second Opinion`."
 ---
 Deploy the release to staging and write `docs/releases/<run>-deploy.md` (the run id is

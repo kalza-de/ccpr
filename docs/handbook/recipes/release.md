@@ -131,6 +131,10 @@ milestone is released. Then `retro` runs like in the other recipes.
 
 ## Pitfalls
 
+- **The version tag is not made by an agent.** You or the project's own
+  pipeline create and push it. `devops` never pushes, so where the project
+  deploys by pushing a tag, you or the pipeline push it and `devops` takes the
+  deployment from there.
 - **An open item blocks the first gate.** Finish it or set it to `wont-do`,
   then gate again.
 - **`pass-with-conditions` is not for a failed deployment.** See Deploy.

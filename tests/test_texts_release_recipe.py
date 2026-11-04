@@ -653,6 +653,24 @@ TEXT_CLAIMS = {
         "phases/release-deploy/deploy-production.md",
         'The `second-opinion` step adds `## Second Opinion`; leave it out here.',
     ),
+    "staging-step-leaves-the-version-tag-to-the-human-or-the-pipeline": (
+        "phases/release-deploy/deploy-staging.md",
+        "Do not create or push the version tag: where the project's own way starts with a tag, the human or the project's pipeline creates and pushes it, and you take the deployment from there.",
+    ),
+    "production-step-leaves-the-version-tag-to-the-human-or-the-pipeline": (
+        "phases/release-deploy/deploy-production.md",
+        "Do not create or push the version tag: where the project's own way starts with a tag, the human or the project's pipeline creates and pushes it, and you take the deployment from there.",
+    ),
+    "recipe-the-tag-is-made-by-the-human-or-the-pipeline-not-an-agent": (
+        RECIPE,
+        "The version tag is created by you or by the project's own pipeline, not by an agent:",
+    ),
+    "recipe-an-agent-never-pushes": (RECIPE, "an agent never pushes,"),
+    "recipe-a-tag-triggered-deploy-is-started-by-the-human-or-the-pipeline": (
+        RECIPE,
+        "so where the project deploys by pushing a tag, you or the pipeline push it and `devops` takes the "
+        "deployment from there.",
+    ),
     "recipe-rule-title-no-production-deploy-without-the-go-ahead": (
         RECIPE,
         '- **No production deploy without your go-ahead.**',
