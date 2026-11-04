@@ -948,6 +948,14 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         self._request(self._bundle_values_path(_FIELD_FIX_VERSIONS), method="POST", body=body)
         return milestone
 
+    @staticmethod
+    def _fix_version_entries(values):
+        entries = _expect_list(values, f"the {_FIELD_FIX_VERSIONS!r} bundle values")
+        for entry in entries:
+            if not isinstance(entry, dict) or "name" not in entry or "id" not in entry:
+                raise _unexpected_shape(f"the {_FIELD_FIX_VERSIONS!r} bundle values")
+        return entries
+
     def release_milestone(self, name):
         if self._config.milestone_mode == "human":
             raise WorkItemValidationError(
@@ -957,7 +965,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
 
         values_path = self._bundle_values_path(_FIELD_FIX_VERSIONS)
         values = self._request(f"{values_path}?fields=id,name,description,releaseDate,released")
-        current = next((v for v in (values or []) if v["name"] == name), None)
+        current = next((v for v in self._fix_version_entries(values) if v["name"] == name), None)
         if current is None:
             raise WorkItemValidationError(f"milestone: unknown milestone {name!r}")
         if current.get("released") is True:

@@ -1294,6 +1294,35 @@ def test_release_milestone_in_engine_mode_rejects_an_already_released_one_withou
     assert fake.bundle_value_updates == []
 
 
+def _provider_answering_fix_versions_with(fake, tmp_path, answer):
+    def request_json(url, *, token, method="GET", body=None, timeout=10):
+        if method == "GET" and "/bundle/values" in url:
+            return answer
+        return fake(url, token=token, method=method, body=body, timeout=timeout)
+
+    return YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=request_json)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [{"name": "v1", "id": "v-1"}, [{"name": "v1"}], ["v1"]],
+    ids=["non-list", "entry-without-id", "entry-not-a-mapping"],
+)
+def test_release_milestone_with_a_malformed_fix_version_answer_raises_work_item_error_and_posts_nothing(
+    fake, tmp_path, answer
+):
+    malformed = _provider_answering_fix_versions_with(fake, tmp_path, answer)
+
+    with pytest.raises(WorkItemError) as exc_info:
+        malformed.release_milestone("v1")
+
+    assert str(exc_info.value) == (
+        "unexpected response from the youtrack tracker: the 'Fix versions' bundle values "
+        "do not have the expected shape"
+    )
+    assert fake.bundle_value_updates == []
+
+
 def test_release_milestone_in_human_mode_refuses_and_sends_no_request(fake, tmp_path):
     fake.bundle_values["Fix versions"] = [{"id": "v-1", "name": "v1"}]
     human_provider = YouTrackWorkItemProvider(
