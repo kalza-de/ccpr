@@ -101,7 +101,7 @@ per write, containing only the files that write touched. ccpr never pushes.
 | --- | --- | --- |
 | `.ccpr-state/runs/<recipe>-<4 hex>.md` | One file per run. The frontmatter is the state (phase, iteration, steps done, decisions, last gate verdict, work item, sprint and `sprint_base` (the branch the sprint branch was created from), base commits, `ccpr_version`). The body is empty at start; the engine carries it over unchanged. | The engine only |
 | `.ccpr-state/workitems/wi-<6 hex>.md` | One work item per file (frontmatter plus body). `files` provider only. | `ccpr item ...` |
-| `.ccpr-state/milestones.yml` | All milestones. `files` provider only. | `ccpr milestone add` |
+| `.ccpr-state/milestones.yml` | All milestones, each with a `released` flag (`false` when the key is missing). `files` provider only. | `ccpr milestone add`, `ccpr milestone release` |
 | `.ccpr-state/sprints.yml` | Known sprints (`<KEY> Sprint <N>`). `files` provider only. Committed on the branch that is checked out when `ccpr sprint start` runs (the base branch); the run file and everything after it go to `sprint/<sprint name>`. | `ccpr sprint start` |
 | `.ccpr-state/inbox/entries/<fingerprint>.md` | One validated, de-duplicated finding. The id is a 16-character hash. | `ccpr inbox ingest`, `ccpr inbox resolve` |
 | `.ccpr-state/inbox/rejected/<name>.md` and `<name>.md.reason` | A malformed finding and why it was rejected. Nothing is dropped silently. | `ccpr inbox ingest` |
@@ -350,7 +350,7 @@ The work item provider is set in `ccpr.config.yml` under
 | | `files` | `youtrack` |
 | --- | --- | --- |
 | Work items | Files under `.ccpr-state/workitems/` | Issues in the tracker |
-| Milestones | `.ccpr-state/milestones.yml` | In the tracker (Fix versions) |
+| Milestones | `.ccpr-state/milestones.yml`, with a `released` flag | In the tracker (Fix versions); `milestone release` sets the Fix version's released flag |
 | Sprints | `.ccpr-state/sprints.yml` | In the tracker, in a multi-version field (`sprint_field`, default `Sprints`) |
 | Assignees | None | The login from your credentials entry |
 | Dependencies | `depends_on` list in the item frontmatter | The built-in `Depend` link type, which must exist in the tracker |

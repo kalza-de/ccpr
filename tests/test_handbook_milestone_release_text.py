@@ -1,0 +1,98 @@
+"""Pins the handbook text for `ccpr milestone release` and the `released` flag.
+
+Each claim names the behaviour test that backs it:
+
+- `[released]` marker and `released` key of `list`:
+  test_commands_workitem_cmd.py::test_milestone_list_marks_a_released_milestone_and_json_has_the_key
+- `files` stores `released: true`:
+  test_engine_workitems.py::test_release_milestone_stores_released_true_and_returns_the_milestone
+- `files` commit subject:
+  test_cli_engine_state_commits.py::test_milestone_release_commits_milestones_yml
+- `youtrack` engine mode sets the Fix version released:
+  test_engine_workitems_youtrack.py::test_release_milestone_in_engine_mode_posts_released_true_to_the_fix_version
+- human mode refuses, no request, exit 1:
+  test_commands_workitem_cmd.py::test_milestone_release_with_youtrack_in_human_mode_exits_1_names_the_tracker_and_sends_no_request
+- unknown / already released, exit 1, nothing written:
+  test_commands_workitem_cmd.py::test_milestone_release_of_an_unknown_milestone_is_an_engine_error_and_writes_nothing
+  test_commands_workitem_cmd.py::test_milestone_release_of_a_released_milestone_is_an_engine_error_and_writes_nothing
+- `roadmap --json` key:
+  test_commands_roadmap_cmd.py::test_roadmap_json_shows_whether_a_milestone_is_released
+- missing key reads as not released:
+  test_engine_workitems.py::test_a_milestones_file_without_the_released_key_loads_as_not_released
+- the command is a writing one (not in the read-only list):
+  test_commands_workitem_cmd.py::test_milestone_release_is_not_a_read_only_command
+"""
+
+from pathlib import Path
+
+DOCS = Path(__file__).resolve().parent.parent / "docs"
+
+
+def _flat(text):
+    return " ".join(text.split())
+
+
+def _milestone_section():
+    text = (DOCS / "handbook" / "commands.md").read_text(encoding="utf-8")
+    start = text.index("### `ccpr milestone`")
+    end = text.index("### `ccpr roadmap`", start)
+    return _flat(text[start:end])
+
+
+def test_commands_handbook_describes_milestone_release_and_the_list_marker():
+    section = _milestone_section()
+
+    assert "ccpr milestone release [--json] <name>" in section
+    assert (
+        "`list` is read-only; it marks a released milestone with `[released]`, and its `--json` has a "
+        "`released` key per milestone."
+    ) in section
+
+
+def test_commands_handbook_describes_what_release_stores_per_provider():
+    section = _milestone_section()
+
+    assert (
+        "With `files` it stores `released: true` in `.ccpr-state/milestones.yml` and commits "
+        "`chore(ccpr): milestone <name> release`."
+    ) in section
+    assert (
+        "With `youtrack` and `milestone_mode: engine` it sets the Fix version released in the tracker."
+    ) in section
+
+
+def test_commands_handbook_describes_the_refusals_of_release():
+    section = _milestone_section()
+
+    assert (
+        "With `milestone_mode: human` it refuses, sends no request and exits `1`; mark the Fix version "
+        "released in the tracker instead."
+    ) in section
+    assert (
+        "An unknown or an already released milestone is refused with exit `1` and nothing is written."
+    ) in section
+
+
+def test_commands_handbook_says_roadmap_json_carries_the_released_key():
+    assert "The `released` key of `ccpr roadmap --json` follows the same flag." in _milestone_section()
+
+
+def test_commands_handbook_classifies_milestone_release_with_milestone_add():
+    text = (DOCS / "handbook" / "commands.md").read_text(encoding="utf-8")
+
+    assert (
+        "| `item add`, `item set`, `milestone add`, `milestone release` | main session or a human terminal | request |"
+    ) in text
+
+
+def test_storage_handbook_describes_the_released_flag():
+    text = (DOCS / "handbook" / "storage.md").read_text(encoding="utf-8")
+
+    assert (
+        "| All milestones, each with a `released` flag (`false` when the key is missing). `files` provider only. "
+        "| `ccpr milestone add`, `ccpr milestone release` |"
+    ) in text
+    assert (
+        "| Milestones | `.ccpr-state/milestones.yml`, with a `released` flag | In the tracker (Fix versions); "
+        "`milestone release` sets the Fix version's released flag |"
+    ) in text

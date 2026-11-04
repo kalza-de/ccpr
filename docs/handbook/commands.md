@@ -114,7 +114,7 @@ request in the agent and step texts, not enforced:
 | `decide`, `runs abandon`, `gate-manual`, `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
 | `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
-| `item add`, `item set`, `milestone add` | main session or a human terminal | request |
+| `item add`, `item set`, `milestone add`, `milestone release` | main session or a human terminal | request |
 | `item ask` | every role | request |
 | `item resolve` | `senior-developer` and the main session | request |
 | `item accept`, `item reject` | main session | request |
@@ -1017,10 +1017,22 @@ orchestrator runs all four.
 ```
 ccpr milestone add [--target <YYYY-MM-DD>] [--description <text>] <name>
 ccpr milestone list [--json]
+ccpr milestone release [--json] <name>
 ```
 
 Project-wide milestones. `add` refuses an existing name and commits
-`chore(ccpr): milestone <name> add` (`files`). `list` is read-only.
+`chore(ccpr): milestone <name> add` (`files`). `list` is read-only; it marks a
+released milestone with `[released]`, and its `--json` has a `released` key per
+milestone.
+
+`release` marks a milestone released. With `files` it stores `released: true`
+in `.ccpr-state/milestones.yml` and commits `chore(ccpr): milestone <name>
+release`. With `youtrack` and `milestone_mode: engine` it sets the Fix version
+released in the tracker. With `milestone_mode: human` it refuses, sends no
+request and exits `1`; mark the Fix version released in the tracker instead.
+An unknown or an already released milestone is refused with exit `1` and
+nothing is written. The `released` key of `ccpr roadmap --json` follows the
+same flag.
 
 ### `ccpr roadmap`
 
