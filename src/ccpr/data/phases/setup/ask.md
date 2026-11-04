@@ -32,10 +32,25 @@ Ask about, in one focused round rather than one message per field:
    the repo config holds `instance`, `project`, the maps,
    `milestone_mode` and `sprint_field`, never the token source.
 
-   Since IC-58, `youtrack` also needs a complete `type_map`/
-   `state_map`/`priority_map` (ccpr value -> tracker value) before the
-   provider will construct at all -- `YouTrackWorkItemProvider` refuses
-   an incomplete one loudly rather than guessing. `state_map` may
+   For `youtrack`, also ask for the human's own tracker login -- optional,
+   so the human may skip it. Work items are assigned to it when a run
+   starts with `--work-item` (`ccpr runs start`) and on `ccpr item set
+   --state in-progress`; without a login nothing is assigned and those
+   commands print a hint. Record it as `login` under the answers file's
+   `youtrack_credentials`: like the token source it goes only to the
+   user-local credentials file, never to `ccpr.config.yml`. It must be
+   non-empty without leading or trailing whitespace and at most 100
+   characters; it is not checked against the tracker. A write that leaves
+   it out keeps the login already filed for that instance.
+
+   Since IC-58, `youtrack` needs a `type_map`, `state_map` and
+   `priority_map` (ccpr value -> tracker value) to construct:
+   `YouTrackWorkItemProvider` refuses a missing map, an empty tracker value
+   or empty list, and a tracker value under two ccpr values, loudly
+   rather than guessing. The maps need not be complete: a ccpr value
+   without an entry fails only when it is written, and a tracker value
+   that no ccpr value maps to fails only when an item carrying it is
+   read. `state_map` may
    leave `ready` out: it is only needed once `ccpr item set --state
    ready` is used (setting it without a mapping fails with a hint),
    which the sprint flow's `start` step does for every confirmed item,
