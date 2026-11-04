@@ -206,6 +206,19 @@ def test_dod_milestone_done_requires_a_milestone_mode_that_is_not_none():
     assert any("milestone-done" in i.reason and "milestone.mode" in i.reason for i in issues)
 
 
+def test_dod_milestone_released_requires_a_milestone_mode_that_is_not_none():
+    data = {
+        **VALID,
+        "milestone": {"mode": "none"},
+        "dod": [{"type": "workitems", "check": "milestone-released"}],
+    }
+
+    instance, issues = load_dataclass(data, Recipe)
+
+    assert instance is None
+    assert any("milestone-released" in i.reason and "milestone.mode" in i.reason for i in issues)
+
+
 def test_dod_milestone_exists_needs_neither_a_work_item_nor_a_milestone():
     data = {
         **VALID,

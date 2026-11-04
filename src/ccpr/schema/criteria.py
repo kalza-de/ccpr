@@ -78,6 +78,8 @@ class WorkItemsCriterion:
     - `epic-done`: no open item remains in the run's epic (the run's
       `work_item`, which must itself be of type `epic`).
     - `milestone-done`: no open item remains with the run's milestone.
+    - `milestone-released`: the run's milestone is marked released (see
+      `ccpr milestone release`).
     - `milestone-exists`: at least one milestone exists.
     - `epic-planned`: every item in the run's epic has a milestone.
     - `epic-bound`: the run has a work item bound (at `runs start` or later
@@ -100,6 +102,7 @@ class WorkItemsCriterion:
     check: Literal[
         "epic-done",
         "milestone-done",
+        "milestone-released",
         "milestone-exists",
         "epic-planned",
         "epic-bound",
@@ -188,6 +191,7 @@ def workitems_check_requires_epic_work_item(check):
 
 def workitems_check_requires_milestone(check):
     """True if this `WorkItemsCriterion` check needs the run's own
-    `milestone` (`milestone-done`); `milestone-exists` needs neither.
+    `milestone` (`milestone-done`, `milestone-released`); `milestone-exists`
+    needs neither.
     """
-    return check == "milestone-done"
+    return check in ("milestone-done", "milestone-released")

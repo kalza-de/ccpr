@@ -224,3 +224,12 @@ def test_workitems_criterion_loads_the_sprint_checks(check):
 def test_the_sprint_checks_need_an_epic_work_item_but_no_milestone(check):
     assert workitems_check_requires_epic_work_item(check)
     assert not workitems_check_requires_milestone(check)
+
+
+def test_workitems_criterion_loads_milestone_released_and_it_needs_a_milestone_but_no_epic():
+    instance, issues = load_dataclass({"type": "workitems", "check": "milestone-released"}, WorkItemsCriterion)
+
+    assert issues == []
+    assert instance == WorkItemsCriterion(type="workitems", check="milestone-released")
+    assert workitems_check_requires_milestone("milestone-released")
+    assert not workitems_check_requires_epic_work_item("milestone-released")

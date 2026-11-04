@@ -560,6 +560,20 @@ def test_start_refuses_an_optional_milestone_omitted_when_the_dod_needs_one(proj
     assert runs.list_open(project).runs == []
 
 
+def test_start_refuses_an_optional_milestone_omitted_when_the_dod_needs_it_released(project, ccpr_root):
+    resolution = make_resolution(
+        "bugfix",
+        ["p5-implementation"],
+        milestone_mode="optional",
+        dod=[WorkItemsCriterion(type="workitems", check="milestone-released")],
+    )
+
+    with pytest.raises(runs.MilestoneModeError):
+        runs.start(resolution, "bugfix", project)
+
+    assert runs.list_open(project).runs == []
+
+
 def test_start_raises_when_the_milestone_does_not_exist(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], milestone_mode="optional")
 

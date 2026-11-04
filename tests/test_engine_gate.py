@@ -2404,6 +2404,64 @@ def test_evaluate_workitems_milestone_done_reports_the_full_criterion_result(pro
     )
 
 
+def _released_check_resolution():
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-released")])
+    return _resolution("pb", ["review"], {"review": manifest}, milestone_mode="optional")
+
+
+def test_evaluate_workitems_milestone_released_fails_when_the_milestone_is_not_released(project, ccpr_root):
+    FilesWorkItemProvider(project).create_milestone("release-1")
+    resolution = _released_check_resolution()
+    state = runs.start(
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    report = evaluate_report(resolution, project, state.run, _config())
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "workitems", "fail", detail="milestone 'release-1': not released yet"
+    )
+
+
+def test_evaluate_workitems_milestone_released_passes_when_the_milestone_is_released(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    resolution = _released_check_resolution()
+    state = runs.start(
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    provider.release_milestone("release-1")
+
+    report = evaluate_report(resolution, project, state.run, _config())
+
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "workitems", "pass", detail="milestone 'release-1': released"
+    )
+
+
+def test_evaluate_workitems_milestone_released_fails_when_the_run_has_no_milestone(project, ccpr_root):
+    state = runs.start(_resolution("pb", ["review"], {"review": _manifest("review")}), "pb", project)
+
+    report = evaluate_report(_released_check_resolution(), project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "no milestone" in report.criteria[0].detail
+
+
+def test_evaluate_workitems_milestone_released_fails_when_the_milestone_no_longer_exists(project, ccpr_root):
+    FilesWorkItemProvider(project).create_milestone("release-1")
+    resolution = _released_check_resolution()
+    state = runs.start(
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+    (project / ".ccpr-state" / "milestones.yml").write_text("milestones: []\n", encoding="utf-8")
+
+    report = evaluate_report(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "fail"
+    assert "milestone 'release-1' not found" in report.criteria[0].detail
+
+
 def test_evaluate_workitems_milestone_exists_reports_the_full_criterion_result(project, ccpr_root):
     FilesWorkItemProvider(project).create_milestone("release-1")
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-exists")])

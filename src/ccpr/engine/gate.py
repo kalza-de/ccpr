@@ -620,6 +620,21 @@ def _check_milestone_done(criterion_id, run_state, provider, scope):
     return CriterionResult(criterion_id, "workitems", "pass", detail=f"milestone {milestone!r}: no open items")
 
 
+def _check_milestone_released(
+    criterion_id, run_state, provider, scope
+):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
+    """`pass` iff the run's milestone is marked released in the tracker."""
+    milestone, detail = _resolve_milestone(run_state, provider)
+    if detail is not None:
+        return CriterionResult(criterion_id, "workitems", "fail", detail=detail)
+
+    if not next(m for m in provider.list_milestones() if m.name == milestone).released:
+        return CriterionResult(
+            criterion_id, "workitems", "fail", detail=f"milestone {milestone!r}: not released yet"
+        )
+    return CriterionResult(criterion_id, "workitems", "pass", detail=f"milestone {milestone!r}: released")
+
+
 def _check_milestone_exists(
     criterion_id, run_state, provider, scope
 ):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
@@ -752,6 +767,7 @@ def _check_sprint_done(criterion_id, run_state, provider, scope):  # noqa: ARG00
 _WORKITEMS_CHECKS = {
     "epic-done": _check_epic_done,
     "milestone-done": _check_milestone_done,
+    "milestone-released": _check_milestone_released,
     "milestone-exists": _check_milestone_exists,
     "epic-planned": _check_epic_planned,
     "epic-bound": _check_epic_bound,
