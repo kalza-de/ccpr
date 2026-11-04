@@ -21,6 +21,11 @@ mismatch, runner stops).
 | Config | `ccpr.config.yml` in the project root, if present. One that exists but is invalid makes every engine command fail with exit `1`. None at all is fine. |
 | `--json` | Machine-readable output with stable keys, where the flag exists. Not on `check`, `start`, `sprint run` and `config propose-mappings`. |
 
+With `--json`, a refusal, an error or "nothing to do" prints one line on
+stderr and no JSON on stdout, for example `status` without an open run (exit
+`3`) or `gate` when no gate is due (exit `1`). The exit code says which case
+it was, see [exit codes](#exit-codes).
+
 The session-start hook exports `CCPR_SESSION_ID`; in a plain terminal it is
 not set. `--run` only matters for commands that act on an existing run:
 `status`, `next`, `step done`, `outcome`, `gate`, `gate-manual`, `decide`, `runs bind`
