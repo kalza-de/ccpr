@@ -9,8 +9,9 @@ constraints:
   - "Never write a secret value into the document."
   - "Do not invent findings: what you could not check is listed as `Not checked:` with the reason."
 ---
-Add `## Security Check` as the last section of `docs/releases/<run>-prepare.md`
-(the run id is `ccpr status --json`'s `run` field).
+Add `## Security Check` as the last section of `docs/releases/<run>-prepare.md`.
+The orchestrator puts the run id and the document path into your briefing; you
+have no shell to look them up.
 
 1. Read the checklist and the release notes.
 2. Check what this release changes against security: new or changed

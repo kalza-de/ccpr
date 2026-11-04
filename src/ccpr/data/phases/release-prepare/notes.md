@@ -9,8 +9,9 @@ constraints:
   - "Never put a secret value, token, password or internal address into the notes."
   - "Do not run engine transitions, do not push and do not change work items: you only write the document."
 ---
-Write `docs/releases/<run>-release-notes.md` (the run id is `ccpr status --json`'s
-`run` field) for the milestone of this run.
+Write `docs/releases/<run>-release-notes.md` for the milestone of this run.
+The orchestrator puts the run id and the document path into your briefing; you
+have no shell to look them up.
 
 1. Read the listing of the milestone's items from your briefing. It comes from
    `ccpr item list --milestone <name>`. For an item whose line does not say

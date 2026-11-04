@@ -13,6 +13,8 @@ constraints:
 ---
 Read `docs/releases/<run>-deploy.md` against the rollback plan of
 `docs/releases/<run>-prepare.md` and add `## Second Opinion` as the last section.
+The orchestrator puts the run id and the document path into your briefing; you
+have no shell to look them up.
 
 Say whether the steps in the log lead to the stated version, whether each
 smoke test covers a main path and its result is credible from what the log

@@ -57,6 +57,10 @@ items (`ccpr item list --milestone <name>`). Three steps, in this order:
 3. `security-check`: `security-master` adds the section `Security Check` to
    the same document.
 
+The orchestrator also puts the run id and the document path into the briefing
+of every agent without a shell: `tech-writer`, `security-master` and, in
+Deploy, `qa-tester`.
+
 The gate has four criteria:
 
 | Criterion | What it checks |

@@ -380,10 +380,13 @@ TEXT_CLAIMS = {
         "`security-master` wrote the security check, so it is on the team.",
     ),
     # -- release-prepare steps
-    "notes-intro-names-the-document-and-the-run-id-source": (
+    "notes-intro-names-the-document": (
         "phases/release-prepare/notes.md",
-        "Write `docs/releases/<run>-release-notes.md` (the run id is `ccpr status --json`'s `run` field) for the "
-        "milestone of this run.",
+        "Write `docs/releases/<run>-release-notes.md` for the milestone of this run.",
+    ),
+    "notes-run-id-and-path-come-from-the-briefing": (
+        "phases/release-prepare/notes.md",
+        "The orchestrator puts the run id and the document path into your briefing; you have no shell to look them up.",
     ),
     "notes-step-1-reads-the-listing-from-the-briefing": (
         "phases/release-prepare/notes.md",
@@ -426,8 +429,11 @@ TEXT_CLAIMS = {
     ),
     "security-check-intro-adds-the-last-section-of-the-prepare-document": (
         "phases/release-prepare/security-check.md",
-        "Add `## Security Check` as the last section of `docs/releases/<run>-prepare.md` (the run id is "
-        "`ccpr status --json`'s `run` field).",
+        "Add `## Security Check` as the last section of `docs/releases/<run>-prepare.md`.",
+    ),
+    "security-check-run-id-and-path-come-from-the-briefing": (
+        "phases/release-prepare/security-check.md",
+        "The orchestrator puts the run id and the document path into your briefing; you have no shell to look them up.",
     ),
     "security-check-step-1-reads-checklist-and-notes": (
         "phases/release-prepare/security-check.md",
@@ -481,6 +487,10 @@ TEXT_CLAIMS = {
         "phases/release-deploy/second-opinion.md",
         "Read `docs/releases/<run>-deploy.md` against the rollback plan of `docs/releases/<run>-prepare.md` and "
         "add `## Second Opinion` as the last section.",
+    ),
+    "second-opinion-run-id-and-path-come-from-the-briefing": (
+        "phases/release-deploy/second-opinion.md",
+        "The orchestrator puts the run id and the document path into your briefing; you have no shell to look them up.",
     ),
     "second-opinion-says-what-to-judge": (
         "phases/release-deploy/second-opinion.md",
@@ -539,6 +549,18 @@ def test_release_text_claim(claim):
     relative, phrase = TEXT_CLAIMS[claim]
 
     assert _normalised(relative).count(phrase) == 1
+
+
+SHELLLESS_STEPS = [
+    "phases/release-prepare/notes.md",
+    "phases/release-prepare/security-check.md",
+    "phases/release-deploy/second-opinion.md",
+]
+
+
+@pytest.mark.parametrize("relative", SHELLLESS_STEPS)
+def test_a_release_step_for_an_agent_without_a_shell_does_not_send_it_to_ccpr_status(relative):
+    assert "ccpr status" not in _normalised(relative)
 
 
 def _frontmatter(relative):

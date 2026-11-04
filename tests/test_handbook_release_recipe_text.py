@@ -119,6 +119,11 @@ TEXT_CLAIMS = {
         PAGE,
         "`security-check`: `security-master` adds the section `Security Check` to the same document.",
     ),
+    "page-orchestrator-briefs-the-run-id-to-agents-without-a-shell": (
+        PAGE,
+        "The orchestrator also puts the run id and the document path into the briefing of every agent without a "
+        "shell: `tech-writer`, `security-master` and, in Deploy, `qa-tester`.",
+    ),
     "page-prepare-gate-has-four-criteria": (PAGE, "The gate has four criteria:"),
     "page-exit0-is-milestone-done-and-names-open-items": (
         PAGE,
