@@ -77,8 +77,8 @@ def test_write_example_carries_an_optional_login_under_the_credentials_answer():
     text = open(WRITE, encoding="utf-8").read()
     [example] = re.findall(r"```yaml\n(.*?)```", text, re.S)
 
-    assert "    login: jdoe                   # optional: your tracker login" in example
-    assert example.index("youtrack_credentials:") < example.index("login: jdoe")
+    assert "    login: your-login             # optional: your tracker login" in example
+    assert example.index("youtrack_credentials:") < example.index("login: your-login")
 
 
 def test_the_write_example_login_lands_in_the_youtrack_credentials_of_the_parsed_answers(tmp_path):
@@ -89,7 +89,7 @@ def test_the_write_example_login_lands_in_the_youtrack_credentials_of_the_parsed
 
     document = load_yaml_document(answers, SetupAnswers).document
 
-    assert document.youtrack_credentials.login == "jdoe"
+    assert document.youtrack_credentials.login == "your-login"
 
 
 def _git_project(tmp_path):

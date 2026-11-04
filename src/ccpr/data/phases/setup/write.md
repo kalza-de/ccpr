@@ -44,7 +44,7 @@ orchestrator directly.
    youtrack_credentials:           # goes to the user-local credentials file
      base_url: https://youtrack.example.com
      token_env: YOUTRACK_TOKEN     # or `token_file: <path>` -- exactly one
-     login: jdoe                   # optional: your tracker login
+     login: your-login             # optional: your tracker login
      allow_insecure_http: false
    ```
 
