@@ -56,7 +56,9 @@ There is no mechanism of its own for it. A failed deployment, rolled back,
 makes `exit[1]` fail, and that is an ordinary failed gate attempt. `devops`
 then fixes the cause or redeploys outside any step and updates the log, and the
 gate runs again with a fresh judge. The third failed attempt in a row opens a
-decision: `retry` or `abort`.
+decision: `retry`, `pass-with-conditions` or `abort`. A failed deployment is
+`retry` or `abort`; `pass-with-conditions` would go live without a successful
+deployment.
 
 ## Judge: `exit[1]` needs `fresh: true`
 

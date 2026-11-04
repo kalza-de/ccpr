@@ -46,7 +46,8 @@ nothing in another recipe starts it.
   what it did.
 - **No definition of done of its own.** The recipe declares no `dod`: the
   gates of `release-prepare` and `release-close` already check the milestone,
-  so a final check would only repeat them.
+  so a final check would only repeat them. The definition-of-done gate after `retro`
+  has no criteria and passes.
 
 ## What it does not do
 

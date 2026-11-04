@@ -56,7 +56,8 @@ TEXT_CLAIMS = {
     "recipe-has-no-dod": (
         RECIPE,
         "The recipe declares no `dod`: the gates of `release-prepare` and `release-close` already check "
-        "the milestone, so a final check would only repeat them.",
+        "the milestone, so a final check would only repeat them. The definition-of-done gate after `retro` has no "
+        "criteria and passes.",
     ),
     "recipe-leaves-out-gtm-legal-and-operations": (
         RECIPE,
@@ -204,7 +205,13 @@ TEXT_CLAIMS = {
     "deploy-failure-fixed-outside-a-step-then-fresh-judge": (
         D_MANIFEST,
         "`devops` then fixes the cause or redeploys outside any step and updates the log, and the gate runs "
-        "again with a fresh judge. The third failed attempt in a row opens a decision: `retry` or `abort`.",
+        "again with a fresh judge. The third failed attempt in a row opens a decision: `retry`, "
+        "`pass-with-conditions` or `abort`.",
+    ),
+    "deploy-failure-is-retry-or-abort-never-pass-with-conditions": (
+        D_MANIFEST,
+        "A failed deployment is `retry` or `abort`; `pass-with-conditions` would go live without a successful "
+        "deployment.",
     ),
     "deploy-judge-must-be-fresh": (
         D_MANIFEST,
