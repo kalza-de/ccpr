@@ -643,6 +643,63 @@ def test_milestone_list_marks_a_released_milestone_and_json_has_the_key(project,
     assert by_name["v2"]["released"] is False
 
 
+def test_milestone_release_marks_it_released_in_list(project, capsys):
+    run_milestone(project, "add", "v1")
+    capsys.readouterr()
+
+    exit_code = run_milestone(project, "release", "v1")
+
+    assert exit_code == 0
+    assert capsys.readouterr().out == "v1 [released]\n"
+    run_milestone(project, "list")
+    assert capsys.readouterr().out.splitlines()[1:] == ["  v1 [released]"]
+
+
+def test_milestone_release_json_prints_the_milestone(project, capsys):
+    run_milestone(project, "add", "v1", "--target", "2030-01-01")
+    capsys.readouterr()
+
+    exit_code = run_milestone(project, "release", "v1", "--json")
+
+    assert exit_code == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "name": "v1", "target": "2030-01-01", "description": None, "released": True
+    }
+
+
+def test_milestone_release_of_an_unknown_milestone_is_an_engine_error_and_writes_nothing(project, capsys):
+    run_milestone(project, "add", "v1")
+    capsys.readouterr()
+    path = project / ".ccpr-state" / "milestones.yml"
+    before = path.read_text(encoding="utf-8")
+
+    exit_code = run_milestone(project, "release", "v9")
+
+    assert exit_code == 1
+    assert "unknown milestone 'v9'" in capsys.readouterr().err
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_milestone_release_of_a_released_milestone_is_an_engine_error_and_writes_nothing(project, capsys):
+    run_milestone(project, "add", "v1")
+    run_milestone(project, "release", "v1")
+    capsys.readouterr()
+    path = project / ".ccpr-state" / "milestones.yml"
+    before = path.read_text(encoding="utf-8")
+
+    exit_code = run_milestone(project, "release", "v1")
+
+    assert exit_code == 1
+    assert "milestone 'v1' is already released" in capsys.readouterr().err
+    assert path.read_text(encoding="utf-8") == before
+
+
+def test_milestone_release_is_not_a_read_only_command():
+    from ccpr import cli
+
+    assert "release" not in cli.READ_ONLY_SUBCOMMANDS["milestone"]
+
+
 def test_milestone_list_on_empty_store(project, capsys):
     exit_code = run_milestone(project, "list")
 

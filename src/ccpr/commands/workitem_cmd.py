@@ -318,6 +318,25 @@ def _run_milestone_add(args):
     return context.EXIT_OK
 
 
+# -------------------------------------------------------- milestone release
+
+
+def _configure_milestone_release(parser):
+    context.add_global_flags(parser)
+    parser.add_argument("name", metavar="<name>")
+
+
+def _run_milestone_release(args):
+    ctx, provider = _setup(args)
+
+    milestone = provider.release_milestone(args.name)
+    if args.json:
+        print(json.dumps(dataclasses.asdict(milestone), indent=2))
+    else:
+        print(f"{sanitize_for_terminal(milestone.name)} [released]")
+    return context.EXIT_OK
+
+
 # ----------------------------------------------------------- milestone list
 
 
@@ -436,4 +455,5 @@ ITEM_SUBCOMMANDS = (
 MILESTONE_SUBCOMMANDS = (
     context.Subcommand("add", "create a milestone", _configure_milestone_add, _run_milestone_add),
     context.Subcommand("list", "list the milestones", context.add_global_flags, _run_milestone_list),
+    context.Subcommand("release", "mark a milestone released", _configure_milestone_release, _run_milestone_release),
 )

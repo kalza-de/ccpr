@@ -14,7 +14,7 @@ GROUP_SUBCOMMANDS = {
     "runs": ["start", "select", "bind", "abandon"],
     "sprint": ["start", "list"],
     "item": ["add", "show", "list", "set"],
-    "milestone": ["add", "list"],
+    "milestone": ["add", "list", "release"],
 }
 
 

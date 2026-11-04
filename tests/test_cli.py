@@ -211,7 +211,7 @@ SUBCOMMAND_GROUPS = {
     "step": ["done"],
     "config": ["detect", "write", "show"],
     "item": ["add", "show", "list", "set"],
-    "milestone": ["add", "list"],
+    "milestone": ["add", "list", "release"],
     "sprint": ["start", "list"],
 }
 

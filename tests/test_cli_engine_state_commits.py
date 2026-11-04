@@ -97,6 +97,17 @@ def test_milestone_add_commits_milestones_yml(tmp_path):
     assert _dirty_state(project_root) == []
 
 
+def test_milestone_release_commits_milestones_yml(tmp_path):
+    project_root = make_project(tmp_path)
+    _ok(project_root, "milestone", "add", "m1")
+    before = git(project_root, "rev-parse", "HEAD").strip()
+
+    _ok(project_root, "milestone", "release", "m1")
+
+    assert _commits_since(project_root, before) == [("chore(ccpr): milestone m1 release", [".ccpr-state/milestones.yml"])]
+    assert _dirty_state(project_root) == []
+
+
 def test_sprint_start_commits_the_sprint_list_and_then_the_run_file(tmp_path):
     project_root = make_project(tmp_path)
     run_id = json.loads(_ok(project_root, "runs", "start", "sprint-loop", "--json").stdout)["run"]
