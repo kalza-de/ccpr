@@ -16,6 +16,7 @@ failing without touching any real project source.
 
 import json
 
+import _bugfix_recipe_test_helpers
 from _bugfix_recipe_test_helpers import (
     current_phase,
     judge,
@@ -26,6 +27,9 @@ from _bugfix_recipe_test_helpers import (
     write_sections,
 )
 from _cli_engine_test_helpers import git, run_ccpr, run_step_done
+
+from ccpr.paths import data_root
+from ccpr.resolver import resolve
 
 _TESTS_FAIL = "python3 -c 'import sys; sys.exit(1)'"
 
@@ -75,6 +79,28 @@ def test_bugfix_recipe_walks_bug_outcome_start_to_close_via_the_cli(tmp_path):
 
     runs_list = run_ccpr(project_root, "runs", "--json")
     assert json.loads(runs_list.stdout)["open"] == []
+
+
+def test_bugfix_recipe_each_passed_gate_moves_the_run_to_exactly_the_next_phase_of_the_recipe(
+    tmp_path, monkeypatch
+):
+    project_root = make_real_project(tmp_path)
+    recipe_phases = [entry.use for entry in resolve(data_root(), project_root=project_root).recipe("bugfix").phases]
+    started = run_ccpr(project_root, "runs", "start", "bugfix", "--json")
+    run_state = json.loads(started.stdout)
+    phases_seen = [run_state["phase"]]
+
+    def recording_current_phase(root):
+        phase = current_phase(root)
+        phases_seen.append(phase)
+        return phase
+
+    monkeypatch.setattr(_bugfix_recipe_test_helpers, "current_phase", recording_current_phase)
+
+    reach_fix_phase(project_root, run_state["run"])
+    reach_retro_phase(project_root, run_state["run"])
+
+    assert phases_seen == recipe_phases
 
 
 def test_bugfix_recipe_dod_still_passes_after_an_instinct_commit_in_the_retro(tmp_path):
