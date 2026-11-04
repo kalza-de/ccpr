@@ -1,7 +1,7 @@
 """Warnings for run files (`.ccpr-state/runs/<run>.md`) that `HEAD` does not vouch for.
 
 Only the YAML frontmatter text is compared, never the free-form
-Markdown body (which `ccpr.engine.runs` carries over verbatim). Callers pass
+Markdown body (which is carried over unchanged by `ccpr.engine.runs`). Callers pass
 in the frontmatter text (`ccpr.schema.frontmatter.extract_frontmatter`).
 
 The engine commits every run-file write at once (`runs.update()`), so `HEAD` is

@@ -774,7 +774,7 @@ def update(project_root, run_id, event, detail=None, **changes):
     `chore(ccpr): <run id> <event>`, with `detail` as the body.
 
     A closed run is refused (`RunNotOpenError`). An invalid resulting state
-    raises `RunFileError` and leaves the file untouched. The Markdown body is carried over verbatim. If the commit fails
+    raises `RunFileError` and leaves the file untouched. The Markdown body is carried over unchanged. If the commit fails
     (or is interrupted) the previous file content is written back and the error
     re-raised: nothing has happened. A failing restore never hides that error.
     """

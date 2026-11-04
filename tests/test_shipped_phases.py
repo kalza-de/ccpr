@@ -346,3 +346,14 @@ def test_run_file_docstrings_describe_the_body_as_empty_at_start_and_carried_ove
         text = " ".join(_docstrings(module)[0].split())
 
         assert "Markdown body is empty at start and carried over unchanged" in text, module
+
+
+def test_update_and_integrity_docstrings_say_the_body_is_carried_over_unchanged():
+    src = REPO_ROOT / "src" / "ccpr" / "engine"
+    update_doc = next(d for d in _docstrings(src / "runs.py") if "Rewrite `run_id`'s fields" in d)
+    integrity_doc = _docstrings(src / "integrity.py")[0]
+
+    for text in (update_doc, integrity_doc):
+        text = " ".join(text.split())
+        assert "carried over unchanged" in text
+        assert "verbatim" not in text
