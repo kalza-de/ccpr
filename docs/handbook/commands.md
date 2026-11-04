@@ -23,8 +23,12 @@ mismatch, runner stops).
 
 With `--json`, a refusal, an error or "nothing to do" prints one line on
 stderr and no JSON on stdout, for example `status` without an open run (exit
-`3`) or `gate` when no gate is due (exit `1`). The exit code says which case
-it was, see [exit codes](#exit-codes).
+`3`) or `gate` when no gate is due (exit `1`). `gate` is the exception once a
+gate is due: it prints its report on stdout while criteria are pending, and
+when a recorded verdict is `failed` (exit `1`). With `--judge` and criteria
+still pending it refuses with exit `2`: the report on stdout, then one error
+line on stderr. The exit code says which case it was, see
+[exit codes](#exit-codes).
 
 The session-start hook exports `CCPR_SESSION_ID`; in a plain terminal it is
 not set. `--run` only matters for commands that act on an existing run:
