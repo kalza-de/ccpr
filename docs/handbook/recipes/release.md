@@ -1,0 +1,118 @@
+# Recipe: release
+
+Ships one milestone (a version). The milestone collects work from several
+runs of `software-project` and `bugfix`; this recipe takes the finished
+version through preparation, deployment and the release mark. You confirm the
+go-live yourself.
+
+Related pages: [commands](../commands.md) (syntax, who may run what, the
+`workitems` checks), [ending a run](../ending-a-run.md) (abort, abandon),
+[storage](../storage.md) (what lives where).
+
+## The phases at a glance
+
+| Phase | Who works | Gate judge | Result |
+| --- | --- | --- | --- |
+| `release-prepare` | `tech-writer`, `devops`, `security-master` | a fresh `security-master`; the engine checks the milestone | `docs/releases/<run>-release-notes.md`, `docs/releases/<run>-prepare.md` |
+| `release-deploy` | `devops`, then `qa-tester` | a fresh `qa-tester`, and you | `docs/releases/<run>-deploy.md` |
+| `release-close` | `devops`, then the orchestrator | the engine | `docs/releases/<run>-close.md`, the milestone marked released |
+| `retro` | the orchestrator | none (the report is checked by the engine) | `docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
+
+The definition of done has no criteria: the recipe declares no `dod`, so the
+gate after `retro` passes at once and closes the run.
+
+## When to use it
+
+| Use `release` when | Use something else when |
+| --- | --- |
+| Every item of a milestone is finished and you want to ship that version | Items of the milestone are still open: finish them with `software-project` or [bugfix](bugfix.md) first |
+| | You want to fix one bug: [bugfix](bugfix.md) |
+
+It does not cover go-to-market, pricing or KPIs, user guides, privacy policies
+and legal notices, or operations after the release. Deployment is the
+project's own way: the recipe prescribes no tool, host or pipeline.
+
+## Starting the run
+
+```
+ccpr runs start release --milestone <name>
+```
+
+The run belongs to a milestone and has no work item
+(`work_item.mode: none`, `milestone.mode: required`). `ccpr runs start`
+refuses without `--milestone`, for a milestone the tracker does not know and
+when you give a work item; no run file is written in those cases.
+
+## Prepare
+
+The orchestrator hands `tech-writer` (no shell) the listing of the milestone's
+items (`ccpr item list --milestone <name>`). Three steps, in this order:
+
+1. `notes`: `tech-writer` writes `docs/releases/<run>-release-notes.md` with
+   the sections `Changes`, `Upgrade Notes` and `Known Issues`.
+2. `checklist`: `devops` writes `docs/releases/<run>-prepare.md` with the
+   sections `Config and Secrets`, `Data Changes`, `Rollback Plan` and
+   `Version Tag and CI`. Every item is checkable; one that does not apply is
+   marked `not applicable` with a reason. No secret value goes into it.
+3. `security-check`: `security-master` adds the section `Security Check` to
+   the same document.
+
+The gate has four criteria:
+
+| Criterion | What it checks |
+| --- | --- |
+| `exit[0]` | `workitems: milestone-done`: no item of the milestone is open, in progress or resolved; the detail names the open ones |
+| `exit[1]` | the release notes have their three sections |
+| `exit[2]` | the checklist has its five sections |
+| `exit[3]` | a fresh `security-master` judges that the security check names what was checked and found, every checklist item is checked or marked not applicable with a reason, the rollback plan names concrete steps, and no secret value appears |
+
+`exit[0]` is first on purpose: nothing else is worth checking while work is
+open. The version tag and CI are judged in `exit[3]`; the engine does not check
+them.
+
+## Deploy
+
+1. `deploy`: `devops` deploys the project's own way, to staging first where the
+   project has one, runs the smoke tests and writes
+   `docs/releases/<run>-deploy.md` with `Deployment Steps`, `Smoke Tests` and
+   `Status`. A failed smoke test is rolled back as the rollback plan says, and
+   the failure and the rollback go into `Status`.
+2. `second-opinion`: `qa-tester` (no shell) reads the log and adds the section
+   `Second Opinion`; every gap becomes a line starting `Doubt:`.
+
+The gate has three criteria: the four sections, a fresh `qa-tester` who judges
+that the deployment succeeded, every smoke test is green and a rollback plan is
+present, and your confirmation of the go-live. A `manual` criterion goes
+through `ccpr gate-manual` with all verdicts of the gate in one call; plain
+`ccpr gate --judge` refuses it.
+
+A failed deployment has no mechanism of its own. A rolled-back deployment makes
+the review criterion fail, which counts as a failed gate attempt. `devops`
+fixes the cause or redeploys outside any step and updates the log, and the gate
+runs again with a fresh judge. The third failed attempt in a row opens a
+decision (`retry`, `pass-with-conditions` or `abort`, see
+[commands](../commands.md#ccpr-decide)); for a failed deployment that is
+`retry` or `abort`, because `pass-with-conditions` would go live without a
+successful deployment.
+
+## Close
+
+1. `monitoring`: `devops` writes `docs/releases/<run>-close.md` with
+   `Monitoring` and `Runbook`; a section the project does not need says
+   `not applicable` with the reason.
+2. `mark-released`: the orchestrator, in the main session, runs
+   `ccpr milestone release <name>` (a subagent does not run it). With a tracker
+   whose `milestone_mode` is `human`, the command refuses and you mark the
+   version released in the tracker.
+
+The gate has the close document with its two sections and
+`workitems: milestone-released`, which fails with `not released yet` until the
+milestone is released. Then `retro` runs like in the other recipes.
+
+## Pitfalls
+
+- **An open item blocks the first gate.** Finish it or set it to `wont-do`,
+  then gate again.
+- **`pass-with-conditions` is not for a failed deployment.** See Deploy.
+- **A `youtrack` project in `milestone_mode: human` needs you at the end.**
+  Mark the Fix version released in the tracker, then gate.

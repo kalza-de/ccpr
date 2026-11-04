@@ -2162,6 +2162,21 @@ def test_evaluate_workitems_milestone_done_passes_when_no_open_item_has_the_mile
     assert report.criteria[0].status == "pass"
 
 
+def test_evaluate_workitems_milestone_done_passes_when_the_only_other_item_is_wont_do(project, ccpr_root):
+    provider = FilesWorkItemProvider(project)
+    provider.create_milestone("release-1")
+    provider.create_item(title="Dropped", type="story", priority="medium", milestone="release-1", state="wont-do")
+    manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check="milestone-done")])
+    resolution = _resolution("pb", ["review"], {"review": manifest}, milestone_mode="optional")
+    state = runs.start(
+        resolution, "pb", project, milestone="release-1", work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
+
+    report = evaluate_report(resolution, project, state.run, _config())
+
+    assert report.criteria[0].status == "pass"
+
+
 def test_evaluate_workitems_milestone_done_fails_while_an_item_is_resolved_but_not_accepted(project, ccpr_root):
     provider = FilesWorkItemProvider(project)
     provider.create_milestone("release-1")

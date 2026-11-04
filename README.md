@@ -148,6 +148,8 @@ when.
 - **`project-setup`**: configure `ccpr.config.yml`, the stack notes and the
   project constitution with you.
   [Guide](docs/handbook/recipes/project-setup.md).
+- **`release`**: ship one milestone: prepare, deploy, mark it released.
+  [Guide](docs/handbook/recipes/release.md).
 - **`software-project`**: from discovery to a finished epic; P0 to P6 exist
   so far (discovery, concept, validation, architecture, planning, sprints,
   QA). [Guide](docs/handbook/recipes/software-project.md).
@@ -175,7 +177,7 @@ Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
   - It writes `docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
     the phase's exit check, and shows the human a short list of what was
     written.
-  - Used by `bugfix` and `inbox-triage` and, as the shared step
+  - Used by `bugfix`, `inbox-triage` and `release` and, as the shared step
     `retro/reflect`, by `p4-planning`, `p5-sprint` and `p6-qa`.
 
 ## Project constitution

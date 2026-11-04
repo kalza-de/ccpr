@@ -43,6 +43,7 @@ Three steps for a new project:
 | [bugfix](recipes/bugfix.md) | How do I fix one known bug test-first, with review? |
 | [inbox-triage](recipes/inbox-triage.md) | How do I work off the findings agents filed in the inbox? |
 | [project-setup](recipes/project-setup.md) | How do I configure ccpr for my project, and how do I reconfigure it later? |
+| [release](recipes/release.md) | How do I ship a finished milestone: prepare, deploy, mark it released? |
 | [software-project](recipes/software-project.md) | How does a whole project run from discovery to a finished epic, and what do I decide when? |
 
 ## Design decisions

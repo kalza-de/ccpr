@@ -443,7 +443,8 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
   is not `done` or `wont-do`, has a type the recipe allows, and is an epic if a
   gate criterion needs one. Criteria that need `--work-item` (unless
   `work_item.mode: later`): `epic-done`, `epic-planned`, `epic-bound`,
-  `sprint-planned`, `sprint-done`; `milestone-done` needs `--milestone`. Only
+  `sprint-planned`, `sprint-done`; `milestone-done` and `milestone-released` need
+  `--milestone`. Only
   criteria from the start phase onward count. `sprint-planned` holds when at
   least one item of the run's epic carries the sprint, `sprint-done` when every
   such item is `done` or `wont-do` (a `resolved` one still fails).
@@ -588,6 +589,10 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
   (`retry`, `pass-with-conditions`, `abort`).
 - An unreachable tracker for a `workitems` criterion records nothing and is not a
   failed attempt. A run with an open decision refuses `gate` until `decide`.
+- `workitems: milestone-released` passes when the run's milestone is marked
+  released (see `ccpr milestone release`). It fails with `not released yet`, or,
+  like `milestone-done`, with `no milestone` when the run has none and with
+  `not found` when the tracker no longer knows the milestone.
 - A passing verdict first commits the phase's existing declared documents that
   changed (manifest and step `outputs:`) as `docs(ccpr): <run> <phase> outputs`.
   A missing one is skipped; a directory, symlink or ignored path refuses the

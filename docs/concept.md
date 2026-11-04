@@ -270,18 +270,18 @@ session the runner checks the checkout and the protected paths.
 
 **Shipped**
 
-- Five recipes (`tutor`, `bugfix`, `inbox-triage`, `project-setup`,
-  `software-project` including the autopilot) plus shared phases such as
+- Six recipes (`tutor`, `bugfix`, `inbox-triage`, `project-setup`,
+  `release`, `software-project` including the autopilot) plus shared phases such as
   `holistic-review` and `retro`; see the
   [recipe guides](handbook/README.md#recipe-guides).
 - `software-project` runs from discovery through QA. It has no release or
-  operations phases. A `release` recipe is planned, not built.
+  operations phases. The `release` recipe ships one milestone (prepare,
+  deploy, mark it released); operations after the release are not built.
 - The regulatory-pack mechanism is built (`regulatory:` in the config); the
   package ships the packs `gdpr` and `accessibility`.
 - Work-item providers `files` and `youtrack`, both in the package.
 
-**Open outside the rebuild:** build or drop the `release` recipe, more
-regulatory packs, more recipes.
+**Open outside the rebuild:** more regulatory packs, more recipes.
 
 **Non-goal.** ccpr has no server, no database and no user management; state
 is files in the project's git repository and, for work items, the tracker.
