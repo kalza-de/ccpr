@@ -41,6 +41,7 @@ See docs/adr/0003-credentials-outside-the-repository.md.
 import dataclasses
 import difflib
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -315,6 +316,9 @@ def _run_write(args):
             f"ccpr config write: error: {config_path} is a symlink -- refusing to follow it, nothing written",
             file=sys.stderr,
         )
+        return context.EXIT_ENGINE_ERROR
+    if os.path.lexists(config_path) and not config_path.is_file():
+        print(f"ccpr config write: error: {config_path} is not a regular file -- nothing written", file=sys.stderr)
         return context.EXIT_ENGINE_ERROR
 
     try:

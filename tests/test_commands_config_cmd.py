@@ -244,6 +244,30 @@ def test_write_refuses_to_follow_a_symlinked_config_path_and_writes_nothing(caps
     assert (project / "ccpr.config.yml").is_symlink()
 
 
+@pytest.mark.parametrize("extra_args", [[], ["--dry-run"]], ids=["write", "dry-run"])
+def test_write_refuses_a_config_path_that_is_not_a_regular_file_and_writes_nothing(
+    capsys, project, tmp_path, extra_args
+):
+    from ccpr import cli
+    from ccpr.commands import context
+
+    config_path = project / "ccpr.config.yml"
+    config_path.mkdir()
+    answers = _write_answers(project, "work_items:\n  provider: files\ncompanion_level: step\n")
+
+    code = cli.main(["config", "write", "--project", str(project), "--answers", str(answers), *extra_args])
+    captured = capsys.readouterr()
+
+    assert code == context.EXIT_ENGINE_ERROR
+    assert "\n" not in captured.err.strip()
+    assert captured.err.strip() == f"ccpr config write: error: {config_path} is not a regular file -- nothing written"
+    assert "unexpected" not in captured.err
+    assert captured.out == ""
+    assert config_path.is_dir()
+    assert list(config_path.iterdir()) == []
+    assert list(project.glob(".ccpr.config.yml.*.tmp")) == []
+
+
 def test_write_writes_a_new_config_from_detection_plus_answers(capsys, project):
     (project / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
     answers = _write_answers(project, MINIMAL_ANSWERS)
