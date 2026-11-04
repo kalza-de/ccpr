@@ -135,6 +135,9 @@ milestone is released. Then `retro` runs like in the other recipes.
   pipeline create and push it. `devops` never pushes, so where the project
   deploys by pushing a tag, you or the pipeline push it and `devops` takes the
   deployment from there.
+- **The second opinion judges only the log `devops` wrote.** `qa-tester` has no
+  shell and cannot repeat the deployment; your confirmation of the go-live
+  covers the rest.
 - **An open item blocks the first gate.** Finish it or set it to `wont-do`,
   then gate again.
 - **`pass-with-conditions` is not for a failed deployment.** See Deploy.
