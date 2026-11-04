@@ -429,10 +429,10 @@ def test_status_json_carries_neither_question_nor_choice_of_a_decided_decision(t
         "  question: Which storage layout?\n"
         "  options:\n"
         "  - flat\n"
-        "  - nested\n"
+        "  - opt-zq-nested\n"
         "  state: decided\n"
         "  kind: repeat\n"
-        "  choice: nested"
+        "  choice: opt-zq-nested"
     )
     _edit_run_file(project_root, run_id, "decisions: []", decision)
 
@@ -441,4 +441,4 @@ def test_status_json_carries_neither_question_nor_choice_of_a_decided_decision(t
     assert result.returncode == 0
     assert json.loads(result.stdout)["decisions_open"] == []
     assert "Which storage layout?" not in result.stdout
-    assert "nested" not in result.stdout
+    assert "opt-zq-nested" not in result.stdout
