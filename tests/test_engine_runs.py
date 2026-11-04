@@ -736,11 +736,11 @@ def test_update_preserves_the_body_verbatim(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     state = runs.start(resolution, "bugfix", project)
     run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
-    run_file.write_text(run_file.read_text() + "Handover notes.\n")
+    run_file.write_text(run_file.read_text() + "Body text.\n")
 
     runs.update(project, state.run, "test", milestone="next")
 
-    assert run_file.read_text().endswith("Handover notes.\n")
+    assert run_file.read_text().endswith("Body text.\n")
 
 
 def test_update_includes_the_optional_detail_in_the_commit_body(project, ccpr_root):
@@ -1163,7 +1163,7 @@ def test_load_run_refuses_a_leaf_symlinked_run_file(project):
         "---\nrun: secret-recipe-zzzz\nstatus: open\nrecipe: secret-recipe\n"
         "recipe_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
         "gate_attempts: 0\ndecisions: []\n---\n"
-        "Confidential handover notes.\n",
+        "Body text.\n",
         encoding="utf-8",
     )
 
@@ -1183,7 +1183,7 @@ def test_list_open_reports_a_leaf_symlinked_run_file_as_an_issue_without_raising
         "---\nrun: secret-recipe-zzzz\nstatus: open\nrecipe: secret-recipe\n"
         "recipe_version: 1\nccpr_ref: deadbeef\nphase: p5-implementation\niteration: 0\n"
         "gate_attempts: 0\ndecisions: []\n---\n"
-        "Confidential handover notes.\n",
+        "Body text.\n",
         encoding="utf-8",
     )
 

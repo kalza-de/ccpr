@@ -160,7 +160,7 @@ def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resoluti
 def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(project, ccpr_root, resolution):
     state = runs.start(resolution, "bugfix", project)
     path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
-    path.write_text(path.read_text() + "Handover notes added by hand.\n")
+    path.write_text(path.read_text() + "Body text added by hand.\n")
 
     result = runs.list_open(project)
 

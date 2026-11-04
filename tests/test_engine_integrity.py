@@ -22,11 +22,11 @@ def project(tmp_path):
     return root
 
 
-def _run_file_text(frontmatter_text, body="Handover notes.\n"):
+def _run_file_text(frontmatter_text, body="Body text.\n"):
     return f"---\n{frontmatter_text}---\n{body}"
 
 
-def _write_and_commit_run_file(project_root, relative_path, frontmatter_text, message, body="Handover notes.\n"):
+def _write_and_commit_run_file(project_root, relative_path, frontmatter_text, message, body="Body text.\n"):
     path = project_root / relative_path
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(_run_file_text(frontmatter_text, body=body))
