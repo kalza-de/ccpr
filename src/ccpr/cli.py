@@ -75,7 +75,7 @@ READ_ONLY_SUBCOMMANDS = {
     "runs": {None, "select"},  # list open runs; `select` only binds the session (state under .git, no commit)
     "inbox": {None, "mark-seen"},  # show the inbox; `mark-seen` only writes a marker under .git (no commit); ingest and resolve write
     "item": {"show", "list"},  # add and set write
-    "milestone": {"list"},  # add writes
+    "milestone": {"list"},  # add and release write
     "sprint": {"list", "next-item"},  # start writes
     "config": {"detect", "show", "propose-mappings"},  # write writes ccpr.config.yml
 }
