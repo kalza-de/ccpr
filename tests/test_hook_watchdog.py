@@ -4,6 +4,7 @@ writes nothing more to the stream (it still exits)."""
 import io
 import threading
 
+from ccpr.hooks import _watchdog as watchdog_module
 from ccpr.hooks._watchdog import Watchdog
 
 NEVER_FIRES = 60  # the deadline timer is never allowed to run out; tests trigger the deadline with `_fire()`
@@ -118,7 +119,8 @@ def test_deadline_line_and_report_are_never_both_written(exit_recorder):
     assert exit_recorder == [0]
 
 
-def test_forced_exit_comes_although_a_failed_report_notice_blocks_on_the_stream(exit_recorder):
+def test_forced_exit_comes_although_a_failed_report_notice_blocks_on_the_stream(exit_recorder, monkeypatch):
+    monkeypatch.setattr(watchdog_module, "DEADLINE_MESSAGE_GRACE_SECONDS", 0.01)  # the blocked write is abandoned after this
     stream_blocked = threading.Event()
     release_stream = threading.Event()
 
