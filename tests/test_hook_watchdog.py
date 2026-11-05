@@ -90,8 +90,7 @@ def test_deadline_line_and_report_are_never_both_written(exit_recorder):
     stream = SignallingStream()
     watchdog = _watchdog(stream, render=blocking_render)
     watchdog._write_lock = _ContentionSignallingLock(settled)
-    firing = threading.Thread(target=watchdog._fire, daemon=True)
-    firing.start()
+    firing = exit_recorder.start_thread(watchdog._fire)
     assert in_render.wait(WAIT)
 
     granted = []
@@ -134,15 +133,12 @@ def test_forced_exit_comes_although_a_failed_report_notice_blocks_on_the_stream(
     def failing_report():
         raise RuntimeError("boom")
 
-    finisher = threading.Thread(target=lambda: watchdog.finish(0, failing_report), daemon=True)
-    finisher.start()
+    finisher = exit_recorder.start_thread(lambda: watchdog.finish(0, failing_report))
     assert stream_blocked.wait(WAIT)
-    firing = threading.Thread(target=watchdog._fire, daemon=True)
-    firing.start()
+    exit_recorder.start_thread(watchdog._fire)
 
     try:
         assert exit_recorder.fired.wait(WAIT)
     finally:
         release_stream.set()
         finisher.join(WAIT)
-        firing.join(WAIT)
