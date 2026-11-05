@@ -527,3 +527,33 @@ def test_changed_paths_stages_a_file_whose_name_looks_like_a_glob_literally(scop
     (scoped_project / "docs" / "[odd]*.md").write_text("odd\n")
 
     assert readonly.changed_paths(scoped_project, base, ["docs/"]) == ["docs/[odd]*.md"]
+
+
+def test_a_directory_at_the_name_of_a_tracked_ignored_file_keeps_its_ignored_contents_out_of_the_baseline(project):
+    (project / ".gitignore").write_text("*.log\n")
+    (project / "keep.log").write_text("one\n")
+    git(project, "add", "-f", ".gitignore", "keep.log")
+    commit_all(project, "track an ignored file")
+    (project / "keep.log").unlink()
+    (project / "keep.log").mkdir()
+    (project / "keep.log" / "inner.log").write_text("a\n")
+    base = readonly.compute_content_base(project)
+
+    (project / "keep.log" / "inner.log").write_text("b\n")
+
+    assert readonly.changed_paths(project, base, ["."]) == []
+
+
+def test_a_symlink_at_the_name_of_a_tracked_ignored_file_is_still_staged(project):
+    (project / ".gitignore").write_text("*.log\n")
+    (project / "keep.log").write_text("one\n")
+    git(project, "add", "-f", ".gitignore", "keep.log")
+    commit_all(project, "track an ignored file")
+    (project / "keep.log").unlink()
+    (project / "keep.log").symlink_to("target-one")
+    base = readonly.compute_content_base(project)
+
+    (project / "keep.log").unlink()
+    (project / "keep.log").symlink_to("target-two")
+
+    assert readonly.changed_paths(project, base, ["."]) == ["keep.log"]

@@ -52,15 +52,23 @@ def _stage_working_tree(project_root, paths, env):
         gitops.run(project_root, ["add", "-A", "--", *files], literal=True, env=env)
 
 
+def _is_file_or_link(path):
+    """A regular file or a symlink; a directory at the name is not a file, and
+    force-adding it would take in the ignored files inside.
+    """
+    return os.path.islink(path) or os.path.isfile(path)
+
+
 def _stage_ignored_files_the_real_index_tracks(project_root, paths, env):
     """Stage the files the real index lists although `.gitignore` matches them
     (force-added, maybe never committed): `HEAD` does not hold them and
     `add -A` skips them. Only the names are taken from the real index, never
-    its stat data; one missing from the working tree stays absent.
+    its stat data; one that is not a file or link in the working tree (missing, or a
+    directory now) stays absent.
     """
     exclusions = [":(exclude)" + d for d in _EXCLUDED_DIRS]
     listing = gitops.run(project_root, ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard", "--", *paths, *exclusions])
-    files = [name for name in listing.split("\0") if name and os.path.lexists(Path(project_root) / name)]
+    files = [name for name in listing.split("\0") if name and _is_file_or_link(Path(project_root) / name)]
     if files:
         gitops.run(project_root, ["add", "-f", "--", *files], literal=True, env=env)
 
