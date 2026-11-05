@@ -3,7 +3,7 @@
 Short records of design decisions: context, decision, consequences,
 accepted risks. Numbered, never renumbered.
 
-Implemented: 0009 (installation as a package), 0010, and 0011 except the
+Implemented: 0009 (installation as a package), 0010, 0012, and 0011 except the
 provider interface, which is still open. Where a record is implemented, the
 records it supersedes are history and mark their superseded parts; where it is
 not, they still describe the current code.
@@ -19,3 +19,4 @@ not, they still describe the current code.
 - [0009](0009-installation-as-a-python-package.md): ccpr as a Python package installed per machine, project knowledge stays in the project, versions, permission mode
 - [0010](0010-wall-check-request.md): the protection model: wall, check, request; one guard left, the `unchanged` gate criterion
 - [0011](0011-less-engine-machinery.md): no claiming, unconditional resets, conditional passes only with an existing item, soft run-file trust, provider interface in the core
+- [0012](0012-sprint-item-worktrees.md): sprint build: one linked git worktree per item on `item/<id>`, the main checkout stays on the integration branch, merge commits only
