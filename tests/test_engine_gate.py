@@ -3722,3 +3722,21 @@ def test_list_criteria_agrees_with_what_evaluate_reports(project, ccpr_root):
     reported = [(c.id, c.type) for c in evaluate_report(resolution, project, state.run, config).criteria]
 
     assert listed == reported
+
+
+def test_list_criteria_agrees_with_what_evaluate_reports_for_a_dod_gate(project, ccpr_root):
+    resolution = _resolution(
+        "pb",
+        ["build"],
+        {"build": _manifest("build")},
+        dod=[CommandCriterion(type="command", run="checks"), ManualCriterion(type="manual", check="ship it")],
+    )
+    state = runs.start(resolution, "pb", project)
+    record_verdict(resolution, project, state.run, None, judgements={})
+    config = _config(commands={"checks": "true"})
+
+    listed = _listed(gate.list_criteria(resolution, project, state.run, config))
+    report = evaluate_report(resolution, project, state.run, config)
+
+    assert report.scope == "dod"
+    assert listed == [(c.id, c.type) for c in report.criteria] == [("dod[0]", "command"), ("dod[1]", "manual")]

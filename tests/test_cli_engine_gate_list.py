@@ -66,6 +66,48 @@ def test_gate_refuses_a_judgement_for_a_manual_criterion_before_evaluating_anyth
     assert evaluate_calls == []
 
 
+@pytest.fixture
+def dod_gate(tmp_path, monkeypatch):
+    """A project at the due definition-of-done gate of a one-phase recipe whose
+    DoD has a `command` criterion ahead of a `manual` one.
+    """
+    project_root = make_project(tmp_path)
+    recipe = ccpr_data_dir(project_root) / "recipes" / "bugfix.md"
+    recipe.write_text(
+        recipe.read_text(encoding="utf-8")
+        .replace("  - use: fix\n  - use: review\n  - use: retro\n", "")
+        .replace(
+            "  - type: command\n    run: tests\n",
+            "  - type: command\n    run: tests\n  - type: manual\n    check: \"ship it\"\n",
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(project_root)
+    use_copy_data(monkeypatch, project_root)
+    monkeypatch.setenv("CCPR_SESSION_ID", "gate-list-session")
+    assert runs_cmd.run(["start", "bugfix"]) == 0
+    assert steps_cmd.run_step(["done", "investigate"]) == 0
+    assert steps_cmd.run_outcome(["bug"]) == 0
+    assert gate_cmd.run_manual(["--judge", "exit[0]=pass", "--non-interactive"]) == 0
+    return project_root
+
+
+def test_gate_refuses_a_judgement_for_a_manual_dod_criterion_before_evaluating_anything(
+    dod_gate, evaluate_calls, capsys
+):
+    assert gate_cmd.run(["--list"]) == context.EXIT_OK
+    assert capsys.readouterr().out.splitlines() == ["dod[0] command", "dod[1] manual"]
+    evaluate_calls.clear()
+    head_before = gitops.run(dod_gate, ["rev-parse", "HEAD"])
+
+    exit_code = gate_cmd.run(["--judge", "dod[1]=pass", "--non-interactive"])
+
+    assert exit_code == context.EXIT_USAGE_ERROR
+    assert MANUAL_REFUSAL.replace("exit[1]", "dod[1]") in capsys.readouterr().err
+    assert evaluate_calls == []
+    assert gitops.run(dod_gate, ["rev-parse", "HEAD"]) == head_before
+
+
 def test_gate_list_prints_one_line_per_criterion_without_evaluating(triage_gate, evaluate_calls, capsys):
     capsys.readouterr()
 
