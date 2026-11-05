@@ -61,7 +61,7 @@ def test_holistic_review_says_ccpr_gate_substitutes_the_path_placeholders() -> N
 
 def test_triage_says_recipe_check_and_gate_forbid_self_grading() -> None:
     paragraph = _flat(TRIAGE, "`debugger` is triage's only team member")
-    assert "the recipe check (`ccpr check`) and `ccpr gate` both still forbid" in paragraph
+    assert "the recipe check (plain `ccpr check`, no path) and `ccpr gate` both still forbid" in paragraph
     assert "not for letting an agent grade itself" in paragraph
 
 
@@ -85,7 +85,7 @@ def test_review_says_retry_does_nothing_more_than_clear_the_attempts() -> None:
 
 def test_review_says_recipe_check_and_gate_reject_an_unfresh_team_judge() -> None:
     paragraph = _flat(REVIEW, "`code-reviewer` is a member of this phase's `team`")
-    assert "so the recipe check (`ccpr check`) and `ccpr gate` both reject `exit[1]`" in paragraph
+    assert "so the recipe check (plain `ccpr check`, no path) and `ccpr gate` both reject `exit[1]`" in paragraph
     assert "naming it as judge unless `fresh: true`" in paragraph
 
 

@@ -45,7 +45,7 @@ outcome once the phase declares any).
 phase's review criterion without `fresh: true` -- and `fresh: true`
 exists for a *different* problem (the same role re-reading its own
 work with no memory of writing it), not for letting an agent grade
-itself, which the recipe check (`ccpr check`) and `ccpr gate` both still
+itself, which the recipe check (plain `ccpr check`, no path) and `ccpr gate` both still
 forbid regardless. `senior-developer` is
 deliberately picked, not an arbitrary "anyone else will do": it is the
 very next phase's team member, about to build the fix on top of

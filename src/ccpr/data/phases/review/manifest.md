@@ -124,7 +124,7 @@ judges. The third failed attempt in a row opens a decision.
 ## Judge: `exit[1]` needs `fresh: true`
 
 `code-reviewer` is a member of this phase's `team` (it wrote the
-report `review` step produces), so the recipe check (`ccpr check`) and
+report `review` step produces), so the recipe check (plain `ccpr check`, no path) and
 `ccpr gate` both reject `exit[1]` naming it as
 judge unless `fresh: true` -- the same rule, and the same reasoning, as
 the shipped `holistic-review` phase's own `exit[1]` (see
