@@ -8,7 +8,7 @@ provider interface, which is still open. Where a record is implemented, the
 records it supersedes are history and mark their superseded parts; where it is
 not, they still describe the current code.
 
-- [0001](0001-write-protection-layers.md): write protection for engine state (fail-closed harness, state guard, run-file tamper check) and its limits; superseded by 0010 and 0011
+- [0001](0001-write-protection-layers.md): write protection for engine state (fail-closed harness, state guard, run-file tamper check) and its limits; superseded by 0010 and 0011; its worktree rule is history, see 0012
 - [0002](0002-work-items-and-conditional-gate-passes.md): work-item providers, run-to-item coupling, milestones, and gate passes with conditions; partly superseded by 0011
 - [0003](0003-credentials-outside-the-repository.md): tokens in a user-local file, https-only transport rule
 - [0004](0004-run-state-flow-and-gate-engine.md): run file, version pin, flow engine, gate engine, inbox; partly superseded by 0009 and 0011

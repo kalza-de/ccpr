@@ -72,6 +72,8 @@ denies writes into protected zones:
 - The same zones inside a linked git worktree of the project, even one outside
   the project tree (the item worktrees of the sprint build): the guard asks git
   for the worktree root of the target and applies the rules relative to it too.
+
+  > **Note 2026-11-05 (IC-240), see [ADR 0012](0012-sprint-item-worktrees.md):** the sprint-worktree design (one linked worktree per item) is recorded there; this rule is history.
 - `.git/**`, including the session bindings under its common dir, and the resolved git
   common dir (a linked worktree's common dir lies outside its root).
 - `ccpr item add|set` and `ccpr milestone add`: planning agents and the
