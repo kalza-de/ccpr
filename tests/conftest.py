@@ -4,7 +4,9 @@ Tests import the package by adding src/ to
 sys.path, whether or not ccpr is also installed.
 """
 
+import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -50,3 +52,60 @@ def _isolate_project_root_sources(monkeypatch, tmp_path):
     """
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+
+
+_WATCHDOG_FINISH_BOUND_SECONDS = 10
+
+
+class ExitRecorder(list):
+    """The `os._exit` codes seen so far; `fired` is set on every call, and
+    `watchdogs` holds every `Watchdog` created while the fixture was active."""
+
+    def __init__(self):
+        super().__init__()
+        self.fired = threading.Event()
+        self.watchdogs = []
+
+    def all_timers_disarmed(self):
+        return all(watchdog._timer.finished.is_set() for watchdog in self.watchdogs)
+
+
+@pytest.fixture
+def exit_recorder(monkeypatch):
+    """Replaces `os._exit` with a recorder and keeps it replaced until every
+    `Watchdog` created in the test is done.
+
+    At teardown each timer is cancelled (a timer that never fired is disarmed)
+    and joined, so a timer that is already firing finishes against the
+    recorder and not against the real `os._exit`. A watchdog still running
+    after the bound fails the test and the recorder stays installed: the
+    process must never be killed by a stray timer.
+    """
+    from ccpr.hooks import _watchdog
+
+    recorder = ExitRecorder()
+
+    def record_exit(code):
+        recorder.append(code)
+        recorder.fired.set()
+
+    real_exit = os._exit
+    os._exit = record_exit
+
+    real_init = _watchdog.Watchdog.__init__
+
+    def tracking_init(self, *args, **kwargs):
+        real_init(self, *args, **kwargs)
+        recorder.watchdogs.append(self)
+
+    monkeypatch.setattr(_watchdog.Watchdog, "__init__", tracking_init)
+
+    yield recorder
+
+    for watchdog in recorder.watchdogs:
+        watchdog._timer.cancel()
+    for watchdog in recorder.watchdogs:
+        watchdog._timer.join(_WATCHDOG_FINISH_BOUND_SECONDS)
+    if any(watchdog._timer.is_alive() for watchdog in recorder.watchdogs):
+        pytest.fail("a Watchdog is still running after the test; os._exit stays replaced so it cannot kill the process")
+    os._exit = real_exit
