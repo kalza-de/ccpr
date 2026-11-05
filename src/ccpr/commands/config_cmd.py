@@ -537,6 +537,8 @@ class _PinCannotBeKept(Exception):
 def _load_existing_config_for_carryover(config_path):
     """`(config, issues, kept_pin)`: the existing `ccpr.config.yml`, the base
     `build_config()` applies the answers onto, or `(None, [], None)` if absent.
+    `_run_write` refuses a symlink or a path that exists but is not a regular
+    file before calling this, so here `not is_file()` means the file is absent.
     If it fails validation nothing is carried over from it except a valid
     `ccpr_version`: `(None, issues, pin)`, `pin` being `None` when the file
     sets none. Raises `_PinCannotBeKept` when the file is not readable YAML or
