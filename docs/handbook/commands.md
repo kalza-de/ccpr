@@ -221,6 +221,11 @@ be in its own `team`).
   `depends_on` problems; `files` provider only).
 - **Paths:** exactly those files, or every `.md` under a directory; resolver and
   work-item cross-checks are skipped.
+- **Malformed constitution lines:** a run without paths warns once per malformed
+  rule line in `.claude/rules/constitution.md`, and the subagent context names
+  the skipped lines; a malformed rule line is a list item (`-`, `*` or `+`
+  followed by a space) in `## Must` or `## Should` that is not
+  `- C<n>: <sentence>`.
 - `ccpr.config.yml` is validated only when you name it
   (`ccpr check path/to/ccpr.config.yml`). A run without paths reads it only to
   find `recipe_sources`; an invalid config is ignored there, and `commands` is

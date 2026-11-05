@@ -77,3 +77,37 @@ def test_check_with_paths_does_not_read_the_constitution(project, capsys):
 
     assert exit_code == 0
     assert capsys.readouterr().err == ""
+
+
+def test_check_numbers_lines_by_newline_only_so_a_form_feed_does_not_shift_them(project, capsys):
+    _write_constitution(project, "## Must\n- C1: page\x0cbreak\n- C2 bad\n")
+
+    cli.main(["check"])
+
+    assert capsys.readouterr().err.splitlines() == [f"ccpr check: warning: {CONSTITUTION_PATH}:3: {WARNING_SUFFIX}"]
+
+
+@pytest.mark.parametrize("marker", ["-", "*", "+"])
+def test_check_warns_for_a_list_item_with_any_of_the_three_markers(project, capsys, marker):
+    _write_constitution(project, f"## Should\n{marker} C1 not a rule\n")
+
+    cli.main(["check"])
+
+    assert capsys.readouterr().err.splitlines() == [f"ccpr check: warning: {CONSTITUTION_PATH}:2: {WARNING_SUFFIX}"]
+
+
+@pytest.mark.parametrize("section", ["Must", "Should"])
+def test_check_warns_in_both_rule_sections(project, capsys, section):
+    _write_constitution(project, f"## {section}\n- C1 bad\n")
+
+    cli.main(["check"])
+
+    assert WARNING_SUFFIX in capsys.readouterr().err
+
+
+def test_check_does_not_warn_for_a_list_item_outside_must_and_should(project, capsys):
+    _write_constitution(project, "## Notes\n- anything goes here\n")
+
+    cli.main(["check"])
+
+    assert capsys.readouterr().err == ""

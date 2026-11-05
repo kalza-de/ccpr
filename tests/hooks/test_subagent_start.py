@@ -512,7 +512,7 @@ def test_context_carries_the_skipped_note_even_when_no_rule_matches(tmp_path):
     additional = _additional_context(_build(project, _payload("sess-unbound")))
 
     assert additional == (
-        "Note: .claude/rules/constitution.md lines 3 are not of the form `- C<n>: <sentence>` and were skipped."
+        "Note: .claude/rules/constitution.md line 3 is not of the form `- C<n>: <sentence>` and was skipped."
     )
 
 
@@ -619,3 +619,26 @@ def test_a_failing_step_lookup_without_a_constitution_still_fails_loudly(tmp_pat
 
     with pytest.raises(RuntimeError):
         _build(project)
+
+
+def test_the_skipped_note_says_line_is_for_one_line_and_lines_are_for_several(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project, "## Must\n- C1: ok\n- C2 bad\n")
+    one = _additional_context(_build(project, _payload("sess-unbound"))).splitlines()
+    _write_constitution(project, "## Must\n- C1: ok\n- C2 bad\n- C3 bad\n")
+    several = _additional_context(_build(project, _payload("sess-unbound"))).splitlines()
+
+    assert "Note: .claude/rules/constitution.md line 3 is not of the form `- C<n>: <sentence>` and was skipped." in one
+    assert (
+        "Note: .claude/rules/constitution.md lines 3, 4 are not of the form `- C<n>: <sentence>` and were skipped."
+        in several
+    )
+
+
+def test_malformed_lines_are_numbered_by_newline_only_so_a_form_feed_does_not_shift_them(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project, "## Must\n- C1: page\x0cbreak\n- C2 bad\n")
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    assert "line 3 is not of the form" in additional

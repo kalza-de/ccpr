@@ -519,7 +519,7 @@ def _scan_constitution(project_root):
     except saferead.UnsafeFileReadError:
         return rules, malformed
     section = None
-    for number, line in enumerate(text.splitlines(), start=1):
+    for number, line in enumerate(text.split("\n"), start=1):
         line = line.rstrip()
         if line.startswith("## "):
             heading = line[3:].strip()
@@ -561,8 +561,10 @@ def _constitution_lines(project_root):
         ]
     if malformed:
         numbers = ", ".join(str(number) for number in malformed)
+        subject, verb = ("line", "is") if len(malformed) == 1 else ("lines", "are")
+        was = "was" if len(malformed) == 1 else "were"
         lines.append(
-            f"Note: {CONSTITUTION_PATH} lines {numbers} are not of the form `- C<n>: <sentence>` and were skipped."
+            f"Note: {CONSTITUTION_PATH} {subject} {numbers} {verb} not of the form `- C<n>: <sentence>` and {was} skipped."
         )
     return lines
 
