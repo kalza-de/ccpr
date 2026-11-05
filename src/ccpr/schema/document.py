@@ -41,6 +41,23 @@ class LoadResult:
         return not self.issues
 
 
+class YamlParseError(Exception):
+    """YAML text could not be turned into a value: a syntax error, a scalar
+    that is not a valid date, or nesting deeper than the recursion limit.
+    `str()` is the message of the underlying error.
+    """
+
+
+def safe_load_yaml(text):
+    """`yaml.safe_load(text)`, raising `YamlParseError` for every way parsing
+    can fail on bad input, which PyYAML spreads over three exception types.
+    """
+    try:
+        return yaml.safe_load(text)
+    except (yaml.YAMLError, ValueError, RecursionError) as exc:
+        raise YamlParseError(str(exc)) from exc
+
+
 class DocumentReadError(Exception):
     """A file can't be read at all (missing, permissions, invalid UTF-8).
     Callers turn it into an Issue so one bad file doesn't crash a
@@ -135,8 +152,8 @@ def load_markdown_text(raw, cls, *, file="<text>", require_nonempty_body=False):
         return LoadResult(None, None, [Issue(file, "<frontmatter>", str(exc), line=1)])
 
     try:
-        data = yaml.safe_load(fm.text) or {}
-    except (yaml.YAMLError, ValueError, RecursionError) as exc:  # ValueError: invalid date; RecursionError: deep nesting
+        data = safe_load_yaml(fm.text) or {}
+    except YamlParseError as exc:
         return LoadResult(None, None, [Issue(file, "<frontmatter>", f"invalid YAML: {exc}", line=fm.start_line)])
 
     instance, field_issues = load_dataclass(data, cls)
@@ -167,8 +184,8 @@ def load_yaml_document(path, cls, *, no_follow_symlink=False, precheck=None):
         return LoadResult(None, None, invisible_issues)
 
     try:
-        data = yaml.safe_load(raw) or {}
-    except (yaml.YAMLError, ValueError, RecursionError) as exc:  # ValueError: invalid date; RecursionError: deep nesting
+        data = safe_load_yaml(raw) or {}
+    except YamlParseError as exc:
         return LoadResult(None, None, [Issue(file, "<document>", f"invalid YAML: {exc}")])
 
     yaml_lines = raw.split("\n")

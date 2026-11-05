@@ -55,7 +55,13 @@ from ..paths import data_root
 from ..resolver import load_config
 from ..schema.check import CONFIG_FILENAME
 from ..schema.config import ProjectConfig, ProjectMeta, SetupAnswers
-from ..schema.document import DocumentReadError, load_yaml_document, read_text_no_follow
+from ..schema.document import (
+    DocumentReadError,
+    YamlParseError,
+    load_yaml_document,
+    read_text_no_follow,
+    safe_load_yaml,
+)
 from ..schema.loader import dump_dataclass, load_dataclass
 from ..setup.detect import detect
 from ..text_safety import sanitize_for_terminal
@@ -546,10 +552,7 @@ def _load_existing_config_for_carryover(config_path):
     """
     if not config_path.is_file():
         return None, [], None
-    try:
-        result = load_yaml_document(config_path, ProjectConfig)
-    except (ValueError, RecursionError) as exc:
-        raise _PinCannotBeKept(_not_valid_yaml(exc)) from exc
+    result = load_yaml_document(config_path, ProjectConfig)
     if result.ok:
         return result.document, [], None
     return None, result.issues, _read_pin_of_invalid_config(config_path)
@@ -562,10 +565,10 @@ def _not_valid_yaml(exc):
 
 def _read_pin_of_invalid_config(config_path):
     try:
-        data = yaml.safe_load(read_text_no_follow(config_path))
+        data = safe_load_yaml(read_text_no_follow(config_path))
     except DocumentReadError as exc:
         raise _PinCannotBeKept(str(exc)) from exc
-    except (yaml.YAMLError, ValueError, RecursionError) as exc:
+    except YamlParseError as exc:
         raise _PinCannotBeKept(_not_valid_yaml(exc)) from exc
     pin = data.get("ccpr_version") if isinstance(data, dict) else None
     if pin is None:
