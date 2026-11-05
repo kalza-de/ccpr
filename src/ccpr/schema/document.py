@@ -50,7 +50,10 @@ class YamlParseError(Exception):
 
 def safe_load_yaml(text):
     """`yaml.safe_load(text)`, raising `YamlParseError` for every way parsing
-    can fail on bad input, which PyYAML spreads over three exception types.
+    can fail on bad input. PyYAML spreads these over three exception types:
+    `yaml.YAMLError` (syntax), any `ValueError` it raises while constructing
+    a value (an invalid date is one example) and `RecursionError` (nesting
+    deeper than the recursion limit).
     """
     try:
         return yaml.safe_load(text)
