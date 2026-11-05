@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ccpr.atomic import write_atomic
+from ccpr.install import projectfiles
 
 GITIGNORE_MANAGED_START = "# >>> ccpr managed >>>"
 GITIGNORE_MANAGED_END = "# <<< ccpr managed <<<"
@@ -145,20 +146,23 @@ def read_managed_block(gitignore_path):
 
 
 def _write_managed_block(gitignore_path, entries):
-    existing_text = gitignore_path.read_text(encoding="utf-8") if gitignore_path.is_file() else ""
-    lines = existing_text.splitlines()
-    block = [GITIGNORE_MANAGED_START, *entries, GITIGNORE_MANAGED_END]
+    existing_text = gitignore_path.read_bytes().decode("utf-8") if gitignore_path.is_file() else ""
+    lines = projectfiles.split_keeping_endings(existing_text)
+    ending = "\r\n" if "\r\n" in existing_text else "\n"
+    block = [f"{line}{ending}" for line in (GITIGNORE_MANAGED_START, *entries, GITIGNORE_MANAGED_END)]
 
-    pair = _find_marker_pair(lines)
+    pair = _find_marker_pair([projectfiles.line_content(line) for line in lines])
     if pair is not None:
         start, end = pair
         new_lines = lines[:start] + block + lines[end + 1 :]
     else:
         # No block, or a malformed one: never guess. Append a fresh block and
         # leave every existing line untouched.
-        separator = [""] if lines and lines[-1] != "" else []
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += ending
+        separator = [ending] if lines and projectfiles.line_content(lines[-1]) != "" else []
         new_lines = lines + separator + block
 
-    new_text = "\n".join(new_lines) + "\n"
+    new_text = "".join(new_lines)
     if new_text != existing_text:
         write_atomic(gitignore_path, new_text)

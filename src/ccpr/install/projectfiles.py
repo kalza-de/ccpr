@@ -26,27 +26,55 @@ _BLANKET_SUFFIXES = ("", "/", "/*", "/**")
 BLANKET_CLAUDE_IGNORES = frozenset(f"{prefix}.claude{suffix}" for prefix in ("", "/") for suffix in _BLANKET_SUFFIXES)
 
 
+def split_keeping_endings(text):
+    """The lines of `text`, each with its own ending (`\\n` or `\\r\\n`; the last
+    one has none if the text does not end in a newline). Splits on `\\n` only,
+    like git, not on the other characters `str.splitlines()` knows.
+    """
+    lines = text.split("\n")
+    return [f"{line}\n" for line in lines[:-1]] + ([lines[-1]] if lines[-1] else [])
+
+
+def line_content(line):
+    """`line` without its ending."""
+    return line.removesuffix("\n").removesuffix("\r")
+
+
+def _gitignore_pattern(line):
+    """The pattern git reads from one `.gitignore` line (its ending included):
+    no line ending (`\\n` or `\\r\\n`), no trailing spaces, leading whitespace kept.
+    A trailing space escaped by a backslash is part of the pattern, so the
+    result then ends in the backslash and is no blanket pattern either way.
+    """
+    return line_content(line).rstrip(" ")
+
+
+def _line_ending(line):
+    return line[len(line_content(line)) :]
+
+
 def replace_blanket_claude_ignore(project_root):
     """Replace each blanket `.claude` ignore line of `<project_root>/.gitignore`
-    by `TARGETED_IGNORE` in place (not again if the file already has it).
-    Returns the lines that were replaced, stripped.
+    by `TARGETED_IGNORE` in place (not again if the file already has it). Lines
+    are matched as git reads them (`_gitignore_pattern`) and every line keeps
+    its own ending. Returns the patterns that were replaced.
     """
     path = Path(project_root) / GITIGNORE_FILE
     text = _read_text_or_empty(path)
-    lines = text.splitlines()
-    replaced = [line.strip() for line in lines if line.strip() in BLANKET_CLAUDE_IGNORES]
+    lines = split_keeping_endings(text)
+    replaced = [_gitignore_pattern(line) for line in lines if _gitignore_pattern(line) in BLANKET_CLAUDE_IGNORES]
     if not replaced:
         return []
 
-    already_ignored = any(line.strip() == TARGETED_IGNORE for line in lines)
+    already_ignored = any(_gitignore_pattern(line) == TARGETED_IGNORE for line in lines)
     new_lines = []
     for line in lines:
-        if line.strip() not in BLANKET_CLAUDE_IGNORES:
+        if _gitignore_pattern(line) not in BLANKET_CLAUDE_IGNORES:
             new_lines.append(line)
         elif not already_ignored:
-            new_lines.append(TARGETED_IGNORE)
+            new_lines.append(TARGETED_IGNORE + _line_ending(line))
             already_ignored = True
-    write_atomic(path, "\n".join(new_lines) + "\n")
+    write_atomic(path, "".join(new_lines))
     return replaced
 
 

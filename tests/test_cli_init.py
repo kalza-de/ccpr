@@ -20,6 +20,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from ccpr.install.projectfiles import replace_blanket_claude_ignore
 from ccpr.install.self_test import REGISTRY_MISSING_REASON
 from ccpr.install.settings import hook_command
 from _cli_engine_test_helpers import (
@@ -260,7 +261,7 @@ def test_init_replaces_a_blanket_claude_ignore_by_targeted_ignores_and_reports_i
     project = tmp_path / "project"
     project.mkdir()
     _init_git_repo(project)
-    (project / ".gitignore").write_text(f"node_modules/\n  {blanket}  \nbuild/\n", encoding="utf-8")
+    (project / ".gitignore").write_text(f"node_modules/\n{blanket}  \nbuild/\n", encoding="utf-8")
 
     result = run_ccpr("init", "--project", str(project), "--non-interactive")
 
@@ -275,6 +276,59 @@ def test_init_replaces_a_blanket_claude_ignore_by_targeted_ignores_and_reports_i
     assert not _is_ignored(project, ".claude/settings.json")
     assert _is_ignored(project, ".claude/settings.local.json")
     assert _is_ignored(project, ".claude/agents/senior-developer.md")
+
+
+def test_init_keeps_crlf_line_endings_when_replacing_a_blanket_claude_ignore(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / ".gitignore").write_bytes(b"node_modules\r\n.claude/\r\nbuild\r\n")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    content = (project / ".gitignore").read_bytes()
+    assert content.startswith(b"node_modules\r\n.claude/settings.local.json\r\nbuild\r\n")
+    assert b".claude/\r\n" not in content
+
+
+def test_second_init_leaves_a_crlf_gitignore_byte_identical(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / ".gitignore").write_bytes(b"node_modules\r\n.claude/\r\nbuild\r\n")
+    assert run_ccpr("init", "--project", str(project), "--non-interactive").returncode == 0
+    after_first = (project / ".gitignore").read_bytes()
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert (project / ".gitignore").read_bytes() == after_first
+    assert after_first.count(b"\r\n") >= 3
+
+
+@pytest.mark.parametrize("line", [b" .claude/", b"\t.claude/", b".claude/\t", b".claude/\\ "])
+def test_init_leaves_a_line_alone_that_git_does_not_read_as_a_blanket_claude_ignore(tmp_path, line):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    original = b"node_modules\n" + line + b"\nbuild\n"
+    (project / ".gitignore").write_bytes(original)
+    assert not _is_ignored(project, ".claude/rules/rule.md")
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert result.returncode == 0, result.stderr
+    assert (project / ".gitignore").read_bytes().startswith(original)
+    assert "gitignore: replaced" not in result.stdout
+
+
+def test_replacing_a_blanket_claude_ignore_keeps_a_missing_final_newline_missing(tmp_path):
+    (tmp_path / ".gitignore").write_bytes(b"build\r\n.claude/")
+
+    replace_blanket_claude_ignore(tmp_path)
+
+    assert (tmp_path / ".gitignore").read_bytes() == b"build\r\n.claude/settings.local.json"
 
 
 def test_init_leaves_comments_negations_and_narrower_claude_ignores_alone(tmp_path):
