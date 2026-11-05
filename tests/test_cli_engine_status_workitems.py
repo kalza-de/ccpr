@@ -120,14 +120,57 @@ def test_a_run_with_no_work_item_shows_no_work_item_section(tmp_path):
     assert payload["work_item"] is None
 
 
-def test_a_run_whose_work_item_is_not_an_epic_shows_no_work_item_section(tmp_path):
+def test_a_run_whose_work_item_is_not_an_epic_shows_the_item_in_json(tmp_path):
     project_root = _make_project(tmp_path)
     story_id = _add_item(project_root, "--title", "A story", "--type", "story", "--priority", "medium")
     run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", story_id)
 
     payload = _status_json(project_root)
 
-    assert payload["work_item"] is None
+    assert payload["work_item"] == {"id": story_id, "title": "A story", "type": "story", "state": "in-progress"}
+
+
+def test_a_run_whose_work_item_is_a_bug_shows_the_item_in_json(tmp_path):
+    project_root = _make_project(tmp_path)
+    bug_id = _add_item(project_root, "--title", "A bug", "--type", "bug", "--priority", "high")
+    run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", bug_id)
+
+    payload = _status_json(project_root)
+
+    assert payload["work_item"] == {"id": bug_id, "title": "A bug", "type": "bug", "state": "in-progress"}
+
+
+def test_a_run_whose_work_item_is_not_an_epic_shows_a_work_item_line_in_text(tmp_path):
+    project_root = _make_project(tmp_path)
+    story_id = _add_item(project_root, "--title", "A story", "--type", "story", "--priority", "medium")
+    run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", story_id)
+
+    result = run_ccpr(project_root, "status")
+
+    assert result.returncode == 0, result.stderr
+    assert f"work item: {story_id} A story (in-progress)" in result.stdout.splitlines()
+    assert "epic:" not in result.stdout
+
+
+def test_the_mirror_notice_comes_with_the_item_fields_of_a_non_epic_item(tmp_path):
+    project_root = _make_project(tmp_path)
+    bug_id = _add_item(project_root, "--title", "A bug", "--type", "bug", "--priority", "high")
+    run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", bug_id)
+    _set_item_state(project_root, bug_id, "open")
+
+    payload = _status_json(project_root)
+
+    view = payload["work_item"]
+    assert {key: view[key] for key in ("id", "title", "type", "state")} == {
+        "id": bug_id,
+        "title": "A bug",
+        "type": "bug",
+        "state": "open",
+    }
+    assert f"work item {bug_id} is open, not in-progress" in view["mirror_notice"]
+    text = run_ccpr(project_root, "status").stdout
+    assert f"work item: {bug_id} A bug (open)" in text.splitlines()
+    assert "not in-progress" in text
 
 
 def test_epic_run_shows_its_open_items_and_excludes_done_ones(tmp_path):

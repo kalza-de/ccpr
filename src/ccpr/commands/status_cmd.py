@@ -82,10 +82,11 @@ def _mirror_notice(run_state, item, provider):
 
 
 def _work_item_view(ctx, run_state, *, today):
-    """The `"work_item"` status payload section, or `None` if there is no epic
-    to report on (no `work_item`, no config, or the item isn't an epic). A
-    `WorkItemError` becomes a one-line notice, never a crash: `ccpr status` is
-    a read-only view of the run.
+    """The `"work_item"` status payload section, or `None` if the run has no
+    work item to report on (no `work_item`, no config). For an item that is not
+    an epic it is `{id, title, type, state}` plus `mirror_notice` when there is
+    one. A `WorkItemError` becomes a one-line notice, never a crash:
+    `ccpr status` is a read-only view of the run.
     """
     if run_state.work_item is None or ctx.config is None:
         return None
@@ -102,7 +103,15 @@ def _work_item_view(ctx, run_state, *, today):
 
     notice = _mirror_notice(run_state, epic, provider)
     if epic.fields.type != "epic":
-        return None if notice is None else {"mirror_notice": notice}
+        item_view = {
+            "id": epic.fields.id,
+            "title": epic.fields.title,
+            "type": epic.fields.type,
+            "state": epic.fields.state,
+        }
+        if notice is not None:
+            item_view["mirror_notice"] = notice
+        return item_view
 
     try:
         children = provider.list_items(epic=epic.fields.id)
@@ -256,6 +265,9 @@ def _print_work_item(work_item):
     if "mirror_notice" in work_item:
         print(sanitize_for_terminal(work_item["mirror_notice"]))
     if "epic" not in work_item:
+        item_id = sanitize_for_terminal(work_item["id"])
+        title = sanitize_for_terminal(work_item["title"])
+        print(f"work item: {item_id} {title} ({work_item['state']})")
         return
     epic_id = sanitize_for_terminal(work_item["epic"])
     print(f"epic: {epic_id} ({sanitize_for_terminal(work_item['epic_title'])})")
