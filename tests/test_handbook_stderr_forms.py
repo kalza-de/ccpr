@@ -6,6 +6,8 @@ test_cli_engine_broken_run_file.py; the `error:` form for exit 4 and the
 `warning:` form in test_cli_engine_versions.py
 (test_runs_start_is_refused_with_exit_4_when_the_installed_version_is_older_than_the_pin,
 test_runs_start_warns_on_stderr_and_starts_when_the_installed_version_is_newer_than_the_pin).
+The four report-on-stdout cases (exit 1, no `error:` line) are pinned in
+test_cli_report_on_stdout_exit_1.py, one test per case.
 """
 
 from pathlib import Path
@@ -25,6 +27,9 @@ PINNED_PHRASES = [
     "A nothing-to-do message (exit `3`), for example for no open run or for `check` finding no files,"
     " is `<prog>: <message>`, with no word after the program name.",
     "A warning that does not change the exit code is `<prog>: warning: <message>`.",
+    "A command whose result is a report on stdout exits `1` without an `error:` line when the report is a failure:"
+    " a `gate` that records a `failed` verdict, `check` with findings, `inbox ingest` with rejected files,"
+    " and a failed `sprint run`.",
     'With no open run, a run file that does not load is an error (exit `1`), not "no open run":',
     "the message names the file, its load error and the hint `ccpr runs abandon <run> --reason <why>`.",
     "This also holds for the run file of an already closed run, and `ccpr runs abandon` deletes such a file.",

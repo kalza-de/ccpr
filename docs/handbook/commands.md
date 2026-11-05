@@ -64,7 +64,10 @@ stderr. A refusal or error that ends the command with exit `1`, `2` or `4` is
 `<prog>: error: <message>`. A nothing-to-do message (exit `3`), for example for no
 open run or for `check` finding no files, is `<prog>: <message>`, with no word
 after the program name. A warning that does not change the exit code is
-`<prog>: warning: <message>`. With no open run, a run file that does not load is
+`<prog>: warning: <message>`. A command whose result is a report on stdout exits `1`
+without an `error:` line when the report is a failure: a `gate` that records a
+`failed` verdict, `check` with findings, `inbox ingest` with rejected files, and a
+failed `sprint run`. With no open run, a run file that does not load is
 an error (exit `1`), not "no open run": the message names the file, its load
 error and the hint `ccpr runs abandon <run> --reason <why>`. This also holds for
 the run file of an already closed run, and `ccpr runs abandon` deletes such a file.
