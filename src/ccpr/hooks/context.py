@@ -395,11 +395,12 @@ def build_prompt_status_line(payload, *, data_root, env):
 
         [ccpr] <recipe> · <phase> iter <n> · next: <action> · team: <agents>
 
-    Empty when no run is bound and none are open; a short hint when runs are
-    open but none is bound. A version warning (`version_warning_line()`) is
-    appended to it as `[ccpr] <warning>`; it never raises. Reads only local
-    files plus one local `git` subprocess (session binding lives under the git
-    common dir).
+    The status line is empty when no run is bound and none are open; a short
+    hint when runs are open but none is bound. A version warning
+    (`version_warning_line()`) is appended after ` · ` as `[ccpr] <warning>`,
+    or stands alone when the status line is empty; it never raises. Reads only
+    local files plus one local `git` subprocess (session binding lives under
+    the git common dir).
     """
     status = _run_status_line(payload, data_root=data_root, env=env)
     project_root = _project_root_or_none(payload, env)

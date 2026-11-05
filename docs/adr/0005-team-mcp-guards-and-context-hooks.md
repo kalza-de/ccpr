@@ -66,8 +66,10 @@ nowhere):
   `additionalContext` only. The degrade line and the deadline line use
   the same shape, as both `systemMessage` and `additionalContext`. A
   deadline that fires after the report has started writing writes
-  nothing more (the watchdog only exits), so stdout is one JSON object or
-  empty.
+  nothing more (the watchdog only exits), so the watchdog never adds a
+  second object. The forced exit can still cut the report's own write,
+  for example when stdout is a full pipe: stdout is then a truncated JSON
+  object. Otherwise it is one complete object or empty.
 - `UserPromptSubmit` prints plain text and never a `systemMessage`: the
   event also fires when a background agent's result comes back, so a
   `systemMessage` would repeat. Its degrade line is plain stdout, which

@@ -12,7 +12,9 @@ context but not shown to the user, so `UserPromptSubmit` uses it as is.
 `SessionStart` runs with `json_event`: stdout is exactly one JSON object
 (`hookSpecificOutput.additionalContext` = the text, plus a `systemMessage`,
 which the user sees, only when `ContextResult.user_lines` is not empty), and
-its failure and deadline lines come in the same shape. `SubagentStart` needs
+its failure and deadline lines come in the same shape. A deadline that
+expires while that object is still being written ends the process by
+`os._exit` and can leave it truncated. `SubagentStart` needs
 a JSON envelope too, so its failure line goes to stderr
 (`degrade_to_stderr`) and stdout stays valid JSON or empty. See
 docs/adr/0005-team-mcp-guards-and-context-hooks.md.
@@ -128,7 +130,9 @@ def run_context_hook(
     both `systemMessage` and `additionalContext`.
 
     A wall-clock deadline covers stdin, `build()` and reporting, like
-    `run_guard()`, but ends in `os._exit(0)`.
+    `run_guard()`, but ends in `os._exit(0)`. With `json_event`, a deadline that
+    fires after the report began writing adds nothing, but the exit can cut a
+    write that is blocked (a full pipe): stdout is then a truncated JSON object.
     """
     stdin = sys.stdin if stdin is None else stdin
     stdout = sys.stdout if stdout is None else stdout
