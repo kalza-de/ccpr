@@ -3,6 +3,8 @@ than the recursion limit) is reported like a syntax error: one `invalid YAML`
 line and exit 1, never an `unexpected ...` crash line.
 """
 
+import datetime
+
 import pytest
 import yaml
 
@@ -74,4 +76,7 @@ def test_safe_load_yaml_turns_each_parse_failure_into_a_yaml_parse_error(text, o
 
 
 def test_safe_load_yaml_returns_the_parsed_value_of_valid_yaml():
-    assert safe_load_yaml("a: [1, 2]\nb: 2026-01-02\n")["a"] == [1, 2]
+    parsed = safe_load_yaml("a: [1, 2]\nb: 2026-01-02\n")
+
+    assert parsed["a"] == [1, 2]
+    assert parsed["b"] == datetime.date(2026, 1, 2)
