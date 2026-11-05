@@ -1,0 +1,134 @@
+"""What `ccpr init` has written when it stops, and what the handbook says about it."""
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+from ccpr.install.run import run_init
+from ccpr.paths import data_root
+
+from _cli_engine_test_helpers import ccpr_argv, ccpr_env, git
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+COMMANDS = REPO_ROOT / "docs" / "handbook" / "commands.md"
+CCPR_ENV = ccpr_env(REPO_ROOT / "src")
+
+
+def _init_section():
+    text = COMMANDS.read_text(encoding="utf-8")
+    start = text.index("### `ccpr init`")
+    end = text.index("### `ccpr check`", start)
+    return " ".join(text[start:end].split())
+
+
+def _run_init(project):
+    return subprocess.run(
+        ccpr_argv("init", "--project", str(project), "--non-interactive"),
+        capture_output=True,
+        text=True,
+        env=CCPR_ENV,
+    )
+
+
+def _repo(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    git(project, "init", "-q")
+    return project
+
+
+def _copied_agents(project):
+    return {p.name for p in (project / ".claude" / "agents").glob("*.md")}
+
+
+def _shipped_agents():
+    return {p.name for p in (data_root() / "agents").glob("*.md")}
+
+
+def _state_commit_subjects(project):
+    return git(project, "log", "--format=%s").splitlines()
+
+
+def test_the_handbook_says_a_legacy_finding_stops_init_before_step_3():
+    assert "Any finding stops `init` with exit `1` before step 3, so nothing is created in the project" in _init_section()
+
+
+def test_the_handbook_says_only_a_git_init_of_step_1_can_precede_a_legacy_finding():
+    assert "(a `git init` from step 1 is the only possible exception)" in _init_section()
+
+
+def test_a_legacy_finding_after_an_accepted_git_init_leaves_nothing_but_the_git_directory(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / ".gitmodules").write_text('[submodule ".ccpr"]\n\tpath = .ccpr\n\turl = u\n', encoding="utf-8")
+
+    outcome = run_init(
+        data_root=data_root(), project=project, non_interactive=False, input_fn=lambda _p: "y", stdin_isatty=True
+    )
+
+    assert outcome.exit_code == 1
+    assert sorted(p.name for p in project.iterdir()) == [".git", ".gitmodules"]
+
+
+def test_the_handbook_says_init_rolls_nothing_back():
+    assert "`init` rolls nothing back" in _init_section()
+
+
+def test_the_handbook_says_a_failure_in_step_5_6_or_7_leaves_what_the_steps_before_it_wrote():
+    assert "a failure in step 5, 6 or 7 leaves what the steps before it wrote" in _init_section()
+
+
+def test_the_handbook_says_a_step_5_conflict_leaves_the_agent_copies_that_did_not_conflict():
+    assert "a conflict in step 5 leaves the agent copies that did not conflict" in _init_section()
+
+
+def test_an_agent_conflict_in_step_5_leaves_steps_3_and_4_and_the_other_agent_copies(tmp_path):
+    project = _repo(tmp_path)
+    conflicting = sorted(_shipped_agents())[0]
+    (project / ".claude" / "agents").mkdir(parents=True)
+    (project / ".claude" / "agents" / conflicting).write_text("project-authored\n", encoding="utf-8")
+
+    result = _run_init(project)
+
+    assert result.returncode == 1, result.stderr
+    assert "chore(ccpr): init state directories" in _state_commit_subjects(project)
+    assert "merge=union" in (project / ".gitattributes").read_text(encoding="utf-8")
+    assert _copied_agents(project) == _shipped_agents()
+    assert (project / ".claude" / "agents" / conflicting).read_text(encoding="utf-8") == "project-authored\n"
+    assert not (project / ".claude" / "settings.json").exists()
+
+
+def test_an_unusable_settings_file_in_step_6_leaves_steps_3_to_5(tmp_path):
+    project = _repo(tmp_path)
+    (project / ".claude").mkdir()
+    (project / ".claude" / "settings.json").write_text("[]", encoding="utf-8")
+
+    result = _run_init(project)
+
+    assert result.returncode == 1, result.stderr
+    assert "chore(ccpr): init state directories" in _state_commit_subjects(project)
+    assert "merge=union" in (project / ".gitattributes").read_text(encoding="utf-8")
+    assert _copied_agents(project) == _shipped_agents()
+    assert (project / ".claude" / "settings.json").read_text(encoding="utf-8") == "[]"
+
+
+def test_a_failing_self_test_in_step_7_leaves_steps_3_to_6(tmp_path):
+    project = _repo(tmp_path)
+    (project / "ccpr.config.yml").write_text("version: [\n", encoding="utf-8")
+
+    result = _run_init(project)
+
+    assert result.returncode == 1, result.stderr
+    assert "chore(ccpr): init state directories" in _state_commit_subjects(project)
+    assert "merge=union" in (project / ".gitattributes").read_text(encoding="utf-8")
+    assert _copied_agents(project) == _shipped_agents()
+    assert "hooks" in json.loads((project / ".claude" / "settings.json").read_text(encoding="utf-8"))
+
+
+def test_the_init_section_names_the_numbered_steps_it_refers_to():
+    section = _init_section()
+
+    assert re.search(r"\b5\. Copies `agents/\*\.md`", section)
+    assert re.search(r"\b6\. Merges ccpr's hook registrations", section)
+    assert re.search(r"\b7\. Runs a self-test", section)

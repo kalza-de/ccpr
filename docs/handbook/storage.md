@@ -237,11 +237,10 @@ metadata under `<git common dir>/worktrees/`.
 
 - A worktree holds a stale copy of `.ccpr-state/`. Nothing may use or commit
   it.
-- In a session, a bare `ccpr` is the main checkout's wrapper, so it acts on
-  the main checkout even when the shell is inside a worktree. Only
-  `--project <worktree>` points it elsewhere, and a writing command then
-  refuses while an `item/*` branch is checked out in the project root it acts
-  on.
+- In a session, a bare `ccpr` takes the parent of the git common dir as the
+  project root, so it acts on the main checkout even when the shell is inside
+  a worktree or `--project <worktree>` is given. A writing command refuses
+  while an `item/*` branch is checked out in that main checkout.
 - In the build flow, an item's work reaches the integration branch only
   through a merge commit.
 

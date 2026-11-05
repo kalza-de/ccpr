@@ -47,8 +47,9 @@ package is a user-local matter and never appears in a project file.
 - **Version from the git tag only** (`hatch-vcs`); development builds get a
   unique dev version.
 - **Runtime data ships as package data** (agents, recipes, phases,
-  regulatory packs, orchestrator brief, hook registry, schemas), read through
-  `importlib.resources`.
+  regulatory packs, orchestrator brief, hook registry), read through
+  `importlib.resources`. The JSON Schemas are generated to the repo-root
+  `schemas/` by `python -m ccpr.schema --write` and are not package data.
 - **Hooks are subcommands** (`ccpr hook <name>`). The `bin/` wrapper and the
   per-hook entry scripts go away.
 - **Project root** comes from `CLAUDE_PROJECT_DIR`, `--project` or

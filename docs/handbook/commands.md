@@ -108,9 +108,10 @@ read-only below is guarded: it refuses, and changes nothing, when
   exists, or paths are unmerged;
 - the branch of a work item (`item/<id>`) is checked out in the project root.
   The engine commits state on the checked-out branch, so run it in the main
-  checkout. A bare `ccpr` in an item worktree still acts on the main checkout
-  (the wrapper finds the project root from its own location); only
-  `--project <worktree>` hits the refusal.
+  checkout. A bare `ccpr` in an item worktree, or with `--project <worktree>`,
+  acts on the main checkout (the project root is the parent of the git common
+  dir) and is refused only when the main checkout itself has an `item/<id>`
+  branch checked out.
 
 Not guarded (never refused by the git check): `check`, `start`, `status`, `next`, `roadmap`, `runs`
 (list), `runs select`, `inbox` (list), `inbox mark-seen`, `item show|list`,
@@ -174,8 +175,9 @@ configuration questions (that is the `project-setup` recipe). In order:
 2. Detects entries left by the submodule installation: a hook command in
    `.claude/settings.json` that points into `.ccpr/hooks/`, a permission rule in
    `allow` or `ask` that contains `.ccpr/bin/ccpr`, a `.ccpr` submodule path in
-   `.gitmodules`. Any finding stops `init` with exit `1` before it writes
-   anything; it names each entry and the manual procedure (remove the entries
+   `.gitmodules`. Any finding stops `init` with exit `1` before step 3, so
+   nothing is created in the project (a `git init` from step 1 is the only
+   possible exception); it names each entry and the manual procedure (remove the entries
    and the submodule by hand, then run `init` again). A file it cannot read or
    parse yields no finding here.
 3. Creates `.ccpr-local/recipes/`, `.ccpr-state/runs/` and
@@ -202,6 +204,10 @@ configuration questions (that is the `project-setup` recipe). In order:
    validity and the work-item provider: `youtrack` needs a resolvable token and
    a request that succeeds; for `files` a missing `.ccpr-state/workitems/` is
    only a warning).
+
+`init` rolls nothing back: a failure in step 5, 6 or 7 leaves what the steps
+before it wrote, and a conflict in step 5 leaves the agent copies that did not
+conflict.
 
 Exit: `0` ok, `1` a step or the self-test failed, `2` no project root. Only the
 `.ccpr-state` scaffolding is committed; `.claude/settings.json`, `.gitignore`,
@@ -305,6 +311,7 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
   exact binding (token source to host) is printed; the token value itself is
   never read. Run `--dry-run` first to see the binding before anything is
   written.
+- `config write` rewrites the whole file from the merged config, so YAML comments in an existing `ccpr.config.yml` are dropped.
 - `--dry-run` writes nothing but is still refused while git is busy.
 
 Exit: `0` ok; `1` validation error (nothing written) or the credentials file
@@ -358,6 +365,7 @@ Code prompt for it.
   one.
 - It needs an existing, valid config and keeps its other settings: no
   config, a symlinked or an invalid one is refused.
+- It rewrites the whole file from the loaded config, so YAML comments in `ccpr.config.yml` are dropped.
 - Prints `pinned ccpr_version <version> in <path>`. The file is written, not
   committed.
 
