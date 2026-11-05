@@ -168,9 +168,11 @@ def test_a_raising_handler_is_reported_once_and_does_not_fire_the_deadline(harne
 def test_a_report_that_cannot_be_delivered_gets_the_harness_failure_exit_code(harness, exits):
     streams = _streams(stdout=BrokenStream())
 
-    code = harness.run(lambda payload: harness.ok(), streams)
+    code = harness.run(lambda payload: harness.ok(), streams, deadline_seconds=NEVER_FIRES)
 
     assert exits == []
+    assert len(exits.watchdogs) == 1
+    assert exits.all_timers_disarmed()
     assert code == harness.timeout_exit_code
     assert streams["stderr"].getvalue() == f"{harness.notice_prefix}: report delivery failed\n"
 
@@ -208,7 +210,7 @@ class WriteCountingStream(io.StringIO):
         return super().write(text)
 
 
-def _run_json_context(handler, stdout, stdin_text=PAYLOAD):
+def _run_json_context(handler, stdout, stdin_text=PAYLOAD, deadline_seconds=DEADLINE):
     return run_context_hook(
         handler,
         name="fx",
@@ -216,7 +218,7 @@ def _run_json_context(handler, stdout, stdin_text=PAYLOAD):
         stdout=stdout,
         stderr=io.StringIO(),
         env={},
-        deadline_seconds=DEADLINE,
+        deadline_seconds=deadline_seconds,
         json_event="SessionStart",
     )
 
@@ -244,10 +246,12 @@ def test_json_failure_line_still_writing_at_the_deadline_gets_no_second_write_fr
 def test_json_report_that_raises_before_writing_falls_back_to_one_json_object_naming_the_failure(exits):
     stdout = io.StringIO()
 
-    code = _run_json_context(lambda payload: ContextResult(text="fine", user_lines=(object(),)), stdout)
+    code = _run_json_context(lambda payload: ContextResult(text="fine", user_lines=(object(),)), stdout, deadline_seconds=NEVER_FIRES)
 
     obj = json.loads(stdout.getvalue())
     assert code == 0
     assert exits == []
+    assert len(exits.watchdogs) == 1
+    assert exits.all_timers_disarmed()
     assert "report delivery failed" in obj["systemMessage"]
     assert "report delivery failed" in obj["hookSpecificOutput"]["additionalContext"]
