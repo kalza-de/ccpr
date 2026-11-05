@@ -95,11 +95,10 @@ it has no shell, so the orchestrator hands over the commit messages
 
 An earlier design considered keeping this phase `read_only: true`
 (mirroring `tutor`'s `explain` phase) and letting a Critical finding
-fail the gate, relying on `ccpr.engine.gate`'s three-consecutive-
-failure decision (`retry`/`pass-with-conditions`/
-`abort`) to resolve it. That does not work here: `retry` only clears
+fail the gate, relying on the decision `ccpr gate` opens after three failed
+attempts in a row (`retry`/`pass-with-conditions`/`abort`) to resolve it. That does not work here: `retry` only clears
 `gate_attempts` and re-evaluates the *same* criteria against the *same*
-unchanged state (see `ccpr.engine.gate.decide`) -- nothing in that
+unchanged state (`ccpr decide ... retry` does nothing more) -- nothing in that
 option lets anyone actually act on the finding, and `read_only: true`
 would make it a rule violation to fix it even if someone tried, since
 the gate's own `read-only` criterion fails the moment the working tree
@@ -125,8 +124,8 @@ judges. The third failed attempt in a row opens a decision.
 ## Judge: `exit[1]` needs `fresh: true`
 
 `code-reviewer` is a member of this phase's `team` (it wrote the
-report `review` step produces), so `ccpr.resolver`'s cross-check and
-`ccpr.engine.gate`'s runtime check both reject `exit[1]` naming it as
+report `review` step produces), so the recipe check (`ccpr check`) and
+`ccpr gate` both reject `exit[1]` naming it as
 judge unless `fresh: true` -- the same rule, and the same reasoning, as
 the shipped `holistic-review` phase's own `exit[1]` (see
 `phases/holistic-review/manifest.md`): the point isn't a different

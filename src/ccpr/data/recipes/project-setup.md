@@ -119,8 +119,7 @@ ccpr's own tooling. Instead:
 
 - The `artifact` criterion (machine-checked) only confirms the file
   exists -- schema validity itself is already guaranteed at write time
-  (`ccpr config write` refuses to write an invalid merged config, see
-  `src/ccpr/commands/config_cmd.py`), so this criterion isn't
+  (`ccpr config write` refuses to write an invalid merged config), so this criterion isn't
   duplicating that check, just recording that the write actually
   happened.
 - One `manual` criterion covers the two things that need an actual

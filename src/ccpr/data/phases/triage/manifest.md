@@ -45,8 +45,8 @@ outcome once the phase declares any).
 phase's review criterion without `fresh: true` -- and `fresh: true`
 exists for a *different* problem (the same role re-reading its own
 work with no memory of writing it), not for letting an agent grade
-itself, which `ccpr.resolver`'s cross-check and `ccpr.engine.gate`'s
-runtime check both still forbid regardless. `senior-developer` is
+itself, which the recipe check (`ccpr check`) and `ccpr gate` both still
+forbid regardless. `senior-developer` is
 deliberately picked, not an arbitrary "anyone else will do": it is the
 very next phase's team member, about to build the fix on top of
 whatever this note says -- confirming the note is actionable *before*
@@ -58,7 +58,8 @@ with.
 
 ## Why `change_request` and `not_reproducible` are dead ends, not loops
 
-Nothing in `ccpr.engine.flow` can move a run backward or sideways --
+Nothing in how ccpr computes the next step can move a run backward or
+sideways --
 phase order comes only from the recipe's own `phases` list (see the
 engine README section "Next-step computation"). So a triage outcome
 that isn't `bug` cannot send the run back for "better" triage or hand

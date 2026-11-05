@@ -16,8 +16,7 @@ Ask about, in one focused round rather than one message per field:
    the user-local credentials file, never to `ccpr.config.yml`, since
    tracker hosts are usually not public -- and project key -- either the short name
    shown in the tracker's UI, e.g. `CT`, or the internal id, e.g.
-   `0-7`; `YouTrackWorkItemProvider` resolves whichever form is missing
-   from whichever one is given, see `_resolve_project_ids()`). For
+   `0-7`; ccpr looks up whichever form is missing from the one given). For
    `youtrack`, also ask
    how the token is supplied: an environment variable name (recorded
    as `token_env`), or a path to a file holding it (`token_file`).

@@ -41,7 +41,8 @@ A whole-iteration review, meant to be dropped into any recipe at the
 end of a sprint iteration or before a release -- scope is never one
 commit or one file list, it's everything the current phase/iteration
 accumulated: from `RunState.iteration_base` (the commit recorded when
-the phase/iteration began, see `ccpr.engine.runs`/`ccpr.engine.flow`)
+the phase/iteration began: when the run starts, and again each time
+it enters a new phase or iteration)
 to the project's current `HEAD`. Per-step reviews already happened
 along the way; this catches what only shows up across the whole
 range -- a fix in commit 3 that a later commit's refactor quietly
@@ -57,7 +58,8 @@ needs a judgement call (exit[1]) names its own judge directly: a
 *fresh* `review` criterion (`fresh: true`) run by `code-reviewer`
 again, in a new session with no memory of writing the report.
 `fresh: true` is what makes this legal despite `code-reviewer` being
-on the team (see `ccpr.engine.gate._evaluate_criterion`) -- the point
+on the team (the recipe check and `ccpr gate` both accept a
+`fresh: true` review judge who is on the team) -- the point
 isn't a different *role*, it's a different *instance*, reading the
 committed report the same way anyone else would rather than trusting
 its own earlier judgement. The report existing, being current (its
@@ -72,7 +74,7 @@ needed either.
 *range*: a report that reviewed only the latest commit, stamped with
 the correct `reviewed_head`, passes exit[0] exactly as well as one
 that genuinely covered the whole `iteration_base..HEAD` range this
-phase exists to catch. `ccpr.engine.gate`'s `fresh_head` extension is
+phase exists to catch. `ccpr gate`'s `fresh_head` check is
 deliberately kept generic (any artifact criterion can use it, with no
 assumption a `RunState.iteration_base` is even relevant to what it is
 checking) rather than special-cased into also validating a
@@ -104,7 +106,7 @@ put.
 ## The report path: `{run}`/`{phase}`/`{iteration}` placeholders
 
 `docs/reviews/{run}-{phase}-{iteration}.md` is a path template, not a
-literal path -- `ccpr.engine.gate` substitutes the three placeholders
+literal path -- `ccpr gate` substitutes the three placeholders
 with the run currently being judged right before resolving exit[0]'s
 `path`, so one manifest works for every run and every iteration
 without the engine growing a phase-specific special case. The orchestrator
