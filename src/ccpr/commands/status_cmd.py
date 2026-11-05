@@ -267,7 +267,7 @@ def _print_work_item(work_item):
     if "epic" not in work_item:
         item_id = sanitize_for_terminal(work_item["id"])
         title = sanitize_for_terminal(work_item["title"])
-        print(f"work item: {item_id} {title} ({work_item['state']})")
+        print(f"work item: {item_id} {title} ({sanitize_for_terminal(work_item['state'])})")
         return
     epic_id = sanitize_for_terminal(work_item["epic"])
     print(f"epic: {epic_id} ({sanitize_for_terminal(work_item['epic_title'])})")

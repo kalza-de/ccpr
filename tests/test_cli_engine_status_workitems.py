@@ -425,3 +425,19 @@ def test_status_text_output_neutralises_a_hostile_provider_error(tmp_path, capsy
     out = capsys.readouterr().out
     assert "\x1b" not in out
     assert "\x07" not in out
+
+
+def test_status_text_output_neutralises_a_control_character_in_the_state_of_a_non_epic_item(tmp_path, capsys, monkeypatch):
+    project_root = _make_project(tmp_path)
+    story_id = _add_item(project_root, "--title", "A story", "--type", "story", "--priority", "medium")
+    run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", story_id)
+    view = {"id": story_id, "title": "A story", "type": "story", "state": "in-progress\x1b[2K\x07"}
+    monkeypatch.setattr(status_cmd, "_work_item_view", lambda *args, **kwargs: view)
+
+    exit_code = status_cmd.run(["--project", str(project_root)])
+
+    assert exit_code == 0
+    out = capsys.readouterr().out
+    assert f"work item: {story_id} A story (in-progress\\x1b[2K\\x07)" in out.splitlines()
+    assert "\x1b" not in out
+    assert "\x07" not in out
