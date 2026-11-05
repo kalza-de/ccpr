@@ -96,9 +96,10 @@ it has no shell, so the orchestrator hands over the commit messages
 An earlier design considered keeping this phase `read_only: true`
 (mirroring `tutor`'s `explain` phase) and letting a Critical finding
 fail the gate, relying on the decision `ccpr gate` opens after three failed
-attempts in a row (`retry`/`pass-with-conditions`/`abort`) to resolve it. That does not work here: `retry` only clears
-`gate_attempts` and re-evaluates the *same* criteria against the *same*
-unchanged state (`ccpr decide ... retry` does nothing more) -- nothing in that
+attempts in a row (`retry`/`pass-with-conditions`/`abort`) to resolve it. That
+does not work here: `retry` only clears `gate_attempts` and re-evaluates the
+*same* criteria against the *same* unchanged state (`ccpr decide ... retry`
+does nothing more) -- nothing in that
 option lets anyone actually act on the finding, and `read_only: true`
 would make it a rule violation to fix it even if someone tried, since
 the gate's own `read-only` criterion fails the moment the working tree

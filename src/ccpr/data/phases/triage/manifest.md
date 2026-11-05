@@ -58,9 +58,8 @@ with.
 
 ## Why `change_request` and `not_reproducible` are dead ends, not loops
 
-Nothing in how ccpr computes the next step can move a run backward or
-sideways --
-phase order comes only from the recipe's own `phases` list (see the
+Nothing in how ccpr computes the next step can move a run backward or sideways
+-- phase order comes only from the recipe's own `phases` list (see the
 engine README section "Next-step computation"). So a triage outcome
 that isn't `bug` cannot send the run back for "better" triage or hand
 it to some other in-recipe remediation; it can only end the run
