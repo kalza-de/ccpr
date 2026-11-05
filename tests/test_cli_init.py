@@ -14,6 +14,7 @@ history.
 
 from ccpr.paths import data_root
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -329,6 +330,48 @@ def test_replacing_a_blanket_claude_ignore_keeps_a_missing_final_newline_missing
     replace_blanket_claude_ignore(tmp_path)
 
     assert (tmp_path / ".gitignore").read_bytes() == b"build\r\n.claude/settings.local.json"
+
+
+def _init_with_settings(tmp_path, mode=None):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    settings = project / ".claude" / "settings.json"
+    settings.parent.mkdir()
+    settings.write_bytes(b"\xff\xfe{")
+    if mode is not None:
+        settings.chmod(mode)
+    return project, settings
+
+
+def _assert_init_names_the_unreadable_settings_file(result, settings):
+    assert result.returncode == 1, result.stdout
+    lines = result.stderr.splitlines()
+    assert len(lines) == 1, result.stderr
+    assert lines[0].startswith(f"ccpr init: error: {settings}: cannot read file: ")
+    assert "unexpected" not in result.stderr
+
+
+def test_init_names_a_settings_file_that_is_not_utf8_and_leaves_it_alone(tmp_path):
+    project, settings = _init_with_settings(tmp_path)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    _assert_init_names_the_unreadable_settings_file(result, settings)
+    assert settings.read_bytes() == b"\xff\xfe{"
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads files regardless of mode")
+def test_init_names_a_settings_file_it_cannot_read_and_leaves_it_alone(tmp_path):
+    project, settings = _init_with_settings(tmp_path, mode=0)
+
+    try:
+        result = run_ccpr("init", "--project", str(project), "--non-interactive")
+    finally:
+        settings.chmod(0o644)
+
+    _assert_init_names_the_unreadable_settings_file(result, settings)
+    assert settings.read_bytes() == b"\xff\xfe{"
 
 
 def test_init_leaves_comments_negations_and_narrower_claude_ignores_alone(tmp_path):

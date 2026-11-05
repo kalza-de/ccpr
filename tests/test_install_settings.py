@@ -1,6 +1,7 @@
 """Tests for `ccpr.install.settings` -- `.claude/settings.json` merge."""
 
 import json
+import os
 
 import pytest
 
@@ -418,3 +419,31 @@ def test_merge_reports_hooks_by_event_and_name(tmp_path):
 
     assert result.hooks_unchanged == ["Stop/prompt-status"]
     assert result.hooks_added == ["PreToolUse/team-guard"]
+
+
+def test_a_settings_file_that_is_not_utf8_is_rejected_naming_the_path(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    settings_path.write_bytes(b"\xff\xfe{")
+
+    with pytest.raises(InvalidSettingsError) as caught:
+        merge_settings(tmp_path, EMPTY_REGISTRY)
+
+    assert str(caught.value).startswith(f"{settings_path}: cannot read file: ")
+    assert settings_path.read_bytes() == b"\xff\xfe{"
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root reads files regardless of mode")
+def test_an_unreadable_settings_file_is_rejected_naming_the_path(tmp_path):
+    settings_path = _settings_path(tmp_path)
+    settings_path.parent.mkdir(parents=True)
+    settings_path.write_text("{}", encoding="utf-8")
+    settings_path.chmod(0)
+
+    try:
+        with pytest.raises(InvalidSettingsError) as caught:
+            merge_settings(tmp_path, EMPTY_REGISTRY)
+    finally:
+        settings_path.chmod(0o644)
+
+    assert str(caught.value).startswith(f"{settings_path}: cannot read file: ")

@@ -160,8 +160,8 @@ def hook_command(name):
 def merge_settings(project_root, registry):
     """Merge `registry`'s hooks and `PERMISSION_RULES` into
     `<project_root>/.claude/settings.json`, creating it if missing. Raises
-    `InvalidSettingsError` (writing nothing) if an existing file is not a valid
-    JSON object.
+    `InvalidSettingsError` (writing nothing) if an existing file is unreadable, not
+    valid UTF-8 or not a valid JSON object.
     """
     settings_path = Path(project_root) / ".claude" / "settings.json"
 
@@ -174,11 +174,13 @@ def merge_settings(project_root, registry):
     if created_file:
         data = {}
     else:
-        raw = settings_path.read_text(encoding="utf-8")
         try:
+            raw = settings_path.read_text(encoding="utf-8")
             data = json.loads(raw)
         except json.JSONDecodeError as exc:
             raise InvalidSettingsError(f"{settings_path}: invalid JSON: {exc}") from exc
+        except (UnicodeDecodeError, OSError) as exc:
+            raise InvalidSettingsError(f"{settings_path}: cannot read file: {exc}") from exc
         if not isinstance(data, dict):
             raise InvalidSettingsError(f"{settings_path}: expected a JSON object at the top level")
 
