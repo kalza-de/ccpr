@@ -131,7 +131,7 @@ def test_healthy_install_reports_legacy_entries_as_ok(ccpr_root, tmp_path):
     assert [(r.id, r.status) for r in results if r.id == "legacy-entries"] == [("legacy-entries", "ok")]
 
 
-def test_legacy_entries_are_a_fail_with_the_finding_lines_as_message(ccpr_root, tmp_path):
+def test_a_single_legacy_entry_is_a_fail_with_a_count_of_one_finding_and_the_finding_as_message(ccpr_root, tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)
@@ -141,8 +141,30 @@ def test_legacy_entries_are_a_fail_with_the_finding_lines_as_message(ccpr_root, 
 
     (legacy,) = [r for r in results if r.id == "legacy-entries"]
     assert legacy.status == "fail"
-    assert legacy.message == find_legacy_entries(project_root)[0]
-    assert legacy.message == ".gitmodules: submodule path .ccpr"
+    assert find_legacy_entries(project_root) == [".gitmodules: submodule path .ccpr"]
+    assert legacy.message == "1 finding: .gitmodules: submodule path .ccpr"
+
+
+def test_several_legacy_entries_are_a_fail_with_their_count_before_the_joined_findings(ccpr_root, tmp_path):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    settings_path = project_root / ".claude" / "settings.json"
+    data = json.loads(settings_path.read_text())
+    data["hooks"]["Legacy"] = [
+        {"hooks": [{"type": "command", "command": "python3 .ccpr/hooks/one.py"}]},
+        {"hooks": [{"type": "command", "command": "python3 .ccpr/hooks/two.py"}]},
+    ]
+    settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    (project_root / ".gitmodules").write_text('[submodule ".ccpr"]\n\tpath = .ccpr\n')
+    findings = find_legacy_entries(project_root)
+    assert len(findings) == 3
+
+    results = self_test(project_root, ccpr_root)
+
+    (legacy,) = [r for r in results if r.id == "legacy-entries"]
+    assert legacy.status == "fail"
+    assert legacy.message == "3 findings: " + "\n".join(findings)
 
 
 def test_missing_registry_hook_in_settings_is_a_fail(ccpr_root, tmp_path):

@@ -119,7 +119,8 @@ def _check_agent_copies(data_root, project_root):
 def _check_legacy_entries(project_root):
     findings = legacy_mod.find_legacy_entries(project_root)
     if findings:
-        return [CheckResult("legacy-entries", "fail", "\n".join(findings))]
+        noun = "finding" if len(findings) == 1 else "findings"
+        return [CheckResult("legacy-entries", "fail", f"{len(findings)} {noun}: " + "\n".join(findings))]
     return [CheckResult("legacy-entries", "ok", "no entries of the submodule installation")]
 
 
