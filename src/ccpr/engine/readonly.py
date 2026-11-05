@@ -45,7 +45,10 @@ def _stage_working_tree(project_root, paths, env):
     """
     exclusions = [":(exclude)" + d for d in _EXCLUDED_DIRS]
     listing = gitops.run(
-        project_root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths, *exclusions], env=env
+        project_root,
+        ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths, *exclusions],
+        env=env,
+        strip=False,
     )
     names = [name for name in listing.split("\0") if name]
     if names:
@@ -73,7 +76,11 @@ def _stage_ignored_files_the_real_index_tracks(project_root, paths, env):
     directory now) stays absent.
     """
     exclusions = [":(exclude)" + d for d in _EXCLUDED_DIRS]
-    listing = gitops.run(project_root, ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard", "--", *paths, *exclusions])
+    listing = gitops.run(
+        project_root,
+        ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard", "--", *paths, *exclusions],
+        strip=False,
+    )
     files = [name for name in listing.split("\0") if name and _is_file_or_link(Path(project_root) / name)]
     if files:
         gitops.run(project_root, ["add", "-f", "--", *files], literal=True, env=env)
@@ -152,7 +159,9 @@ def changed_paths(project_root, base, paths, *, excluding=()):
     working_tree = _content_tree_hash(project_root, paths)
     exclusions = [":(exclude)" + d for d in (*_EXCLUDED_DIRS, *excluding)]
     output = gitops.run(
-        project_root, ["diff-tree", "-r", "-z", "--name-only", "--no-renames", base, working_tree, "--", *paths, *exclusions]
+        project_root,
+        ["diff-tree", "-r", "-z", "--name-only", "--no-renames", base, working_tree, "--", *paths, *exclusions],
+        strip=False,
     )
     return sorted(path for path in output.split("\0") if path)
 

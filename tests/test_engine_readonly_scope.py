@@ -116,3 +116,34 @@ def test_a_file_removed_from_the_real_index_and_the_disk_is_absent_from_the_base
 
     assert "notes.md" not in git(project, "ls-tree", "-r", "--name-only", base).splitlines()
     assert readonly.changed_paths(project, base, ["."]) == []
+
+
+def _tree_names(project, tree):
+    return git(project, "ls-tree", "-r", "--name-only", "-z", tree).split("\0")
+
+
+@pytest.mark.parametrize("scope", [["."], ["*.txt"]])
+@pytest.mark.parametrize("lead", [" ", "\t", "\n"], ids=["space", "tab", "newline"])
+def test_a_file_name_that_starts_with_whitespace_is_staged_under_its_own_name(project, scope, lead):
+    (project / f"{lead}lead.txt").write_text("lead\n")
+    (project / "b.txt").write_text("b\n")
+
+    base = readonly.compute_content_base(project)
+    names = _tree_names(project, base)
+    (project / f"{lead}lead.txt").write_text("changed\n")
+
+    assert f"{lead}lead.txt" in names
+    assert "b.txt" in names
+    assert readonly.changed_paths(project, base, scope) == [f"{lead}lead.txt"]
+
+
+@pytest.mark.parametrize("lead", [" ", "\t", "\n"], ids=["space", "tab", "newline"])
+def test_a_force_added_ignored_file_with_a_whitespace_leading_name_is_staged(project, lead):
+    (project / ".gitignore").write_text("*.log\n")
+    commit_all(project, "ignore logs")
+    (project / f"{lead}ign.log").write_text("ignored\n")
+    git(project, "add", "-f", "--", f"{lead}ign.log")
+
+    base = readonly.compute_content_base(project)
+
+    assert f"{lead}ign.log" in _tree_names(project, base)

@@ -125,10 +125,11 @@ _OPERATIONS = (
 )
 
 
-def run(repo_root, args, *, literal=False, env=None, input=None):
+def run(repo_root, args, *, literal=False, env=None, input=None, strip=True):
     """Run `git <args>` in `repo_root` and return its stripped stdout; `GitError`
     (carrying stderr) on a non-zero exit. `env` adds variables to the environment;
-    `input` is written to git's stdin.
+    `input` is written to git's stdin. `strip=False` returns stdout as git wrote
+    it, for a NUL-separated listing whose first name may start with whitespace.
     """
     result = run_git(
         ["git", *(["--literal-pathspecs"] if literal else []), "-C", str(repo_root), *args],
@@ -140,7 +141,7 @@ def run(repo_root, args, *, literal=False, env=None, input=None):
     if result.returncode != 0:
         stderr = result.stderr.strip()
         raise GitError(f"git {' '.join(args)} failed in {repo_root}: {first_stderr_line(stderr)}", stderr=stderr)
-    return result.stdout.strip()
+    return result.stdout.strip() if strip else result.stdout
 
 
 def run_literal(repo_root, args):
