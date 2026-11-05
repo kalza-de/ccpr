@@ -121,7 +121,7 @@ def _run_detect(args):
 def _config_load_failure(prog, loaded):
     """The exit code for a config `load_config()` found but that cannot be used
     (a symlink, which is never followed here, or a file with issues, which are
-    printed); `None` if `loaded.config` is usable.
+    printed and followed by one error line); `None` if `loaded.config` is usable.
     """
     if loaded.path.is_symlink():
         context.print_error(prog, f"{loaded.path} is a symlink -- refusing to follow it")
@@ -129,6 +129,7 @@ def _config_load_failure(prog, loaded):
     if loaded.config is None:
         for issue in loaded.issues:
             context.print_notice(prog, issue.format())
+        context.print_error(prog, f"{loaded.path} is invalid -- nothing done")
         return context.EXIT_ENGINE_ERROR
     return None
 

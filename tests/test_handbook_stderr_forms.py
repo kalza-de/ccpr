@@ -76,3 +76,13 @@ def test_a_usage_error_is_an_error_line(project, capsys):
 
     assert exit_code == 2
     assert capsys.readouterr().err.startswith("ccpr check: error: no such file or directory")
+
+
+def test_an_invalid_config_file_is_an_error_line(project, capsys):
+    (project / "ccpr.config.yml").write_text("version: 1\nno_such_field: 1\n", encoding="utf-8")
+
+    exit_code = cli.main(["config", "show"])
+
+    assert exit_code == 1
+    last_line = capsys.readouterr().err.rstrip("\n").split("\n")[-1]
+    assert last_line.startswith("ccpr config show: error: ")
