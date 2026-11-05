@@ -96,7 +96,7 @@ def _content_tree_hash(project_root, paths=(".",)):
     `git add -A`; no special case.
     """
     temp_index = _throwaway_index_path(project_root)
-    env = {**os.environ, "GIT_INDEX_FILE": str(temp_index)}
+    env = {"GIT_INDEX_FILE": str(temp_index)}
     try:
         _seed_from_head(project_root, env)
         _stage_working_tree(project_root, paths, env)

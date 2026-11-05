@@ -24,9 +24,17 @@ from pathlib import Path
 from ..errors import EngineError
 
 
+# Variables that make git act on another repository than the directory it is
+# given (`-C` and discovery lose to them), and with it the project-root lookup.
+_REDIRECTING_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE")
+
+
 def git_env(extra=None):
-    """The current environment plus `extra` variables, with replace refs disabled."""
-    return {**os.environ, **(extra or {}), "GIT_NO_REPLACE_OBJECTS": "1"}
+    """The current environment without `GIT_DIR` and `GIT_WORK_TREE`, plus `extra`
+    variables, with replace refs disabled.
+    """
+    inherited = {k: v for k, v in os.environ.items() if k not in _REDIRECTING_VARIABLES}
+    return {**inherited, **(extra or {}), "GIT_NO_REPLACE_OBJECTS": "1"}
 
 
 def run_git(argv, *, env=None, **kwargs):

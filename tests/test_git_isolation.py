@@ -4,10 +4,13 @@ the repo can never change what an ancestry, diff or hash check sees.
 """
 
 import ast
+import os
 import subprocess
 from pathlib import Path
 
 from ccpr.engine import gitops
+
+from _cli_engine_test_helpers import commit_all, git, init_repo, make_project, run_ccpr
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "src" / "ccpr"
 SUBPROCESS_CALLS = {"run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput"}
@@ -84,3 +87,54 @@ def test_git_env_keeps_the_environment_and_pins_the_variable(monkeypatch):
     env = gitops.git_env({"EXTRA": "1"})
 
     assert (env["CCPR_TEST_MARKER"], env["EXTRA"], env["GIT_NO_REPLACE_OBJECTS"]) == ("kept", "1", "1")
+
+
+def test_git_env_drops_the_variables_that_redirect_git_to_another_repository(monkeypatch):
+    monkeypatch.setenv("GIT_DIR", "/elsewhere/.git")
+    monkeypatch.setenv("GIT_WORK_TREE", "/elsewhere")
+
+    env = gitops.git_env()
+
+    assert "GIT_DIR" not in env
+    assert "GIT_WORK_TREE" not in env
+
+
+def test_git_env_still_applies_an_extra_git_variable(monkeypatch):
+    monkeypatch.setenv("GIT_DIR", "/elsewhere/.git")
+
+    env = gitops.git_env({"GIT_INDEX_FILE": "/tmp/throwaway-index"})
+
+    assert env["GIT_INDEX_FILE"] == "/tmp/throwaway-index"
+
+
+def test_run_git_acts_on_the_directory_it_is_given_not_on_the_repo_git_dir_names(tmp_path, monkeypatch):
+    here = init_repo(tmp_path / "here")
+    there = init_repo(tmp_path / "there")
+    (there / "f").write_text("a\n")
+    commit_all(there, "only in there")
+    monkeypatch.setenv("GIT_DIR", str(there / ".git"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(there))
+
+    toplevel = gitops.run(here, ["rev-parse", "--show-toplevel"])
+
+    assert Path(toplevel).resolve() == here.resolve()
+
+
+def test_runs_start_commits_into_the_project_even_when_git_dir_and_work_tree_name_another_repo(tmp_path):
+    project_root = make_project(tmp_path)
+    other = init_repo(tmp_path / "other")
+    (other / "f").write_text("a\n")
+    commit_all(other, "other repo state")
+    other_head = git(other, "rev-parse", "HEAD").strip()
+    project_head = git(project_root, "rev-parse", "HEAD").strip()
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+    env.update({"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)})
+
+    result = run_ccpr(project_root, "runs", "start", "bugfix", env=env)
+
+    assert result.returncode == 0, result.stderr
+    assert git(other, "rev-parse", "HEAD").strip() == other_head
+    assert not (other / ".ccpr-state").exists()
+    assert git(project_root, "rev-parse", "HEAD").strip() != project_head
+    assert git(project_root, "log", "-1", "--format=%s").strip().endswith(" start")
+    assert any((project_root / ".ccpr-state" / "runs").glob("*.md"))
