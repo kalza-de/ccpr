@@ -7,7 +7,10 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "src/ccpr/data"
 TEXT_ROOTS = (DATA / "phases", DATA / "recipes")
-BANNED = re.compile(r"ccpr\.engine\.|ccpr\.commands\.|ccpr\.resolver")
+BANNED = re.compile(
+    r"ccpr\.engine\.|ccpr\.commands\.|ccpr\.resolver"
+    r"|(engine|commands)/[a-z_]+\.py|resolver\.py"
+)
 
 
 def test_phase_and_recipe_texts_name_no_internal_module() -> None:
