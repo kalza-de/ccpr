@@ -9,6 +9,10 @@ a TTY and no `--non-interactive`, a pending `manual` criterion is also
 offered as a y/n prompt in both commands; `review` criteria never are (they
 need an agent's judgement).
 
+`--list` prints the id and type of each criterion of the due gate and runs
+nothing; a manual `--judge` is refused from the same list, before any
+criterion runs.
+
 Without any `--judge`, pending criteria just print the report (a status
 query, exit 0). With at least one `--judge`, every pending criterion must end
 up judged in that one call and every judged id must be pending; otherwise
@@ -70,11 +74,20 @@ def _run(argv, prog):
         + ("" if allow_manual_judge else "; manual criteria need `ccpr gate-manual`"),
     )
     parser.add_argument(
+        "--list",
+        action="store_true",
+        help="print the id and type of each criterion of the due gate and run nothing",
+    )
+    parser.add_argument(
         "--non-interactive",
         action="store_true",
         help="never prompt for a pending manual criterion, even in a TTY",
     )
     args = parser.parse_args(argv)
+
+    if args.list and args.judge:
+        context.print_error(prog, "--list cannot be combined with --judge; nothing recorded")
+        return context.EXIT_USAGE_ERROR
 
     judgements = {}
     for raw in args.judge:
@@ -87,17 +100,23 @@ def _run(argv, prog):
 
     ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
+    if args.list:
+        _print_criterion_list(gate_mod.list_criteria(ctx.resolution, ctx.project_root, run_id, ctx.config), args.json)
+        return context.EXIT_OK
+
+    if judgements and not allow_manual_judge:
+        listed = gate_mod.list_criteria(ctx.resolution, ctx.project_root, run_id, ctx.config)
+        manual_judged = [c.id for c in listed if c.type == "manual" and c.id in judgements]
+        if manual_judged:
+            context.print_error(
+                prog,
+                f"--judge for {', '.join(manual_judged)}: a manual criterion is the human's to judge; "
+                "use `ccpr gate-manual` with the full --judge set; nothing recorded",
+            )
+            return context.EXIT_USAGE_ERROR
+
     evaluation = gate_mod.evaluate(ctx.resolution, ctx.project_root, run_id, ctx.config)
     report = evaluation.report
-
-    manual_judged = [c.id for c in report.criteria if c.type == "manual" and c.id in judgements]
-    if manual_judged and not allow_manual_judge:
-        context.print_error(
-            prog,
-            f"--judge for {', '.join(manual_judged)}: a manual criterion is the human's to judge; "
-            "use `ccpr gate-manual` with the full --judge set; nothing recorded",
-        )
-        return context.EXIT_USAGE_ERROR
 
     interactive = sys.stdin.isatty() and not args.non_interactive
     for criterion in report.criteria:
@@ -132,6 +151,14 @@ def _run(argv, prog):
     final_report = gate_mod.record(evaluation, ctx.config, judgements)
     _print_report(final_report, args.json)
     return context.EXIT_OK if final_report.verdict == "passed" else context.EXIT_ENGINE_ERROR
+
+
+def _print_criterion_list(criteria, as_json):
+    if as_json:
+        print(json.dumps([{"id": c.id, "type": c.type} for c in criteria], indent=2))
+        return
+    for criterion in criteria:
+        print(f"{criterion.id} {criterion.type}")
 
 
 def _print_report(report, as_json):

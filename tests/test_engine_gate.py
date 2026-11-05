@@ -3629,3 +3629,96 @@ def test_sprint_branch_criterion_fails_when_the_run_has_no_sprint(project, ccpr_
 
     assert failed.status == "fail"
     assert "no sprint" in failed.detail
+
+
+# ---------------------------------------------------------------------------
+# listing the criteria of the due gate without running any
+# ---------------------------------------------------------------------------
+
+
+def _refuse_to_run_any_criterion(monkeypatch):
+    def _ran(*args, **kwargs):
+        raise AssertionError("a criterion was evaluated while only listing")
+
+    monkeypatch.setattr(gate, "_evaluate_criterion", _ran)
+    monkeypatch.setattr(gate, "_evaluate_read_only", _ran)
+    monkeypatch.setattr(gate, "_evaluate_default_unchanged", _ran)
+
+
+def _listed(refs):
+    return [(ref.id, ref.type) for ref in refs]
+
+
+def test_list_criteria_names_the_phase_gate_ids_and_types_without_running_any(project, ccpr_root, monkeypatch):
+    manifest = _manifest(
+        "build",
+        exit=[CommandCriterion(type="command", run="checks"), ManualCriterion(type="manual", check="looks right")],
+        team=["senior-developer"],
+    )
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project)
+    _refuse_to_run_any_criterion(monkeypatch)
+
+    refs = gate.list_criteria(resolution, project, state.run, _config(commands={"checks": "false"}))
+
+    assert _listed(refs) == [("exit[0]", "command"), ("exit[1]", "manual"), ("unchanged", "unchanged")]
+
+
+def test_list_criteria_names_the_read_only_criterion(project, ccpr_root, monkeypatch):
+    manifest = _manifest("look", exit=[ManualCriterion(type="manual", check="ok")], read_only=True)
+    resolution = _resolution("pb", ["look"], {"look": manifest})
+    state = runs.start(resolution, "pb", project)
+    _refuse_to_run_any_criterion(monkeypatch)
+
+    refs = gate.list_criteria(resolution, project, state.run, None)
+
+    assert _listed(refs) == [("exit[0]", "manual"), ("read-only", "read-only")]
+
+
+def test_list_criteria_names_the_regulatory_pack_ids(project, ccpr_root, monkeypatch):
+    (ccpr_root / "regulatory").mkdir()
+    (ccpr_root / "regulatory" / "gdpr.md").write_text(
+        "---\nid: gdpr\ntitle: GDPR\ncriteria:\n  - tags: [data-handling]\n    criterion:\n"
+        "      type: manual\n      check: personal data processing is documented\n---\n# GDPR\n"
+    )
+    manifest = _manifest("tagged", tags=["data-handling"])
+    resolution = _resolution("pb", ["tagged"], {"tagged": manifest}, source=Source("ccpr", "ccpr", ccpr_root))
+    state = runs.start(resolution, "pb", project)
+    _refuse_to_run_any_criterion(monkeypatch)
+
+    refs = gate.list_criteria(resolution, project, state.run, _config(regulatory=["gdpr"]))
+
+    assert _listed(refs) == [("regulatory:gdpr[0]", "manual")]
+
+
+def test_list_criteria_names_the_dod_ids(project, ccpr_root, monkeypatch):
+    build = _manifest("build")
+    resolution = _resolution(
+        "pb",
+        ["build"],
+        {"build": build},
+        dod=[CommandCriterion(type="command", run="checks"), ManualCriterion(type="manual", check="ship it")],
+    )
+    state = runs.start(resolution, "pb", project)
+    record_verdict(resolution, project, state.run, None, judgements={})
+    _refuse_to_run_any_criterion(monkeypatch)
+
+    refs = gate.list_criteria(resolution, project, state.run, _config(commands={"checks": "true"}))
+
+    assert _listed(refs) == [("dod[0]", "command"), ("dod[1]", "manual")]
+
+
+def test_list_criteria_agrees_with_what_evaluate_reports(project, ccpr_root):
+    manifest = _manifest(
+        "build",
+        exit=[CommandCriterion(type="command", run="checks"), ManualCriterion(type="manual", check="looks right")],
+        team=["senior-developer"],
+    )
+    resolution = _resolution("pb", ["build"], {"build": manifest})
+    state = runs.start(resolution, "pb", project)
+    config = _config(commands={"checks": "true"})
+
+    listed = _listed(gate.list_criteria(resolution, project, state.run, config))
+    reported = [(c.id, c.type) for c in evaluate_report(resolution, project, state.run, config).criteria]
+
+    assert listed == reported

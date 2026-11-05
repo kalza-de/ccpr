@@ -564,6 +564,7 @@ gate passes.
 ```
 ccpr gate [--run <run-id>] [--json]
           [--judge <criterion-id>=pass|fail[:note]] [--non-interactive]
+          [--list]
 ```
 
 Evaluates the due gate: the phase's exit criteria or, after the last phase, the
@@ -575,6 +576,7 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
 | --- | --- |
 | `--judge <id>=pass\|fail[:note]` | Judge a pending criterion other than a `manual` one (that is `ccpr gate-manual`). Repeatable. |
 | `--non-interactive` | Never prompt, even on a terminal. |
+| `--list` | Print one line `<id> <type>` for each criterion of the due gate (with `--json`, a list of `{id, type}`) and run nothing. With `--judge` it is a usage error: exit `2`, nothing recorded. |
 
 - On a terminal, pending `manual` criteria are prompted `[y/n]` even without
   `--judge`. If a `review` criterion is still pending afterwards, the answers are
@@ -603,7 +605,7 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
   verdict.
 
 Exit: `0` passed or open report, `1` failed verdict, `2` judge errors, `4` the installed ccpr cannot continue the run.
-`--judge` on a `manual` criterion is a judge error that names `ccpr gate-manual`.
+`--judge` on a `manual` criterion is a judge error that names `ccpr gate-manual`; it is refused before any criterion runs.
 
 #### `ccpr gate-manual`
 

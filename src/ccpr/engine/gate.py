@@ -851,15 +851,37 @@ def _regulatory_criteria(resolution, config, phase_tags):
 # ---------------------------------------------------------------------------
 
 
-def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config):
-    # `(criterion_id, criterion, team)` in evaluation order; `team` is set only for
-    # regulatory pack criteria, whose judge the resolver could not check up front.
+_READ_ONLY_ID = "read-only"
+
+
+def _scoped_criteria(resolution, resolved, scope, entry, config):
+    """`[(criterion_id, criterion, team), ...]` of the gate in evaluation order,
+    the one place the ids are built; `team` is set only for regulatory pack
+    criteria, whose judge the resolver could not check up front.
+    """
     if scope == "phase":
         scoped = [(f"exit[{i}]", criterion, None) for i, criterion in enumerate(entry.manifest.exit)]
         regulatory = _regulatory_criteria(resolution, config, entry.manifest.tags)
         scoped.extend((criterion_id, criterion, entry.team) for criterion_id, criterion in regulatory)
-    else:
-        scoped = [(f"dod[{i}]", criterion, None) for i, criterion in enumerate(resolved.recipe.dod or [])]
+        return scoped
+    return [(f"dod[{i}]", criterion, None) for i, criterion in enumerate(resolved.recipe.dod or [])]
+
+
+def _implicit_criterion_id(scope, entry):
+    """The id of the criterion a phase gate adds after its declared ones
+    (`read-only`, or the default `unchanged`), or `None`; its type is its id.
+    """
+    if scope != "phase":
+        return None
+    if entry.manifest.read_only:
+        return _READ_ONLY_ID
+    if entry.team:
+        return _DEFAULT_UNCHANGED_ID
+    return None
+
+
+def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config):
+    scoped = _scoped_criteria(resolution, resolved, scope, entry, config)
     fallback_judge = entry.manifest.gate_by if scope == "phase" else None
     workitems_provider = _workitems_provider_if_needed(project_root, config, [c for _, c, _ in scoped])
 
@@ -877,9 +899,10 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
         )
         for criterion_id, criterion, team in scoped
     ]
-    if scope == "phase" and entry.manifest.read_only:
+    implicit = _implicit_criterion_id(scope, entry)
+    if implicit == _READ_ONLY_ID:
         results.append(_evaluate_read_only(run_state, project_root))
-    elif scope == "phase" and entry.team and not entry.manifest.read_only:
+    elif implicit == _DEFAULT_UNCHANGED_ID:
         results.append(_evaluate_default_unchanged(run_state, entry, project_root))
     return results
 
@@ -933,6 +956,27 @@ def evaluate(resolution, project_root, run_id, config):
         inbox=_inbox_counts(project_root),
     )
     return Evaluation(resolution, project_root, run_state, scope, criteria, report)
+
+
+@dataclass
+class CriterionRef:
+    """A criterion of the due gate as it is known without running it."""
+
+    id: str
+    type: str
+
+
+def list_criteria(resolution, project_root, run_id, config):
+    """The criteria of the gate that is due, in `evaluate()`'s order, as
+    `CriterionRef`s; runs none of them and writes nothing. Raises what
+    `evaluate()` raises for a gate that is not due.
+    """
+    resolved, _run_state, scope, entry = _scope(resolution, project_root, run_id)
+    refs = [CriterionRef(criterion_id, criterion.type) for criterion_id, criterion, _ in _scoped_criteria(resolution, resolved, scope, entry, config)]
+    implicit = _implicit_criterion_id(scope, entry)
+    if implicit is not None:
+        refs.append(CriterionRef(implicit, implicit))
+    return refs
 
 
 def _last_gate(run_state, verdict, attempt, failed_ids):
