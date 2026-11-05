@@ -12,9 +12,6 @@ depends on a sleep lasting "long enough".
 
 import io
 import json
-import os
-import threading
-import time
 from dataclasses import dataclass
 
 import pytest
@@ -23,25 +20,15 @@ from ccpr.hooks.context_harness import ContextResult, run_context_hook
 from ccpr.hooks.harness import Decision, run_guard
 
 DEADLINE = 0.05
+NEVER_FIRES = 3600  # a deadline no normal run reaches, however loaded the machine
 WAIT = 5  # upper bound for event waits; only ever reached when a test would fail anyway
 PAYLOAD = json.dumps({"session_id": "abc"})
 
 
 @pytest.fixture
-def exits(monkeypatch):
+def exits(exit_recorder):
     """Records every `os._exit(code)` instead of killing the test process."""
-
-    class Recorder(list):
-        fired = threading.Event()
-
-    recorder = Recorder()
-
-    def fake_exit(code):
-        recorder.append(code)
-        recorder.fired.set()
-
-    monkeypatch.setattr(os, "_exit", fake_exit)
-    return recorder
+    return exit_recorder
 
 
 class BlockingStream(io.StringIO):
@@ -73,19 +60,19 @@ class Harness:
     notice_prefix: str
 
 
-def _run_guard(handler, streams, **kwargs):
+def _run_guard(handler, streams, deadline_seconds=DEADLINE, **kwargs):
     return run_guard(
         handler,
         name="fx",
         stdin=io.StringIO(PAYLOAD),
         stdout=streams["stdout"],
         stderr=streams["stderr"],
-        deadline_seconds=DEADLINE,
+        deadline_seconds=deadline_seconds,
         **kwargs,
     )
 
 
-def _run_context(handler, streams, **kwargs):
+def _run_context(handler, streams, deadline_seconds=DEADLINE, **kwargs):
     return run_context_hook(
         handler,
         name="fx",
@@ -93,7 +80,7 @@ def _run_context(handler, streams, **kwargs):
         stdout=streams["stdout"],
         stderr=streams["stderr"],
         env={},
-        deadline_seconds=DEADLINE,
+        deadline_seconds=deadline_seconds,
         degrade_to_stderr=True,
         **kwargs,
     )
@@ -117,10 +104,11 @@ def _streams(**overrides):
 def test_normal_completion_never_fires_the_deadline(harness, exits):
     streams = _streams()
 
-    code = harness.run(lambda payload: harness.ok(), streams)
+    code = harness.run(lambda payload: harness.ok(), streams, deadline_seconds=NEVER_FIRES)
 
-    time.sleep(DEADLINE * 6)  # a timer that was not cancelled would have fired by now
     assert exits == []
+    assert len(exits.watchdogs) == 1
+    assert exits.all_timers_disarmed()
     assert code == 0
     assert harness.ok_output in streams[harness.ok_output_stream].getvalue()
     assert "deadline" not in streams["stderr"].getvalue()
@@ -168,10 +156,11 @@ def test_a_raising_handler_is_reported_once_and_does_not_fire_the_deadline(harne
     def handler(payload):
         raise RuntimeError("boom")
 
-    code = harness.run(handler, streams)
+    code = harness.run(handler, streams, deadline_seconds=NEVER_FIRES)
 
-    time.sleep(DEADLINE * 6)
     assert exits == []
+    assert len(exits.watchdogs) == 1
+    assert exits.all_timers_disarmed()
     assert code == harness.timeout_exit_code  # guard: 2 (fail closed); context: 0 (degrade)
     assert streams["stderr"].getvalue().count("boom") == 1
 
