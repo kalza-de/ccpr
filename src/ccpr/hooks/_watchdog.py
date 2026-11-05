@@ -17,9 +17,10 @@ side sets `reported` first wins; the other becomes a no-op. The lock+flag pair
 is the correctness guarantee, `timer.cancel()` only an optimisation.
 
 A report that must leave the stream valid as a whole (one JSON object) calls
-`begin_write()` right before its single write; from then on the watchdog writes
-nothing more (it still exits), so the stream never holds a report plus a
-deadline line. `render` turns the watchdog's own lines into what it writes
+`begin_write()` right before its single write and writes only if it returned
+True; from then on the watchdog writes nothing more (it still exits), and if the
+watchdog wrote first the report stays silent, so the stream never holds a report
+plus a deadline line. `render` turns the watchdog's own lines into what it writes
 (default: the line itself, newline-terminated by `print`).
 """
 
@@ -58,19 +59,37 @@ class Watchdog:
         self._exit_code = exit_code
         self._render = render
         self._writing = False
+        self._said = False
         self._lock = threading.Lock()
+        # Separate from `_lock`: `_fire` takes `_lock` before the forced exit and
+        # must never wait on a stream write, which `_write_lock` is held across.
+        self._write_lock = threading.Lock()
         self._reported = False
         self._timer = threading.Timer(deadline_seconds, self._fire)
         self._timer.daemon = True
         self._timer.start()
 
     def begin_write(self):
-        """Declare that the report is about to write to the stream."""
-        self._writing = True
+        """Claim the stream for the report's single write.
+
+        Returns True if the report may write (the watchdog then writes nothing
+        more); False if the watchdog has already written its own line, in which
+        case the report must not write.
+        """
+        with self._write_lock:
+            if self._said:
+                return False
+            self._writing = True
+            return True
 
     def _say(self, line):
-        if self._writing:
-            return
+        with self._write_lock:
+            if self._writing:
+                return
+            self._write(line)
+            self._said = True
+
+    def _write(self, line):
         if self._render is None:
             safe_print(line, self._stream)
             return

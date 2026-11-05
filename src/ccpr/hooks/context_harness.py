@@ -150,8 +150,8 @@ def run_context_hook(
             safe_print(line, notice_stream)
             return
         document = _event_json(json_event, line, line)
-        watchdog.begin_write()
-        notice_stream.write(document)
+        if watchdog.begin_write():
+            notice_stream.write(document)
 
     try:
         payload = read_payload(stdin, max_payload_bytes)
@@ -171,8 +171,8 @@ def run_context_hook(
                     pass
             if json_event:
                 document = _event_json(json_event, result.text, "\n".join(result.user_lines))
-                watchdog.begin_write()
-                stdout.write(document)
+                if watchdog.begin_write():
+                    stdout.write(document)
             elif result.text:
                 print(result.text, file=stdout)
 

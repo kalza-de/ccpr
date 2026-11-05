@@ -18,6 +18,7 @@ can't reproduce a real blocking OS read.
 import io
 import json
 
+from ccpr.hooks._watchdog import Watchdog
 from ccpr.hooks.context_harness import ContextResult, run_context_hook
 
 
@@ -356,3 +357,21 @@ def test_json_event_report_is_one_write_call():
     )
 
     assert CountingStream.writes == 1
+
+
+def test_json_event_report_writes_nothing_when_the_watchdog_refuses_the_write(monkeypatch):
+    monkeypatch.setattr(Watchdog, "begin_write", lambda self: False)
+
+    exit_code, out = _run_json_hook(lambda payload: ContextResult(text="context"))
+
+    assert exit_code == 0
+    assert out == ""
+
+
+def test_json_event_failure_notice_writes_nothing_when_the_watchdog_refuses_the_write(monkeypatch):
+    monkeypatch.setattr(Watchdog, "begin_write", lambda self: False)
+
+    exit_code, out = _run_json_hook(lambda payload: "x", stdin_text="not json")
+
+    assert exit_code == 0
+    assert out == ""
