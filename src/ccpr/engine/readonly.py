@@ -65,15 +65,32 @@ def _stage_ignored_files_the_real_index_tracks(project_root, paths, env):
         gitops.run(project_root, ["add", "-f", "--", *files], literal=True, env=env)
 
 
+def _head_is_unborn(project_root):
+    """Whether `HEAD` names a branch that has no commit yet: it is a symbolic
+    ref and that ref does not exist. A detached `HEAD`, and a ref that exists
+    but cannot be read (garbage, a missing object), are not unborn.
+    """
+    try:
+        ref = gitops.run(project_root, ["symbolic-ref", "-q", "HEAD"])
+    except gitops.GitError:
+        return False
+    listed = gitops.run(project_root, ["for-each-ref", "--format=%(refname)", "--", ref]).splitlines()
+    loose_path = Path(project_root) / gitops.run(project_root, ["rev-parse", "--git-path", ref])
+    return ref not in listed and not os.path.lexists(loose_path)
+
+
 def _seed_from_head(project_root, env):
     """Fill the throwaway index with `HEAD`'s tree; leave it empty before the
-    first commit. `read-tree` records no stat data, so git re-hashes every
-    entry instead of trusting a stat match.
+    first commit (an unborn branch). `read-tree` records no stat data, so git
+    re-hashes every entry instead of trusting a stat match. Any other failure
+    to read `HEAD`'s tree raises `GitError`: an empty seed would give a
+    different baseline without a word.
     """
     try:
         gitops.run(project_root, ["read-tree", "HEAD"], env=env)
     except gitops.GitError:
-        pass
+        if not _head_is_unborn(project_root):
+            raise
 
 
 def _content_tree_hash(project_root, paths=(".",)):
