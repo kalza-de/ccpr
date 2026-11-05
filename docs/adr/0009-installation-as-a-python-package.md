@@ -209,6 +209,8 @@ virtual environment.
   `.ccpr/bin/ccpr` permission rules, a `.ccpr` submodule) and aborts before
   writing anything, naming the manual steps. Only the ccpr repository used
   that layout, and it removes the entries by hand when it switches.
+
+  > **Note 2026-11-05 (IC-240):** a `git init` accepted in step 1 is the only possible exception to "before writing anything".
 - **Context hooks (replaces "Context hooks … are registered without this
   suffix" above).** Since K3 they carry a non-blocking suffix:
   `ccpr hook <name> 2>/dev/null || { rc=$?; echo "<message>" >&2; exit 1; }`.

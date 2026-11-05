@@ -205,9 +205,10 @@ configuration questions (that is the `project-setup` recipe). In order:
    a request that succeeds; for `files` a missing `.ccpr-state/workitems/` is
    only a warning).
 
-`init` rolls nothing back: a failure in step 5, 6 or 7 leaves what the steps
-before it wrote, and a conflict in step 5 leaves the agent copies that did not
-conflict.
+`init` rolls nothing back: a failure after step 2 leaves what the steps before
+it wrote; a failed commit in step 3 leaves the created directories; an
+unreadable `.gitignore` or `.gitattributes` in step 4 leaves what step 3 wrote;
+and a conflict in step 5 leaves the agent copies that did not conflict.
 
 Exit: `0` ok, `1` a step or the self-test failed, `2` no project root. Only the
 `.ccpr-state` scaffolding is committed; `.claude/settings.json`, `.gitignore`,

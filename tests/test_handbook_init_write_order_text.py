@@ -75,12 +75,50 @@ def test_the_handbook_says_init_rolls_nothing_back():
     assert "`init` rolls nothing back" in _init_section()
 
 
-def test_the_handbook_says_a_failure_in_step_5_6_or_7_leaves_what_the_steps_before_it_wrote():
-    assert "a failure in step 5, 6 or 7 leaves what the steps before it wrote" in _init_section()
+def test_the_handbook_says_a_failure_after_step_2_leaves_what_the_steps_before_it_wrote():
+    assert "a failure after step 2 leaves what the steps before it wrote" in _init_section()
+
+
+def test_the_handbook_says_a_failed_commit_in_step_3_leaves_the_created_directories():
+    assert "a failed commit in step 3 leaves the created directories" in _init_section()
+
+
+def test_the_handbook_says_an_unreadable_gitignore_or_gitattributes_in_step_4_leaves_step_3():
+    assert "an unreadable `.gitignore` or `.gitattributes` in step 4 leaves what step 3 wrote" in _init_section()
 
 
 def test_the_handbook_says_a_step_5_conflict_leaves_the_agent_copies_that_did_not_conflict():
     assert "a conflict in step 5 leaves the agent copies that did not conflict" in _init_section()
+
+
+def test_a_failing_commit_in_step_3_leaves_the_created_directories(tmp_path):
+    project = _repo(tmp_path)
+    hook = project / ".git" / "hooks" / "pre-commit"
+    hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+
+    result = _run_init(project)
+
+    assert result.returncode == 1, result.stderr
+    assert "could not commit the state directories" in result.stderr
+    assert (project / ".ccpr-state" / "runs").is_dir()
+    assert (project / ".ccpr-state" / "inbox" / "incoming").is_dir()
+    assert not (project / ".gitattributes").exists()
+    assert not (project / ".claude").exists()
+
+
+def test_an_unreadable_gitignore_in_step_4_leaves_step_3(tmp_path):
+    project = _repo(tmp_path)
+    (project / "elsewhere").write_text(".claude\n", encoding="utf-8")
+    (project / ".gitignore").symlink_to(project / "elsewhere")
+
+    result = _run_init(project)
+
+    assert result.returncode == 1, result.stderr
+    assert "cannot read a project file" in result.stderr
+    assert "chore(ccpr): init state directories" in _state_commit_subjects(project)
+    assert not (project / ".gitattributes").exists()
+    assert not (project / ".claude").exists()
 
 
 def test_an_agent_conflict_in_step_5_leaves_steps_3_and_4_and_the_other_agent_copies(tmp_path):

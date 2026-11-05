@@ -3,7 +3,8 @@
 A project that used ccpr as a `.ccpr` submodule holds hook commands that point
 into `.ccpr/hooks/`, permission rules for `.ccpr/bin/ccpr` and a
 `.gitmodules` entry for `.ccpr`. `ccpr init` does not migrate them: it names
-them and stops before writing anything, and the human removes them.
+them and stops before writing anything (a `git init` accepted earlier is the
+only exception), and the human removes them.
 
 Reading is best effort: an unreadable or malformed file yields no finding here,
 the step that needs the file reports its own error.
