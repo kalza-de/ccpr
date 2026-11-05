@@ -473,7 +473,6 @@ def test_context_is_empty_without_run_step_or_constitution_file(tmp_path):
         "no headings, just text\n- C1: not under a heading\n",
         "## Must\n\nnothing in here\n",
         "## Maybe\n\n- C1: wrong heading\n",
-        "## Must\n\n- not an id: wrong shape\n",
         "",
     ],
 )
@@ -482,6 +481,39 @@ def test_a_file_without_rules_in_the_documented_shape_adds_nothing(tmp_path, tex
     _write_constitution(project, text)
 
     assert _build(project, _payload("sess-unbound")) == ""
+
+
+def test_context_names_the_constitution_lines_that_are_not_rules_next_to_the_valid_rules(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project, "## Must\n- C1: fine rule\n- C7 missing colon\n* C8: star bullet\n- C9: ok\n")
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    assert "Must: C1: fine rule | C9: ok" in additional
+    assert (
+        "Note: .claude/rules/constitution.md lines 3, 4 are not of the form `- C<n>: <sentence>` and were skipped."
+        in additional.splitlines()
+    )
+
+
+def test_context_without_malformed_constitution_lines_has_no_skipped_note(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project)
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    assert "were skipped" not in additional
+
+
+def test_context_carries_the_skipped_note_even_when_no_rule_matches(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project, "## Must\n\n- not an id: wrong shape\n")
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    assert additional == (
+        "Note: .claude/rules/constitution.md lines 3 are not of the form `- C<n>: <sentence>` and were skipped."
+    )
 
 
 def test_a_binary_garbage_file_adds_nothing_and_does_not_fail(tmp_path):

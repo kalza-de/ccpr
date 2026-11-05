@@ -28,6 +28,7 @@ from ccpr.commands import (
 )
 from ccpr.engine import gitops
 from ccpr.hooks import entrypoints as hook_entrypoints
+from ccpr.hooks.context import CONSTITUTION_PATH, malformed_constitution_lines
 from ccpr.install.run import run_init
 from ccpr.paths import data_root
 from ccpr.resolver import resolve_project
@@ -230,6 +231,11 @@ def _run_check(argv):
     else:
         # Without a project root there is no project to check: fail, never succeed.
         work_item_project_root = gitops.project_root()
+        for number in malformed_constitution_lines(work_item_project_root):
+            context.print_warning(
+                "ccpr check",
+                f"{CONSTITUTION_PATH}:{number}: not a rule of the form `- C<n>: <sentence>` -- skipped",
+            )
         files = discover_default_files(data_root())
         work_item_files = discover_work_item_files(work_item_project_root)
         for store_file in (milestones_file_path(work_item_project_root), sprints_file_path(work_item_project_root)):

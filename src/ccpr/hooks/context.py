@@ -498,34 +498,51 @@ _CONSTITUTION_SECTIONS = ("Must", "Should")
 _CONSTITUTION_RULE_RE = re.compile(r"^- (C\d+): (.+)$")
 
 
-def _constitution_rules(project_root):
-    """`{"Must": [...], "Should": [...]}` of `C<n>: <sentence>` strings read from
-    the project's constitution file; empty lists when the file is missing,
-    unreadable (symlink, too large, not UTF-8) or has no bullet in the documented
-    shape under a `## Must`/`## Should` heading. Never raises.
+def _is_malformed_rule_line(line):
+    """A non-empty line that starts with a list marker but is not a `- C<n>: <sentence>` rule."""
+    stripped = line.lstrip()
+    return bool(stripped) and stripped[0] in "-*+" and stripped[1:2].isspace() and not _CONSTITUTION_RULE_RE.match(line)
+
+
+def _scan_constitution(project_root):
+    """`(rules, malformed)`: `rules` is `{"Must": [...], "Should": [...]}` of
+    `C<n>: <sentence>` strings read from the project's constitution file;
+    `malformed` the 1-based numbers of the lines under a `## Must`/`## Should`
+    heading that look like a rule but are not (see `_is_malformed_rule_line`).
+    Both are empty when the file is missing or unreadable (symlink, too large,
+    not UTF-8). Never raises.
     """
     rules = {section: [] for section in _CONSTITUTION_SECTIONS}
+    malformed = []
     try:
         text = saferead.read_text(Path(project_root) / CONSTITUTION_PATH, max_size=_CONSTITUTION_MAX_BYTES)
     except saferead.UnsafeFileReadError:
-        return rules
+        return rules, malformed
     section = None
-    for line in text.splitlines():
+    for number, line in enumerate(text.splitlines(), start=1):
         line = line.rstrip()
         if line.startswith("## "):
             heading = line[3:].strip()
             section = heading if heading in rules else None
         elif section and (match := _CONSTITUTION_RULE_RE.match(line)):
             rules[section].append(f"{match.group(1)}: {match.group(2)}")
-    return rules
+        elif section and _is_malformed_rule_line(line):
+            malformed.append(number)
+    return rules, malformed
+
+
+def malformed_constitution_lines(project_root):
+    """Numbers of the constitution lines that are not rules; `[]` when there are none."""
+    return _scan_constitution(project_root)[1]
 
 
 def _constitution_lines(project_root):
     """The constitution as injected context, `[]` when there is nothing to say.
     Every Must rule is listed; Should rules are capped, with a pointer to the
-    file for the rest.
+    file for the rest. Lines that look like rules but were skipped are named in
+    a closing note, so the subagent knows rules may be missing.
     """
-    rules = _constitution_rules(project_root)
+    rules, malformed = _scan_constitution(project_root)
     body = []
     for section in _CONSTITUTION_SECTIONS:
         if rules[section]:
@@ -536,9 +553,18 @@ def _constitution_lines(project_root):
             if hidden > 0:
                 text += f" ({hidden} more -- see {CONSTITUTION_PATH})"
             body.append(text)
-    if not body:
-        return []
-    return [f"Project constitution ({CONSTITUTION_PATH}), binding for your work; a Must rule is never broken:", *body]
+    lines = []
+    if body:
+        lines = [
+            f"Project constitution ({CONSTITUTION_PATH}), binding for your work; a Must rule is never broken:",
+            *body,
+        ]
+    if malformed:
+        numbers = ", ".join(str(number) for number in malformed)
+        lines.append(
+            f"Note: {CONSTITUTION_PATH} lines {numbers} are not of the form `- C<n>: <sentence>` and were skipped."
+        )
+    return lines
 
 
 def _step_context_lines(payload, project_root, *, data_root):
