@@ -482,7 +482,7 @@ def _version_to_pin(requested):
             f"not a valid version: {requested} (a valid one looks like 0.4.0); "
             f"run `{versioning.PIN_VERSION_COMMAND} <version>`"
         )
-    return requested, None
+    return versioning.normalised(requested), None
 
 
 def _run_pin_version(args):

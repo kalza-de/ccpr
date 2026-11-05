@@ -344,7 +344,7 @@ It is the only command that sets it. Human only: an `ask` rule makes Claude
 Code prompt for it.
 
 - Without `<version>` it pins the installed ccpr version; with one, that
-  version. It must be a valid version (looks like `0.4.0`). With no
+  version in its normalised spelling (`v1.0` is stored as `1.0`). It must be a valid version (looks like `0.4.0`). With no
   installed ccpr distribution found (`unknown`) there is no default, so pass
   one.
 - It needs an existing, valid config and keeps its other settings: no

@@ -35,6 +35,11 @@ def invalid_version_reason(value):
     return None
 
 
+def normalised(value):
+    """The PEP 440 spelling of the valid version `value`: `v1.0` and `01.0` give `1.0`, `1.0.0` stays."""
+    return str(Version(value))
+
+
 def classify(installed, expected):
     """Whether `installed` is NEWER, OLDER or the SAME as `expected` (PEP 440 order).
 
