@@ -49,12 +49,13 @@ def _rewrite_and_commit(project_root, run_id, old, new):
     )
 
 
-def test_no_open_run_and_a_committed_closed_run_file_that_fails_validation_is_still_nothing_to_do(tmp_path):
+def test_no_open_run_and_a_committed_closed_run_file_that_fails_validation_is_a_validation_error(tmp_path):
     project_root, run_id = _closed_run(tmp_path)
     _rewrite_and_commit(project_root, run_id, "iteration: 0", "iteration: -1")
 
     result = run_ccpr(project_root, "status")
 
-    assert result.returncode == 3, result.stderr
-    assert "no open run" in result.stderr
+    assert result.returncode == 1, result.stderr
+    assert f"{run_id}.md is invalid: " in result.stderr
+    assert f"`ccpr runs abandon {run_id} --reason <why>`" in result.stderr
 

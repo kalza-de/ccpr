@@ -52,7 +52,7 @@ def test_gate_json_with_a_gate_not_due_prints_one_error_line_and_exits_1(tmp_pat
     _assert_one_stderr_line_and_no_stdout(result, exit_code=1, starts_with="ccpr gate: error: ")
 
 
-def test_status_json_without_an_open_run_keeps_one_stderr_line_when_a_run_file_does_not_load(tmp_path):
+def test_status_json_with_a_run_file_that_does_not_load_prints_one_error_line_and_exits_1(tmp_path):
     project_root = make_project(tmp_path)
     runs_dir = project_root / ".ccpr-state" / "runs"
     runs_dir.mkdir(parents=True)
@@ -60,7 +60,7 @@ def test_status_json_without_an_open_run_keeps_one_stderr_line_when_a_run_file_d
 
     result = run_ccpr(project_root, "status", "--json")
 
-    _assert_one_stderr_line_and_no_stdout(result, exit_code=3, starts_with="ccpr status: no open run")
+    _assert_one_stderr_line_and_no_stdout(result, exit_code=1, starts_with="ccpr status: error: ")
     assert "broken-run.md" in result.stderr
 
 

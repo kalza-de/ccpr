@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import versioning
-from ..engine import gitops
+from ..engine import gitops, integrity
 from ..engine import runs as runs_mod
 from ..engine import session as session_mod
 from ..engine.workitems import WorkItemError
@@ -153,7 +153,9 @@ def resolve_run(ctx, explicit_run_id):
     """`(run_id, source)` for the run an engine command should act on, `source` being
     how it was selected: "flag", "session" or "sole-open". `--run` wins; else the open run
     bound to the current session (`CCPR_SESSION_ID`); else the one open run.
-    Raises `UsageError` if several runs are open, `NothingToDoError` if none.
+    Raises `UsageError` if several runs are open, `RunFileError` (exit 1) if none is
+    open and a run file does not load, `NothingToDoError` if none is open and there
+    is no such file. A valid open run is used although another run file does not load.
 
     A binding to a closed run reads as unbound. A binding to a missing run file
     (closed elsewhere, or hidden by a branch switch) is ignored but kept, and
@@ -186,11 +188,26 @@ def resolve_run(ctx, explicit_run_id):
             _bind_session(ctx, run_id)
         return run_id, "sole-open"
     if not open_runs:
-        others = "".join(f"\n  {issue.format()}" for issue in result.issues)
-        raise NothingToDoError("no open run -- start one with `runs start <recipe>`" + others)
+        if result.issues:
+            raise runs_mod.RunFileError(_unloadable_run_files_message(result.issues))
+        raise NothingToDoError("no open run -- start one with `runs start <recipe>`")
 
     ids = ", ".join(sorted(r.run for r in open_runs))
     raise UsageError(f"multiple open runs ({ids}) -- pass --run <id> to disambiguate")
+
+
+def _unloadable_run_files_message(issues):
+    """One line naming each run file that does not load, with its load errors and,
+    worded like the error for a bound run, how to give that run up.
+    """
+    by_file = {}
+    for issue in issues:
+        by_file.setdefault(issue.file, []).append(issue.format())
+    parts = []
+    for file, details in by_file.items():
+        hint = integrity.abandon_hint(file) if file.endswith(".md") else ""
+        parts.append(f"run file {file} is invalid: {'; '.join(details)}{hint}")
+    return " | ".join(parts)
 
 
 def resolve_run_id_for_change(ctx, explicit_run_id):

@@ -53,11 +53,21 @@ help (exit `0`), an unknown command exits `2`, `ccpr --version` prints
 | Code | Meaning |
 | --- | --- |
 | `0` | OK. |
-| `1` | Engine or validation error, a recorded `failed` gate verdict, an unexpected error (one line; `CCPR_DEBUG=1` adds the traceback). |
+| `1` | Engine or validation error (also a run file that does not load, when no run is open), a recorded `failed` gate verdict, an unexpected error (one line; `CCPR_DEBUG=1` adds the traceback). |
 | `2` | Usage error: bad flags, no project root, several open runs and no `--run`, a partial or misdirected `gate --judge`, `runs select` without `CCPR_SESSION_ID`. |
 | `3` | Nothing to do: no open run, `check` found no files, `sprint next-item` with nothing pickable. |
 | `4` | The installed ccpr cannot go on: it is older than the project's or the run's `ccpr_version`, or the run's recipe or phase is gone (below). |
 | `130` | `sprint run` only: interrupted. |
+
+A command that stops with a message, or warns, uses one of three forms on
+stderr. A refusal or error that ends the command with exit `1`, `2` or `4` is
+`<prog>: error: <message>`. A nothing-to-do message (exit `3`), for example for no
+open run or for `check` finding no files, is `<prog>: <message>`, with no word
+after the program name. A warning that does not change the exit code is
+`<prog>: warning: <message>`. With no open run, a run file that does not load is
+an error (exit `1`), not "no open run": the message names the file, its load
+error and the hint `ccpr runs abandon <run> --reason <why>`. The only open run
+is used although another run file does not load.
 
 Exit `4` means the installed ccpr and the project or run do not match:
 
