@@ -147,3 +147,18 @@ def test_a_force_added_ignored_file_with_a_whitespace_leading_name_is_staged(pro
     base = readonly.compute_content_base(project)
 
     assert f"{lead}ign.log" in _tree_names(project, base)
+
+
+def test_an_untracked_embedded_repo_is_recorded_as_a_gitlink_at_its_head_commit(project):
+    # What `git add -A -- .` did before the list-then-add path: an embedded repo
+    # is not entered, it is recorded as a gitlink (mode 160000) at its own HEAD.
+    embedded = project / "emb"
+    init_repo(embedded)
+    (embedded / "inner.txt").write_text("inner\n")
+    commit_all(embedded, "inner commit")
+    embedded_head = git(embedded, "rev-parse", "HEAD").strip()
+
+    base = readonly.compute_content_base(project)
+
+    assert git(project, "ls-tree", base, "emb").strip() == f"160000 commit {embedded_head}\temb"
+    assert "emb/inner.txt" not in _tree_names(project, base)
