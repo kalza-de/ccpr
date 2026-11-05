@@ -168,7 +168,7 @@ def load_yaml_document(path, cls, *, no_follow_symlink=False, precheck=None):
 
     try:
         data = yaml.safe_load(raw) or {}
-    except yaml.YAMLError as exc:
+    except (yaml.YAMLError, ValueError, RecursionError) as exc:  # ValueError: invalid date; RecursionError: deep nesting
         return LoadResult(None, None, [Issue(file, "<document>", f"invalid YAML: {exc}")])
 
     yaml_lines = raw.split("\n")
