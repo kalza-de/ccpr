@@ -102,3 +102,17 @@ def test_a_file_name_that_looks_like_pathspec_magic_is_staged_literally(project,
     (project / "plain.md").write_text("plain\n")
 
     assert readonly.changed_paths(project, base, scope) == [":!odd2.md", ":(exclude)odd.md", "plain.md"]
+
+
+def test_a_file_removed_from_the_real_index_and_the_disk_is_absent_from_the_baseline_without_a_false_change(project):
+    # The baseline follows the working tree, not the real index: a tracked file
+    # that was unstaged and deleted is absent, and the check agrees.
+    (project / "notes.md").write_text("notes\n")
+    commit_all(project, "add notes")
+    git(project, "rm", "--cached", "-q", "notes.md")
+    (project / "notes.md").unlink()
+
+    base = readonly.compute_content_base(project)
+
+    assert "notes.md" not in git(project, "ls-tree", "-r", "--name-only", base).splitlines()
+    assert readonly.changed_paths(project, base, ["."]) == []
