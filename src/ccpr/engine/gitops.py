@@ -125,15 +125,17 @@ _OPERATIONS = (
 )
 
 
-def run(repo_root, args, *, literal=False, env=None):
+def run(repo_root, args, *, literal=False, env=None, input=None):
     """Run `git <args>` in `repo_root` and return its stripped stdout; `GitError`
-    (carrying stderr) on a non-zero exit. `env` adds variables to the environment.
+    (carrying stderr) on a non-zero exit. `env` adds variables to the environment;
+    `input` is written to git's stdin.
     """
     result = run_git(
         ["git", *(["--literal-pathspecs"] if literal else []), "-C", str(repo_root), *args],
         capture_output=True,
         text=True,
         env=env,
+        input=input,
     )
     if result.returncode != 0:
         stderr = result.stderr.strip()

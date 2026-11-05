@@ -36,20 +36,26 @@ def _throwaway_index_path(project_root):
 
 def _stage_working_tree(project_root, paths, env):
     """Stage into the throwaway index what `paths` (git pathspecs) cover in the
-    working tree. The whole project (`.`) goes in with one `git add -A`; a
-    narrower scope is listed first and added file by file, because `git add`
-    refuses a pathspec that matches nothing.
+    working tree, for the whole project and a narrower scope alike: list the
+    files first (`ls-files`, which also applies the excluded directories and
+    `.gitignore`), then add exactly those. The list goes to git on stdin, so it
+    has no argument limit, and is taken literally (`[`, `*`, a leading `:` in a
+    file name). Listing also keeps `git add` from seeing an exclude pathspec,
+    which it refuses when it names an ignored directory that exists.
     """
     exclusions = [":(exclude)" + d for d in _EXCLUDED_DIRS]
-    if list(paths) == ["."]:
-        gitops.run(project_root, ["add", "-A", "--", ".", *exclusions], env=env)
-        return
     listing = gitops.run(
         project_root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths, *exclusions], env=env
     )
-    files = [name for name in listing.split("\0") if name]
-    if files:
-        gitops.run(project_root, ["add", "-A", "--", *files], literal=True, env=env)
+    names = [name for name in listing.split("\0") if name]
+    if names:
+        gitops.run(
+            project_root,
+            ["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"],
+            literal=True,
+            env=env,
+            input="".join(f"{name}\0" for name in names),
+        )
 
 
 def _is_file_or_link(path):

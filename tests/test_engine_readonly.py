@@ -484,13 +484,13 @@ def test_changed_paths_leaves_the_callers_index_alone(scoped_project):
 
 
 def _added_paths(monkeypatch):
-    """Record the paths every `git add` of the throwaway index is asked to add."""
+    """Record the paths every `git add` of the throwaway index is asked to add (a NUL-separated list on stdin)."""
     added = []
     real_run = gitops.run
 
     def recording_run(repo_root, args, **kwargs):
         if args[0] == "add":
-            added.extend(args[args.index("--") + 1 :])
+            added.extend(name for name in kwargs["input"].split("\0") if name)
         return real_run(repo_root, args, **kwargs)
 
     monkeypatch.setattr(gitops, "run", recording_run)
