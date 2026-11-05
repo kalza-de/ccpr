@@ -66,8 +66,9 @@ open run or for `check` finding no files, is `<prog>: <message>`, with no word
 after the program name. A warning that does not change the exit code is
 `<prog>: warning: <message>`. With no open run, a run file that does not load is
 an error (exit `1`), not "no open run": the message names the file, its load
-error and the hint `ccpr runs abandon <run> --reason <why>`. The only open run
-is used although another run file does not load.
+error and the hint `ccpr runs abandon <run> --reason <why>`. This also holds for
+the run file of an already closed run, and `ccpr runs abandon` deletes such a file.
+The only open run is used although another run file does not load.
 
 Exit `4` means the installed ccpr and the project or run do not match:
 
@@ -405,7 +406,10 @@ Snapshot of the run: id, recipe and version, phase and iteration, base commits,
 effective team, status, next action, open decisions, deferred items, gate
 attempts, last verdict, how the run was selected, inbox counters (and a line when
 files wait in `incoming/`), and for a run with an epic the epic, its open items
-and overdue milestones. A tracker problem becomes a one-line notice. A
+and overdue milestones. For a work item that is not an epic, `--json` has
+`work_item` with `id`, `title`, `type` and `state` (and `mirror_notice` when there
+is one), and the text has the line `work item: <id> <title> (<state>)`. A tracker
+problem becomes a one-line notice. A
 `ccpr versions:` line names the installed version, the project's pin and the
 version the run started under (`--json`: `ccpr_versions` with `installed`,
 `expected`, `run`). Works for a closed run via `--run`. Read-only.

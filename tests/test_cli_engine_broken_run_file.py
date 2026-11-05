@@ -70,3 +70,30 @@ def test_a_valid_open_run_is_used_although_a_second_run_file_does_not_load(tmp_p
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["run"] == started["run"]
     assert "broken-run" not in result.stderr
+
+
+def _closed_run_file_that_does_not_load(project_root):
+    started = json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json").stdout)
+    run_id = started["run"]
+    closed = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "done with it")
+    assert closed.returncode == 0, closed.stderr
+    path = project_root / ".ccpr-state" / "runs" / f"{run_id}.md"
+    text = path.read_text(encoding="utf-8")
+    assert "status: closed" in text
+    path.write_text(text.replace("status: closed", "status: closed\nno_such_field: 1", 1), encoding="utf-8")
+    return run_id, path
+
+
+def test_a_closed_run_file_that_does_not_load_is_an_error_naming_it_and_abandon_deletes_it(tmp_path):
+    project_root = make_project(tmp_path)
+    run_id, path = _closed_run_file_that_does_not_load(project_root)
+
+    status = run_ccpr(project_root, "status")
+
+    assert status.returncode == 1, (status.stdout, status.stderr)
+    assert status.stderr.startswith("ccpr status: error: run file ")
+    assert f"{run_id}.md is invalid: " in status.stderr
+    assert f"`ccpr runs abandon {run_id} --reason <why>`" in status.stderr
+    abandoned = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "broken closed run")
+    assert abandoned.returncode == 0, abandoned.stderr
+    assert not path.exists()

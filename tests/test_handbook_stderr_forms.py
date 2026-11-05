@@ -27,6 +27,7 @@ PINNED_PHRASES = [
     "A warning that does not change the exit code is `<prog>: warning: <message>`.",
     'With no open run, a run file that does not load is an error (exit `1`), not "no open run":',
     "the message names the file, its load error and the hint `ccpr runs abandon <run> --reason <why>`.",
+    "This also holds for the run file of an already closed run, and `ccpr runs abandon` deletes such a file.",
     "The only open run is used although another run file does not load.",
 ]
 
