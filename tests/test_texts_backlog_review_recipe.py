@@ -153,9 +153,10 @@ TEXT_CLAIMS = [
     (CONFIRM, '`DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, each with its evidence.'),  # confirm-08-done-superseded-partly-current-or-decisi
     (CONFIRM, 'Orchestrator, once the result comes back:'),  # confirm-09-orchestrator-once-the-result-comes-back
     (CONFIRM, '1. Record the second verdict next to the first in `verdicts.md`.'),  # confirm-10-1-record-the-second-verdict-next-to-the
-    (CONFIRM, '2. If both verdicts are the same closing verdict, the item is proposed for closing.'),  # confirm-11-2-if-both-verdicts-are-the-same-closing
-    (CONFIRM, '3. If the verdicts differ in any way, the item is collected for the end.'),  # confirm-12-3-if-the-verdicts-differ-in-any-way-the
-    (CONFIRM, '4. File an out-of-scope finding the reviewer reports into `.ccpr-state/inbox/incoming/` yourself.'),  # confirm-13-4-file-an-out-of-scope-finding-the-revie
+    (CONFIRM, '2. Record a second verdict without evidence for a claim as `DECISION`.'),
+    (CONFIRM, '3. If both verdicts are the same closing verdict, the item is proposed for closing.'),
+    (CONFIRM, '4. If the verdicts differ in any way, the item is collected for the end.'),
+    (CONFIRM, '5. File an out-of-scope finding the reviewer reports into `.ccpr-state/inbox/incoming/` yourself.'),  # confirm-13-4-file-an-out-of-scope-finding-the-revie
     (CONFIRM, 'Resolve no inbox entry in this run.'),  # confirm-14-resolve-no-inbox-entry-in-this-run
     (CONFIRM, 'You do not write files, by instruction: return the verdicts as your result.'),  # confirm-15-you-do-not-write-files-by-instruction-re
     (CONFIRM, 'Begin your result with what you read: the files, commits and item files you opened.'),  # confirm-16-begin-your-result-with-what-you-read-the

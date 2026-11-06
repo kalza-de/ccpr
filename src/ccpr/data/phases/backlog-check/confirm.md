@@ -19,6 +19,7 @@ Agent, give a verdict for every item of your batch, as in the `check` step: `DON
 Orchestrator, once the result comes back:
 
 1. Record the second verdict next to the first in `verdicts.md`.
-2. If both verdicts are the same closing verdict, the item is proposed for closing.
-3. If the verdicts differ in any way, the item is collected for the end.
-4. File an out-of-scope finding the reviewer reports into `.ccpr-state/inbox/incoming/` yourself. Resolve no inbox entry in this run.
+2. Record a second verdict without evidence for a claim as `DECISION`.
+3. If both verdicts are the same closing verdict, the item is proposed for closing.
+4. If the verdicts differ in any way, the item is collected for the end.
+5. File an out-of-scope finding the reviewer reports into `.ccpr-state/inbox/incoming/` yourself. Resolve no inbox entry in this run.

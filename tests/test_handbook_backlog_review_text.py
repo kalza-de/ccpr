@@ -56,6 +56,7 @@ PAGE_CLAIMS = [
     'and one fresh `code-reviewer` per batch',  # 26b-and-one-fresh-code-reviewer-per-batch
     'in parallel, checks them a second time, without seeing the first verdict.',  # 26c-in-parallel-checks-them-a-second-time
     'None of them took part in `check`.',  # 26d-none-of-them-took-part-in-check
+    'A second verdict without evidence for a claim counts as `DECISION`.',
     'A differing verdict means the item is collected. | Nothing |',  # 26e-a-differing-verdict-means-the-item-is-collected
     '| `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |',  # 27-close-clear-closes-the-clear-items-those
     '| `walk-through` | Goes through the collected items with you, one at a time, and carries out your answer. | Decide each item |',  # 28-walk-through-goes-through-the-collected

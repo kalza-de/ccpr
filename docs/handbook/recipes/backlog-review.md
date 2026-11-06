@@ -36,7 +36,7 @@ The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.
 | --- | --- | --- |
 | `collect` | The orchestrator lists the items with `ccpr item list --json` and keeps every item that is not `done` or `wont-do`. It writes their bodies and the git evidence per item to files outside the project and splits them into batches by topic. Without a usable work-item provider it stops and names `project-setup`. | Nothing |
 | `check` | One `code-reviewer` per batch, in parallel, gives each item a verdict with evidence and states what it read. | Nothing |
-| `confirm` | The items proposed for closing are split into batches, and one fresh `code-reviewer` per batch, in parallel, checks them a second time, without seeing the first verdict. None of them took part in `check`. A differing verdict means the item is collected. | Nothing |
+| `confirm` | The items proposed for closing are split into batches, and one fresh `code-reviewer` per batch, in parallel, checks them a second time, without seeing the first verdict. None of them took part in `check`. A second verdict without evidence for a claim counts as `DECISION`. A differing verdict means the item is collected. | Nothing |
 | `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |
 | `walk-through` | Goes through the collected items with you, one at a time, and carries out your answer. | Decide each item |
 | `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |
