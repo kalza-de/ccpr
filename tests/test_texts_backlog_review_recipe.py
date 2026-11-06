@@ -189,7 +189,9 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, 'and then start `backlog-review` again with `ccpr runs start backlog-review`,'),  # close-clear-04c-and-then-start-backlog-review-again
     (CLOSE_CLEAR, 'and that the new start needs an empty inbox'),  # close-clear-04d-and-that-the-new-start-needs-an-empty-inbox
     (CLOSE_CLEAR, 'so findings filed during this run go through inbox triage first.'),  # close-clear-04e-so-findings-filed-during-this-run-go-through
-    (CLOSE_CLEAR, 'Do not guess the verdicts and do not check the items again.'),  # close-clear-05-do-not-guess-the-verdicts-and-do-not-che
+    (CLOSE_CLEAR, 'Do not guess the verdicts and do not check the items again.'),
+    (CLOSE_CLEAR, 'Closes already made stay closed after `ccpr runs abandon`;'),
+    (CLOSE_CLEAR, 'tell the human which of them you still know.'),
     (CLOSE_CLEAR, '2. Run `ccpr item list --json` now'),
     (CLOSE_CLEAR, 'not from the item files of the `collect` step, which may be hours old.'),
     (CLOSE_CLEAR, 'This fresh listing is the source of the state `resolved` check'),
