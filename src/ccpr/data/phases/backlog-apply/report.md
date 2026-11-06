@@ -1,0 +1,14 @@
+---
+id: report
+agent: orchestrator
+outputs:
+  - docs/reviews/{run}-backlog.md
+constraints:
+  - "Name items by id and repository files by repository-relative path."
+  - "Before the report is committed, check it for addresses, hostnames, ports, tokens and logins, and remove what you find."
+---
+Write `docs/reviews/<run>-backlog.md` (the run id is `ccpr status --json`'s `run` field). Performed by the orchestrator directly.
+
+1. Write one table row for every checked item: the id, both verdicts, the evidence and the action. The action is `closed as done`, `closed as wont-do`, `no write` for `PARTLY` and `CURRENT`, or what the human decided for a collected item. For `PARTLY`, the evidence names the points that remain.
+2. Write the rows so that every automatic close can be read and undone with `ccpr item set --state`.
+3. Search the report for addresses, hostnames, ports, tokens and logins. Remove each hit before the report is committed.

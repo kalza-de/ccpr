@@ -1,0 +1,29 @@
+---
+id: check
+agent: code-reviewer
+model: opus
+constraints:
+  - "You do not write files, by instruction: return the verdicts as your result."
+  - "Begin your result with what you read: the files, commits and item files you opened."
+  - "A verdict is one of `DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, and every claim in it names its evidence."
+---
+Orchestrator, before delegating this step:
+
+1. Start one `code-reviewer` per batch, all in parallel.
+2. Brief each with the project root, the paths of the item files of its batch, the verdict table of this phase's manifest and the wording of the constraints above.
+
+Agent, check every item of your batch against the current code:
+
+1. Read the item file, then the code, tests and documents it names, and decide each acceptance criterion from what is there.
+2. For `DONE`, give evidence for every acceptance criterion.
+3. For `SUPERSEDED`, name the replacing item, ADR or commit.
+4. For `PARTLY`, name the points that remain.
+5. For `DECISION`, name the decision a human must take.
+6. If the code cannot settle a claim, the verdict is `DECISION`.
+7. Report an open decision or a note in the item text that it waits for a person, whatever the verdict.
+
+Orchestrator, once the results come back:
+
+1. Record each verdict in `verdicts.md` in the directory of this phase, one row per item with the verdict, the evidence and the reviewer's note on a waiting person.
+2. Record a verdict without evidence for a claim as `DECISION`.
+3. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself. Resolve no inbox entry in this run.

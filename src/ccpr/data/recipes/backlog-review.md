@@ -1,0 +1,35 @@
+---
+id: backlog-review
+version: 1
+title: Backlog review
+summary: Check every open work item against the current code, close the clear ones and go through the rest with the human.
+work_item:
+  mode: none
+requires:
+  - inbox-empty
+phases:
+  - use: backlog-check
+  - use: backlog-apply
+  - use: retro
+---
+# Backlog review recipe
+
+Checks every work item that is not `done` or `wont-do` against the current code. Backlogs go stale: items get fixed along the way or are overtaken by later decisions. Three phases: `backlog-check` gives every item a verdict, `backlog-apply` closes the clear items and goes through the rest with the human, and `retro` closes the run out (the shipped library phase, see `phases/retro/manifest.md`).
+
+## When to use it
+
+Start it by hand when the backlog may have gone stale: `ccpr runs start backlog-review`. Nothing in another recipe starts it.
+
+## Rules
+
+- **It starts only with an empty inbox.** The recipe declares `requires: [inbox-empty]`. `ccpr runs start` refuses while an inbox entry is open or a finding waits in `incoming/`. The refusal also holds with `--at-phase`. The message names the open and the waiting count and `ccpr runs start inbox-triage` as the way out. Run the inbox triage first, then start this recipe again; the engine does not chain the two.
+- **Findings filed during the run do not block it.** Only the start checks the inbox.
+- **No inbox entry is resolved in this run.** Inbox triage does that.
+- **Clear means two checkers agree.** A second, independent `code-reviewer` checks every item proposed for closing. Only on agreement is the item closed without asking.
+- **Everything unclear is collected for the end.** The human decides each collected item; the run never decides for them.
+- **Partly done and current items get no write at all.** Their state and text stay unchanged, so it stays clear what is to do. They appear in the report only.
+- **No work item for the run itself.** `work_item.mode: none`: the items it closes are its output, not its subject.
+
+## The report
+
+`backlog-apply` writes `docs/reviews/<run>-backlog.md`, named by run id. It has one row per item with the verdict, the evidence and the action, so that every automatic close can be read and undone with `ccpr item set --state`. It carries no address, hostname, port, token or login.

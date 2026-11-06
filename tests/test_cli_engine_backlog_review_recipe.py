@@ -1,0 +1,199 @@
+"""End-to-end: walk the real, shipped `backlog-review` recipe through the real
+`python -m ccpr` entry point as a subprocess, on a files-provider project.
+"""
+
+import json
+import re
+
+from _bugfix_recipe_test_helpers import current_phase, make_real_project, write_sections
+from _cli_engine_test_helpers import commit_all, git, run_ccpr, run_step_done
+
+RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Instincts", "Proposals"]
+CHECK_STEPS = ["collect", "check", "confirm"]
+APPLY_STEPS = ["close-clear", "walk-through", "report"]
+
+FINDING = """\
+---
+timestamp: "2026-01-01T00:00:00+00:00"
+source:
+  agent: dev
+kind: bug
+severity: low
+location: some/file.py:10
+summary: a small finding outside the assignment
+---
+Details go here.
+"""
+
+
+def _ok(project_root, *args):
+    result = run_ccpr(project_root, *args)
+    assert result.returncode == 0, (args, result.stderr)
+    return result
+
+
+def _gate(project_root, *judgements, manual=False):
+    command = "gate-manual" if manual else "gate"
+    flags = [arg for j in judgements for arg in ("--judge", j)]
+    return run_ccpr(project_root, command, *flags, "--non-interactive", "--json")
+
+
+def _criteria(gate_result):
+    return {c["id"]: c for c in json.loads(gate_result.stdout)["criteria"]}
+
+
+def _start(project_root):
+    started = _ok(project_root, "runs", "start", "backlog-review", "--json")
+    return json.loads(started.stdout)["run"]
+
+
+def _add_item(project_root, title, *, type="story"):
+    result = _ok(project_root, "item", "add", "--type", type, "--title", title, "--priority", "high", "--json")
+    return json.loads(result.stdout)["fields"]["id"]
+
+
+def _steps_done(project_root, steps):
+    for step in steps:
+        assert run_step_done(project_root, step).returncode == 0
+
+
+def _walk_check(project_root):
+    _steps_done(project_root, CHECK_STEPS)
+    gate = _gate(project_root)
+    assert gate.returncode == 0, gate.stdout
+    assert current_phase(project_root) == "backlog-apply"
+
+
+def _walk_apply(project_root, run_id):
+    write_sections(project_root, f"docs/reviews/{run_id}-backlog.md", ["Items"])
+    _steps_done(project_root, APPLY_STEPS)
+    gate = _gate(project_root, "exit[1]=pass", manual=True)
+    assert gate.returncode == 0, gate.stdout
+    assert current_phase(project_root) == "retro"
+
+
+def test_backlog_review_start_is_refused_while_the_inbox_is_not_empty_and_the_way_out_starts_inbox_triage(tmp_path):
+    project_root = make_real_project(tmp_path)
+    incoming = project_root / ".ccpr-state" / "inbox" / "incoming" / "finding.md"
+    incoming.parent.mkdir(parents=True)
+    incoming.write_text(FINDING, encoding="utf-8")
+    commit_all(project_root, "a finding waits")
+    head = git(project_root, "rev-parse", "HEAD")
+
+    refused = run_ccpr(project_root, "runs", "start", "backlog-review")
+
+    assert refused.returncode == 1
+    assert "recipe 'backlog-review' starts only with an empty inbox" in refused.stderr
+    assert "0 open and 1 waiting in incoming/" in refused.stderr
+    assert git(project_root, "rev-parse", "HEAD") == head
+    assert git(project_root, "status", "--porcelain") == ""
+    assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
+
+    [command] = re.findall(r"`(ccpr runs start [^`]+)`", refused.stderr)
+    way_out = run_ccpr(project_root, *command.split()[1:], "--json")
+
+    assert way_out.returncode == 0, way_out.stderr
+    assert json.loads(way_out.stdout)["recipe"] == "inbox-triage"
+
+
+def test_backlog_review_run_binds_to_no_work_item_and_starts_in_backlog_check(tmp_path):
+    project_root = make_real_project(tmp_path)
+
+    run_id = _start(project_root)
+
+    [run_state] = json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"]
+    assert (run_state["run"], run_state["recipe"], run_state["work_item"]) == (run_id, "backlog-review", None)
+    assert current_phase(project_root) == "backlog-check"
+
+
+def test_backlog_review_refuses_a_work_item(tmp_path):
+    project_root = make_real_project(tmp_path)
+    item = _add_item(project_root, "Export to CSV")
+
+    result = run_ccpr(project_root, "runs", "start", "backlog-review", "--work-item", item)
+
+    assert result.returncode == 1
+    assert "this recipe does not use work items, but one was given" in result.stderr
+
+
+def test_backlog_check_gate_fails_when_the_working_tree_changes_and_passes_when_it_does_not(tmp_path):
+    project_root = make_real_project(tmp_path)
+    _start(project_root)
+    _steps_done(project_root, CHECK_STEPS)
+    stray = project_root / "stray.txt"
+    stray.write_text("changed during the check\n", encoding="utf-8")
+
+    failed = _gate(project_root)
+
+    assert failed.returncode == 1
+    read_only = _criteria(failed)["read-only"]
+    assert read_only["status"] == "fail"
+    assert "stray.txt" in read_only["detail"]
+    assert current_phase(project_root) == "backlog-check"
+
+    stray.unlink()
+    passed = _gate(project_root)
+
+    assert passed.returncode == 0
+    assert _criteria(passed)["read-only"]["status"] == "pass"
+    assert current_phase(project_root) == "backlog-apply"
+
+
+def test_backlog_apply_gate_fails_without_the_report_and_waits_for_the_humans_confirmation(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id = _start(project_root)
+    _walk_check(project_root)
+    _steps_done(project_root, ["close-clear", "walk-through"])
+
+    no_report = _gate(project_root, "exit[1]=pass", manual=True)
+
+    assert no_report.returncode == 1
+    assert "next action is RunSteps" in no_report.stderr
+
+    write_sections(project_root, f"docs/reviews/{run_id}-backlog.md", ["Items"])
+    assert run_step_done(project_root, "report").returncode == 0
+    pending = _gate(project_root)
+    refused = _gate(project_root, "exit[1]=pass")
+
+    assert _criteria(pending)["exit[0]"]["status"] == "pass"
+    assert (_criteria(pending)["exit[1]"]["type"], _criteria(pending)["exit[1]"]["status"]) == ("manual", "pending")
+    assert refused.returncode == 2
+    assert current_phase(project_root) == "backlog-apply"
+
+
+def test_the_item_commands_the_texts_name_do_what_the_texts_say(tmp_path):
+    project_root = make_real_project(tmp_path)
+    open_item = _add_item(project_root, "Still to do")
+    done_item = _add_item(project_root, "Already finished")
+    _ok(project_root, "item", "set", done_item, "--state", "done")
+
+    listing = json.loads(_ok(project_root, "item", "list", "--json").stdout)
+    kept = [entry for entry in listing if entry["fields"]["state"] not in ("done", "wont-do")]
+
+    assert [entry["fields"]["id"] for entry in kept] == [open_item]
+    assert set(kept[0]["fields"]) >= {"id", "title", "type", "state", "parent", "depends_on"}
+    assert "body" in kept[0]
+
+    _ok(project_root, "item", "set", open_item, "--state", "wont-do")
+    shown = json.loads(_ok(project_root, "item", "show", open_item, "--json").stdout)
+
+    assert shown["fields"]["state"] == "wont-do"
+
+
+def test_backlog_review_recipe_walks_start_to_close_via_the_cli(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id = _start(project_root)
+    _walk_check(project_root)
+    _walk_apply(project_root, run_id)
+
+    write_sections(project_root, f"docs/retros/{run_id}-retro-0.md", RETRO_SECTIONS)
+    assert run_step_done(project_root, "reflect").returncode == 0
+    assert _gate(project_root).returncode == 0
+
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["next_action"]["type"] == "dod_due"
+    closing = _gate(project_root)
+
+    assert closing.returncode == 0
+    report = json.loads(closing.stdout)
+    assert (report["verdict"], report["criteria"]) == ("passed", [])
+    assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []

@@ -1,0 +1,39 @@
+---
+id: backlog-check
+title: Backlog check
+tags:
+  - backlog
+team:
+  - code-reviewer
+inputs: []
+outputs: []
+steps:
+  - collect
+  - check
+  - confirm
+exit: []
+read_only: true
+---
+# Backlog check phase
+
+Gives every work item that is not `done` or `wont-do` a verdict against the current code. The phase changes nothing in the project. `read_only: true` adds the engine's `read-only` exit criterion, which fails the gate if the working tree changes during the phase. There are no further exit criteria.
+
+## Who does what
+
+- `collect` (the orchestrator) lists the items, writes their bodies and the git evidence per item to files outside the project, and splits them into batches by topic.
+- `check` (`code-reviewer`) returns one verdict with evidence per item. One reviewer takes one batch, and the reviewers run in parallel.
+- `confirm` (`code-reviewer`) checks every item proposed for closing a second time, without seeing the first verdict.
+
+`code-reviewer` has no shell and writes no file, by instruction. The orchestrator therefore writes the item bodies and the git evidence, and records the returned verdicts in a file outside the project.
+
+## Verdicts
+
+| Verdict | Meaning | Action |
+|---|---|---|
+| `DONE` | Fully implemented; every acceptance criterion has evidence | Close as `done` if clear |
+| `SUPERSEDED` | Premise gone or decision overtaken; the replacing item, ADR or commit is named | Close as `wont-do` if clear |
+| `PARTLY` | Part is done; names which points remain | No write, report only |
+| `CURRENT` | Still fully valid | No write, report only |
+| `DECISION` | Code cannot settle it; names the decision a human must take | Collected for the end |
+
+A verdict without evidence for a claim counts as `DECISION`.
