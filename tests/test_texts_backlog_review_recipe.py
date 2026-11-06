@@ -260,6 +260,7 @@ TEXT_CLAIMS = [
     (REPORT, 'if the file is gone, stop and tell the human as step 1 of `close-clear` says.'),
     (REPORT, '1. Write one table row for every checked item'),
     (REPORT, 'the id, both verdicts, the evidence, the previous state and the action.'),
+    (REPORT, 'An item that was not checked a second time has `none` in place of the second verdict.'),
     (REPORT, 'The previous state is the state `close-clear` recorded in `verdicts.md` from its fresh listing.'),
     (REPORT, 'Take the action of each row from `verdicts.md` too, where `close-clear` and `walk-through` recorded it.'),
     (REPORT, 'The action of a close, also of a close from `walk-through`, names the previous state, as in `closed as done, was resolved`.'),
