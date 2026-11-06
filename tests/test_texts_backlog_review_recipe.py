@@ -203,15 +203,17 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, "Record each item's state from it in `verdicts.md` as its previous state."),
     (CLOSE_CLEAR, '3. Take the items proposed for closing.'),
     (CLOSE_CLEAR, "For each, check the conditions of 'What is clear' in this phase's manifest"),
-    (CLOSE_CLEAR, 'the open decision and the waiting note in the item text, the open runs in `ccpr runs --json`, the state `resolved` in the fresh listing,'),
-    (CLOSE_CLEAR, 'and for an epic the states of its children with `ccpr item list --epic <id> --json`.'),
+    (CLOSE_CLEAR, 'the open decision and the waiting note in the item text, the open runs in `ccpr runs --json`, and the state `resolved` in the fresh listing.'),
     (CLOSE_CLEAR, 'An item that fails a condition, or where you are in doubt, is collected;'),
-    (CLOSE_CLEAR, 'record it as collected in `verdicts.md` right away, with the condition it failed.'),
+    (CLOSE_CLEAR, 'where you are in doubt, is collected; record it as collected in `verdicts.md` right away, with the condition it failed.'),
     (CLOSE_CLEAR, '4. Close the items that are not epics first.'),
     (CLOSE_CLEAR, 'Run `ccpr item set <id> --state done` for `DONE` and `ccpr item set <id> --state wont-do` for `SUPERSEDED`.'),
     (CLOSE_CLEAR, 'Right after each close, record it in `verdicts.md`: the item and the action `closed as done` or `closed as wont-do`.'),
-    (CLOSE_CLEAR, "5. Then check the epics against the children's states from `ccpr item list --epic <id> --json`, counting the closes of step 4"),
-    (CLOSE_CLEAR, 'close those that are clear the same way.'),
+    (CLOSE_CLEAR, "5. Then take the epics still proposed, after step 4,"),
+    (CLOSE_CLEAR, "and read the children's states of each with `ccpr item list --epic <id> --json`."),
+    (CLOSE_CLEAR, 'An epic with every child `done` or `wont-do` is closed the same way as in step 4,'),
+    (CLOSE_CLEAR, 'and the close is recorded in `verdicts.md` as in step 4.'),
+    (CLOSE_CLEAR, 'Any other epic is collected; record it as collected in `verdicts.md` right away, with the condition it failed.'),
     (CLOSE_CLEAR, '6. A close that fails is reported to the human and the item is collected;'),
     (CLOSE_CLEAR, 'record it as collected in `verdicts.md`.'),
     (CLOSE_CLEAR, 'Do not retry it.'),
@@ -287,6 +289,25 @@ def test_no_batch_size_is_left_to_an_adjective():
 
 def test_close_clear_reads_no_children_with_item_show():
     assert "item show" not in _normalised(CLOSE_CLEAR)
+
+
+def _step(relative, number):
+    """The text of one numbered step: from `<number>. ` up to the next step number, normalised."""
+    text = _normalised(relative)
+    start = text.index(f" {number}. ") + 1
+    end = text.index(f" {number + 1}. ", start)
+    return text[start:end]
+
+
+def test_close_clear_checks_an_epics_children_in_step_5_and_not_in_step_3():
+    step_3 = _step(CLOSE_CLEAR, 3)
+    step_5 = _step(CLOSE_CLEAR, 5)
+
+    assert step_3.startswith("3. Take the items proposed for closing.")
+    assert "--epic" not in step_3
+    assert "children" not in step_3
+    assert step_5.startswith("5. Then take the epics")
+    assert "`ccpr item list --epic <id> --json`" in step_5
 
 
 def _frontmatter(relative):
