@@ -128,7 +128,8 @@ TEXT_CLAIMS = [
     (CHECK, '6. If the code cannot settle a claim, the verdict is `DECISION`.'),  # check-12-6-if-the-code-cannot-settle-a-claim-the
     (CHECK, '7. Report an open decision or a note in the item text that it waits for a person, whatever the verdict.'),  # check-13-7-report-an-open-decision-or-a-note-in-t
     (CHECK, 'Orchestrator, once the results come back:'),  # check-14-orchestrator-once-the-results-come-back
-    (CHECK, "1. Record each verdict in `verdicts.md` in the directory of this phase, one row per item with the verdict, the evidence and the reviewer's note on a waiting person."),  # check-15-1-record-each-verdict-in-verdicts-md-in
+    (CHECK, "1. Record each verdict in `<scratch>/<run>-backlog/verdicts.md` (the directory the `collect` step created),"),
+    (CHECK, "one row per item with the verdict, the evidence and the reviewer's note on a waiting person."),
     (CHECK, '2. Compare the recorded verdicts with the item list that `collect` kept.'),
     (CHECK, 'An item with no verdict, or whose reviewer says it did not read it, gets one re-check by a new `code-reviewer`.'),
     (CHECK, 'If that gives no verdict either, record the item as `DECISION` with the reason `no verdict after a re-check`.'),
@@ -264,6 +265,10 @@ def test_backlog_review_text_claim(claim):
     relative, phrase = claim
 
     assert _normalised(relative).count(phrase) == 1
+
+
+def test_check_names_no_directory_of_this_phase_for_the_verdicts():
+    assert "directory of this phase" not in _normalised(CHECK)
 
 
 def test_close_clear_reads_no_children_with_item_show():
