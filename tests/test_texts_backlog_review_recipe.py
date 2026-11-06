@@ -114,7 +114,8 @@ TEXT_CLAIMS = [
     (COLLECT, '6. Split the items into batches by topic'),  # collect-17-6-split-the-items-into-batches-by-topic
     (COLLECT, 'items about the same part of the code'),  # collect-18-items-about-the-same-part-of-the-code
     (COLLECT, 'under the same epic, go together.'),  # collect-19-under-the-same-epic-go-together
-    (COLLECT, 'A batch is small enough for one reviewer to read every item and its evidence.'),  # collect-20-a-batch-is-small-enough-for-one-reviewer
+    (COLLECT, 'A batch holds at most 10 items;'),
+    (COLLECT, 'a topic with more items is split into several batches.'),
     (COLLECT, 'Write the item bodies, the git evidence, the batches and the verdicts only to files outside the project: the phase is read-only, and a changed working tree fails its gate.'),  # collect-21-write-the-item-bodies-the-git-evidence-t
     (COLLECT, 'If no work-item provider is usable, stop and name the `project-setup` recipe to the human.'),  # collect-22-if-no-work-item-provider-is-usable-stop
     (CHECK, 'Orchestrator, before delegating this step:'),  # check-01-orchestrator-before-delegating-this-step
@@ -150,7 +151,7 @@ TEXT_CLAIMS = [
     (CONFIRM, 'stop and tell the human as step 1 of `close-clear` says.'),
     (CONFIRM, 'No other item is checked a second time.'),
     (CONFIRM, '2. Split these items into batches'),  # confirm-04-2-split-these-items-into-batches
-    (CONFIRM, 'small enough for one reviewer to read every item and its evidence.'),  # confirm-04b-small-enough-for-one-reviewer-to-read
+    (CONFIRM, 'of at most 10 items each.'),
     (CONFIRM, '3. Start one fresh `code-reviewer` per batch'),  # confirm-04c-3-start-one-fresh-code-reviewer-per-batch
     (CONFIRM, 'all in parallel'),  # confirm-04d-all-in-parallel
     (CONFIRM, 'none of which took part in the `check` step.'),  # confirm-04e-none-of-which-took-part-in-the-check-step
@@ -280,6 +281,11 @@ def test_check_names_no_directory_of_this_phase_for_the_verdicts():
 
 def test_collect_asks_git_for_no_commit_of_other_branches():
     assert "git log --all" not in _normalised(COLLECT)
+
+
+def test_no_batch_size_is_left_to_an_adjective():
+    for relative in (COLLECT, CONFIRM, CHECK_MANIFEST):
+        assert "small enough" not in _normalised(relative)
 
 
 def test_close_clear_reads_no_children_with_item_show():
