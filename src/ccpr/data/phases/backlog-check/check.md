@@ -25,5 +25,6 @@ Agent, check every item of your batch against the current code:
 Orchestrator, once the results come back:
 
 1. Record each verdict in `verdicts.md` in the directory of this phase, one row per item with the verdict, the evidence and the reviewer's note on a waiting person.
-2. Record a verdict without evidence for a claim as `DECISION`.
-3. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself. Resolve no inbox entry in this run.
+2. Compare the recorded verdicts with the item list that `collect` kept. An item with no verdict, or whose reviewer says it did not read it, gets one re-check by a new `code-reviewer`. If that gives no verdict either, record the item as `DECISION` with the reason `no verdict after a re-check`.
+3. Record a verdict without evidence for a claim as `DECISION`.
+4. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself. Resolve no inbox entry in this run.

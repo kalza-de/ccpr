@@ -42,6 +42,8 @@ The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.
 | `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |
 | `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |
 
+An item that got no verdict, or whose reviewer says it did not read it, is checked once more by a new `code-reviewer`. If it still gets no verdict, it is recorded as `DECISION` and the report names that reason.
+
 The `code-reviewer` has no shell and writes no file, by instruction. The orchestrator therefore writes the item bodies and the git evidence and records the returned verdicts, all in a directory outside the project.
 
 ### The verdicts

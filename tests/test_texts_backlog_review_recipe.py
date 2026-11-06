@@ -76,6 +76,9 @@ TEXT_CLAIMS = [
     (CHECK_MANIFEST, 'splits them into batches by topic.'),  # check-manifest-08-splits-them-into-batches-by-topic
     (CHECK_MANIFEST, '- `check` (`code-reviewer`) returns one verdict with evidence per item.'),  # check-manifest-09-check-code-reviewer-returns-one-verdict
     (CHECK_MANIFEST, 'One reviewer takes one batch, and the reviewers run in parallel.'),  # check-manifest-10-one-reviewer-takes-one-batch-and-the-rev
+    (CHECK_MANIFEST, 'The orchestrator compares the verdicts with the kept items:'),
+    (CHECK_MANIFEST, 'an item without a verdict gets one re-check,'),
+    (CHECK_MANIFEST, 'and if that gives none it is recorded as `DECISION`.'),
     (CHECK_MANIFEST, '- `confirm` (`code-reviewer`) checks every item proposed for closing a second time, without seeing the first verdict.'),  # check-manifest-11-confirm-code-reviewer-checks-every-item
     (CHECK_MANIFEST, 'The items are split into batches'),  # check-manifest-11b-the-items-are-split-into-batches
     (CHECK_MANIFEST, 'one fresh reviewer per batch'),  # check-manifest-11d-one-fresh-reviewer-per-batch
@@ -126,8 +129,11 @@ TEXT_CLAIMS = [
     (CHECK, '7. Report an open decision or a note in the item text that it waits for a person, whatever the verdict.'),  # check-13-7-report-an-open-decision-or-a-note-in-t
     (CHECK, 'Orchestrator, once the results come back:'),  # check-14-orchestrator-once-the-results-come-back
     (CHECK, "1. Record each verdict in `verdicts.md` in the directory of this phase, one row per item with the verdict, the evidence and the reviewer's note on a waiting person."),  # check-15-1-record-each-verdict-in-verdicts-md-in
-    (CHECK, '2. Record a verdict without evidence for a claim as `DECISION`.'),  # check-16-2-record-a-verdict-without-evidence-for
-    (CHECK, '3. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself.'),  # check-17-3-file-an-out-of-scope-finding-a-reviewe
+    (CHECK, '2. Compare the recorded verdicts with the item list that `collect` kept.'),
+    (CHECK, 'An item with no verdict, or whose reviewer says it did not read it, gets one re-check by a new `code-reviewer`.'),
+    (CHECK, 'If that gives no verdict either, record the item as `DECISION` with the reason `no verdict after a re-check`.'),
+    (CHECK, '3. Record a verdict without evidence for a claim as `DECISION`.'),
+    (CHECK, '4. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself.'),  # check-17-3-file-an-out-of-scope-finding-a-reviewe
     (CHECK, 'Resolve no inbox entry in this run.'),  # check-18-resolve-no-inbox-entry-in-this-run
     (CHECK, 'You do not write files, by instruction: return the verdicts as your result.'),  # check-19-you-do-not-write-files-by-instruction-re
     (CHECK, 'Begin your result with what you read: the files, commits and item files you opened.'),  # check-20-begin-your-result-with-what-you-read-the
@@ -227,7 +233,8 @@ TEXT_CLAIMS = [
     (REPORT, 'the id, both verdicts, the evidence and the action.'),  # report-04-the-id-both-verdicts-the-evidence-and-th
     (REPORT, 'The action is `closed as done`, `closed as wont-do`, `no write` for `PARTLY` and `CURRENT`'),  # report-05-the-action-is-closed-as-done-closed-as-w
     (REPORT, 'what the human decided for a collected item.'),  # report-06-what-the-human-decided-for-a-collected-i
-    (REPORT, 'For `PARTLY`, the evidence names the points that remain.'),  # report-07-for-partly-the-evidence-names-the-points
+    (REPORT, 'For `PARTLY`, the evidence names the points that remain.'),
+    (REPORT, 'For an item recorded as `DECISION` because it got no verdict after a re-check, the evidence names that reason.'),  # report-07-for-partly-the-evidence-names-the-points
     (REPORT, '2. Write the rows so that every automatic close can be read and undone with `ccpr item set --state`.'),  # report-08-2-write-the-rows-so-that-every-automatic
     (REPORT, '3. Search the report for addresses, hostnames, ports, tokens and logins.'),  # report-09-3-search-the-report-for-addresses-hostna
     (REPORT, 'Remove each hit before the report is committed.'),  # report-10-remove-each-hit-before-the-report-is-com

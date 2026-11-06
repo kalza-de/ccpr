@@ -49,6 +49,9 @@ PAGE_CLAIMS = [
     'The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.',  # 23-the-recipe-has-three-phases-backlog-chec
     '| `collect` | The orchestrator lists the items with `ccpr item list --json` and keeps every item that is not `done` or `wont-do`. It writes their bodies and the git evidence per item to files outside the project and splits them into batches by topic. Without a usable work-item provider it stops and names `project-setup`. | Nothing |',  # 24-collect-the-orchestrator-lists-the-items
     '| `check` | One `code-reviewer` per batch, in parallel, gives each item a verdict with evidence and states what it read. | Nothing |',  # 25-check-one-code-reviewer-per-batch-in-par
+    'An item that got no verdict, or whose reviewer says it did not read it, is checked once more by a new `code-reviewer`.',
+    'If it still gets no verdict, it is recorded as `DECISION`',
+    'and the report names that reason.',
     '| `confirm` | The items proposed for closing are split into batches',  # 26-confirm-the-items-proposed-for-closing-are-split
     'and one fresh `code-reviewer` per batch',  # 26b-and-one-fresh-code-reviewer-per-batch
     'in parallel, checks them a second time, without seeing the first verdict.',  # 26c-in-parallel-checks-them-a-second-time
