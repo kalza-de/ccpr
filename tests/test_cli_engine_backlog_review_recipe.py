@@ -52,6 +52,10 @@ def _add_item(project_root, title, *, type="story"):
     return json.loads(result.stdout)["fields"]["id"]
 
 
+def _open_entries(project_root):
+    return json.loads(_ok(project_root, "inbox", "--json").stdout)["counts"]["open"]
+
+
 def _steps_done(project_root, steps):
     for step in steps:
         assert run_step_done(project_root, step).returncode == 0
@@ -94,6 +98,28 @@ def test_backlog_review_start_is_refused_while_the_inbox_is_not_empty_and_the_wa
 
     assert way_out.returncode == 0, way_out.stderr
     assert json.loads(way_out.stdout)["recipe"] == "inbox-triage"
+
+
+def test_a_finding_filed_and_ingested_during_the_run_blocks_neither_gate_and_stays_open(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id = _start(project_root)
+    incoming = project_root / ".ccpr-state" / "inbox" / "incoming" / "finding.md"
+    incoming.parent.mkdir(parents=True)
+    incoming.write_text(FINDING, encoding="utf-8")
+    commit_all(project_root, "a finding is filed during the check")
+    _ok(project_root, "inbox", "ingest")
+    assert _open_entries(project_root) == 1
+    _steps_done(project_root, CHECK_STEPS)
+
+    check_gate = _gate(project_root)
+
+    assert check_gate.returncode == 0, check_gate.stdout
+    assert current_phase(project_root) == "backlog-apply"
+
+    _walk_apply(project_root, run_id)
+
+    assert current_phase(project_root) == "retro"
+    assert _open_entries(project_root) == 1
 
 
 def test_backlog_review_run_binds_to_no_work_item_and_starts_in_backlog_check(tmp_path):
