@@ -81,6 +81,7 @@ class Recipe:
     milestone: MilestonePolicy = field(default_factory=lambda: MilestonePolicy(mode="none"))
     dod: list[Criterion] | None = None  # definition of done for the whole recipe
     based_on: str | None = None  # "<recipe-id>@<version>" this recipe derives from
+    requires: list[Literal["inbox-empty"]] | None = None  # conditions `ccpr runs start` checks before it writes anything
 
     def validate(self):
         errors = []

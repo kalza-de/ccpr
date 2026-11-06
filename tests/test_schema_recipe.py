@@ -281,3 +281,19 @@ def test_a_recipe_cannot_declare_a_step_unattended():
 
     assert any(i.field_path == "unattended" for i in issues)
     assert any(i.field_path == "unattended" for i in recipe_issues)
+
+
+def test_requires_defaults_to_none_and_accepts_inbox_empty():
+    without, issues_without = load_dataclass(VALID, Recipe)
+    with_field, issues_with = load_dataclass({**VALID, "requires": ["inbox-empty"]}, Recipe)
+
+    assert issues_without == [] and issues_with == []
+    assert without.requires is None
+    assert with_field.requires == ["inbox-empty"]
+
+
+def test_requires_rejects_an_unknown_value():
+    instance, issues = load_dataclass({**VALID, "requires": ["coffee-hot"]}, Recipe)
+
+    assert instance is None
+    assert any(i.field_path == "requires[0]" for i in issues), issues

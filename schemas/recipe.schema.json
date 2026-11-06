@@ -80,6 +80,23 @@
         }
       ],
       "description": "\"<recipe-id>@<version>\" this recipe derives from"
+    },
+    "requires": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "inbox-empty"
+            ]
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "conditions `ccpr runs start` checks before it writes anything"
     }
   },
   "additionalProperties": false,
