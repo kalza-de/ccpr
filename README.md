@@ -141,6 +141,9 @@ when.
 
 - **`tutor`**: explain code or concepts, read-only.
   [Guide](docs/handbook/recipes/tutor.md).
+- **`backlog-review`**: check every open work item against the code, close
+  the clear ones and go through the rest with you; starts only with an empty
+  inbox. [Guide](docs/handbook/recipes/backlog-review.md).
 - **`bugfix`**: fix one known bug test-first: triage, fix, review, retro.
   [Guide](docs/handbook/recipes/bugfix.md).
 - **`inbox-triage`**: work off the findings agents filed in the inbox.
@@ -177,7 +180,7 @@ Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
   - It writes `docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
     the phase's exit check, and shows the human a short list of what was
     written.
-  - Used by `bugfix`, `inbox-triage` and `release` and, as the shared step
+  - Used by `bugfix`, `inbox-triage`, `backlog-review` and `release` and, as the shared step
     `retro/reflect`, by `p4-planning`, `p5-sprint` and `p6-qa`.
 
 ## Project constitution

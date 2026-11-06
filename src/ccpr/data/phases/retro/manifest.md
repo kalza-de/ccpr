@@ -76,7 +76,7 @@ written at the end of the step and can revert any instinct commit.
 
 ## Where the phase is used
 
-The `bugfix`, `inbox-triage` and `release` recipes end with it. `p4-planning`, `p5-sprint` and `p6-qa`
+The `bugfix`, `inbox-triage`, `backlog-review` and `release` recipes end with it. `p4-planning`, `p5-sprint` and `p6-qa`
 reference the step as `retro/reflect` and carry the report as an exit
 criterion of their own. The report file is per phase and iteration
 (`{run}-{phase}-{iteration}`), so an earlier use never satisfies a later

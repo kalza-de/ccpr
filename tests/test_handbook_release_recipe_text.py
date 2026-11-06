@@ -335,16 +335,16 @@ TEXT_CLAIMS = {
     ),
     "readme-retro-is-used-by-release": (
         "README.md",
-        "Used by `bugfix`, `inbox-triage` and `release` and,",
+        "Used by `bugfix`, `inbox-triage`, `backlog-review` and `release` and,",
     ),
     "handbook-index-lists-the-recipe-guide": (
         "docs/handbook/README.md",
         "| [release](recipes/release.md) | How do I ship a finished milestone: prepare, deploy, mark it released? |",
     ),
-    "concept-counts-six-recipes-including-release": (
+    "concept-counts-seven-recipes-including-release": (
         "docs/concept.md",
-        "Six recipes (`tutor`, `bugfix`, `inbox-triage`, `project-setup`, `release`, `software-project` "
-        "including the autopilot)",
+        "Seven recipes (`tutor`, `bugfix`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, "
+        "`software-project` including the autopilot)",
     ),
     "concept-says-release-is-built": (
         "docs/concept.md",
@@ -357,7 +357,7 @@ TEXT_CLAIMS = {
     ),
     "retro-manifest-lists-release-among-the-recipes-that-end-with-it": (
         "src/ccpr/data/phases/retro/manifest.md",
-        "The `bugfix`, `inbox-triage` and `release` recipes end with it.",
+        "The `bugfix`, `inbox-triage`, `backlog-review` and `release` recipes end with it.",
     ),
 }
 

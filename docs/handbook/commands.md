@@ -481,6 +481,10 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
   criteria from the start phase onward count. `sprint-planned` holds when at
   least one item of the run's epic carries the sprint, `sprint-done` when every
   such item is `done` or `wont-do` (a `resolved` one still fails).
+- A recipe with `requires: [inbox-empty]` (shipped: `backlog-review`) is refused with exit `1` while an
+  inbox entry is open or a finding waits in `incoming/`; nothing is written or committed, also with
+  `--at-phase`, and no flag overrides it. The message gives both counts and names
+  `ccpr runs start inbox-triage` as the way out; see [backlog-review](recipes/backlog-review.md#the-inbox-must-be-empty).
 - After the commit the item is set `in-progress` and assigned to your tracker
   login. A tracker failure then is reported with the fix; the run stays open.
 - To run again on a closed item, reopen it first with

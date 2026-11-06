@@ -173,3 +173,27 @@ def test_an_unreadable_last_seen_marker_stops_the_start_with_exit_1_and_nothing_
     assert result.returncode == 1
     assert result.stderr.startswith("ccpr runs: error: last-seen marker: ")
     _assert_nothing_written(project_root, head)
+
+
+def test_the_refusal_message_in_the_handbook_is_the_one_the_cli_prints(tmp_path):
+    project_root = _project(tmp_path)
+    (ccpr_data_dir(project_root) / "recipes" / "backlog-review.md").write_text(
+        RECIPE.replace("needs-empty-inbox", "backlog-review"), encoding="utf-8"
+    )
+    _open_an_entry(project_root)
+    page = (SHIPPED_DATA_ROOT.parent.parent.parent / "docs" / "handbook" / "recipes" / "backlog-review.md").read_text(
+        encoding="utf-8"
+    )
+    [printed_in_page] = [line for line in page.splitlines() if line.startswith("ccpr runs: error: ")]
+
+    refusal = run_ccpr(project_root, "runs", "start", "backlog-review")
+
+    assert refusal.stderr.strip() == printed_in_page
+
+
+def test_runs_start_has_no_flag_that_overrides_the_inbox_check(tmp_path):
+    project_root = _project(tmp_path)
+
+    flags = set(re.findall(r"--[a-z-]+", run_ccpr(project_root, "runs", "start", "--help").stdout))
+
+    assert flags == {"--help", "--project", "--run", "--json", "--work-item", "--milestone", "--at-phase", "--iteration", "--reason"}
