@@ -455,8 +455,7 @@ def _evaluate_read_only(run_state, project_root):
 
 
 def _evaluate_inbox(criterion_id, project_root):
-    open_ids = [e.fingerprint for e in inbox.list_entries(project_root, status="open")]
-    incoming = inbox.counts(project_root)["incoming"]
+    open_ids, incoming = inbox.open_backlog(project_root)
     problems = []
     if open_ids:
         problems.append(f"{len(open_ids)} open: {', '.join(open_ids)}")

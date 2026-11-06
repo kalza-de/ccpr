@@ -388,6 +388,16 @@ def counts(project_root):
     }
 
 
+def open_backlog(project_root):
+    """`(open_ids, waiting)`: the fingerprints of the open entries and the number of
+    files waiting in `incoming/`. The inbox is empty exactly when there are neither;
+    the `inbox` gate criterion and the `requires: [inbox-empty]` start condition
+    both read it here. Raises like `counts()`.
+    """
+    open_ids = [e.fingerprint for e in list_entries(project_root, status="open")]
+    return open_ids, counts(project_root)["incoming"]
+
+
 def _count_incoming(project_root):
     """Names ending in `.md` in `incoming/`, the filter `ingest` applies; 0 if the
     directory is missing, unsafe or unreadable.

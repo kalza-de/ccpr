@@ -30,7 +30,7 @@ from ..schema.workitem import TERMINAL_STATES as _CLOSED_WORK_ITEM_STATES
 from ..schema.workitem import UNSTARTED_STATES as _UNSTARTED_WORK_ITEM_STATES
 from .. import atomic
 from .. import versioning
-from . import bindings, gitops, integrity, readonly, workitems
+from . import bindings, gitops, inbox, integrity, readonly, workitems
 
 RUNS_SUBDIR = Path(".ccpr-state") / "runs"
 _RUNS_STATE_PART = "runs"  # the `parts` argument to ccpr_paths.verify_state_dir()
@@ -61,6 +61,10 @@ class WorkItemModeError(EngineError):
 
 class MilestoneModeError(EngineError):
     """A milestone was given/omitted in violation of the recipe's `milestone.mode`."""
+
+
+class InboxNotEmptyError(EngineError):
+    """The recipe `requires: [inbox-empty]`, but an entry is open or a finding waits in `incoming/`."""
 
 
 class WorkItemConfigMissingError(EngineError):
@@ -312,6 +316,17 @@ def _enforce_work_item_mode(mode, work_item):
         raise WorkItemModeError("this recipe does not use work items, but one was given")
 
 
+def _enforce_requires(recipe, project_root):
+    if "inbox-empty" not in (recipe.requires or []):
+        return
+    open_ids, waiting = inbox.open_backlog(project_root)
+    if open_ids or waiting:
+        raise InboxNotEmptyError(
+            f"recipe {recipe.id!r} starts only with an empty inbox, but {len(open_ids)} open and "
+            f"{waiting} waiting in incoming/ -- work them off first with `ccpr runs start inbox-triage`"
+        )
+
+
 def _enforce_milestone_mode(mode, milestone):
     if mode == "required" and milestone is None:
         raise MilestoneModeError("this recipe requires a milestone, but none was given")
@@ -524,7 +539,8 @@ def start(
     `start_phase` with a mandatory `reason`, recorded on `RunState.entry`; see
     `_resolve_start_point()`).
 
-    Raises `RecipeNotFoundError`, `WorkItemModeError`/`MilestoneModeError`
+    Raises `RecipeNotFoundError`, `InboxNotEmptyError` (the recipe `requires: [inbox-empty]` and the
+    inbox is not empty), `WorkItemModeError`/`MilestoneModeError`
     (violates the recipe's `mode`), `MidFlowEntryError` and `gitops.GitError`
     (not a git checkout). A given `work_item`/`milestone` is validated against
     the provider before anything is written, so these leave no run file:
@@ -554,6 +570,7 @@ def start(
         resolved, start_phase, start_iteration, reason
     )
 
+    _enforce_requires(resolved.recipe, project_root)
     _enforce_work_item_mode(resolved.recipe.work_item.mode, work_item)
     _enforce_milestone_mode(resolved.recipe.milestone.mode, milestone)
     _enforce_work_item_needed_by_criteria(resolved, work_item, from_phase=phase)
