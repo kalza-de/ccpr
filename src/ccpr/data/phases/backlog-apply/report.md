@@ -7,7 +7,7 @@ constraints:
   - "Name items by id and repository files by repository-relative path."
   - "Before the report is committed, check it for addresses, hostnames, ports, tokens and logins, and remove what you find."
 ---
-Write `docs/reviews/<run>-backlog.md` (the run id is `ccpr status --json`'s `run` field). Performed by the orchestrator directly.
+Write `docs/reviews/<run>-backlog.md` (the run id is `ccpr status --json`'s `run` field). Performed by the orchestrator directly. Take the verdicts from `verdicts.md` as `close-clear` does; if the file is gone, stop and tell the human as step 1 of `close-clear` says.
 
 1. Write one table row for every checked item: the id, both verdicts, the evidence and the action. The action is `closed as done`, `closed as wont-do`, `no write` for `PARTLY` and `CURRENT`, or what the human decided for a collected item. For `PARTLY`, the evidence names the points that remain.
 2. Write the rows so that every automatic close can be read and undone with `ccpr item set --state`.

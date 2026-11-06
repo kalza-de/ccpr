@@ -177,7 +177,11 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, 'Close the clear items.'),  # close-clear-01-close-the-clear-items
     (CLOSE_CLEAR, 'Performed by the orchestrator directly.'),  # close-clear-02-performed-by-the-orchestrator-directly
     (CLOSE_CLEAR, '1. Read `verdicts.md` in `<scratch>/<run>-backlog/` (the directory the `collect` step created).'),  # close-clear-03-1-read-verdicts-md-in-scratch-run-backlo
-    (CLOSE_CLEAR, 'If the file is gone, for example in a new session, stop and tell the human.'),  # close-clear-04-if-the-file-is-gone-for-example-in-a-new
+    (CLOSE_CLEAR, 'If the file is gone, for example in a new session, stop and tell the human'),  # close-clear-04-if-the-file-is-gone-for-example-in-a-new
+    (CLOSE_CLEAR, 'that they can end the run with `ccpr runs abandon <run> --reason <why>`'),  # close-clear-04b-that-they-can-end-the-run-with-abandon
+    (CLOSE_CLEAR, 'and then start `backlog-review` again with `ccpr runs start backlog-review`,'),  # close-clear-04c-and-then-start-backlog-review-again
+    (CLOSE_CLEAR, 'and that the new start needs an empty inbox'),  # close-clear-04d-and-that-the-new-start-needs-an-empty-inbox
+    (CLOSE_CLEAR, 'so findings filed during this run go through inbox triage first.'),  # close-clear-04e-so-findings-filed-during-this-run-go-through
     (CLOSE_CLEAR, 'Do not guess the verdicts and do not check the items again.'),  # close-clear-05-do-not-guess-the-verdicts-and-do-not-che
     (CLOSE_CLEAR, '2. Take the items proposed for closing.'),  # close-clear-06-2-take-the-items-proposed-for-closing
     (CLOSE_CLEAR, "For each, check the conditions of 'What is clear' in this phase's manifest"),  # close-clear-07-for-each-check-the-conditions-of-what-is
@@ -195,6 +199,8 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, 'Resolve no inbox entry in this run.'),  # close-clear-19-resolve-no-inbox-entry-in-this-run
     (WALK_THROUGH, 'Go through the collected items with the human.'),  # walk-through-01-go-through-the-collected-items-with-the
     (WALK_THROUGH, 'Performed by the orchestrator directly.'),  # walk-through-02-performed-by-the-orchestrator-directly
+    (WALK_THROUGH, 'Read the verdicts from `verdicts.md` as `close-clear` does;'),  # walk-through-02b-read-the-verdicts-from-verdicts-md
+    (WALK_THROUGH, 'if the file is gone, stop and tell the human as step 1 of `close-clear` says.'),  # walk-through-02c-if-the-file-is-gone-stop-as-close-clear-says
     (WALK_THROUGH, '1. If no item is collected, say so and go on to the next step.'),  # walk-through-03-1-if-no-item-is-collected-say-so-and-go
     (WALK_THROUGH, '2. Show the collected items one at a time'),  # walk-through-04-2-show-the-collected-items-one-at-a-time
     (WALK_THROUGH, 'the id, the title, both verdicts with their evidence'),  # walk-through-05-the-id-the-title-both-verdicts-with-thei
@@ -211,6 +217,8 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, 'Resolve no inbox entry in this run.'),  # walk-through-16-resolve-no-inbox-entry-in-this-run
     (REPORT, "Write `docs/reviews/<run>-backlog.md` (the run id is `ccpr status --json`'s `run` field)."),  # report-01-write-docs-reviews-run-backlog-md-the-ru
     (REPORT, 'Performed by the orchestrator directly.'),  # report-02-performed-by-the-orchestrator-directly
+    (REPORT, 'Take the verdicts from `verdicts.md` as `close-clear` does;'),  # report-02b-take-the-verdicts-from-verdicts-md
+    (REPORT, 'if the file is gone, stop and tell the human as step 1 of `close-clear` says.'),  # report-02c-if-the-file-is-gone-stop-as-close-clear-says
     (REPORT, '1. Write one table row for every checked item'),  # report-03-1-write-one-table-row-for-every-checked
     (REPORT, 'the id, both verdicts, the evidence and the action.'),  # report-04-the-id-both-verdicts-the-evidence-and-th
     (REPORT, 'The action is `closed as done`, `closed as wont-do`, `no write` for `PARTLY` and `CURRENT`'),  # report-05-the-action-is-closed-as-done-closed-as-w

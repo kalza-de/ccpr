@@ -85,4 +85,4 @@ Every other item with a closing or a `DECISION` verdict is collected and you dec
 
 - **No inbox entry is resolved in this run.** Findings the reviewers report are filed as usual; inbox triage decides them later.
 - **A close that fails is reported, not retried.** The item is collected for the end.
-- **The verdicts live outside the project.** If they are gone, for example in a new session, `close-clear` stops and tells you. It does not guess the verdicts and does not check the items again.
+- **The verdicts live outside the project.** If they are gone, for example in a new session, `close-clear` stops and tells you. `walk-through` and `report` stop the same way. It does not guess the verdicts and does not check the items again. You can end the run with `ccpr runs abandon <run> --reason <why>` and start `backlog-review` again. The new start needs an empty inbox, so findings filed during the first run go through [inbox-triage](inbox-triage.md) first.

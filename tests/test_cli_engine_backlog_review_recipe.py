@@ -5,6 +5,8 @@
 import json
 import re
 
+from ccpr.paths import data_root
+
 from _bugfix_recipe_test_helpers import current_phase, make_real_project, write_sections
 from _cli_engine_test_helpers import commit_all, git, run_ccpr, run_step_done
 
@@ -120,6 +122,52 @@ def test_a_finding_filed_and_ingested_during_the_run_blocks_neither_gate_and_sta
 
     assert current_phase(project_root) == "retro"
     assert _open_entries(project_root) == 1
+
+
+def _way_out_commands(run_id):
+    text = " ".join((data_root() / "phases/backlog-apply/close-clear.md").read_text(encoding="utf-8").split())
+    [abandon] = re.findall(r"`(ccpr runs abandon [^`]+)`", text)
+    [restart] = re.findall(r"`(ccpr runs start backlog-review)`", text)
+    return (
+        abandon.replace("<run>", run_id).replace("<why>", "verdicts-lost").split()[1:],
+        restart.split()[1:],
+    )
+
+
+def test_the_way_out_of_lost_verdicts_ends_the_run_and_backlog_review_starts_again(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id = _start(project_root)
+    _walk_check(project_root)
+    abandon, restart = _way_out_commands(run_id)
+
+    ended = run_ccpr(project_root, *abandon)
+    again = run_ccpr(project_root, *restart, "--json")
+
+    assert ended.returncode == 0, ended.stderr
+    assert again.returncode == 0, again.stderr
+    assert json.loads(again.stdout)["recipe"] == "backlog-review"
+    assert json.loads(again.stdout)["run"] != run_id
+
+
+def test_the_way_out_of_lost_verdicts_needs_inbox_triage_first_when_a_finding_was_filed_during_the_run(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id = _start(project_root)
+    _walk_check(project_root)
+    incoming = project_root / ".ccpr-state" / "inbox" / "incoming" / "finding.md"
+    incoming.parent.mkdir(parents=True)
+    incoming.write_text(FINDING, encoding="utf-8")
+    commit_all(project_root, "a finding is filed during the run")
+    _ok(project_root, "inbox", "ingest")
+    abandon, restart = _way_out_commands(run_id)
+    assert run_ccpr(project_root, *abandon).returncode == 0
+
+    refused = run_ccpr(project_root, *restart)
+
+    assert refused.returncode == 1
+    [triage] = re.findall(r"`(ccpr runs start inbox-triage)`", refused.stderr)
+    started = run_ccpr(project_root, *triage.split()[1:], "--json")
+    assert started.returncode == 0, started.stderr
+    assert json.loads(started.stdout)["recipe"] == "inbox-triage"
 
 
 def test_backlog_review_run_binds_to_no_work_item_and_starts_in_backlog_check(tmp_path):

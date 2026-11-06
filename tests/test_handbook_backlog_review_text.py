@@ -97,7 +97,11 @@ PAGE_CLAIMS = [
     'inbox triage decides them later.',  # 67-inbox-triage-decides-them-later
     '- **A close that fails is reported, not retried.** The item is collected for the end.',  # 68-a-close-that-fails-is-reported-not-retri
     '- **The verdicts live outside the project.** If they are gone, for example in a new session, `close-clear` stops and tells you.',  # 69-the-verdicts-live-outside-the-project-if
+    '`walk-through` and `report` stop the same way.',  # 69b-walk-through-and-report-stop-the-same-way
     'It does not guess the verdicts and does not check the items again.',  # 70-it-does-not-guess-the-verdicts-and-does
+    'You can end the run with `ccpr runs abandon <run> --reason <why>` and start `backlog-review` again.',  # 70b-you-can-end-the-run-with-abandon-and-start-again
+    'The new start needs an empty inbox',  # 70c-the-new-start-needs-an-empty-inbox
+    'so findings filed during the first run go through [inbox-triage](inbox-triage.md) first.',  # 70d-so-findings-filed-during-the-first-run-go-through
 
 ]
 
