@@ -12,5 +12,4 @@ Collect the items to check. Performed by the orchestrator directly.
 3. Create the directory `<scratch>/<run>-backlog/` outside the project, where `<run>` is `ccpr status --json`'s `run` field and `<scratch>` is the session's scratch directory, or the system temporary directory when there is none. Everything this phase writes goes there.
 4. Write one file per kept item into it: the id, title, type, state, parent, depends_on and body from the listing. `code-reviewer` has no shell and reads these files.
 5. Write the git evidence per item into the same file: the commits that mention the item id (`git log --all --grep=<id>`), and for every repository path the item text names, whether it exists and its last commits (`git log -n 5 -- <path>`).
-6. Write the open runs and the item each is bound to (`ccpr runs --json`) into `runs.md` there.
-7. Split the items into batches by topic: items about the same part of the code, or under the same epic, go together. A batch is small enough for one reviewer to read every item and its evidence.
+6. Split the items into batches by topic: items about the same part of the code, or under the same epic, go together. A batch is small enough for one reviewer to read every item and its evidence.

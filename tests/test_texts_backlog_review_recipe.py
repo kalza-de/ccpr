@@ -105,8 +105,7 @@ TEXT_CLAIMS = [
     (COLLECT, '5. Write the git evidence per item into the same file'),  # collect-13-5-write-the-git-evidence-per-item-into-t
     (COLLECT, 'the commits that mention the item id (`git log --all --grep=<id>`)'),  # collect-14-the-commits-that-mention-the-item-id-git
     (COLLECT, 'for every repository path the item text names, whether it exists and its last commits (`git log -n 5 -- <path>`).'),  # collect-15-for-every-repository-path-the-item-text
-    (COLLECT, '6. Write the open runs and the item each is bound to (`ccpr runs --json`) into `runs.md` there.'),  # collect-16-6-write-the-open-runs-and-the-item-each
-    (COLLECT, '7. Split the items into batches by topic'),  # collect-17-7-split-the-items-into-batches-by-topic
+    (COLLECT, '6. Split the items into batches by topic'),  # collect-17-6-split-the-items-into-batches-by-topic
     (COLLECT, 'items about the same part of the code'),  # collect-18-items-about-the-same-part-of-the-code
     (COLLECT, 'under the same epic, go together.'),  # collect-19-under-the-same-epic-go-together
     (COLLECT, 'A batch is small enough for one reviewer to read every item and its evidence.'),  # collect-20-a-batch-is-small-enough-for-one-reviewer
