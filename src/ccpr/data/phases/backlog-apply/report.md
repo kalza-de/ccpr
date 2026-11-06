@@ -9,6 +9,6 @@ constraints:
 ---
 Write `docs/reviews/<run>-backlog.md` (the run id is `ccpr status --json`'s `run` field). Performed by the orchestrator directly. Take the verdicts from `verdicts.md` as `close-clear` does; if the file is gone, stop and tell the human as step 1 of `close-clear` says.
 
-1. Write one table row for every checked item: the id, both verdicts, the evidence and the action. The action is `closed as done`, `closed as wont-do`, `no write` for `PARTLY` and `CURRENT`, or what the human decided for a collected item. For `PARTLY`, the evidence names the points that remain. For an item recorded as `DECISION` because it got no verdict after a re-check, the evidence names that reason.
+1. Write one table row for every checked item: the id, both verdicts, the evidence, the previous state and the action. The previous state is the state the item had in the fresh listing of `close-clear`. The action of a close, also of a close from `walk-through`, names the previous state, as in `closed as done, was resolved`. The action is `closed as done`, `closed as wont-do`, `no write` for `PARTLY` and `CURRENT`, or what the human decided for a collected item. For `PARTLY`, the evidence names the points that remain. For an item recorded as `DECISION` because it got no verdict after a re-check, the evidence names that reason.
 2. Write the rows so that every automatic close can be read and undone with `ccpr item set --state`.
 3. Search the report for addresses, hostnames, ports, tokens and logins. Remove each hit before the report is committed.

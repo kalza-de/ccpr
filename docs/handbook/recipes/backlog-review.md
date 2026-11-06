@@ -80,7 +80,7 @@ Every other item with a closing or a `DECISION` verdict is collected and you dec
 ## What it leaves behind
 
 - The closed items, each in its new state.
-- The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence and the action. Read it to see every automatic close and undo one with `ccpr item set <id> --state <old state>`.
+- The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`.
 - The retro report under `docs/retros/`.
 
 ## Pitfalls

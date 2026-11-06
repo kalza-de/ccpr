@@ -94,8 +94,9 @@ PAGE_CLAIMS = [
     '3. `retro` writes `docs/retros/<run>-retro-0.md`.',  # 60-3-retro-writes-docs-retros-run-retro-0-m
     '- The closed items, each in its new state.',  # 61-the-closed-items-each-in-its-new-state
     '- The report `docs/reviews/<run>-backlog.md`',  # 62-the-report-docs-reviews-run-backlog-md
-    'one row per item with the verdict, the evidence and the action.',  # 63-one-row-per-item-with-the-verdict-the-ev
-    'Read it to see every automatic close and undo one with `ccpr item set <id> --state <old state>`.',  # 64-read-it-to-see-every-automatic-close-and
+    'one row per item with the verdict, the evidence, the previous state and the action.',
+    'Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`,',
+    'and undo one with `ccpr item set <id> --state <old state>`.',
     '- The retro report under `docs/retros/`.',  # 65-the-retro-report-under-docs-retros
     '- **No inbox entry is resolved in this run.** Findings the reviewers report are filed as usual;',  # 66-no-inbox-entry-is-resolved-in-this-run-f
     'inbox triage decides them later.',  # 67-inbox-triage-decides-them-later

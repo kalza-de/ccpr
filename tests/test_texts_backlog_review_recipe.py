@@ -62,7 +62,7 @@ TEXT_CLAIMS = [
     (RECIPE, 'none`'),  # recipe-23-none
     (RECIPE, 'the items it closes are its output, not its subject.'),  # recipe-24-the-items-it-closes-are-its-output-not-i
     (RECIPE, '`backlog-apply` writes `docs/reviews/<run>-backlog.md`, named by run id.'),  # recipe-25-backlog-apply-writes-docs-reviews-run-ba
-    (RECIPE, 'It has one row per item with the verdict, the evidence and the action'),  # recipe-26-it-has-one-row-per-item-with-the-verdict
+    (RECIPE, 'It has one row per item with the verdict, the evidence, the previous state and the action'),
     (RECIPE, 'every automatic close can be read and undone with `ccpr item set --state`.'),  # recipe-27-every-automatic-close-can-be-read-and-un
     (RECIPE, 'It carries no address, hostname, port, token or login.'),  # recipe-28-it-carries-no-address-hostname-port-toke
     (RECIPE, 'Check every open work item against the current code, close the clear ones and go through the rest with the human.'),  # recipe-29-check-every-open-work-item-against-the-c
@@ -231,8 +231,10 @@ TEXT_CLAIMS = [
     (REPORT, 'Take the verdicts from `verdicts.md` as `close-clear` does;'),  # report-02b-take-the-verdicts-from-verdicts-md
     (REPORT, 'if the file is gone, stop and tell the human as step 1 of `close-clear` says.'),  # report-02c-if-the-file-is-gone-stop-as-close-clear-says
     (REPORT, '1. Write one table row for every checked item'),  # report-03-1-write-one-table-row-for-every-checked
-    (REPORT, 'the id, both verdicts, the evidence and the action.'),  # report-04-the-id-both-verdicts-the-evidence-and-th
-    (REPORT, 'The action is `closed as done`, `closed as wont-do`, `no write` for `PARTLY` and `CURRENT`'),  # report-05-the-action-is-closed-as-done-closed-as-w
+    (REPORT, 'the id, both verdicts, the evidence, the previous state and the action.'),
+    (REPORT, 'The previous state is the state the item had in the fresh listing of `close-clear`.'),
+    (REPORT, 'The action of a close, also of a close from `walk-through`, names the previous state, as in `closed as done, was resolved`.'),
+    (REPORT, 'The action is `closed as done`, `closed as wont-do`, `no write` for `PARTLY` and `CURRENT`'),
     (REPORT, 'what the human decided for a collected item.'),  # report-06-what-the-human-decided-for-a-collected-i
     (REPORT, 'For `PARTLY`, the evidence names the points that remain.'),
     (REPORT, 'For an item recorded as `DECISION` because it got no verdict after a re-check, the evidence names that reason.'),  # report-07-for-partly-the-evidence-names-the-points

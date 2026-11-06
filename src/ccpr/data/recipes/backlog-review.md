@@ -32,4 +32,4 @@ Start it by hand when the backlog may have gone stale: `ccpr runs start backlog-
 
 ## The report
 
-`backlog-apply` writes `docs/reviews/<run>-backlog.md`, named by run id. It has one row per item with the verdict, the evidence and the action, so that every automatic close can be read and undone with `ccpr item set --state`. It carries no address, hostname, port, token or login.
+`backlog-apply` writes `docs/reviews/<run>-backlog.md`, named by run id. It has one row per item with the verdict, the evidence, the previous state and the action, so that every automatic close can be read and undone with `ccpr item set --state`. It carries no address, hostname, port, token or login.

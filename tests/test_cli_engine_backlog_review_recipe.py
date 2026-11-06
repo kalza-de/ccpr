@@ -4,6 +4,7 @@
 
 import json
 import re
+from pathlib import Path
 
 from ccpr.paths import data_root
 
@@ -124,12 +125,19 @@ def test_a_finding_filed_and_ingested_during_the_run_blocks_neither_gate_and_sta
     assert _open_entries(project_root) == 1
 
 
+HANDBOOK_PAGE = Path(__file__).resolve().parent.parent / "docs" / "handbook" / "recipes" / "backlog-review.md"
+
+
 def _text(relative):
-    return " ".join((data_root() / relative).read_text(encoding="utf-8").split())
+    path = relative if isinstance(relative, Path) else data_root() / relative
+    return " ".join(path.read_text(encoding="utf-8").split())
 
 
-def _command_in(relative, pattern):
+def _command_in(relative, pattern, **placeholders):
+    """The one `ccpr ...` command in backticks that matches `pattern`, with each `<name>` filled in."""
     [command] = set(re.findall(rf"`(ccpr {pattern})`", _text(relative)))
+    for name, value in placeholders.items():
+        command = command.replace(f"<{name}>", value)
     return command.split()[1:]
 
 
@@ -269,13 +277,35 @@ def test_the_listing_commands_close_clear_names_show_the_state_and_the_children_
     child = _add_item(project_root, "A child still to do")
     _ok(project_root, "item", "set", child, "--parent", epic)
     listing = _command_in("phases/backlog-apply/close-clear.md", r"item list --json")
-    children = _command_in("phases/backlog-apply/close-clear.md", r"item list --epic <id> --json")
+    children = _command_in("phases/backlog-apply/close-clear.md", r"item list --epic <id> --json", id=epic)
 
     everything = json.loads(_ok(project_root, *listing).stdout)
-    of_the_epic = json.loads(_ok(project_root, *[epic if word == "<id>" else word for word in children]).stdout)
+    of_the_epic = json.loads(_ok(project_root, *children).stdout)
 
     assert {entry["fields"]["id"]: entry["fields"]["state"] for entry in everything}[epic] != "done"
     assert [(entry["fields"]["id"], entry["fields"]["state"]) for entry in of_the_epic] == [(child, "open")]
+
+
+def _state(project_root, item):
+    return json.loads(_ok(project_root, "item", "show", item, "--json").stdout)["fields"]["state"]
+
+
+def test_a_close_is_undone_with_the_previous_state_the_fresh_listing_showed(tmp_path):
+    project_root = make_real_project(tmp_path)
+    in_progress = _add_item(project_root, "Under way")
+    resolved = _add_item(project_root, "Waits for acceptance")
+    _ok(project_root, "item", "set", in_progress, "--state", "in-progress")
+    _ok(project_root, "item", "set", resolved, "--state", "resolved")
+    listing = json.loads(_ok(project_root, *_command_in("phases/backlog-apply/close-clear.md", r"item list --json")).stdout)
+    previous = {entry["fields"]["id"]: entry["fields"]["state"] for entry in listing}
+    for item in (in_progress, resolved):
+        _ok(project_root, *_command_in("phases/backlog-apply/close-clear.md", r"item set <id> --state done", id=item))
+        assert _state(project_root, item) == "done"
+    for item in (in_progress, resolved):
+        undo = _command_in(HANDBOOK_PAGE, r"item set <id> --state <old state>", id=item, **{"old state": previous[item]})
+        _ok(project_root, *undo)
+
+    assert [_state(project_root, item) for item in (in_progress, resolved)] == ["in-progress", "resolved"]
 
 
 def test_backlog_review_recipe_walks_start_to_close_via_the_cli(tmp_path):
