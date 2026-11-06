@@ -104,6 +104,8 @@ PAGE_CLAIMS = [
     '- **The verdicts live outside the project.** If they are gone, for example in a new session, `close-clear` stops and tells you.',  # 69-the-verdicts-live-outside-the-project-if
     '`walk-through` and `report` stop the same way.',  # 69b-walk-through-and-report-stop-the-same-way
     'It does not guess the verdicts and does not check the items again.',  # 70-it-does-not-guess-the-verdicts-and-does
+    '- **The actions are recorded with the verdicts.** `close-clear` and `walk-through` record each close, each newly collected item and each answer in `verdicts.md` right after the write,',
+    'and `report` reads the actions from it.',
     'You can end the run with `ccpr runs abandon <run> --reason <why>` and start `backlog-review` again.',  # 70b-you-can-end-the-run-with-abandon-and-start-again
     'The new start needs an empty inbox',  # 70c-the-new-start-needs-an-empty-inbox
     'so findings filed during the first run go through [inbox-triage](inbox-triage.md) first.',  # 70d-so-findings-filed-during-the-first-run-go-through

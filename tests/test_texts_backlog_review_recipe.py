@@ -194,16 +194,20 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, 'not from the item files of the `collect` step, which may be hours old.'),
     (CLOSE_CLEAR, 'This fresh listing is the source of the state `resolved` check'),
     (CLOSE_CLEAR, 'and of the state each item has before this run closes it.'),
+    (CLOSE_CLEAR, "Record each item's state from it in `verdicts.md` as its previous state."),
     (CLOSE_CLEAR, '3. Take the items proposed for closing.'),
     (CLOSE_CLEAR, "For each, check the conditions of 'What is clear' in this phase's manifest"),  # close-clear-07-for-each-check-the-conditions-of-what-is
     (CLOSE_CLEAR, 'the open decision and the waiting note in the item text, the open runs in `ccpr runs --json`, the state `resolved` in the fresh listing,'),
     (CLOSE_CLEAR, 'and for an epic the states of its children with `ccpr item list --epic <id> --json`.'),
-    (CLOSE_CLEAR, 'An item that fails a condition, or where you are in doubt, is collected.'),  # close-clear-10-an-item-that-fails-a-condition-or-where
+    (CLOSE_CLEAR, 'An item that fails a condition, or where you are in doubt, is collected;'),
+    (CLOSE_CLEAR, 'record it as collected in `verdicts.md` right away, with the condition it failed.'),
     (CLOSE_CLEAR, '4. Close the items that are not epics first.'),  # close-clear-11-3-close-the-items-that-are-not-epics-fir
-    (CLOSE_CLEAR, 'Run `ccpr item set <id> --state done` for `DONE` and `ccpr item set <id> --state wont-do` for `SUPERSEDED`.'),  # close-clear-12-run-ccpr-item-set-id-state-done-for-done
+    (CLOSE_CLEAR, 'Run `ccpr item set <id> --state done` for `DONE` and `ccpr item set <id> --state wont-do` for `SUPERSEDED`.'),
+    (CLOSE_CLEAR, 'Right after each close, record it in `verdicts.md`: the item and the action `closed as done` or `closed as wont-do`.'),
     (CLOSE_CLEAR, "5. Then check the epics against the children's states from `ccpr item list --epic <id> --json`, counting the closes of step 4"),  # close-clear-13-4-then-check-the-epics-against-the-child
     (CLOSE_CLEAR, 'close those that are clear the same way.'),  # close-clear-14-close-those-that-are-clear-the-same-way
-    (CLOSE_CLEAR, '6. A close that fails is reported to the human and the item is collected.'),  # close-clear-15-5-a-close-that-fails-is-reported-to-the
+    (CLOSE_CLEAR, '6. A close that fails is reported to the human and the item is collected;'),
+    (CLOSE_CLEAR, 'record it as collected in `verdicts.md`.'),
     (CLOSE_CLEAR, 'Do not retry it.'),  # close-clear-16-do-not-retry-it
     (CLOSE_CLEAR, "Close an item only when every condition of 'What is clear' in this phase's manifest holds."),  # close-clear-17-close-an-item-only-when-every-condition
     (CLOSE_CLEAR, 'Write nothing for an item with the verdict `PARTLY` or `CURRENT`.'),  # close-clear-18-write-nothing-for-an-item-with-the-verdi
@@ -223,7 +227,9 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, 'Leaving it unchanged writes nothing.'),  # walk-through-11-leaving-it-unchanged-writes-nothing
     (WALK_THROUGH, '4. A write that fails is reported to the human.'),  # walk-through-12-4-a-write-that-fails-is-reported-to-the
     (WALK_THROUGH, 'Do not retry it.'),  # walk-through-13-do-not-retry-it
-    (WALK_THROUGH, '5. Note each answer, so that the report records the action.'),  # walk-through-14-5-note-each-answer-so-that-the-report-re
+    (WALK_THROUGH, "5. Right after carrying out each answer, record it in `verdicts.md` with the result of the write;"),
+    (WALK_THROUGH, 'an answer that leaves the item unchanged is recorded too.'),
+    (WALK_THROUGH, 'The report reads the actions from there.'),
     (WALK_THROUGH, 'The human decides every collected item; never decide for them.'),  # walk-through-15-the-human-decides-every-collected-item-n
     (WALK_THROUGH, 'Resolve no inbox entry in this run.'),  # walk-through-16-resolve-no-inbox-entry-in-this-run
     (REPORT, "Write `docs/reviews/<run>-backlog.md` (the run id is `ccpr status --json`'s `run` field)."),  # report-01-write-docs-reviews-run-backlog-md-the-ru
@@ -232,7 +238,8 @@ TEXT_CLAIMS = [
     (REPORT, 'if the file is gone, stop and tell the human as step 1 of `close-clear` says.'),  # report-02c-if-the-file-is-gone-stop-as-close-clear-says
     (REPORT, '1. Write one table row for every checked item'),  # report-03-1-write-one-table-row-for-every-checked
     (REPORT, 'the id, both verdicts, the evidence, the previous state and the action.'),
-    (REPORT, 'The previous state is the state the item had in the fresh listing of `close-clear`.'),
+    (REPORT, 'The previous state is the state `close-clear` recorded in `verdicts.md` from its fresh listing.'),
+    (REPORT, 'Take the action of each row from `verdicts.md` too, where `close-clear` and `walk-through` recorded it.'),
     (REPORT, 'The action of a close, also of a close from `walk-through`, names the previous state, as in `closed as done, was resolved`.'),
     (REPORT, 'The action is `closed as done`, `closed as wont-do`, `no write` for `PARTLY` and `CURRENT`'),
     (REPORT, 'what the human decided for a collected item.'),  # report-06-what-the-human-decided-for-a-collected-i
