@@ -115,7 +115,9 @@ TEXT_CLAIMS = [
     (COLLECT, 'Write the item bodies, the git evidence, the batches and the verdicts only to files outside the project: the phase is read-only, and a changed working tree fails its gate.'),  # collect-21-write-the-item-bodies-the-git-evidence-t
     (COLLECT, 'If no work-item provider is usable, stop and name the `project-setup` recipe to the human.'),  # collect-22-if-no-work-item-provider-is-usable-stop
     (CHECK, 'Orchestrator, before delegating this step:'),  # check-01-orchestrator-before-delegating-this-step
-    (CHECK, '1. Start one `code-reviewer` per batch, all in parallel.'),  # check-02-1-start-one-code-reviewer-per-batch-all
+    (CHECK, '1. Start one `code-reviewer` per batch, all in parallel.'),
+    (CHECK, 'If the item files of the `collect` step are gone, for example in a new session,'),
+    (CHECK, 'stop and tell the human as step 1 of `close-clear` says.'),
     (CHECK, "2. Brief each with the project root, the paths of the item files of its batch, the verdict table of this phase's manifest and the wording of the constraints above."),  # check-03-2-brief-each-with-the-project-root-the-p
     (CHECK, 'Agent, check every item of your batch against the current code:'),  # check-04-agent-check-every-item-of-your-batch-aga
     (CHECK, '1. Read the item file'),  # check-05-1-read-the-item-file
@@ -141,7 +143,9 @@ TEXT_CLAIMS = [
     (CHECK, 'A verdict is one of `DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, and every claim in it names its evidence.'),  # check-21-a-verdict-is-one-of-done-superseded-part
     (CONFIRM, 'Orchestrator, before delegating this step:'),  # confirm-01-orchestrator-before-delegating-this-step
     (CONFIRM, '1. Take every item whose verdict in `verdicts.md` is `DONE` or `SUPERSEDED`.'),  # confirm-02-1-take-every-item-whose-verdict-in-verdi
-    (CONFIRM, 'No other item is checked a second time.'),  # confirm-03-no-other-item-is-checked-a-second-time
+    (CONFIRM, 'If `verdicts.md` is gone, for example in a new session,'),
+    (CONFIRM, 'stop and tell the human as step 1 of `close-clear` says.'),
+    (CONFIRM, 'No other item is checked a second time.'),
     (CONFIRM, '2. Split these items into batches'),  # confirm-04-2-split-these-items-into-batches
     (CONFIRM, 'small enough for one reviewer to read every item and its evidence.'),  # confirm-04b-small-enough-for-one-reviewer-to-read
     (CONFIRM, '3. Start one fresh `code-reviewer` per batch'),  # confirm-04c-3-start-one-fresh-code-reviewer-per-batch

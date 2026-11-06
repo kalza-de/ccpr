@@ -9,7 +9,7 @@ constraints:
 ---
 Orchestrator, before delegating this step:
 
-1. Start one `code-reviewer` per batch, all in parallel.
+1. Start one `code-reviewer` per batch, all in parallel. If the item files of the `collect` step are gone, for example in a new session, stop and tell the human as step 1 of `close-clear` says.
 2. Brief each with the project root, the paths of the item files of its batch, the verdict table of this phase's manifest and the wording of the constraints above.
 
 Agent, check every item of your batch against the current code:

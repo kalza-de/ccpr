@@ -103,6 +103,8 @@ PAGE_CLAIMS = [
     '- **A close that fails is reported, not retried.** The item is collected for the end.',  # 68-a-close-that-fails-is-reported-not-retri
     '- **The verdicts live outside the project.** If they are gone, for example in a new session, `close-clear` stops and tells you.',  # 69-the-verdicts-live-outside-the-project-if
     '`walk-through` and `report` stop the same way.',  # 69b-walk-through-and-report-stop-the-same-way
+    '`check` stops the same way when the item files are gone,',
+    'and `confirm` when `verdicts.md` is gone.',
     'It does not guess the verdicts and does not check the items again.',  # 70-it-does-not-guess-the-verdicts-and-does
     '- **The actions are recorded with the verdicts.** `close-clear` and `walk-through` record each close, each newly collected item and each answer in `verdicts.md` right after the write,',
     'and `report` reads the actions from it.',

@@ -9,7 +9,7 @@ constraints:
 ---
 Orchestrator, before delegating this step:
 
-1. Take every item whose verdict in `verdicts.md` is `DONE` or `SUPERSEDED`. No other item is checked a second time.
+1. Take every item whose verdict in `verdicts.md` is `DONE` or `SUPERSEDED`. If `verdicts.md` is gone, for example in a new session, stop and tell the human as step 1 of `close-clear` says. No other item is checked a second time.
 2. Split these items into batches small enough for one reviewer to read every item and its evidence.
 3. Start one fresh `code-reviewer` per batch, all in parallel, none of which took part in the `check` step.
 4. Brief each with the project root, the paths of the item files of its batch and the verdict table of this phase's manifest. Do not show any of them the first verdict or the first reviewer's evidence.

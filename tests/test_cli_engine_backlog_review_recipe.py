@@ -166,6 +166,23 @@ def test_the_way_out_of_lost_verdicts_ends_the_run_and_backlog_review_starts_aga
     assert json.loads(again.stdout)["run"] != run_id
 
 
+def test_the_way_out_the_check_and_confirm_steps_point_to_ends_a_run_in_backlog_check_and_starts_again(tmp_path):
+    for step in ("check", "confirm"):
+        assert "as step 1 of `close-clear` says" in _text(f"phases/backlog-check/{step}.md")
+    project_root = make_real_project(tmp_path)
+    run_id = _start(project_root)
+    assert current_phase(project_root) == "backlog-check"
+    abandon, restart = _way_out_commands(run_id)
+
+    ended = run_ccpr(project_root, *abandon)
+    again = run_ccpr(project_root, *restart, "--json")
+
+    assert ended.returncode == 0, ended.stderr
+    assert again.returncode == 0, again.stderr
+    assert json.loads(again.stdout)["run"] != run_id
+    assert current_phase(project_root) == "backlog-check"
+
+
 def test_a_close_made_before_the_way_out_stays_closed_after_the_run_is_abandoned(tmp_path):
     project_root = make_real_project(tmp_path)
     run_id = _start(project_root)
