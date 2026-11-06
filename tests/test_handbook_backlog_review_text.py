@@ -59,7 +59,8 @@ PAGE_CLAIMS = [
     'A second verdict without evidence for a claim counts as `DECISION`.',
     'A differing verdict means the item is collected. | Nothing |',  # 26e-a-differing-verdict-means-the-item-is-collected
     '| `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |',  # 27-close-clear-closes-the-clear-items-those
-    '| `walk-through` | Goes through the collected items with you, one at a time, and carries out your answer. | Decide each item |',  # 28-walk-through-goes-through-the-collected
+    '| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. | Decide each item |',
+    'In the walk-through, an epic is shown with the current states of its children.',
     '| `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |',  # 29-report-writes-docs-reviews-run-backlog-m
     '| `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |',  # 30-retro-own-phase-reflects-on-the-run-and
     'The `code-reviewer` has no shell and writes no file, by instruction.',  # 31-the-code-reviewer-has-no-shell-and-write

@@ -359,6 +359,21 @@ def _state(project_root, item):
     return json.loads(_ok(project_root, "item", "show", item, "--json").stdout)["fields"]["state"]
 
 
+def test_the_walk_through_shows_an_epic_with_the_current_states_of_its_children(tmp_path):
+    project_root = make_real_project(tmp_path)
+    epic = _add_item(project_root, "The epic", type="epic")
+    closed_child = _add_item(project_root, "Closed earlier in the walk-through")
+    open_child = _add_item(project_root, "Still to do")
+    for child in (closed_child, open_child):
+        _ok(project_root, "item", "set", child, "--parent", epic)
+    _ok(project_root, "item", "set", closed_child, "--state", "done")
+    show = _command_in("phases/backlog-apply/walk-through.md", r"item list --epic <id> --json", id=epic)
+
+    shown = json.loads(_ok(project_root, *show).stdout)
+
+    assert {entry["fields"]["id"]: entry["fields"]["state"] for entry in shown} == {closed_child: "done", open_child: "open"}
+
+
 def test_a_close_is_undone_with_the_previous_state_the_fresh_listing_showed(tmp_path):
     project_root = make_real_project(tmp_path)
     in_progress = _add_item(project_root, "Under way")

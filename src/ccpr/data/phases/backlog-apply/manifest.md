@@ -38,4 +38,4 @@ Every other item with a closing or a `DECISION` verdict is collected for the end
 
 ## Order
 
-Items that are not epics are closed first, then the epics, so that an epic sees the closes of its children.
+Items that are not epics are closed first, then the epics, so that an epic sees the closes of its children. The walk-through takes the collected items in the same order.

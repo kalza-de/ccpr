@@ -188,7 +188,8 @@ TEXT_CLAIMS = [
     (APPLY_MANIFEST, 'it appears in the report only.'),  # apply-manifest-16-it-appears-in-the-report-only
     (APPLY_MANIFEST, 'Items that are not epics are closed first'),  # apply-manifest-17-items-that-are-not-epics-are-closed-firs
     (APPLY_MANIFEST, 'the epics'),  # apply-manifest-18-the-epics
-    (APPLY_MANIFEST, 'an epic sees the closes of its children.'),  # apply-manifest-19-an-epic-sees-the-closes-of-its-children
+    (APPLY_MANIFEST, 'an epic sees the closes of its children.'),
+    (APPLY_MANIFEST, 'The walk-through takes the collected items in the same order.'),
     (APPLY_MANIFEST, 'The human confirmed that every collected item was decided by them, or that none was collected'),  # apply-manifest-20-the-human-confirmed-that-every-collected
     (CLOSE_CLEAR, 'Close the clear items.'),  # close-clear-01-close-the-clear-items
     (CLOSE_CLEAR, 'Performed by the orchestrator directly.'),  # close-clear-02-performed-by-the-orchestrator-directly
@@ -228,7 +229,10 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, 'Read the verdicts from `verdicts.md` as `close-clear` does;'),  # walk-through-02b-read-the-verdicts-from-verdicts-md
     (WALK_THROUGH, 'if the file is gone, stop and tell the human as step 1 of `close-clear` says.'),  # walk-through-02c-if-the-file-is-gone-stop-as-close-clear-says
     (WALK_THROUGH, '1. If no item is collected, say so and go on to the next step.'),  # walk-through-03-1-if-no-item-is-collected-say-so-and-go
-    (WALK_THROUGH, '2. Show the collected items one at a time'),  # walk-through-04-2-show-the-collected-items-one-at-a-time
+    (WALK_THROUGH, '2. Show the collected items one at a time'),
+    (WALK_THROUGH, 'Take the items that are not epics first, then the epics,'),
+    (WALK_THROUGH, 'so that an epic is shown after the closes of its children.'),
+    (WALK_THROUGH, 'For an epic, also show its children with their current states from `ccpr item list --epic <id> --json`.'),
     (WALK_THROUGH, 'the id, the title, both verdicts with their evidence'),  # walk-through-05-the-id-the-title-both-verdicts-with-thei
     (WALK_THROUGH, 'why it was collected.'),  # walk-through-06-why-it-was-collected
     (WALK_THROUGH, 'Offer the choices as an interactive selection'),  # walk-through-07-offer-the-choices-as-an-interactive-sele

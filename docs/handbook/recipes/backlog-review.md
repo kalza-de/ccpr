@@ -38,9 +38,11 @@ The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.
 | `check` | One `code-reviewer` per batch, in parallel, gives each item a verdict with evidence and states what it read. | Nothing |
 | `confirm` | The items proposed for closing are split into batches, and one fresh `code-reviewer` per batch, in parallel, checks them a second time, without seeing the first verdict. None of them took part in `check`. A second verdict without evidence for a claim counts as `DECISION`. A differing verdict means the item is collected. | Nothing |
 | `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |
-| `walk-through` | Goes through the collected items with you, one at a time, and carries out your answer. | Decide each item |
+| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. | Decide each item |
 | `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |
 | `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |
+
+In the walk-through, an epic is shown with the current states of its children.
 
 An item that got no verdict, or whose reviewer says it did not read it, is checked once more by a new `code-reviewer`. If it still gets no verdict, it is recorded as `DECISION` and the report names that reason.
 
