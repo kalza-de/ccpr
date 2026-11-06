@@ -217,11 +217,11 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, 'gets no write and is no longer proposed.'),
     (CLOSE_CLEAR, 'Record in `verdicts.md` the action `no write, already <state>` for it.'),
     (CLOSE_CLEAR, 'The item is not collected.'),
-    (CLOSE_CLEAR, '3. Take the items proposed for closing.'),
+    (CLOSE_CLEAR, '3. Take the items still proposed for closing.'),
     (CLOSE_CLEAR, "For each, check the conditions of 'What is clear' in this phase's manifest"),
     (CLOSE_CLEAR, 'the open decision and the waiting note in the item text, the open runs in `ccpr runs --json`, and the state `resolved` in the fresh listing.'),
     (CLOSE_CLEAR, 'An item that fails a condition, or where you are in doubt, is collected; record it as collected in `verdicts.md` right away, with the condition it failed.'),
-    (CLOSE_CLEAR, '4. Close the items that are not epics first.'),
+    (CLOSE_CLEAR, '4. Of the items still proposed after step 3, close those that are not epics first.'),
     (CLOSE_CLEAR, 'Run `ccpr item set <id> --state done` for `DONE` and `ccpr item set <id> --state wont-do` for `SUPERSEDED`.'),
     (CLOSE_CLEAR, 'Right after each close, record it in `verdicts.md`: the item and the action `closed as done` or `closed as wont-do`.'),
     (CLOSE_CLEAR, "5. Then take the epics still proposed, after step 4,"),
@@ -326,7 +326,7 @@ def test_close_clear_checks_an_epics_children_in_step_5_and_not_in_step_3():
     step_3 = _step(CLOSE_CLEAR, 3)
     step_5 = _step(CLOSE_CLEAR, 5)
 
-    assert step_3.startswith("3. Take the items proposed for closing.")
+    assert step_3.startswith("3. Take the items still proposed for closing.")
     assert "--epic" not in step_3
     assert "children" not in step_3
     assert step_5.startswith("5. Then take the epics")
