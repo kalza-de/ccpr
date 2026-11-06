@@ -124,8 +124,17 @@ def test_a_finding_filed_and_ingested_during_the_run_blocks_neither_gate_and_sta
     assert _open_entries(project_root) == 1
 
 
+def _text(relative):
+    return " ".join((data_root() / relative).read_text(encoding="utf-8").split())
+
+
+def _command_in(relative, pattern):
+    [command] = set(re.findall(rf"`(ccpr {pattern})`", _text(relative)))
+    return command.split()[1:]
+
+
 def _way_out_commands(run_id):
-    text = " ".join((data_root() / "phases/backlog-apply/close-clear.md").read_text(encoding="utf-8").split())
+    text = _text("phases/backlog-apply/close-clear.md")
     [abandon] = re.findall(r"`(ccpr runs abandon [^`]+)`", text)
     [restart] = re.findall(r"`(ccpr runs start backlog-review)`", text)
     return (
@@ -252,6 +261,21 @@ def test_the_item_commands_the_texts_name_do_what_the_texts_say(tmp_path):
     shown = json.loads(_ok(project_root, "item", "show", open_item, "--json").stdout)
 
     assert shown["fields"]["state"] == "wont-do"
+
+
+def test_the_listing_commands_close_clear_names_show_the_state_and_the_children_of_an_epic(tmp_path):
+    project_root = make_real_project(tmp_path)
+    epic = _add_item(project_root, "The epic", type="epic")
+    child = _add_item(project_root, "A child still to do")
+    _ok(project_root, "item", "set", child, "--parent", epic)
+    listing = _command_in("phases/backlog-apply/close-clear.md", r"item list --json")
+    children = _command_in("phases/backlog-apply/close-clear.md", r"item list --epic <id> --json")
+
+    everything = json.loads(_ok(project_root, *listing).stdout)
+    of_the_epic = json.loads(_ok(project_root, *[epic if word == "<id>" else word for word in children]).stdout)
+
+    assert {entry["fields"]["id"]: entry["fields"]["state"] for entry in everything}[epic] != "done"
+    assert [(entry["fields"]["id"], entry["fields"]["state"]) for entry in of_the_epic] == [(child, "open")]
 
 
 def test_backlog_review_recipe_walks_start_to_close_via_the_cli(tmp_path):

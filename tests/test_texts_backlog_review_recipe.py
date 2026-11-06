@@ -183,16 +183,20 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, 'and that the new start needs an empty inbox'),  # close-clear-04d-and-that-the-new-start-needs-an-empty-inbox
     (CLOSE_CLEAR, 'so findings filed during this run go through inbox triage first.'),  # close-clear-04e-so-findings-filed-during-this-run-go-through
     (CLOSE_CLEAR, 'Do not guess the verdicts and do not check the items again.'),  # close-clear-05-do-not-guess-the-verdicts-and-do-not-che
-    (CLOSE_CLEAR, '2. Take the items proposed for closing.'),  # close-clear-06-2-take-the-items-proposed-for-closing
+    (CLOSE_CLEAR, '2. Run `ccpr item list --json` now'),
+    (CLOSE_CLEAR, 'not from the item files of the `collect` step, which may be hours old.'),
+    (CLOSE_CLEAR, 'This fresh listing is the source of the state `resolved` check'),
+    (CLOSE_CLEAR, 'and of the state each item has before this run closes it.'),
+    (CLOSE_CLEAR, '3. Take the items proposed for closing.'),
     (CLOSE_CLEAR, "For each, check the conditions of 'What is clear' in this phase's manifest"),  # close-clear-07-for-each-check-the-conditions-of-what-is
-    (CLOSE_CLEAR, 'the open decision and the waiting note in the item text, the open runs in `ccpr runs --json`, the state `resolved`'),  # close-clear-08-the-open-decision-and-the-waiting-note-i
-    (CLOSE_CLEAR, 'for an epic the states of its children with `ccpr item show`.'),  # close-clear-09-for-an-epic-the-states-of-its-children-w
+    (CLOSE_CLEAR, 'the open decision and the waiting note in the item text, the open runs in `ccpr runs --json`, the state `resolved` in the fresh listing,'),
+    (CLOSE_CLEAR, 'and for an epic the states of its children with `ccpr item list --epic <id> --json`.'),
     (CLOSE_CLEAR, 'An item that fails a condition, or where you are in doubt, is collected.'),  # close-clear-10-an-item-that-fails-a-condition-or-where
-    (CLOSE_CLEAR, '3. Close the items that are not epics first.'),  # close-clear-11-3-close-the-items-that-are-not-epics-fir
+    (CLOSE_CLEAR, '4. Close the items that are not epics first.'),  # close-clear-11-3-close-the-items-that-are-not-epics-fir
     (CLOSE_CLEAR, 'Run `ccpr item set <id> --state done` for `DONE` and `ccpr item set <id> --state wont-do` for `SUPERSEDED`.'),  # close-clear-12-run-ccpr-item-set-id-state-done-for-done
-    (CLOSE_CLEAR, "4. Then check the epics against the children's states, counting the closes of step 3"),  # close-clear-13-4-then-check-the-epics-against-the-child
+    (CLOSE_CLEAR, "5. Then check the epics against the children's states from `ccpr item list --epic <id> --json`, counting the closes of step 4"),  # close-clear-13-4-then-check-the-epics-against-the-child
     (CLOSE_CLEAR, 'close those that are clear the same way.'),  # close-clear-14-close-those-that-are-clear-the-same-way
-    (CLOSE_CLEAR, '5. A close that fails is reported to the human and the item is collected.'),  # close-clear-15-5-a-close-that-fails-is-reported-to-the
+    (CLOSE_CLEAR, '6. A close that fails is reported to the human and the item is collected.'),  # close-clear-15-5-a-close-that-fails-is-reported-to-the
     (CLOSE_CLEAR, 'Do not retry it.'),  # close-clear-16-do-not-retry-it
     (CLOSE_CLEAR, "Close an item only when every condition of 'What is clear' in this phase's manifest holds."),  # close-clear-17-close-an-item-only-when-every-condition
     (CLOSE_CLEAR, 'Write nothing for an item with the verdict `PARTLY` or `CURRENT`.'),  # close-clear-18-write-nothing-for-an-item-with-the-verdi
@@ -241,6 +245,10 @@ def test_backlog_review_text_claim(claim):
     relative, phrase = claim
 
     assert _normalised(relative).count(phrase) == 1
+
+
+def test_close_clear_reads_no_children_with_item_show():
+    assert "item show" not in _normalised(CLOSE_CLEAR)
 
 
 def _frontmatter(relative):
