@@ -308,3 +308,15 @@ def test_the_reviewer_steps_say_they_write_no_file_by_instruction():
     for step in ("check", "confirm"):
         constraints = _frontmatter(f"phases/backlog-check/{step}.md")["constraints"]
         assert "You do not write files, by instruction: return the verdicts as your result." in constraints
+
+
+def test_the_recipe_and_phase_titles_and_the_reviewers_model_are_the_ones_the_texts_use(backlog_review):
+    assert (backlog_review.recipe.id, backlog_review.recipe.version, backlog_review.recipe.title) == (
+        "backlog-review",
+        1,
+        "Backlog review",
+    )
+    assert _frontmatter(CHECK_MANIFEST)["title"] == "Backlog check"
+    assert _frontmatter(APPLY_MANIFEST)["title"] == "Backlog apply"
+    assert _frontmatter(CHECK)["model"] == "opus"
+    assert _frontmatter(CONFIRM)["model"] == "opus"
