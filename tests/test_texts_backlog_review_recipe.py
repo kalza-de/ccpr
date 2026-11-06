@@ -201,6 +201,7 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, 'This fresh listing is the source of the state `resolved` check'),
     (CLOSE_CLEAR, 'and of the state each item has before this run closes it.'),
     (CLOSE_CLEAR, "Record each item's state from it in `verdicts.md` as its previous state."),
+    (CLOSE_CLEAR, 'An item proposed for closing that is missing from the fresh listing has no previous state: it is collected, recorded as collected in `verdicts.md` with that reason, and not closed.'),
     (CLOSE_CLEAR, '3. Take the items proposed for closing.'),
     (CLOSE_CLEAR, "For each, check the conditions of 'What is clear' in this phase's manifest"),
     (CLOSE_CLEAR, 'the open decision and the waiting note in the item text, the open runs in `ccpr runs --json`, and the state `resolved` in the fresh listing.'),
