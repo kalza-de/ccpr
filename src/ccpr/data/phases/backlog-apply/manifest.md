@@ -28,7 +28,7 @@ An item is closed without asking only when all of these hold:
 - both checkers gave the same closing verdict, `DONE` or `SUPERSEDED`;
 - the item has no open human decision and no note that it waits for a person;
 - no open run is bound to the item, and its state is not `resolved`, which waits for the human's acceptance;
-- for an epic, every child is `done` or `wont-do`, counting the closes of this run.
+- for an epic, it has at least one child and every child is `done` or `wont-do`, counting the closes of this run.
 
 Which items count as waiting for a person is judged from the item text. A doubtful case is collected, not closed.
 

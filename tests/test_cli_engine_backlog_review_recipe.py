@@ -383,6 +383,17 @@ def test_an_epic_is_closed_after_the_close_of_its_open_child_and_not_while_a_chi
     assert _state(project_root, kept_epic) != "done"
 
 
+def test_the_listing_command_close_clear_names_for_an_epic_without_children_returns_an_empty_listing(tmp_path):
+    project_root = make_real_project(tmp_path)
+    epic = _add_item(project_root, "An epic with no children", type="epic")
+    command = _command_in("phases/backlog-apply/close-clear.md", r"item list --epic <id> --json", id=epic)
+
+    result = run_ccpr(project_root, *command)
+
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == []
+
+
 def _state(project_root, item):
     return json.loads(_ok(project_root, "item", "show", item, "--json").stdout)["fields"]["state"]
 

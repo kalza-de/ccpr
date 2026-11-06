@@ -77,7 +77,7 @@ PAGE_CLAIMS = [
     '- no open run is bound to the item',  # 42-no-open-run-is-bound-to-the-item
     'its state is not `resolved`',  # 43-its-state-is-not-resolved
     'waits for your acceptance;',  # 44-waits-for-your-acceptance
-    '- for an epic, every child is `done` or `wont-do`, counting the closes of this run.',  # 45-for-an-epic-every-child-is-done-or-wont
+    '- for an epic, it has at least one child and every child is `done` or `wont-do`, counting the closes of this run.',  # 45-for-an-epic-every-child-is-done-or-wont
     'Which items count as waiting for a person is judged from the item text.',  # 46-which-items-count-as-waiting-for-a-perso
     'A doubtful case is collected, not closed.',  # 47-a-doubtful-case-is-collected-not-closed
     'Every other item with a closing or a `DECISION` verdict is collected and you decide it.',  # 48-every-other-item-with-a-closing-or-a-dec
