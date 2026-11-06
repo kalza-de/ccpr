@@ -374,6 +374,19 @@ def test_the_listing_command_close_clear_names_shows_an_item_closed_during_the_r
     assert states[still_open] not in ("done", "wont-do")
 
 
+def test_the_listing_command_close_clear_names_carries_a_waiting_note_added_to_the_body_during_the_run(tmp_path):
+    project_root = make_real_project(tmp_path)
+    item = _add_item(project_root, "Gets a waiting note during the run")
+    body_file = tmp_path / "body.md"
+    body_file.write_text("Waits for a person to decide.\n", encoding="utf-8")
+    _ok(project_root, "item", "set", item, "--body-file", str(body_file))
+    listing = _command_in("phases/backlog-apply/close-clear.md", r"item list --json")
+
+    bodies = {entry["fields"]["id"]: entry["body"] for entry in json.loads(_ok(project_root, *listing).stdout)}
+
+    assert "Waits for a person to decide." in bodies[item]
+
+
 def test_an_epic_is_closed_after_the_close_of_its_open_child_and_not_while_a_child_stays_open(tmp_path):
     project_root = make_real_project(tmp_path)
     closing_epic = _add_item(project_root, "Epic whose child this run closes", type="epic")
