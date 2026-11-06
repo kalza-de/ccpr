@@ -12,14 +12,14 @@ Orchestrator, before delegating this step:
 1. Take every item whose verdict in `verdicts.md` is `DONE` or `SUPERSEDED`. If `verdicts.md` is gone, for example in a new session, stop and tell the human as step 1 of `close-clear` says. No other item is checked a second time.
 2. Split these items into batches of at most 10 items each.
 3. Start one fresh `code-reviewer` per batch, all in parallel, none of which took part in the `check` step.
-4. Brief each with the project root, the paths of the item files of its batch and the verdict table of this phase's manifest. Do not show any of them the first verdict or the first reviewer's evidence.
+4. Brief each with the project root, the paths of the item files of its batch and the verdict table of this phase's manifest. Do not show any of them the first verdict or the evidence of the first reviewers.
 
 Agent, give a verdict for every item of your batch, as in the `check` step: `DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, each with its evidence.
 
-Orchestrator, once the result comes back:
+Orchestrator, once the results come back:
 
-1. Record the second verdict next to the first in `verdicts.md`.
+1. Record each second verdict next to the first in `verdicts.md`.
 2. Record a second verdict without evidence for a claim as `DECISION`.
 3. If both verdicts are the same closing verdict, the item is proposed for closing.
 4. If the verdicts differ in any way, the item is collected for the end.
-5. File an out-of-scope finding the reviewer reports into `.ccpr-state/inbox/incoming/` yourself. Resolve no inbox entry in this run.
+5. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself. Resolve no inbox entry in this run.

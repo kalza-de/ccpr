@@ -157,15 +157,15 @@ TEXT_CLAIMS = [
     (CONFIRM, 'none of which took part in the `check` step.'),  # confirm-04e-none-of-which-took-part-in-the-check-step
     (CONFIRM, '4. Brief each with the project root, the paths of the item files of its batch'),  # confirm-05-4-brief-each-with-the-project-root
     (CONFIRM, "the verdict table of this phase's manifest."),  # confirm-05b-the-verdict-table-of-this-phase-s-manifest
-    (CONFIRM, "Do not show any of them the first verdict or the first reviewer's evidence."),  # confirm-06-do-not-show-any-of-them-the-first-verdict
+    (CONFIRM, "Do not show any of them the first verdict or the evidence of the first reviewers."),  # confirm-06-do-not-show-any-of-them-the-first-verdict
     (CONFIRM, 'Agent, give a verdict for every item of your batch, as in the `check` step'),  # confirm-07-agent-give-a-verdict-for-every-item-of
     (CONFIRM, '`DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, each with its evidence.'),  # confirm-08-done-superseded-partly-current-or-decisi
-    (CONFIRM, 'Orchestrator, once the result comes back:'),  # confirm-09-orchestrator-once-the-result-comes-back
-    (CONFIRM, '1. Record the second verdict next to the first in `verdicts.md`.'),  # confirm-10-1-record-the-second-verdict-next-to-the
+    (CONFIRM, 'Orchestrator, once the results come back:'),
+    (CONFIRM, '1. Record each second verdict next to the first in `verdicts.md`.'),
     (CONFIRM, '2. Record a second verdict without evidence for a claim as `DECISION`.'),
     (CONFIRM, '3. If both verdicts are the same closing verdict, the item is proposed for closing.'),
     (CONFIRM, '4. If the verdicts differ in any way, the item is collected for the end.'),
-    (CONFIRM, '5. File an out-of-scope finding the reviewer reports into `.ccpr-state/inbox/incoming/` yourself.'),  # confirm-13-4-file-an-out-of-scope-finding-the-revie
+    (CONFIRM, '5. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself.'),
     (CONFIRM, 'Resolve no inbox entry in this run.'),  # confirm-14-resolve-no-inbox-entry-in-this-run
     (CONFIRM, 'You do not write files, by instruction: return the verdicts as your result.'),  # confirm-15-you-do-not-write-files-by-instruction-re
     (CONFIRM, 'Begin your result with what you read: the files, commits and item files you opened.'),  # confirm-16-begin-your-result-with-what-you-read-the
