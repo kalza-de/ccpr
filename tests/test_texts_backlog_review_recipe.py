@@ -106,8 +106,11 @@ TEXT_CLAIMS = [
     (COLLECT, 'the id, title, type, state, parent, depends_on and body from the listing.'),  # collect-11-the-id-title-type-state-parent-depends-o
     (COLLECT, '`code-reviewer` has no shell and reads these files.'),  # collect-12-code-reviewer-has-no-shell-and-reads-the
     (COLLECT, '5. Write the git evidence per item into the same file'),  # collect-13-5-write-the-git-evidence-per-item-into-t
-    (COLLECT, 'the commits that mention the item id (`git log --all --grep=<id>`)'),  # collect-14-the-commits-that-mention-the-item-id-git
-    (COLLECT, 'for every repository path the item text names, whether it exists and its last commits (`git log -n 5 -- <path>`).'),  # collect-15-for-every-repository-path-the-item-text
+    (COLLECT, "the commits that name the whole item id (`git log --format='%h %s' -E --grep='<id>($|[^0-9])'`,"),
+    (COLLECT, 'so that `IC-25` does not match `IC-257`),'),
+    (COLLECT, 'without `--all`, so that commits of unmerged branches give no evidence,'),
+    (COLLECT, "for every repository path the item text names, whether it exists and its last commits (`git log -n 5 --format='%h %s' -- <path>`)."),
+    (COLLECT, 'Both commands print no author name or email.'),
     (COLLECT, '6. Split the items into batches by topic'),  # collect-17-6-split-the-items-into-batches-by-topic
     (COLLECT, 'items about the same part of the code'),  # collect-18-items-about-the-same-part-of-the-code
     (COLLECT, 'under the same epic, go together.'),  # collect-19-under-the-same-epic-go-together
@@ -273,6 +276,10 @@ def test_backlog_review_text_claim(claim):
 
 def test_check_names_no_directory_of_this_phase_for_the_verdicts():
     assert "directory of this phase" not in _normalised(CHECK)
+
+
+def test_collect_asks_git_for_no_commit_of_other_branches():
+    assert "git log --all" not in _normalised(COLLECT)
 
 
 def test_close_clear_reads_no_children_with_item_show():

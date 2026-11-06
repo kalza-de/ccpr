@@ -4,12 +4,13 @@
 
 import json
 import re
+import shlex
 from pathlib import Path
 
 from ccpr.paths import data_root
 
 from _bugfix_recipe_test_helpers import current_phase, make_real_project, write_sections
-from _cli_engine_test_helpers import commit_all, git, run_ccpr, run_step_done
+from _cli_engine_test_helpers import commit_all, git, init_repo, run_ccpr, run_step_done
 
 RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Instincts", "Proposals"]
 CHECK_STEPS = ["collect", "check", "confirm"]
@@ -141,6 +142,14 @@ def _command_in(relative, pattern, **placeholders):
     return command.split()[1:]
 
 
+def _git_command_in(relative, pattern, **placeholders):
+    """The one `git ...` command in backticks that matches `pattern`, as an argument list without `git`."""
+    [command] = set(re.findall(rf"`(git {pattern})`", _text(relative)))
+    for name, value in placeholders.items():
+        command = command.replace(f"<{name}>", value)
+    return shlex.split(command)[1:]
+
+
 def _way_out_commands(run_id):
     text = _text("phases/backlog-apply/close-clear.md")
     [abandon] = re.findall(r"`(ccpr runs abandon [^`]+)`", text)
@@ -181,6 +190,34 @@ def test_the_way_out_the_check_and_confirm_steps_point_to_ends_a_run_in_backlog_
     assert again.returncode == 0, again.stderr
     assert json.loads(again.stdout)["run"] != run_id
     assert current_phase(project_root) == "backlog-check"
+
+
+def test_the_git_evidence_commands_collect_names_match_a_whole_id_on_merged_history_without_author_data(tmp_path):
+    repo = init_repo(tmp_path / "evidence")
+    git(repo, "config", "user.name", "Some Author")
+    git(repo, "config", "user.email", "some.author@example.org")
+    git(repo, "checkout", "-q", "-b", "main")
+    for name, message in [("a", "fix: IC-25 the small one"), ("b", "feat: IC-257 the big one"), ("c", "docs: refs IC-25, IC-257")]:
+        (repo / f"{name}.txt").write_text(name, encoding="utf-8")
+        commit_all(repo, message)
+    git(repo, "checkout", "-q", "-b", "unmerged")
+    (repo / "d.txt").write_text("d", encoding="utf-8")
+    commit_all(repo, "fix: IC-25 only on an unmerged branch")
+    git(repo, "checkout", "-q", "main")
+    by_id = _git_command_in(
+        "phases/backlog-check/collect.md", re.escape("log --format='%h %s' -E --grep='<id>($|[^0-9])'"), id="IC-25"
+    )
+    by_path = _git_command_in("phases/backlog-check/collect.md", re.escape("log -n 5 --format='%h %s' -- <path>"), path="a.txt")
+
+    found = git(repo, *by_id)
+    last = git(repo, *by_path)
+
+    subjects = [line.split(" ", 1)[1] for line in found.splitlines()]
+    assert subjects == ["docs: refs IC-25, IC-257", "fix: IC-25 the small one"]
+    assert [line.split(" ", 1)[1] for line in last.splitlines()] == ["fix: IC-25 the small one"]
+    for output in (found, last):
+        assert "Some Author" not in output
+        assert "example.org" not in output
 
 
 def test_a_close_made_before_the_way_out_stays_closed_after_the_run_is_abandoned(tmp_path):
