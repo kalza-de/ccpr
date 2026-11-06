@@ -72,8 +72,11 @@ def _walk_check(project_root):
     assert current_phase(project_root) == "backlog-apply"
 
 
-def _walk_apply(project_root, run_id):
+def _walk_apply(project_root, run_id, *, close=None):
+    """The apply steps; with `close`, that item is closed with the command close-clear names, before they are done."""
     write_sections(project_root, f"docs/reviews/{run_id}-backlog.md", ["Items"])
+    if close:
+        _ok(project_root, *_command_in("phases/backlog-apply/close-clear.md", r"item set <id> --state done", id=close))
     _steps_done(project_root, APPLY_STEPS)
     gate = _gate(project_root, "exit[1]=pass", manual=True)
     assert gate.returncode == 0, gate.stdout
@@ -394,9 +397,11 @@ def test_a_close_is_undone_with_the_previous_state_the_fresh_listing_showed(tmp_
 
 def test_backlog_review_recipe_walks_start_to_close_via_the_cli(tmp_path):
     project_root = make_real_project(tmp_path)
+    item = _add_item(project_root, "Already implemented")
     run_id = _start(project_root)
     _walk_check(project_root)
-    _walk_apply(project_root, run_id)
+    _walk_apply(project_root, run_id, close=item)
+    assert _state(project_root, item) == "done"
 
     write_sections(project_root, f"docs/retros/{run_id}-retro-0.md", RETRO_SECTIONS)
     assert run_step_done(project_root, "reflect").returncode == 0
