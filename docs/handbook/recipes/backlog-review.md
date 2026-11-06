@@ -71,6 +71,8 @@ An item is closed without asking only when all of these hold:
 
 Which items count as waiting for a person is judged from the item text. A doubtful case is collected, not closed.
 
+An item proposed for closing that a person closed during the run, so that the fresh listing shows it as `done` or `wont-do`, gets no write and is not collected, and its action is `no write, already <state>`.
+
 Every other item with a closing or a `DECISION` verdict is collected and you decide it. An item with the verdict `PARTLY` or `CURRENT` gets no write: its state and text stay unchanged, and it appears in the report only.
 
 ## How it ends

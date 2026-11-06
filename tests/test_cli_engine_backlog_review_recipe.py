@@ -358,6 +358,22 @@ def test_the_listing_commands_close_clear_names_show_the_state_and_the_children_
     assert [(entry["fields"]["id"], entry["fields"]["state"]) for entry in of_the_epic] == [(child, "open")]
 
 
+def test_the_listing_command_close_clear_names_shows_an_item_closed_during_the_run_as_done_or_wont_do(tmp_path):
+    project_root = make_real_project(tmp_path)
+    closed_done = _add_item(project_root, "Closed as done by a person")
+    closed_wont_do = _add_item(project_root, "Closed as wont-do by a person")
+    still_open = _add_item(project_root, "Still open")
+    _ok(project_root, "item", "set", closed_done, "--state", "done")
+    _ok(project_root, "item", "set", closed_wont_do, "--state", "wont-do")
+    listing = _command_in("phases/backlog-apply/close-clear.md", r"item list --json")
+
+    states = {entry["fields"]["id"]: entry["fields"]["state"] for entry in json.loads(_ok(project_root, *listing).stdout)}
+
+    assert states[closed_done] == "done"
+    assert states[closed_wont_do] == "wont-do"
+    assert states[still_open] not in ("done", "wont-do")
+
+
 def test_an_epic_is_closed_after_the_close_of_its_open_child_and_not_while_a_child_stays_open(tmp_path):
     project_root = make_real_project(tmp_path)
     closing_epic = _add_item(project_root, "Epic whose child this run closes", type="epic")
