@@ -73,6 +73,8 @@ Which items count as waiting for a person is judged from the item text. A doubtf
 
 An item proposed for closing that a person closed during the run, so that the fresh listing shows it as `done` or `wont-do`, gets no write and is not collected, and its action is `no write, already <state>`.
 
+An item proposed for closing that is missing from the fresh listing is collected, and its previous state is `unknown`.
+
 Every other item with a closing or a `DECISION` verdict is collected and you decide it. An item with the verdict `PARTLY` or `CURRENT` gets no write: its state and text stay unchanged, and it appears in the report only.
 
 ## How it ends
@@ -84,7 +86,7 @@ Every other item with a closing or a `DECISION` verdict is collected and you dec
 ## What it leaves behind
 
 - The closed items, each in its new state.
-- The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`.
+- The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`. An item that was not checked a second time has `none` in place of the second verdict.
 - The retro report under `docs/retros/`.
 
 ## Pitfalls

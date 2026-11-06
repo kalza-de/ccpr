@@ -84,6 +84,8 @@ PAGE_CLAIMS = [
     'so that the fresh listing shows it as `done` or `wont-do`,',
     'gets no write and is not collected,',
     'and its action is `no write, already <state>`.',
+    'An item proposed for closing that is missing from the fresh listing is collected,',
+    'and its previous state is `unknown`.',
     'Every other item with a closing or a `DECISION` verdict is collected and you decide it.',  # 48-every-other-item-with-a-closing-or-a-dec
     'An item with the verdict `PARTLY` or `CURRENT` gets no write',  # 49-an-item-with-the-verdict-partly-or-curre
     'its state and text stay unchanged',  # 50-its-state-and-text-stay-unchanged
@@ -102,6 +104,8 @@ PAGE_CLAIMS = [
     'one row per item with the verdict, the evidence, the previous state and the action.',
     'Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`,',
     'and undo one with `ccpr item set <id> --state <old state>`.',
+    'An item that was not checked a second time',
+    'has `none` in place of the second verdict.',
     '- The retro report under `docs/retros/`.',  # 65-the-retro-report-under-docs-retros
     '- **No inbox entry is resolved in this run.** Findings the reviewers report are filed as usual;',  # 66-no-inbox-entry-is-resolved-in-this-run-f
     'inbox triage decides them later.',  # 67-inbox-triage-decides-them-later
