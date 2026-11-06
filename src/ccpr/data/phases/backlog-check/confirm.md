@@ -10,10 +10,11 @@ constraints:
 Orchestrator, before delegating this step:
 
 1. Take every item whose verdict in `verdicts.md` is `DONE` or `SUPERSEDED`. No other item is checked a second time.
-2. Start a fresh `code-reviewer` for them, one that took no part in the `check` step.
-3. Brief it with the project root, the paths of the item files and the verdict table of this phase's manifest. Do not show it the first verdict or the first reviewer's evidence.
+2. Split these items into batches small enough for one reviewer to read every item and its evidence.
+3. Start one fresh `code-reviewer` per batch, all in parallel, none of which took part in the `check` step.
+4. Brief each with the project root, the paths of the item files of its batch and the verdict table of this phase's manifest. Do not show any of them the first verdict or the first reviewer's evidence.
 
-Agent, give a verdict for every item, as in the `check` step: `DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, each with its evidence.
+Agent, give a verdict for every item of your batch, as in the `check` step: `DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, each with its evidence.
 
 Orchestrator, once the result comes back:
 

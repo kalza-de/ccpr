@@ -22,7 +22,7 @@ Gives every work item that is not `done` or `wont-do` a verdict against the curr
 
 - `collect` (the orchestrator) lists the items, writes their bodies and the git evidence per item to files outside the project, and splits them into batches by topic.
 - `check` (`code-reviewer`) returns one verdict with evidence per item. One reviewer takes one batch, and the reviewers run in parallel.
-- `confirm` (`code-reviewer`) checks every item proposed for closing a second time, without seeing the first verdict.
+- `confirm` (`code-reviewer`) checks every item proposed for closing a second time, without seeing the first verdict. The items are split into batches, and one fresh reviewer per batch runs in parallel, none of which took part in `check`.
 
 `code-reviewer` has no shell and writes no file, by instruction. The orchestrator therefore writes the item bodies and the git evidence, and records the returned verdicts in a file outside the project.
 

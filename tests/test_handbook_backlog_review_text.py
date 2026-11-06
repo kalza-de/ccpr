@@ -49,7 +49,11 @@ PAGE_CLAIMS = [
     'The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.',  # 23-the-recipe-has-three-phases-backlog-chec
     '| `collect` | The orchestrator lists the items with `ccpr item list --json` and keeps every item that is not `done` or `wont-do`. It writes their bodies and the git evidence per item to files outside the project and splits them into batches by topic. Without a usable work-item provider it stops and names `project-setup`. | Nothing |',  # 24-collect-the-orchestrator-lists-the-items
     '| `check` | One `code-reviewer` per batch, in parallel, gives each item a verdict with evidence and states what it read. | Nothing |',  # 25-check-one-code-reviewer-per-batch-in-par
-    '| `confirm` | A second, fresh `code-reviewer` checks every item proposed for closing, without seeing the first verdict. A differing verdict means the item is collected. | Nothing |',  # 26-confirm-a-second-fresh-code-reviewer-che
+    '| `confirm` | The items proposed for closing are split into batches',  # 26-confirm-the-items-proposed-for-closing-are-split
+    'and one fresh `code-reviewer` per batch',  # 26b-and-one-fresh-code-reviewer-per-batch
+    'in parallel, checks them a second time, without seeing the first verdict.',  # 26c-in-parallel-checks-them-a-second-time
+    'None of them took part in `check`.',  # 26d-none-of-them-took-part-in-check
+    'A differing verdict means the item is collected. | Nothing |',  # 26e-a-differing-verdict-means-the-item-is-collected
     '| `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |',  # 27-close-clear-closes-the-clear-items-those
     '| `walk-through` | Goes through the collected items with you, one at a time, and carries out your answer. | Decide each item |',  # 28-walk-through-goes-through-the-collected
     '| `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |',  # 29-report-writes-docs-reviews-run-backlog-m

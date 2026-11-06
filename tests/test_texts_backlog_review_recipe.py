@@ -77,6 +77,10 @@ TEXT_CLAIMS = [
     (CHECK_MANIFEST, '- `check` (`code-reviewer`) returns one verdict with evidence per item.'),  # check-manifest-09-check-code-reviewer-returns-one-verdict
     (CHECK_MANIFEST, 'One reviewer takes one batch, and the reviewers run in parallel.'),  # check-manifest-10-one-reviewer-takes-one-batch-and-the-rev
     (CHECK_MANIFEST, '- `confirm` (`code-reviewer`) checks every item proposed for closing a second time, without seeing the first verdict.'),  # check-manifest-11-confirm-code-reviewer-checks-every-item
+    (CHECK_MANIFEST, 'The items are split into batches'),  # check-manifest-11b-the-items-are-split-into-batches
+    (CHECK_MANIFEST, 'one fresh reviewer per batch'),  # check-manifest-11d-one-fresh-reviewer-per-batch
+    (CHECK_MANIFEST, 'runs in parallel'),  # check-manifest-11e-runs-in-parallel
+    (CHECK_MANIFEST, 'none of which took part in `check`.'),  # check-manifest-11c-none-of-which-took-part-in-check
     (CHECK_MANIFEST, '`code-reviewer` has no shell and writes no file, by instruction.'),  # check-manifest-12-code-reviewer-has-no-shell-and-writes-no
     (CHECK_MANIFEST, 'The orchestrator therefore writes the item bodies and the git evidence'),  # check-manifest-13-the-orchestrator-therefore-writes-the-it
     (CHECK_MANIFEST, 'records the returned verdicts in a file outside the project.'),  # check-manifest-14-records-the-returned-verdicts-in-a-file
@@ -132,10 +136,15 @@ TEXT_CLAIMS = [
     (CONFIRM, 'Orchestrator, before delegating this step:'),  # confirm-01-orchestrator-before-delegating-this-step
     (CONFIRM, '1. Take every item whose verdict in `verdicts.md` is `DONE` or `SUPERSEDED`.'),  # confirm-02-1-take-every-item-whose-verdict-in-verdi
     (CONFIRM, 'No other item is checked a second time.'),  # confirm-03-no-other-item-is-checked-a-second-time
-    (CONFIRM, '2. Start a fresh `code-reviewer` for them, one that took no part in the `check` step.'),  # confirm-04-2-start-a-fresh-code-reviewer-for-them-o
-    (CONFIRM, "3. Brief it with the project root, the paths of the item files and the verdict table of this phase's manifest."),  # confirm-05-3-brief-it-with-the-project-root-the-pat
-    (CONFIRM, "Do not show it the first verdict or the first reviewer's evidence."),  # confirm-06-do-not-show-it-the-first-verdict-or-the
-    (CONFIRM, 'Agent, give a verdict for every item, as in the `check` step'),  # confirm-07-agent-give-a-verdict-for-every-item-as-i
+    (CONFIRM, '2. Split these items into batches'),  # confirm-04-2-split-these-items-into-batches
+    (CONFIRM, 'small enough for one reviewer to read every item and its evidence.'),  # confirm-04b-small-enough-for-one-reviewer-to-read
+    (CONFIRM, '3. Start one fresh `code-reviewer` per batch'),  # confirm-04c-3-start-one-fresh-code-reviewer-per-batch
+    (CONFIRM, 'all in parallel'),  # confirm-04d-all-in-parallel
+    (CONFIRM, 'none of which took part in the `check` step.'),  # confirm-04e-none-of-which-took-part-in-the-check-step
+    (CONFIRM, '4. Brief each with the project root, the paths of the item files of its batch'),  # confirm-05-4-brief-each-with-the-project-root
+    (CONFIRM, "the verdict table of this phase's manifest."),  # confirm-05b-the-verdict-table-of-this-phase-s-manifest
+    (CONFIRM, "Do not show any of them the first verdict or the first reviewer's evidence."),  # confirm-06-do-not-show-any-of-them-the-first-verdict
+    (CONFIRM, 'Agent, give a verdict for every item of your batch, as in the `check` step'),  # confirm-07-agent-give-a-verdict-for-every-item-of
     (CONFIRM, '`DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, each with its evidence.'),  # confirm-08-done-superseded-partly-current-or-decisi
     (CONFIRM, 'Orchestrator, once the result comes back:'),  # confirm-09-orchestrator-once-the-result-comes-back
     (CONFIRM, '1. Record the second verdict next to the first in `verdicts.md`.'),  # confirm-10-1-record-the-second-verdict-next-to-the
