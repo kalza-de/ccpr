@@ -1307,3 +1307,26 @@ def test_item_add_under_the_youtrack_provider_with_an_unreadable_issue_is_create
     created = json.loads(captured.out)["fields"]
     assert created["title"] == "Kept"
     assert set(tracker.issues) - created_before == {created["id"]}
+
+
+@pytest.mark.parametrize(
+    "basic_fields, cause",
+    [
+        pytest.param({"type_name": "Bug-ish"}, "has no ccpr mapping for tracker Type value 'Bug-ish'", id="no-mapping"),
+        pytest.param({"versions": ["0.5.0", "0.6.0"]}, "has more than one Fix version", id="two-fix-versions"),
+    ],
+)
+def test_item_list_under_the_youtrack_provider_fails_and_names_the_unreadable_issue(
+    project, capsys, monkeypatch, basic_fields, cause
+):
+    from test_engine_workitems_youtrack import _basic_fields
+
+    _, tracker = _youtrack_project_and_tracker(project, monkeypatch)
+    tracker.seed_issue("TEST-900", summary="Defective", **_basic_fields(**basic_fields))
+
+    exit_code = run_item(project, "list")
+
+    assert exit_code != 0
+    captured = capsys.readouterr()
+    assert "'TEST-900'" in captured.err
+    assert cause in captured.err

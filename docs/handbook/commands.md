@@ -1005,7 +1005,12 @@ The epic is named only if `--parent` was not given and an open epic exists
 A project with no open epic and no unreleased milestone never sees the hint, and a new item of type `epic` never gets one.
 
 The hint changes neither the exit code nor stdout, plain or `--json`.
-If reading the items or milestones fails, only the hint is dropped: the item stays created and the command exits `0`.
+
+If reading the items or milestones fails, or the hint line cannot be printed,
+the hint is dropped silently: the item stays created and the command exits `0`.
+
+A defective item (a tracker value with no mapping, or more than one Fix version)
+shows up in `ccpr item list`, which fails and names it.
 
 ### `ccpr item show`, `ccpr item list`
 

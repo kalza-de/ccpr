@@ -19,9 +19,13 @@ behaviour test that backs it (all in test_commands_workitem_cmd.py):
 - exit code and stdout unchanged:
   test_item_add_json_stdout_is_only_the_item_and_the_hint_goes_to_stderr
   test_item_add_plain_stdout_is_unchanged_by_the_hint
-- a failed read drops only the hint:
+- a failed read, or a hint line that cannot be printed, drops the hint silently, the item stays created, exit 0:
   test_item_add_with_a_failing_item_listing_still_succeeds_without_a_hint
   test_item_add_with_a_failing_milestone_listing_still_succeeds_without_a_hint
+  test_item_add_whose_hint_cannot_be_printed_still_succeeds_with_the_item_created
+  test_item_add_under_the_youtrack_provider_with_an_unreadable_issue_is_created_without_a_hint
+- `ccpr item list` fails on a defective issue and names it (no mapping, two Fix versions):
+  test_item_list_under_the_youtrack_provider_fails_and_names_the_unreadable_issue
 - the way out works as printed:
   test_item_add_hint_way_out_sets_the_epic_and_the_milestone
 The recipe rows are backed by the step-text pins in test_texts_item_epic_milestone.py.
@@ -112,12 +116,25 @@ def test_item_add_hint_never_appears_without_a_choice_or_for_an_epic():
     assert "and a new item of type `epic` never gets one." in text
 
 
-def test_item_add_hint_leaves_exit_code_and_stdout_alone_and_a_failed_read_drops_only_the_hint():
+def test_item_add_hint_leaves_exit_code_and_stdout_alone():
     text = _paragraph(_item_add_section(), "changes neither the exit code")
 
     assert "The hint changes neither the exit code nor stdout, plain or `--json`." in text
-    assert "If reading the items or milestones fails, only the hint is dropped:" in text
+
+
+def test_item_add_hint_is_dropped_silently_when_it_cannot_be_read_or_printed():
+    text = _paragraph(_item_add_section(), "dropped silently")
+
+    assert "If reading the items or milestones fails, or the hint line cannot be printed," in text
+    assert "the hint is dropped silently:" in text
     assert "the item stays created and the command exits `0`." in text
+
+
+def test_item_add_hint_names_item_list_as_where_a_defective_item_shows_up():
+    text = _paragraph(_item_add_section(), "defective item")
+
+    assert "A defective item (a tracker value with no mapping, or more than one Fix version)" in text
+    assert "shows up in `ccpr item list`, which fails and names it." in text
 
 
 # -- recipes/inbox-triage.md ------------------------------------------------------------------
