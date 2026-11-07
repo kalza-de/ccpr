@@ -32,8 +32,8 @@ Gives every work item that is not `done` or `wont-do` a verdict against the curr
 |---|---|---|
 | `DONE` | Fully implemented; every acceptance criterion has evidence | Close as `done` if clear |
 | `SUPERSEDED` | Premise gone or decision overtaken; the replacing item, ADR or commit is named | Close as `wont-do` if clear |
-| `PARTLY` | Part is done; names which points remain | No write, report only |
-| `CURRENT` | Still fully valid | No write, report only |
+| `PARTLY` | Part is done; names which points remain | No state or text write, in the report |
+| `CURRENT` | Still fully valid | No state or text write, in the report |
 | `DECISION` | Code cannot settle it; names the decision a human must take | Collected for the end |
 
 A verdict without evidence for a claim counts as `DECISION`.

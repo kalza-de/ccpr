@@ -14,7 +14,7 @@ from _cli_engine_test_helpers import commit_all, git, init_repo, run_ccpr, run_s
 
 RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Instincts", "Proposals"]
 CHECK_STEPS = ["collect", "check", "confirm"]
-APPLY_STEPS = ["close-clear", "walk-through", "report"]
+APPLY_STEPS = ["close-clear", "walk-through", "assign", "report"]
 
 FINDING = """\
 ---
@@ -327,7 +327,7 @@ def test_backlog_apply_gate_fails_without_the_report_and_waits_for_the_humans_co
     project_root = make_real_project(tmp_path)
     run_id = _start(project_root)
     _walk_check(project_root)
-    _steps_done(project_root, ["close-clear", "walk-through"])
+    _steps_done(project_root, ["close-clear", "walk-through", "assign"])
 
     no_report = _gate(project_root, "exit[1]=pass", manual=True)
 

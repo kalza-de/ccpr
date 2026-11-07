@@ -10,6 +10,7 @@ outputs:
 steps:
   - close-clear
   - walk-through
+  - assign
   - report
 exit:
   - type: artifact
@@ -19,7 +20,7 @@ exit:
 ---
 # Backlog apply phase
 
-Carries out the clear closes, goes through the collected items with the human, carries out their answers and writes the report. The orchestrator does all of it directly; the phase has no team.
+Carries out the clear closes, goes through the collected items with the human, carries out their answers, lets the human assign epics and milestones and writes the report. The orchestrator does all of it directly; the phase has no team.
 
 ## What is clear
 
@@ -34,7 +35,11 @@ Which items count as waiting for a person is judged from the item text. A doubtf
 
 ## What is collected
 
-Every other item with a closing or a `DECISION` verdict is collected for the end and decided by the human. An item with the verdict `PARTLY` or `CURRENT` gets no write: its state and text stay unchanged, and it appears in the report only.
+Every other item with a closing or a `DECISION` verdict is collected for the end and decided by the human. An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write: its state and text stay unchanged, and it appears in the report. Its epic or milestone changes only on the human's answer in `assign`.
+
+## Epics and milestones
+
+After the walk-through, `assign` finds the open items without an epic, under a closed epic, without a milestone and in a released milestone, and lets the human assign them. It writes an epic or a milestone only on the human's answer. The automatic close in `close-clear` writes the state only.
 
 ## Order
 

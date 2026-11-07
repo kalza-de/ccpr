@@ -27,9 +27,10 @@ Start it by hand when the backlog may have gone stale: `ccpr runs start backlog-
 - **No inbox entry is resolved in this run.** Inbox triage does that.
 - **Clear means two checkers agree.** A second, independent `code-reviewer` checks every item proposed for closing. Only on agreement is the item closed without asking.
 - **Everything unclear is collected for the end.** The human decides each collected item; the run never decides for them.
-- **Partly done and current items get no write at all.** Their state and text stay unchanged, so it stays clear what is to do. They appear in the report only.
+- **Partly done and current items get no state or text write.** Their state and text stay unchanged, so it stays clear what is to do. They appear in the report.
+- **An epic or a milestone is written only on the human's answer.** The step `assign` offers them after the walk-through, a verdict never leads to such a write, and the automatic close writes the state only.
 - **No work item for the run itself.** `work_item.mode: none`: the items it closes are its output, not its subject.
 
 ## The report
 
-`backlog-apply` writes `docs/reviews/<run>-backlog.md`, named by run id. It has one row per item with the verdict, the evidence, the previous state and the action, so that every automatic close can be read and undone with `ccpr item set --state`. It carries no address, hostname, port, token or login.
+`backlog-apply` writes `docs/reviews/<run>-backlog.md`, named by run id. It has one row per item with the verdict, the evidence, the previous state and the action, so that every automatic close can be read and undone with `ccpr item set --state`. It also has four sections for the epic and milestone cases: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`. Each has one row per item with its previous value and the action, so that every assignment can be undone with `ccpr item set`. It carries no address, hostname, port, token or login.
