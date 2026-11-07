@@ -500,3 +500,118 @@ def test_backlog_review_recipe_walks_start_to_close_via_the_cli(tmp_path):
     report = json.loads(closing.stdout)
     assert (report["verdict"], report["criteria"]) == ("passed", [])
     assert json.loads(run_ccpr(project_root, "runs", "--json").stdout)["open"] == []
+
+
+def _templates(relative, pattern):
+    """Every distinct `ccpr ...` command in backticks that matches `pattern`, as an argument list without `ccpr`."""
+    return {tuple(shlex.split(c)[1:]) for c in re.findall(rf"`(ccpr {pattern})`", _text(relative))}
+
+
+def _fill(template, *values, **named):
+    """The argument list with each `<id>` filled from `values` in order and each other `<name>` from `named`."""
+    values = list(values)
+    filled = []
+    for argument in template:
+        while "<id>" in argument:
+            argument = argument.replace("<id>", values.pop(0), 1)
+        for name, value in named.items():
+            argument = argument.replace(f"<{name}>", value)
+        filled.append(argument)
+    return filled
+
+
+def _add_milestone(project_root, name, *, released=False):
+    _ok(project_root, "milestone", "add", name)
+    if released:
+        _ok(project_root, "milestone", "release", name)
+
+
+def _assign_cases(items, milestones):
+    """The four cases of step 2 of `assign`, applied to the two listings as the text words them."""
+    closed = {"done", "wont-do"}
+    by_id = {entry["fields"]["id"]: entry["fields"] for entry in items}
+    released = {m["name"] for m in milestones if m["released"]}
+    cases = {"without an epic": set(), "under a closed epic": set(), "without a milestone": set(), "in a released milestone": set()}
+    for fields in by_id.values():
+        if fields["state"] in closed:
+            continue
+        is_epic = fields["type"] == "epic"
+        if not is_epic and not fields["parent"]:
+            cases["without an epic"].add(fields["id"])
+        if fields["parent"] in by_id and by_id[fields["parent"]]["state"] in closed:
+            cases["under a closed epic"].add(fields["id"])
+        if not is_epic and not fields["milestone"]:
+            cases["without a milestone"].add(fields["id"])
+        if fields["milestone"] in released:
+            cases["in a released milestone"].add(fields["id"])
+    return cases
+
+
+def test_the_listings_assign_names_hold_the_fields_that_sort_the_open_items_into_the_four_cases(tmp_path):
+    project_root = make_real_project(tmp_path)
+    _add_milestone(project_root, "0.1.0", released=True)
+    _add_milestone(project_root, "0.2.0")
+    open_epic = _add_item(project_root, "Open epic", type="epic")
+    closed_epic = _add_item(project_root, "Closed epic", type="epic")
+    no_epic = _add_item(project_root, "No epic")
+    under_closed = _add_item(project_root, "Under a closed epic")
+    no_milestone = _add_item(project_root, "No milestone")
+    in_released = _add_item(project_root, "In a released milestone")
+    healthy = _add_item(project_root, "Healthy")
+    for item, parent, milestone in [
+        (no_epic, None, "0.2.0"),
+        (under_closed, closed_epic, "0.2.0"),
+        (no_milestone, open_epic, None),
+        (in_released, open_epic, "0.1.0"),
+        (healthy, open_epic, "0.2.0"),
+    ]:
+        if parent:
+            _ok(project_root, "item", "set", item, "--parent", parent)
+        if milestone:
+            _ok(project_root, "item", "set", item, "--milestone", milestone)
+    _ok(project_root, "item", "set", closed_epic, "--state", "done")
+    _ok(project_root, "item", "set", open_epic, "--milestone", "0.1.0")
+    [item_list] = _templates("phases/backlog-apply/assign.md", r"item list --json")
+    [milestone_list] = _templates("phases/backlog-apply/assign.md", r"milestone list --json")
+
+    items = json.loads(_ok(project_root, *item_list).stdout)
+    milestones = json.loads(_ok(project_root, *milestone_list).stdout)
+    cases = _assign_cases(items, milestones)
+
+    assert cases == {
+        "without an epic": {no_epic},
+        "under a closed epic": {under_closed},
+        "without a milestone": {no_milestone},
+        "in a released milestone": {in_released, open_epic},
+    }
+
+
+def test_an_epic_or_milestone_written_as_assign_says_is_undone_with_the_previous_value_the_listing_showed(tmp_path):
+    project_root = make_real_project(tmp_path)
+    _add_milestone(project_root, "0.1.0")
+    _add_milestone(project_root, "0.2.0")
+    epic = _add_item(project_root, "Epic", type="epic")
+    other_epic = _add_item(project_root, "Other epic", type="epic")
+    item = _add_item(project_root, "Item")
+    _ok(project_root, "item", "set", item, "--parent", other_epic, "--milestone", "0.1.0")
+    [set_parent] = _templates("phases/backlog-apply/assign.md", r"item set <id> --parent <id>")
+    [set_milestone] = _templates("phases/backlog-apply/assign.md", r'item set <id> --milestone "<name>"')
+    [undo_parent] = _templates("phases/backlog-apply/report.md", r"item set <id> --parent <previous>")
+    [undo_milestone] = _templates("phases/backlog-apply/report.md", r'item set <id> --milestone "<previous>"')
+    [clear_parent] = _templates("phases/backlog-apply/report.md", r"item set <id> --clear-parent")
+    [clear_milestone] = _templates("phases/backlog-apply/report.md", r"item set <id> --clear-milestone")
+
+    def fields():
+        return json.loads(_ok(project_root, "item", "show", item, "--json").stdout)["fields"]
+
+    previous = fields()
+    _ok(project_root, *_fill(set_parent, item, epic))
+    _ok(project_root, *_fill(set_milestone, item, name="0.2.0"))
+    assert (fields()["parent"], fields()["milestone"]) == (epic, "0.2.0")
+    _ok(project_root, *_fill(undo_parent, item, previous=previous["parent"]))
+    _ok(project_root, *_fill(undo_milestone, item, previous=previous["milestone"]))
+    assert (fields()["parent"], fields()["milestone"]) == (previous["parent"], previous["milestone"])
+
+    _ok(project_root, *_fill(clear_parent, item))
+    _ok(project_root, *_fill(clear_milestone, item))
+    assert (fields()["parent"], fields()["milestone"]) == (None, None)
