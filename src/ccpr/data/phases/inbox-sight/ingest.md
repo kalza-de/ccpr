@@ -13,6 +13,8 @@ by the orchestrator directly.
    means nothing was ingested: repair that path with the human, then run it
    again.
 2. Run `ccpr inbox --json` and keep the open entries (`fingerprint` is the
-   entry id, with `kind`, `severity`, `location`, `summary`). Nothing open
-   means nothing to triage: say so; only the human's manual confirmation
-   then remains at the gate.
+   entry id, with `kind`, `severity`, `location`, `summary`).
+   If `counts.unreadable` is present, repair that path with the human first:
+   the counts may be too low. Only then, if nothing is open, there is
+   nothing to triage: say so; only the human's manual confirmation then
+   remains at the gate.

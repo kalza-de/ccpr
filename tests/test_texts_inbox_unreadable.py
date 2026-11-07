@@ -42,8 +42,14 @@ PINS = [
     (INGEST_STEP, "Exit 1 with a list of files", "2. Run `ccpr inbox --json`", "(`cannot read <path> -- repair it; nothing was ingested`)"),
     (INGEST_STEP, "Exit 1 with a list of files", "2. Run `ccpr inbox --json`", "means nothing was ingested"),
     (INGEST_STEP, "Exit 1 with a list of files", "2. Run `ccpr inbox --json`", "repair that path with the human, then run it again"),
+    # ingest step 2: who acts (the orchestrator, with the human), what, when
+    (INGEST_STEP, "If `counts.unreadable` is present", "say so; only the human", "If `counts.unreadable` is present"),
+    (INGEST_STEP, "If `counts.unreadable` is present", "say so; only the human", "repair that path with the human first"),
+    (INGEST_STEP, "If `counts.unreadable` is present", "say so; only the human", "the counts may be too low"),
+    (INGEST_STEP, "If `counts.unreadable` is present", "say so; only the human", "Only then, if nothing is open, there is nothing to triage"),
+    (INGEST_STEP, "If `counts.unreadable` is present", "remains at the gate.", "only the human's manual confirmation then"),
     # orchestrator brief
-    (BRIEF, "When `ingest` exits 1 and lists files", "Run it whenever", "When `ingest` exits 1 and lists files it rejected at least one file and names each with its reason"),
+    (BRIEF, "When `ingest` exits 1 and lists files", "Run it whenever", "When `ingest` exits 1 and lists files, it rejected at least one file and names each with its reason"),
     (BRIEF, "When `ingest` exits 1 and lists files", "Run it whenever", "fix each rejected file per its reason and file it again as a new file in `incoming/`"),
     (BRIEF, "When `ingest` exits 1 and lists files", "Run it whenever", "When `ingest` exits 1 with an error naming an inbox path"),
     (BRIEF, "When `ingest` exits 1 and lists files", "Run it whenever", "(`cannot read <path> -- repair it; nothing was ingested`)"),
