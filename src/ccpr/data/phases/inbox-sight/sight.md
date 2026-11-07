@@ -20,10 +20,9 @@ decision.
    (`fields.type` is `epic`, `fields.state` is not `done` or `wont-do`)
    and the unreleased milestones from `ccpr milestone list --json` (`released` is false).
    With no open epic and no unreleased milestone it proposes `none` for both and asks nothing about them.
-   For a constitution
-   rule propose the sentence (one sentence, at most 200 characters,
-   checkable by reading a diff or a commit message) and whether it is a
-   Must or Should rule: a rule is what the project decides on top of the law
+   For a constitution rule propose the sentence (one sentence, at most 200
+   characters, checkable by reading a diff or a commit message) and whether it
+   is a Must or Should rule: a rule is what the project decides on top of the law
    (see `phases/setup/constitution.md`), not a legal regime and not a
    one-off fix. Read `.claude/rules/constitution.md` first so a rule that
    exists already is not proposed again. If it has a filter rule for

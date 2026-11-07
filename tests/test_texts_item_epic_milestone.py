@@ -92,7 +92,14 @@ def test_decide_asks_nothing_about_epic_and_milestone_when_there_is_no_choice():
 def test_decide_notes_the_epic_and_the_milestone_with_the_decision():
     text = DECIDE(3)
 
-    assert "for a work item type, priority, epic and milestone (either may be empty)" in text
+    assert "for a work item type, priority, epic and milestone, the last two possibly empty;" in text
+    assert "(" not in text.split("Note each decision (", 1)[1].split(") so the next step", 1)[0]
+
+
+def test_sight_keeps_the_constitution_rule_clause_in_one_line():
+    raw = (PHASES / "inbox-sight" / "sight.md").read_text(encoding="utf-8")
+
+    assert "For a constitution rule propose the sentence" in raw
 
 
 # -- inbox-sight/transfer.md step 1 ---------------------------------------------------------
