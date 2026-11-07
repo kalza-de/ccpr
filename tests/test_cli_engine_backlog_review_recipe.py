@@ -153,8 +153,8 @@ def _git_command_in(relative, pattern, **placeholders):
     return shlex.split(command)[1:]
 
 
-def _way_out_commands(run_id):
-    text = _text("phases/backlog-apply/close-clear.md")
+def _way_out_commands(run_id, relative="phases/backlog-apply/close-clear.md"):
+    text = _text(relative)
     [abandon] = re.findall(r"`(ccpr runs abandon [^`]+)`", text)
     [restart] = re.findall(r"`(ccpr runs start backlog-review)`", text)
     return (
@@ -187,6 +187,27 @@ def test_the_way_out_the_check_and_confirm_steps_point_to_ends_a_run_in_backlog_
     abandon, restart = _way_out_commands(run_id)
 
     ended = run_ccpr(project_root, *abandon)
+    again = run_ccpr(project_root, *restart, "--json")
+
+    assert ended.returncode == 0, ended.stderr
+    assert again.returncode == 0, again.stderr
+    assert json.loads(again.stdout)["run"] != run_id
+    assert current_phase(project_root) == "backlog-check"
+
+
+def test_the_way_out_collect_names_for_a_repair_in_a_project_file_ends_the_run_and_starts_it_again(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id = _start(project_root)
+    config_file = project_root / "ccpr.config.yml"
+    config_file.write_text(config_file.read_text(encoding="utf-8") + "# repaired mapping\n", encoding="utf-8")
+    _steps_done(project_root, CHECK_STEPS)
+    assert _gate(project_root).returncode == 1
+    assert "ccpr.config.yml" in _criteria(_gate(project_root))["read-only"]["detail"]
+    abandon, restart = _way_out_commands(run_id, "phases/backlog-check/collect.md")
+
+    ended = run_ccpr(project_root, *abandon)
+    git(project_root, "add", "-A")
+    git(project_root, "commit", "-q", "-m", "repair the mapping")
     again = run_ccpr(project_root, *restart, "--json")
 
     assert ended.returncode == 0, ended.stderr
