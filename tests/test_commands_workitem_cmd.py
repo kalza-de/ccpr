@@ -932,3 +932,315 @@ def test_item_resolve_from_the_wrong_state_is_an_engine_error(project, capsys):
 
     assert run_item(project, "resolve", item_id) == 1
     assert "in-progress" in capsys.readouterr().err
+
+
+# -- item add: the hint for a missing epic / milestone ------------------------
+
+HINT_PREFIX = "ccpr item add: hint: "
+
+
+def _add_seed(project, capsys, *flags, title="Seed", type="task"):
+    exit_code = run_item(project, "add", "--title", title, "--type", type, "--priority", "medium", "--json", *flags)
+    assert exit_code == 0
+    return json.loads(capsys.readouterr().out)["fields"]["id"]
+
+
+def _add_epic(project, capsys, state="open"):
+    return _add_seed(project, capsys, "--state", state, title="An epic", type="epic")
+
+
+def _add_milestone(project, capsys, name, released=False):
+    assert run_milestone(project, "add", name) == 0
+    if released:
+        assert run_milestone(project, "release", name) == 0
+    capsys.readouterr()
+
+
+def _add_plain(project, capsys, *flags, type="task"):
+    """The new item's id and the whole stderr of `item add`."""
+    exit_code = run_item(project, "add", "--title", "New one", "--type", type, "--priority", "low", "--json", *flags)
+    assert exit_code == 0
+    captured = capsys.readouterr()
+    return json.loads(captured.out)["fields"]["id"], captured.err
+
+
+def test_item_add_hint_names_both_fields_when_an_open_epic_and_an_unreleased_milestone_exist(project, capsys):
+    _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+
+    new_id, err = _add_plain(project, capsys)
+
+    assert err == (
+        f"{HINT_PREFIX}{new_id} has no epic and no milestone; set them with "
+        f"`ccpr item set {new_id} --parent <epic-id> --milestone <name>`\n"
+    )
+
+
+def test_item_add_hint_names_only_the_epic_when_no_milestone_is_unreleased(project, capsys):
+    _add_epic(project, capsys)
+
+    new_id, err = _add_plain(project, capsys)
+
+    assert err == f"{HINT_PREFIX}{new_id} has no epic; set one with `ccpr item set {new_id} --parent <epic-id>`\n"
+
+
+def test_item_add_hint_names_only_the_milestone_when_no_epic_is_open(project, capsys):
+    _add_milestone(project, capsys, "0.6.0")
+
+    new_id, err = _add_plain(project, capsys)
+
+    assert err == (
+        f"{HINT_PREFIX}{new_id} has no milestone; set one with `ccpr item set {new_id} --milestone <name>`\n"
+    )
+
+
+@pytest.mark.parametrize("epic_state", [None, "done", "wont-do"])
+def test_item_add_hint_does_not_name_an_epic_when_none_is_open(project, capsys, epic_state):
+    if epic_state is not None:
+        _add_epic(project, capsys, state=epic_state)
+    _add_milestone(project, capsys, "0.6.0")
+
+    new_id, err = _add_plain(project, capsys)
+
+    assert "epic" not in err
+    assert "--parent" not in err
+    assert "--milestone <name>" in err
+
+
+def test_item_add_hint_does_not_name_a_milestone_when_only_a_released_one_exists(project, capsys):
+    _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.5.0", released=True)
+
+    new_id, err = _add_plain(project, capsys)
+
+    assert "milestone" not in err
+    assert "--parent <epic-id>" in err
+
+
+def test_item_add_prints_no_hint_when_there_is_neither_an_open_epic_nor_an_unreleased_milestone(project, capsys):
+    _add_milestone(project, capsys, "0.5.0", released=True)
+
+    new_id, err = _add_plain(project, capsys)
+
+    assert err == ""
+
+
+def test_item_add_with_a_parent_does_not_name_the_epic_and_does_not_read_the_items(project, capsys, monkeypatch):
+    epic_id = _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+    listings = _spy_on_listings(monkeypatch)
+
+    new_id, err = _add_plain(project, capsys, "--parent", epic_id)
+
+    assert err == f"{HINT_PREFIX}{new_id} has no milestone; set one with `ccpr item set {new_id} --milestone <name>`\n"
+    assert listings == ["list_milestones"]
+
+
+def test_item_add_with_a_milestone_does_not_name_the_milestone_and_does_not_read_the_milestones(
+    project, capsys, monkeypatch
+):
+    _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+    listings = _spy_on_listings(monkeypatch)
+
+    new_id, err = _add_plain(project, capsys, "--milestone", "0.6.0")
+
+    assert err == f"{HINT_PREFIX}{new_id} has no epic; set one with `ccpr item set {new_id} --parent <epic-id>`\n"
+    assert listings == ["list_items"]
+
+
+def test_item_add_with_both_fields_prints_no_hint_and_reads_nothing(project, capsys, monkeypatch):
+    epic_id = _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+    listings = _spy_on_listings(monkeypatch)
+
+    new_id, err = _add_plain(project, capsys, "--parent", epic_id, "--milestone", "0.6.0")
+
+    assert err == ""
+    assert listings == []
+
+
+def test_item_add_of_an_epic_prints_no_hint_and_reads_nothing(project, capsys, monkeypatch):
+    _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+    listings = _spy_on_listings(monkeypatch)
+
+    new_id, err = _add_plain(project, capsys, type="epic")
+
+    assert err == ""
+    assert listings == []
+
+
+def test_item_add_json_stdout_is_only_the_item_and_the_hint_goes_to_stderr(project, capsys):
+    _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+
+    assert run_item(project, "add", "--title", "Same", "--type", "task", "--priority", "low", "--json") == 0
+    added = capsys.readouterr()
+    new_id = json.loads(added.out)["fields"]["id"]
+    assert run_item(project, "show", new_id, "--json") == 0
+    shown = capsys.readouterr()
+
+    assert added.err.startswith(HINT_PREFIX)
+    assert json.loads(added.out) == json.loads(shown.out)
+    assert added.out == shown.out
+
+
+def test_item_add_plain_stdout_is_unchanged_by_the_hint(project, capsys):
+    _add_epic(project, capsys)
+
+    assert run_item(project, "add", "--title", "Plain", "--type", "task", "--priority", "low") == 0
+    captured = capsys.readouterr()
+
+    assert captured.err.startswith(HINT_PREFIX)
+    assert HINT_PREFIX not in captured.out
+    assert captured.out.startswith("wi-")
+
+
+def test_item_add_with_a_failing_item_listing_still_succeeds_without_a_hint(project, capsys, monkeypatch):
+    from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+    _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+
+    def broken(self, **kwargs):
+        raise RuntimeError("tracker unreachable")
+
+    monkeypatch.setattr(FilesWorkItemProvider, "list_items", broken)
+
+    exit_code = run_item(project, "add", "--title", "Kept", "--type", "task", "--priority", "low", "--json")
+
+    assert exit_code == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    created = json.loads(captured.out)["fields"]
+    assert created["title"] == "Kept"
+    monkeypatch.undo()
+    assert run_item(project, "show", created["id"]) == 0
+
+
+def test_item_add_with_a_failing_milestone_listing_still_succeeds_without_a_hint(project, capsys, monkeypatch):
+    from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+    _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+
+    def broken(self):
+        raise RuntimeError("tracker unreachable")
+
+    monkeypatch.setattr(FilesWorkItemProvider, "list_milestones", broken)
+
+    exit_code = run_item(project, "add", "--title", "Kept", "--type", "task", "--priority", "low", "--json")
+
+    assert exit_code == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    created = json.loads(captured.out)["fields"]
+    assert created["title"] == "Kept"
+    monkeypatch.undo()
+    assert run_item(project, "show", created["id"]) == 0
+
+
+def test_item_add_hint_sanitizes_the_new_id(project, capsys, monkeypatch):
+    _add_epic(project, capsys)
+    from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+    real = FilesWorkItemProvider.create_item
+
+    def hostile(self, **kwargs):
+        item = real(self, **kwargs)
+        item.fields.id = "wi-1\x1b[2K"
+        return item
+
+    monkeypatch.setattr(FilesWorkItemProvider, "create_item", hostile)
+
+    assert run_item(project, "add", "--title", "T", "--type", "task", "--priority", "low") == 0
+
+    assert "\x1b" not in capsys.readouterr().err
+
+
+def test_item_add_hint_way_out_sets_the_epic_and_the_milestone(project, capsys):
+    import shlex
+    import re
+
+    from ccpr import cli
+
+    epic_id = _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+    new_id, err = _add_plain(project, capsys)
+    command = re.search(r"`([^`]+)`", err).group(1)
+    words = shlex.split(
+        command.replace("<epic-id>", epic_id).replace("<name>", "0.6.0")
+    )
+    assert words[:3] == ["ccpr", "item", "set"]
+
+    exit_code = cli.main([*words[1:], "--project", str(project)])
+
+    assert exit_code == 0
+    capsys.readouterr()
+    assert run_item(project, "show", new_id, "--json") == 0
+    fields = json.loads(capsys.readouterr().out)["fields"]
+    assert fields["parent"] == epic_id
+    assert fields["milestone"] == "0.6.0"
+
+
+def _spy_on_listings(monkeypatch):
+    from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+    calls = []
+    real_items, real_milestones = FilesWorkItemProvider.list_items, FilesWorkItemProvider.list_milestones
+
+    def spy_items(self, **kwargs):
+        calls.append("list_items")
+        return real_items(self, **kwargs)
+
+    def spy_milestones(self):
+        calls.append("list_milestones")
+        return real_milestones(self)
+
+    monkeypatch.setattr(FilesWorkItemProvider, "list_items", spy_items)
+    monkeypatch.setattr(FilesWorkItemProvider, "list_milestones", spy_milestones)
+    return calls
+
+
+# -- item add: the hint and the providers ---------------------------------------
+
+
+def _youtrack_project(project, monkeypatch):
+    from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
+    from test_engine_workitems_youtrack import _FakeYouTrack, make_config
+
+    tracker = _FakeYouTrack()
+    provider = YouTrackWorkItemProvider(project, make_config(), token=tracker.token, request_json=tracker)
+    monkeypatch.setattr(workitem_cmd.workitems, "get_provider", lambda *a, **k: provider)
+    return provider
+
+
+def test_item_add_without_epic_or_milestone_is_created_under_the_files_provider(project, capsys):
+    new_id, err = _add_plain(project, capsys)
+
+    assert err == ""
+    assert run_item(project, "show", new_id) == 0
+
+
+def test_item_add_without_epic_or_milestone_is_created_under_the_youtrack_provider(project, capsys, monkeypatch):
+    _youtrack_project(project, monkeypatch)
+
+    new_id, err = _add_plain(project, capsys)
+
+    assert err == ""
+    assert run_item(project, "show", new_id) == 0
+
+
+def test_item_add_hint_under_the_youtrack_provider_names_both_fields(project, capsys, monkeypatch):
+    provider = _youtrack_project(project, monkeypatch)
+    provider.create_item(title="An epic", type="epic", priority="medium")
+    provider.create_milestone("0.6.0")
+
+    new_id, err = _add_plain(project, capsys)
+
+    assert err == (
+        f"{HINT_PREFIX}{new_id} has no epic and no milestone; set them with "
+        f"`ccpr item set {new_id} --parent <epic-id> --milestone <name>`\n"
+    )
+    assert run_item(project, "show", new_id) == 0

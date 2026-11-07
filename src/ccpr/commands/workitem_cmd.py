@@ -142,7 +142,45 @@ def _run_item_add(args):
         print(json.dumps(_item_to_dict(item), indent=2))
     else:
         _print_item(item)
+    hint = _missing_field_hint(provider, item, args)
+    if hint:
+        print(hint, file=sys.stderr)
     return context.EXIT_OK
+
+
+def _missing_field_hint(provider, item, args):
+    """One stderr line naming the epic and/or milestone a new non-epic item
+    lacks, but only where a choice exists (an open epic, an unreleased
+    milestone). `None` when nothing is worth naming.
+
+    The item already exists, so a failing read must not fail the command: a
+    caller would retry and create a duplicate. Any error means no hint.
+    """
+    if item.fields.type == "epic":
+        return None
+    try:
+        names_epic = args.parent is None and any(
+            found.fields.type == "epic" and found.fields.state not in TERMINAL_STATES for found in provider.list_items()
+        )
+        names_milestone = args.milestone is None and any(
+            not milestone.released for milestone in provider.list_milestones()
+        )
+    except Exception:  # noqa: BLE001 -- the item exists; a hint is never worth a failed create
+        return None
+    item_id = sanitize_for_terminal(item.fields.id)
+    if names_epic and names_milestone:
+        return (
+            f"ccpr item add: hint: {item_id} has no epic and no milestone; "
+            f"set them with `ccpr item set {item_id} --parent <epic-id> --milestone <name>`"
+        )
+    if names_epic:
+        return f"ccpr item add: hint: {item_id} has no epic; set one with `ccpr item set {item_id} --parent <epic-id>`"
+    if names_milestone:
+        return (
+            f"ccpr item add: hint: {item_id} has no milestone; "
+            f"set one with `ccpr item set {item_id} --milestone <name>`"
+        )
+    return None
 
 
 # --------------------------------------------------------------- item show
