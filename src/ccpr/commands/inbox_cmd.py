@@ -44,6 +44,8 @@ def _run_show(args):
         print(json.dumps({"counts": counts, "entries": [dataclasses.asdict(e) for e in entries]}, indent=2))
     else:
         print(f"inbox: open={counts['open']} high={counts['high']} new={counts['new']}")
+        if warning := inbox_mod.unreadable_notice(counts):
+            print(warning)
         if notice := inbox_mod.incoming_notice(counts):
             print(notice)
         for entry in entries:

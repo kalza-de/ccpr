@@ -452,7 +452,7 @@ def test_set_status_rejects_a_non_hex_entry_id_before_touching_disk(project):
 # -- symlinked .ccpr-state ancestor (IC-61) ---------------------------------
 
 
-def test_ingest_on_a_symlinked_incoming_dir_is_a_noop(project):
+def test_ingest_on_a_symlinked_incoming_dir_raises_and_leaves_the_target_untouched(project):
     real_dir = project / "elsewhere"
     real_dir.mkdir()
     (real_dir / "evil.md").write_text("not even frontmatter\n", encoding="utf-8")
@@ -460,9 +460,10 @@ def test_ingest_on_a_symlinked_incoming_dir_is_a_noop(project):
     (project / ".ccpr-state" / "inbox").mkdir()
     (project / ".ccpr-state" / "inbox" / "incoming").symlink_to(real_dir)
 
-    result = inbox.ingest(project)
+    with pytest.raises(inbox.InboxUnreadableError, match="cannot read .ccpr-state/inbox/incoming -- repair it"):
+        inbox.ingest(project)
 
-    assert result.outcomes == []
+    assert (real_dir / "evil.md").read_text(encoding="utf-8") == "not even frontmatter\n"
 
 
 def test_ingest_skips_every_pending_file_when_entries_dir_is_a_symlink(project):
@@ -888,3 +889,31 @@ def test_an_ignored_untracked_finding_is_ingested_and_committed_without_dirtying
     assert len(list(_entries_dir(project).glob("*.md"))) == 1
     assert not gitops.has_uncommitted_changes(project)
     assert "chore(ccpr): inbox ingest" in git(project, "log", "-1", "--format=%s")
+
+
+# -- unreadable directories are named, not read as empty ---------------------
+
+
+def test_unreadable_paths_is_empty_for_a_missing_inbox(project):
+    assert inbox.unreadable_paths(project) == []
+
+
+def test_unreadable_paths_names_a_symlinked_entries_dir_and_keeps_the_reader_empty(project, tmp_path):
+    (project / ".ccpr-state" / "inbox").mkdir(parents=True)
+    (tmp_path / "elsewhere").mkdir()
+    (project / ".ccpr-state" / "inbox" / "entries").symlink_to(tmp_path / "elsewhere")
+
+    assert inbox.unreadable_paths(project) == [".ccpr-state/inbox/entries"]
+    assert inbox.counts(project)["unreadable"] == [".ccpr-state/inbox/entries"]
+    assert inbox.list_entries(project) == []
+
+
+def test_open_backlog_returns_the_unreadable_paths_as_its_third_value(project):
+    (project / ".ccpr-state" / "inbox").mkdir(parents=True)
+    (project / ".ccpr-state" / "inbox" / "incoming").write_text("a file", encoding="utf-8")
+
+    assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/incoming"])
+
+
+def test_counts_of_a_healthy_inbox_has_exactly_the_four_keys(project):
+    assert set(inbox.counts(project)) == {"open", "high", "new", "incoming"}

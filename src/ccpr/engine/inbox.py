@@ -39,6 +39,7 @@ dir) and never committed.
 from ..errors import EngineError
 import dataclasses
 import hashlib
+import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -109,19 +110,28 @@ class InboxCommitError(EngineError):
     """The inbox files an `ingest()` wrote could not be committed."""
 
 
+class InboxUnreadableError(EngineError):
+    """`incoming/` exists but cannot be read, so `ingest()` cannot tell what is pending."""
+
+
 def ingest(project_root):
     """Process every file currently in `incoming/` (rules in the module docstring),
     then commit whatever is uncommitted under `entries/` and `rejected/` (leftovers
     of an earlier failed commit included, also when `incoming/` is empty) together
     with the tracked `incoming/` files it removed.
 
-    Per-file problems never raise: they are outcomes. A symlinked
-    `.ccpr-state`/`inbox`/`incoming` counts as missing: no outcomes. A symlinked
+    Per-file problems never raise: they are outcomes. A missing `incoming/` has
+    no outcomes; an unreadable one (`unreadable_paths()`) raises
+    `InboxUnreadableError` before anything is done. A symlinked
     `entries`/`rejected` can't be written to safely, so every pending file is
     reported `skipped` and left untouched. Raises `InboxCommitError` (naming the
     stranded files and the fix) if the commit fails.
     """
     project_root = Path(project_root)
+    if INCOMING_SUBDIR.as_posix() in unreadable_paths(project_root):
+        raise InboxUnreadableError(
+            f"cannot read {INCOMING_SUBDIR.as_posix()} -- repair it; nothing was ingested"
+        )
     result = _ingest_incoming(project_root)
     _commit_inbox(project_root, result)
     return result
@@ -334,11 +344,36 @@ def _bump_occurrence(entry_path):
     return True
 
 
+def unreadable_paths(project_root):
+    """The repo-relative paths of the inbox directories that cannot be read, in the
+    order entries, incoming. A directory is unreadable when something exists at its
+    path and it is a symlink (or behind one), not a directory, or cannot be listed.
+    A path that does not exist at all is not unreadable: it means empty.
+    """
+    return [subdir.as_posix() for subdir in (ENTRIES_SUBDIR, INCOMING_SUBDIR) if _is_unreadable(project_root, subdir.name)]
+
+
+def _is_unreadable(project_root, name):
+    try:
+        directory = ccpr_paths.verify_state_dir(project_root, "inbox", name)
+    except ccpr_paths.UnsafeStatePathError:
+        return True
+    try:
+        # Not `Path.glob`: it swallows a PermissionError and would read as empty.
+        with os.scandir(directory):
+            return False
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+
+
 def _load_all_entries(project_root):
     try:
         entries_dir = ccpr_paths.verify_state_dir(project_root, "inbox", "entries")
     except ccpr_paths.UnsafeStatePathError:
-        # Treated as nothing to read, not raised: callers have no try/except.
+        # Nothing to read here, not raised: callers have no try/except. That the
+        # directory is unreadable is reported by `unreadable_paths()`.
         return []
     if not entries_dir.is_dir():
         return []
@@ -367,6 +402,10 @@ def counts(project_root):
     'open'/'high' count open entries only. 'new' counts open entries filed after
     the last-seen marker (`mark_seen()`); with no marker, every open entry is
     new. Raises `InboxEntryError` for an unparseable or offset-less marker.
+
+    A directory that cannot be read counts as empty here; `unreadable_paths()`
+    names it, and the key 'unreadable' (that list) is added only when it is not
+    empty, so the counts of a healthy inbox keep their four keys.
     """
     open_entries = [e for e in _load_all_entries(project_root) if e.status == "open"]
     marker = _read_last_seen(project_root)
@@ -380,33 +419,47 @@ def counts(project_root):
         marker_ts = _parse_iso8601(marker)
         new_count = sum(1 for e in open_entries if _parse_iso8601(e.timestamp) > marker_ts)
 
-    return {
+    result = {
         "open": len(open_entries),
         "high": sum(1 for e in open_entries if e.severity == "high"),
         "new": new_count,
         "incoming": _count_incoming(project_root),
     }
+    if unreadable := unreadable_paths(project_root):
+        result["unreadable"] = unreadable
+    return result
 
 
 def open_backlog(project_root):
-    """`(open_ids, waiting)`: the fingerprints of the open entries and the number of
-    files waiting in `incoming/`. The inbox is empty exactly when there are neither;
-    the `inbox` gate criterion and the `requires: [inbox-empty]` start condition
-    both read it here. Raises like `counts()`.
+    """`(open_ids, waiting, unreadable)`: the fingerprints of the open entries, the
+    number of files waiting in `incoming/` and the paths `unreadable_paths()` names.
+    The inbox is empty exactly when there are no open entries, nothing waiting and
+    nothing unreadable; the `inbox` gate criterion and the `requires: [inbox-empty]`
+    start condition both read it here, so neither reads a broken inbox as empty.
+    Raises like `counts()`.
     """
     open_ids = [e.fingerprint for e in list_entries(project_root, status="open")]
-    return open_ids, counts(project_root)["incoming"]
+    current = counts(project_root)
+    return open_ids, current["incoming"], current.get("unreadable", [])
 
 
 def _count_incoming(project_root):
     """Names ending in `.md` in `incoming/`, the filter `ingest` applies; 0 if the
-    directory is missing, unsafe or unreadable.
+    directory is missing, unsafe or unreadable (the last two are named by
+    `unreadable_paths()`).
     """
     try:
         incoming_dir = ccpr_paths.verify_state_dir(project_root, "inbox", "incoming")
         return sum(1 for path in incoming_dir.iterdir() if path.suffix == ".md")
     except (ccpr_paths.UnsafeStatePathError, OSError):
         return 0
+
+
+def unreadable_notice(counts):
+    """The line telling that an inbox directory cannot be read, or `None` when all can."""
+    if not counts.get("unreadable"):
+        return None
+    return f"inbox: cannot read {', '.join(counts['unreadable'])} -- repair it; the counts above may be too low"
 
 
 def incoming_notice(counts):

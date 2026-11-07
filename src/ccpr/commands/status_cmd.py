@@ -212,6 +212,8 @@ def run(argv, *, today=None):
         print(f"run selected by: {payload['selected_by']}")
         counts = payload["inbox"]
         print(f"inbox: open={counts['open']} high={counts['high']} new={counts['new']}")
+        if warning := inbox.unreadable_notice(counts):
+            print(warning)
         if notice := inbox.incoming_notice(counts):
             print(notice)
         _print_work_item(payload["work_item"])

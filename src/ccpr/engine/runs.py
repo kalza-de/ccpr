@@ -319,7 +319,12 @@ def _enforce_work_item_mode(mode, work_item):
 def _enforce_requires(recipe, project_root):
     if "inbox-empty" not in (recipe.requires or []):
         return
-    open_ids, waiting = inbox.open_backlog(project_root)
+    open_ids, waiting, unreadable = inbox.open_backlog(project_root)
+    if unreadable:
+        raise InboxNotEmptyError(
+            f"recipe {recipe.id!r} starts only with an empty inbox, but cannot read "
+            f"{', '.join(unreadable)} -- repair it, then start again"
+        )
     if open_ids or waiting:
         raise InboxNotEmptyError(
             f"recipe {recipe.id!r} starts only with an empty inbox, but {len(open_ids)} open and "
@@ -540,7 +545,7 @@ def start(
     `_resolve_start_point()`).
 
     Raises `RecipeNotFoundError`, `InboxNotEmptyError` (the recipe `requires: [inbox-empty]` and the
-    inbox is not empty), `WorkItemModeError`/`MilestoneModeError`
+    inbox is not empty or cannot be read), `WorkItemModeError`/`MilestoneModeError`
     (violates the recipe's `mode`), `MidFlowEntryError` and `gitops.GitError`
     (not a git checkout). A given `work_item`/`milestone` is validated against
     the provider before anything is written, so these leave no run file:
