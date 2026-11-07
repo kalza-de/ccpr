@@ -43,6 +43,7 @@ The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.
 | `confirm` | The items proposed for closing are split into batches, and one fresh `code-reviewer` per batch, in parallel, checks them a second time, without seeing the first verdict. None of them took part in `check`. A second verdict without evidence for a claim counts as `DECISION`. A differing verdict means the item is collected. | Nothing |
 | `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |
 | `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. | Decide each item |
+| `assign` | Finds the open items without an epic, under a closed epic, without a milestone and in a released milestone, and asks you one question per case. It writes an epic or a milestone only on your answer. | Decide each case |
 | `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |
 | `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |
 
@@ -58,8 +59,8 @@ The `code-reviewer` has no shell and writes no file, by instruction. The orchest
 |---|---|---|
 | `DONE` | Fully implemented; every acceptance criterion has evidence | Close as `done` if clear |
 | `SUPERSEDED` | Premise gone or decision overtaken; the replacing item, ADR or commit is named | Close as `wont-do` if clear |
-| `PARTLY` | Part is done; names which points remain | No write, report only |
-| `CURRENT` | Still fully valid | No write, report only |
+| `PARTLY` | Part is done; names which points remain | No state or text write, in the report |
+| `CURRENT` | Still fully valid | No state or text write, in the report |
 | `DECISION` | Code cannot settle it; names the decision a human must take | Collected for the end |
 
 A verdict without evidence for a claim counts as `DECISION`.
@@ -79,7 +80,24 @@ An item proposed for closing that a person closed during the run, so that the fr
 
 An item proposed for closing that is missing from the fresh listing is collected, and its previous state is `unknown`.
 
-Every other item with a closing or a `DECISION` verdict is collected and you decide it. An item with the verdict `PARTLY` or `CURRENT` gets no write: its state and text stay unchanged, and it appears in the report only.
+Every other item with a closing or a `DECISION` verdict is collected and you decide it. An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write: its state and text stay unchanged, and it appears in the report. Its epic or milestone changes only on your answer in `assign`.
+
+### Epics and milestones
+
+`assign` runs after the walk-through, so items closed there are not asked about. It runs `ccpr item list --json` and `ccpr milestone list --json` and sorts the items whose state is not `done` or `wont-do` into four cases. An item can be in several:
+
+- **Without an epic**: the type is not `epic` and `parent` is empty.
+- **Under a closed epic**: `parent` is an item with the state `done` or `wont-do`.
+- **Without a milestone**: the type is not `epic` and `milestone` is empty.
+- **In a released milestone**: `milestone` is a name with `released: true`; epics count.
+
+You choose from the open epics and the unreleased milestones. A case with no value on offer, or with no items, asks nothing, and a project with neither an open epic nor an unreleased milestone is asked nothing.
+
+You get one question per case, with one overall list for the case. For a milestone case the list is grouped by epic, and you choose: all unchanged, all to one named milestone, or split up. For an epic case the orchestrator proposes an epic for each item, the items are grouped by the proposed epic, and you get one question per group: all to the proposed epic, all unchanged, or split up. Items it has no proposal for form their own group. Splitting up continues in groups, and goes item by item only when you ask for it.
+
+The orchestrator proposes and you decide: no epic or milestone is written without your answer. A chosen value is written with `ccpr item set <id> --parent <id>` or `ccpr item set <id> --milestone "<name>"`. A write that fails is reported and not retried. Leaving items unchanged writes nothing, so the question comes again in the next run.
+
+If either listing fails, the orchestrator tells you its message and writes nothing in this step, and the report says `not checked` for all four cases.
 
 ## How it ends
 
@@ -91,11 +109,14 @@ Every other item with a closing or a `DECISION` verdict is collected and you dec
 
 - The closed items, each in its new state.
 - The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`. An item that was not checked a second time has `none` in place of the second verdict.
+- The four sections of the report for the epic and milestone cases: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`. Each has one row per item with its previous value and the action, `set to <value>, was <previous>` or `left unchanged`. An empty case says `none`. Undo a write with `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`, and with `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.
 - The retro report under `docs/retros/`.
 
 ## Pitfalls
 
 - **No inbox entry is resolved in this run.** Findings the reviewers report are filed as usual; inbox triage decides them later.
 - **A close that fails is reported, not retried.** The item is collected for the end.
-- **The verdicts live outside the project.** If they are gone, for example in a new session, `close-clear` stops and tells you. `walk-through` and `report` stop the same way. `check` stops the same way when the item files are gone, and `confirm` when `verdicts.md` is gone. It does not guess the verdicts and does not check the items again. Closes already made stay closed after the abandon, and the orchestrator names the ones it still knows. You can end the run with `ccpr runs abandon <run> --reason <why>` and start `backlog-review` again. The new start needs an empty inbox, so findings filed during the first run go through [inbox-triage](inbox-triage.md) first.
-- **The actions are recorded with the verdicts.** `close-clear` and `walk-through` record each close, each newly collected item and each answer in `verdicts.md` right after the write, and `report` reads the actions from it.
+- **A defective item stops the run in `collect`.** If `ccpr item list --json` fails with a message that names an item (`has no ccpr mapping` or `has more than one Fix version`), the orchestrator shows you the message and tells you to repair the named item. It does not send you to `project-setup`. After a repair in the tracker, step 1 runs again.
+- **A repair in a project file ends the run.** The message's `add it to <field>_map in ccpr.config.yml` changes a project file, and that fails the `read-only` gate of `backlog-check`. End the run with `ccpr runs abandon <run> --reason <why>`, repair, and start `backlog-review` again. Nothing was closed yet at that point.
+- **The verdicts live outside the project.** If they are gone, for example in a new session, `close-clear` stops and tells you. `walk-through`, `assign` and `report` stop the same way. `check` stops the same way when the item files are gone, and `confirm` when `verdicts.md` is gone. It does not guess the verdicts and does not check the items again. Closes already made stay closed after the abandon, and the orchestrator names the ones it still knows. You can end the run with `ccpr runs abandon <run> --reason <why>` and start `backlog-review` again. The new start needs an empty inbox, so findings filed during the first run go through [inbox-triage](inbox-triage.md) first.
+- **The actions are recorded with the verdicts.** `close-clear` and `walk-through` record each close, each newly collected item and each answer in `verdicts.md` right after the write, `assign` records each write the same way, and `report` reads the actions from it.
