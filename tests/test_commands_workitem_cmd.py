@@ -1238,14 +1238,18 @@ def _spy_on_listings(monkeypatch):
 # -- item add: the hint and the providers ---------------------------------------
 
 
-def _youtrack_project(project, monkeypatch):
+def _youtrack_project_and_tracker(project, monkeypatch):
     from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
     from test_engine_workitems_youtrack import _FakeYouTrack, make_config
 
     tracker = _FakeYouTrack()
     provider = YouTrackWorkItemProvider(project, make_config(), token=tracker.token, request_json=tracker)
     monkeypatch.setattr(workitem_cmd.workitems, "get_provider", lambda *a, **k: provider)
-    return provider
+    return provider, tracker
+
+
+def _youtrack_project(project, monkeypatch):
+    return _youtrack_project_and_tracker(project, monkeypatch)[0]
 
 
 def test_item_add_without_epic_or_milestone_is_created_under_the_files_provider(project, capsys):
@@ -1276,3 +1280,30 @@ def test_item_add_hint_under_the_youtrack_provider_names_both_fields(project, ca
         f"`ccpr item set {new_id} --parent <epic-id> --milestone <name>`\n"
     )
     assert run_item(project, "show", new_id) == 0
+
+
+@pytest.mark.parametrize(
+    "basic_fields",
+    [
+        pytest.param({"type_name": "Bug-ish"}, id="tracker-value-without-a-mapping"),
+        pytest.param({"versions": ["0.5.0", "0.6.0"]}, id="two-fix-versions"),
+    ],
+)
+def test_item_add_under_the_youtrack_provider_with_an_unreadable_issue_is_created_without_a_hint(
+    project, capsys, monkeypatch, basic_fields
+):
+    from test_engine_workitems_youtrack import _basic_fields
+
+    provider, tracker = _youtrack_project_and_tracker(project, monkeypatch)
+    tracker.seed_issue("TEST-900", summary="Defective", **_basic_fields(**basic_fields))
+    provider.create_milestone("0.6.0")
+    created_before = set(tracker.issues)
+
+    exit_code = run_item(project, "add", "--title", "Kept", "--type", "task", "--priority", "low", "--json")
+
+    assert exit_code == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    created = json.loads(captured.out)["fields"]
+    assert created["title"] == "Kept"
+    assert set(tracker.issues) - created_before == {created["id"]}
