@@ -553,6 +553,7 @@ def test_the_listings_assign_names_hold_the_fields_that_sort_the_open_items_into
     _add_milestone(project_root, "0.2.0")
     open_epic = _add_item(project_root, "Open epic", type="epic")
     closed_epic = _add_item(project_root, "Closed epic", type="epic")
+    epic_without_milestone = _add_item(project_root, "Epic without a milestone", type="epic")
     no_epic = _add_item(project_root, "No epic")
     under_closed = _add_item(project_root, "Under a closed epic")
     no_milestone = _add_item(project_root, "No milestone")
@@ -584,6 +585,7 @@ def test_the_listings_assign_names_hold_the_fields_that_sort_the_open_items_into
         "without a milestone": {no_milestone},
         "in a released milestone": {in_released, open_epic},
     }
+    assert epic_without_milestone not in cases["without a milestone"]
 
 
 def test_an_epic_or_milestone_written_as_assign_says_is_undone_with_the_previous_value_the_listing_showed(tmp_path):
