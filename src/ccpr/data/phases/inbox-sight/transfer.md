@@ -9,7 +9,9 @@ Carry out the human's decisions and close each entry. Performed by the
 orchestrator in the main session: subagents do not run
 `ccpr inbox resolve`.
 
-1. **Work item**: `ccpr item add --type <type> --title "<title>" --priority <priority> --body-file <file>`
+1. **Work item**: `ccpr item add --type <type> --title "<title>" --priority <priority> [--parent <epic-id>] [--milestone "<name>"] --body-file <file>`
+   The command carries `--parent <epic-id>` and `--milestone "<name>"` when the human chose them
+   and omits a flag the human left empty.
    (the planning agent may do this too; the file holds the finding's
    summary, location and the entry id). Then
    `ccpr inbox resolve <entry-id> --ref <item-id>`.

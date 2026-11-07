@@ -12,7 +12,15 @@ decision.
 1. Group entries that belong together (same location, same cause).
 2. Propose per entry one target -- work item, instinct, constitution
    rule or rejected -- with a one-line reason. For a work item also propose
-   type, priority and, for a deferred one, priority `low`. For a constitution
+   type, priority and, for a deferred one, priority `low`.
+   For a work item also propose an epic and a milestone, or `none` for either.
+   The orchestrator chooses them itself, not `project-planner`,
+   which has no shell and cuts only title, type and priority.
+   It reads the open epics from `ccpr item list --json`
+   (`fields.type` is `epic`, `fields.state` is not `done` or `wont-do`)
+   and the unreleased milestones from `ccpr milestone list --json` (`released` is false).
+   With no open epic and no unreleased milestone it proposes `none` for both and asks nothing about them.
+   For a constitution
    rule propose the sentence (one sentence, at most 200 characters,
    checkable by reading a diff or a commit message) and whether it is a
    Must or Should rule: a rule is what the project decides on top of the law

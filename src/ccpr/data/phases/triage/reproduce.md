@@ -58,8 +58,15 @@ itself requires an outcome once the phase declares any.
 - **`bug`**: nothing further here -- the run continues to `fix`.
 - **`change_request`**: before ending the run, create a work item
   describing it via `ccpr item add --title "<summary>" --type task
-  --priority <priority>` (run from the main session; no other
+  --priority <priority> [--parent <epic-id>] [--milestone "<name>"]` (run from the main session; no other
   agent writes items or milestones) and tell the user where it landed.
+  Before creating the item the main session proposes an epic and a milestone, or `none` for either,
+  from the open epics (`ccpr item list --json`: `fields.type` is `epic`,
+  `fields.state` is not `done` or `wont-do`)
+  and the unreleased milestones (`ccpr milestone list --json`: `released` is false),
+  and asks the user, who may leave either empty.
+  With no open epic and no unreleased milestone it proposes `none` for both and asks nothing about them.
+  It adds `--parent` and `--milestone` only for a value the user chose.
 - **`not_reproducible`**: tell the user what was tried and that the run
   is ending unresolved; a better bug report is what unblocks a retry,
   not another triage attempt on the same information.
