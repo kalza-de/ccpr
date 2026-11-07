@@ -1141,6 +1141,38 @@ def test_item_add_with_a_failing_milestone_listing_still_succeeds_without_a_hint
     assert run_item(project, "show", created["id"]) == 0
 
 
+class _BrokenPipeStderr:
+    def write(self, text):
+        raise BrokenPipeError("stderr pipe closed")
+
+    def flush(self):
+        raise BrokenPipeError("stderr pipe closed")
+
+
+def _closed_stderr():
+    import io
+
+    stream = io.StringIO()
+    stream.close()
+    return stream
+
+
+@pytest.mark.parametrize("make_stderr", [_BrokenPipeStderr, _closed_stderr], ids=["broken-pipe", "closed-stream"])
+def test_item_add_whose_hint_cannot_be_printed_still_succeeds_with_the_item_created(
+    project, capsys, monkeypatch, make_stderr
+):
+    _add_epic(project, capsys)
+    _add_milestone(project, capsys, "0.6.0")
+    with monkeypatch.context() as m:
+        m.setattr(sys, "stderr", make_stderr())
+        exit_code = run_item(project, "add", "--title", "Kept", "--type", "task", "--priority", "low", "--json")
+
+    assert exit_code == 0
+    created = json.loads(capsys.readouterr().out)["fields"]
+    assert created["title"] == "Kept"
+    assert run_item(project, "show", created["id"]) == 0
+
+
 def test_item_add_hint_sanitizes_the_new_id(project, capsys, monkeypatch):
     _add_epic(project, capsys)
     from ccpr.engine.workitems.files import FilesWorkItemProvider

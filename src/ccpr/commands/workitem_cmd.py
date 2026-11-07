@@ -144,8 +144,17 @@ def _run_item_add(args):
         _print_item(item)
     hint = _missing_field_hint(provider, item, args)
     if hint:
-        print(hint, file=sys.stderr)
+        _print_hint(hint)
     return context.EXIT_OK
+
+
+def _print_hint(hint):
+    """The item exists, so a stderr that is broken (`OSError`, including
+    `BrokenPipeError`) or closed (`ValueError`) must not fail the command."""
+    try:
+        print(hint, file=sys.stderr)
+    except (OSError, ValueError):
+        pass
 
 
 def _missing_field_hint(provider, item, args):
