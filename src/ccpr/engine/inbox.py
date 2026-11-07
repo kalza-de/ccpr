@@ -40,7 +40,6 @@ from ..errors import EngineError
 import dataclasses
 import hashlib
 import os
-import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -50,7 +49,7 @@ from .. import paths as ccpr_paths
 from .. import saferead
 import yaml
 from ..schema import document
-from ..schema.inbox import SUMMARY_MAX_LENGTH, InboxEntry
+from ..schema.inbox import ENTRY_ID_RE, FINGERPRINT_LENGTH, SUMMARY_MAX_LENGTH, InboxEntry
 from ..schema.loader import dump_dataclass
 from .. import atomic
 from ..text_safety import sanitize_for_terminal
@@ -62,8 +61,6 @@ ENTRIES_SUBDIR = INBOX_SUBDIR / "entries"
 REJECTED_SUBDIR = INBOX_SUBDIR / "rejected"
 
 MAX_INCOMING_SIZE = 64 * 1024  # 64 KiB
-FINGERPRINT_LENGTH = 16
-_ENTRY_ID_RE = re.compile(rf"^[0-9a-f]{{{FINGERPRINT_LENGTH}}}$")
 
 CHECK_ENTRIES_COMMAND = f"`ccpr check {ENTRIES_SUBDIR.as_posix()}`"
 
@@ -537,7 +534,7 @@ def mark_seen(project_root):
 
 
 def _entry_path(project_root, entry_id):
-    if not _ENTRY_ID_RE.fullmatch(entry_id):
+    if not ENTRY_ID_RE.fullmatch(entry_id):
         raise InboxEntryError(f"entry id must be {FINGERPRINT_LENGTH} lowercase hex characters, got {entry_id!r}")
     return Path(project_root) / ENTRIES_SUBDIR / f"{entry_id}.md"
 

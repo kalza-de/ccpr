@@ -1,5 +1,6 @@
 """Inbox entry schema: a finding outside an agent's own assignment."""
 
+import re
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -7,6 +8,10 @@ from .jsonschema_annotations import MaxLength
 
 # Filing limit. Not enforced by validate(): `ccpr.engine.inbox.ingest` truncates a longer summary.
 SUMMARY_MAX_LENGTH = 200
+
+# The id form of an entry: its file name stem, which `ccpr inbox resolve` accepts.
+FINGERPRINT_LENGTH = 16
+ENTRY_ID_RE = re.compile(rf"^[0-9a-f]{{{FINGERPRINT_LENGTH}}}$")
 
 
 @dataclass

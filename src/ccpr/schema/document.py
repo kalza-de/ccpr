@@ -10,7 +10,7 @@ from .. import saferead
 import yaml
 from .agent import Agent
 from .frontmatter import FrontmatterError, extract_frontmatter
-from .inbox import InboxEntry
+from .inbox import ENTRY_ID_RE, FINGERPRINT_LENGTH, InboxEntry
 from .invisible import find_invisible_characters
 from .loader import FieldIssue, load_dataclass
 from .step import Step
@@ -232,8 +232,8 @@ def load_step_document(path):
 
 
 def load_inbox_entry_document(path):
-    """Load a file of `.ccpr-state/inbox/entries/`, also enforcing that its
-    `fingerprint` equals the filename stem.
+    """Load a file of `.ccpr-state/inbox/entries/`, also enforcing that the
+    filename stem is an entry id and that `fingerprint` equals it.
 
     This is the one definition of an invalid entry file: `ccpr.engine.inbox`
     lists only files that pass it and `ccpr check` reports the rest. The id an
@@ -241,6 +241,9 @@ def load_inbox_entry_document(path):
     `fingerprint` would make the inbox name an entry `resolve` cannot find.
     Always refuses a symlinked `path`.
     """
+    if not ENTRY_ID_RE.fullmatch(path.stem):
+        reason = f"file name {path.stem!r} is not an entry id ({FINGERPRINT_LENGTH} lowercase hex characters)"
+        return LoadResult(None, None, [Issue(str(path), "fingerprint", reason)])
     result = load_markdown_document(path, InboxEntry, no_follow_symlink=True)
     if not result.ok:
         return result

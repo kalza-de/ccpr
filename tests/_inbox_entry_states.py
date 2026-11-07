@@ -120,6 +120,12 @@ STATES = [
         _write(valid_text("aaaaaaaaaaaaaaaa")),
         "fingerprint: must equal the file name 'badbadbadbadbad0', got 'aaaaaaaaaaaaaaaa'",
     ),
+    State(
+        "name-is-not-an-entry-id",
+        _write(valid_text("foo")),
+        "fingerprint: file name 'foo' is not an entry id (16 lowercase hex characters)",
+        file_name="foo.md",
+    ),
 ]
 
 STATE_PARAMS = [pytest.param(s, id=s.id, marks=[s.skip] if s.skip else []) for s in STATES]
