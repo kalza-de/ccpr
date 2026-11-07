@@ -53,6 +53,7 @@ from ..schema import document
 from ..schema.inbox import SUMMARY_MAX_LENGTH, InboxEntry
 from ..schema.loader import dump_dataclass
 from .. import atomic
+from ..text_safety import sanitize_for_terminal
 from . import gitops
 
 INBOX_SUBDIR = Path(".ccpr-state") / "inbox"
@@ -63,6 +64,8 @@ REJECTED_SUBDIR = INBOX_SUBDIR / "rejected"
 MAX_INCOMING_SIZE = 64 * 1024  # 64 KiB
 FINGERPRINT_LENGTH = 16
 _ENTRY_ID_RE = re.compile(rf"^[0-9a-f]{{{FINGERPRINT_LENGTH}}}$")
+
+CHECK_ENTRIES_COMMAND = f"`ccpr check {ENTRIES_SUBDIR.as_posix()}`"
 
 _LAST_SEEN_SUBPATH = Path("ccpr") / "inbox-last-seen"  # under the git common dir, never committed
 
@@ -362,7 +365,7 @@ def _is_unreadable(project_root, name):
         return True
     try:
         # Not `Path.glob`: it swallows a PermissionError and would read as empty.
-        # `_load_all_entries` still globs, so this check is what catches that case.
+        # `_scan_entries` still globs, so this check is what catches that case.
         with os.scandir(directory):
             pass
     except FileNotFoundError:
@@ -372,27 +375,40 @@ def _is_unreadable(project_root, name):
     return not os.access(directory, os.R_OK | os.X_OK)
 
 
-def _load_all_entries(project_root):
+def _scan_entries(project_root):
+    """`(entries, invalid)` from one pass over `entries/`: the entries that load, and
+    the repo-relative paths of the files that do not, both in file-name order.
+
+    A name matching `*.md` is invalid when `document.load_inbox_entry_document`
+    refuses it (unreadable, not UTF-8, bad frontmatter, bad YAML, schema, a
+    `fingerprint` that is missing or differs from the file name, a symlink, a
+    FIFO, a directory) and is never read through a symlink. Other names are not
+    entries and are ignored. A missing directory is empty; an unreadable one
+    (`unreadable_paths()` names it) yields nothing, as its files would all fail
+    to open for that one cause.
+    """
     try:
         entries_dir = ccpr_paths.verify_state_dir(project_root, "inbox", "entries")
     except (ccpr_paths.UnsafeStatePathError, OSError):
         # Nothing to read here, not raised: callers have no try/except. That the
         # directory is unreadable is reported by `unreadable_paths()`.
-        return []
-    if not entries_dir.is_dir():
-        return []
+        return [], []
+    if not entries_dir.is_dir() or _is_unreadable(project_root, ENTRIES_SUBDIR.name):
+        return [], []
     entries = []
+    invalid = []
     for path in sorted(entries_dir.glob("*.md")):
-        # A symlinked entry file is skipped like a corrupt one, never dereferenced.
-        result = document.load_markdown_document(path, InboxEntry, no_follow_symlink=True)
+        result = document.load_inbox_entry_document(path)
         if result.ok:
             entries.append(result.document)
-    return entries
+        else:
+            invalid.append((ENTRIES_SUBDIR / path.name).as_posix())
+    return entries, invalid
 
 
 def list_entries(project_root, status=None):
-    """Every entry under `entries/`, optionally filtered by `status`."""
-    entries = _load_all_entries(project_root)
+    """Every valid entry under `entries/`, optionally filtered by `status`."""
+    entries, _ = _scan_entries(project_root)
     if status is not None:
         entries = [e for e in entries if e.status == status]
     return entries
@@ -400,8 +416,8 @@ def list_entries(project_root, status=None):
 
 def counts(project_root):
     """`{'open': n, 'high': n, 'new': n, 'incoming': n}`. The first three are over
-    `entries/*.md`; 'incoming' counts the `.md` files still waiting in `incoming/`
-    (read-only: names only, nothing is opened or moved).
+    the valid `entries/*.md`; 'incoming' counts the `.md` files still waiting in
+    `incoming/` (read-only: names only, nothing is opened or moved).
 
     'open'/'high' count open entries only. 'new' counts open entries filed after
     the last-seen marker (`mark_seen()`); with no marker, every open entry is
@@ -409,9 +425,15 @@ def counts(project_root):
 
     A directory that cannot be read counts as empty here; `unreadable_paths()`
     names it, and the key 'unreadable' (that list) is added only when it is not
-    empty, so the counts of a healthy inbox keep their four keys.
+    empty. The key 'invalid' lists the files in `entries/` that are not valid
+    entries (`_scan_entries()`), also only when not empty. A healthy inbox keeps
+    its four keys.
     """
-    open_entries = [e for e in _load_all_entries(project_root) if e.status == "open"]
+    return _counts(project_root, *_scan_entries(project_root))
+
+
+def _counts(project_root, entries, invalid):
+    open_entries = [e for e in entries if e.status == "open"]
     marker = _read_last_seen(project_root)
 
     if marker is None:
@@ -431,20 +453,24 @@ def counts(project_root):
     }
     if unreadable := unreadable_paths(project_root):
         result["unreadable"] = unreadable
+    if invalid:
+        result["invalid"] = invalid
     return result
 
 
 def open_backlog(project_root):
-    """`(open_ids, waiting, unreadable)`: the fingerprints of the open entries, the
-    number of files waiting in `incoming/` and the paths `unreadable_paths()` names.
-    The inbox is empty exactly when there are no open entries, nothing waiting and
-    nothing unreadable; the `inbox` gate criterion and the `requires: [inbox-empty]`
-    start condition both read it here, so neither reads a broken inbox as empty.
-    Raises like `counts()`.
+    """`(open_ids, waiting, unreadable, invalid)`: the fingerprints of the open
+    entries, the number of files waiting in `incoming/`, the paths
+    `unreadable_paths()` names and the invalid files in `entries/`, all from one
+    scan. The inbox is empty exactly when there are no open entries, nothing
+    waiting, nothing unreadable and nothing invalid; the `inbox` gate criterion and
+    the `requires: [inbox-empty]` start condition both read it here, so neither
+    reads a broken inbox as empty. Raises like `counts()`.
     """
-    open_ids = [e.fingerprint for e in list_entries(project_root, status="open")]
-    current = counts(project_root)
-    return open_ids, current["incoming"], current.get("unreadable", [])
+    entries, invalid = _scan_entries(project_root)
+    current = _counts(project_root, entries, invalid)
+    open_ids = [e.fingerprint for e in entries if e.status == "open"]
+    return open_ids, current["incoming"], current.get("unreadable", []), invalid
 
 
 def _count_incoming(project_root):
@@ -464,6 +490,27 @@ def unreadable_notice(counts):
     if not counts.get("unreadable"):
         return None
     return f"inbox: cannot read {', '.join(counts['unreadable'])} -- repair it; the counts above may be too low"
+
+
+def shown_paths(paths):
+    """`paths` joined by `, ` for a plain-text message; file names are free text,
+    so control characters are escaped.
+    """
+    return sanitize_for_terminal(", ".join(paths))
+
+
+def invalid_problem(paths):
+    """`invalid entry <paths> -- see why with <check>`: the start of the messages
+    that name invalid entry files, so each points to the command that says why.
+    """
+    return f"invalid entry {shown_paths(paths)} -- see why with {CHECK_ENTRIES_COMMAND}"
+
+
+def invalid_notice(counts):
+    """The line telling that files in `entries/` are not valid entries, or `None`."""
+    if not counts.get("invalid"):
+        return None
+    return f"inbox: {invalid_problem(counts['invalid'])}, then repair or delete it; the counts above may be too low"
 
 
 def incoming_notice(counts):

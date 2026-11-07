@@ -125,6 +125,10 @@ STATES = [
 STATE_PARAMS = [pytest.param(s, id=s.id, marks=[s.skip] if s.skip else []) for s in STATES]
 
 
+def state_by_id(state_id):
+    return next(s for s in STATES if s.id == state_id)
+
+
 def damage(entries_dir, state, scratch):
     """Create the damaged file in `entries_dir`; returns its repo-relative path."""
     state.build(entries_dir / state.file_name, scratch)
@@ -132,6 +136,8 @@ def damage(entries_dir, state, scratch):
 
 
 def restore_permissions(entries_dir):
+    if entries_dir.is_dir():
+        entries_dir.chmod(0o755)
     for path in entries_dir.glob("*.md"):
         if not path.is_symlink():
             path.chmod(0o644)

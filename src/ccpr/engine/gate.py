@@ -144,7 +144,7 @@ class GateReport:
     attempt: int  # this gate's attempt number (1-based)
     criteria: list  # list[CriterionResult]
     verdict: str | None  # "passed" | "failed" | None (undetermined while any criterion is pending)
-    inbox: dict  # ccpr.engine.inbox.counts()'s {"open": n, "high": n, "new": n, "incoming": n}, plus "unreadable" when set
+    inbox: dict  # ccpr.engine.inbox.counts()'s {"open": n, "high": n, "new": n, "incoming": n}, plus "unreadable" and "invalid" when set
     # Whether this call closed the run (a passed DoD, or a passed phase gate with
     # an end:/handoff: outcome). Always False from evaluate().
     closed: bool = False
@@ -455,10 +455,12 @@ def _evaluate_read_only(run_state, project_root):
 
 
 def _evaluate_inbox(criterion_id, project_root):
-    open_ids, incoming, unreadable = inbox.open_backlog(project_root)
+    open_ids, incoming, unreadable, invalid = inbox.open_backlog(project_root)
     problems = []
     if unreadable:
         problems.append(f"cannot read {', '.join(unreadable)} -- repair it")
+    if invalid:
+        problems.append(f"{inbox.invalid_problem(invalid)}, then repair or delete it")
     if open_ids:
         problems.append(f"{len(open_ids)} open: {', '.join(open_ids)}")
     if incoming:

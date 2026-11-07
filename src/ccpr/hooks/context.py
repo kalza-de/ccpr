@@ -231,6 +231,10 @@ def inbox_summary_line(project_root):
         parts.append(f"Inbox: {notice}")
     if counts.get("unreadable"):
         parts.append(f"inbox unavailable: cannot read {', '.join(counts['unreadable'])} -- repair it")
+    if counts.get("invalid"):
+        parts.append(
+            f"inbox invalid entry: {inbox.shown_paths(counts['invalid'])} -- see why with {inbox.CHECK_ENTRIES_COMMAND}"
+        )
     return " | ".join(parts) or None
 
 

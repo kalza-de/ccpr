@@ -46,6 +46,8 @@ def _run_show(args):
         print(f"inbox: open={counts['open']} high={counts['high']} new={counts['new']}")
         if warning := inbox_mod.unreadable_notice(counts):
             print(warning)
+        if warning := inbox_mod.invalid_notice(counts):
+            print(warning)
         if notice := inbox_mod.incoming_notice(counts):
             print(notice)
         for entry in entries:

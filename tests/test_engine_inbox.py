@@ -912,7 +912,62 @@ def test_open_backlog_returns_the_unreadable_paths_as_its_third_value(project):
     (project / ".ccpr-state" / "inbox").mkdir(parents=True)
     (project / ".ccpr-state" / "inbox" / "incoming").write_text("a file", encoding="utf-8")
 
-    assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/incoming"])
+    assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/incoming"], [])
+
+
+def _write_entry_file(project, name, text):
+    entries = project / ".ccpr-state" / "inbox" / "entries"
+    entries.mkdir(parents=True, exist_ok=True)
+    (entries / name).write_text(text, encoding="utf-8")
+
+
+_ENTRY = (
+    "---\ntimestamp: 2026-09-24T10:00:00+02:00\nsource:\n  agent: dev\nkind: bug\nseverity: low\n"
+    "location: a.py:1\nsummary: s\nfingerprint: {fingerprint}\n---\n"
+)
+
+
+def test_open_backlog_returns_the_invalid_files_as_its_fourth_value(project):
+    _write_entry_file(project, "0123456789abcdef.md", _ENTRY.format(fingerprint="0123456789abcdef"))
+    _write_entry_file(project, "broken.md", "not an entry")
+
+    assert inbox.open_backlog(project) == (
+        ["0123456789abcdef"],
+        0,
+        [],
+        [".ccpr-state/inbox/entries/broken.md"],
+    )
+
+
+def test_counts_carry_the_invalid_files_only_when_there_are_some(project):
+    _write_entry_file(project, "0123456789abcdef.md", _ENTRY.format(fingerprint="0123456789abcdef"))
+    assert "invalid" not in inbox.counts(project)
+
+    _write_entry_file(project, "broken.md", "not an entry")
+
+    assert inbox.counts(project)["invalid"] == [".ccpr-state/inbox/entries/broken.md"]
+
+
+def test_list_entries_leaves_out_a_file_whose_fingerprint_differs_from_its_name(project):
+    _write_entry_file(project, "0123456789abcdef.md", _ENTRY.format(fingerprint="fedcba9876543210"))
+
+    assert inbox.list_entries(project) == []
+    assert inbox.counts(project)["open"] == 0
+
+
+def test_counts_and_open_backlog_read_each_entry_file_once(project, monkeypatch):
+    _write_entry_file(project, "0123456789abcdef.md", _ENTRY.format(fingerprint="0123456789abcdef"))
+    _write_entry_file(project, "broken.md", "not an entry")
+    reads = []
+    real = inbox.document.load_inbox_entry_document
+    monkeypatch.setattr(inbox.document, "load_inbox_entry_document", lambda path: reads.append(path.name) or real(path))
+
+    inbox.counts(project)
+    counted, reads[:] = sorted(reads), []
+    inbox.open_backlog(project)
+
+    assert counted == ["0123456789abcdef.md", "broken.md"]
+    assert sorted(reads) == counted
 
 
 def test_counts_of_a_healthy_inbox_has_exactly_the_four_keys(project):
@@ -927,6 +982,6 @@ def test_readers_name_an_unsearchable_inbox_instead_of_raising(project):
     try:
         assert inbox.list_entries(project) == []
         assert inbox.counts(project)["unreadable"] == [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"]
-        assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"])
+        assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"], [])
     finally:
         base.chmod(0o755)

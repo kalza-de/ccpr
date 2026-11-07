@@ -149,16 +149,19 @@ def test_inbox_triage_declares_no_requires():
     assert "requires" not in yaml.safe_load(extract_frontmatter(text).text)
 
 
-def test_a_malformed_entry_file_is_skipped_like_the_inbox_gate_does_and_the_start_proceeds(tmp_path):
+def test_a_malformed_entry_file_stops_the_start_like_it_fails_the_inbox_gate(tmp_path):
     project_root = _project(tmp_path)
     entries = project_root / ".ccpr-state" / "inbox" / "entries"
     entries.mkdir(parents=True)
     (entries / "abc.md").write_text("---\nkind: bug\n---\nbroken\n", encoding="utf-8")
     commit_all(project_root, "a malformed entry")
+    head = git(project_root, "rev-parse", "HEAD")
 
     result = run_ccpr(project_root, "runs", "start", "needs-empty-inbox")
 
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == 1
+    assert "but found an invalid entry .ccpr-state/inbox/entries/abc.md" in result.stderr
+    _assert_nothing_written(project_root, head)
 
 
 def test_an_unreadable_last_seen_marker_stops_the_start_with_exit_1_and_nothing_written(tmp_path):

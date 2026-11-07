@@ -319,11 +319,16 @@ def _enforce_work_item_mode(mode, work_item):
 def _enforce_requires(recipe, project_root):
     if "inbox-empty" not in (recipe.requires or []):
         return
-    open_ids, waiting, unreadable = inbox.open_backlog(project_root)
+    open_ids, waiting, unreadable, invalid = inbox.open_backlog(project_root)
     if unreadable:
         raise InboxNotEmptyError(
             f"recipe {recipe.id!r} starts only with an empty inbox, but cannot read "
             f"{', '.join(unreadable)} -- repair it, then start again"
+        )
+    if invalid:
+        raise InboxNotEmptyError(
+            f"recipe {recipe.id!r} starts only with an empty inbox, but found an "
+            f"{inbox.invalid_problem(invalid)}, repair or delete it, then start again"
         )
     if open_ids or waiting:
         raise InboxNotEmptyError(
