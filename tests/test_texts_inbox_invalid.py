@@ -115,7 +115,7 @@ PINS = [
         "since `git rm` loses the entry's decision",
         "This is an exception to editing nothing under `.ccpr-state/`",
         "the engine has no command for it",
-        "`ccpr inbox ingest` commits a deletion",
+        "`ccpr inbox ingest` commits a deletion or a repair",
     ),
     # handbook: commands.md
     *_pins(
@@ -187,10 +187,10 @@ PINS = [
     ),
     *_pins(
         COMMANDS,
-        "The commit also takes a deletion under `entries/`",
+        "The commit also takes a deletion or a repair under `entries/`",
         "### `ccpr inbox mark-seen`",
-        "The commit also takes a deletion under `entries/`",
-        "so deleting an invalid entry file is committed by the next `ingest`",
+        "The commit also takes a deletion or a repair under `entries/`",
+        "so deleting or repairing an invalid entry file is committed by the next `ingest`",
     ),
     # handbook: backlog-review
     *_pins(
@@ -213,7 +213,7 @@ PINS = [
         "`ccpr inbox` names the same path",
         f"Run {CHECK} for the reason",
         "repair or delete the file",
-        "run `ccpr inbox ingest` to commit a deletion",
+        "run `ccpr inbox ingest` to commit a deletion or a repair",
         "and gate again",
         "the failure counts as an attempt like an open entry",
     ),
@@ -240,7 +240,7 @@ PINS = [
         "`backlog-review` does not start",
         f"{CHECK} says why",
         "This is an exception to the rule that nothing under `.ccpr-state/` is edited by hand: repair or delete the file",
-        "A deletion stays uncommitted until the next `ccpr inbox ingest`",
+        "A deletion or a repair stays uncommitted until the next `ccpr inbox ingest`",
         "which commits it in its `chore(ccpr): inbox ingest` commit",
     ),
 ]

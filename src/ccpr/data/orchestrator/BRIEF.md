@@ -122,7 +122,7 @@ means restore the file's valid form, or delete it; a decision on an entry
 During a merge in progress, finish the merge as `docs/handbook/storage.md` says
 (`--ours` or `--theirs`, `git add`, commit), since `git rm` loses the entry's
 decision. This is an exception to editing nothing under `.ccpr-state/`: the
-engine has no command for it. `ccpr inbox ingest` commits a deletion.
+engine has no command for it. `ccpr inbox ingest` commits a deletion or a repair.
 
 Each entry is a new `.ccpr-state/inbox/incoming/<uuid>.md` file,
 frontmatter only: `timestamp` (ISO 8601, with a UTC offset),

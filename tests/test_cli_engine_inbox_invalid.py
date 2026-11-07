@@ -574,16 +574,22 @@ def test_deleting_the_file_as_the_start_refusal_says_lets_the_start_through(proj
 def test_repairing_the_file_as_the_message_says_reads_it_as_an_open_entry_again(project, state_id):
     state = state_by_id(state_id)
     path = project.damage(state)
+    tracked = _track(project, path)
     assert run(project.root, "inbox", "--json").returncode == 0
 
     (project.root / path).chmod(0o644)
     (project.root / path).write_text(valid_text(), encoding="utf-8")
     plain = run(project.root, "inbox")
     start = run(project.root, "runs", "start", "backlog-review")
+    ingest = run(project.root, "inbox", "ingest")
 
     assert plain.stdout.splitlines()[0] == "inbox: open=1 high=0 new=1"
     assert "invalid" not in plain.stdout
     assert "invalid entry" not in start.stderr
+    assert ingest.returncode == 0, ingest.stderr
+    if tracked:
+        assert git(project.root, "log", "-1", "--format=%s") == "chore(ccpr): inbox ingest\n"
+        assert git(project.root, "show", f"HEAD:{path}") == valid_text()
 
 
 def _conflict(project):

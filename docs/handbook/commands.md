@@ -962,7 +962,7 @@ Turns each `*.md` file in `incoming/` into an entry in one commit
   text stays in the body).
 
 Exits `1` if any file was rejected (each named with its reason). If the commit
-fails, repeat the command. The commit also takes a deletion under `entries/`, so deleting an invalid
+fails, repeat the command. The commit also takes a deletion or a repair under `entries/`, so deleting or repairing an invalid
 entry file is committed by the next `ingest`.
 
 If `incoming/` cannot be read (a symlink, a file, or no permission), it exits `1` with

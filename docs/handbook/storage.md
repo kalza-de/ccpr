@@ -110,7 +110,7 @@ per write, containing only the files that write touched. ccpr never pushes.
 `fingerprint` is missing or differs from its file name, is not an entry: `ccpr inbox`
 names it, the `inbox` gate fails and `backlog-review` does not start. `ccpr check
 .ccpr-state/inbox/entries` says why. This is an exception to the rule that
-nothing under `.ccpr-state/` is edited by hand: repair or delete the file. A deletion
+nothing under `.ccpr-state/` is edited by hand: repair or delete the file. A deletion or a repair
 stays uncommitted until the next `ccpr inbox ingest`, which commits it in its
 `chore(ccpr): inbox ingest` commit.
 

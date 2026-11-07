@@ -113,7 +113,7 @@ entry: read it back with `ccpr inbox --all --json` (`reference` or `reason`).
 - **The `inbox` check fails with `invalid entry <path>`.** A file in `entries/` is not a valid
   entry, so it is not listed. `ccpr inbox` names the same path. Run
   `ccpr check .ccpr-state/inbox/entries` for the reason, repair or delete the file, run
-  `ccpr inbox ingest` to commit a deletion, and gate again; the failure counts as an attempt like an open entry.
+  `ccpr inbox ingest` to commit a deletion or a repair, and gate again; the failure counts as an attempt like an open entry.
 - **A fix does not belong here.** If a finding needs a fix, make it a bug
   item and run `bugfix` later.
 - **An open entry makes the `inbox` check fail.** If you have not judged the
