@@ -347,8 +347,10 @@ def _bump_occurrence(entry_path):
 def unreadable_paths(project_root):
     """The repo-relative paths of the inbox directories that cannot be read, in the
     order entries, incoming. A directory is unreadable when something exists at its
-    path and it is a symlink (or behind one), not a directory, or cannot be listed.
-    A path that does not exist at all is not unreadable: it means empty.
+    path and it is a symlink (or behind one), not a directory, cannot be listed, or
+    lacks read or search permission (a directory that lists fine can still hold
+    files that cannot be opened). A path that does not exist at all is not
+    unreadable: it means empty.
     """
     return [subdir.as_posix() for subdir in (ENTRIES_SUBDIR, INCOMING_SUBDIR) if _is_unreadable(project_root, subdir.name)]
 
@@ -360,12 +362,14 @@ def _is_unreadable(project_root, name):
         return True
     try:
         # Not `Path.glob`: it swallows a PermissionError and would read as empty.
+        # `_load_all_entries` still globs, so this check is what catches that case.
         with os.scandir(directory):
-            return False
+            pass
     except FileNotFoundError:
         return False
     except OSError:
         return True
+    return not os.access(directory, os.R_OK | os.X_OK)
 
 
 def _load_all_entries(project_root):

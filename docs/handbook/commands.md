@@ -914,8 +914,8 @@ Lists findings and prints `inbox: open=N high=N new=N` (plus a line when files
 wait in `incoming/`). `--all` includes resolved entries. `--json`: `counts`,
 `entries`. Read-only.
 
-An inbox directory that cannot be read (`entries/` or `incoming/` is a symlink or a file, or has no
-permission; so is a symlinked `inbox/`) is named on a line after the counts:
+An inbox directory that cannot be read (`entries/` or `incoming/` is a symlink or a file, or lacks read or
+search permission, even when it can still be listed; so is a symlinked `inbox/`) is named on a line after the counts:
 `inbox: cannot read <paths> -- repair it; the counts above may be too low`. The exit code stays `0`, and
 `counts` in `--json` then has an `unreadable` list of the paths. A healthy inbox has no such key. A
 directory that does not exist counts as empty.

@@ -33,6 +33,7 @@ Details go here.
 
 NEEDS_ROOT_SKIP = pytest.mark.skipif(os.geteuid() == 0, reason="root can read a chmod 000 directory")
 
+# "chmod444": can be listed, but not searched, so the files behind it cannot be opened.
 # (directory, how it is broken) -> the unreadable paths in the order entries, incoming
 CASES = [
     pytest.param("entries", "symlink", [ENTRIES], id="entries-symlink"),
@@ -43,6 +44,8 @@ CASES = [
     pytest.param("incoming", "chmod", [INCOMING], id="incoming-chmod", marks=NEEDS_ROOT_SKIP),
     pytest.param("inbox", "symlink", [ENTRIES, INCOMING], id="inbox-symlink"),
     pytest.param("inbox", "chmod", [ENTRIES, INCOMING], id="inbox-chmod", marks=NEEDS_ROOT_SKIP),
+    pytest.param("entries", "chmod444", [ENTRIES], id="entries-chmod444", marks=NEEDS_ROOT_SKIP),
+    pytest.param("incoming", "chmod444", [INCOMING], id="incoming-chmod444", marks=NEEDS_ROOT_SKIP),
 ]
 INCOMING_CASES = [c for c in CASES if c.values[0] != "entries"]
 
@@ -86,7 +89,7 @@ class Inbox:
             shutil.rmtree(self.target)
             self.target.write_text("not a directory", encoding="utf-8")
         else:
-            self.target.chmod(0)
+            self.target.chmod(0o444 if how == "chmod444" else 0)
             self._restore.append(self.target)
 
     def repair(self):
@@ -169,6 +172,24 @@ def test_a_missing_inbox_does_not_stop_the_backlog_review_start(project):
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.parametrize("name", ["entries", "incoming"])
+@pytest.mark.parametrize("mode", [0o555, 0o755])
+@NEEDS_ROOT_SKIP
+def test_a_directory_with_read_and_search_permission_stays_readable_without_a_warning(project, name, mode):
+    project.seed(name)
+    target = project.base / name
+    target.chmod(mode)
+    project._restore.append(target)
+
+    plain = run_ccpr(project.root, "inbox")
+    shown = json.loads(run_ccpr(project.root, "inbox", "--json").stdout)
+
+    assert plain.returncode == 0
+    assert "cannot read" not in plain.stdout
+    assert "unreadable" not in shown["counts"]
+    assert shown["counts"]["open" if name == "entries" else "incoming"] == 1
+
+
 # --- ccpr inbox / ccpr status ---------------------------------------------
 
 
@@ -229,6 +250,14 @@ def test_the_warning_prints_no_error_text_or_home_path(project, name, how, paths
 # --- the gate -------------------------------------------------------------
 
 
+def _cannot_read_detail(paths, how):
+    """The gate detail; a directory that lists (mode 444) still shows what waits in it."""
+    detail = f"cannot read {', '.join(paths)} -- repair it"
+    if how == "chmod444" and paths == [INCOMING]:
+        detail += "; 1 waiting in incoming/ -- run `ccpr inbox ingest`"
+    return detail
+
+
 def _gate(inbox):
     result = run_ccpr(inbox.root, "gate-manual", "--judge", "exit[1]=pass", "--non-interactive", "--json")
     return result, json.loads(result.stdout)
@@ -244,7 +273,7 @@ def test_gate_fails_on_the_inbox_criterion_naming_the_paths_and_records_the_atte
     assert report["verdict"] == "failed"
     inbox_result = next(c for c in report["criteria"] if c["type"] == "inbox")
     assert inbox_result["status"] == "fail"
-    assert inbox_result["detail"] == f"cannot read {', '.join(paths)} -- repair it"
+    assert inbox_result["detail"] == _cannot_read_detail(paths, how)
     status = json.loads(run_ccpr(project.root, "status", "--json").stdout)
     assert status["gate_attempts"] == before + 1
     assert inbox_result["id"] in status["last_gate"]["failed"]
@@ -259,7 +288,7 @@ def test_plain_gate_shows_the_inbox_criterion_failing_with_the_paths(project, na
     result = run_ccpr(project.root, "gate", "--non-interactive", "--json")
 
     inbox_result = next(c for c in json.loads(result.stdout)["criteria"] if c["type"] == "inbox")
-    assert (inbox_result["status"], inbox_result["detail"]) == ("fail", f"cannot read {', '.join(paths)} -- repair it")
+    assert (inbox_result["status"], inbox_result["detail"]) == ("fail", _cannot_read_detail(paths, how))
 
 
 def test_gate_puts_the_cannot_read_problem_before_the_open_entries(project):
