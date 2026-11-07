@@ -108,6 +108,16 @@ def test_transfer_adds_the_flags_only_when_the_human_chose_them_and_omits_an_emp
     assert "and omits a flag the human left empty." in text
 
 
+def test_transfer_parenthetical_directly_follows_the_command_and_the_flag_sentence_comes_after_resolve():
+    text = TRANSFER_1()
+
+    assert (
+        "--body-file <file>` (the planning agent may do this too; the file holds the finding's summary,"
+        " location and the entry id). Then `ccpr inbox resolve <entry-id> --ref <item-id>`."
+    ) in text
+    assert text.index("`ccpr inbox resolve <entry-id> --ref <item-id>`.") < text.index("The command carries")
+
+
 # -- triage/reproduce.md, change_request ---------------------------------------------------
 
 

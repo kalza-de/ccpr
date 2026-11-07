@@ -10,11 +10,11 @@ orchestrator in the main session: subagents do not run
 `ccpr inbox resolve`.
 
 1. **Work item**: `ccpr item add --type <type> --title "<title>" --priority <priority> [--parent <epic-id>] [--milestone "<name>"] --body-file <file>`
-   The command carries `--parent <epic-id>` and `--milestone "<name>"` when the human chose them
-   and omits a flag the human left empty.
    (the planning agent may do this too; the file holds the finding's
    summary, location and the entry id). Then
    `ccpr inbox resolve <entry-id> --ref <item-id>`.
+   The command carries `--parent <epic-id>` and `--milestone "<name>"` when the human chose them
+   and omits a flag the human left empty.
 2. **Instinct**: write and commit it as described in step 3 of
    `retro/reflect` (agent `MEMORY.md` under `## Instincts` or
    `.claude/rules/<topic>.md`, its own commit with an `Instinct:`
