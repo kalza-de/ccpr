@@ -234,10 +234,11 @@ be in its own `team`).
 - **Paths:** exactly those files, or every `.md` under a directory; resolver and
   work-item cross-checks are skipped.
 - **Inbox entries:** `ccpr check .ccpr-state/inbox/entries` is the command the inbox messages name for an
-  invalid entry file. It reports every `*.md` in `entries/` that the inbox does not list, each with the file
-  and the reason, and exits `1`. Such a file cannot be loaded as an entry (bad YAML, a schema problem,
-  conflict markers, not UTF-8, no permission to read it, a symlink, a directory, a FIFO), has no
-  `fingerprint`, or has a `fingerprint` that differs from its file name. It never waits on a FIFO.
+  invalid entry file. It reports every `*.md` directly in `entries/` that the inbox does not list, each with the
+  file and the reason, and exits `1`. It also reports a `*.md` in a subdirectory of `entries/`, which the inbox
+  never lists, as `cannot determine file kind`. A file directly in `entries/` is invalid when it cannot be loaded as an entry (bad YAML, a schema
+  problem, conflict markers, not UTF-8, no permission to read it, a symlink, a directory, a FIFO), has a file name that is not
+  16 lowercase hex characters, has no `fingerprint`, or has a `fingerprint` that differs from its file name. It never waits on a FIFO.
 - **Malformed constitution lines:** a run without paths warns once per malformed
   rule line in `.claude/rules/constitution.md`, and the subagent context names
   the skipped lines; a malformed rule line is a list item (`-`, `*` or `+`
@@ -940,7 +941,7 @@ after any `cannot read` line:
 `` inbox: invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it; the counts above may be too low ``.
 The exit code stays `0`, and `counts` in `--json` then has an `invalid` list of the paths, only when there are some.
 A name matching `*.md` is invalid when it cannot be loaded as an entry (a symlink, a directory and a FIFO included),
-or its `fingerprint` is missing or differs from the file name. Other names such as `.gitkeep` are ignored. Repairing
+or its name is not 16 lowercase hex characters, or its `fingerprint` is missing or differs from the file name. Other names such as `.gitkeep` are ignored. Repairing
 or deleting the file is an exception to editing nothing under `.ccpr-state/` by hand: `ccpr check .ccpr-state/inbox/entries` says why
 it is invalid, and there is no command for the repair.
 
