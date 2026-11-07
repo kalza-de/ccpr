@@ -14,6 +14,7 @@ for the human.
    proposal said; an entry they leave open stays open and keeps the gate
    from passing.
    They also decide a work item's epic and milestone, and may leave either empty.
+   With no open epic and no unreleased milestone it asks nothing about them.
 3. Note each decision (target; for a work item type, priority, epic and milestone (either may be empty); for a
    constitution rule the sentence and whether it is a Must or Should rule,
    as the human worded it) so the next step carries out exactly that.

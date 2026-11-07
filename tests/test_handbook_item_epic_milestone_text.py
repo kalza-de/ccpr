@@ -153,6 +153,7 @@ def test_inbox_triage_decide_row_leaves_epic_and_milestone_to_the_human():
 
     assert "For a work item it also shows the epic and the milestone." in row
     assert "You decide both and may leave either empty." in row
+    assert "With neither an open epic nor an unreleased milestone you are not asked about them." in row
 
 
 def test_inbox_triage_transfer_row_passes_only_the_chosen_values_to_item_add():

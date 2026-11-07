@@ -83,6 +83,12 @@ def test_decide_leaves_both_values_to_the_human_who_may_leave_either_empty():
     assert "They also decide a work item's epic and milestone, and may leave either empty." in text
 
 
+def test_decide_asks_nothing_about_epic_and_milestone_when_there_is_no_choice():
+    text = DECIDE(2)
+
+    assert "With no open epic and no unreleased milestone it asks nothing about them." in text
+
+
 def test_decide_notes_the_epic_and_the_milestone_with_the_decision():
     text = DECIDE(3)
 
