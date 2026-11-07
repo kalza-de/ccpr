@@ -991,6 +991,22 @@ or whitespace-only file are refused (exit `2`, nothing created); it is not limit
 to the project directory. Commits `chore(ccpr): item <id> add`
 (`files`) or calls the tracker (`youtrack`).
 
+When the new item is not an epic, `item add` prints at most one hint line on stderr after it created the item.
+The hint names the new item's id and the `ccpr item set` command that sets what is missing:
+
+```
+ccpr item add: hint: <id> has no epic; set one with `ccpr item set <id> --parent <epic-id>`
+ccpr item add: hint: <id> has no milestone; set one with `ccpr item set <id> --milestone <name>`
+ccpr item add: hint: <id> has no epic and no milestone; set them with `ccpr item set <id> --parent <epic-id> --milestone <name>`
+```
+
+The epic is named only if `--parent` was not given and an open epic exists
+(type `epic`, state not `done` or `wont-do`); the milestone only if `--milestone` was not given and an unreleased milestone exists.
+A project with no open epic and no unreleased milestone never sees the hint, and a new item of type `epic` never gets one.
+
+The hint changes neither the exit code nor stdout, plain or `--json`.
+If reading the items or milestones fails, only the hint is dropped: the item stays created and the command exits `0`.
+
 ### `ccpr item show`, `ccpr item list`
 
 ```

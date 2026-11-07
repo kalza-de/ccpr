@@ -85,7 +85,7 @@ is the only branch in the recipe:
 | Outcome | Meaning | What happens |
 | --- | --- | --- |
 | `bug` | Reproducible, a real defect | the run continues with `fix` |
-| `change_request` | Reproducible, but the code does what it was built to do | the orchestrator creates a work item for it (`ccpr item add`, type `task`) and tells you where it landed; the run ends with the result `change-request` |
+| `change_request` | Reproducible, but the code does what it was built to do | the orchestrator first proposes an epic and a milestone and asks you, and you may leave either empty; then creates a work item for it (`ccpr item add`, type `task`, with the epic and milestone you chose) and tells you where it landed; the run ends with the result `change-request` |
 | `not_reproducible` | Not reproduced after a genuine attempt | the note records what was tried; the orchestrator tells you that the run ends unresolved; the result is `rejected` |
 
 The gate checks that the note has its three sections and that a

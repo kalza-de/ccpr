@@ -42,16 +42,16 @@ advise in `sight`.
 | Step | What happens | You |
 | --- | --- | --- |
 | `ingest` | Runs `ccpr inbox ingest` to turn the files in `incoming/` into entries, then lists the open ones. Nothing open means nothing to triage. | Nothing |
-| `sight` | Groups entries that share a location or cause and proposes one target per entry with a one-line reason. `security-master` is asked about every entry of kind `security` or severity `high`; `project-planner` cuts the work items (title, type, priority). | Nothing, this only proposes |
-| `decide` | Shows each entry with its summary, proposed target and reason. | Decide each entry. Your word wins over the proposal. An entry you leave open stays open and blocks the gate. |
-| `transfer` | Carries out exactly what you decided, then closes each entry (table below). | Nothing, unless the orchestrator asks |
+| `sight` | Groups entries that share a location or cause and proposes one target per entry with a one-line reason. `security-master` is asked about every entry of kind `security` or severity `high`; `project-planner` cuts the work items (title, type, priority). For a work item the orchestrator also proposes an epic and a milestone, or `none`, from the open epics and the unreleased milestones; `project-planner` does not. With neither an open epic nor an unreleased milestone it proposes `none` and asks nothing. | Nothing, this only proposes |
+| `decide` | Shows each entry with its summary, proposed target and reason. For a work item it also shows the epic and the milestone. | Decide each entry. Your word wins over the proposal. You decide both and may leave either empty. An entry you leave open stays open and blocks the gate. |
+| `transfer` | Carries out exactly what you decided, then closes each entry (table below). `ccpr item add` gets `--parent` and `--milestone` only for a value you chose. | Nothing, unless the orchestrator asks |
 | `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end; revert an instinct commit if you disagree |
 
 ### The four targets
 
 | Target | What `transfer` does | Entry ends as |
 | --- | --- | --- |
-| Work item | `ccpr item add` (type, title, priority, a body with the finding's summary, location and entry id), then `ccpr inbox resolve <id> --ref <item-id>` | `converted`, `reference` = item id |
+| Work item | `ccpr item add` (type, title, priority, `--parent` and `--milestone` if you chose them, a body with the finding's summary, location and entry id), then `ccpr inbox resolve <id> --ref <item-id>` | `converted`, `reference` = item id |
 | Instinct | Writes a short dated rule into one agent's project memory (`.claude/agent-memory/<agent>/MEMORY.md`, under `## Instincts`) or into `.claude/rules/<topic>.md`, as its own commit with an `Instinct:` trailer, then `ccpr inbox resolve <id> --ref <commit>` | `converted`, `reference` = short commit hash |
 | Constitution rule | Adds `- C<n>: <one sentence>` under `## Must` or `## Should` in `.claude/rules/constitution.md`, in your wording, as its own commit, then `ccpr inbox resolve <id> --ref <commit>` | `converted`, `reference` = short commit hash |
 | Rejected | `ccpr inbox resolve <id> --reject "<reason>"`, the reason in your words | `rejected`, `reason` recorded |
