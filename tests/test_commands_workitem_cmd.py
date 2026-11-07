@@ -1106,16 +1106,15 @@ def test_item_add_with_a_failing_item_listing_still_succeeds_without_a_hint(proj
     def broken(self, **kwargs):
         raise RuntimeError("tracker unreachable")
 
-    monkeypatch.setattr(FilesWorkItemProvider, "list_items", broken)
-
-    exit_code = run_item(project, "add", "--title", "Kept", "--type", "task", "--priority", "low", "--json")
+    with monkeypatch.context() as m:
+        m.setattr(FilesWorkItemProvider, "list_items", broken)
+        exit_code = run_item(project, "add", "--title", "Kept", "--type", "task", "--priority", "low", "--json")
 
     assert exit_code == 0
     captured = capsys.readouterr()
     assert captured.err == ""
     created = json.loads(captured.out)["fields"]
     assert created["title"] == "Kept"
-    monkeypatch.undo()
     assert run_item(project, "show", created["id"]) == 0
 
 
@@ -1128,16 +1127,15 @@ def test_item_add_with_a_failing_milestone_listing_still_succeeds_without_a_hint
     def broken(self):
         raise RuntimeError("tracker unreachable")
 
-    monkeypatch.setattr(FilesWorkItemProvider, "list_milestones", broken)
-
-    exit_code = run_item(project, "add", "--title", "Kept", "--type", "task", "--priority", "low", "--json")
+    with monkeypatch.context() as m:
+        m.setattr(FilesWorkItemProvider, "list_milestones", broken)
+        exit_code = run_item(project, "add", "--title", "Kept", "--type", "task", "--priority", "low", "--json")
 
     assert exit_code == 0
     captured = capsys.readouterr()
     assert captured.err == ""
     created = json.loads(captured.out)["fields"]
     assert created["title"] == "Kept"
-    monkeypatch.undo()
     assert run_item(project, "show", created["id"]) == 0
 
 
