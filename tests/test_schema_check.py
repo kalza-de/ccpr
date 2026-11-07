@@ -109,6 +109,7 @@ def test_check_file_on_a_valid_inbox_entry_has_no_issues(tmp_path):
         "severity: low\n"
         "location: scripts/ccpr/schema/loader.py:42\n"
         "summary: Edge case not covered by the current type check.\n"
+        "fingerprint: deadbeefdeadbeef\n"
         "---\n",
         encoding="utf-8",
     )

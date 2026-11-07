@@ -97,6 +97,8 @@ def check_file(path):
     except UnknownKindError as exc:
         return [document.Issue(str(path), "<kind>", str(exc))]
 
+    if kind == "inbox-entry" and path.parent.name == "entries":
+        return document.load_inbox_entry_document(path).issues
     return _LOADERS[kind](path).issues
 
 

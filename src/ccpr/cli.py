@@ -220,12 +220,13 @@ def _run_check(argv):
                 print(f"ccpr check: error: no such file or directory: {p}", file=sys.stderr)
             return context.EXIT_USAGE_ERROR
 
-        # Keyed by resolved path: dedupes a file reachable via two arguments
-        # while preserving first-seen order.
+        # Keyed by the resolved directory plus the file name, not the resolved
+        # file: dedupes a file reachable via two arguments while preserving
+        # first-seen order, and keeps a symlink apart from the file it points to.
         collected = {}
         for p in given:
             for f in sorted(p.rglob("*.md")) if p.is_dir() else [p]:
-                collected[f.resolve()] = f
+                collected[f.parent.resolve() / f.name] = f
         files = list(collected.values())
         work_item_files = []
     else:
