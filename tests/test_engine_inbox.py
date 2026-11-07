@@ -917,3 +917,16 @@ def test_open_backlog_returns_the_unreadable_paths_as_its_third_value(project):
 
 def test_counts_of_a_healthy_inbox_has_exactly_the_four_keys(project):
     assert set(inbox.counts(project)) == {"open", "high", "new", "incoming"}
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can search a chmod 000 directory")
+def test_readers_name_an_unsearchable_inbox_instead_of_raising(project):
+    base = project / ".ccpr-state" / "inbox"
+    (base / "entries").mkdir(parents=True)
+    base.chmod(0)
+    try:
+        assert inbox.list_entries(project) == []
+        assert inbox.counts(project)["unreadable"] == [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"]
+        assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"])
+    finally:
+        base.chmod(0o755)

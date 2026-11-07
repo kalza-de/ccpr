@@ -42,6 +42,7 @@ CASES = [
     pytest.param("incoming", "file", [INCOMING], id="incoming-file"),
     pytest.param("incoming", "chmod", [INCOMING], id="incoming-chmod", marks=NEEDS_ROOT_SKIP),
     pytest.param("inbox", "symlink", [ENTRIES, INCOMING], id="inbox-symlink"),
+    pytest.param("inbox", "chmod", [ENTRIES, INCOMING], id="inbox-chmod", marks=NEEDS_ROOT_SKIP),
 ]
 INCOMING_CASES = [c for c in CASES if c.values[0] != "entries"]
 

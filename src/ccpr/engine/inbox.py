@@ -356,7 +356,7 @@ def unreadable_paths(project_root):
 def _is_unreadable(project_root, name):
     try:
         directory = ccpr_paths.verify_state_dir(project_root, "inbox", name)
-    except ccpr_paths.UnsafeStatePathError:
+    except (ccpr_paths.UnsafeStatePathError, OSError):
         return True
     try:
         # Not `Path.glob`: it swallows a PermissionError and would read as empty.
@@ -371,7 +371,7 @@ def _is_unreadable(project_root, name):
 def _load_all_entries(project_root):
     try:
         entries_dir = ccpr_paths.verify_state_dir(project_root, "inbox", "entries")
-    except ccpr_paths.UnsafeStatePathError:
+    except (ccpr_paths.UnsafeStatePathError, OSError):
         # Nothing to read here, not raised: callers have no try/except. That the
         # directory is unreadable is reported by `unreadable_paths()`.
         return []
