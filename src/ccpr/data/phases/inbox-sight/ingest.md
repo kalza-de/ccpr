@@ -15,6 +15,9 @@ by the orchestrator directly.
 2. Run `ccpr inbox --json` and keep the open entries (`fingerprint` is the
    entry id, with `kind`, `severity`, `location`, `summary`).
    If `counts.unreadable` is present, repair that path with the human first:
-   the counts may be too low. Only then, if nothing is open, there is
+   the counts may be too low. If `counts.invalid` is present, a file in
+   `entries/` is not a valid entry and the counts may be too low as well: run
+   `ccpr check .ccpr-state/inbox/entries` for the reason, then repair or
+   delete that file with the human first. Only then, if nothing is open, there is
    nothing to triage: say so; only the human's manual confirmation then
    remains at the gate.

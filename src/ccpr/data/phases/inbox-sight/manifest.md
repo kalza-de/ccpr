@@ -51,7 +51,10 @@ The `inbox` criterion fails while any entry is open or a finding waits
 in `incoming/` (a late one, e.g. filed by `security-master` during `sight`),
 and lists the open ids and the number waiting. It also fails while an inbox
 directory cannot be read (a symlink, a file instead of a directory, no
-permission) and then starts with `cannot read <path> -- repair it`. The `manual` criterion is the human's confirmation that every
+permission) and then starts with `cannot read <path> -- repair it`.
+A file in `entries/` that is not a valid entry fails it too, and the detail then names it:
+`` invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it ``.
+The `manual` criterion is the human's confirmation that every
 decision is theirs. No report: each decision lives in its entry's
 `reference` or `reason`, which `ccpr inbox --all --json` shows (the text
 output shows neither).

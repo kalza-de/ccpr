@@ -233,6 +233,11 @@ be in its own `team`).
   `depends_on` problems; `files` provider only).
 - **Paths:** exactly those files, or every `.md` under a directory; resolver and
   work-item cross-checks are skipped.
+- **Inbox entries:** `ccpr check .ccpr-state/inbox/entries` is the command the inbox messages name for an
+  invalid entry file. It reports every `*.md` in `entries/` that the inbox does not list, each with the file
+  and the reason, and exits `1`. Such a file cannot be loaded as an entry (bad YAML, a schema problem,
+  conflict markers, not UTF-8, no permission to read it, a symlink, a directory, a FIFO), has no
+  `fingerprint`, or has a `fingerprint` that differs from its file name. It never waits on a FIFO.
 - **Malformed constitution lines:** a run without paths warns once per malformed
   rule line in `.claude/rules/constitution.md`, and the subagent context names
   the skipped lines; a malformed rule line is a list item (`-`, `*` or `+`
@@ -428,6 +433,10 @@ problem becomes a one-line notice. A
 version the run started under (`--json`: `ccpr_versions` with `installed`,
 `expected`, `run`). Works for a closed run via `--run`. Read-only.
 
+An invalid file in `inbox/entries/` (see [`ccpr inbox`](#ccpr-inbox)) is named on a line after the inbox counters:
+`` inbox: invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it; the counts above may be too low ``.
+The exit code stays `0`, and `--json` carries the paths as `inbox.invalid`, only when there are some.
+
 ### `ccpr next`
 
 ```
@@ -489,6 +498,9 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
   `ccpr runs start inbox-triage` as the way out; see [backlog-review](recipes/backlog-review.md#the-inbox-must-be-empty).
   The same refusal applies while an inbox directory cannot be read; its message names the path, says to
   repair it and start again, and does not name `inbox-triage`.
+  It applies as well while a file in `inbox/entries/` is invalid: the message then reads
+  `` ... but found an invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, repair or delete it, then start again ``
+  and does not name `inbox-triage` either. When an inbox directory cannot be read too, the `cannot read` message comes first.
 - After the commit the item is set `in-progress` and assigned to your tracker
   login. A tracker failure then is reported with the fix; the run stays open.
 - To run again on a closed item, reopen it first with
@@ -624,6 +636,9 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
   directory cannot be read (a symlink, a file instead of a directory, no permission). In the last case
   the detail starts with `cannot read <paths> -- repair it`, and it counts as a failed attempt like an open
   entry. A directory that does not exist counts as empty.
+- The `inbox` criterion also fails while a file in `entries/` is invalid. The detail then contains
+  `` invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it ``
+  after any `cannot read` part and before the open and waiting counts, and it counts as a failed attempt like an open entry.
 - No `--judge` and something pending: prints the report, exit `0`, writes nothing.
 - With `--judge`, every pending criterion must be judged in this one call and
   every judged id must be pending; otherwise nothing is recorded and exit is `2`.
@@ -920,6 +935,15 @@ search permission, even when it can still be listed; so is a symlinked `inbox/`)
 `counts` in `--json` then has an `unreadable` list of the paths. A healthy inbox has no such key. A
 directory that does not exist counts as empty.
 
+A file in `entries/` that is not a valid entry is not listed and not counted. It is named on a line after the counts and
+after any `cannot read` line:
+`` inbox: invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it; the counts above may be too low ``.
+The exit code stays `0`, and `counts` in `--json` then has an `invalid` list of the paths, only when there are some.
+A name matching `*.md` is invalid when it cannot be loaded as an entry (a symlink, a directory and a FIFO included),
+or its `fingerprint` is missing or differs from the file name. Other names such as `.gitkeep` are ignored. Repairing
+or deleting the file is an exception to editing nothing under `.ccpr-state/` by hand: `ccpr check .ccpr-state/inbox/entries` says why
+it is invalid, and there is no command for the repair.
+
 ### `ccpr inbox ingest`
 
 ```
@@ -937,7 +961,8 @@ Turns each `*.md` file in `incoming/` into an entry in one commit
   text stays in the body).
 
 Exits `1` if any file was rejected (each named with its reason). If the commit
-fails, repeat the command.
+fails, repeat the command. The commit also takes a deletion under `entries/`, so deleting an invalid
+entry file is committed by the next `ingest`.
 
 If `incoming/` cannot be read (a symlink, a file, or no permission), it exits `1` with
 `error: cannot read <path> -- repair it; nothing was ingested` and touches nothing. A missing `incoming/`

@@ -106,6 +106,14 @@ per write, containing only the files that write touched. ccpr never pushes.
 | `.ccpr-state/inbox/entries/<fingerprint>.md` | One validated, de-duplicated finding. The id is a 16-character hash. | `ccpr inbox ingest`, `ccpr inbox resolve` |
 | `.ccpr-state/inbox/rejected/<name>.md` and `<name>.md.reason` | A malformed finding and why it was rejected. Nothing is dropped silently. | `ccpr inbox ingest` |
 
+**Invalid entry files.** An `entries/*.md` that cannot be loaded as an entry, or whose
+`fingerprint` is missing or differs from its file name, is not an entry: `ccpr inbox`
+names it, the `inbox` gate fails and `backlog-review` does not start. `ccpr check
+.ccpr-state/inbox/entries` says why. This is an exception to the rule that
+nothing under `.ccpr-state/` is edited by hand: repair or delete the file. A deletion
+stays uncommitted until the next `ccpr inbox ingest`, which commits it in its
+`chore(ccpr): inbox ingest` commit.
+
 A closed run stays in `runs/` with `status: closed`. Commit subjects follow
 `chore(ccpr): <run id> <event>` for run files, `chore(ccpr): item <id> add|set`
 for work items (with the `files` provider `ask`, `resolve`, `accept` and
@@ -304,6 +312,11 @@ Three kinds of file can conflict when branches meet:
   by hand, keep the entries of both lists, `git add` it and finish the merge.
 - Inbox entries with the same fingerprint on both branches: keep one file and
   set `occurrences` to the sum.
+- An inbox entry changed differently on both branches: git leaves conflict markers
+  in the file and the engine refuses to write until the merge is finished. Finish
+  it per file (`git checkout --ours -- <file>` or `--theirs`, then `git add` and
+  `git commit`). A file committed with its markers still in it is an invalid entry:
+  the `inbox` gate and the start of `backlog-review` refuse until you repair or delete it.
 - A run file edited on both branches: keep the frontmatter of the branch whose
   run is further along. Until then every command naming that run reports
   `resolve the merge conflict in <file>`.

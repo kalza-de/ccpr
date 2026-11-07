@@ -35,7 +35,8 @@ directory) for every engine interaction: `status`,
 (add `--judge` when judging, see below), `decide`, `inbox`. Read its `--json`
 output rather than parsing prose. Never edit anything under
 `.ccpr-state/` directly -- it holds the engine's own
-files, not yours to hand-edit, even to "fix" something quickly. Step documents
+files, not yours to hand-edit, even to "fix" something quickly (an
+exception is an invalid inbox entry file, see the inbox paragraph below). Step documents
 are read with Read by the path `ccpr next --json` gives. The main session has no Grep or Glob tool.
 `.ccpr-state/` and `.ccpr-local/` are tracked project files, committed
 with the project. The engine commits every write of `.ccpr-state/` itself,
@@ -110,6 +111,13 @@ it again. Run it whenever an agent's step
 returns, and again before a gate; `ccpr inbox` then lists what is open. It
 only reads and never ingests by itself, which is also why a subagent may run
 it while only you may run `ingest`.
+
+When `ccpr inbox`, `ccpr status` or a gate names an invalid entry file
+(`invalid entry <paths> -- see why with ...`), a file in `entries/` is not a
+valid entry and the counts may be too low. Run the `ccpr check` command it
+prints for the reason, then repair or delete that file with the human. This is
+an exception to editing nothing under `.ccpr-state/`: the engine has no
+command for it. `ccpr inbox ingest` commits a deletion.
 
 Each entry is a new `.ccpr-state/inbox/incoming/<uuid>.md` file,
 frontmatter only: `timestamp` (ISO 8601, with a UTC offset),

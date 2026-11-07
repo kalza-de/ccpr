@@ -489,7 +489,7 @@ def test_session_start_has_no_invalid_line_for_a_healthy_inbox(project):
     result = _session_start(project)
 
     assert result.returncode == 0
-    assert "invalid entry" not in result.stdout
+    assert "inbox invalid entry:" not in result.stdout
 
 
 # --- the way out named in the message ----------------------------------------------

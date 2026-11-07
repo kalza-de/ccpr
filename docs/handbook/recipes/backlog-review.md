@@ -30,6 +30,8 @@ Run [inbox-triage](inbox-triage.md), then start `backlog-review` again. The engi
 
 The refusal also holds while an inbox directory cannot be read (a symlink, a file instead of a directory, no permission). The message then ends `but cannot read <paths> -- repair it, then start again` and does not send you to inbox triage, because that run could not read the inbox either. Repair the path, then start `backlog-review` again.
 
+The refusal holds as well while a file in `inbox/entries/` is not a valid entry. The message then reads `` but found an invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, repair or delete it, then start again `` and does not send you to inbox triage, because triage does not list an invalid file. When a directory cannot be read as well, the `cannot read` message comes first. Run the `ccpr check` command for the reason, repair or delete the file, then start `backlog-review` again.
+
 ## What happens
 
 The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.
