@@ -100,10 +100,13 @@ then continues with its assigned step.
 
 A filed finding sits in `incoming/` until you run `ccpr inbox ingest`,
 which validates and deduplicates it into an entry (a malformed file is
-moved to `rejected/` with a reason). When `ingest` exits non-zero it
-rejected at least one file and names each with its reason: fix each
+moved to `rejected/` with a reason). When `ingest` exits 1 and lists files
+it rejected at least one file and names each with its reason: fix each
 rejected file per its reason and file it again as a new file in
-`incoming/` (agents cannot edit `rejected/`). Run it whenever an agent's step
+`incoming/` (agents cannot edit `rejected/`). When `ingest` exits 1 with an
+error naming an inbox path (`cannot read <path> -- repair it; nothing was
+ingested`), nothing was ingested: repair that path with the human and run
+it again. Run it whenever an agent's step
 returns, and again before a gate; `ccpr inbox` then lists what is open. It
 only reads and never ingests by itself, which is also why a subagent may run
 it while only you may run `ingest`.

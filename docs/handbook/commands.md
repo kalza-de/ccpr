@@ -67,7 +67,8 @@ after the program name. A warning that does not change the exit code is
 `<prog>: warning: <message>`. A command whose result is a report on stdout exits `1`
 without an `error:` line when the report is a failure: a `gate` that records a
 `failed` verdict, `check` with findings, `inbox ingest` with rejected files, and a
-failed `sprint run`. With no open run, a run file that does not load is
+failed `sprint run`. `inbox ingest` with an unreadable `incoming/` ends with the
+`error:` form instead, naming the path. With no open run, a run file that does not load is
 an error (exit `1`), not "no open run": the message names the file, its load
 error and the hint `ccpr runs abandon <run> --reason <why>`. This also holds for
 the run file of an already closed run, and `ccpr runs abandon` deletes such a file.
@@ -417,7 +418,8 @@ ccpr status [--project <dir>] [--run <run-id>] [--json]
 Snapshot of the run: id, recipe and version, phase and iteration, base commits,
 effective team, status, next action, open decisions, deferred items, gate
 attempts, last verdict, how the run was selected, inbox counters (and a line when
-files wait in `incoming/`), and for a run with an epic the epic, its open items
+files wait in `incoming/`, and a line naming an inbox directory that cannot be read;
+`--json` carries those paths as `inbox.unreadable`), and for a run with an epic the epic, its open items
 and overdue milestones. For a work item that is not an epic, `--json` has
 `work_item` with `id`, `title`, `type` and `state` (and `mirror_notice` when there
 is one), and the text has the line `work item: <id> <title> (<state>)`. A tracker
@@ -485,6 +487,8 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
   inbox entry is open or a finding waits in `incoming/`; nothing is written or committed, also with
   `--at-phase`, and no flag overrides it. The message gives both counts and names
   `ccpr runs start inbox-triage` as the way out; see [backlog-review](recipes/backlog-review.md#the-inbox-must-be-empty).
+  The same refusal applies while an inbox directory cannot be read; its message names the path, says to
+  repair it and start again, and does not name `inbox-triage`.
 - After the commit the item is set `in-progress` and assigned to your tracker
   login. A tracker failure then is reported with the fix; the run stays open.
 - To run again on a closed item, reopen it first with
@@ -616,6 +620,10 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
 - On a terminal, pending `manual` criteria are prompted `[y/n]` even without
   `--judge`. If a `review` criterion is still pending afterwards, the answers are
   discarded and nothing is recorded.
+- The `inbox` criterion fails while an entry is open, a finding waits in `incoming/`, or an inbox
+  directory cannot be read (a symlink, a file instead of a directory, no permission). In the last case
+  the detail starts with `cannot read <paths> -- repair it`, and it counts as a failed attempt like an open
+  entry. A directory that does not exist counts as empty.
 - No `--judge` and something pending: prints the report, exit `0`, writes nothing.
 - With `--judge`, every pending criterion must be judged in this one call and
   every judged id must be pending; otherwise nothing is recorded and exit is `2`.
@@ -906,6 +914,12 @@ Lists findings and prints `inbox: open=N high=N new=N` (plus a line when files
 wait in `incoming/`). `--all` includes resolved entries. `--json`: `counts`,
 `entries`. Read-only.
 
+An inbox directory that cannot be read (`entries/` or `incoming/` is a symlink or a file, or has no
+permission; so is a symlinked `inbox/`) is named on a line after the counts:
+`inbox: cannot read <paths> -- repair it; the counts above may be too low`. The exit code stays `0`, and
+`counts` in `--json` then has an `unreadable` list of the paths. A healthy inbox has no such key. A
+directory that does not exist counts as empty.
+
 ### `ccpr inbox ingest`
 
 ```
@@ -924,6 +938,10 @@ Turns each `*.md` file in `incoming/` into an entry in one commit
 
 Exits `1` if any file was rejected (each named with its reason). If the commit
 fails, repeat the command.
+
+If `incoming/` cannot be read (a symlink, a file, or no permission), it exits `1` with
+`error: cannot read <path> -- repair it; nothing was ingested` and touches nothing. A missing `incoming/`
+is `ingest: nothing incoming` with exit `0`.
 
 ### `ccpr inbox mark-seen`
 

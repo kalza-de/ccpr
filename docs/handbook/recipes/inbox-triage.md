@@ -104,6 +104,12 @@ entry: read it back with `ccpr inbox --all --json` (`reference` or `reason`).
 - **`ingest` exits `1` when it rejected a file.** The file moved to
   `rejected/` with a `.reason` file. Fix the file as the reason says and file
   it again as a new `*.md` file in `incoming/`, then ingest again.
+- **`ingest` exits `1` with `cannot read <path>`.** `incoming/` is a symlink, a
+  file or has no permission, and nothing was ingested. Repair that path, then
+  ingest again.
+- **The `inbox` check fails with `cannot read <path>`.** An inbox directory is
+  a symlink, a file or has no permission. `ccpr inbox` names the same path.
+  Repair it and gate again; the failure counts as an attempt like an open entry.
 - **A fix does not belong here.** If a finding needs a fix, make it a bug
   item and run `bugfix` later.
 - **An open entry makes the `inbox` check fail.** If you have not judged the

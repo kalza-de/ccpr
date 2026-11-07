@@ -28,6 +28,8 @@ ccpr runs: error: recipe 'backlog-review' starts only with an empty inbox, but 1
 
 Run [inbox-triage](inbox-triage.md), then start `backlog-review` again. The engine does not chain the two. Only the start checks the inbox: findings filed during the run do not block it. A recipe without `requires` starts as before.
 
+The refusal also holds while an inbox directory cannot be read (a symlink, a file instead of a directory, no permission). The message then ends `but cannot read <paths> -- repair it, then start again` and does not send you to inbox triage, because that run could not read the inbox either. Repair the path, then start `backlog-review` again.
+
 ## What happens
 
 The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.

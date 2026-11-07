@@ -22,7 +22,7 @@ Start it by hand when the backlog may have gone stale: `ccpr runs start backlog-
 
 ## Rules
 
-- **It starts only with an empty inbox.** The recipe declares `requires: [inbox-empty]`. `ccpr runs start` refuses while an inbox entry is open or a finding waits in `incoming/`. The refusal also holds with `--at-phase`. The message names the open and the waiting count and `ccpr runs start inbox-triage` as the way out. Run the inbox triage first, then start this recipe again; the engine does not chain the two.
+- **It starts only with an empty inbox.** The recipe declares `requires: [inbox-empty]`. `ccpr runs start` refuses while an inbox entry is open or a finding waits in `incoming/`. The refusal also holds with `--at-phase`. The message names the open and the waiting count and `ccpr runs start inbox-triage` as the way out. Run the inbox triage first, then start this recipe again; the engine does not chain the two. The same start is refused while an inbox directory cannot be read: the message then names the path and says to repair it and start again, not to run inbox triage.
 - **Findings filed during the run do not block it.** Only the start checks the inbox.
 - **No inbox entry is resolved in this run.** Inbox triage does that.
 - **Clear means two checkers agree.** A second, independent `code-reviewer` checks every item proposed for closing. Only on agreement is the item closed without asking.

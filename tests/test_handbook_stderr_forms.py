@@ -30,6 +30,7 @@ PINNED_PHRASES = [
     "A command whose result is a report on stdout exits `1` without an `error:` line when the report is a failure:"
     " a `gate` that records a `failed` verdict, `check` with findings, `inbox ingest` with rejected files,"
     " and a failed `sprint run`.",
+    "`inbox ingest` with an unreadable `incoming/` ends with the `error:` form instead, naming the path.",
     'With no open run, a run file that does not load is an error (exit `1`), not "no open run":',
     "the message names the file, its load error and the hint `ccpr runs abandon <run> --reason <why>`.",
     "This also holds for the run file of an already closed run, and `ccpr runs abandon` deletes such a file.",

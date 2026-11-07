@@ -35,6 +35,9 @@ orchestrator in the main session: subagents do not run
    reason in the human's words.
 5. `ccpr inbox` must now list nothing open, and nothing may wait in
    `incoming/` (it prints a notice if so: `ccpr inbox ingest` first).
+   If it prints `inbox: cannot read <path> -- repair it`, an inbox path
+   cannot be read and the counts may be too low: repair that path with the
+   human first, because the gate fails on it too.
    Only then run `ccpr gate`: with an open entry it cannot pass. Left
    unjudged it exits 0 with a pending verdict, which is not a pass; with
    the manual criterion judged (`ccpr gate-manual`) it records a failed attempt, and three in a
