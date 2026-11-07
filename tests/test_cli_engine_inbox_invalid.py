@@ -567,6 +567,17 @@ def test_deleting_the_file_as_the_start_refusal_says_lets_the_start_through(proj
         assert started.returncode == 0, started.stderr
 
 
+def test_deleting_a_tracked_file_not_yet_ingested_lets_the_start_through(project):
+    path = project.damage(state_by_id("invalid-yaml"))
+    assert _track(project, path)
+
+    _delete(project.root / path)
+    started = run(project.root, "runs", "start", "backlog-review")
+
+    assert git(project.root, "status", "--porcelain", "--", path).startswith(" D ")
+    assert started.returncode == 0, started.stderr
+
+
 @NEEDS_ROOT_SKIP
 @pytest.mark.parametrize(
     "state_id", ["invalid-yaml", "no-frontmatter", "missing-field", "no-fingerprint", "fingerprint-differs-from-the-name", "mode-000"]
