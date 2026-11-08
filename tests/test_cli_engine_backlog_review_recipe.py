@@ -345,6 +345,18 @@ def test_backlog_apply_gate_fails_without_the_report_and_waits_for_the_humans_co
     assert current_phase(project_root) == "backlog-apply"
 
 
+def test_backlog_apply_gate_has_no_read_only_or_unchanged_criterion_so_a_repair_in_a_project_file_needs_no_abandon(tmp_path):
+    project_root = make_real_project(tmp_path)
+    run_id = _start(project_root)
+    _walk_check(project_root)
+    write_sections(project_root, f"docs/reviews/{run_id}-backlog.md", ["Items"])
+    _steps_done(project_root, APPLY_STEPS)
+
+    criteria = _criteria(_gate(project_root))
+
+    assert sorted(criteria) == ["exit[0]", "exit[1]"]
+
+
 def test_the_item_commands_the_texts_name_do_what_the_texts_say(tmp_path):
     project_root = make_real_project(tmp_path)
     open_item = _add_item(project_root, "Still to do")

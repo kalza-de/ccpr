@@ -117,6 +117,7 @@ If either listing fails, the orchestrator tells you its message and writes nothi
 ## Pitfalls
 
 - **No inbox entry is resolved in this run.** Findings the reviewers report are filed as usual; inbox triage decides them later.
+- **A failed listing stops `close-clear` before any write.** If the fresh `ccpr item list --json` fails, the orchestrator stops before any write, shows you the message and runs the step again after the repair. For a message that names an item the repair is the one of `collect`, but a repair in `ccpr.config.yml` needs no abandon of the run here, because this phase is not read-only: unlike in `collect`, no new start is needed.
 - **Collected items are recorded when they are collected.** `check` records an item with the verdict `DECISION` and `confirm` an item with differing verdicts as collected in `verdicts.md` right away, with the reason, and `walk-through` reads the collected items from there.
 - **A close that fails is reported, not retried.** The item is collected for the end.
 - **A defective item stops the run in `collect`.** If `ccpr item list --json` fails with a message that names an item (`has no ccpr mapping` or `has more than one Fix version`), the orchestrator shows you the message and tells you to repair the named item. It does not send you to `project-setup`. After a repair in the tracker, step 1 runs again.
