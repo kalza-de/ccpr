@@ -2827,3 +2827,29 @@ def test_propose_mappings_puts_the_name_match_before_the_default_value(fake, fil
     proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
 
     assert proposal["state_map"] == {"open": ["Open", "Backlog"]}
+
+
+def test_propose_mappings_does_not_propose_a_default_whose_name_is_ambiguous(fake, filed_token):
+    fake.bundle_values["Type"] = []
+    fake.bundle_values["State"] = []
+    fake.bundle_values["Priority"] = [{"name": "Major"}, {"name": "major"}]
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert "high" not in proposal["priority_map"]
+    assert proposal["defaults"]["priority_map"] == {}
+    assert proposal["unmatched"]["priority_map"] == ["Major", "major"]
+
+
+def test_propose_mappings_does_not_propose_a_non_ascii_lookalike_of_a_default_name(fake, filed_token):
+    kelvin_backlog = "Bac\u212alog"  # the Kelvin sign lower-cases to "k"
+    assert kelvin_backlog.lower() == "backlog"
+    fake.bundle_values["Type"] = []
+    fake.bundle_values["State"] = [{"name": kelvin_backlog}]
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert "open" not in proposal["state_map"]
+    assert proposal["defaults"]["state_map"] == {}
+    assert proposal["unmatched"]["state_map"] == [kelvin_backlog]
