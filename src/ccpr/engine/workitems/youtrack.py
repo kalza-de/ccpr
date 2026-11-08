@@ -45,6 +45,7 @@ from .provider import (
     same_login,
     WorkItemAuthError,
     WorkItemError,
+    WorkItemUnavailableError,
     WorkItemNotFoundError,
     WorkItemProvider,
     WorkItemValidationError,
@@ -226,9 +227,11 @@ class _YouTrackClient:
         except workitems_http.NotFoundError as exc:
             raise WorkItemNotFoundError(str(exc)) from exc
         except workitems_http.AuthError as exc:
-            raise WorkItemAuthError(f"the youtrack tracker is not reachable/usable: {exc}") from exc
+            raise WorkItemAuthError(f"the youtrack tracker is not reachable/usable: {exc}", reason=str(exc)) from exc
         except workitems_http.TransportError as exc:
-            raise WorkItemError(f"the youtrack tracker is not reachable/usable: {exc}") from exc
+            raise WorkItemUnavailableError(
+                f"the youtrack tracker is not reachable/usable: {exc}", reason=str(exc)
+            ) from exc
 
     def _project_custom_fields(self):
         """`[(id, field name), ...]` of the project's custom fields, one request."""
@@ -1064,7 +1067,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         try:
             login = self._request("/users/me?fields=login")
         except WorkItemError as exc:
-            return HealthStatus(ok=False, detail=str(exc))
+            return HealthStatus(ok=False, detail=_health_detail(exc))
         parts = [f"connected as {login.get('login', '?')}" if login else "connected"]
         try:
             required, optional = self.missing_project_fields()
@@ -1072,7 +1075,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
             parts.append(FIELDS_NOT_CHECKED)
             return HealthStatus(ok=True, detail="; ".join(parts))
         except WorkItemError as exc:
-            return HealthStatus(ok=False, detail=str(exc))
+            return HealthStatus(ok=False, detail=_health_detail(exc))
         if required:
             names = ", ".join(repr(name) for name in required)
             return HealthStatus(
@@ -1084,6 +1087,12 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
             )
         parts.extend(optional_field_gap(name, key) for name, key in optional)
         return HealthStatus(ok=True, detail="; ".join(parts))
+
+
+def _health_detail(error):
+    """The failure for `HealthStatus.detail`: `get_checked_provider` adds the
+    tracker-unusable prefix itself, so a request failure leaves its own out."""
+    return error.reason if isinstance(error, WorkItemUnavailableError) else str(error)
 
 
 def missing_project_fields(project_root, config):

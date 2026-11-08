@@ -1934,7 +1934,7 @@ def test_health_check_reports_not_ok_on_an_auth_error(fake, tmp_path):
     health = failing_provider.health_check()
 
     assert health.ok is False
-    assert "not reachable" in health.detail
+    assert health.detail == "nope"
 
 
 def test_health_check_reports_not_ok_when_no_token_can_be_resolved(tmp_path, monkeypatch):
@@ -2023,8 +2023,7 @@ def test_health_check_reports_not_ok_with_the_request_message_when_the_field_lis
     health = failing.health_check()
 
     assert health.ok is False
-    assert "not reachable/usable" in health.detail
-    assert "listing refused" in health.detail
+    assert health.detail == "listing refused"
 
 
 def _provider_whose_listing_raises(fake, tmp_path, error):
@@ -2083,6 +2082,27 @@ def test_health_check_still_fails_when_the_field_listing_has_a_bad_shape(fake, t
     odd = YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=bad_shape)
 
     assert odd.health_check().ok is False
+
+
+@pytest.mark.parametrize(
+    "error", [AuthError("authentication failed (HTTP 403)"), TransportError("connection refused")]
+)
+def test_a_tracker_that_cannot_be_used_is_reported_with_the_unusable_prefix_once(fake, tmp_path, monkeypatch, error):
+    from ccpr.engine import workitems
+    from ccpr.schema.config import WorkItemsConfig
+
+    def me_fails(url, **kwargs):
+        if "/users/me" in url:
+            raise error
+        return fake(url, **kwargs)
+
+    failing = YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=me_fails)
+    monkeypatch.setattr(workitems, "get_provider", lambda *args, **kwargs: failing)
+
+    with pytest.raises(workitems.ProviderUnavailableError) as raised:
+        workitems.get_checked_provider(tmp_path, WorkItemsConfig(provider="youtrack"))
+
+    assert str(raised.value) == f"the work-item tracker is not reachable/usable: {error}"
 
 
 class _YoutrackPingHandler(http.server.BaseHTTPRequestHandler):

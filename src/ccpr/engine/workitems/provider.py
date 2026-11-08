@@ -18,7 +18,17 @@ class WorkItemError(EngineError):
     """Base class for every work-item provider error."""
 
 
-class WorkItemAuthError(WorkItemError):
+class WorkItemUnavailableError(WorkItemError):
+    """A request to the tracker failed at the transport or the token level.
+    `reason` is the failure without the tracker prefix of the message.
+    """
+
+    def __init__(self, message, *, reason):
+        super().__init__(message)
+        self.reason = reason
+
+
+class WorkItemAuthError(WorkItemUnavailableError):
     """The tracker refused the token (HTTP 401 or 403)."""
 
 
