@@ -483,8 +483,18 @@ def test_close_clear_step_2_does_not_overwrite_a_recorded_action_when_it_runs_ag
     step_2 = _step(CLOSE_CLEAR, 2)
 
     assert "An action already recorded in `verdicts.md` in this run" in step_2
-    assert "(a close, `no write, already <state>` or a collection)" in step_2
+    assert "(a close, `no write, already <state>` or a collection)" not in step_2
     assert "is not overwritten when step 2 runs again, also not in a new session that finds `verdicts.md`." in step_2
+
+
+def test_close_clear_step_2_names_what_counts_as_a_recorded_action():
+    step_2 = _step(CLOSE_CLEAR, 2)
+    definition = "A recorded action is a close, `no write, already <state>` or a collection, not the previous state and not a verdict."
+    not_overwritten = "is not overwritten when step 2 runs again, also not in a new session"
+
+    assert definition in step_2
+    assert step_2.index(not_overwritten) < step_2.index(definition)
+    assert step_2.index(definition) < step_2.index("The next rule applies only to an item with no action recorded")
 
 
 def test_close_clear_step_2_applies_the_person_closed_rule_only_to_an_item_without_a_recorded_action():
