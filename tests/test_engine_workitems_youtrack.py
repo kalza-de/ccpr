@@ -1991,7 +1991,7 @@ def test_propose_mappings_matches_tracker_values_case_insensitively(fake, filed_
 
     assert proposal["type_map"] == {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "task"}
     assert proposal["state_map"] == {"open": "Open", "in-progress": "in-progress"}
-    assert proposal["priority_map"] == {"critical": "Critical", "high": "High", "low": "Low"}
+    assert proposal["priority_map"] == {"critical": "Critical", "high": "High", "medium": "Normal", "low": "Low"}
 
 
 def test_propose_mappings_never_places_resolved_it_is_mapped_on_purpose(fake, filed_token):
@@ -2008,19 +2008,19 @@ def test_propose_mappings_never_places_resolved_it_is_mapped_on_purpose(fake, fi
 
 
 def test_propose_mappings_reports_the_tracker_values_it_did_not_place(fake, filed_token):
-    fake.bundle_values["Type"] = [{"name": "Epic"}, {"name": "Feature"}, {"name": "tas\u212a"}]
+    fake.bundle_values["Type"] = [{"name": "Epic"}, {"name": "Parked"}, {"name": "tas\u212a"}]
     fake.bundle_values["State"] = []
     fake.bundle_values["Priority"] = []
 
     proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
 
     assert proposal["type_map"] == {"epic": "Epic"}
-    assert proposal["unmatched"]["type_map"] == ["Feature", "tas\u212a"]
+    assert proposal["unmatched"]["type_map"] == ["Parked", "tas\u212a"]
     assert proposal["unmatched"]["state_map"] == []
 
 
 def test_propose_mappings_leaves_out_a_value_with_no_confident_match(fake, filed_token):
-    fake.bundle_values["Type"] = [{"name": "Feature"}]
+    fake.bundle_values["Type"] = [{"name": "Parked"}]
     fake.bundle_values["State"] = []
     fake.bundle_values["Priority"] = []
 
@@ -2721,3 +2721,109 @@ def test_propose_mappings_with_an_instance_uses_the_locally_stored_host(fake, in
 
     assert proposal["type_map"] == {"epic": "Epic"}
     assert all(url.startswith("https://youtrack.invalid/api/") for url in fake.seen_urls)
+
+
+def _our_tracker_bundles(fake):
+    fake.bundle_values["Type"] = [{"name": n} for n in ("Bug", "Feature", "Cosmetics", "Task")]
+    fake.bundle_values["State"] = [{"name": n} for n in ("Backlog", "In Progress", "Done", "Cancelled", "Parked")]
+    fake.bundle_values["Priority"] = [{"name": n} for n in ("Critical", "Show-stopper", "Major", "Normal", "Minor")]
+
+
+def test_propose_mappings_matches_names_ignoring_hyphen_space_underscore_and_case(fake, filed_token):
+    fake.bundle_values["Type"] = []
+    fake.bundle_values["State"] = [{"name": "In Progress"}, {"name": "WONT_DO"}]
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["state_map"] == {"in-progress": "In Progress", "wont-do": "WONT_DO"}
+
+
+def test_propose_mappings_places_neither_of_two_tracker_values_with_the_same_normalised_name(fake, filed_token):
+    fake.bundle_values["Type"] = []
+    fake.bundle_values["State"] = [{"name": "In Progress"}, {"name": "in-progress"}]
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert "in-progress" not in proposal["state_map"]
+    assert proposal["unmatched"]["state_map"] == ["In Progress", "in-progress"]
+
+
+def test_propose_mappings_adds_the_default_priority_values_the_tracker_has(fake, filed_token):
+    _our_tracker_bundles(fake)
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["priority_map"] == {
+        "critical": ["Critical", "Show-stopper"],
+        "high": "Major",
+        "medium": "Normal",
+        "low": "Minor",
+    }
+    assert proposal["unmatched"]["priority_map"] == []
+
+
+def test_propose_mappings_adds_the_default_state_values_the_tracker_has(fake, filed_token):
+    _our_tracker_bundles(fake)
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["state_map"] == {
+        "open": "Backlog",
+        "in-progress": "In Progress",
+        "done": "Done",
+        "wont-do": "Cancelled",
+    }
+    assert proposal["unmatched"]["state_map"] == ["Parked"]
+
+
+def test_propose_mappings_adds_the_default_type_values_the_tracker_has_in_table_order(fake, filed_token):
+    _our_tracker_bundles(fake)
+    fake.bundle_values["Type"] += [{"name": "Exception"}, {"name": "Usability Problem"}, {"name": "Epic"}]
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["type_map"] == {
+        "epic": "Epic",
+        "story": "Feature",
+        "bug": ["Bug", "Cosmetics", "Exception", "Usability Problem"],
+        "task": "Task",
+    }
+
+
+def test_propose_mappings_does_not_propose_a_default_the_tracker_lacks(fake, filed_token):
+    fake.bundle_values["Type"] = [{"name": "Task"}]
+    fake.bundle_values["State"] = [{"name": "Done"}]
+    fake.bundle_values["Priority"] = [{"name": "Normal"}]
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["type_map"] == {"task": "Task"}
+    assert proposal["state_map"] == {"done": "Done"}
+    assert proposal["priority_map"] == {"medium": "Normal"}
+    assert proposal["defaults"] == {
+        "type_map": {}, "state_map": {}, "priority_map": {"medium": ["Normal"]},
+    }
+
+
+def test_propose_mappings_reports_which_entries_came_from_the_default_table(fake, filed_token):
+    _our_tracker_bundles(fake)
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["defaults"]["priority_map"] == {
+        "critical": ["Show-stopper"], "high": ["Major"], "medium": ["Normal"], "low": ["Minor"],
+    }
+    assert proposal["defaults"]["state_map"] == {"open": ["Backlog"], "wont-do": ["Cancelled"]}
+    assert proposal["defaults"]["type_map"] == {"story": ["Feature"], "bug": ["Cosmetics"]}
+
+
+def test_propose_mappings_puts_the_name_match_before_the_default_value(fake, filed_token):
+    fake.bundle_values["Type"] = []
+    fake.bundle_values["State"] = [{"name": "Backlog"}, {"name": "Open"}]
+    fake.bundle_values["Priority"] = []
+
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert proposal["state_map"] == {"open": ["Open", "Backlog"]}

@@ -1040,39 +1040,81 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
 _PROPOSED_STATES = [state for state in (*OPEN_STATES, *TERMINAL_STATES) if state != "resolved"]
 
 
+# Default bundle values of a YouTrack project, proposed for a ccpr value only
+# when the tracker has them: ccpr value -> tracker values, in proposal order.
+_DEFAULT_PRIORITIES = {
+    "critical": ["Show-stopper"],
+    "high": ["Major"],
+    "medium": ["Normal"],
+    "low": ["Minor"],
+}
+_DEFAULT_STATES = {"open": ["Backlog"], "wont-do": ["Cancelled"]}
+_DEFAULT_TYPES = {
+    "story": ["Feature"],
+    "bug": ["Cosmetics", "Exception", "Usability Problem", "Performance Problem"],
+}
+
+
+def _name_key(name):
+    """A name compared ignoring case and the separators hyphen, space, underscore."""
+    return name.lower().replace("-", " ").replace("_", " ")
+
+
 def propose_mappings(project_root, config, *, request_json=None):
     """Best-effort `type_map`/`state_map`/`priority_map` proposal for the
-    `project-setup` recipe: a ccpr value maps to a bundle value whose name
-    matches case-insensitively (ASCII names only). A value with no exact match is left out; nothing
-    is guessed. Takes the (mapping-less) `YouTrackConfig` rather than the provider
+    `project-setup` recipe. A ccpr value maps to the bundle value whose name
+    equals it ignoring case, hyphen, space and underscore (ASCII names only;
+    two bundle values with the same normalised name are placed under no key),
+    then to the default bundle values of the tables above that the tracker
+    has. Takes the (mapping-less) `YouTrackConfig` rather than the provider
     because the provider constructor requires a complete mapping. The token is
     resolved from the user-local credentials like for every provider call; a
     caller cannot hand one in.
 
     Returns `{"type_map": {...}, "state_map": {...}, "priority_map": {...},
-    "unmatched": {"type_map": [tracker names], ...}}`: `unmatched` lists the
-    tracker values no ccpr value was matched to, for the human to place.
+    "unmatched": {"type_map": [tracker names], ...},
+    "defaults": {"type_map": {ccpr value: [tracker names]}, ...}}`: one tracker
+    value is a string, several a list; `unmatched` lists the tracker values no
+    ccpr value was matched to, for the human to place; `defaults` holds the
+    entries (or parts of them) that came from the default tables, i.e. guesses.
     """
     client = _YouTrackClient(project_root, config, request_json=request_json)
 
     unmatched = {}
+    defaults_used = {}
 
-    def _propose(map_name, ccpr_values, field_name):
+    def _propose(map_name, ccpr_values, field_name, defaults):
         tracker_names = client.bundle_value_names(field_name)
         # ASCII names only for matching: a non-ASCII character can lower-case to
         # an ASCII one (Kelvin sign -> "k"), which would pass a lookalike as a match.
-        tracker_names_by_lower = {name.lower(): name for name in tracker_names if name.isascii()}
-        proposal = {
-            value: tracker_names_by_lower[value.lower()]
+        names_by_key = {}
+        for name in tracker_names:
+            if name.isascii():
+                names_by_key.setdefault(_name_key(name), []).append(name)
+        unique = {key: names[0] for key, names in names_by_key.items() if len(names) == 1}
+        placed = {value: [unique[_name_key(value)]] for value in ccpr_values if _name_key(value) in unique}
+        guessed = {}
+        for value, default_names in defaults.items():
+            for default_name in default_names:
+                name = unique.get(_name_key(default_name))
+                if name is not None:
+                    placed.setdefault(value, []).append(name)
+                    guessed.setdefault(value, []).append(name)
+        taken = {name for names in placed.values() for name in names}
+        unmatched[map_name] = [name for name in tracker_names if name not in taken]
+        defaults_used[map_name] = guessed
+        return {
+            value: placed[value][0] if len(placed[value]) == 1 else placed[value]
             for value in ccpr_values
-            if value.lower() in tracker_names_by_lower
+            if value in placed
         }
-        unmatched[map_name] = [name for name in tracker_names if name not in proposal.values()]
-        return proposal
 
     return {
-        "type_map": _propose("type_map", ["epic", "story", "bug", "task"], _FIELD_TYPE),
-        "state_map": _propose("state_map", _PROPOSED_STATES, _FIELD_STATE),
-        "priority_map": _propose("priority_map", ["critical", "high", "medium", "low"], _FIELD_PRIORITY),
+        "type_map": _propose("type_map", ["epic", "story", "bug", "task"], _FIELD_TYPE, _DEFAULT_TYPES),
+        "state_map": _propose("state_map", _PROPOSED_STATES, _FIELD_STATE, _DEFAULT_STATES),
+        "priority_map": _propose(
+            "priority_map", ["critical", "high", "medium", "low"], _FIELD_PRIORITY, _DEFAULT_PRIORITIES
+        ),
         "unmatched": unmatched,
+        "defaults": defaults_used,
     }
