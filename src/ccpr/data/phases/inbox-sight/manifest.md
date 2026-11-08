@@ -52,6 +52,7 @@ in `incoming/` (a late one, e.g. filed by `security-master` during `sight`),
 and lists the open ids and the number waiting. It also fails while an inbox
 directory cannot be read (a symlink, a file instead of a directory, no
 permission) and then starts with `cannot read <path> -- repair it`.
+It also fails while a file in `incoming/` is stuck (a directory, a symlink, a FIFO, no read permission) and then names it.
 A file in `entries/` that is not a valid entry fails it too, and the detail then names it:
 `` invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it ``.
 The `manual` criterion is the human's confirmation that every

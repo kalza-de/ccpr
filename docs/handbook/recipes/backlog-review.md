@@ -28,6 +28,8 @@ ccpr runs: error: recipe 'backlog-review' starts only with an empty inbox, but 1
 
 Run [inbox-triage](inbox-triage.md), then start `backlog-review` again. The engine does not chain the two. Only the start checks the inbox: findings filed during the run do not block it. A recipe without `requires` starts as before.
 
+The start is also refused while a file in `incoming/` is stuck (a directory, a symlink, a FIFO, or a file that cannot be opened for reading). The message then ends `but 1 stuck in incoming/: incoming/<name> (<reason>) -- repair or remove it by hand -- ingest cannot read it` and does not send you to inbox triage, because its ingest skips that file too. When files wait as well, the waiting part comes first. Repair or remove the file by hand, then start `backlog-review` again.
+
 The refusal also holds while an inbox directory cannot be read (a symlink, a file instead of a directory, no permission). The message then ends `but cannot read <paths> -- repair it, then start again` and does not send you to inbox triage, because that run could not read the inbox either. Repair the path, then start `backlog-review` again.
 
 The refusal holds as well while a file in `inbox/entries/` is not a valid entry. The message then reads `` but found an invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, repair or delete it, then start again `` and does not send you to inbox triage, because triage does not list an invalid file. When a directory cannot be read as well, the `cannot read` message comes first. Run the `ccpr check` command for the reason, repair or delete the file, then start `backlog-review` again.

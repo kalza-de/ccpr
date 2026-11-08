@@ -38,6 +38,8 @@ orchestrator in the main session: subagents do not run
    If it prints `inbox: cannot read <path> -- repair it`, an inbox path
    cannot be read and the counts may be too low: repair that path with the
    human first, because the gate fails on it too.
+   If it prints `stuck in incoming/`, a file there cannot be ingested: repair or
+   remove it by hand with the human first, because the gate fails on it too.
    If it prints `inbox: invalid entry <paths> -- see why with ...`, a file in
    `entries/` is not a valid entry: run `ccpr check .ccpr-state/inbox/entries`
    for the reason and repair or delete that file with the human first, because

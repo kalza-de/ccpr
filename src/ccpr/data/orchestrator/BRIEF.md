@@ -101,7 +101,10 @@ then continues with its assigned step.
 
 A filed finding sits in `incoming/` until you run `ccpr inbox ingest`,
 which validates and deduplicates it into an entry (a malformed file is
-moved to `rejected/` with a reason). When `ingest` exits 1 and lists files,
+moved to `rejected/` with a reason). A file that `ingest` cannot open (a
+directory, a symlink, a FIFO, no read permission) is skipped and stays in
+`incoming/`: `ccpr inbox` names it as stuck, and running `ingest` again does
+not help, so repair or remove it by hand with the human. When `ingest` exits 1 and lists files,
 it rejected at least one file and names each with its reason: fix each
 rejected file per its reason and file it again as a new file in
 `incoming/` (agents cannot edit `rejected/`). When `ingest` exits 1 with an

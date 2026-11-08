@@ -446,8 +446,8 @@ ccpr status [--project <dir>] [--run <run-id>] [--json]
 Snapshot of the run: id, recipe and version, phase and iteration, base commits,
 effective team, status, next action, open decisions, deferred items, gate
 attempts, last verdict, how the run was selected, inbox counters (and a line when
-files wait in `incoming/`, and a line naming an inbox directory that cannot be read;
-`--json` carries those paths as `inbox.unreadable`), and for a run with an epic the epic, its open items
+files wait or are stuck in `incoming/`, and a line naming an inbox directory that cannot be read;
+`--json` carries those paths as `inbox.unreadable` and the stuck files as `inbox.stuck`), and for a run with an epic the epic, its open items
 and overdue milestones. For a work item that is not an epic, `--json` has
 `work_item` with `id`, `title`, `type` and `state` (and `mirror_notice` when there
 is one), and the text has the line `work item: <id> <title> (<state>)`. A tracker
@@ -519,6 +519,9 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
   inbox entry is open or a finding waits in `incoming/`; nothing is written or committed, also with
   `--at-phase`, and no flag overrides it. The message gives both counts and names
   `ccpr runs start inbox-triage` as the way out; see [backlog-review](recipes/backlog-review.md#the-inbox-must-be-empty).
+  The start is refused as well while a file in `incoming/` is stuck (see [`ccpr inbox`](#ccpr-inbox)); its message
+  names the file with its reason, says to repair or remove it by hand, and does not name `inbox-triage`.
+  When files wait as well, the waiting part comes first and the stuck part follows after `; `.
   The same refusal applies while an inbox directory cannot be read; its message names the path, says to
   repair it and start again, and does not name `inbox-triage`.
   It applies as well while a file in `inbox/entries/` is invalid: the message then reads
@@ -659,6 +662,8 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
   directory cannot be read (a symlink, a file instead of a directory, no permission). In the last case
   the detail starts with `cannot read <paths> -- repair it`, and it counts as a failed attempt like an open
   entry. A directory that does not exist counts as empty.
+- The `inbox` criterion also fails while a file in `incoming/` is stuck (see [`ccpr inbox`](#ccpr-inbox)): the detail
+  names it and says to repair or remove it by hand.
 - The `inbox` criterion also fails while a file in `entries/` is invalid. The detail then contains
   `` invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it ``
   after any `cannot read` part and before the open and waiting counts, and it counts as a failed attempt like an open entry.
@@ -949,7 +954,7 @@ ccpr inbox [--all] [--json]
 ```
 
 Lists findings and prints `inbox: open=N high=N new=N` (plus a line when files
-wait in `incoming/`). `--all` includes resolved entries. `--json`: `counts`,
+wait or are stuck in `incoming/`). `--all` includes resolved entries. `--json`: `counts`,
 `entries`. Read-only.
 
 An inbox directory that cannot be read (`entries/` or `incoming/` is a symlink or a file, or lacks read or
@@ -957,6 +962,14 @@ search permission, even when it can still be listed; so is a symlinked `inbox/`)
 `inbox: cannot read <paths> -- repair it; the counts above may be too low`. The exit code stays `0`, and
 `counts` in `--json` then has an `unreadable` list of the paths. A healthy inbox has no such key. A
 directory that does not exist counts as empty.
+
+A `*.md` in `incoming/` that `ingest` can never consume is not counted as waiting: a directory, a symlink,
+a FIFO or other special file, or a regular file that cannot be opened for reading. It is named in the same
+line as the waiting files, joined to them by `; `:
+`N stuck in incoming/: incoming/<name> (<reason>) -- repair or remove it by hand -- ingest cannot read it`.
+The reason is `not a regular file`, `a symlink` or `cannot be read`. Running `ccpr inbox ingest` again does not help,
+because it skips the file. `counts` in `--json` then has a `stuck` list of `incoming/<name> (<reason>)`, only when
+there are some. Nothing is moved or written. A file that can be opened for reading, mode `444` included, counts as waiting.
 
 A file in `entries/` that is not a valid entry is not listed and not counted. It is named on a line after the counts and
 after any `cannot read` line:
@@ -975,7 +988,8 @@ ccpr inbox ingest [--json]
 
 Turns each `*.md` file in `incoming/` into an entry in one commit
 (`chore(ccpr): inbox ingest`). Each file ends as `created`, `duplicate`,
-`rejected` or `skipped` (not a `*.md` file, or could not be opened).
+`rejected` or `skipped` (not a `*.md` file, or could not be opened). A skipped `*.md` stays in `incoming/`, and
+`ccpr inbox` names it as stuck.
 
 - Validated first: at most 64 KiB, no symlinks or special files. A faulty file
   moves to `rejected/` with a `.reason` file.
