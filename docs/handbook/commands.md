@@ -67,7 +67,7 @@ after the program name. A warning that does not change the exit code is
 `<prog>: warning: <message>`. A command whose result is a report on stdout exits `1`
 without an `error:` line when the report is a failure: a `gate` that records a
 `failed` verdict, `check` with findings, `inbox ingest` with rejected files, and a
-failed `sprint run`. `inbox ingest` with an unreadable `incoming/` ends with the
+failed `sprint run`. `inbox ingest` with an unreadable `incoming/` or `entries/`, or an unusable `rejected/`, ends with the
 `error:` form instead, naming the path. With no open run, a run file that does not load is
 an error (exit `1`), not "no open run": the message names the file, its load
 error and the hint `ccpr runs abandon <run> --reason <why>`. This also holds for
@@ -1001,8 +1001,11 @@ Exits `1` if any file was rejected (each named with its reason). If the commit
 fails, repeat the command. The commit also takes a deletion or a repair under `entries/`, so deleting or repairing an invalid
 entry file is committed by the next `ingest`.
 
-If `incoming/` cannot be read (a symlink, a file, or no permission), it exits `1` with
-`error: cannot read <path> -- repair it; nothing was ingested` and touches nothing. A missing `incoming/`
+If `incoming/` or `entries/` cannot be read (a symlink, a file, or no permission), it exits `1` with
+`error: cannot read <paths> -- repair it; nothing was ingested` and touches nothing. It does the same
+when `rejected/` is a symlink, a file or has no write permission, and names `rejected/` too. If a write into
+`rejected/` still fails while files are processed, it exits `1` with
+`error: cannot write <path> (<reason>) -- repair it, then run ingest again`. A missing `incoming/`
 is `ingest: nothing incoming` with exit `0`.
 
 ### `ccpr inbox mark-seen`

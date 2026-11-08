@@ -108,9 +108,10 @@ entry: read it back with `ccpr inbox --all --json` (`reference` or `reason`).
   file that cannot be opened for reading, so `ingest` leaves it in place. The notice names it as
   `incoming/<name> (<reason>)`. Repair or remove it by hand, because running `ingest` again changes nothing.
   The `inbox` check fails on it like on a waiting file.
-- **`ingest` exits `1` with `cannot read <path>`.** `incoming/` is a symlink, a
-  file or has no permission, and nothing was ingested. Repair that path, then
-  ingest again.
+- **`ingest` exits `1` with `cannot read <path>`.** `incoming/` or `entries/` is a symlink, a
+  file or has no permission, or `rejected/` is a symlink, a file or cannot be written to,
+  and nothing was ingested. Repair that path, then ingest again. If the message is
+  `cannot write <path>`, a write into `rejected/` failed during the run: repair it and ingest again.
 - **The `inbox` check fails with `cannot read <path>`.** An inbox directory is
   a symlink, a file or has no permission. `ccpr inbox` names the same path.
   Repair it and gate again; the failure counts as an attempt like an open entry.
