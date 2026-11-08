@@ -54,7 +54,7 @@ from ..atomic import write_atomic
 from ..paths import data_root
 from ..resolver import load_config
 from ..schema.check import CONFIG_FILENAME
-from ..schema.config import ProjectConfig, ProjectMeta, SetupAnswers
+from ..schema.config import DEFAULT_MILESTONE_FIELD, ProjectConfig, ProjectMeta, SetupAnswers
 from ..schema.document import (
     DocumentReadError,
     YamlParseError,
@@ -697,7 +697,12 @@ def invalid_regulatory_packs(data_root, regulatory):
 
 
 def render_config_yaml(config):
-    return yaml.safe_dump(dump_dataclass(config, drop_none=True), sort_keys=False, default_flow_style=False)
+    data = dump_dataclass(config, drop_none=True)
+    youtrack = data.get("work_items", {}).get("youtrack")
+    # Older loaders reject a key they do not know, so the default stays out.
+    if youtrack is not None and youtrack.get("milestone_field") == DEFAULT_MILESTONE_FIELD:
+        del youtrack["milestone_field"]
+    return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
 
 
 def _unified_diff(old_text, new_text):

@@ -1335,7 +1335,7 @@ def test_release_milestone_in_human_mode_refuses_and_sends_no_request(fake, tmp_
 
     assert str(exc_info.value) == (
         "milestone 'v1': this project's youtrack provider is configured with milestone_mode: human -- "
-        "mark the Fix version as released directly in the tracker instead"
+        "mark the 'Fix versions' value as released directly in the tracker instead"
     )
     assert fake.seen_urls == urls_before
     assert fake.bundle_value_updates == []
@@ -2101,6 +2101,82 @@ def test_propose_mappings_does_not_match_a_non_ascii_lookalike_name(fake, filed_
     proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
 
     assert proposal["type_map"] == {"bug": "Bug"}
+
+
+# -- configurable milestone field ---------------------------------------------
+
+
+@pytest.fixture
+def releases_provider(fake, tmp_path):
+    fake.custom_field_ids["Releases"] = "pcf-releases"
+    fake.bundle_values["Releases"] = [{"id": "r-1", "name": "R1"}]
+    return YouTrackWorkItemProvider(
+        tmp_path, make_config(milestone_field="Releases"), token=fake.token, request_json=fake
+    )
+
+
+def _releases_field(*names):
+    return {
+        "name": "Releases",
+        "$type": "MultiVersionIssueCustomField",
+        "value": [{"name": n} for n in names],
+    }
+
+
+def test_the_milestone_field_name_comes_from_the_config_when_reading(releases_provider, fake):
+    with_release = _basic_fields()
+    with_release["customFields"].append(_releases_field("R1"))
+    fake.seed_issue("TEST-1", **with_release)
+    fake.seed_issue("TEST-2", **_basic_fields(versions=["Sprint 1"]))  # the default field: ignored
+
+    assert releases_provider.get_item("TEST-1").fields.milestone == "R1"
+    assert releases_provider.get_item("TEST-2").fields.milestone is None
+    assert [m.name for m in releases_provider.list_milestones()] == ["R1"]
+
+
+def test_the_milestone_field_name_comes_from_the_config_when_writing_an_item(releases_provider, fake):
+    created = releases_provider.create_item(title="X", type="story", priority="medium", milestone="R1")
+    fake.issue_update_bodies.clear()
+    fake.bundle_values["Releases"].append({"id": "r-2", "name": "R2"})
+
+    releases_provider.update_item(created.fields.id, milestone="R2")
+
+    _, sent_body = fake.issue_update_bodies[0]
+    assert [cf["name"] for cf in sent_body["customFields"]] == ["Releases"]
+    assert releases_provider.get_item(created.fields.id).fields.milestone == "R2"
+
+
+def test_the_milestone_field_name_comes_from_the_config_when_creating_a_milestone(releases_provider, fake):
+    releases_provider.create_milestone("R2")
+
+    assert [v["name"] for v in fake.bundle_values["Releases"]] == ["R1", "R2"]
+    assert fake.bundle_values["Fix versions"] == []
+
+
+def test_the_milestone_field_name_comes_from_the_config_when_releasing_a_milestone(releases_provider, fake):
+    releases_provider.release_milestone("R1")
+
+    assert fake.bundle_value_updates == [("Releases", "r-1", {"released": True})]
+
+
+def test_the_human_mode_refusal_names_the_configured_milestone_field(fake, tmp_path):
+    custom = YouTrackWorkItemProvider(
+        tmp_path, make_config(milestone_mode="human", milestone_field="Releases"), token=fake.token, request_json=fake
+    )
+
+    with pytest.raises(WorkItemValidationError, match="'Releases' value as released"):
+        custom.release_milestone("R1")
+    with pytest.raises(WorkItemValidationError, match="create the 'Releases' value"):
+        custom.create_milestone("R2")
+
+
+def test_a_defective_item_with_two_values_in_the_milestone_field_names_that_field(releases_provider, fake):
+    two = _basic_fields()
+    two["customFields"].append(_releases_field("R1", "R2"))
+    fake.seed_issue("TEST-1", **two)
+
+    with pytest.raises(WorkItemValidationError, match="more than one value in 'Releases'"):
+        releases_provider.get_item("TEST-1")
 
 
 # -- sprints -----------------------------------------------------------------

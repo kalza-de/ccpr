@@ -212,6 +212,9 @@
         },
         "sprint_field": {
           "type": "string"
+        },
+        "milestone_field": {
+          "type": "string"
         }
       },
       "additionalProperties": false,

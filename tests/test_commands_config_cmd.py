@@ -2513,3 +2513,32 @@ def test_write_insecure_http_warning_never_reveals_the_token(capsys, project, cr
         code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + INSECURE_CREDENTIALS, *flags)
         assert code == 0, err
         assert "super-secret-token-value" not in out + err
+
+
+def _youtrack_project_config(**youtrack_fields):
+    from ccpr.schema.config import ProjectConfig
+    from ccpr.schema.loader import load_dataclass
+
+    data = {
+        "version": 1,
+        "work_items": {
+            "provider": "youtrack",
+            "youtrack": {"instance": "tracker-1", "project": "CCP", **youtrack_fields},
+        },
+        "companion_level": "phase",
+    }
+    config, issues = load_dataclass(data, ProjectConfig)
+    assert issues == []
+    return config
+
+
+def test_render_config_yaml_leaves_milestone_field_out_while_it_has_its_default():
+    text = config_cmd.render_config_yaml(_youtrack_project_config())
+
+    assert "milestone_field" not in text
+
+
+def test_render_config_yaml_keeps_a_custom_milestone_field():
+    text = config_cmd.render_config_yaml(_youtrack_project_config(milestone_field="Releases"))
+
+    assert "milestone_field: Releases" in text

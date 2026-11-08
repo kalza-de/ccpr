@@ -54,6 +54,9 @@ _TOKEN_FIELD_REMOVED_REASON = (
 _PROJECT_ID_RE = re.compile(r"\A[A-Za-z0-9_-]+\Z")
 
 
+DEFAULT_MILESTONE_FIELD = "Fix versions"
+
+
 @dataclass
 class YouTrackConfig:
     """Connection details for the youtrack work-item provider.
@@ -122,6 +125,10 @@ class YouTrackConfig:
     # (its version bundle lists the sprints). ccpr reads and writes exactly
     # one value of it; the tracker's agile-board mode is not used.
     sprint_field: str = "Sprints"
+    # Name of the multi-version custom field holding an item's milestone (its
+    # version bundle lists the milestones). Left out of a written config while
+    # it has this default.
+    milestone_field: str = DEFAULT_MILESTONE_FIELD
 
 
 _HTTPS_ONLY_REASON = (

@@ -52,7 +52,6 @@ from .provider import (
 _FIELD_TYPE = "Type"
 _FIELD_STATE = "State"
 _FIELD_PRIORITY = "Priority"
-_FIELD_FIX_VERSIONS = "Fix versions"
 _FIELD_ASSIGNEE = "Assignee"
 _LINK_TYPE_SUBTASK = "Subtask"
 _LINK_TYPE_DEPEND = "Depend"
@@ -338,13 +337,13 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return reverse_map[tracker_value]
 
     def _read_milestone(self, raw):
-        versions = self._custom_field(raw, _FIELD_FIX_VERSIONS) or []
+        versions = self._custom_field(raw, self._config.milestone_field) or []
         if len(versions) > 1:
             # `!r`: a Fix-version name is tracker-controlled free text and must
             # not reach a terminal unescaped.
             names = ", ".join(repr(v["name"]) for v in versions)
             raise WorkItemValidationError(
-                f"milestone: {raw.get('idReadable', '?')!r} has more than one Fix version ({names})"
+                f"milestone: {raw.get('idReadable', '?')!r} has more than one value in {self._config.milestone_field!r} ({names})"
             )
         return versions[0]["name"] if versions else None
 
@@ -711,7 +710,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         ]
         if milestone is not None:
             custom_fields.append(
-                {"name": _FIELD_FIX_VERSIONS, "$type": "MultiVersionIssueCustomField", "value": [{"name": milestone}]}
+                {"name": self._config.milestone_field, "$type": "MultiVersionIssueCustomField", "value": [{"name": milestone}]}
             )
         if sprint is not None:
             custom_fields.append(self._sprint_custom_field(sprint))
@@ -832,7 +831,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         if milestone != current_fields.milestone:
             custom_fields.append(
                 {
-                    "name": _FIELD_FIX_VERSIONS,
+                    "name": self._config.milestone_field,
                     "$type": "MultiVersionIssueCustomField",
                     "value": [{"name": milestone}] if milestone is not None else [],
                 }
@@ -916,7 +915,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return instance
 
     def list_milestones(self):
-        values = self._request(f"{self._bundle_values_path(_FIELD_FIX_VERSIONS)}?fields=name,description,releaseDate,archived,released")
+        values = self._request(f"{self._bundle_values_path(self._config.milestone_field)}?fields=name,description,releaseDate,archived,released")
         return [
             self._build_milestone(
                 v["name"],
@@ -931,7 +930,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         if self._config.milestone_mode == "human":
             raise WorkItemValidationError(
                 f"milestone {name!r}: this project's youtrack provider is configured with "
-                "milestone_mode: human -- create the Fix version directly in the tracker instead"
+                f"milestone_mode: human -- create the {self._config.milestone_field!r} value directly in the tracker instead"
             )
 
         existing = self.list_milestones()
@@ -945,27 +944,26 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
             body["description"] = milestone.description
         if milestone.target is not None:
             body["releaseDate"] = _iso_to_epoch_millis(milestone.target)
-        self._request(self._bundle_values_path(_FIELD_FIX_VERSIONS), method="POST", body=body)
+        self._request(self._bundle_values_path(self._config.milestone_field), method="POST", body=body)
         return milestone
 
-    @staticmethod
-    def _fix_version_entries(values):
-        entries = _expect_list(values, f"the {_FIELD_FIX_VERSIONS!r} bundle values")
+    def _milestone_entries(self, values):
+        entries = _expect_list(values, f"the {self._config.milestone_field!r} bundle values")
         for entry in entries:
             if not isinstance(entry, dict) or "name" not in entry or "id" not in entry:
-                raise _unexpected_shape(f"the {_FIELD_FIX_VERSIONS!r} bundle values")
+                raise _unexpected_shape(f"the {self._config.milestone_field!r} bundle values")
         return entries
 
     def release_milestone(self, name):
         if self._config.milestone_mode == "human":
             raise WorkItemValidationError(
                 f"milestone {name!r}: this project's youtrack provider is configured with "
-                "milestone_mode: human -- mark the Fix version as released directly in the tracker instead"
+                f"milestone_mode: human -- mark the {self._config.milestone_field!r} value as released directly in the tracker instead"
             )
 
-        values_path = self._bundle_values_path(_FIELD_FIX_VERSIONS)
+        values_path = self._bundle_values_path(self._config.milestone_field)
         values = self._request(f"{values_path}?fields=id,name,description,releaseDate,released")
-        current = next((v for v in self._fix_version_entries(values) if v["name"] == name), None)
+        current = next((v for v in self._milestone_entries(values) if v["name"] == name), None)
         if current is None:
             raise WorkItemValidationError(f"milestone: unknown milestone {name!r}")
         if current.get("released") is True:

@@ -667,6 +667,26 @@ def test_youtrack_config_sprint_field_defaults_to_sprints_and_is_configurable():
     assert custom.work_items.youtrack.sprint_field == "Iterations"
 
 
+def test_youtrack_config_milestone_field_defaults_to_fix_versions_and_is_configurable():
+    base = {"instance": "tracker-1", "project": "CCP"}
+
+    def load(youtrack):
+        data = {
+            "version": 1,
+            "work_items": {"provider": "youtrack", "youtrack": youtrack},
+            "companion_level": "phase",
+        }
+        return load_dataclass(data, ProjectConfig)
+
+    default, issues = load(base)
+    assert issues == []
+    assert default.work_items.youtrack.milestone_field == "Fix versions"
+
+    custom, issues = load({**base, "milestone_field": "Releases"})
+    assert issues == []
+    assert custom.work_items.youtrack.milestone_field == "Releases"
+
+
 def test_project_meta_accepts_an_optional_key():
     data = {
         "version": 1,

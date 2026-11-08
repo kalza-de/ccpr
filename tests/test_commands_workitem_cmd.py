@@ -734,7 +734,7 @@ def test_milestone_release_with_youtrack_in_human_mode_exits_1_names_the_tracker
     assert exit_code == 1
     err = capsys.readouterr().err
     assert "milestone_mode: human" in err
-    assert "mark the Fix version as released directly in the tracker instead" in err
+    assert "mark the 'Fix versions' value as released directly in the tracker instead" in err
     assert requests == []
 
 
@@ -1311,7 +1311,7 @@ def test_item_add_under_the_youtrack_provider_with_an_unreadable_issue_is_create
     "basic_fields, cause",
     [
         pytest.param({"type_name": "Bug-ish"}, "has no ccpr mapping for tracker Type value 'Bug-ish'", id="no-mapping"),
-        pytest.param({"versions": ["0.5.0", "0.6.0"]}, "has more than one Fix version", id="two-fix-versions"),
+        pytest.param({"versions": ["0.5.0", "0.6.0"]}, "has more than one value in 'Fix versions'", id="two-fix-versions"),
     ],
 )
 def test_item_list_under_the_youtrack_provider_fails_and_names_the_unreadable_issue(
