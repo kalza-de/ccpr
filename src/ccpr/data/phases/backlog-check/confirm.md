@@ -12,7 +12,7 @@ Orchestrator, before delegating this step:
 1. Take every item whose verdict in `verdicts.md` is `DONE` or `SUPERSEDED`. If `verdicts.md` is gone, for example in a new session, stop and tell the human as step 1 of `close-clear` says. No other item is checked a second time.
 2. Split these items into batches of at most 10 items each.
 3. Start one fresh `code-reviewer` per batch, all in parallel, none of which took part in the `check` step.
-4. Brief each with the project root, the paths of the item files of its batch and the verdict table of this phase's manifest. Do not show any of them the first verdict or the evidence of the first reviewers.
+4. Brief each with the project root, the paths of the item files of its batch and the verdict table of this phase's manifest. Also give each the path of the file that lists all items. Do not show any of them the first verdict or the evidence of the first reviewers.
 
 Agent, give a verdict for every item of your batch, as in the `check` step: `DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, each with its evidence.
 

@@ -10,7 +10,7 @@ constraints:
 Orchestrator, before delegating this step:
 
 1. Start one `code-reviewer` per batch, all in parallel. If the item files of the `collect` step are gone, for example in a new session, stop and tell the human as step 1 of `close-clear` says.
-2. Brief each with the project root, the paths of the item files of its batch, the verdict table of this phase's manifest and the wording of the constraints above.
+2. Brief each with the project root, the paths of the item files of its batch, the verdict table of this phase's manifest and the wording of the constraints above. Also give each the path of the file that lists all items.
 
 Agent, check every item of your batch against the current code:
 
@@ -21,6 +21,7 @@ Agent, check every item of your batch against the current code:
 5. For `DECISION`, name the decision a human must take.
 6. If the code cannot settle a claim, the verdict is `DECISION`.
 7. Report an open decision or a note in the item text that it waits for a person, whatever the verdict.
+8. For the state of an item that the item file names in `depends_on` or in its text, read the file that lists all items; the item files hold the kept items only.
 
 Orchestrator, once the results come back:
 
