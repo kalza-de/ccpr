@@ -73,9 +73,16 @@ For `youtrack` the orchestrator also asks for an instance name and the tracker
 URL (the URL goes to your credentials file only, see
 [Credentials](#credentials)), the project key
 (the short name, for example `CT`, or the internal id) and `milestone_mode`:
-`engine` lets ccpr create a new Fix version itself and needs project-admin
+`engine` lets ccpr create a new milestone value itself and needs project-admin
 rights, `human` only reads existing ones. If you do not answer it, the default
 is `engine`.
+
+The milestone field is `Fix versions`. If your project's field has another name,
+set `milestone_field` in the `youtrack` block; it is left out of the written file
+while it is `Fix versions`. A project without the field (a project from YouTrack's
+Scrum template has `Sprints` instead) is named by the health check and the `ccpr
+init` self-test, which do not fail on it; a milestone command fails and names
+`milestone_field`. Milestones are not mapped onto `Sprints`.
 
 ## Credentials
 
@@ -297,6 +304,9 @@ shows the diff against the current file before it changes anything.
   full `ccpr init` self-test makes a real authenticated request and reports a
   failure instead of falling back to "no tracker". `ccpr config show` says
   whether a credentials entry exists, never the token.
+- **A project without `Type`, `State` or `Priority` fails the `check` step.**
+  The provider health check and the `ccpr init` self-test name every missing
+  field; add it in the tracker.
 - **Some commands are main-session only.** `config write` and
   `config propose-mappings` are for the main session only (a request to
   subagents; a config change fails the gate criterion `unchanged`). See

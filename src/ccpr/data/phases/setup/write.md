@@ -31,6 +31,7 @@ orchestrator directly.
        priority_map: {critical: [Critical, Show-stopper], high: Major, medium: Normal, low: Minor}
        milestone_mode: human       # or `engine`
        sprint_field: Sprints
+       # milestone_field: Releases   # only when the project's field is not `Fix versions`
    companion_level: phase          # step | phase | exceptions
    project_type: service           # web-app | service | library | cli | mobile | other
    git_host: forgejo-gitea         # github | gitlab | forgejo-gitea | other | unknown

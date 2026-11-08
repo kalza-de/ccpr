@@ -8,7 +8,7 @@ Each claim names the behaviour test that backs it:
   test_engine_workitems.py::test_release_milestone_stores_released_true_and_returns_the_milestone
 - `files` commit subject:
   test_cli_engine_state_commits.py::test_milestone_release_commits_milestones_yml
-- `youtrack` engine mode sets the Fix version released:
+- `youtrack` engine mode sets the milestone value released:
   test_engine_workitems_youtrack.py::test_release_milestone_in_engine_mode_posts_released_true_to_the_fix_version
 - human mode refuses, no request, exit 1:
   test_commands_workitem_cmd.py::test_milestone_release_with_youtrack_in_human_mode_exits_1_names_the_tracker_and_sends_no_request
@@ -66,7 +66,7 @@ def test_commands_handbook_describes_what_release_stores_per_provider():
         "`chore(ccpr): milestone <name> release`."
     ) in section
     assert (
-        "With `youtrack` and `milestone_mode: engine` it sets the Fix version released in the tracker."
+        "With `youtrack` and `milestone_mode: engine` it sets the milestone's value in `milestone_field` released in the tracker."
     ) in section
 
 
@@ -74,7 +74,7 @@ def test_commands_handbook_describes_the_refusals_of_release():
     section = _milestone_section()
 
     assert (
-        "With `milestone_mode: human` it refuses, sends no request and exits `1`; mark the Fix version "
+        "With `milestone_mode: human` it refuses, sends no request and exits `1`; mark that value "
         "released in the tracker instead."
     ) in section
     assert (
@@ -105,8 +105,8 @@ def test_storage_handbook_describes_the_released_flag():
     ) in text
     assert "each with a `released` flag (`false` when the key is missing)" not in text
     assert (
-        "| Milestones | `.ccpr-state/milestones.yml`, with a `released` flag | In the tracker (Fix versions); "
-        "`milestone release` sets the Fix version's released flag |"
+        "| Milestones | `.ccpr-state/milestones.yml`, with a `released` flag | In the tracker, in a multi-version field "
+        "(`milestone_field`, default `Fix versions`); `milestone release` sets the released flag of the milestone's value |"
     ) in text
 
 

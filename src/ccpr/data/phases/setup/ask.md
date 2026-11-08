@@ -29,7 +29,7 @@ Ask about, in one focused round rather than one message per field:
    write` sends to the user-local credentials file instead (see
    `ccpr.credentials` and this recipe's own "Rules" section below) --
    the repo config holds `instance`, `project`, the maps,
-   `milestone_mode` and `sprint_field`, never the token source.
+   `milestone_mode`, `milestone_field` and `sprint_field`, never the token source.
 
    For `youtrack`, also ask for the human's own tracker login -- optional,
    so the human may skip it. Work items are assigned to it when a run
@@ -84,8 +84,10 @@ Ask about, in one focused round rather than one message per field:
    but ccpr writes only the first one: `open: [Backlog, Parked, Blocked]`
    always writes Backlog, also when `ccpr item ask` parks an item. Put the
    value ccpr should write first. Also ask `milestone_mode`: `engine` (ccpr
-   may create a new Fix version itself; needs project-admin rights) or
-   `human` (ccpr only ever reads existing ones).
+   may create a new milestone value itself; needs project-admin rights) or
+   `human` (ccpr only ever reads existing ones). Ask for `milestone_field` only
+   when the project's milestone field is not named `Fix versions`, and leave it
+   out of the answers otherwise.
 3. **Companion level** -- `step` (check in after every step), `phase`
    (check in at phase boundaries) or `exceptions` (check in only when
    something needs a decision). Explain briefly: this is unrelated to

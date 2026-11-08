@@ -202,9 +202,11 @@ configuration questions (that is the `project-setup` recipe). In order:
    a JSON object, or is a symlink, stops `init`.
 7. Runs a self-test (agent copies, settings and hooks; the `legacy-entries`
    check, which fails on the same entries as step 2; with a config, its
-   validity and the work-item provider: `youtrack` needs a resolvable token and
-   a request that succeeds; for `files` a missing `.ccpr-state/workitems/` is
-   only a warning).
+   validity and the work-item provider: `youtrack` needs a resolvable token, a
+   request that succeeds and a project with the custom fields `Type`, `State`
+   and `Priority`; a missing milestone or sprint field is only a warning that
+   names `milestone_field` or `sprint_field`; for `files` a missing
+   `.ccpr-state/workitems/` is only a warning).
 
 `init` rolls nothing back: a failure after step 2 leaves what the steps before
 it wrote; a failed commit in step 3 leaves the created directories; an
@@ -1071,7 +1073,7 @@ The hint changes neither the exit code nor stdout, plain or `--json`.
 If reading the items or milestones fails, or the hint line cannot be printed,
 the hint is dropped silently: the item stays created and the command exits `0`.
 
-A defective item (a tracker value with no mapping, or more than one Fix version)
+A defective item (a tracker value with no mapping, or more than one value in the milestone field)
 shows up in `ccpr item list`, which fails and names it.
 
 ### `ccpr item show`, `ccpr item list`
@@ -1154,9 +1156,10 @@ milestone.
 
 `release` marks a milestone released. With `files` it stores `released: true`
 in `.ccpr-state/milestones.yml` and commits `chore(ccpr): milestone <name>
-release`. With `youtrack` and `milestone_mode: engine` it sets the Fix version
-released in the tracker. With `milestone_mode: human` it refuses, sends no
-request and exits `1`; mark the Fix version released in the tracker instead.
+release`. With `youtrack` and `milestone_mode: engine` it sets the milestone's
+value in `milestone_field` released in the tracker. With `milestone_mode: human`
+it refuses, sends no request and exits `1`; mark that value released in the
+tracker instead.
 An unknown or an already released milestone is refused with exit `1` and
 nothing is written. The `released` key of `ccpr roadmap --json` follows the
 same flag.

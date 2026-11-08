@@ -159,7 +159,7 @@ PAGE_CLAIMS = [
     '- **No inbox entry is resolved in this run.** Findings the reviewers report are filed as usual;',  # 66-no-inbox-entry-is-resolved-in-this-run-f
     'inbox triage decides them later.',  # 67-inbox-triage-decides-them-later
     '- **A defective item stops the run in `collect`.**',
-    'If `ccpr item list --json` fails with a message that names an item (`has no ccpr mapping` or `has more than one Fix version`),',
+    'If `ccpr item list --json` fails with a message that names an item (`has no ccpr mapping` or `has more than one value in`),',
     'the orchestrator shows you the message and tells you to repair the named item.',
     'It does not send you to `project-setup`.',
     'After a repair in the tracker, step 1 runs again.',

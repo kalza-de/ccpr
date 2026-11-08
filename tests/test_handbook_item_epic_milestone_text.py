@@ -133,7 +133,7 @@ def test_item_add_hint_is_dropped_silently_when_it_cannot_be_read_or_printed():
 def test_item_add_hint_names_item_list_as_where_a_defective_item_shows_up():
     text = _paragraph(_item_add_section(), "defective item")
 
-    assert "A defective item (a tracker value with no mapping, or more than one Fix version)" in text
+    assert "A defective item (a tracker value with no mapping, or more than one value in the milestone field)" in text
     assert "shows up in `ccpr item list`, which fails and names it." in text
 
 

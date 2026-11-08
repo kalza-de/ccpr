@@ -362,7 +362,7 @@ The work item provider is set in `ccpr.config.yml` under
 | | `files` | `youtrack` |
 | --- | --- | --- |
 | Work items | Files under `.ccpr-state/workitems/` | Issues in the tracker |
-| Milestones | `.ccpr-state/milestones.yml`, with a `released` flag | In the tracker (Fix versions); `milestone release` sets the Fix version's released flag |
+| Milestones | `.ccpr-state/milestones.yml`, with a `released` flag | In the tracker, in a multi-version field (`milestone_field`, default `Fix versions`); `milestone release` sets the released flag of the milestone's value |
 | Sprints | `.ccpr-state/sprints.yml` | In the tracker, in a multi-version field (`sprint_field`, default `Sprints`) |
 | Assignees | None | The login from your credentials entry |
 | Dependencies | `depends_on` list in the item frontmatter | The built-in `Depend` link type, which must exist in the tracker |
