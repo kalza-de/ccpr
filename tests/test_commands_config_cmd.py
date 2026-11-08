@@ -1342,6 +1342,59 @@ def test_propose_mappings_warns_in_stdout_and_stderr_when_a_tracker_value_is_unp
     assert yaml_free_of_unmatched(out)
 
 
+def test_propose_mappings_warning_uses_the_singular_for_one_unplaced_value(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+
+    code, out, err = _with_type_bundle(
+        ["Epic", "Parked"],
+        lambda: _run(capsys, "propose-mappings", "--project", str(project)),
+    )
+
+    assert code == 0, err
+    out_lines = [line for line in out.splitlines() if "must be mapped" in line]
+    assert len(out_lines) == 1
+    assert "1 tracker value is not placed" in out_lines[0]
+    assert "tracker values" not in out_lines[0]
+
+
+def test_propose_mappings_warning_counts_unplaced_values_over_all_maps(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+    YOUTRACK_BUNDLES["pcf-state"] = [{"name": "OPEN"}, {"name": "Parked"}]
+    try:
+        code, out, err = _with_type_bundle(
+            ["Epic", "Blocked"],
+            lambda: _run(capsys, "propose-mappings", "--project", str(project)),
+        )
+    finally:
+        YOUTRACK_BUNDLES["pcf-state"] = [{"name": "OPEN"}]
+
+    assert code == 0, err
+    assert "# tracker values not placed in type_map: Blocked" in out
+    assert "# tracker values not placed in state_map: Parked" in out
+    out_lines = [line for line in out.splitlines() if "must be mapped" in line]
+    assert len(out_lines) == 1 and "2 tracker values are not placed" in out_lines[0]
+
+
+def test_propose_mappings_guess_line_joins_several_names_of_one_value(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+
+    code, out, err = _with_type_bundle(
+        ["Epic", "Cosmetics", "Exception"],
+        lambda: _run(capsys, "propose-mappings", "--project", str(project)),
+    )
+
+    assert code == 0, err
+    guess_lines = [line for line in out.splitlines() if "default guesses" in line]
+    assert len(guess_lines) == 1
+    assert "type_map.bug = Cosmetics, Exception" in guess_lines[0]
+
+
 def test_propose_mappings_prints_no_warning_when_every_tracker_value_is_placed(
     capsys, project, credentials_dir, tracker, monkeypatch
 ):
