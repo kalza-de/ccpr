@@ -67,11 +67,12 @@ Ask about, in one focused round rather than one message per field:
    below); the maps wait for that proposal, which is
    presented for confirmation instead of asking the human to type out
    all fourteen values by hand. It matches tracker names to ccpr values
-   by an ASCII case-insensitive exact name; a ccpr value with no match
-   is left out, not guessed (`ready` is proposed on an exact name match; `resolved` is never proposed: map it on
+   by an ASCII name equal ignoring case, hyphen, space and underscore, then adds
+   the YouTrack default values the tracker has and marks them as default guesses to check;
+   a ccpr value with no match is left out (`ready` is proposed on a name match; `resolved` is never proposed: map it on
    purpose to a non-terminal "waiting for acceptance" tracker state, not
    to a tracker state called Resolved that closes the issue), so ask directly about any tracker value it
-   did not place (it lists them as `#` comment lines). A project lacking its Type, State or Priority field
+   did not place (it lists them as `#` comment lines and warns that every tracker value must be mapped, or reading an item that has an unmapped value fails). A project lacking its Type, State or Priority field
    makes the command fail naming the field -- the tracker needs fixing
    first.
 

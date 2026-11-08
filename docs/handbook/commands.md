@@ -352,8 +352,20 @@ For `youtrack`: reads `work_items.youtrack`, resolves the token from the
 credentials file and prints a type, state and priority mapping built from the
 tracker's own values.
 
-- Only exact ASCII name matches, ignoring case; unmatched ccpr values are left
-  out and unplaced tracker values are listed as comment lines.
+- A ccpr value matches the tracker value of the same name, ignoring case,
+  hyphen, space and underscore (ASCII names only): `in-progress` matches
+  `In Progress`. When two tracker values have the same normalised name, neither
+  is proposed and both are listed as unplaced.
+- It then adds default values of a YouTrack project, only when the tracker has
+  them: `critical` Show-stopper, `high` Major, `medium` Normal, `low` Minor;
+  `open` Backlog, `wont-do` Cancelled; `story` Feature, `bug` Cosmetics,
+  Exception, Usability Problem and Performance Problem. A ccpr value with
+  several tracker values becomes a list. A comment line starting
+  `# default guesses, check them:` names these entries.
+- Unmatched ccpr values are left out and unplaced tracker values are listed as
+  comment lines. When any tracker value stays unplaced, a `# warning:` comment
+  line and a `warning:` line on stderr say that every tracker value must be
+  mapped, or reading an item that has an unmapped value fails.
 - It never proposes `resolved`: a tracker state named "Resolved" is often
   terminal, while ccpr's `resolved` is non-terminal ("waiting for acceptance"),
   so you place it yourself. It does propose `ready` when the tracker has such a

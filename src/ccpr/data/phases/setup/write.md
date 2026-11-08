@@ -89,8 +89,8 @@ orchestrator directly.
    b. Run `ccpr config propose-mappings --project <root>`. It reads
       `work_items.youtrack` from the written config, prints which token
       source it uses for which host on stderr, and prints a proposal
-      (ASCII case-insensitive exact name matches; an unmatched ccpr
-      value is left out). Show it to the human, complete the gaps with
+      (ASCII name matches ignoring case, hyphen, space and underscore,
+      plus marked default guesses; an unmatched ccpr value is left out). Show it to the human, complete the gaps with
       them (`milestone_mode` was asked in the `ask` step; restate it in
       the answers).
    c. Add the confirmed maps to the same answers file (restate the whole

@@ -117,9 +117,13 @@ The flow, because the token may not pass through the conversation:
 3. You complete the gaps. The orchestrator writes again with the confirmed
    maps (and without the credentials, which stay filed).
 
-The proposal matches only exact names, so expect to place some values
-yourself: a tracker state `In Progress` does not match `in-progress`, and
-`Won't fix` does not match `wont-do`. It never proposes `resolved`: map it to a
+The proposal matches names ignoring case, hyphen, space and underscore
+(`In Progress` matches `in-progress`) and adds YouTrack's default values when
+the tracker has them; these are marked as default guesses to check. Expect to
+place some values yourself: `Won't fix` does not match `wont-do`, and a value
+such as `Parked` has no counterpart. Every tracker value must be mapped, or
+reading an item that has an unmapped value fails, so the command warns about
+each unplaced one. It never proposes `resolved`: map it to a
 non-terminal "waiting for acceptance" state, not to one that closes the issue.
 Details: [`ccpr config propose-mappings`](../commands.md#ccpr-config-propose-mappings).
 
