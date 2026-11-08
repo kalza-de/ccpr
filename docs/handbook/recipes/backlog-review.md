@@ -47,7 +47,7 @@ The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.
 | `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |
 | `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |
 
-In the walk-through, an epic is shown with the current states of its children.
+In the walk-through, an epic is shown with the current states of its children. If the listing of its children fails, you see its message, and the question on that epic comes only after the listing succeeds. If you do not repair it, the epic stays unchanged and `verdicts.md` records that.
 
 An item that got no verdict, or whose reviewer says it did not read it, is checked once more by a new `code-reviewer`. If it still gets no verdict, it is recorded as `DECISION` and the report names that reason.
 

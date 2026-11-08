@@ -67,6 +67,8 @@ PAGE_CLAIMS = [
     '| `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |',  # 27-close-clear-closes-the-clear-items-those
     '| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. | Decide each item |',
     'In the walk-through, an epic is shown with the current states of its children.',
+    'If the listing of its children fails, you see its message, and the question on that epic comes only after the listing succeeds.',
+    'If you do not repair it, the epic stays unchanged and `verdicts.md` records that.',
     '| `assign` | Finds the open items without an epic, under a closed epic, without a milestone and in a released milestone, and asks you one question per case, and per group for an epic case.',
     'It writes an epic or a milestone only on your answer. | Decide each case |',
     '| `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |',  # 29-report-writes-docs-reviews-run-backlog-m
