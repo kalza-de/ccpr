@@ -145,4 +145,5 @@ milestone is released. Then `retro` runs like in the other recipes.
   Each early gate counts as a failed attempt, and the third opens a decision.
   Mark the version released first, then gate.
 - **A `youtrack` project in `milestone_mode: human` needs you at the end.**
-  Mark the Fix version released in the tracker, then gate.
+  Mark the version released in the tracker's milestone field
+  (`milestone_field`, default `Fix versions`), then gate.

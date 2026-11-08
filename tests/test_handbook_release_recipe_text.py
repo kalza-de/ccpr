@@ -313,11 +313,19 @@ TEXT_CLAIMS = {
         "Each early gate counts as a failed attempt, and the third opens a decision.",
     ),
     "page-early-close-gate-mark-first": (PAGE, "Mark the version released first, then gate."),
-    "page-human-mode-pitfall": (
+    "page-human-mode-pitfall-title": (
         PAGE,
-        "**A `youtrack` project in `milestone_mode: human` needs you at the end.** Mark the Fix version released "
-        "in the tracker, then gate.",
+        "**A `youtrack` project in `milestone_mode: human` needs you at the end.**",
     ),
+    "page-human-mode-marks-the-version-in-the-milestone-field": (
+        PAGE,
+        "Mark the version released in the tracker's milestone field",
+    ),
+    "page-human-mode-names-the-config-key-and-default-field": (
+        PAGE,
+        "(`milestone_field`, default `Fix versions`)",
+    ),
+    "page-human-mode-then-gate": (PAGE, "`Fix versions`), then gate."),
     "commands-milestone-released-needs-a-milestone-at-start": (
         COMMANDS,
         "`milestone-done` and `milestone-released` need `--milestone`.",
