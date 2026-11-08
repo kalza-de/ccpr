@@ -318,7 +318,11 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
   in `--json`); read it before you confirm. The
   exact binding (token source to host) is printed; the token value itself is
   never read. Run `--dry-run` first to see the binding before anything is
-  written.
+  written. When the entry is plain http to a literal private IP with
+  `allow_insecure_http: true`, `config write` prints the same unencrypted-token
+  warning as `config show` after the binding lines (`insecure_http_warning` in
+  `--json`, only when set); a dry run judges the `youtrack_credentials` in the
+  answers file, otherwise the credentials file after the write is judged.
 - `config write` rewrites the whole file from the merged config, so YAML comments in an existing `ccpr.config.yml` are dropped.
 - `--dry-run` writes nothing but is still refused while git is busy.
 
