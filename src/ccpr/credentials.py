@@ -242,7 +242,10 @@ def insecure_http_warning(instance, *, path=None, project_root=None):
     broken credentials file degrades to `None`. The gate is `resolve_token()`.
     The instance is named in the line, its host is not.
     """
-    credentials_file, error = load_credentials_file(path, project_root=project_root)
+    try:
+        credentials_file, error = load_credentials_file(path, project_root=project_root)
+    except (OSError, RuntimeError, CredentialsError):
+        return None
     if error is not None:
         return None
     entry = _entry_for(credentials_file, instance)

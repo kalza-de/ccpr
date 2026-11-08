@@ -2340,6 +2340,25 @@ def test_write_dry_run_without_credentials_in_the_answers_warns_for_the_filed_en
     assert "unencrypted" in out.lower()
 
 
+def test_write_succeeds_without_a_warning_when_reading_the_credentials_file_fails_afterwards(
+    capsys, project, credentials_dir, tmp_path, monkeypatch
+):
+    real_load = credentials.load_credentials_file
+
+    def load_failing_once_the_config_is_written(*args, **kwargs):
+        if (project / "ccpr.config.yml").exists():
+            raise PermissionError("denied")
+        return real_load(*args, **kwargs)
+
+    monkeypatch.setattr(credentials, "load_credentials_file", load_failing_once_the_config_is_written)
+
+    code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS)
+
+    assert code == 0, err
+    assert (project / "ccpr.config.yml").is_file()
+    assert "unencrypted" not in out.lower()
+
+
 def test_write_with_an_https_entry_prints_no_warning(capsys, project, credentials_dir, tmp_path):
     https_opt_in = YOUTRACK_CREDENTIALS + "  allow_insecure_http: true\n"
     # The second write over the same project is intended: it checks the re-write path too.

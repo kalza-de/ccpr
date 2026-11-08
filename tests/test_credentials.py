@@ -830,6 +830,16 @@ def test_insecure_http_warning_never_raises_for_a_foreign_scheme(tmp_path):
     assert credentials.insecure_http_warning(INSTANCE, path=path) is None
 
 
+@pytest.mark.parametrize("error", [PermissionError("denied"), credentials.CredentialsError("unsafe location")])
+def test_insecure_http_warning_degrades_to_none_when_reading_the_file_raises(monkeypatch, tmp_path, error):
+    def raising_load(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(credentials, "load_credentials_file", raising_load)
+
+    assert credentials.insecure_http_warning(INSTANCE, path=tmp_path / "credentials.yml") is None
+
+
 def test_insecure_http_warning_none_for_an_https_base_url(tmp_path):
     path = tmp_path / "credentials.yml"
     _write_instance_entry(path, extra="    token_env: X\n    allow_insecure_http: true\n")
