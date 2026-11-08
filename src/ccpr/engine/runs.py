@@ -319,7 +319,7 @@ def _enforce_work_item_mode(mode, work_item):
 def _enforce_requires(recipe, project_root):
     if "inbox-empty" not in (recipe.requires or []):
         return
-    open_ids, waiting, unreadable, invalid = inbox.open_backlog(project_root)
+    open_ids, waiting, unreadable, invalid, stuck = inbox.open_backlog(project_root)
     if unreadable:
         raise InboxNotEmptyError(
             f"recipe {recipe.id!r} starts only with an empty inbox, but cannot read "
@@ -330,11 +330,14 @@ def _enforce_requires(recipe, project_root):
             f"recipe {recipe.id!r} starts only with an empty inbox, but found an "
             f"{inbox.invalid_problem(invalid)}, repair or delete it, then start again"
         )
+    waiting_line = None
     if open_ids or waiting:
-        raise InboxNotEmptyError(
-            f"recipe {recipe.id!r} starts only with an empty inbox, but {len(open_ids)} open and "
-            f"{waiting} waiting in incoming/ -- work them off first with `ccpr runs start inbox-triage`"
+        waiting_line = (
+            f"{len(open_ids)} open and {waiting} waiting in incoming/ -- "
+            "work them off first with `ccpr runs start inbox-triage`"
         )
+    if message := inbox.incoming_message(waiting_line, stuck):
+        raise InboxNotEmptyError(f"recipe {recipe.id!r} starts only with an empty inbox, but {message}")
 
 
 def _enforce_milestone_mode(mode, milestone):

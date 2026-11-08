@@ -912,7 +912,7 @@ def test_open_backlog_returns_the_unreadable_paths_as_its_third_value(project):
     (project / ".ccpr-state" / "inbox").mkdir(parents=True)
     (project / ".ccpr-state" / "inbox" / "incoming").write_text("a file", encoding="utf-8")
 
-    assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/incoming"], [])
+    assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/incoming"], [], [])
 
 
 def _write_entry_file(project, name, text):
@@ -936,6 +936,7 @@ def test_open_backlog_returns_the_invalid_files_as_its_fourth_value(project):
         0,
         [],
         [".ccpr-state/inbox/entries/broken.md"],
+        [],
     )
 
 
@@ -982,6 +983,6 @@ def test_readers_name_an_unsearchable_inbox_instead_of_raising(project):
     try:
         assert inbox.list_entries(project) == []
         assert inbox.counts(project)["unreadable"] == [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"]
-        assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"], [])
+        assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"], [], [])
     finally:
         base.chmod(0o755)

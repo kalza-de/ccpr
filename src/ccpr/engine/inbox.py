@@ -40,6 +40,7 @@ from ..errors import EngineError
 import dataclasses
 import hashlib
 import os
+import stat
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -413,8 +414,8 @@ def list_entries(project_root, status=None):
 
 def counts(project_root):
     """`{'open': n, 'high': n, 'new': n, 'incoming': n}`. The first three are over
-    the valid `entries/*.md`; 'incoming' counts the `.md` files still waiting in
-    `incoming/` (read-only: names only, nothing is opened or moved).
+    the valid `entries/*.md`; 'incoming' counts the `.md` regular files still waiting in
+    `incoming/` that `ingest` can open (read-only: nothing is moved).
 
     'open'/'high' count open entries only. 'new' counts open entries filed after
     the last-seen marker (`mark_seen()`); with no marker, every open entry is
@@ -423,7 +424,9 @@ def counts(project_root):
     A directory that cannot be read counts as empty here; `unreadable_paths()`
     names it, and the key 'unreadable' (that list) is added only when it is not
     empty. The key 'invalid' lists the files in `entries/` that are not valid
-    entries (`_scan_entries()`), also only when not empty. A healthy inbox keeps
+    entries (`_scan_entries()`), also only when not empty. The key 'stuck' lists
+    the `*.md` names in `incoming/` that `ingest` can never consume (see
+    `_classify_incoming()`), likewise only when not empty. A healthy inbox keeps
     its four keys.
     """
     return _counts(project_root, *_scan_entries(project_root))
@@ -432,6 +435,7 @@ def counts(project_root):
 def _counts(project_root, entries, invalid):
     open_entries = [e for e in entries if e.status == "open"]
     marker = _read_last_seen(project_root)
+    waiting, stuck = _classify_incoming(project_root)
 
     if marker is None:
         new_count = len(open_entries)
@@ -446,8 +450,10 @@ def _counts(project_root, entries, invalid):
         "open": len(open_entries),
         "high": sum(1 for e in open_entries if e.severity == "high"),
         "new": new_count,
-        "incoming": _count_incoming(project_root),
+        "incoming": waiting,
     }
+    if stuck:
+        result["stuck"] = stuck
     if unreadable := unreadable_paths(project_root):
         result["unreadable"] = unreadable
     if invalid:
@@ -456,30 +462,67 @@ def _counts(project_root, entries, invalid):
 
 
 def open_backlog(project_root):
-    """`(open_ids, waiting, unreadable, invalid)`: the fingerprints of the open
-    entries, the number of files waiting in `incoming/`, the paths
-    `unreadable_paths()` names and the invalid files in `entries/`, all from one
-    scan. The inbox is empty exactly when there are no open entries, nothing
-    waiting, nothing unreadable and nothing invalid; the `inbox` gate criterion and
+    """`(open_ids, waiting, unreadable, invalid, stuck)`: the fingerprints of the
+    open entries, the number of files waiting in `incoming/`, the paths
+    `unreadable_paths()` names, the invalid files in `entries/` and the stuck
+    files in `incoming/`, all from one scan. The inbox is empty exactly when there
+    are no open entries, nothing waiting, nothing unreadable, nothing invalid and
+    nothing stuck; the `inbox` gate criterion and
     the `requires: [inbox-empty]` start condition both read it here, so neither
     reads a broken inbox as empty. Raises like `counts()`.
     """
     entries, invalid = _scan_entries(project_root)
     current = _counts(project_root, entries, invalid)
     open_ids = [e.fingerprint for e in entries if e.status == "open"]
-    return open_ids, current["incoming"], current.get("unreadable", []), invalid
+    return open_ids, current["incoming"], current.get("unreadable", []), invalid, current.get("stuck", [])
 
 
-def _count_incoming(project_root):
-    """Names ending in `.md` in `incoming/`, the filter `ingest` applies; 0 if the
-    directory is missing, unsafe or unreadable (the last two are named by
-    `unreadable_paths()`).
+def _classify_incoming(project_root):
+    """`(waiting, stuck)` for the `*.md` names in `incoming/`: the number of regular
+    files `ingest` can open for reading, and the `incoming/<name> (<reason>)` of
+    every other one (`not a regular file`, `a symlink`, `cannot be read`), in name
+    order. Both are empty if the directory is missing or unsafe; if it cannot be searched,
+    the names count as waiting and none is stuck (`unreadable_paths()` names the
+    directory). Nothing is followed or moved.
     """
     try:
         incoming_dir = ccpr_paths.verify_state_dir(project_root, "inbox", "incoming")
-        return sum(1 for path in incoming_dir.iterdir() if path.suffix == ".md")
+        names = sorted(path.name for path in incoming_dir.iterdir() if path.suffix == ".md")
     except (ccpr_paths.UnsafeStatePathError, OSError):
-        return 0
+        return 0, []
+    if _is_unreadable(project_root, INCOMING_SUBDIR.name):
+        # E.g. a listable but unsearchable directory: no file can be opened, and the
+        # directory is what `unreadable_paths()` names, so its files stay counted by name.
+        return len(names), []
+    waiting = 0
+    stuck = []
+    for name in names:
+        reason = _stuck_reason(incoming_dir / name)
+        if reason is None:
+            waiting += 1
+        else:
+            stuck.append(f"{INCOMING_SUBDIR.name}/{name} ({reason})")
+    return waiting, stuck
+
+
+def _stuck_reason(path):
+    """Why `ingest` can never consume `path`, or `None` for a regular file it can open.
+
+    The open is a real read-only attempt, because `os.access` misleads under root.
+    """
+    try:
+        mode = os.lstat(path).st_mode
+    except OSError:
+        return "cannot be read"
+    if stat.S_ISLNK(mode):
+        return "a symlink"
+    if not stat.S_ISREG(mode):
+        return "not a regular file"
+    try:
+        saferead.ensure_regular_file(path)
+    except saferead.UnsafeFileReadError:
+        return "cannot be read"
+    return None
 
 
 def unreadable_notice(counts):
@@ -510,11 +553,29 @@ def invalid_notice(counts):
     return f"inbox: {invalid_problem(counts['invalid'])}, then repair or delete it; the counts above may be too low"
 
 
+def incoming_message(waiting_line, stuck):
+    """The text for the `incoming/` part of an inbox problem, or `None` for none.
+
+    `waiting_line` is the reader's own sentence about files waiting for `ingest`
+    (or `None`); `stuck` is the `counts()` list of files `ingest` cannot read. Each
+    stuck file is named with its reason and the advice is to repair or remove it by
+    hand, because running `ingest` again changes nothing. Every reader of
+    `incoming/` builds its message here.
+    """
+    parts = [waiting_line] if waiting_line else []
+    if stuck:
+        many = len(stuck) > 1
+        parts.append(
+            f"{len(stuck)} stuck in incoming/: {shown_paths(stuck)} -- repair or remove "
+            f"{'them' if many else 'it'} by hand -- ingest cannot read {'them' if many else 'it'}"
+        )
+    return "; ".join(parts) or None
+
+
 def incoming_notice(counts):
-    """The line telling that findings wait for `ingest`, or `None` when none do."""
-    if not counts["incoming"]:
-        return None
-    return f"{counts['incoming']} incoming, not yet ingested -- run `ccpr inbox ingest`"
+    """The line telling that findings wait for `ingest` or are stuck, or `None` when neither."""
+    waiting_line = f"{counts['incoming']} incoming, not yet ingested -- run `ccpr inbox ingest`" if counts["incoming"] else None
+    return incoming_message(waiting_line, counts.get("stuck"))
 
 
 def _last_seen_path(project_root):

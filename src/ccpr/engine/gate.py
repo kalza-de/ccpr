@@ -144,7 +144,7 @@ class GateReport:
     attempt: int  # this gate's attempt number (1-based)
     criteria: list  # list[CriterionResult]
     verdict: str | None  # "passed" | "failed" | None (undetermined while any criterion is pending)
-    inbox: dict  # ccpr.engine.inbox.counts()'s {"open": n, "high": n, "new": n, "incoming": n}, plus "unreadable" and "invalid" when set
+    inbox: dict  # ccpr.engine.inbox.counts()'s {"open": n, "high": n, "new": n, "incoming": n}, plus "unreadable", "invalid" and "stuck" when set
     # Whether this call closed the run (a passed DoD, or a passed phase gate with
     # an end:/handoff: outcome). Always False from evaluate().
     closed: bool = False
@@ -455,7 +455,7 @@ def _evaluate_read_only(run_state, project_root):
 
 
 def _evaluate_inbox(criterion_id, project_root):
-    open_ids, incoming, unreadable, invalid = inbox.open_backlog(project_root)
+    open_ids, incoming, unreadable, invalid, stuck = inbox.open_backlog(project_root)
     problems = []
     if unreadable:
         problems.append(f"cannot read {', '.join(unreadable)} -- repair it")
@@ -463,8 +463,9 @@ def _evaluate_inbox(criterion_id, project_root):
         problems.append(f"{inbox.invalid_problem(invalid)}, then repair or delete it")
     if open_ids:
         problems.append(f"{len(open_ids)} open: {', '.join(open_ids)}")
-    if incoming:
-        problems.append(f"{incoming} waiting in incoming/ -- run `ccpr inbox ingest`")
+    waiting_line = f"{incoming} waiting in incoming/ -- run `ccpr inbox ingest`" if incoming else None
+    if message := inbox.incoming_message(waiting_line, stuck):
+        problems.append(message)
     if problems:
         return CriterionResult(criterion_id, "inbox", "fail", detail="; ".join(problems))
     return CriterionResult(criterion_id, "inbox", "pass", detail="no open inbox entry, nothing waiting in incoming/")
