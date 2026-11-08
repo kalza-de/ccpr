@@ -479,6 +479,33 @@ def test_close_clear_does_not_overwrite_a_recorded_previous_state_in_step_2():
     assert "A previous state already recorded in `verdicts.md` in this run is not overwritten when step 2 runs again." in step_2
 
 
+def test_close_clear_step_2_does_not_overwrite_a_recorded_action_when_it_runs_again():
+    step_2 = _step(CLOSE_CLEAR, 2)
+
+    assert "An action already recorded in `verdicts.md` in this run" in step_2
+    assert "(a close, `no write, already <state>` or a collection)" in step_2
+    assert "is not overwritten when step 2 runs again, also not in a new session that finds `verdicts.md`." in step_2
+
+
+def test_close_clear_step_2_applies_the_person_closed_rule_only_to_an_item_without_a_recorded_action():
+    step_2 = _step(CLOSE_CLEAR, 2)
+    rule = "The next rule applies only to an item with no action recorded in `verdicts.md` in this run."
+    person_closed = "An item proposed for closing that a person closed during the run,"
+
+    assert rule in step_2
+    assert step_2.index(rule) < step_2.index(person_closed)
+    assert step_2.index(rule) > step_2.index("is not overwritten when step 2 runs again, also")
+
+
+def test_close_clear_step_3_does_not_take_an_item_with_a_recorded_action_again():
+    step_3 = _step(CLOSE_CLEAR, 3)
+
+    assert "An item that already has an action recorded in `verdicts.md` in this run is not taken again in steps 3 to 5," in step_3
+    assert "so no second collected record is written for it" in step_3
+    assert "and a close that failed in step 6 is not retried. For each," in step_3
+    assert step_3.index("is not taken again") < step_3.index("For each, check the conditions")
+
+
 def test_collect_names_the_all_items_file_in_step_4_and_the_evidence_goes_into_the_item_file_in_step_5():
     assert "named `all-items.md`" in _step(COLLECT, 4)
     assert "into the item's file" in _step(COLLECT, 5)
