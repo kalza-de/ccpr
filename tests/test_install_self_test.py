@@ -549,6 +549,8 @@ class _YoutrackTestHandler(http.server.BaseHTTPRequestHandler):
     response_code = 200
     seen_authorization = []
     redirect_target = None  # set to a path to make the ping path respond 302 there
+    project_fields = ["Type", "State", "Priority", "Fix versions", "Sprints"]
+    field_listing_code = 200
 
     def do_GET(self):  # noqa: N802 -- BaseHTTPRequestHandler's naming convention.
         type(self).seen_authorization.append(self.headers.get("Authorization"))
@@ -556,6 +558,13 @@ class _YoutrackTestHandler(http.server.BaseHTTPRequestHandler):
             self.send_response(302)
             self.send_header("Location", type(self).redirect_target)
             self.end_headers()
+            return
+        if "/customFields" in self.path:
+            self.send_response(type(self).field_listing_code)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            listing = [{"id": f"pcf-{i}", "field": {"name": n}} for i, n in enumerate(type(self).project_fields)]
+            self.wfile.write(json.dumps(listing).encode("utf-8"))
             return
         self.send_response(type(self).response_code)
         self.send_header("Content-Type", "application/json")
@@ -575,6 +584,8 @@ def youtrack_server():
     _YoutrackTestHandler.response_code = 200
     _YoutrackTestHandler.seen_authorization = []
     _YoutrackTestHandler.redirect_target = None
+    _YoutrackTestHandler.project_fields = ["Type", "State", "Priority", "Fix versions", "Sprints"]
+    _YoutrackTestHandler.field_listing_code = 200
     server = http.server.HTTPServer(("127.0.0.1", 0), _YoutrackTestHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -601,7 +612,116 @@ def test_youtrack_reachable_with_valid_token_is_ok(ccpr_root, tmp_path, monkeypa
 
     assert _fails(results) == []
     assert _result(results, "workitems-youtrack-reachable").status == "ok"
-    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"]
+    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2  # ping, then field listing
+
+
+def _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir, config_text=None):
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    _write_project_config(project_root, config_text or _youtrack_config_text())
+    _write_credentials(credentials_dir, _base_url(youtrack_server), token_env="CCPR_TEST_YT_TOKEN")
+    monkeypatch.setenv("CCPR_TEST_YT_TOKEN", "super-secret-token-value")
+    return self_test(project_root, ccpr_root)
+
+
+def test_youtrack_project_with_every_field_has_an_ok_fields_check(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    results = _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir)
+
+    assert _result(results, "workitems-youtrack-fields").status == "ok"
+    assert _fails(results) == []
+
+
+def test_youtrack_project_without_a_required_field_is_a_fail_naming_it(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    _YoutrackTestHandler.project_fields = ["State", "Priority", "Fix versions", "Sprints"]
+
+    results = _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir)
+
+    fields = _result(results, "workitems-youtrack-fields")
+    assert fields.status == "fail"
+    assert "'Type'" in fields.message
+    assert "add" in fields.message
+
+
+def test_youtrack_project_without_the_milestone_field_is_a_warn_naming_the_config_key(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    _YoutrackTestHandler.project_fields = ["Type", "State", "Priority", "Sprints"]
+
+    results = _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir)
+
+    fields = _result(results, "workitems-youtrack-fields")
+    assert fields.status == "warn"
+    assert "no field 'Fix versions' (milestone_field)" in fields.message
+    assert _fails(results) == []
+
+
+def test_youtrack_project_without_the_sprint_field_is_a_warn_naming_the_config_key(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    _YoutrackTestHandler.project_fields = ["Type", "State", "Priority", "Fix versions"]
+
+    results = _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir)
+
+    fields = _result(results, "workitems-youtrack-fields")
+    assert fields.status == "warn"
+    assert "no field 'Sprints' (sprint_field)" in fields.message
+    assert _fails(results) == []
+
+
+def test_youtrack_self_test_checks_the_configured_milestone_field(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    config_text = _youtrack_config_text().replace("    project: CCP\n", "    project: CCP\n    milestone_field: Releases\n")
+
+    results = _self_test_against(
+        youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir, config_text=config_text
+    )
+
+    fields = _result(results, "workitems-youtrack-fields")
+    assert fields.status == "warn"
+    assert "no field 'Releases' (milestone_field)" in fields.message
+
+
+def test_youtrack_project_missing_a_required_and_an_optional_field_is_a_fail_naming_both(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    _YoutrackTestHandler.project_fields = ["State", "Priority", "Sprints"]
+
+    results = _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir)
+
+    fields = _result(results, "workitems-youtrack-fields")
+    assert fields.status == "fail"
+    assert "'Type'" in fields.message
+    assert "no field 'Fix versions' (milestone_field)" in fields.message
+
+
+def test_youtrack_field_listing_that_fails_is_a_fail_with_the_request_message(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    _YoutrackTestHandler.field_listing_code = 500
+
+    results = _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir)
+
+    fields = _result(results, "workitems-youtrack-fields")
+    assert fields.status == "fail"
+    assert "not reachable/usable" in fields.message
+    assert "super-secret-token-value" not in fields.message
+
+
+def test_youtrack_fields_are_not_checked_when_the_tracker_is_not_reachable(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    _YoutrackTestHandler.response_code = 401
+
+    results = _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir)
+
+    assert _result(results, "workitems-youtrack-reachable").status == "fail"
+    assert _result(results, "workitems-youtrack-fields") is None
 
 
 def test_youtrack_reachable_prints_a_checking_line_with_host_and_token_source_not_the_value(
@@ -831,7 +951,7 @@ def test_youtrack_instance_reaches_the_locally_stored_host_with_its_token(
 
     assert _fails(results) == []
     assert _result(results, "workitems-youtrack-reachable").status == "ok"
-    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"]
+    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2  # ping, then field listing
     checking = _result(results, "workitems-youtrack-checking")
     assert "tracker-1" in checking.message
     assert _base_url(youtrack_server) in checking.message

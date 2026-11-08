@@ -1077,6 +1077,12 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return HealthStatus(ok=True, detail="; ".join(parts))
 
 
+def missing_project_fields(project_root, config):
+    """`_YouTrackClient.missing_project_fields()` for a config that need not hold
+    the value maps yet (the `ccpr init` self-test)."""
+    return _YouTrackClient(project_root, config).missing_project_fields()
+
+
 def optional_field_gap(field_name, config_key):
     """One line for a missing milestone or sprint field, shared by the provider
     health check and the `ccpr init` self-test."""

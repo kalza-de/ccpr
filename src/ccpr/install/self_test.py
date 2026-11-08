@@ -40,6 +40,8 @@ from pathlib import Path
 from ccpr import credentials
 from ccpr import paths as ccpr_paths
 from ccpr.engine.workitems.http import NoRedirectHandler
+from ccpr.engine.workitems.provider import WorkItemError
+from ccpr.engine.workitems.youtrack import missing_project_fields, optional_field_gap
 from ccpr.install import agents as agents_mod
 from ccpr.install import legacy as legacy_mod
 from ccpr.install.settings import PERMISSION_RULES, hook_command
@@ -273,11 +275,29 @@ def _check_youtrack_provider(youtrack, project_root):
         f"checking {_checking_target(youtrack, resolved)} with {resolved.source_description}",
     )
 
-    return [
-        checking,
-        CheckResult("workitems-youtrack-token", "ok", "youtrack token resolved"),
-        _check_youtrack_reachable(youtrack.label, resolved.base_url, resolved.value),
-    ]
+    reachable = _check_youtrack_reachable(youtrack.label, resolved.base_url, resolved.value)
+    results = [checking, CheckResult("workitems-youtrack-token", "ok", "youtrack token resolved"), reachable]
+    if reachable.status == "ok":
+        results.append(_check_youtrack_fields(youtrack, project_root))
+    return results
+
+
+def _check_youtrack_fields(youtrack, project_root):
+    """The project lacks a required field (fail), only the milestone or sprint
+    field (warn), or none (ok). A failing listing is a fail with its message."""
+    check_id = "workitems-youtrack-fields"
+    try:
+        required, optional = missing_project_fields(project_root, youtrack)
+    except WorkItemError as exc:
+        return CheckResult(check_id, "fail", f"{youtrack.label}: {exc}")
+    problems = []
+    if required:
+        names = ", ".join(repr(name) for name in required)
+        problems.append(f"project {youtrack.project!r} has no custom field {names} -- add the field to this project in youtrack")
+    problems.extend(optional_field_gap(name, key) for name, key in optional)
+    if not problems:
+        return CheckResult(check_id, "ok", f"{youtrack.label}: project fields present")
+    return CheckResult(check_id, "fail" if required else "warn", f"{youtrack.label}: " + "; ".join(problems))
 
 
 def _checking_target(youtrack, resolved):
