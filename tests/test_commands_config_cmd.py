@@ -2329,10 +2329,9 @@ def test_write_without_credentials_in_the_answers_warns_for_the_filed_entry(caps
 
 
 def test_write_with_an_https_entry_prints_no_warning(capsys, project, credentials_dir, tmp_path):
-    code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
-    code_json, out_json, err_json = _write_with(
-        capsys, project, tmp_path, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS, "--json"
-    )
+    https_opt_in = YOUTRACK_CREDENTIALS + "  allow_insecure_http: true\n"
+    code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + https_opt_in)
+    code_json, out_json, err_json = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + https_opt_in, "--json")
 
     assert code == 0 and code_json == 0, err + err_json
     assert "unencrypted" not in out.lower()
