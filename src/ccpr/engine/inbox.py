@@ -231,7 +231,8 @@ def _ingest_one(path, entries_dir, rejected_dir):
 
 def _cannot_write(directory, exc):
     return InboxUnreadableError(
-        f"cannot write {directory.as_posix()} ({exc.strerror or exc}) -- repair it, then run ingest again"
+        f"cannot write {directory.as_posix()} ({exc.strerror or exc}) -- repair it, then run ingest again;"
+        " files processed before the failure are already in entries/ and are committed by the next successful ingest"
     )
 
 

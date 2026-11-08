@@ -506,8 +506,11 @@ def test_a_failing_rename_out_of_incoming_names_incoming_not_rejected(project):
         incoming.chmod(0o755)
 
     message = str(excinfo.value)
-    assert "cannot write .ccpr-state/inbox/incoming (" in message
-    assert message.endswith(" -- repair it, then run ingest again")
+    assert message.startswith("cannot write .ccpr-state/inbox/incoming (")
+    assert message.endswith(
+        " -- repair it, then run ingest again;"
+        " files processed before the failure are already in entries/ and are committed by the next successful ingest"
+    )
     assert "rejected" not in message
     assert bad.is_file()
 
@@ -524,9 +527,13 @@ def test_a_batch_that_fails_in_rejected_keeps_the_accepted_entry_and_the_retry_c
         return real_write_atomic(path, *args, **kwargs)
 
     monkeypatch.setattr(inbox.atomic, "write_atomic", deny_rejected)
-    with pytest.raises(inbox.InboxUnreadableError, match="cannot write .ccpr-state/inbox/rejected"):
+    with pytest.raises(inbox.InboxUnreadableError) as excinfo:
         inbox.ingest(project)
 
+    assert str(excinfo.value) == (
+        "cannot write .ccpr-state/inbox/rejected (Permission denied) -- repair it, then run ingest again;"
+        " files processed before the failure are already in entries/ and are committed by the next successful ingest"
+    )
     assert len(list(_entries_dir(project).glob("*.md"))) == 1
     assert not (_incoming_dir(project) / "a-good.md").exists()
     assert (_incoming_dir(project) / "b-bad.md").is_file()

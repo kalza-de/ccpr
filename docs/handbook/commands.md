@@ -1004,8 +1004,8 @@ entry file is committed by the next `ingest`.
 If `incoming/` or `entries/` cannot be read (a symlink, a file, or no permission), it exits `1` with
 `error: cannot read <paths> -- repair it; nothing was ingested` and touches nothing. It does the same
 when `rejected/` is a symlink, a file or has no write permission, and names `rejected/` too. If a write into
-`rejected/` still fails while files are processed, it exits `1` with
-`error: cannot write <path> (<reason>) -- repair it, then run ingest again`. A missing `incoming/`
+`rejected/` or the move out of `incoming/` still fails while files are processed, it exits `1` with
+`error: cannot write <path> (<reason>) -- repair it, then run ingest again; files processed before the failure are already in entries/ and are committed by the next successful ingest`. A missing `incoming/`
 is `ingest: nothing incoming` with exit `0`.
 
 ### `ccpr inbox mark-seen`
