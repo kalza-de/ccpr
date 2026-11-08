@@ -40,8 +40,8 @@ from pathlib import Path
 from ccpr import credentials
 from ccpr import paths as ccpr_paths
 from ccpr.engine.workitems.http import NoRedirectHandler
-from ccpr.engine.workitems.provider import WorkItemError
-from ccpr.engine.workitems.youtrack import missing_project_fields, optional_field_gap
+from ccpr.engine.workitems.provider import WorkItemAuthError, WorkItemError
+from ccpr.engine.workitems.youtrack import FIELDS_NOT_CHECKED, missing_project_fields, optional_field_gap
 from ccpr.install import agents as agents_mod
 from ccpr.install import legacy as legacy_mod
 from ccpr.install.settings import PERMISSION_RULES, hook_command
@@ -288,6 +288,8 @@ def _check_youtrack_fields(youtrack, project_root):
     check_id = "workitems-youtrack-fields"
     try:
         required, optional = missing_project_fields(project_root, youtrack)
+    except WorkItemAuthError:
+        return CheckResult(check_id, "warn", f"{youtrack.label}: {FIELDS_NOT_CHECKED}")
     except WorkItemError as exc:
         return CheckResult(check_id, "fail", f"{youtrack.label}: {exc}")
     problems = []

@@ -713,6 +713,29 @@ def test_youtrack_field_listing_that_fails_is_a_fail_with_the_request_message(
     assert "super-secret-token-value" not in fields.message
 
 
+@pytest.mark.parametrize("status", [401, 403])
+def test_youtrack_field_listing_refused_for_lack_of_permission_is_a_warn(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir, status
+):
+    _YoutrackTestHandler.field_listing_code = status
+
+    results = _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir)
+
+    fields = _result(results, "workitems-youtrack-fields")
+    assert fields.status == "warn"
+    assert "project custom fields not checked: the token has no permission to list them" in fields.message
+
+
+def test_youtrack_field_listing_that_is_not_found_is_a_fail(
+    ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
+):
+    _YoutrackTestHandler.field_listing_code = 404
+
+    results = _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir)
+
+    assert _result(results, "workitems-youtrack-fields").status == "fail"
+
+
 def test_youtrack_fields_are_not_checked_when_the_tracker_is_not_reachable(
     ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
 ):

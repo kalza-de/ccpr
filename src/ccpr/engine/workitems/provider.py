@@ -18,6 +18,10 @@ class WorkItemError(EngineError):
     """Base class for every work-item provider error."""
 
 
+class WorkItemAuthError(WorkItemError):
+    """The tracker refused the token (HTTP 401 or 403)."""
+
+
 class WorkItemNotFoundError(WorkItemError):
     """No work item exists for a given id."""
 

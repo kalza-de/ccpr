@@ -2027,6 +2027,64 @@ def test_health_check_reports_not_ok_with_the_request_message_when_the_field_lis
     assert "listing refused" in health.detail
 
 
+def _provider_whose_listing_raises(fake, tmp_path, error):
+    def listing_raises(url, **kwargs):
+        if url.split("?")[0].endswith("/customFields"):
+            raise error
+        return fake(url, **kwargs)
+
+    return YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=listing_raises)
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_health_check_stays_ok_and_says_the_fields_were_not_checked_when_the_listing_is_refused(
+    fake, tmp_path, status
+):
+    refused = _provider_whose_listing_raises(fake, tmp_path, AuthError(f"authentication failed (HTTP {status})"))
+
+    health = refused.health_check()
+
+    assert health.ok is True
+    assert health.detail == (
+        "connected as test-user; project custom fields not checked: "
+        "the token has no permission to list them"
+    )
+
+
+def test_health_check_still_fails_when_the_login_request_is_refused(fake, tmp_path):
+    def me_refused(url, **kwargs):
+        if "/users/me" in url:
+            raise AuthError("authentication failed (HTTP 403)")
+        return fake(url, **kwargs)
+
+    refused = YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=me_refused)
+
+    health = refused.health_check()
+
+    assert health.ok is False
+    assert "authentication failed (HTTP 403)" in health.detail
+
+
+def test_health_check_still_fails_when_the_field_listing_is_not_found(fake, tmp_path):
+    missing = _provider_whose_listing_raises(fake, tmp_path, NotFoundError("not found (HTTP 404)"))
+
+    health = missing.health_check()
+
+    assert health.ok is False
+    assert "not found (HTTP 404)" in health.detail
+
+
+def test_health_check_still_fails_when_the_field_listing_has_a_bad_shape(fake, tmp_path):
+    def bad_shape(url, **kwargs):
+        if url.split("?")[0].endswith("/customFields"):
+            return {"not": "a list"}
+        return fake(url, **kwargs)
+
+    odd = YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=bad_shape)
+
+    assert odd.health_check().ok is False
+
+
 class _YoutrackPingHandler(http.server.BaseHTTPRequestHandler):
     seen_authorization = []
 

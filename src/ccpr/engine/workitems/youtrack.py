@@ -43,6 +43,7 @@ from .provider import (
     check_dependency_graph,
     check_ready_has_no_open_questions,
     same_login,
+    WorkItemAuthError,
     WorkItemError,
     WorkItemNotFoundError,
     WorkItemProvider,
@@ -224,7 +225,9 @@ class _YouTrackClient:
             return self._request_json(url, token=token, method=method, body=body)
         except workitems_http.NotFoundError as exc:
             raise WorkItemNotFoundError(str(exc)) from exc
-        except (workitems_http.AuthError, workitems_http.TransportError) as exc:
+        except workitems_http.AuthError as exc:
+            raise WorkItemAuthError(f"the youtrack tracker is not reachable/usable: {exc}") from exc
+        except workitems_http.TransportError as exc:
             raise WorkItemError(f"the youtrack tracker is not reachable/usable: {exc}") from exc
 
     def _project_custom_fields(self):
@@ -1060,7 +1063,14 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
     def health_check(self):
         try:
             login = self._request("/users/me?fields=login")
+        except WorkItemError as exc:
+            return HealthStatus(ok=False, detail=str(exc))
+        parts = [f"connected as {login.get('login', '?')}" if login else "connected"]
+        try:
             required, optional = self.missing_project_fields()
+        except WorkItemAuthError:
+            parts.append(FIELDS_NOT_CHECKED)
+            return HealthStatus(ok=True, detail="; ".join(parts))
         except WorkItemError as exc:
             return HealthStatus(ok=False, detail=str(exc))
         if required:
@@ -1072,7 +1082,6 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
                     "add the field to this project in youtrack"
                 ),
             )
-        parts = [f"connected as {login.get('login', '?')}" if login else "connected"]
         parts.extend(optional_field_gap(name, key) for name, key in optional)
         return HealthStatus(ok=True, detail="; ".join(parts))
 
@@ -1081,6 +1090,9 @@ def missing_project_fields(project_root, config):
     """`_YouTrackClient.missing_project_fields()` for a config that need not hold
     the value maps yet (the `ccpr init` self-test)."""
     return _YouTrackClient(project_root, config).missing_project_fields()
+
+
+FIELDS_NOT_CHECKED = "project custom fields not checked: the token has no permission to list them"
 
 
 def optional_field_gap(field_name, config_key):
