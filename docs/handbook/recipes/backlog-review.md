@@ -51,6 +51,8 @@ In the walk-through, an epic is shown with the current states of its children.
 
 An item that got no verdict, or whose reviewer says it did not read it, is checked once more by a new `code-reviewer`. If it still gets no verdict, it is recorded as `DECISION` and the report names that reason.
 
+Each reviewer of `check` and of `confirm` also reports an open decision or a note in the item text that it waits for a person, whatever the verdict, and the orchestrator records it next to the verdict.
+
 The `code-reviewer` has no shell and writes no file, by instruction. The orchestrator therefore writes the item bodies and the git evidence and records the returned verdicts, all in a directory outside the project.
 
 ### The verdicts

@@ -52,6 +52,9 @@ PAGE_CLAIMS = [
     'An item that got no verdict, or whose reviewer says it did not read it, is checked once more by a new `code-reviewer`.',
     'If it still gets no verdict, it is recorded as `DECISION`',
     'and the report names that reason.',
+    'Each reviewer of `check` and of `confirm` also reports an open decision or a note in the item text that it waits for a person,',
+    'whatever the verdict,',
+    'and the orchestrator records it next to the verdict.',
     '| `confirm` | The items proposed for closing are split into batches',  # 26-confirm-the-items-proposed-for-closing-are-split
     'and one fresh `code-reviewer` per batch',  # 26b-and-one-fresh-code-reviewer-per-batch
     'in parallel, checks them a second time, without seeing the first verdict.',  # 26c-in-parallel-checks-them-a-second-time
