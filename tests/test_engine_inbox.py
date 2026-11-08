@@ -466,21 +466,15 @@ def test_ingest_on_a_symlinked_incoming_dir_raises_and_leaves_the_target_untouch
     assert (real_dir / "evil.md").read_text(encoding="utf-8") == "not even frontmatter\n"
 
 
-def test_ingest_skips_every_pending_file_when_entries_dir_is_a_symlink(project):
+def test_ingest_refuses_when_entries_dir_is_a_symlink_and_leaves_the_pending_file(project):
     _write_incoming(project, "f1.md")
     real_dir = project / "elsewhere"
     real_dir.mkdir()
     (project / ".ccpr-state" / "inbox" / "entries").symlink_to(real_dir)
 
-    result = inbox.ingest(project)
+    with pytest.raises(inbox.InboxUnreadableError, match="cannot read .ccpr-state/inbox/entries -- repair it"):
+        inbox.ingest(project)
 
-    assert result.created == []
-    assert result.duplicates == []
-    assert result.rejected == []
-    assert len(result.skipped) == 1
-    assert "symlink" in result.skipped[0].reason.lower()
-    # The incoming file was left untouched -- neither consumed nor
-    # written anywhere unsafe.
     assert (project / ".ccpr-state" / "inbox" / "incoming" / "f1.md").is_file()
     assert list(real_dir.iterdir()) == []
 

@@ -112,7 +112,7 @@ class InboxCommitError(EngineError):
 
 
 class InboxUnreadableError(EngineError):
-    """`incoming/` exists but cannot be read, so `ingest()` cannot tell what is pending."""
+    """An inbox directory `ingest()` needs (`incoming/` or `entries/`) cannot be read, so it cannot tell what is pending or file it."""
 
 
 def ingest(project_root):
@@ -122,17 +122,15 @@ def ingest(project_root):
     with the tracked `incoming/` files it removed.
 
     Per-file problems never raise: they are outcomes. A missing `incoming/` has
-    no outcomes; an unreadable one (`unreadable_paths()`) raises
-    `InboxUnreadableError` before anything is done. A symlinked
-    `entries`/`rejected` can't be written to safely, so every pending file is
-    reported `skipped` and left untouched. Raises `InboxCommitError` (naming the
+    no outcomes; an unreadable `incoming/` or `entries/` (`unreadable_paths()`)
+    raises `InboxUnreadableError` naming the path(s) before anything is done,
+    with every pending file and HEAD left as they were. Raises `InboxCommitError` (naming the
     stranded files and the fix) if the commit fails.
     """
     project_root = Path(project_root)
-    if INCOMING_SUBDIR.as_posix() in unreadable_paths(project_root):
-        raise InboxUnreadableError(
-            f"cannot read {INCOMING_SUBDIR.as_posix()} -- repair it; nothing was ingested"
-        )
+    unreadable = unreadable_paths(project_root)
+    if unreadable:
+        raise InboxUnreadableError(f"cannot read {', '.join(unreadable)} -- repair it; nothing was ingested")
     result = _ingest_incoming(project_root)
     _commit_inbox(project_root, result)
     return result

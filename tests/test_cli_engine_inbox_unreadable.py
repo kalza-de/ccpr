@@ -424,7 +424,7 @@ def test_ingest_exits_1_naming_the_incoming_path_and_leaves_the_pending_file(pro
 
     assert result.returncode == 1
     assert result.stdout == ""
-    assert result.stderr == _ingest_error(INCOMING)
+    assert result.stderr == _ingest_error(", ".join(paths))
     assert _head(project) == head
     if how == "symlink":
         assert (project.outside / "incoming" / "pending.md" if name == "inbox" else project.outside / "pending.md").exists()
@@ -437,7 +437,7 @@ def test_ingest_error_with_json_is_the_same_error_on_stderr(project, name, how, 
 
     result = run_ccpr(project.root, "inbox", "ingest", "--json")
 
-    assert (result.returncode, result.stdout, result.stderr) == (1, "", _ingest_error(INCOMING))
+    assert (result.returncode, result.stdout, result.stderr) == (1, "", _ingest_error(", ".join(paths)))
 
 
 @pytest.mark.parametrize("name, how, paths", INCOMING_CASES)
@@ -475,9 +475,9 @@ def test_ingest_with_unreadable_entries_and_a_healthy_incoming_keeps_the_pending
 
     result = run_ccpr(project.root, "inbox", "ingest")
 
-    assert result.returncode == 0
-    assert "pending.md: skipped" in result.stdout
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr == _ingest_error(", ".join(paths))
     assert (project.base / "incoming" / "pending.md").exists()
     assert not (project.base / "rejected" / "pending.md").exists()
     assert _head(project) == head
-
