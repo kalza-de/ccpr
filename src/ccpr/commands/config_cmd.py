@@ -225,12 +225,32 @@ def _run_propose_mappings(args):
 
     proposal = propose_mappings(project_root, work_items.youtrack)
     unmatched = proposal.pop("unmatched")
-    print("# proposal: ASCII case-insensitive exact name matches only; a ccpr value with no match is left out")
+    defaults = proposal.pop("defaults")
+    print(
+        "# proposal: a ccpr value matches a tracker value of the same name, ignoring case, hyphen, space and "
+        "underscore (ASCII names), then gets the default values the tracker has; a ccpr value with no match is left out"
+    )
     print(sanitize_for_terminal(yaml.safe_dump(proposal, sort_keys=False), multiline=True), end="")
     # Comments, so pasting the output into an answers file can never ingest them.
+    guesses = [
+        f"{map_name}.{value} = {', '.join(names)}"
+        for map_name, entries in defaults.items()
+        for value, names in entries.items()
+    ]
+    if guesses:
+        print(sanitize_for_terminal(f"# default guesses, check them: {'; '.join(guesses)}"))
     for map_name, names in unmatched.items():
         if names:
             print(sanitize_for_terminal(f"# tracker values not placed in {map_name}: {', '.join(names)}"))
+    unplaced = sum(len(names) for names in unmatched.values())
+    if unplaced:
+        noun = "tracker value is" if unplaced == 1 else "tracker values are"
+        warning = (
+            f"{unplaced} {noun} not placed. Every tracker value must be mapped to a ccpr value, "
+            "or reading an item that has an unmapped value fails"
+        )
+        print(f"# warning: {warning}")
+        print(f"{prog}: warning: {warning}", file=sys.stderr)
     return context.EXIT_OK
 
 

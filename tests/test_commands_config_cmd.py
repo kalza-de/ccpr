@@ -1268,17 +1268,90 @@ def test_propose_mappings_lists_unmatched_tracker_values_as_comments_that_are_no
     capsys, project, credentials_dir, tracker, monkeypatch
 ):
     _configure_youtrack(capsys, project, monkeypatch)
-    YOUTRACK_BUNDLES["pcf-type"] = [{"name": "Epic"}, {"name": "Feature"}, {"name": "T\u00e2che"}]
+    YOUTRACK_BUNDLES["pcf-type"] = [{"name": "Epic"}, {"name": "Parked"}, {"name": "T\u00e2che"}]
     try:
         code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
     finally:
         YOUTRACK_BUNDLES["pcf-type"] = [{"name": "Epic"}, {"name": "story"}]
 
     assert code == 0, err
-    unmatched_lines = [line for line in out.splitlines() if "Feature" in line]
+    unmatched_lines = [line for line in out.splitlines() if "Parked" in line]
     assert unmatched_lines and all(line.startswith("#") for line in unmatched_lines)
     assert "T\u00e2che" in out
     assert yaml_free_of_unmatched(out)
+
+
+def _with_type_bundle(names, run):
+    YOUTRACK_BUNDLES["pcf-type"] = [{"name": name} for name in names]
+    try:
+        return run()
+    finally:
+        YOUTRACK_BUNDLES["pcf-type"] = [{"name": "Epic"}, {"name": "story"}]
+
+
+def test_propose_mappings_names_the_entries_that_came_from_the_default_table(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+
+    code, out, err = _with_type_bundle(
+        ["Epic", "Story", "Feature", "Cosmetics"],
+        lambda: _run(capsys, "propose-mappings", "--project", str(project)),
+    )
+
+    assert code == 0, err
+    guess_lines = [line for line in out.splitlines() if "default guesses" in line]
+    assert len(guess_lines) == 1 and guess_lines[0].startswith("#")
+    assert "type_map.story = Feature" in guess_lines[0]
+    assert "type_map.bug = Cosmetics" in guess_lines[0]
+    assert "type_map.epic" not in guess_lines[0]
+    assert yaml_free_of_unmatched(out)
+
+
+def test_propose_mappings_header_says_how_names_are_matched(capsys, project, credentials_dir, tracker, monkeypatch):
+    _configure_youtrack(capsys, project, monkeypatch)
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    header = out.splitlines()[0]
+    assert header.startswith("# proposal:")
+    assert "exact name matches only" not in header
+    assert "ignoring case, hyphen, space and underscore" in header
+    assert "default values" in header
+
+
+def test_propose_mappings_warns_in_stdout_and_stderr_when_a_tracker_value_is_unplaced(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+
+    code, out, err = _with_type_bundle(
+        ["Epic", "Parked", "Blocked"],
+        lambda: _run(capsys, "propose-mappings", "--project", str(project)),
+    )
+
+    assert code == 0, err
+    out_lines = [line for line in out.splitlines() if "must be mapped" in line]
+    assert len(out_lines) == 1 and out_lines[0].startswith("# warning:")
+    assert "2 tracker values" in out_lines[0]
+    assert "reading an item that has an unmapped value fails" in out_lines[0]
+    err_lines = [line for line in err.splitlines() if "must be mapped" in line]
+    assert len(err_lines) == 1
+    assert err_lines[0].startswith("ccpr config propose-mappings: warning: ")
+    assert "2 tracker values" in err_lines[0]
+    assert yaml_free_of_unmatched(out)
+
+
+def test_propose_mappings_prints_no_warning_when_every_tracker_value_is_placed(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    _configure_youtrack(capsys, project, monkeypatch)
+
+    code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
+
+    assert code == 0, err
+    assert "must be mapped" not in out + err
+    assert "warning" not in out + err
 
 
 def yaml_free_of_unmatched(text):
