@@ -2856,3 +2856,46 @@ def test_propose_mappings_does_not_propose_a_non_ascii_lookalike_of_a_default_na
     assert "open" not in proposal["state_map"]
     assert proposal["defaults"]["state_map"] == {}
     assert proposal["unmatched"]["state_map"] == [kelvin_backlog]
+
+
+def _complete_with_unplaced_values(proposed, ccpr_values):
+    """The proposal plus a distinct tracker value for each ccpr value it left out."""
+    return {value: proposed.get(value, f"Added by hand: {value}") for value in ccpr_values}
+
+
+def test_a_proposal_with_list_entries_reads_every_tracker_value_back_and_writes_the_first(fake, filed_token, tmp_path):
+    fake.bundle_values["Type"] = [
+        {"name": n} for n in ("Epic", "Story", "Feature", "Bug", "Cosmetics", "Exception", "Task")
+    ]
+    fake.bundle_values["State"] = [{"name": n} for n in ("Backlog", "Open", "In Progress", "Done", "Cancelled")]
+    fake.bundle_values["Priority"] = [{"name": n} for n in ("Critical", "Show-stopper", "Major", "Normal", "Minor")]
+    proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+    assert isinstance(proposal["priority_map"]["critical"], list)
+    assert isinstance(proposal["type_map"]["story"], list)
+    assert isinstance(proposal["type_map"]["bug"], list)
+
+    maps = {
+        "type_map": _complete_with_unplaced_values(proposal["type_map"], ["epic", "story", "bug", "task"]),
+        "state_map": _complete_with_unplaced_values(
+            proposal["state_map"], ["open", "ready", "in-progress", "done", "wont-do"]
+        ),
+        "priority_map": _complete_with_unplaced_values(
+            proposal["priority_map"], ["critical", "high", "medium", "low"]
+        ),
+    }
+    config = make_config(**maps)
+    provider_ = YouTrackWorkItemProvider(tmp_path, config, token=fake.token, request_json=fake)
+    reverse_maps = {
+        "type_map": provider_._type_reverse,
+        "state_map": provider_._state_reverse,
+        "priority_map": provider_._priority_reverse,
+    }
+
+    for map_name, proposed in proposal.items():
+        if map_name not in maps:
+            continue
+        for ccpr_value, tracker_values in proposed.items():
+            listed = tracker_values if isinstance(tracker_values, list) else [tracker_values]
+            for tracker_value in listed:
+                assert reverse_maps[map_name][tracker_value] == ccpr_value
+            assert provider_._map_forward(map_name, ccpr_value, maps[map_name]) == listed[0]
