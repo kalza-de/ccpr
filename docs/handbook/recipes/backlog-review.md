@@ -47,7 +47,7 @@ The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.
 | `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |
 | `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |
 
-In the walk-through, an epic is shown with the current states of its children. If the listing of its children fails, you see its message, and the question on that epic comes only after the listing succeeds. If you do not repair it, the epic stays unchanged and `verdicts.md` records that.
+In the walk-through, an epic is shown with the current states of its children. If the listing of its children fails, you see its message and are asked to repair it, and the orchestrator runs the listing again after the repair. The question on that epic comes only after the listing succeeds. If you decline to repair it, the epic stays unchanged and `verdicts.md` records that.
 
 An item that got no verdict, or whose reviewer says it did not read it, is checked once more by a new `code-reviewer`. If it still gets no verdict, it is recorded as `DECISION` and the report names that reason.
 
@@ -82,7 +82,9 @@ Which items count as waiting for a person is judged from the item text. A doubtf
 
 An item proposed for closing that a person closed during the run, so that the fresh listing shows it as `done` or `wont-do`, gets no write and is not collected, and its action is `no write, already <state>`.
 
-An item proposed for closing that is missing from the fresh listing is collected. Every kept item that is missing from the fresh listing, whatever its verdict, gets the previous state `unknown`.
+An item proposed for closing that is missing from the fresh listing is collected. Every kept item that is missing from the fresh listing, whatever its verdict, gets the previous state `unknown`. A previous state that `verdicts.md` already records in this run is not overwritten when the fresh listing runs again.
+
+An epic whose children cannot be listed when the epics are closed is collected, not closed, and `verdicts.md` records that its children could not be listed.
 
 Every other item with a closing or a `DECISION` verdict is collected and you decide it. An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write: its state and text stay unchanged, and it appears in the report. Its epic or milestone changes only on your answer in `assign`, and a change stands in its own section of the report.
 
@@ -115,7 +117,7 @@ If either listing fails, the orchestrator tells you its message and writes nothi
 
 - The closed items, each in its new state.
 - The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`. An item that was not checked a second time has `none` in place of the second verdict.
-- The four sections of the report for the epic and milestone cases: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`. Each has one row per item with its previous value and the action, `set to <value>, was <previous>` or `left unchanged`. An empty case says `none`. The previous value of a `left unchanged` row is the value the item had when `assign` listed it. A case that was not offered still has one row per item, with the action `not offered`, next to the sentence that says why, and the previous value of such a row is the value the item had when `assign` listed it. `left unchanged` is only for an answer that left the items unchanged. Undo a `set to` row with `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`, and with `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.
+- The four sections of the report for the epic and milestone cases: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`. Each has one row per item with its previous value and the action, `set to <value>, was <previous>`, `left unchanged` or `not offered`. An empty case says `none`. The previous value of a `left unchanged` row is the value the item had when `assign` listed it. A case that was not offered still has one row per item, with the action `not offered`, next to the sentence that says why, and the previous value of such a row is the value the item had when `assign` listed it. `left unchanged` is only for an answer that left the items unchanged. Undo a `set to` row with `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`, and with `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.
 - The retro report under `docs/retros/`.
 
 ## Pitfalls

@@ -117,11 +117,11 @@ TEXT_CLAIMS = [
     (COLLECT, 'For that repair the human ends the run with `ccpr runs abandon <run> --reason <why>`, repairs, and starts `backlog-review` again with `ccpr runs start backlog-review`;'),
     (COLLECT, 'nothing was closed yet at this point.'),
     (COLLECT, '`code-reviewer` has no shell and reads these files.'),
-    (COLLECT, 'Write one more file into the same directory'),
+    (COLLECT, 'Write one more file named `all-items.md` into the same directory'),
     (COLLECT, 'that lists every item of the listing,'),
     (COLLECT, 'in every state,'),
     (COLLECT, 'with its id, state and title.'),
-    (COLLECT, '5. Write the git evidence per item into the same file'),
+    (COLLECT, "5. Write the git evidence per item into the item's file"),
     (COLLECT, "the commits that name the whole item id (`git log --format='%h %s' -E --grep='<id>($|[^0-9])'`,"),
     (COLLECT, 'so that `IC-25` does not match `IC-257`),'),
     (COLLECT, 'without `--all`, so that commits of unmerged branches give no evidence,'),
@@ -136,7 +136,7 @@ TEXT_CLAIMS = [
     (COLLECT, 'If no work-item provider is usable, stop and name the `project-setup` recipe to the human.'),
     (CHECK, 'Orchestrator, before delegating this step:'),
     (CHECK, '1. Start one `code-reviewer` per batch, all in parallel.'),
-    (CHECK, 'If the item files of the `collect` step are gone, for example in a new session,'),
+    (CHECK, 'If the item files of the `collect` step or `all-items.md` are gone, for example in a new session,'),
     (CHECK, 'stop and tell the human as step 1 of `close-clear` says.'),
     (CHECK, "2. Brief each with the project root, the paths of the item files of its batch, the verdict table of this phase's manifest and the wording of the constraints above."),
     (CHECK, 'Agent, check every item of your batch against the current code:'),
@@ -149,9 +149,9 @@ TEXT_CLAIMS = [
     (CHECK, '5. For `DECISION`, name the decision a human must take.'),
     (CHECK, '6. If the code cannot settle a claim, the verdict is `DECISION`.'),
     (CHECK, '7. Report an open decision or a note in the item text that it waits for a person, whatever the verdict.'),
-    (CHECK, 'Also give each the path of the file that lists all items.'),
+    (CHECK, 'Also give each the path of `all-items.md`.'),
     (CHECK, '8. For the state of an item that the item file names in `depends_on` or in its text,'),
-    (CHECK, 'read the file that lists all items;'),
+    (CHECK, 'read `all-items.md`, which lists all items;'),
     (CHECK, 'the item files hold the kept items only.'),
     (CHECK, 'Orchestrator, once the results come back:'),
     (CHECK, "1. Record each verdict in `<scratch>/<run>-backlog/verdicts.md` (the directory the `collect` step created),"),
@@ -170,7 +170,7 @@ TEXT_CLAIMS = [
     (CHECK, 'A verdict is one of `DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, and every claim in it names its evidence.'),
     (CONFIRM, 'Orchestrator, before delegating this step:'),
     (CONFIRM, '1. Take every item whose verdict in `verdicts.md` is `DONE` or `SUPERSEDED`.'),
-    (CONFIRM, 'If `verdicts.md` is gone, for example in a new session,'),
+    (CONFIRM, 'If `verdicts.md` or `all-items.md` is gone, for example in a new session,'),
     (CONFIRM, 'stop and tell the human as step 1 of `close-clear` says.'),
     (CONFIRM, 'No other item is checked a second time.'),
     (CONFIRM, '2. Split these items into batches'),
@@ -179,7 +179,7 @@ TEXT_CLAIMS = [
     (CONFIRM, 'none of which took part in the `check` step.'),
     (CONFIRM, '4. Brief each with the project root, the paths of the item files of its batch'),
     (CONFIRM, "the verdict table of this phase's manifest."),
-    (CONFIRM, 'Also give each the path of the file that lists all items.'),
+    (CONFIRM, 'Also give each the path of `all-items.md`.'),
     (CONFIRM, "Do not show any of them the first verdict or the evidence of the first reviewers."),
     (CONFIRM, 'Agent, give a verdict for every item of your batch, as in the `check` step'),
     (CONFIRM, '`DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, each with its evidence.'),
@@ -254,6 +254,8 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, 'This fresh listing is the source of the item text, of the state `resolved` check'),
     (CLOSE_CLEAR, 'and of the state each item has before this run closes it.'),
     (CLOSE_CLEAR, "Record each item's state from it in `verdicts.md` as its previous state."),
+    (CLOSE_CLEAR, 'A previous state already recorded in `verdicts.md` in this run is not overwritten'),
+    (CLOSE_CLEAR, 'when step 2 runs again.'),
     (CLOSE_CLEAR, 'A kept item that is missing from the fresh listing has no state there:'),
     (CLOSE_CLEAR, 'record its previous state in `verdicts.md` as `unknown`.'),
     (CLOSE_CLEAR, 'An item proposed for closing that is missing from the fresh listing is collected,'),
@@ -278,6 +280,8 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, 'and the close is recorded in `verdicts.md` as in step 4.'),
     (CLOSE_CLEAR, 'An epic with no children is collected, not closed;'),
     (CLOSE_CLEAR, 'record it as collected in `verdicts.md` right away, with the reason `no children`.'),
+    (CLOSE_CLEAR, 'If that listing fails for an epic, the epic is collected, not closed;'),
+    (CLOSE_CLEAR, 'record it as collected in `verdicts.md` right away, with the reason that its children could not be listed.'),
     (CLOSE_CLEAR, 'Any other epic is collected; record it as collected in `verdicts.md` right away, with the condition it failed.'),
     (CLOSE_CLEAR, '6. A close that fails is reported to the human and the item is collected;'),
     (CLOSE_CLEAR, 'record it as collected in `verdicts.md`.'),
@@ -297,9 +301,10 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, 'Take the items that are not epics first, then the epics,'),
     (WALK_THROUGH, 'so that an epic is shown after the closes of its children.'),
     (WALK_THROUGH, 'For an epic, also show its children with their current states from `ccpr item list --epic <id> --json`.'),
-    (WALK_THROUGH, 'If that listing fails, show the human the message.'),
+    (WALK_THROUGH, 'If that listing fails, show the human the message and ask them to repair it.'),
+    (WALK_THROUGH, 'After the repair, run the listing again.'),
     (WALK_THROUGH, 'The question on that epic is asked only after the listing succeeds.'),
-    (WALK_THROUGH, 'If the human does not repair it, the epic stays unchanged'),
+    (WALK_THROUGH, 'If the human declines to repair it, the epic stays unchanged'),
     (WALK_THROUGH, 'and that is recorded in `verdicts.md`.'),
     (WALK_THROUGH, 'the id, the title, both verdicts with their evidence'),
     (WALK_THROUGH, 'why it was collected.'),
@@ -388,7 +393,7 @@ TEXT_CLAIMS = [
     (REPORT, '3. After the table, write four sections, always present, in this order, with exactly these headings: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`.'),
     (REPORT, 'Take the cases and the actions from `verdicts.md`, where `assign` recorded them.'),
     (REPORT, '- Write one row per item: the id, the previous value and the action.'),
-    (REPORT, 'The action is `set to <value>, was <previous>`, `left unchanged`, or the failed write.'),
+    (REPORT, 'The action is `set to <value>, was <previous>`, `left unchanged`, `not offered`, or the failed write.'),
     (REPORT, '- A case without items says `none`.'),
     (REPORT, 'A case whose check did not run says `not checked`.'),
     (REPORT, '- Name the undo for `set to` rows only: `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`,'),
@@ -459,6 +464,32 @@ def test_close_clear_checks_an_epics_children_in_step_5_and_not_in_step_3():
     assert "children" not in step_3
     assert step_5.startswith("5. Then take the epics")
     assert "`ccpr item list --epic <id> --json`" in step_5
+
+
+def test_close_clear_collects_an_epic_whose_children_cannot_be_listed_in_step_5():
+    step_5 = _step(CLOSE_CLEAR, 5)
+
+    assert "If that listing fails for an epic, the epic is collected, not closed;" in step_5
+    assert "with the reason that its children could not be listed." in step_5
+
+
+def test_close_clear_does_not_overwrite_a_recorded_previous_state_in_step_2():
+    step_2 = _step(CLOSE_CLEAR, 2)
+
+    assert "A previous state already recorded in `verdicts.md` in this run is not overwritten when step 2 runs again." in step_2
+
+
+def test_collect_names_the_all_items_file_in_step_4_and_the_evidence_goes_into_the_item_file_in_step_5():
+    assert "named `all-items.md`" in _step(COLLECT, 4)
+    assert "into the item's file" in _step(COLLECT, 5)
+    assert "`all-items.md`" not in _step(COLLECT, 5)
+
+
+def test_walk_through_step_2_asks_for_the_repair_reruns_the_listing_and_records_unchanged_on_decline():
+    step_2 = _step(WALK_THROUGH, 2)
+
+    assert "show the human the message and ask them to repair it. After the repair, run the listing again." in step_2
+    assert "If the human declines to repair it, the epic stays unchanged and that is recorded in `verdicts.md`." in step_2
 
 
 def _frontmatter(relative):

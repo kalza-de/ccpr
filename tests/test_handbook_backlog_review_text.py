@@ -67,8 +67,9 @@ PAGE_CLAIMS = [
     '| `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |',  # 27-close-clear-closes-the-clear-items-those
     '| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. | Decide each item |',
     'In the walk-through, an epic is shown with the current states of its children.',
-    'If the listing of its children fails, you see its message, and the question on that epic comes only after the listing succeeds.',
-    'If you do not repair it, the epic stays unchanged and `verdicts.md` records that.',
+    'If the listing of its children fails, you see its message and are asked to repair it, and the orchestrator runs the listing again after the repair.',
+    'The question on that epic comes only after the listing succeeds.',
+    'If you decline to repair it, the epic stays unchanged and `verdicts.md` records that.',
     '| `assign` | Finds the open items without an epic, under a closed epic, without a milestone and in a released milestone, and asks you one question per case, and per group for an epic case.',
     'It writes an epic or a milestone only on your answer. | Decide each case |',
     '| `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |',  # 29-report-writes-docs-reviews-run-backlog-m
@@ -96,6 +97,8 @@ PAGE_CLAIMS = [
     'and its action is `no write, already <state>`.',
     'An item proposed for closing that is missing from the fresh listing is collected.',
     'Every kept item that is missing from the fresh listing, whatever its verdict, gets the previous state `unknown`.',
+    'An epic whose children cannot be listed when the epics are closed is collected, not closed, and `verdicts.md` records that its children could not be listed.',
+    'A previous state that `verdicts.md` already records in this run is not overwritten when the fresh listing runs again.',
     'Every other item with a closing or a `DECISION` verdict is collected and you decide it.',  # 48-every-other-item-with-a-closing-or-a-dec
     'An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write',  # 49-an-item-with-the-verdict-partly-or-curre
     'its state and text stay unchanged',  # 50-its-state-and-text-stay-unchanged
@@ -145,7 +148,7 @@ PAGE_CLAIMS = [
     'An item that was not checked a second time',
     'has `none` in place of the second verdict.',
     '- The four sections of the report for the epic and milestone cases: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`.',
-    'Each has one row per item with its previous value and the action, `set to <value>, was <previous>` or `left unchanged`.',
+    'Each has one row per item with its previous value and the action, `set to <value>, was <previous>`, `left unchanged` or `not offered`.',
     'An empty case says `none`.',
     'The previous value of a `left unchanged` row is the value the item had when `assign` listed it.',
     'A case that was not offered still has one row per item, with the action `not offered`, next to the sentence that says why, and the previous value of such a row is the value the item had when `assign` listed it.',
