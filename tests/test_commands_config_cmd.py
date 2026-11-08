@@ -2328,8 +2328,21 @@ def test_write_without_credentials_in_the_answers_warns_for_the_filed_entry(caps
     assert "unencrypted" in out.lower()
 
 
+def test_write_dry_run_without_credentials_in_the_answers_warns_for_the_filed_entry(
+    capsys, project, credentials_dir, tmp_path
+):
+    credentials.upsert_credential(
+        "tracker-1", credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"))
+
+    code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS, "--dry-run")
+
+    assert code == 0, err
+    assert "unencrypted" in out.lower()
+
+
 def test_write_with_an_https_entry_prints_no_warning(capsys, project, credentials_dir, tmp_path):
     https_opt_in = YOUTRACK_CREDENTIALS + "  allow_insecure_http: true\n"
+    # The second write over the same project is intended: it checks the re-write path too.
     code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + https_opt_in)
     code_json, out_json, err_json = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + https_opt_in, "--json")
 
