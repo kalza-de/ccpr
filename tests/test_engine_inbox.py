@@ -479,6 +479,20 @@ def test_ingest_refuses_when_entries_dir_is_a_symlink_and_leaves_the_pending_fil
     assert list(real_dir.iterdir()) == []
 
 
+def test_a_failing_write_into_rejected_is_reported_naming_rejected_and_the_repair(project, monkeypatch):
+    _write_incoming(project, "bad.md", body="x\n").write_text("no frontmatter\n", encoding="utf-8")
+
+    def deny(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(inbox.atomic, "write_atomic", deny)
+
+    with pytest.raises(inbox.InboxUnreadableError, match=r"cannot write .ccpr-state/inbox/rejected .* -- repair it, then run ingest again"):
+        inbox.ingest(project)
+
+    assert (project / ".ccpr-state" / "inbox" / "incoming" / "bad.md").is_file()
+
+
 def test_load_all_entries_ignores_a_symlinked_entries_dir(project):
     real_dir = project / "elsewhere"
     real_dir.mkdir()

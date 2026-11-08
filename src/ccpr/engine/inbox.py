@@ -112,7 +112,11 @@ class InboxCommitError(EngineError):
 
 
 class InboxUnreadableError(EngineError):
-    """An inbox directory `ingest()` needs (`incoming/` or `entries/`) cannot be read, so it cannot tell what is pending or file it."""
+    """An inbox directory `ingest()` needs cannot be used, so it stops before it writes anything.
+
+    That is `incoming/` or `entries/` when it cannot be read, `rejected/` when it
+    is a symlink, a file or not writable, or `rejected/` failing a write mid-batch.
+    """
 
 
 def ingest(project_root):
@@ -124,11 +128,15 @@ def ingest(project_root):
     Per-file problems never raise: they are outcomes. A missing `incoming/` has
     no outcomes; an unreadable `incoming/` or `entries/` (`unreadable_paths()`)
     raises `InboxUnreadableError` naming the path(s) before anything is done,
-    with every pending file and HEAD left as they were. Raises `InboxCommitError` (naming the
+    with every pending file and HEAD left as they were. So does a `rejected/`
+    that is a symlink, a file, or a directory it cannot write to (only `ingest`
+    writes there, so `unreadable_paths()` does not list it). Raises `InboxCommitError` (naming the
     stranded files and the fix) if the commit fails.
     """
     project_root = Path(project_root)
     unreadable = unreadable_paths(project_root)
+    if _is_unwritable(project_root, REJECTED_SUBDIR.name):
+        unreadable.append(REJECTED_SUBDIR.as_posix())
     if unreadable:
         raise InboxUnreadableError(f"cannot read {', '.join(unreadable)} -- repair it; nothing was ingested")
     result = _ingest_incoming(project_root)
@@ -227,10 +235,15 @@ def _reject(path, rejected_dir, reason):
     The reason is written first, then the atomic rename, so a crash in between
     leaves the incoming file for a retry to redo both.
     """
-    rejected_dir.mkdir(parents=True, exist_ok=True)
-    reason_path = rejected_dir / f"{path.name}.reason"
-    atomic.write_atomic(reason_path, reason + "\n")
-    path.rename(rejected_dir / path.name)
+    try:
+        rejected_dir.mkdir(parents=True, exist_ok=True)
+        reason_path = rejected_dir / f"{path.name}.reason"
+        atomic.write_atomic(reason_path, reason + "\n")
+        path.rename(rejected_dir / path.name)
+    except OSError as exc:
+        raise InboxUnreadableError(
+            f"cannot write {REJECTED_SUBDIR.as_posix()} ({exc.strerror or exc}) -- repair it, then run ingest again"
+        ) from exc
     return IngestOutcome(path.name, "rejected", reason=reason)
 
 
@@ -369,6 +382,17 @@ def _is_unreadable(project_root, name):
     except OSError:
         return True
     return not os.access(directory, os.R_OK | os.X_OK)
+
+
+def _is_unwritable(project_root, name):
+    """`True` when the inbox directory `name` exists but cannot be written to: it is
+    unreadable in the sense of `_is_unreadable`, or it lacks write permission.
+    A missing directory is writable (ingest creates it).
+    """
+    if _is_unreadable(project_root, name):
+        return True
+    directory = project_root / INBOX_SUBDIR / name
+    return directory.exists() and not os.access(directory, os.W_OK)
 
 
 def _scan_entries(project_root):

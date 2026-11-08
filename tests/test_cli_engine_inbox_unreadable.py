@@ -15,6 +15,7 @@ from hooks.context_helpers import run_context_hook_case
 from _cli_engine_test_helpers import SHIPPED_DATA_ROOT, ccpr_env, copy_src_root, git, make_project, run_ccpr
 
 ENTRIES = ".ccpr-state/inbox/entries"
+REJECTED = ".ccpr-state/inbox/rejected"
 INCOMING = ".ccpr-state/inbox/incoming"
 TRIAGE_STEPS = ["ingest", "sight", "decide", "transfer"]
 
@@ -89,7 +90,7 @@ class Inbox:
             shutil.rmtree(self.target)
             self.target.write_text("not a directory", encoding="utf-8")
         else:
-            self.target.chmod(0o444 if how == "chmod444" else 0)
+            self.target.chmod({"chmod444": 0o444, "chmod555": 0o555}.get(how, 0))
             self._restore.append(self.target)
 
     def repair(self):
@@ -408,6 +409,11 @@ def test_session_start_has_no_inbox_line_for_a_missing_inbox(project):
 # --- ccpr inbox ingest --------------------------------------------------------
 
 
+def _named_by_ingest(name, paths):
+    """The paths ingest names: those `unreadable_paths` lists, plus `rejected/` when the whole inbox is broken."""
+    return ", ".join([*paths, REJECTED] if name == "inbox" else paths)
+
+
 def _ingest_error(path):
     return f"ccpr inbox: error: cannot read {path} -- repair it; nothing was ingested\n"
 
@@ -424,7 +430,7 @@ def test_ingest_exits_1_naming_the_incoming_path_and_leaves_the_pending_file(pro
 
     assert result.returncode == 1
     assert result.stdout == ""
-    assert result.stderr == _ingest_error(", ".join(paths))
+    assert result.stderr == _ingest_error(_named_by_ingest(name, paths))
     assert _head(project) == head
     if how == "symlink":
         assert (project.outside / "incoming" / "pending.md" if name == "inbox" else project.outside / "pending.md").exists()
@@ -437,7 +443,7 @@ def test_ingest_error_with_json_is_the_same_error_on_stderr(project, name, how, 
 
     result = run_ccpr(project.root, "inbox", "ingest", "--json")
 
-    assert (result.returncode, result.stdout, result.stderr) == (1, "", _ingest_error(", ".join(paths)))
+    assert (result.returncode, result.stdout, result.stderr) == (1, "", _ingest_error(_named_by_ingest(name, paths)))
 
 
 @pytest.mark.parametrize("name, how, paths", INCOMING_CASES)
@@ -481,3 +487,64 @@ def test_ingest_with_unreadable_entries_and_a_healthy_incoming_keeps_the_pending
     assert (project.base / "incoming" / "pending.md").exists()
     assert not (project.base / "rejected" / "pending.md").exists()
     assert _head(project) == head
+
+
+REJECTED_CASES = [
+    pytest.param("symlink", id="rejected-symlink"),
+    pytest.param("file", id="rejected-file"),
+    pytest.param("chmod555", id="rejected-no-write", marks=NEEDS_ROOT_SKIP),
+]
+
+
+@pytest.mark.parametrize("how", REJECTED_CASES)
+def test_ingest_with_an_unusable_rejected_dir_refuses_and_keeps_the_pending_file(project, how):
+    project.seed("incoming")
+    (project.base / "rejected").mkdir()
+    project.break_it("rejected", how)
+    head = _head(project)
+
+    result = run_ccpr(project.root, "inbox", "ingest")
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr == _ingest_error(REJECTED)
+    assert (project.base / "incoming" / "pending.md").exists()
+    assert not list((project.base / "entries").glob("*.md"))
+    assert _head(project) == head
+
+
+def test_ingest_with_an_unusable_rejected_dir_names_it_after_the_other_paths(project):
+    project.seed("incoming")
+    (project.base / "entries").mkdir()
+    (project.base / "rejected").mkdir()
+    project.break_it("entries", "file")
+    (project.base / "rejected").rmdir()
+    (project.base / "rejected").write_text("not a directory", encoding="utf-8")
+
+    result = run_ccpr(project.root, "inbox", "ingest")
+
+    assert result.stderr == _ingest_error(f"{ENTRIES}, {REJECTED}")
+
+
+def test_ingest_with_a_healthy_inbox_still_ingests(project):
+    project.seed("incoming")
+    (project.base / "entries").mkdir()
+    (project.base / "rejected").mkdir()
+
+    result = run_ccpr(project.root, "inbox", "ingest")
+
+    assert result.returncode == 0, result.stderr
+    assert "pending.md: created" in result.stdout
+    assert not (project.base / "incoming" / "pending.md").exists()
+
+
+def test_ingest_with_a_malformed_file_and_a_writable_rejected_dir_still_rejects_it(project):
+    project.seed("incoming")
+    (project.base / "incoming" / "bad.md").write_text("no frontmatter\n", encoding="utf-8")
+    (project.base / "rejected").mkdir()
+
+    result = run_ccpr(project.root, "inbox", "ingest")
+
+    assert result.returncode == 1
+    assert "bad.md: rejected" in result.stdout
+    assert (project.base / "rejected" / "bad.md").exists()
