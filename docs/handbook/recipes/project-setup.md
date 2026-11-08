@@ -82,7 +82,8 @@ set `milestone_field` in the `youtrack` block; it is left out of the written fil
 while it is `Fix versions`. A project without the field (a project from YouTrack's
 Scrum template has `Sprints` instead) is named by the health check and the `ccpr
 init` self-test, which do not fail on it; a milestone command fails and names
-`milestone_field`. Milestones are not mapped onto `Sprints`.
+`milestone_field`. A config with a custom `milestone_field` is rejected by ccpr
+older than 0.5.2. Milestones are not mapped onto `Sprints`.
 
 ## Credentials
 

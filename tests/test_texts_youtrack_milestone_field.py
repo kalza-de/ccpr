@@ -19,6 +19,10 @@ The behaviour behind each claim:
   test_install_self_test.py::test_youtrack_project_without_a_required_field_is_a_fail_naming_it
   test_install_self_test.py::test_youtrack_project_without_the_milestone_field_is_a_warn_naming_the_config_key
   test_install_self_test.py::test_youtrack_project_without_the_sprint_field_is_a_warn_naming_the_config_key
+- an older ccpr rejects a config with a custom `milestone_field` (an unknown field), and the default is left out so
+  other configs stay readable:
+  test_schema_loader.py::test_unknown_field_is_reported_with_field_path
+  test_commands_config_cmd.py::test_render_config_yaml_keeps_a_custom_milestone_field
 - milestones are not mapped onto `Sprints`: the provider reads and writes only the configured milestone field,
   test_engine_workitems_youtrack.py::test_the_milestone_field_name_comes_from_the_config_when_reading
 """
@@ -46,6 +50,7 @@ CLAIMS = [
     (SETUP_HANDBOOK, "it is left out of the written file while it is `Fix versions`."),
     (SETUP_HANDBOOK, "A project without the field (a project from YouTrack's Scrum template has `Sprints` instead) is named by the health check and the `ccpr init` self-test, which do not fail on it;"),
     (SETUP_HANDBOOK, "a milestone command fails and names `milestone_field`."),
+    (SETUP_HANDBOOK, "A config with a custom `milestone_field` is rejected by ccpr older than 0.5.2."),
     (SETUP_HANDBOOK, "Milestones are not mapped onto `Sprints`."),
     (SETUP_HANDBOOK, "`engine` lets ccpr create a new milestone value itself and needs project-admin rights,"),
     (SETUP_HANDBOOK, "- **A project without `Type`, `State` or `Priority` fails the `check` step.**"),
