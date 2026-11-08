@@ -53,6 +53,7 @@ _FIELD_TYPE = "Type"
 _FIELD_STATE = "State"
 _FIELD_PRIORITY = "Priority"
 _FIELD_ASSIGNEE = "Assignee"
+_REQUIRED_FIELDS = (_FIELD_TYPE, _FIELD_STATE, _FIELD_PRIORITY)
 _LINK_TYPE_SUBTASK = "Subtask"
 _LINK_TYPE_DEPEND = "Depend"
 
@@ -226,29 +227,55 @@ class _YouTrackClient:
         except (workitems_http.AuthError, workitems_http.TransportError) as exc:
             raise WorkItemError(f"the youtrack tracker is not reachable/usable: {exc}") from exc
 
-    def _find_project_custom_field_id(self, field_name):
+    def _project_custom_fields(self):
+        """`[(id, field name), ...]` of the project's custom fields, one request."""
         project = quote(self._config.project, safe="")
         entries = self._request(f"/admin/projects/{project}/customFields?fields=id,field(name)")
-        for entry in _expect_list(entries, "the project's custom field listing"):
-            try:
-                if entry["field"]["name"] == field_name:
-                    return entry["id"]
-            except (KeyError, TypeError):
-                raise _unexpected_shape("the project's custom field listing") from None
+        listing = "the project's custom field listing"
+        try:
+            return [(entry["id"], entry["field"]["name"]) for entry in _expect_list(entries, listing)]
+        except (KeyError, TypeError):
+            raise _unexpected_shape(listing) from None
+
+    def _find_project_custom_field_id(self, field_name, *, config_key=None):
+        for field_id, name in self._project_custom_fields():
+            if name == field_name:
+                return field_id
         # The project is right (the request succeeded); the field is what's
         # missing in the tracker.
+        if config_key is not None:
+            hint = f"add it to this project in youtrack, or set {config_key} in ccpr.config.yml"
+        else:
+            hint = f"add a {field_name!r} field to this project in youtrack"
         raise WorkItemError(
-            f"youtrack project {self._config.project!r} has no custom field named {field_name!r} -- "
-            f"add a {field_name!r} field to this project in youtrack"
+            f"youtrack project {self._config.project!r} has no custom field named {field_name!r} -- {hint}"
         )
 
-    def _bundle_values_path(self, field_name):
-        pcf_id = self._find_project_custom_field_id(field_name)
+    def missing_project_fields(self):
+        """`(required, optional)`: the required field names (`Type`, `State`,
+        `Priority`) and the `(field name, config key)` pairs of the milestone
+        and sprint fields that the project lacks. One listing request; raises
+        `WorkItemError` like any other request.
+        """
+        present = {name for _, name in self._project_custom_fields()}
+        required = [name for name in _REQUIRED_FIELDS if name not in present]
+        optional = [
+            (name, key)
+            for name, key in (
+                (self._config.milestone_field, "milestone_field"),
+                (self._config.sprint_field, "sprint_field"),
+            )
+            if name not in present
+        ]
+        return required, optional
+
+    def _bundle_values_path(self, field_name, *, config_key=None):
+        pcf_id = self._find_project_custom_field_id(field_name, config_key=config_key)
         project = quote(self._config.project, safe="")
         return f"/admin/projects/{project}/customFields/{quote(str(pcf_id), safe='')}/bundle/values"
 
-    def bundle_value_names(self, field_name):
-        values = self._request(f"{self._bundle_values_path(field_name)}?fields=name")
+    def bundle_value_names(self, field_name, *, config_key=None):
+        values = self._request(f"{self._bundle_values_path(field_name, config_key=config_key)}?fields=name")
         try:
             names = [v["name"] for v in _expect_list(values, f"the {field_name!r} bundle values")]
         except (KeyError, TypeError):
@@ -903,6 +930,9 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
 
     # -- milestones ---------------------------------------------------
 
+    def _milestone_values_path(self):
+        return self._bundle_values_path(self._config.milestone_field, config_key="milestone_field")
+
     def _build_milestone(self, name, *, target, description, released=False):
         data = {"name": name, "released": released}
         if target is not None:
@@ -915,7 +945,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return instance
 
     def list_milestones(self):
-        values = self._request(f"{self._bundle_values_path(self._config.milestone_field)}?fields=name,description,releaseDate,archived,released")
+        values = self._request(f"{self._milestone_values_path()}?fields=name,description,releaseDate,archived,released")
         return [
             self._build_milestone(
                 v["name"],
@@ -944,7 +974,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
             body["description"] = milestone.description
         if milestone.target is not None:
             body["releaseDate"] = _iso_to_epoch_millis(milestone.target)
-        self._request(self._bundle_values_path(self._config.milestone_field), method="POST", body=body)
+        self._request(self._milestone_values_path(), method="POST", body=body)
         return milestone
 
     def _milestone_entries(self, values):
@@ -961,7 +991,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
                 f"milestone_mode: human -- mark the {self._config.milestone_field!r} value as released directly in the tracker instead"
             )
 
-        values_path = self._bundle_values_path(self._config.milestone_field)
+        values_path = self._milestone_values_path()
         values = self._request(f"{values_path}?fields=id,name,description,releaseDate,released")
         current = next((v for v in self._milestone_entries(values) if v["name"] == name), None)
         if current is None:
@@ -979,11 +1009,14 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
 
     # -- sprints ------------------------------------------------------
 
+    def _sprint_values_path(self):
+        return self._bundle_values_path(self._config.sprint_field, config_key="sprint_field")
+
     def sprint_key(self):
         return self._resolve_project_ids()[1]
 
     def list_sprints(self):
-        return [Sprint(name=name) for name in self.bundle_value_names(self._config.sprint_field)]
+        return [Sprint(name=name) for name in self.bundle_value_names(self._config.sprint_field, config_key="sprint_field")]
 
     def create_sprint(self, name):
         if not name.strip():
@@ -994,7 +1027,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return Sprint(name=name)
 
     def _post_sprint(self, name):
-        self._request(self._bundle_values_path(self._config.sprint_field), method="POST", body={"name": name})
+        self._request(self._sprint_values_path(), method="POST", body={"name": name})
 
     def create_next_sprint(self):
         """The tracker has no lock, so the number can be taken between the
@@ -1027,9 +1060,31 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
     def health_check(self):
         try:
             login = self._request("/users/me?fields=login")
+            required, optional = self.missing_project_fields()
         except WorkItemError as exc:
             return HealthStatus(ok=False, detail=str(exc))
-        return HealthStatus(ok=True, detail=f"connected as {login.get('login', '?')}" if login else "connected")
+        if required:
+            names = ", ".join(repr(name) for name in required)
+            return HealthStatus(
+                ok=False,
+                detail=(
+                    f"youtrack project {self._config.project!r} has no custom field {names} -- "
+                    "add the field to this project in youtrack"
+                ),
+            )
+        parts = [f"connected as {login.get('login', '?')}" if login else "connected"]
+        parts.extend(optional_field_gap(name, key) for name, key in optional)
+        return HealthStatus(ok=True, detail="; ".join(parts))
+
+
+def optional_field_gap(field_name, config_key):
+    """One line for a missing milestone or sprint field, shared by the provider
+    health check and the `ccpr init` self-test."""
+    commands = "milestone" if config_key == "milestone_field" else "sprint"
+    return (
+        f"no field {field_name!r} ({config_key}) -- {commands} commands fail until it exists "
+        f"or {config_key} names another field"
+    )
 
 
 # `resolved` is never proposed: a tracker state literally named "Resolved" is

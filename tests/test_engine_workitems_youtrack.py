@@ -1237,6 +1237,40 @@ def test_list_milestones_reports_a_missing_custom_field_as_the_projects_own_gap(
     assert "add" in error_text.lower()
 
 
+def test_a_missing_milestone_field_error_names_the_config_key(provider, fake):
+    del fake.custom_field_ids["Fix versions"]
+
+    with pytest.raises(WorkItemError) as exc_info:
+        provider.list_milestones()
+
+    assert str(exc_info.value) == (
+        "youtrack project '0-0' has no custom field named 'Fix versions' -- add it to this project "
+        "in youtrack, or set milestone_field in ccpr.config.yml"
+    )
+
+
+def test_a_missing_sprint_field_error_names_the_config_key(provider, fake):
+    del fake.custom_field_ids["Sprints"]
+
+    with pytest.raises(WorkItemError) as exc_info:
+        provider.list_sprints()
+
+    assert str(exc_info.value) == (
+        "youtrack project '0-0' has no custom field named 'Sprints' -- add it to this project "
+        "in youtrack, or set sprint_field in ccpr.config.yml"
+    )
+
+
+def test_a_missing_type_field_error_keeps_the_add_hint_without_a_config_key(fake, filed_token):
+    del fake.custom_field_ids["Type"]
+
+    with pytest.raises(WorkItemError) as exc_info:
+        propose_mappings(filed_token, _unmapped_config(), request_json=fake)
+
+    assert "add a 'Type' field to this project in youtrack" in str(exc_info.value)
+    assert "ccpr.config.yml" not in str(exc_info.value)
+
+
 def test_create_milestone_in_engine_mode_creates_a_bundle_value(provider, fake):
     milestone = provider.create_milestone("Sprint 3", target="2025-06-01", description="mid-year")
 
@@ -1905,6 +1939,84 @@ def test_health_check_reports_not_ok_when_no_token_can_be_resolved(tmp_path, mon
     assert "no credentials" in health.detail
 
 
+def test_health_check_fails_naming_every_missing_required_field_with_the_hint_to_add_it(provider, fake):
+    del fake.custom_field_ids["Type"]
+    del fake.custom_field_ids["Priority"]
+
+    health = provider.health_check()
+
+    assert health.ok is False
+    assert "'Type'" in health.detail
+    assert "'Priority'" in health.detail
+    assert "'State'" not in health.detail
+    assert "add" in health.detail
+
+
+def test_health_check_stays_ok_and_names_a_missing_milestone_field_with_its_config_key(provider, fake):
+    del fake.custom_field_ids["Fix versions"]
+
+    health = provider.health_check()
+
+    assert health.ok is True
+    assert health.detail == (
+        "connected as test-user; no field 'Fix versions' (milestone_field) -- milestone commands fail "
+        "until it exists or milestone_field names another field"
+    )
+
+
+def test_health_check_names_the_configured_milestone_field_when_it_is_missing(fake, tmp_path):
+    custom = YouTrackWorkItemProvider(
+        tmp_path, make_config(milestone_field="Releases"), token=fake.token, request_json=fake
+    )
+
+    health = custom.health_check()
+
+    assert health.ok is True
+    assert "no field 'Releases' (milestone_field)" in health.detail
+
+
+def test_health_check_stays_ok_and_names_a_missing_sprint_field_with_its_config_key(provider, fake):
+    del fake.custom_field_ids["Sprints"]
+
+    health = provider.health_check()
+
+    assert health.ok is True
+    assert health.detail == (
+        "connected as test-user; no field 'Sprints' (sprint_field) -- sprint commands fail "
+        "until it exists or sprint_field names another field"
+    )
+
+
+def test_health_check_keeps_the_login_line_when_no_field_is_missing(provider):
+    assert provider.health_check().detail == "connected as test-user"
+
+
+def test_health_check_fails_naming_only_the_required_fields_when_an_optional_one_is_missing_too(provider, fake):
+    del fake.custom_field_ids["State"]
+    del fake.custom_field_ids["Sprints"]
+
+    health = provider.health_check()
+
+    assert health.ok is False
+    assert "'State'" in health.detail
+    assert "Sprints" not in health.detail
+
+
+def test_health_check_reports_not_ok_with_the_request_message_when_the_field_listing_fails(fake, tmp_path):
+    def listing_fails(url, **kwargs):
+        if url.split("?")[0].endswith("/customFields"):
+            raise TransportError("listing refused")
+        return fake(url, **kwargs)
+
+    failing = YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=listing_fails)
+
+    health = failing.health_check()
+
+    assert health.ok is False
+    assert "not reachable/usable" in health.detail
+    assert "listing refused" in health.detail
+
+
 class _YoutrackPingHandler(http.server.BaseHTTPRequestHandler):
     seen_authorization = []
 
@@ -1913,7 +2025,12 @@ class _YoutrackPingHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
-        self.wfile.write(json.dumps({"login": "real-http-user"}).encode("utf-8"))
+        if self.path.split("?")[0].endswith("/customFields"):
+            names = ["Type", "State", "Priority", "Fix versions", "Sprints"]
+            body = [{"id": f"pcf-{i}", "field": {"name": name}} for i, name in enumerate(names)]
+        else:
+            body = {"login": "real-http-user"}
+        self.wfile.write(json.dumps(body).encode("utf-8"))
 
     def log_message(self, format, *args):  # noqa: A002
         pass
@@ -1945,7 +2062,7 @@ def test_health_check_uses_real_http_end_to_end(tmp_path, monkeypatch):
         thread.join(timeout=5)
 
     assert health.ok is True
-    assert _YoutrackPingHandler.seen_authorization == ["Bearer e2e-secret-token"]
+    assert _YoutrackPingHandler.seen_authorization == ["Bearer e2e-secret-token"] * 2  # login, then field listing
 
 
 # -- propose_mappings ---------------------------------------------------
