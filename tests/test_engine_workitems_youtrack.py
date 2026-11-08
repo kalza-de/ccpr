@@ -1221,12 +1221,10 @@ def test_list_milestones_empty_bundle_is_an_empty_list(provider, fake):
 
 
 def test_list_milestones_reports_a_missing_custom_field_as_the_projects_own_gap(provider, fake):
-    # Manual-check finding F4 (LOW): the old message ("check
-    # work_items.youtrack.project in ccpr.config.yml") was actively
-    # misleading when the project *is* the right one -- what's actually
-    # missing is the custom field itself, on this project, in the
-    # tracker. A configurable field name is a separate follow-up, not
-    # implemented here.
+    # The old message ("check work_items.youtrack.project in
+    # ccpr.config.yml") was misleading when the project *is* the right
+    # one -- what's actually missing is the custom field itself, on this
+    # project, in the tracker.
     del fake.custom_field_ids["Fix versions"]
 
     with pytest.raises(WorkItemError, match="Fix versions") as exc_info:
@@ -1242,6 +1240,18 @@ def test_a_missing_milestone_field_error_names_the_config_key(provider, fake):
 
     with pytest.raises(WorkItemError) as exc_info:
         provider.list_milestones()
+
+    assert str(exc_info.value) == (
+        "youtrack project '0-0' has no custom field named 'Fix versions' -- add it to this project "
+        "in youtrack, or set milestone_field in ccpr.config.yml"
+    )
+
+
+def test_release_milestone_missing_field_error_names_the_config_key(provider, fake):
+    del fake.custom_field_ids["Fix versions"]
+
+    with pytest.raises(WorkItemError) as exc_info:
+        provider.release_milestone("v1")
 
     assert str(exc_info.value) == (
         "youtrack project '0-0' has no custom field named 'Fix versions' -- add it to this project "
