@@ -41,7 +41,7 @@ from ccpr import credentials
 from ccpr import paths as ccpr_paths
 from ccpr.engine.workitems.http import NoRedirectHandler
 from ccpr.engine.workitems.provider import WorkItemAuthError, WorkItemError
-from ccpr.engine.workitems.youtrack import FIELDS_NOT_CHECKED, missing_project_fields, optional_field_gap
+from ccpr.engine.workitems.youtrack import FIELDS_NOT_CHECKED, missing_project_fields, optional_field_gap, required_field_gap
 from ccpr.install import agents as agents_mod
 from ccpr.install import legacy as legacy_mod
 from ccpr.install.settings import PERMISSION_RULES, hook_command
@@ -294,8 +294,7 @@ def _check_youtrack_fields(youtrack, project_root):
         return CheckResult(check_id, "fail", f"{youtrack.label}: {exc}")
     problems = []
     if required:
-        names = ", ".join(repr(name) for name in required)
-        problems.append(f"project {youtrack.project!r} has no custom field {names} -- add the field to this project in youtrack")
+        problems.append(required_field_gap(youtrack.project, required))
     problems.extend(optional_field_gap(name, key) for name, key in optional)
     if not problems:
         return CheckResult(check_id, "ok", f"{youtrack.label}: project fields present")

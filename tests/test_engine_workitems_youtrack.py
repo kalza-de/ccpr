@@ -1956,8 +1956,10 @@ def test_health_check_fails_naming_every_missing_required_field_with_the_hint_to
     health = provider.health_check()
 
     assert health.ok is False
-    assert "'Type'" in health.detail
-    assert "'Priority'" in health.detail
+    assert health.detail == (
+        "youtrack project '0-0' has no custom field 'Type', 'Priority' -- "
+        "add the field to this project in youtrack"
+    )
     assert "'State'" not in health.detail
     assert "add" in health.detail
 

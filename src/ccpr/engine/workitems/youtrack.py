@@ -1077,14 +1077,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         except WorkItemError as exc:
             return HealthStatus(ok=False, detail=_health_detail(exc))
         if required:
-            names = ", ".join(repr(name) for name in required)
-            return HealthStatus(
-                ok=False,
-                detail=(
-                    f"youtrack project {self._config.project!r} has no custom field {names} -- "
-                    "add the field to this project in youtrack"
-                ),
-            )
+            return HealthStatus(ok=False, detail=required_field_gap(self._config.project, required))
         parts.extend(optional_field_gap(name, key) for name, key in optional)
         return HealthStatus(ok=True, detail="; ".join(parts))
 
@@ -1102,6 +1095,13 @@ def missing_project_fields(project_root, config):
 
 
 FIELDS_NOT_CHECKED = "project custom fields not checked: the token has no permission to list them"
+
+
+def required_field_gap(project, field_names):
+    """The sentence for missing required fields, shared by the provider health
+    check and the `ccpr init` self-test."""
+    names = ", ".join(repr(name) for name in field_names)
+    return f"youtrack project {project!r} has no custom field {names} -- add the field to this project in youtrack"
 
 
 def optional_field_gap(field_name, config_key):

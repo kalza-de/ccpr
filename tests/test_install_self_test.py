@@ -643,8 +643,10 @@ def test_youtrack_project_without_a_required_field_is_a_fail_naming_it(
 
     fields = _result(results, "workitems-youtrack-fields")
     assert fields.status == "fail"
-    assert "'Type'" in fields.message
-    assert "add" in fields.message
+    assert (
+        "youtrack project 'CCP' has no custom field 'Type' -- add the field to this project in youtrack"
+        in fields.message
+    )
 
 
 def test_youtrack_project_without_the_milestone_field_is_a_warn_naming_the_config_key(
