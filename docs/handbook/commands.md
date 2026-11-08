@@ -366,6 +366,8 @@ tracker's own values.
   comment lines. When any tracker value stays unplaced, a `# warning:` comment
   line and a `warning:` line on stderr say that every tracker value must be
   mapped, or reading an item that has an unmapped value fails.
+- The `warning:` line and the `using ... for ...` line go to stderr, so only
+  stdout belongs in the answers file; `2>&1` would mix them in.
 - It never proposes `resolved`: a tracker state named "Resolved" is often
   terminal, while ccpr's `resolved` is non-terminal ("waiting for acceptance"),
   so you place it yourself. It does propose `ready` when the tracker has such a

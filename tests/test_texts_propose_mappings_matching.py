@@ -18,6 +18,9 @@ Each claim names the behaviour test that backs it:
 - warning in stdout and on stderr, only when a value is unplaced:
   test_commands_config_cmd.py::test_propose_mappings_warns_in_stdout_and_stderr_when_a_tracker_value_is_unplaced
   test_commands_config_cmd.py::test_propose_mappings_prints_no_warning_when_every_tracker_value_is_placed
+- the `warning:` line and the `using ... for ...` line go to stderr, so only stdout is the answers file:
+  test_commands_config_cmd.py::test_propose_mappings_warns_in_stdout_and_stderr_when_a_tracker_value_is_unplaced
+  test_commands_config_cmd.py::test_propose_mappings_states_the_binding_on_stderr_before_asking_the_tracker
 - `resolved` never proposed:
   test_engine_workitems_youtrack.py::test_propose_mappings_never_places_resolved_it_is_mapped_on_purpose
 """
@@ -76,6 +79,14 @@ def test_handbook_says_unplaced_values_are_listed_and_warned_about():
     assert "Unmatched ccpr values are left out and unplaced tracker values are listed as comment lines." in section
     assert "When any tracker value stays unplaced, a `# warning:` comment line and a `warning:` line on stderr" in section
     assert "say that every tracker value must be mapped, or reading an item that has an unmapped value fails." in section
+
+
+def test_handbook_says_the_warning_and_using_line_go_to_stderr_so_only_stdout_is_the_answers_file():
+    section = _commands_section()
+
+    assert "The `warning:` line and the `using ... for ...` line go to stderr" in section
+    assert "so only stdout belongs in the answers file" in section
+    assert "`2>&1` would mix them in" in section
 
 
 def test_handbook_still_says_resolved_is_never_proposed():
