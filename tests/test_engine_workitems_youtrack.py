@@ -2780,14 +2780,17 @@ def test_propose_mappings_adds_the_default_state_values_the_tracker_has(fake, fi
 
 def test_propose_mappings_adds_the_default_type_values_the_tracker_has_in_table_order(fake, filed_token):
     _our_tracker_bundles(fake)
-    fake.bundle_values["Type"] += [{"name": "Exception"}, {"name": "Usability Problem"}, {"name": "Epic"}]
+    fake.bundle_values["Type"] = [
+        {"name": n}
+        for n in ("Performance Problem", "Usability Problem", "Exception", "Cosmetics", "Bug", "Feature", "Task", "Epic")
+    ]
 
     proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
 
     assert proposal["type_map"] == {
         "epic": "Epic",
         "story": "Feature",
-        "bug": ["Bug", "Cosmetics", "Exception", "Usability Problem"],
+        "bug": ["Bug", "Cosmetics", "Exception", "Usability Problem", "Performance Problem"],
         "task": "Task",
     }
 

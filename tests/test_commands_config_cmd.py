@@ -1385,7 +1385,7 @@ def test_propose_mappings_guess_line_joins_several_names_of_one_value(
     _configure_youtrack(capsys, project, monkeypatch)
 
     code, out, err = _with_type_bundle(
-        ["Epic", "Cosmetics", "Exception"],
+        ["Epic", "Exception", "Cosmetics"],
         lambda: _run(capsys, "propose-mappings", "--project", str(project)),
     )
 
