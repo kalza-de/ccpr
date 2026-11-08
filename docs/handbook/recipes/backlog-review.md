@@ -95,13 +95,15 @@ Every other item with a closing or a `DECISION` verdict is collected and you dec
 - **Without a milestone**: the type is not `epic` and `milestone` is empty.
 - **In a released milestone**: `milestone` is a name with `released: true`; epics count.
 
+`assign` records each item with its current value of the field, and an empty value as `none`.
+
 You choose from the open epics and the unreleased milestones. A case with no value on offer, or with no items, asks nothing, and a project with neither an open epic nor an unreleased milestone is asked nothing.
 
 You get one question per case, with one overall list for the case. For a milestone case the list is grouped by epic, and you choose: all unchanged, all to one named milestone, or split up. For an epic case the orchestrator proposes an epic for each item, the items are grouped by the proposed epic, and you get one question per group: all to the proposed epic, all unchanged, or split up. Items it has no proposal for form their own group, and for that group you choose: all to one epic you name, all unchanged, or split up. You name an epic or a milestone as free text, and the question lists the open epics or the unreleased milestones. The orchestrator prints the full list of the case as text before it asks. Splitting up goes per case: in an epic case a group is split item by item, and in a milestone case it is split by current epic, with the items without an epic as their own group, and goes item by item only when you ask for it.
 
 The orchestrator proposes and you decide: no epic or milestone is written without your answer. A chosen value is written with `ccpr item set <id> --parent <id>` or `ccpr item set <id> --milestone "<name>"`. A write that fails is reported and not retried, and the orchestrator goes on with the next item. For a case that has items but was not offered, the report says why, because no open epic or no unreleased milestone was on offer. Leaving items unchanged writes nothing, so the question comes again in the next run.
 
-If either listing fails, the orchestrator tells you its message and writes nothing in this step, and the report says `not checked` for all four cases.
+If either listing fails, the orchestrator tells you its message and writes nothing in this step, and the report says `not checked` for all four cases. The orchestrator then goes on to the `report` step.
 
 ## How it ends
 
@@ -113,7 +115,7 @@ If either listing fails, the orchestrator tells you its message and writes nothi
 
 - The closed items, each in its new state.
 - The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`. An item that was not checked a second time has `none` in place of the second verdict.
-- The four sections of the report for the epic and milestone cases: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`. Each has one row per item with its previous value and the action, `set to <value>, was <previous>` or `left unchanged`. An empty case says `none`. The previous value of a `left unchanged` row is the value the item had when `assign` listed it. Undo a `set to` row with `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`, and with `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.
+- The four sections of the report for the epic and milestone cases: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`. Each has one row per item with its previous value and the action, `set to <value>, was <previous>` or `left unchanged`. An empty case says `none`. The previous value of a `left unchanged` row is the value the item had when `assign` listed it. A case that was not offered still has one row per item, with the action `not offered`, next to the sentence that says why, and the previous value of such a row is the value the item had when `assign` listed it. `left unchanged` is only for an answer that left the items unchanged. Undo a `set to` row with `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`, and with `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.
 - The retro report under `docs/retros/`.
 
 ## Pitfalls

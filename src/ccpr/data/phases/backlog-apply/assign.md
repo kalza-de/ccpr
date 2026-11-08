@@ -7,8 +7,8 @@ constraints:
 ---
 Find the open items with a missing or stale epic or milestone and let the human assign them. Performed by the orchestrator directly. This step comes after `walk-through`, so items closed there are not asked about. Read the verdicts from `verdicts.md` as `close-clear` does; if the file is gone, stop and tell the human as step 1 of `close-clear` says.
 
-1. Run `ccpr item list --json` and `ccpr milestone list --json` now. If either fails, tell the human its message, write nothing in this step, record in `verdicts.md` that the check did not run, and go on to the next step.
-2. Among the items whose state is not `done` or `wont-do`, find these four cases. An item can be in several. Record them in `verdicts.md`. Record each item together with its current value of the field: `parent` for the two epic cases, `milestone` for the two milestone cases.
+1. Run `ccpr item list --json` and `ccpr milestone list --json` now. If either fails, tell the human its message, write nothing in this step, record in `verdicts.md` that the check did not run, and go on to the `report` step.
+2. Among the items whose state is not `done` or `wont-do`, find these four cases. An item can be in several. Record them in `verdicts.md`. Record each item together with its current value of the field: `parent` for the two epic cases, `milestone` for the two milestone cases. An empty current value is recorded as `none`.
    - **Without an epic**: the type is not `epic` and `parent` is empty.
    - **Under a closed epic**: `parent` is an item with the state `done` or `wont-do`. A parent that is missing from the listing is not this case.
    - **Without a milestone**: the type is not `epic` and `milestone` is empty.

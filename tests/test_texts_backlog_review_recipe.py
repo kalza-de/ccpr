@@ -323,12 +323,14 @@ TEXT_CLAIMS = [
     (ASSIGN, '1. Run `ccpr item list --json` and `ccpr milestone list --json` now.'),
     (ASSIGN, 'If either fails, tell the human its message,'),
     (ASSIGN, 'write nothing in this step,'),
-    (ASSIGN, 'record in `verdicts.md` that the check did not run, and go on to the next step.'),
+    (ASSIGN, 'record in `verdicts.md` that the check did not run,'),
+    (ASSIGN, 'and go on to the `report` step.'),
     (ASSIGN, '2. Among the items whose state is not `done` or `wont-do`, find these four cases.'),
     (ASSIGN, 'An item can be in several.'),
     (ASSIGN, 'Record them in `verdicts.md`.'),
     (ASSIGN, 'Record each item together with its current value of the field:'),
     (ASSIGN, '`parent` for the two epic cases, `milestone` for the two milestone cases.'),
+    (ASSIGN, 'An empty current value is recorded as `none`.'),
     (ASSIGN, '- **Without an epic**: the type is not `epic` and `parent` is empty.'),
     (ASSIGN, '- **Under a closed epic**: `parent` is an item with the state `done` or `wont-do`.'),
     (ASSIGN, 'A parent that is missing from the listing is not this case.'),
@@ -393,6 +395,11 @@ TEXT_CLAIMS = [
     (REPORT, 'and `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.'),
     (REPORT, 'The previous value of a `left unchanged` row is the current value that `assign` recorded with the item.'),
     (REPORT, '- A case that was not offered says why in one sentence, taken from the `not offered: <reason>` that `assign` recorded in `verdicts.md`.'),
+    (REPORT, 'It still gets one row per item,'),
+    (REPORT, 'with the action `not offered`,'),
+    (REPORT, 'next to that sentence.'),
+    (REPORT, 'The previous value of a `not offered` row is the current value that `assign` recorded with the item.'),
+    (REPORT, 'Use `left unchanged` only for an answer that left the items unchanged.'),
     (REPORT, '4. Search the report for addresses, hostnames, ports, tokens and logins.'),
     (REPORT, 'Remove each hit before the report is committed.'),
     (REPORT, 'Name items by id and repository files by repository-relative path.'),
@@ -422,6 +429,13 @@ def test_collect_asks_git_for_no_commit_of_other_branches():
 def test_no_batch_size_is_left_to_an_adjective():
     for relative in (COLLECT, CONFIRM, CHECK_MANIFEST):
         assert "small enough" not in _normalised(relative)
+
+
+def test_assign_step_1_names_the_report_step_and_not_the_next_step():
+    step_1 = _step(ASSIGN, 1)
+
+    assert step_1.endswith("and go on to the `report` step.")
+    assert "next step" not in step_1
 
 
 def test_close_clear_reads_no_children_with_item_show():

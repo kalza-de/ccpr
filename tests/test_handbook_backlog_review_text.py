@@ -126,6 +126,8 @@ PAGE_CLAIMS = [
     'Leaving items unchanged writes nothing, so the question comes again in the next run.',
     'If either listing fails, the orchestrator tells you its message and writes nothing in this step,',
     'and the report says `not checked` for all four cases.',
+    'The orchestrator then goes on to the `report` step.',
+    '`assign` records each item with its current value of the field, and an empty value as `none`.',
     '1. The `backlog-check` gate has only the `read-only` check',  # 52-1-the-backlog-check-gate-has-only-the-re
     'it fails if the working tree changed during the phase.',  # 53-it-fails-if-the-working-tree-changed-dur
     '2. The `backlog-apply` gate has two criteria',  # 54-2-the-backlog-apply-gate-has-two-criteri
@@ -146,6 +148,8 @@ PAGE_CLAIMS = [
     'Each has one row per item with its previous value and the action, `set to <value>, was <previous>` or `left unchanged`.',
     'An empty case says `none`.',
     'The previous value of a `left unchanged` row is the value the item had when `assign` listed it.',
+    'A case that was not offered still has one row per item, with the action `not offered`, next to the sentence that says why, and the previous value of such a row is the value the item had when `assign` listed it.',
+    '`left unchanged` is only for an answer that left the items unchanged.',
     'Undo a `set to` row with `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`,',
     'and with `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.',
     '- The retro report under `docs/retros/`.',  # 65-the-retro-report-under-docs-retros

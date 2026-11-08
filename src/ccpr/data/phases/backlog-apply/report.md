@@ -16,5 +16,5 @@ Write `docs/reviews/<run>-backlog.md` (the run id is `ccpr status --json`'s `run
    - A case without items says `none`. A case whose check did not run says `not checked`.
    - Name the undo for `set to` rows only: `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`, and `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.
    - The previous value of a `left unchanged` row is the current value that `assign` recorded with the item.
-   - A case that was not offered says why in one sentence, taken from the `not offered: <reason>` that `assign` recorded in `verdicts.md`.
+   - A case that was not offered says why in one sentence, taken from the `not offered: <reason>` that `assign` recorded in `verdicts.md`. It still gets one row per item, with the action `not offered`, next to that sentence. The previous value of a `not offered` row is the current value that `assign` recorded with the item. Use `left unchanged` only for an answer that left the items unchanged.
 4. Search the report for addresses, hostnames, ports, tokens and logins. Remove each hit before the report is committed.
