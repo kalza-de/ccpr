@@ -24,5 +24,5 @@ Orchestrator, once the results come back:
 2. Compare the recorded second verdicts with the items sent to confirm. An item with no second verdict, or whose reviewer says it did not read it, gets one re-check by a new `code-reviewer` that took part in neither `check` nor the first `confirm` round and is not shown the first verdict or the evidence. If that gives no verdict either, record the second verdict as `DECISION` with the reason `no verdict after a re-check`.
 3. Record a second verdict without evidence for a claim as `DECISION`.
 4. If both verdicts are the same closing verdict, the item is proposed for closing.
-5. If the verdicts differ in any way, the item is collected for the end.
+5. If the verdicts differ in any way, the item is collected for the end. Record it as collected in `verdicts.md` right away, with the reason that the verdicts differ.
 6. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself. Resolve no inbox entry in this run.

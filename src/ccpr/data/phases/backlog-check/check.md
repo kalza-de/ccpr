@@ -28,3 +28,4 @@ Orchestrator, once the results come back:
 2. Compare the recorded verdicts with the item list that `collect` kept. An item with no verdict, or whose reviewer says it did not read it, gets one re-check by a new `code-reviewer`. If that gives no verdict either, record the item as `DECISION` with the reason `no verdict after a re-check`.
 3. Record a verdict without evidence for a claim as `DECISION`.
 4. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself. Resolve no inbox entry in this run.
+5. An item recorded as `DECISION` is collected for the end; record it as collected in `verdicts.md` right away, with the reason that its verdict is `DECISION`.

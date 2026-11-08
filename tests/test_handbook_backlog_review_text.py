@@ -89,8 +89,8 @@ PAGE_CLAIMS = [
     'so that the fresh listing shows it as `done` or `wont-do`,',
     'gets no write and is not collected,',
     'and its action is `no write, already <state>`.',
-    'An item proposed for closing that is missing from the fresh listing is collected,',
-    'and its previous state is `unknown`.',
+    'An item proposed for closing that is missing from the fresh listing is collected.',
+    'Every kept item that is missing from the fresh listing, whatever its verdict, gets the previous state `unknown`.',
     'Every other item with a closing or a `DECISION` verdict is collected and you decide it.',  # 48-every-other-item-with-a-closing-or-a-dec
     'An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write',  # 49-an-item-with-the-verdict-partly-or-curre
     'its state and text stay unchanged',  # 50-its-state-and-text-stay-unchanged
@@ -155,6 +155,9 @@ PAGE_CLAIMS = [
     "The message's `add it to <field>_map in ccpr.config.yml` changes a project file, and that fails the `read-only` gate of `backlog-check`.",
     'End the run with `ccpr runs abandon <run> --reason <why>`, repair, and start `backlog-review` again.',
     'Nothing was closed yet at that point.',
+    '- **Collected items are recorded when they are collected.**',
+    '`check` records an item with the verdict `DECISION` and `confirm` an item with differing verdicts as collected in `verdicts.md` right away, with the reason,',
+    'and `walk-through` reads the collected items from there.',
     '- **A close that fails is reported, not retried.** The item is collected for the end.',  # 68-a-close-that-fails-is-reported-not-retri
     '- **The verdicts live outside the project.** If they are gone, for example in a new session, `close-clear` stops and tells you.',  # 69-the-verdicts-live-outside-the-project-if
     '`walk-through`, `assign` and `report` stop the same way.',  # 69b-walk-through-assign-and-report-stop-the-same-way

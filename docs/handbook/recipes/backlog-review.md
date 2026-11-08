@@ -80,7 +80,7 @@ Which items count as waiting for a person is judged from the item text. A doubtf
 
 An item proposed for closing that a person closed during the run, so that the fresh listing shows it as `done` or `wont-do`, gets no write and is not collected, and its action is `no write, already <state>`.
 
-An item proposed for closing that is missing from the fresh listing is collected, and its previous state is `unknown`.
+An item proposed for closing that is missing from the fresh listing is collected. Every kept item that is missing from the fresh listing, whatever its verdict, gets the previous state `unknown`.
 
 Every other item with a closing or a `DECISION` verdict is collected and you decide it. An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write: its state and text stay unchanged, and it appears in the report. Its epic or milestone changes only on your answer in `assign`, and a change stands in its own section of the report.
 
@@ -117,6 +117,7 @@ If either listing fails, the orchestrator tells you its message and writes nothi
 ## Pitfalls
 
 - **No inbox entry is resolved in this run.** Findings the reviewers report are filed as usual; inbox triage decides them later.
+- **Collected items are recorded when they are collected.** `check` records an item with the verdict `DECISION` and `confirm` an item with differing verdicts as collected in `verdicts.md` right away, with the reason, and `walk-through` reads the collected items from there.
 - **A close that fails is reported, not retried.** The item is collected for the end.
 - **A defective item stops the run in `collect`.** If `ccpr item list --json` fails with a message that names an item (`has no ccpr mapping` or `has more than one Fix version`), the orchestrator shows you the message and tells you to repair the named item. It does not send you to `project-setup`. After a repair in the tracker, step 1 runs again.
 - **A repair in a project file ends the run.** The message's `add it to <field>_map in ccpr.config.yml` changes a project file, and that fails the `read-only` gate of `backlog-check`. End the run with `ccpr runs abandon <run> --reason <why>`, repair, and start `backlog-review` again. Nothing was closed yet at that point.
