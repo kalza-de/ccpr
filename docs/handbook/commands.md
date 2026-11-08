@@ -205,8 +205,10 @@ configuration questions (that is the `project-setup` recipe). In order:
    validity and the work-item provider: `youtrack` needs a resolvable token, a
    request that succeeds and a project with the custom fields `Type`, `State`
    and `Priority`; a missing milestone or sprint field is only a warning that
-   names `milestone_field` or `sprint_field`; for `files` a missing
-   `.ccpr-state/workitems/` is only a warning).
+   names `milestone_field` or `sprint_field`; a token that may not list the
+   project's custom fields makes that check a warning that says the fields were
+   not checked; for `files` a missing `.ccpr-state/workitems/` is only a
+   warning).
 
 `init` rolls nothing back: a failure after step 2 leaves what the steps before
 it wrote; a failed commit in step 3 leaves the created directories; an

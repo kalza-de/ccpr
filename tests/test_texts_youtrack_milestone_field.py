@@ -19,6 +19,13 @@ The behaviour behind each claim:
   test_install_self_test.py::test_youtrack_project_without_a_required_field_is_a_fail_naming_it
   test_install_self_test.py::test_youtrack_project_without_the_milestone_field_is_a_warn_naming_the_config_key
   test_install_self_test.py::test_youtrack_project_without_the_sprint_field_is_a_warn_naming_the_config_key
+- a refused field listing (HTTP 401 or 403) is ok in the health check and a warn in the self-test, both saying the
+  fields were not checked; another listing failure still fails:
+  test_engine_workitems_youtrack.py::test_health_check_stays_ok_and_says_the_fields_were_not_checked_when_the_listing_is_refused
+  test_engine_workitems_youtrack.py::test_health_check_still_fails_when_the_field_listing_is_not_found
+  test_engine_workitems_youtrack.py::test_health_check_still_fails_when_the_field_listing_has_a_bad_shape
+  test_install_self_test.py::test_youtrack_field_listing_refused_for_lack_of_permission_is_a_warn
+  test_install_self_test.py::test_youtrack_field_listing_that_is_not_found_is_a_fail
 - an older ccpr rejects a config with a custom `milestone_field` (an unknown field), and the default is left out so
   other configs stay readable:
   test_schema_loader.py::test_unknown_field_is_reported_with_field_path
@@ -48,6 +55,9 @@ CLAIMS = [
     (SETUP_HANDBOOK, "The milestone field is `Fix versions`."),
     (SETUP_HANDBOOK, "If your project's field has another name, set `milestone_field` in the `youtrack` block;"),
     (SETUP_HANDBOOK, "it is left out of the written file while it is `Fix versions`."),
+    (DOCS / "commands.md", "a token that may not list the project's custom fields makes that check a warning that says the fields were not checked;"),
+    (SETUP_HANDBOOK, "- **A token that may not list the project's custom fields does not fail the `check` step.**"),
+    (SETUP_HANDBOOK, "The provider health check stays ok and the `ccpr init` self-test warns, both saying the fields were not checked; any other failure of the listing still fails."),
     (SETUP_HANDBOOK, "A project without the field (a project from YouTrack's Scrum template has `Sprints` instead) is named by the health check and the `ccpr init` self-test, which do not fail on it;"),
     (SETUP_HANDBOOK, "a milestone command fails and names `milestone_field`."),
     (SETUP_HANDBOOK, "A config with a custom `milestone_field` is rejected by ccpr older than 0.5.2."),

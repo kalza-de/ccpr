@@ -308,6 +308,9 @@ shows the diff against the current file before it changes anything.
 - **A project without `Type`, `State` or `Priority` fails the `check` step.**
   The provider health check and the `ccpr init` self-test name every missing
   field; add it in the tracker.
+- **A token that may not list the project's custom fields does not fail the `check` step.**
+  The provider health check stays ok and the `ccpr init` self-test warns, both
+  saying the fields were not checked; any other failure of the listing still fails.
 - **Some commands are main-session only.** `config write` and
   `config propose-mappings` are for the main session only (a request to
   subagents; a config change fails the gate criterion `unchanged`). See
