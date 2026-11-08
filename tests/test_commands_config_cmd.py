@@ -1248,11 +1248,14 @@ def test_propose_mappings_states_the_binding_on_stderr_before_asking_the_tracker
     _configure_youtrack(capsys, project, monkeypatch)
     capsys.readouterr()
     stderr_at_first_request = []
+    stdout_at_first_request = []
     canned = __import__("ccpr.engine.workitems.http", fromlist=["request_json"]).request_json
 
     def spying_request_json(url, **kwargs):
         if not stderr_at_first_request:
-            stderr_at_first_request.append(capsys.readouterr().err)
+            drained = capsys.readouterr()
+            stdout_at_first_request.append(drained.out)
+            stderr_at_first_request.append(drained.err)
         return canned(url, **kwargs)
 
     monkeypatch.setattr("ccpr.engine.workitems.http.request_json", spying_request_json)
@@ -1261,6 +1264,7 @@ def test_propose_mappings_states_the_binding_on_stderr_before_asking_the_tracker
 
     assert code == 0
     assert "using $YOUTRACK_TOKEN for instance 'tracker-1'" in stderr_at_first_request[0]
+    assert "using $YOUTRACK_TOKEN for" not in stdout_at_first_request[0] + out
     assert "super-secret-token-value" not in out + err + stderr_at_first_request[0]
 
 
