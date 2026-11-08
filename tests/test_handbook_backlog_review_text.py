@@ -103,7 +103,9 @@ PAGE_CLAIMS = [
     '(a close, `no write, already <state>` or a collection)',
     'is not overwritten when `close-clear` runs again,',
     'and the item is not taken again,',
-    'so there is no second collected record and no retry of a close that failed.',
+    'so there is no second collected record,',
+    'and a close that failed in step 6 is not tried again there;',
+    'the walk-through takes the item to you.',
     'The rule for an item that a person closed during the run applies only to an item with no recorded action.',
     'Every other item with a closing or a `DECISION` verdict is collected and you decide it.',  # 48-every-other-item-with-a-closing-or-a-dec
     'An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write',  # 49-an-item-with-the-verdict-partly-or-curre

@@ -502,7 +502,9 @@ def test_close_clear_step_3_does_not_take_an_item_with_a_recorded_action_again()
 
     assert "An item that already has an action recorded in `verdicts.md` in this run is not taken again in steps 3 to 5," in step_3
     assert "so no second collected record is written for it" in step_3
-    assert "and a close that failed in step 6 is not retried. For each," in step_3
+    assert "and a close that failed in step 6 is not tried again here;" in step_3
+    assert "the walk-through takes the item to the human. For each," in step_3
+    assert "not retried" not in step_3
     assert step_3.index("is not taken again") < step_3.index("For each, check the conditions")
 
 
