@@ -86,6 +86,8 @@ An item proposed for closing that a person closed during the run, so that the fr
 
 An item proposed for closing that is missing from the fresh listing is collected. Every kept item that is missing from the fresh listing, whatever its verdict, gets the previous state `unknown`. A previous state that `verdicts.md` already records in this run is not overwritten when the fresh listing runs again.
 
+An action that `verdicts.md` already records in this run (a close, `no write, already <state>` or a collection) is not overwritten when `close-clear` runs again, and the item is not taken again, so there is no second collected record and no retry of a close that failed. The rule for an item that a person closed during the run applies only to an item with no recorded action.
+
 An epic whose children cannot be listed when the epics are closed is collected, not closed, and `verdicts.md` records that its children could not be listed.
 
 Every other item with a closing or a `DECISION` verdict is collected and you decide it. An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write: its state and text stay unchanged, and it appears in the report. Its epic or milestone changes only on your answer in `assign`, and a change stands in its own section of the report.
