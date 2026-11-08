@@ -161,3 +161,36 @@ def test_start_refusal_with_a_waiting_and_a_stuck_file_has_both_parts(project):
         "but 0 open and 1 waiting in incoming/ -- work them off first with `ccpr runs start inbox-triage`; "
         f"{STUCK_PART}\n"
     ) in result.stderr
+
+
+HOSTILE_NAME = "bad\nname\x1b[31m.md"
+HOSTILE_SHOWN = "bad\\x0aname\\x1b[31m.md"
+HOSTILE_STUCK_PART = f"1 stuck in incoming/: incoming/{HOSTILE_SHOWN} (not a regular file) {ADVICE}"
+
+
+def _stick_hostile_directory(project):
+    (_incoming(project) / HOSTILE_NAME).mkdir()
+
+
+def test_inbox_escapes_control_characters_in_a_stuck_file_name(project):
+    _stick_hostile_directory(project)
+
+    out = run_ccpr(project, "inbox").stdout
+
+    assert "\x1b" not in out
+    assert "bad\nname" not in out
+    assert HOSTILE_STUCK_PART in out
+
+
+def test_session_start_hook_line_escapes_control_characters_in_a_stuck_file_name(project):
+    _stick_hostile_directory(project)
+    env = ccpr_env(copy_src_root(project))
+    env["CLAUDE_PROJECT_DIR"] = str(project)
+    payload = json.dumps({"session_id": "s1", "cwd": str(project), "hook_event_name": "SessionStart"})
+
+    result = run_context_hook_case("session-start", payload, env=env)
+
+    context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert "\x1b" not in context
+    assert "bad\nname" not in context
+    assert f"Inbox: {HOSTILE_STUCK_PART}" in context
