@@ -2268,3 +2268,91 @@ def test_write_youtrack_without_a_credentials_file_writes_the_config(capsys, pro
     assert code == 0, err
     assert (project / "ccpr.config.yml").is_file()
     assert not credentials_dir.exists()
+
+
+# ------------------------------- insecure-http warning on write (IC-72)
+
+INSECURE_CREDENTIALS = (
+    "youtrack_credentials:\n  base_url: http://10.0.0.5:8080\n  token_env: YOUTRACK_TOKEN\n"
+    "  allow_insecure_http: true\n"
+)
+
+
+def _write_with(capsys, project, tmp_path, answers_text, *flags):
+    answers = _write_answers(tmp_path, answers_text)
+    return _run(capsys, "write", "--project", str(project), "--answers", str(answers), *flags)
+
+
+def test_write_with_insecure_credentials_prints_the_warning_after_the_binding(capsys, project, credentials_dir, tmp_path):
+    code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + INSECURE_CREDENTIALS)
+
+    assert code == 0, err
+    warning = next(line for line in out.splitlines() if "unencrypted" in line.lower())
+    assert "instance 'tracker-1'" in warning
+    assert "10.0.0.5" not in warning
+    assert out.index("binding ") < out.index(warning)
+
+
+def test_write_json_with_insecure_credentials_reports_the_warning_key(capsys, project, credentials_dir, tmp_path):
+    code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + INSECURE_CREDENTIALS, "--json")
+
+    assert code == 0, err
+    assert "unencrypted" in json.loads(out)["insecure_http_warning"].lower()
+
+
+def test_write_dry_run_judges_the_answers_entry_and_writes_nothing(capsys, project, credentials_dir, tmp_path):
+    code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + INSECURE_CREDENTIALS, "--dry-run")
+
+    assert code == 0, err
+    assert "unencrypted" in out.lower()
+    assert not (project / "ccpr.config.yml").exists()
+    assert credentials.has_credential("tracker-1")[0] is False
+
+
+def test_write_dry_run_json_judges_the_answers_entry(capsys, project, credentials_dir, tmp_path):
+    code, out, err = _write_with(
+        capsys, project, tmp_path, YOUTRACK_ANSWERS + INSECURE_CREDENTIALS, "--dry-run", "--json"
+    )
+
+    assert code == 0, err
+    assert "unencrypted" in json.loads(out)["insecure_http_warning"].lower()
+
+
+def test_write_without_credentials_in_the_answers_warns_for_the_filed_entry(capsys, project, credentials_dir, tmp_path):
+    credentials.upsert_credential(
+        "tracker-1", credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"))
+
+    code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS)
+
+    assert code == 0, err
+    assert "unencrypted" in out.lower()
+
+
+def test_write_with_an_https_entry_prints_no_warning(capsys, project, credentials_dir, tmp_path):
+    code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+    code_json, out_json, err_json = _write_with(
+        capsys, project, tmp_path, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS, "--json"
+    )
+
+    assert code == 0 and code_json == 0, err + err_json
+    assert "unencrypted" not in out.lower()
+    assert "insecure_http_warning" not in json.loads(out_json)
+
+
+def test_write_with_the_files_provider_prints_no_warning(capsys, project, credentials_dir, tmp_path):
+    credentials.upsert_credential(
+        "tracker-1", credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"))
+
+    code, out, err = _write_with(capsys, project, tmp_path, MINIMAL_ANSWERS)
+
+    assert code == 0, err
+    assert "unencrypted" not in out.lower()
+
+
+def test_write_insecure_http_warning_never_reveals_the_token(capsys, project, credentials_dir, tmp_path, monkeypatch):
+    monkeypatch.setenv("YOUTRACK_TOKEN", "super-secret-token-value")
+
+    for flags in ((), ("--json",), ("--dry-run",)):
+        code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + INSECURE_CREDENTIALS, *flags)
+        assert code == 0, err
+        assert "super-secret-token-value" not in out + err

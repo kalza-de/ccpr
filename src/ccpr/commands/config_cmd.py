@@ -243,6 +243,18 @@ def _youtrack_insecure_http_warning(work_items, project_root):
     return credentials.insecure_http_warning(work_items.youtrack.instance, project_root=project_root)
 
 
+def _write_insecure_http_warning(work_items, answers_entry, credentials_file, dry_run, project_root):
+    """The warning for the credentials state after `config write`: the answers'
+    entry in a dry run (it is what would be written), else the filed entry.
+    """
+    if work_items.provider != "youtrack" or work_items.youtrack is None:
+        return None
+    instance = work_items.youtrack.instance
+    if dry_run and answers_entry is not None:
+        return credentials.entry_insecure_http_warning(instance, answers_entry, credentials_file)
+    return credentials.insecure_http_warning(instance, project_root=project_root)
+
+
 def _rebound_from(youtrack, new_base_url, project_root):
     """The host an existing instance entry is bound to when this write binds it to
     another one, else `None` (a new entry, or the same host).
@@ -407,25 +419,27 @@ def _run_write(args):
                 return context.EXIT_ENGINE_ERROR
             credentials_written = True
 
+    insecure_http_warning = _write_insecure_http_warning(
+        merged.work_items, answers.youtrack_credentials, credentials_path, args.dry_run, project_root
+    )
+
     if args.json:
-        print(
-            json.dumps(
-                {
-                    "path": str(config_path),
-                    "config": dump_dataclass(merged, drop_none=True),
-                    "diff": diff_text,
-                    "written": written,
-                    "credentials_written": credentials_written,
-                    "credentials_path": str(credentials_path) if credentials_path is not None else None,
-                    "credentials_source": credentials_source,
-                    "credentials_base_url": credentials_base_url,
-                    "credentials_instance": credentials_instance,
-                    "credentials_previous_base_url": credentials_previous_base_url,
-                    "credentials_login": credentials_login,
-                },
-                indent=2,
-            )
-        )
+        payload = {
+            "path": str(config_path),
+            "config": dump_dataclass(merged, drop_none=True),
+            "diff": diff_text,
+            "written": written,
+            "credentials_written": credentials_written,
+            "credentials_path": str(credentials_path) if credentials_path is not None else None,
+            "credentials_source": credentials_source,
+            "credentials_base_url": credentials_base_url,
+            "credentials_instance": credentials_instance,
+            "credentials_previous_base_url": credentials_previous_base_url,
+            "credentials_login": credentials_login,
+        }
+        if insecure_http_warning is not None:
+            payload["insecure_http_warning"] = insecure_http_warning
+        print(json.dumps(payload, indent=2))
     else:
         print(diff_text if diff_text else "no changes")
         if written:
@@ -446,6 +460,8 @@ def _run_write(args):
                 print(f"wrote {credentials_path}")
             else:
                 print(f"dry run -- {credentials_path} not written")
+        if insecure_http_warning is not None:
+            print(insecure_http_warning)
 
     return context.EXIT_OK
 

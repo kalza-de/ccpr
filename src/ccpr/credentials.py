@@ -246,11 +246,19 @@ def insecure_http_warning(instance, *, path=None, project_root=None):
     if error is not None:
         return None
     entry = _entry_for(credentials_file, instance)
+    target = Path(path) if path is not None else credentials_path()
+    return entry_insecure_http_warning(instance, entry, target)
+
+
+def entry_insecure_http_warning(instance, entry, target):
+    """The warning line for one credentials entry (`None` when there is no
+    entry), judged as `insecure_http_warning()` does; `target` is the file the
+    entry is or will be filed in.
+    """
     if entry is None or not entry.allow_insecure_http:
         return None
     if classify_plain_http_host(entry.base_url) != "private-ip":
         return None
-    target = Path(path) if path is not None else credentials_path()
     return f"token is sent unencrypted to {_label(instance)} (allow_insecure_http in {target})"
 
 
