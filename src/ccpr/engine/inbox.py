@@ -115,14 +115,15 @@ class InboxUnreadableError(EngineError):
     """An inbox directory `ingest()` needs cannot be used, so it stops before it writes anything.
 
     That is `incoming/` or `entries/` when it cannot be read, `rejected/` when it
-    is a symlink, a file or not writable, or `rejected/` failing a write mid-batch.
+    is a symlink, a file or not writable, or `rejected/` or `incoming/` failing a write mid-batch.
     """
 
 
 def ingest(project_root):
     """Process every file currently in `incoming/` (rules in the module docstring),
     then commit whatever is uncommitted under `entries/` and `rejected/` (leftovers
-    of an earlier failed commit included, also when `incoming/` is empty) together
+    of an earlier failed commit included, also when `incoming/` is empty, but only
+    when no refusal below applies: that comes first and nothing is committed) together
     with the tracked `incoming/` files it removed.
 
     Per-file problems never raise: they are outcomes. A missing `incoming/` has
