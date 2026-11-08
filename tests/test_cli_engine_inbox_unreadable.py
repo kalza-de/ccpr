@@ -513,6 +513,26 @@ def test_ingest_with_an_unusable_rejected_dir_refuses_and_keeps_the_pending_file
     assert _head(project) == head
 
 
+@NEEDS_ROOT_SKIP
+def test_ingest_refusal_leaves_an_uncommitted_leftover_uncommitted(project):
+    project.seed("entries")
+    (project.base / "rejected").mkdir(exist_ok=True)
+    (project.base / "incoming" / "pending.md").unlink(missing_ok=True)
+    [committed] = (project.base / "entries").glob("*.md")
+    leftover = project.base / "entries" / "0000000000000000.md"
+    leftover.write_text(committed.read_text(encoding="utf-8"), encoding="utf-8")
+    project.break_it("rejected", "chmod555")
+    head = _head(project)
+    leftover_status = "?? .ccpr-state/inbox/entries/0000000000000000.md"
+    assert leftover_status in git(project.root, "status", "--porcelain", "--untracked-files=all").splitlines()
+
+    result = run_ccpr(project.root, "inbox", "ingest")
+
+    assert result.returncode == 1
+    assert _head(project) == head
+    assert leftover_status in git(project.root, "status", "--porcelain", "--untracked-files=all").splitlines()
+
+
 def test_ingest_with_an_unusable_rejected_dir_names_it_after_the_other_paths(project):
     project.seed("incoming")
     (project.base / "entries").mkdir()
