@@ -229,6 +229,12 @@ def _ingest_one(path, entries_dir, rejected_dir):
     return _accept(path, entry, result.body or "", entries_dir, rejected_dir)
 
 
+def _cannot_write(directory, exc):
+    return InboxUnreadableError(
+        f"cannot write {directory.as_posix()} ({exc.strerror or exc}) -- repair it, then run ingest again"
+    )
+
+
 def _reject(path, rejected_dir, reason):
     """Move `path` into `rejected/` unchanged, with a sibling `<name>.reason` file.
 
@@ -239,11 +245,13 @@ def _reject(path, rejected_dir, reason):
         rejected_dir.mkdir(parents=True, exist_ok=True)
         reason_path = rejected_dir / f"{path.name}.reason"
         atomic.write_atomic(reason_path, reason + "\n")
+    except OSError as exc:
+        raise _cannot_write(REJECTED_SUBDIR, exc) from exc
+    try:
         path.rename(rejected_dir / path.name)
     except OSError as exc:
-        raise InboxUnreadableError(
-            f"cannot write {REJECTED_SUBDIR.as_posix()} ({exc.strerror or exc}) -- repair it, then run ingest again"
-        ) from exc
+        # The reason file just went into `rejected/`, so the move fails on `incoming/`.
+        raise _cannot_write(INCOMING_SUBDIR, exc) from exc
     return IngestOutcome(path.name, "rejected", reason=reason)
 
 

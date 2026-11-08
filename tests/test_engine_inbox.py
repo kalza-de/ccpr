@@ -493,6 +493,57 @@ def test_a_failing_write_into_rejected_is_reported_naming_rejected_and_the_repai
     assert (project / ".ccpr-state" / "inbox" / "incoming" / "bad.md").is_file()
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can write into a mode 555 directory")
+def test_a_failing_rename_out_of_incoming_names_incoming_not_rejected(project):
+    bad = _write_incoming(project, "bad.md")
+    bad.write_text("no frontmatter\n", encoding="utf-8")
+    incoming = _incoming_dir(project)
+    incoming.chmod(0o555)
+    try:
+        with pytest.raises(inbox.InboxUnreadableError) as excinfo:
+            inbox.ingest(project)
+    finally:
+        incoming.chmod(0o755)
+
+    message = str(excinfo.value)
+    assert "cannot write .ccpr-state/inbox/incoming (" in message
+    assert message.endswith(" -- repair it, then run ingest again")
+    assert "rejected" not in message
+    assert bad.is_file()
+
+
+def test_a_batch_that_fails_in_rejected_keeps_the_accepted_entry_and_the_retry_commits_it(project, monkeypatch):
+    _write_incoming(project, "a-good.md")
+    _write_incoming(project, "b-bad.md").write_text("no frontmatter\n", encoding="utf-8")
+    head = git(project, "rev-parse", "HEAD")
+    real_write_atomic = inbox.atomic.write_atomic
+
+    def deny_rejected(path, *args, **kwargs):
+        if _rejected_dir(project) in Path(path).parents:
+            raise PermissionError(13, "Permission denied")
+        return real_write_atomic(path, *args, **kwargs)
+
+    monkeypatch.setattr(inbox.atomic, "write_atomic", deny_rejected)
+    with pytest.raises(inbox.InboxUnreadableError, match="cannot write .ccpr-state/inbox/rejected"):
+        inbox.ingest(project)
+
+    assert len(list(_entries_dir(project).glob("*.md"))) == 1
+    assert not (_incoming_dir(project) / "a-good.md").exists()
+    assert (_incoming_dir(project) / "b-bad.md").is_file()
+    assert git(project, "rev-parse", "HEAD") == head
+    assert [line for line in _inbox_status(project) if "/entries/" in line] != []
+
+    monkeypatch.setattr(inbox.atomic, "write_atomic", real_write_atomic)
+    result = inbox.ingest(project)
+
+    assert [o.name for o in result.rejected] == ["b-bad.md"]
+    assert (_rejected_dir(project) / "b-bad.md").is_file()
+    assert [line for line in _inbox_status(project) if "/entries/" in line or "/rejected/" in line] == []
+    assert git(project, "rev-parse", "HEAD") != head
+    assert git(project, "ls-files", ".ccpr-state/inbox/entries").count(".md") == 1
+    assert git(project, "ls-files", ".ccpr-state/inbox/rejected").count("b-bad.md") == 2
+
+
 def test_load_all_entries_ignores_a_symlinked_entries_dir(project):
     real_dir = project / "elsewhere"
     real_dir.mkdir()
