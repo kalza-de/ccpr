@@ -1265,7 +1265,8 @@ def test_propose_mappings_states_the_binding_on_stderr_before_asking_the_tracker
     assert code == 0
     assert "using $YOUTRACK_TOKEN for instance 'tracker-1'" in stderr_at_first_request[0]
     assert "using $YOUTRACK_TOKEN for" not in stdout_at_first_request[0] + out
-    assert "super-secret-token-value" not in out + err + stderr_at_first_request[0]
+    leaked_surfaces = out + err + stderr_at_first_request[0] + stdout_at_first_request[0]
+    assert "super-secret-token-value" not in leaked_surfaces
 
 
 def test_propose_mappings_lists_unmatched_tracker_values_as_comments_that_are_not_config(
