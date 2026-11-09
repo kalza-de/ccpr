@@ -230,3 +230,24 @@ def test_every_file_the_incoming_gitignore_keeps_in_git_is_a_candidate_for_the_r
 
     with pytest.raises(gitops.StateIgnoredError):
         gitops.commit_paths(project, [f".ccpr-state/inbox/incoming/{kept}"], "chore(ccpr): incoming")
+
+
+def test_a_project_inside_a_larger_git_repository_names_the_project_relative_path_and_still_commits(tmp_path):
+    outer = init_repo(tmp_path / "outer")
+    inner = outer / "sub" / "project"
+    layout.ensure_layout(inner)
+    (outer / "README.md").write_text("outer\n")
+    commit_all(outer, "initial")
+    _write(inner, RUN)
+
+    gitops.commit_only(inner, RUN, "chore(ccpr): start")
+
+    assert f"sub/project/{RUN}" in git(outer, "ls-files").split()
+    (inner / ".gitignore").write_text(".ccpr-state/runs/\n")
+    commit_all(outer, "ignore the runs")
+    _write(inner, ".ccpr-state/runs/bugfix-2222.md")
+
+    with pytest.raises(gitops.StateIgnoredError) as excinfo:
+        gitops.commit_only(inner, ".ccpr-state/runs/bugfix-2222.md", "chore(ccpr): start")
+
+    assert str(excinfo.value) == _message(".ccpr-state/runs/bugfix-2222.md", "sub/project/.gitignore", 1, ".ccpr-state/runs/")
