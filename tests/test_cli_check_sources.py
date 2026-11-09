@@ -62,3 +62,14 @@ def test_check_does_not_count_the_files_of_ccpr_local_and_recipe_sources(project
     cli.main(["check"])
 
     assert _checked_count(capsys.readouterr().out) == baseline
+
+
+def test_check_help_names_ccpr_local_and_recipe_sources_and_the_count_rule(capsys):
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["check", "--help"])
+
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert stop.value.code == 0
+    assert "`.ccpr-local`" in help_text
+    assert "`recipe_sources`" in help_text
+    assert "not counted" in help_text
