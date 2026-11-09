@@ -6,6 +6,7 @@ for the deeper in-process cases).
 """
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -90,6 +91,16 @@ def test_config_detect_reports_a_config_directory_as_existing(tmp_path):
 def test_config_detect_reports_a_dangling_config_symlink_as_existing(tmp_path):
     project = _detect_project(tmp_path)
     (project / "ccpr.config.yml").symlink_to(project / "missing-target")
+
+    result = run_ccpr("config", "detect", "--project", str(project), "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["existing_config"] is True
+
+
+def test_config_detect_reports_a_fifo_config_as_existing(tmp_path):
+    project = _detect_project(tmp_path)
+    os.mkfifo(project / "ccpr.config.yml")
 
     result = run_ccpr("config", "detect", "--project", str(project), "--json")
 
