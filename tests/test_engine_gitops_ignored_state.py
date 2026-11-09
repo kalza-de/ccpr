@@ -218,3 +218,15 @@ def test_an_ignored_markdown_entry_under_a_given_directory_is_still_refused(proj
 
     with pytest.raises(gitops.StateIgnoredError):
         gitops.commit_changes(project, [".ccpr-state/inbox/entries"], "chore(ccpr): inbox")
+
+
+@pytest.mark.parametrize(
+    "kept", [line[1:] for line in layout.INCOMING_GITIGNORE.splitlines() if line.startswith("!")]
+)
+def test_every_file_the_incoming_gitignore_keeps_in_git_is_a_candidate_for_the_refusal(project, kept):
+    (project / ".gitignore").write_text(".ccpr-state/inbox/incoming/\n")
+    commit_all(project, "ignore the incoming directory")
+    _write(project, f".ccpr-state/inbox/incoming/{kept}", "")
+
+    with pytest.raises(gitops.StateIgnoredError):
+        gitops.commit_paths(project, [f".ccpr-state/inbox/incoming/{kept}"], "chore(ccpr): incoming")

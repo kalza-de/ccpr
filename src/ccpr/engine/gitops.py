@@ -575,7 +575,7 @@ def commit_changes(repo_root, paths, message):
 
 STATE_DIRECTORY = ".ccpr-state"
 _INCOMING_DIRECTORY = f"{STATE_DIRECTORY}/inbox/incoming/"
-_INCOMING_KEPT = (".gitkeep", ".gitignore")
+_INCOMING_KEPT = tuple(line[1:] for line in layout.INCOMING_GITIGNORE.splitlines() if line.startswith("!"))
 _STATE_IGNORED_PATTERNS = layout.STATE_GITIGNORE.split()
 
 
