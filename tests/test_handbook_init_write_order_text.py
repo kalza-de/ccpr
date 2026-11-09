@@ -71,6 +71,52 @@ def test_a_legacy_finding_after_an_accepted_git_init_leaves_nothing_but_the_git_
     assert sorted(p.name for p in project.iterdir()) == [".git", ".gitmodules"]
 
 
+def _config_paragraph():
+    section = _init_section()
+    start = section.index("An existing `ccpr.config.yml`")
+    return section[start : section.index("`init` rolls nothing back", start)]
+
+
+def test_the_handbook_says_an_invalid_config_stops_init_with_exit_1():
+    assert "stops `init` with exit `1`" in _config_paragraph()
+
+
+def test_the_handbook_names_the_config_states_that_stop_init():
+    assert (
+        "that is not a valid config (not a regular file, unreadable, invalid YAML, a schema issue)"
+        in _config_paragraph()
+    )
+
+
+def test_the_handbook_says_an_invalid_config_stops_init_before_step_3():
+    assert "stops `init` with exit `1` before step 3" in _config_paragraph()
+
+
+def test_the_handbook_says_an_invalid_config_leaves_nothing_created():
+    assert "so nothing is created in the project" in _config_paragraph()
+
+
+def test_the_handbook_says_only_a_git_init_of_step_1_can_precede_a_config_refusal():
+    assert "(a `git init` from step 1 is the only possible exception)" in _config_paragraph()
+
+
+def test_the_handbook_says_an_absent_config_is_fine():
+    assert "An absent config is fine." in _config_paragraph()
+
+
+def test_a_config_refusal_after_an_accepted_git_init_leaves_nothing_but_the_git_directory(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "ccpr.config.yml").mkdir()
+
+    outcome = run_init(
+        data_root=data_root(), project=project, non_interactive=False, input_fn=lambda _p: "y", stdin_isatty=True
+    )
+
+    assert outcome.exit_code == 1
+    assert sorted(p.name for p in project.iterdir()) == [".git", "ccpr.config.yml"]
+
+
 def test_the_handbook_says_init_rolls_nothing_back():
     assert "`init` rolls nothing back" in _init_section()
 

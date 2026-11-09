@@ -210,6 +210,11 @@ configuration questions (that is the `project-setup` recipe). In order:
    not checked; for `files` a missing `.ccpr-state/workitems/` is only a
    warning).
 
+An existing `ccpr.config.yml` that is not a valid config (not a regular file,
+unreadable, invalid YAML, a schema issue) stops `init` with exit `1` before
+step 3, so nothing is created in the project (a `git init` from step 1 is the
+only possible exception). An absent config is fine.
+
 `init` rolls nothing back: a failure after step 2 leaves what the steps before
 it wrote; a failed commit in step 3 leaves the created directories; an
 unreadable `.gitignore` or `.gitattributes` in step 4 leaves what step 3 wrote;
