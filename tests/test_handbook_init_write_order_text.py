@@ -249,3 +249,11 @@ def test_the_handbook_step_4_says_spaces_and_tabs_at_either_end_are_ignored():
 
 def test_the_handbook_step_4_says_nothing_else_is_ignored():
     assert "at either end are ignored, nothing else." in _step_4()
+
+
+def test_the_handbook_step_4_says_a_file_without_any_line_ending_gets_a_line_feed():
+    assert "A file without any line ending gets `\\n`," in _step_4()
+
+
+def test_the_handbook_step_4_says_a_lone_carriage_return_is_never_a_line_ending():
+    assert "and a lone `\\r` is never taken as a line ending." in _step_4()
