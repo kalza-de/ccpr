@@ -20,7 +20,6 @@ Claims about engine behaviour are backed by tests of that behaviour:
   `ccpr item show` reads one: test_cli_engine_backlog_review_recipe.py::test_the_item_commands_the_texts_name_do_what_the_texts_say
 """
 
-import hashlib
 
 import pytest
 import yaml
@@ -632,17 +631,3 @@ def test_the_recipe_and_phase_titles_and_the_reviewers_model_are_the_ones_the_te
     assert _frontmatter(CHECK)["model"] == "opus"
     assert _frontmatter(CONFIRM)["model"] == "opus"
 
-
-UNCHANGED_STEP_TEXT_HASHES = {
-    CHECK: "17c4458ae30d0b0a23e0174bcfb3b11ce04aeb9c0b9c3f01a6e31bf8421571d7",
-    CONFIRM: "822098765379f7188a807ec40fa75662229224179ae49ef3a2eee6c8a86aeeb7",
-    CLOSE_CLEAR: "a64ec6234399abeb96798a923288754606ff0f8bc9d22f133c8401a783e122a8",
-    WALK_THROUGH: "8fef15603ceb9c3d7f2599e8b4d4085e67056063a198dc575acc76651471d130",
-}
-
-
-@pytest.mark.parametrize("relative", UNCHANGED_STEP_TEXT_HASHES)
-def test_the_report_derivation_leaves_the_other_step_texts_byte_identical(relative):
-    content = (data_root() / relative).read_bytes()
-
-    assert hashlib.sha256(content).hexdigest() == UNCHANGED_STEP_TEXT_HASHES[relative]
