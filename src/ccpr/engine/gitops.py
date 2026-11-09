@@ -151,13 +151,14 @@ def run(repo_root, args, *, literal=False, env=None, input=None, strip=True):
     return result.stdout.strip() if strip else result.stdout
 
 
-def run_nul(repo_root, args, *, names=None, literal=False, env=None):
+def run_nul(repo_root, args, *, names=None, literal=False, env=None, timeout=None):
     """Run `git <args>` in `repo_root` for a NUL-separated listing and return its
     names. In bytes, so nothing is translated (a `\\r` in a name stays); a name is
     decoded as UTF-8 with `surrogateescape`, so one that is not UTF-8 does not
     raise, and an empty field is dropped. `names` are written to git's stdin,
     each followed by a NUL (for `--pathspec-from-file=- --pathspec-file-nul`).
-    `GitError` (carrying stderr) on a non-zero exit.
+    `GitError` (carrying stderr) on a non-zero exit; `timeout` is passed to the
+    process (`subprocess.TimeoutExpired`).
     """
     stdin = b"".join(name.encode("utf-8", errors="surrogateescape") + b"\0" for name in names) if names is not None else None
     result = run_git(
@@ -165,6 +166,7 @@ def run_nul(repo_root, args, *, names=None, literal=False, env=None):
         capture_output=True,
         env=env,
         input=stdin,
+        timeout=timeout,
     )
     if result.returncode != 0:
         stderr = result.stderr.decode("utf-8", errors="replace").strip()

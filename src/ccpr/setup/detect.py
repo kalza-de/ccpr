@@ -16,7 +16,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from ..engine.gitops import run_git
+from ..engine.gitops import GitError, run_git, run_nul
 from ..schema.check import CONFIG_FILENAME
 
 _GIT_TIMEOUT_SECONDS = 5
@@ -227,14 +227,17 @@ def _git_listed_paths(project_root):
     """Relative file paths git knows under `project_root` outside skipped
     directories, or `None` when it is not a git repository (or has no files).
     """
-    result = _run_git(project_root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
-    if result is None or result.returncode != 0 or not result.stdout:
+    try:
+        listed = run_nul(
+            project_root,
+            ["ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            timeout=_GIT_TIMEOUT_SECONDS,
+        )
+    except (GitError, OSError, subprocess.TimeoutExpired):
         return None
-    return (
-        path
-        for path in result.stdout.split("\0")
-        if path and not any(_is_skipped_directory(part) for part in path.split("/")[:-1])
-    )
+    if not listed:
+        return None
+    return (path for path in listed if not any(_is_skipped_directory(part) for part in path.split("/")[:-1]))
 
 
 def _walked_paths(project_root):
