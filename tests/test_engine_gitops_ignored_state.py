@@ -2,6 +2,8 @@
 instead of failing in `git add` or silently committing nothing.
 """
 
+import subprocess
+
 import pytest
 
 from ccpr.engine import gitops
@@ -40,6 +42,22 @@ def _write(root, rel, text="run\n"):
 
 
 def test_a_project_without_an_ignore_rule_commits_its_new_run_file(project):
+    _write(project, RUN)
+
+    gitops.commit_only(project, RUN, "chore(ccpr): start")
+
+    assert RUN in git(project, "ls-files").split()
+
+
+def test_a_check_ignore_that_fails_with_another_code_leaves_the_commit_to_git_add(project, monkeypatch):
+    real_run_git = gitops.run_git
+
+    def check_ignore_fails(argv, **kwargs):
+        if "check-ignore" in argv and "--no-index" in argv:
+            return subprocess.CompletedProcess(argv, 128, stdout=b"", stderr=b"fatal: broken\n")
+        return real_run_git(argv, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_git", check_ignore_fails)
     _write(project, RUN)
 
     gitops.commit_only(project, RUN, "chore(ccpr): start")
