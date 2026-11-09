@@ -16,12 +16,15 @@ Not covered: `.git/info/grafts`, `.git/shallow`, alternates.
 """
 
 import contextlib
+import fnmatch
 import os
+import posixpath
 import subprocess
 import sys
 from pathlib import Path
 
 from ..errors import EngineError
+from ..install import layout
 
 
 # Variables that make git act on another repository than the directory it is
@@ -81,6 +84,10 @@ def sprint_branch(sprint_name):
     every run of whitespace turned into `-` (`APP Sprint 2` -> `sprint/APP-Sprint-2`).
     """
     return SPRINT_BRANCH_PREFIX + "-".join(sprint_name.split())
+
+
+class StateIgnoredError(GitError):
+    """A path under `.ccpr-state/` that ccpr is about to commit is ignored by git."""
 
 
 class GitIndexLockedError(GitError):
@@ -518,6 +525,7 @@ def commit_paths(repo_root, paths, message):
     """
     ensure_git_idle(repo_root)
     rels = [str(p).replace("\\", "/") for p in paths]
+    refuse_ignored_state(repo_root, rels)
     _stage_existing(repo_root, rels)
     _commit_only_paths(repo_root, message, rels)
 
@@ -554,6 +562,8 @@ def commit_changes(repo_root, paths, message):
     error. Returns the committed paths; a failing commit raises `CommitFailedError`
     carrying them.
     """
+    if is_git_repo(repo_root):
+        refuse_ignored_state(repo_root, [str(p).replace("\\", "/") for p in paths], list_ignored_files=True)
     changed = uncommitted_paths(repo_root, paths)
     if changed:
         try:
@@ -561,6 +571,76 @@ def commit_changes(repo_root, paths, message):
         except GitError as exc:
             raise CommitFailedError(str(exc), changed, stderr=exc.stderr) from exc
     return changed
+
+
+STATE_DIRECTORY = ".ccpr-state"
+_INCOMING_DIRECTORY = f"{STATE_DIRECTORY}/inbox/incoming/"
+_INCOMING_KEPT = (".gitkeep", ".gitignore")
+_STATE_IGNORED_PATTERNS = layout.STATE_GITIGNORE.split()
+
+
+def _is_under_state(rel):
+    return rel == STATE_DIRECTORY or rel.startswith(f"{STATE_DIRECTORY}/")
+
+
+def _ccpr_keeps_ignored(rel):
+    """Whether `rel` is a file ccpr's own `.gitignore` rules under `.ccpr-state/` keep out of git."""
+    if rel.startswith(_INCOMING_DIRECTORY):
+        return rel[len(_INCOMING_DIRECTORY):] not in _INCOMING_KEPT
+    return any(fnmatch.fnmatchcase(posixpath.basename(rel), pattern) for pattern in _STATE_IGNORED_PATTERNS)
+
+
+def _ignored_files_under(repo_root, rels):
+    result = run_git(
+        ["git", "--literal-pathspecs", "-C", str(repo_root), "ls-files", "-z", "--others", "--ignored",
+         "--exclude-standard", "--", *rels],
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        return []
+    return [e.decode("utf-8", errors="surrogateescape") for e in result.stdout.split(b"\0") if e]
+
+
+def refuse_ignored_state(repo_root, paths, *, list_ignored_files=False):
+    """Raise `StateIgnoredError` if git ignores a path under `.ccpr-state/` that is
+    about to be committed, before anything is staged. `paths` are relative to
+    `repo_root`; with `list_ignored_files`, the untracked ignored files under
+    them count too (`commit_changes` would not see them). Judged without the
+    index, so a tracked file that a rule matches is ignored as well, and a
+    negated rule does not count. Files ccpr keeps ignored itself (`*.lock`,
+    `*.tmp`, findings in `inbox/incoming/`) are never candidates. Paths outside
+    `.ccpr-state/` are not checked.
+    """
+    given = [posixpath.normpath(p) for p in paths]
+    given = [rel for rel in given if _is_under_state(rel)]
+    if not given:
+        return
+    candidates = set(given)
+    if list_ignored_files:
+        candidates.update(_ignored_files_under(repo_root, given))
+    candidates = sorted(rel for rel in candidates if not _ccpr_keeps_ignored(rel))
+    if not candidates:
+        return
+    result = run_git(
+        ["git", "-C", str(repo_root), "check-ignore", "--no-index", "-v", "-z", "--stdin"],
+        capture_output=True,
+        input="\0".join(candidates).encode("utf-8", errors="surrogateescape") + b"\0",
+    )
+    if result.returncode != 0:  # 1: nothing matches; anything else: git add reports it as before
+        return
+    fields = [f.decode("utf-8", errors="surrogateescape") for f in result.stdout.split(b"\0")]
+    reported = {}
+    for source, line, pattern, path in zip(*(iter(fields),) * 4):
+        if not pattern.startswith("!"):
+            reported[path] = (source, line, pattern)
+    for rel in candidates:
+        if rel in reported:
+            source, line, pattern = reported[rel]
+            raise StateIgnoredError(
+                f"cannot commit {rel}: git ignores it ({source}:{line}: {pattern}); ccpr's engine state under "
+                f"{STATE_DIRECTORY}/ must be committed -- remove that rule and run the command again; "
+                "nothing was committed"
+            )
 
 
 def _stage_existing(repo_root, paths):

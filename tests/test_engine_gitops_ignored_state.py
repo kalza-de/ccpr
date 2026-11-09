@@ -1,0 +1,183 @@
+"""The commit helpers refuse engine state under `.ccpr-state/` that git ignores,
+instead of failing in `git add` or silently committing nothing.
+"""
+
+import pytest
+
+from ccpr.engine import gitops
+from ccpr.install import layout
+
+from _engine_test_helpers import commit_all, git, init_repo
+
+RUN = ".ccpr-state/runs/bugfix-1111.md"
+TAIL = (
+    "ccpr's engine state under .ccpr-state/ must be committed -- remove that rule and run the command again; "
+    "nothing was committed"
+)
+
+
+def _message(path, source, line, pattern):
+    return f"cannot commit {path}: git ignores it ({source}:{line}: {pattern}); {TAIL}"
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = init_repo(tmp_path / "project")
+    layout.ensure_layout(root)
+    (root / "README.md").write_text("project\n")
+    commit_all(root, "initial project state")
+    return root
+
+
+def _head(root):
+    return git(root, "rev-parse", "HEAD").strip()
+
+
+def _write(root, rel, text="run\n"):
+    path = root / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+def test_a_project_without_an_ignore_rule_commits_its_new_run_file(project):
+    _write(project, RUN)
+
+    gitops.commit_only(project, RUN, "chore(ccpr): start")
+
+    assert RUN in git(project, "ls-files").split()
+
+
+@pytest.mark.parametrize("pattern", [".ccpr-state/", ".ccpr-state", "/.ccpr-state/", ".ccpr-state/runs/", ".ccpr-state/*"])
+def test_an_untracked_run_file_that_a_gitignore_rule_matches_is_refused_naming_the_rule(project, pattern):
+    (project / ".gitignore").write_text(f"{pattern}\n")
+    commit_all(project, "ignore the state")
+    _write(project, RUN)
+    before = _head(project)
+
+    with pytest.raises(gitops.StateIgnoredError) as excinfo:
+        gitops.commit_only(project, RUN, "chore(ccpr): start")
+
+    assert str(excinfo.value) == _message(RUN, ".gitignore", 1, pattern)
+    assert _head(project) == before
+    assert git(project, "diff", "--cached", "--name-only") == ""
+
+
+def test_the_refusal_is_a_git_error_so_existing_handlers_apply():
+    assert issubclass(gitops.StateIgnoredError, gitops.GitError)
+
+
+def test_a_tracked_modified_run_file_that_a_rule_matches_is_refused(project):
+    _write(project, RUN, "first\n")
+    gitops.commit_only(project, RUN, "chore(ccpr): start")
+    (project / ".gitignore").write_text(".ccpr-state/runs/\n")
+    commit_all(project, "ignore the runs")
+    _write(project, RUN, "second\n")
+    before = _head(project)
+
+    with pytest.raises(gitops.StateIgnoredError) as excinfo:
+        gitops.commit_only(project, RUN, "chore(ccpr): step done")
+
+    assert str(excinfo.value) == _message(RUN, ".gitignore", 1, ".ccpr-state/runs/")
+    assert _head(project) == before
+
+
+def test_a_rule_in_the_git_info_exclude_file_is_refused_naming_that_file(project):
+    exclude = project / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(exist_ok=True)
+    exclude.write_text("# local\n.ccpr-state/\n")
+    _write(project, RUN)
+
+    with pytest.raises(gitops.StateIgnoredError) as excinfo:
+        gitops.commit_only(project, RUN, "chore(ccpr): start")
+
+    assert str(excinfo.value) == _message(RUN, ".git/info/exclude", 2, ".ccpr-state/")
+
+
+def test_a_rule_in_a_global_excludes_file_is_refused_naming_that_file(project, tmp_path):
+    global_excludes = tmp_path / "global-excludes"
+    global_excludes.write_text(".ccpr-state/\n")
+    git(project, "config", "core.excludesFile", str(global_excludes))
+    _write(project, RUN)
+
+    with pytest.raises(gitops.StateIgnoredError) as excinfo:
+        gitops.commit_only(project, RUN, "chore(ccpr): start")
+
+    assert str(excinfo.value) == _message(RUN, str(global_excludes), 1, ".ccpr-state/")
+
+
+def test_a_negated_rule_that_matches_the_run_file_does_not_make_it_ignored(project):
+    (project / ".gitignore").write_text("*.md\n!.ccpr-state/**/*.md\n")
+    commit_all(project, "ignore markdown but not the state")
+    _write(project, RUN)
+
+    gitops.commit_only(project, RUN, "chore(ccpr): start")
+
+    assert RUN in git(project, "ls-files").split()
+
+
+def test_the_first_ignored_path_in_sorted_order_is_named(project):
+    (project / ".gitignore").write_text(".ccpr-state/\n")
+    commit_all(project, "ignore the state")
+    _write(project, ".ccpr-state/runs/b.md")
+    _write(project, ".ccpr-state/runs/a.md")
+
+    with pytest.raises(gitops.StateIgnoredError) as excinfo:
+        gitops.commit_paths(project, [".ccpr-state/runs/b.md", ".ccpr-state/runs/a.md"], "chore(ccpr): two")
+
+    assert str(excinfo.value).startswith("cannot commit .ccpr-state/runs/a.md: ")
+
+
+def test_a_path_outside_the_state_directory_is_not_checked(project):
+    (project / ".gitignore").write_text("docs/\n")
+    commit_all(project, "ignore docs")
+    _write(project, "docs/out.md")
+
+    with pytest.raises(gitops.GitError) as excinfo:
+        gitops.commit_only(project, "docs/out.md", "docs: out")
+
+    assert not isinstance(excinfo.value, gitops.StateIgnoredError)
+
+
+def test_files_ccpr_keeps_ignored_itself_do_not_trigger_the_refusal(project):
+    _write(project, ".ccpr-state/workitems.lock", "")
+    _write(project, ".ccpr-state/runs/x.md.tmp", "partial")
+    _write(project, ".ccpr-state/inbox/incoming/finding.md", "a finding")
+
+    assert gitops.commit_changes(project, [".ccpr-state"], "chore(ccpr): state") == []
+
+
+def test_commit_changes_refuses_a_state_directory_that_git_ignores(project):
+    (project / ".gitignore").write_text(".ccpr-state/\n")
+    commit_all(project, "ignore the state")
+    _write(project, ".ccpr-state/inbox/entries/e.md")
+    before = _head(project)
+
+    with pytest.raises(gitops.StateIgnoredError) as excinfo:
+        gitops.commit_changes(project, [".ccpr-state"], "chore(ccpr): inbox")
+
+    assert str(excinfo.value).startswith("cannot commit .ccpr-state")
+    assert str(excinfo.value).endswith(TAIL)
+    assert _head(project) == before
+
+
+def test_commit_changes_refuses_a_listed_file_that_a_rule_inside_the_state_ignores(project):
+    (project / ".gitignore").write_text(".ccpr-state/inbox/entries/*.md\n")
+    commit_all(project, "ignore the entries")
+    _write(project, ".ccpr-state/inbox/entries/e.md")
+    _write(project, ".ccpr-state/inbox/entries/ok.txt")
+    before = _head(project)
+
+    with pytest.raises(gitops.StateIgnoredError) as excinfo:
+        gitops.commit_changes(project, [".ccpr-state"], "chore(ccpr): inbox")
+
+    assert str(excinfo.value) == _message(
+        ".ccpr-state/inbox/entries/e.md", ".gitignore", 1, ".ccpr-state/inbox/entries/*.md"
+    )
+    assert _head(project) == before
+
+
+def test_commit_changes_outside_a_git_repository_is_still_no_error(tmp_path):
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    assert gitops.commit_changes(plain, [".ccpr-state"], "chore(ccpr): state") == []
