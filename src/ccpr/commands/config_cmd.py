@@ -63,7 +63,7 @@ from ..schema.document import (
     safe_load_yaml,
 )
 from ..schema.loader import dump_dataclass, load_dataclass
-from ..setup.detect import detect
+from ..setup.detect import config_issues, detect
 from ..text_safety import sanitize_for_terminal
 from . import context
 
@@ -95,9 +95,13 @@ def _configure_detect(parser):
 def _run_detect(args):
     project_root = gitops.project_root(args.project)
     result = detect(project_root)
+    issues = config_issues(project_root)
 
     if args.json:
-        print(json.dumps(dataclasses.asdict(result), indent=2))
+        payload = dataclasses.asdict(result)
+        if issues:
+            payload["config_issues"] = issues
+        print(json.dumps(payload, indent=2))
     else:
         print(f"project root: {result.project_root}")
         print(f"git host: {result.git_host} (remote: {result.git_remote_url or '(none)'})")
@@ -107,6 +111,8 @@ def _run_detect(args):
         print(f"docs/ present: {result.has_docs_dir}")
         print(f"greenfield: {result.is_greenfield}")
         print(f"existing config: {result.existing_config}")
+        for issue in issues:
+            print(f"config issue: {issue}")
         if result.suggested_commands:
             print("suggested commands:")
             for name, command in result.suggested_commands.items():

@@ -2547,3 +2547,90 @@ def test_render_config_yaml_keeps_a_custom_milestone_field():
     text = config_cmd.render_config_yaml(_youtrack_project_config(milestone_field="Releases"))
 
     assert "milestone_field: Releases" in text
+
+
+# ---------------------------------------- detect: problems of an existing config
+
+
+def _detect_json(capsys, project):
+    code, out, err = _run(capsys, "detect", "--project", str(project), "--json")
+    assert code == 0, err
+    return json.loads(out)
+
+
+def _make_directory_config(project):
+    (project / "ccpr.config.yml").mkdir()
+    return f"{project / 'ccpr.config.yml'}: <config>: is not a regular file"
+
+
+def _make_dangling_symlink_config(project):
+    (project / "ccpr.config.yml").symlink_to(project / "nowhere.yml")
+    return f"{project / 'ccpr.config.yml'}: <config>: is not a regular file"
+
+
+def _make_invalid_yaml_config(project):
+    (project / "ccpr.config.yml").write_text("version: [1\n", encoding="utf-8")
+    return None
+
+
+@pytest.mark.parametrize("make", [_make_directory_config, _make_dangling_symlink_config])
+def test_detect_json_lists_the_issue_of_a_config_that_is_not_a_regular_file(capsys, project, make):
+    expected = make(project)
+
+    payload = _detect_json(capsys, project)
+
+    assert payload["config_issues"] == [expected]
+    assert payload["existing_config"] is True
+
+
+def test_detect_json_lists_the_issues_of_an_invalid_yaml_config(capsys, project):
+    _make_invalid_yaml_config(project)
+    from ccpr.resolver import load_config
+
+    expected = [issue.format() for issue in load_config(project).issues]
+
+    payload = _detect_json(capsys, project)
+
+    assert expected
+    assert payload["config_issues"] == expected
+    assert all(str(project / "ccpr.config.yml") in issue for issue in payload["config_issues"])
+
+
+def test_detect_json_leaves_out_config_issues_for_a_valid_or_an_absent_config(capsys, project):
+    assert "config_issues" not in _detect_json(capsys, project)
+
+    (project / "ccpr.config.yml").write_text(MINIMAL_CONFIG, encoding="utf-8")
+
+    assert "config_issues" not in _detect_json(capsys, project)
+
+
+def test_detect_text_prints_one_config_issue_line_after_the_existing_config_line(capsys, project):
+    expected = _make_directory_config(project)
+
+    code, out, err = _run(capsys, "detect", "--project", str(project))
+
+    assert code == 0, err
+    lines = out.splitlines()
+    index = lines.index("existing config: True")
+    assert lines[index + 1] == f"config issue: {expected}"
+    assert [line for line in lines if line.startswith("config issue: ")] == [f"config issue: {expected}"]
+
+
+def test_detect_text_prints_no_config_issue_line_for_a_valid_config(capsys, project):
+    (project / "ccpr.config.yml").write_text(MINIMAL_CONFIG, encoding="utf-8")
+
+    code, out, err = _run(capsys, "detect", "--project", str(project))
+
+    assert code == 0, err
+    assert "config issue" not in out
+
+
+def test_detect_reports_no_issues_again_after_the_broken_config_is_removed(capsys, project):
+    _make_directory_config(project)
+    assert "config_issues" in _detect_json(capsys, project)
+
+    (project / "ccpr.config.yml").rmdir()
+    payload = _detect_json(capsys, project)
+
+    assert "config_issues" not in payload
+    assert payload["existing_config"] is False

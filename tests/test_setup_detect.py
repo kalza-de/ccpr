@@ -397,3 +397,37 @@ def test_a_directory_named_like_a_requirements_file_is_no_evidence_for_pytest(tm
     _touch(tmp_path, "main.py")
 
     assert detect(tmp_path).suggested_commands["tests"] == "python3 -m unittest"
+
+
+def test_config_issues_are_the_formatted_issues_of_load_config(tmp_path, monkeypatch):
+    from ccpr import resolver
+    from ccpr.schema.document import Issue
+    from ccpr.setup import detect as detect_module
+
+    issues = (Issue("p/ccpr.config.yml", "version", "must be 1"), Issue("p/ccpr.config.yml", "x", "unknown"))
+    monkeypatch.setattr(detect_module, "load_config", lambda root: resolver.ConfigLoad(None, None, issues))
+
+    assert detect_module.config_issues(tmp_path) == [issue.format() for issue in issues]
+
+
+def test_config_issues_is_empty_for_a_config_without_issues(tmp_path):
+    from ccpr.setup.detect import config_issues
+
+    assert config_issues(tmp_path) == []
+    (tmp_path / "ccpr.config.yml").write_text("version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n")
+    assert config_issues(tmp_path) == []
+
+
+def test_config_issues_of_a_schema_invalid_config_file(tmp_path):
+    from ccpr.setup.detect import config_issues
+
+    (tmp_path / "ccpr.config.yml").write_text("version: 99\n", encoding="utf-8")
+
+    assert config_issues(tmp_path)
+    assert all(str(tmp_path / "ccpr.config.yml") in issue for issue in config_issues(tmp_path))
+
+
+def test_detection_result_dict_has_no_config_issues_key(tmp_path):
+    _init_repo(tmp_path)
+
+    assert "config_issues" not in dataclasses.asdict(detect(tmp_path))

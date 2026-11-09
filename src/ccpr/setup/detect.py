@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..engine.gitops import GitError, run_git, run_nul
+from ..resolver import load_config
 from ..schema.check import CONFIG_FILENAME
 
 _GIT_TIMEOUT_SECONDS = 5
@@ -122,6 +123,15 @@ def detect(project_root):
         is_greenfield=(commit_count <= 1 and not languages),
         existing_config=os.path.lexists(project_root / CONFIG_FILENAME),
     )
+
+
+def config_issues(project_root):
+    """The problems of an existing `ccpr.config.yml`, one formatted string per
+    issue as `load_config` (the classifier `init` uses) reports them; empty for
+    a valid or an absent config. Kept out of `DetectionResult` so that stays
+    unchanged for a valid project.
+    """
+    return [issue.format() for issue in load_config(project_root).issues]
 
 
 def _run_git(project_root, *args):
