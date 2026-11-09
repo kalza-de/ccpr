@@ -228,3 +228,24 @@ def test_the_init_section_names_the_numbered_steps_it_refers_to():
     assert re.search(r"\b5\. Copies `agents/\*\.md`", section)
     assert re.search(r"\b6\. Merges ccpr's hook registrations", section)
     assert re.search(r"\b7\. Runs a self-test", section)
+
+
+def _step_4():
+    section = _init_section()
+    return section[section.index(" 4. ") : section.index(" 5. ")]
+
+
+def test_the_handbook_step_4_says_the_union_merge_line_gets_the_files_own_line_ending():
+    assert "The line gets the file's own line ending," in _step_4()
+
+
+def test_the_handbook_step_4_says_the_line_counts_as_there_only_as_git_reads_it():
+    assert "and it counts as already there only as git reads it:" in _step_4()
+
+
+def test_the_handbook_step_4_says_spaces_and_tabs_at_either_end_are_ignored():
+    assert "spaces and tabs at either end are ignored," in _step_4()
+
+
+def test_the_handbook_step_4_says_nothing_else_is_ignored():
+    assert "at either end are ignored, nothing else." in _step_4()

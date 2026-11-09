@@ -190,7 +190,9 @@ configuration questions (that is the `project-setup` recipe). In order:
    `.claude/*`, `.claude/**`, each also with a leading `/`) by
    `.claude/settings.local.json` and reports each replaced line. Writes
    `.claude/agent-memory/**/MEMORY.md merge=union` to `.gitattributes` unless
-   the line is already there.
+   the line is already there. The line gets the file's own line ending, and it
+   counts as already there only as git reads it: spaces and tabs at either end
+   are ignored, nothing else.
 5. Copies `agents/*.md` of ccpr to `.claude/agents/` as plain files and updates
    the managed block in `.gitignore`. A file that is not an earlier copy is a
    conflict (exit `1`) and is never overwritten; the copy of an agent ccpr no
