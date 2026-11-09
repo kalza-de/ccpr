@@ -17,9 +17,9 @@ LINE = UNION_MERGE_LINE
         pytest.param(b"* text=auto\r\nb", b"* text=auto\r\nb\r\n" + LINE.encode() + b"\r\n", id="crlf-no-final-newline"),
         pytest.param(b"", LINE.encode() + b"\n", id="empty-file"),
         pytest.param(b"*.png binary\r", b"*.png binary\r\n" + LINE.encode() + b"\n", id="lone-cr-only-file"),
-        pytest.param(b"\xc2\xa0".decode().encode() + LINE.encode(), None, id="leading-nbsp"),
+        pytest.param(b"\xc2\xa0" + LINE.encode(), None, id="leading-nbsp"),
         pytest.param(b"\x0c" + LINE.encode() + b"\n", None, id="leading-formfeed"),
-        pytest.param(LINE.encode() + " ".encode() + b"\n", None, id="trailing-nbsp"),
+        pytest.param(LINE.encode() + b"\xc2\xa0" + b"\n", None, id="trailing-nbsp"),
         pytest.param(b"foo\xe2\x80\xa8" + LINE.encode() + b"\n", None, id="line-separator-char"),
     ],
 )
@@ -59,7 +59,7 @@ def test_a_line_git_reads_as_the_union_line_is_left_alone(tmp_path, present):
 
 def test_git_applies_the_attribute_appended_after_a_line_it_does_not_read_as_ours(tmp_path):
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    (tmp_path / ".gitattributes").write_bytes(" ".encode() + LINE.encode() + b"\n")
+    (tmp_path / ".gitattributes").write_bytes(b"\xc2\xa0" + LINE.encode() + b"\n")
 
     ensure_union_merge_attribute(tmp_path)
 
