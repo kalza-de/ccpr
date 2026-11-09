@@ -88,7 +88,7 @@ def run_init(*, data_root, project=None, non_interactive=False, input_fn=input, 
         )
 
 
-CONFIG_NOT_WRITTEN_HINT = "nothing was written; repair ccpr.config.yml and run ccpr init again"
+CONFIG_NOT_WRITTEN_HINT = "nothing was written except a git init accepted in this run; repair ccpr.config.yml and run ccpr init again"
 
 
 def _config_errors(project_root):
