@@ -65,7 +65,8 @@ def test_check_does_not_count_the_files_of_ccpr_local_and_recipe_sources(project
     assert _checked_count(capsys.readouterr().out) == baseline
 
 
-def test_check_help_names_ccpr_local_and_recipe_sources_and_the_count_rule(capsys):
+def test_check_help_names_ccpr_local_and_recipe_sources_and_the_count_rule(capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "1000")
     with pytest.raises(SystemExit) as stop:
         cli.main(["check", "--help"])
 
@@ -74,6 +75,17 @@ def test_check_help_names_ccpr_local_and_recipe_sources_and_the_count_rule(capsy
     assert "`.ccpr-local`" in help_text
     assert "`recipe_sources`" in help_text
     assert "not counted" in help_text
+
+
+def test_check_help_names_the_work_item_files_and_ties_the_not_counted_clause_to_the_resolver_sources(capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "1000")
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["check", "--help"])
+
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert stop.value.code == 0
+    assert "the project's work-item files (with their cross-checks)" in help_text
+    assert "whose files (only these) are not counted in `N file(s) checked`" in help_text
 
 
 def test_check_reports_an_invalid_phase_manifest_in_the_project_ccpr_local(project, capsys):

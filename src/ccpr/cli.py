@@ -209,9 +209,10 @@ def _run_check(argv):
         nargs="*",
         metavar="<path>",
         help=(
-            "files or directories to check (default: the packaged recipes/, phases/, agents/, "
-            "plus the resolver check of the project's `.ccpr-local` and the `recipe_sources` "
-            "of ccpr.config.yml; their files are not counted in `N file(s) checked`)"
+            "files or directories to check (default: the packaged recipes/, phases/ and agents/, "
+            "the project's work-item files (with their cross-checks), and the resolver check of "
+            "the project's `.ccpr-local` and the `recipe_sources` of ccpr.config.yml, "
+            "whose files (only these) are not counted in `N file(s) checked`)"
         ),
     )
     args = parser.parse_args(argv)
