@@ -21,9 +21,11 @@ cover.
 **Recipes and phases are Markdown with YAML frontmatter, and the format
 stays small.**
 
-- A recipe's frontmatter (`scripts/ccpr/schema/recipe.py`) holds an id,
+- A recipe's frontmatter (`src/ccpr/schema/recipe.py`) holds an id,
   version, title and summary, the work-item and milestone policy, an
-  ordered `phases` list, an optional `dod` and `based_on`. Each phase
+  ordered `phases` list, an optional `dod` and `based_on`, and an optional
+  `requires` list of preconditions `ccpr runs start` checks before it
+  starts the run (today only `inbox-empty`). Each phase
   entry may override the `team`, map `outcomes` to
   `continue`, `end:<reason>` or `handoff:<recipe-id>`, and set
   `repeat: per-sprint`. There are no conditions, no variables and no
@@ -47,7 +49,7 @@ stays small.**
 
 **The order is fixed.** A run goes through the phases of its recipe in
 order: no skipping, no jumping back (the transitions in
-`scripts/ccpr/engine/flow.py`; a `repeat: per-sprint` phase repeats by a
+`src/ccpr/engine/flow.py`; a `repeat: per-sprint` phase repeats by a
 human decision, it never goes back). The order is left in only three
 ways, each recorded in the run's commit history:
 
@@ -67,7 +69,7 @@ and [ADR 0004](0004-run-state-flow-and-gate-engine.md).
 
 **The judge is not on the team it judges.** A manifest's `gate_by` must not
 be a member of the phase's effective team, also after a recipe's team
-override (`schema/phase.py`, `scripts/ccpr/resolver.py`). A `review` exit
+override (`src/ccpr/schema/phase.py`, `src/ccpr/resolver.py`). A `review` exit
 criterion whose `by` agent is in the effective team is an error unless
 it sets `fresh: true`, which means an earlier review does not satisfy it
 (`resolver.py`, `schema/criteria.py`); see the accepted risks in
