@@ -95,3 +95,18 @@ def test_check_prints_a_repeated_resolver_warning_only_once(project, monkeypatch
     captured = capsys.readouterr()
     assert exit_code == 0
     assert captured.err.count("ccpr check: warning: ") == 1
+
+
+def test_check_prints_an_error_and_a_warning_that_share_file_field_and_reason(project, monkeypatch, capsys):
+    reason = "based on bugfix@0, but the current version is 1"
+    error = Issue(STALE_COPY, "based_on", reason)
+    warning = Issue(STALE_COPY, "based_on", reason)
+    monkeypatch.setattr(cli, "_resolver_issues", lambda root: ([error], [warning]))
+
+    exit_code = cli.main(["check"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert error.format() in captured.out.splitlines()
+    assert captured.err.count("ccpr check: warning: ") == 1
+    assert "1 error(s)" in captured.out.splitlines()[-1]

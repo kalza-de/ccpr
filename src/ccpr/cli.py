@@ -250,10 +250,12 @@ def _run_check(argv):
 
     error_count = 0
     # The resolver re-validates ccpr's own files, so an issue can reappear in
-    # resolution.errors; dedupe on (file, field, reason, line).
-    printed = set()
+    # resolution.errors; dedupe on (file, field, reason, line), errors and
+    # warnings each in their own set.
+    printed_errors = set()
+    printed_warnings = set()
 
-    def _first_sighting(issue):
+    def _first_sighting(issue, printed):
         key = (issue.file, issue.field, issue.reason, issue.line)
         if key in printed:
             return False
@@ -262,12 +264,12 @@ def _run_check(argv):
 
     def _print_issue(issue):
         nonlocal error_count
-        if _first_sighting(issue):
+        if _first_sighting(issue, printed_errors):
             print(issue.format())
             error_count += 1
 
     def _print_warning(issue):
-        if _first_sighting(issue):
+        if _first_sighting(issue, printed_warnings):
             context.print_warning("ccpr check", issue.format())
 
     for path in files:
