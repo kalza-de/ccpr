@@ -2616,6 +2616,18 @@ def test_detect_text_prints_one_config_issue_line_after_the_existing_config_line
     assert [line for line in lines if line.startswith("config issue: ")] == [f"config issue: {expected}"]
 
 
+def test_detect_text_prints_one_separate_config_issue_line_per_issue_in_order(capsys, project, monkeypatch):
+    monkeypatch.setattr(config_cmd, "config_issues", lambda _root: ["first problem", "second problem"])
+
+    code, out, err = _run(capsys, "detect", "--project", str(project))
+
+    assert code == 0, err
+    lines = out.splitlines()
+    index = lines.index("existing config: False")
+    assert lines[index + 1 : index + 3] == ["config issue: first problem", "config issue: second problem"]
+    assert len([line for line in lines if line.startswith("config issue: ")]) == 2
+
+
 def test_detect_text_prints_no_config_issue_line_for_a_valid_config(capsys, project):
     (project / "ccpr.config.yml").write_text(MINIMAL_CONFIG, encoding="utf-8")
 
