@@ -245,7 +245,10 @@ be in its own `team`).
   agent references, duplicate ids, missing or orphaned step files, stale
   `based_on` copies as warnings) and work-item cross-checks (parent not an epic,
   unknown milestone or sprint, duplicates, a `ready` item with open questions,
-  `depends_on` problems; `files` provider only).
+  `depends_on` problems; `files` provider only). The resolver also checks the
+  project's `.ccpr-local/` (its recipes and phases) and each directory named in
+  `recipe_sources` of `ccpr.config.yml`: an error in their files is reported,
+  but the files are not counted in `N file(s) checked`.
 - **Paths:** exactly those files, or every `.md` under a directory; resolver and
   work-item cross-checks are skipped.
 - **Inbox entries:** `ccpr check .ccpr-state/inbox/entries` is the command the inbox messages name for an
