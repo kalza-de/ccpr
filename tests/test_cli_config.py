@@ -108,6 +108,22 @@ def test_config_detect_reports_a_fifo_config_as_existing(tmp_path):
     assert json.loads(result.stdout)["existing_config"] is True
 
 
+def test_config_detect_reports_a_symlink_to_a_valid_config_as_existing(tmp_path):
+    project = _detect_project(tmp_path)
+    answers = tmp_path / "answers.yml"
+    answers.write_text("work_items:\n  provider: files\ncompanion_level: exceptions\n", encoding="utf-8")
+    written = run_ccpr("config", "write", "--project", str(project), "--answers", str(answers))
+    assert written.returncode == 0, written.stderr
+    real_config = tmp_path / "real-config.yml"
+    (project / "ccpr.config.yml").rename(real_config)
+    (project / "ccpr.config.yml").symlink_to(real_config)
+
+    result = run_ccpr("config", "detect", "--project", str(project), "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["existing_config"] is True
+
+
 def test_config_detect_reports_no_config_when_nothing_exists_under_the_name(tmp_path):
     project = _detect_project(tmp_path)
 
