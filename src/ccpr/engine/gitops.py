@@ -471,15 +471,11 @@ def agent_memory_changes(repo_root):
     untracked change, sorted. Unlike `has_uncommitted_changes` this does not
     leave the memory out: a checkout of another branch refuses over it.
     """
-    result = run_git(
-        ["git", "-C", str(repo_root), "status", "--porcelain", "-z", "--untracked-files=all", "--", AGENT_MEMORY_DIR],
-        capture_output=True,
-        text=True,
+    listing = run_nul(
+        repo_root, ["status", "--porcelain", "-z", "--untracked-files=all", "--", AGENT_MEMORY_DIR]
     )
-    if result.returncode != 0:
-        raise GitError(f"git status failed in {repo_root}: {first_stderr_line(result.stderr.strip())}", stderr=result.stderr)
     paths = []
-    entries = iter(result.stdout.split("\0"))
+    entries = iter(listing)
     for entry in entries:
         if len(entry) < 4:
             continue
