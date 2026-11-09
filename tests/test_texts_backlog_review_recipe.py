@@ -386,7 +386,7 @@ TEXT_CLAIMS = [
     (REPORT, 'The action of a close, also of a close from `walk-through`, names the previous state, as in `closed as done, was resolved`.'),
     (REPORT, 'A close of an item whose previous state is `unknown`'),
     (REPORT, 'reads `closed as done, was unknown`.'),
-    (REPORT, 'The action is `closed as done`, `closed as wont-do`, `no state or text write` for `PARTLY` and `CURRENT`,'),
+    (REPORT, 'The action is `closed as done`, `closed as wont-do`, `no state or text write` for `PARTLY` and `CURRENT` without a recorded action,'),
     (REPORT, 'That action says only that the verdict led to no state or text write; an epic or milestone change of the item stands in its own section below.'),
     (REPORT, '`no write, already <state>` for an item a person closed during the run,'),
     (REPORT, 'what the human decided for a collected item.'),
