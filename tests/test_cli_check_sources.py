@@ -11,6 +11,7 @@ from ccpr import cli
 from _cli_engine_test_helpers import init_repo
 
 INVALID_RECIPE = "---\nid: broken\n---\nBody.\n"
+INVALID_PHASE_MANIFEST = "---\nid: broken\n---\nBody.\n"
 CONFIG_WITH_SHARED_SOURCE = "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\nrecipe_sources:\n  - shared\n"
 
 
@@ -73,3 +74,13 @@ def test_check_help_names_ccpr_local_and_recipe_sources_and_the_count_rule(capsy
     assert "`.ccpr-local`" in help_text
     assert "`recipe_sources`" in help_text
     assert "not counted" in help_text
+
+
+def test_check_reports_an_invalid_phase_manifest_in_the_project_ccpr_local(project, capsys):
+    _write(project, ".ccpr-local/phases/broken/manifest.md", INVALID_PHASE_MANIFEST)
+
+    exit_code = cli.main(["check"])
+
+    out = capsys.readouterr().out
+    assert exit_code == 1
+    assert f"{project}/.ccpr-local/phases/broken/manifest.md: title: missing required field" in out.splitlines()
