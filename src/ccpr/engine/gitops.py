@@ -160,7 +160,11 @@ def run_nul(repo_root, args, *, names=None, literal=False, env=None, timeout=Non
     `GitError` (carrying stderr) on a non-zero exit; `timeout` is passed to the
     process (`subprocess.TimeoutExpired`).
     """
-    stdin = b"".join(name.encode("utf-8", errors="surrogateescape") + b"\0" for name in names) if names is not None else None
+    stdin = (
+        b"".join(name.encode("utf-8", errors="surrogateescape") + b"\0" for name in names)
+        if names is not None
+        else None
+    )
     result = run_git(
         ["git", *(["--literal-pathspecs"] if literal else []), "-C", str(repo_root), *args],
         capture_output=True,
