@@ -598,14 +598,15 @@ def _ignored_files_under(repo_root, rels):
     )
     if result.returncode != 0:
         return []
-    return [e.decode("utf-8", errors="surrogateescape") for e in result.stdout.split(b"\0") if e]
+    listed = [e.decode("utf-8", errors="surrogateescape") for e in result.stdout.split(b"\0") if e]
+    return [rel for rel in listed if rel.endswith(".md")]  # what ccpr writes there; not .DS_Store, *.swp
 
 
 def refuse_ignored_state(repo_root, paths, *, list_ignored_files=False):
     """Raise `StateIgnoredError` if git ignores a path under `.ccpr-state/` that is
     about to be committed, before anything is staged. `paths` are relative to
-    `repo_root`; with `list_ignored_files`, the untracked ignored files under
-    them count too (`commit_changes` would not see them). Judged without the
+    `repo_root`; with `list_ignored_files`, the untracked ignored `.md` files
+    under them count too (`commit_changes` would not see them). Judged without the
     index, so a tracked file that a rule matches is ignored as well, and a
     negated rule does not count. Files ccpr keeps ignored itself (`*.lock`,
     `*.tmp`, findings in `inbox/incoming/`) are never candidates. Paths outside

@@ -146,3 +146,38 @@ def test_a_run_update_is_refused_and_the_run_file_stays_as_committed(tmp_path):
     _refused(result)
     assert _head(project_root) == before
     assert run_file.read_text(encoding="utf-8") == git(project_root, "show", f"HEAD:.ccpr-state/runs/{run_file.name}")
+
+
+def test_inbox_ingest_ignores_an_unrelated_file_that_a_global_excludes_file_hides(tmp_path):
+    project_root = make_project(tmp_path)
+    global_excludes = tmp_path / "global-excludes"
+    global_excludes.write_text(".DS_Store\n", encoding="utf-8")
+    git(project_root, "config", "core.excludesFile", str(global_excludes))
+    entries = project_root / ".ccpr-state" / "inbox" / "entries"
+    entries.mkdir(parents=True, exist_ok=True)
+    (entries / ".DS_Store").write_text("noise", encoding="utf-8")
+    incoming = project_root / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True, exist_ok=True)
+    (incoming / "finding.md").write_text(_ENTRY, encoding="utf-8")
+
+    result = run_ccpr(project_root, "inbox", "ingest")
+
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    tracked = [p for p in _tracked(project_root) if p.startswith(".ccpr-state/inbox/entries/")]
+    assert len(tracked) == 1 and tracked[0].endswith(".md")
+
+
+def test_inbox_ingest_with_nothing_new_is_still_refused_when_the_tracked_state_is_ignored(tmp_path):
+    # guard of current behaviour: the refusal also applies when there is nothing new to commit
+    project_root = make_project(tmp_path)
+    incoming = project_root / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True, exist_ok=True)
+    (incoming / "finding.md").write_text(_ENTRY, encoding="utf-8")
+    assert run_ccpr(project_root, "inbox", "ingest").returncode == 0
+    _ignore_the_state(project_root)
+    before = _head(project_root)
+
+    result = run_ccpr(project_root, "inbox", "ingest")
+
+    _refused(result)
+    assert _head(project_root) == before

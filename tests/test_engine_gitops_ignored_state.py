@@ -200,3 +200,21 @@ def test_commit_changes_outside_a_git_repository_is_still_no_error(tmp_path):
     plain.mkdir()
 
     assert gitops.commit_changes(plain, [".ccpr-state"], "chore(ccpr): state") == []
+
+
+def test_an_ignored_file_that_is_not_markdown_under_a_given_directory_is_not_refused(project):
+    global_excludes = project.parent / "global-excludes"
+    global_excludes.write_text("*.swp\n")
+    git(project, "config", "core.excludesFile", str(global_excludes))
+    _write(project, ".ccpr-state/inbox/entries/notes.swp")
+
+    assert gitops.commit_changes(project, [".ccpr-state/inbox/entries"], "chore(ccpr): inbox") == []
+
+
+def test_an_ignored_markdown_entry_under_a_given_directory_is_still_refused(project):
+    (project / ".gitignore").write_text(".ccpr-state/inbox/entries/*.md\n")
+    commit_all(project, "ignore the entries")
+    _write(project, ".ccpr-state/inbox/entries/e.md")
+
+    with pytest.raises(gitops.StateIgnoredError):
+        gitops.commit_changes(project, [".ccpr-state/inbox/entries"], "chore(ccpr): inbox")
