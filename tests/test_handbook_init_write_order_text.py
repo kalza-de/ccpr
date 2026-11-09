@@ -141,8 +141,19 @@ def test_the_handbook_says_a_failed_commit_in_step_3_leaves_the_created_director
     assert "a failed commit in step 3 leaves the created directories" in _init_section()
 
 
-def test_the_handbook_says_an_unreadable_gitignore_or_gitattributes_in_step_4_leaves_step_3():
-    assert "an unreadable `.gitignore` or `.gitattributes` in step 4 leaves what step 3 wrote" in _init_section()
+def test_the_handbook_says_an_unreadable_gitignore_in_step_4_leaves_step_3():
+    assert "an unreadable `.gitignore` in step 4 leaves what step 3 wrote," in _init_section()
+
+
+def test_the_handbook_says_an_unreadable_gitattributes_leaves_step_3_plus_the_replaced_gitignore_lines():
+    assert (
+        "and an unreadable `.gitattributes` leaves that plus the `.gitignore` lines already replaced,"
+        in _init_section()
+    )
+
+
+def test_the_handbook_says_init_names_the_replaced_gitignore_lines_on_that_failure():
+    assert "lines already replaced, which `init` names;" in _init_section()
 
 
 def test_the_handbook_says_a_step_5_conflict_leaves_the_agent_copies_that_did_not_conflict():
