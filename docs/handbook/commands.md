@@ -222,8 +222,9 @@ only possible exception). An absent config is fine.
 `init` rolls nothing back: a failure after step 2 leaves what the steps before
 it wrote; a failed commit in step 3 leaves the created directories; an
 unreadable `.gitignore` in step 4 leaves what step 3 wrote, and an unreadable
-`.gitattributes` leaves that plus the `.gitignore` lines already replaced,
-which `init` names; and a conflict in step 5 leaves the agent copies that did not conflict.
+`.gitattributes` leaves that plus the `.gitignore` lines already replaced, which
+`init` names; and a conflict in step 5 leaves the agent copies that did not
+conflict.
 
 Exit: `0` ok, `1` a step or the self-test failed, `2` no project root. Only the
 `.ccpr-state` scaffolding is committed; `.claude/settings.json`, `.gitignore`,
