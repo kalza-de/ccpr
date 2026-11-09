@@ -43,7 +43,7 @@ def test_a_gitignore_that_matches_the_excluded_directories_does_not_stop_the_bas
 
 
 def test_runs_start_works_when_gitignore_matches_the_agent_memory(tmp_path):
-    # `.ccpr-state/` is committed by every engine command, so a project cannot ignore it;
+    # A project cannot ignore `.ccpr-state/`: the commit helpers refuse it (test_cli_engine_ignored_state.py);
     # only the agent memory directory is ignored here.
     project_root = make_project(tmp_path)
     _ignore_and_fill_the_excluded_directories(project_root, ignored=(".claude/agent-memory/",))
