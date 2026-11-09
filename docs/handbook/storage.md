@@ -97,6 +97,8 @@ update.
 Every engine write under `.ccpr-state/` is committed immediately, one commit
 per write, containing only the files that write touched. ccpr never pushes.
 
+If git ignores a path ccpr is about to commit under `.ccpr-state/`, also through `.git/info/exclude` or a global excludes file, the command stops with exit `1`, names the path and the ignore rule, and commits nothing.
+
 | Path | Content | Written by |
 | --- | --- | --- |
 | `.ccpr-state/runs/<recipe>-<4 hex>.md` | One file per run. The frontmatter is the state (phase, iteration, steps done, decisions, last gate verdict, work item, sprint and `sprint_base` (the branch the sprint branch was created from), base commits, `ccpr_version`). The body is empty at start; the engine carries it over unchanged. | The engine only |
