@@ -32,3 +32,12 @@ def test_a_listed_file_name_keeps_its_exact_bytes(tmp_path, name):
     listed = list(detect._git_listed_paths(root))
 
     assert sorted(listed) == sorted(["README.md", name.decode("utf-8", errors="surrogateescape")])
+
+
+def test_git_listed_paths_is_none_when_the_listing_fails(monkeypatch, tmp_path):
+    def _failing_listing(*args, **kwargs):
+        raise detect.GitError("git ls-files failed")
+
+    monkeypatch.setattr(detect, "run_nul", _failing_listing)
+
+    assert detect._git_listed_paths(tmp_path) is None

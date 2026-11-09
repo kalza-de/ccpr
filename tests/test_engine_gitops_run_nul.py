@@ -44,3 +44,19 @@ def test_run_nul_error_message_holds_only_the_first_stderr_line(monkeypatch, tmp
 
     assert "fatal: boom" in str(excinfo.value)
     assert "second line" not in str(excinfo.value)
+
+
+def test_run_nul_passes_the_timeout_to_the_process(monkeypatch, tmp_path):
+    calls = _fake_git(monkeypatch)
+
+    gitops.run_nul(tmp_path, ["ls-files", "-z"], timeout=7)
+
+    assert calls[0]["timeout"] == 7
+
+
+def test_run_nul_passes_no_timeout_by_default(monkeypatch, tmp_path):
+    calls = _fake_git(monkeypatch)
+
+    gitops.run_nul(tmp_path, ["ls-files", "-z"])
+
+    assert calls[0]["timeout"] is None
