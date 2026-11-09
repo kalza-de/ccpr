@@ -82,15 +82,16 @@ def ensure_union_merge_attribute(project_root):
     """Make sure `<project_root>/.gitattributes` holds `UNION_MERGE_LINE`.
     A line counts as the existing one as git reads it: split on `\\n` only, with
     only spaces and tabs removed at both ends. The appended line (and the
-    separator, if the file does not end in a newline) uses the file's own line
-    ending, `\\n` if it has none. Returns True if the file was written.
+    separator, if the file does not end in a newline) uses the ending of the last
+    line that ends in `\\n` (`\\n` or `\\r\\n`), `\\n` if there is none; a lone
+    `\\r` is never an ending. Returns True if the file was written.
     """
     path = Path(project_root) / GITATTRIBUTES_FILE
     text = _read_text_or_empty(path)
     lines = split_keeping_endings(text)
     if any(line_content(line).strip(" \t") == UNION_MERGE_LINE for line in lines):
         return False
-    ending = next((_line_ending(line) for line in reversed(lines) if _line_ending(line)), "\n")
+    ending = next((_line_ending(line) for line in reversed(lines) if line.endswith("\n")), "\n")
     separator = "" if not text or text.endswith("\n") else ending
     write_atomic(path, f"{text}{separator}{UNION_MERGE_LINE}{ending}")
     return True
