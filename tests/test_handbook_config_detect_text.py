@@ -15,5 +15,5 @@ def _detect_section():
 def test_config_detect_entry_says_anything_under_the_config_name_counts_as_existing():
     assert (
         "Anything under the name `ccpr.config.yml` counts as an existing config, "
-        "also a directory or a dangling symlink; whether it is valid is not checked here."
+        "also a directory or a dangling symlink;"
     ) in _detect_section()

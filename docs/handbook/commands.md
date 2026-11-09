@@ -300,7 +300,7 @@ Local, network-free read of the project; writes nothing: languages and
 frameworks, git host guess, whether `docs/` exists, suggested test and lint
 commands, greenfield or not, whether a config exists. Anything under the name
 `ccpr.config.yml` counts as an existing config, also a directory or a dangling
-symlink; whether it is valid is not checked here.
+symlink; if it is not a valid config, `--json` lists each problem under `config_issues` (left out when there is none) and the text output prints one `config issue:` line per problem.
 
 ### `ccpr config write`
 
