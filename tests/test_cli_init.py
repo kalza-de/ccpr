@@ -308,6 +308,22 @@ def test_second_init_leaves_a_crlf_gitignore_byte_identical(tmp_path):
     assert after_first.count(b"\r\n") >= 3
 
 
+def test_init_appends_the_union_merge_to_a_crlf_gitattributes_with_crlf_and_second_init_changes_nothing(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / ".gitattributes").write_bytes(b"* text=auto\r\n*.png binary\r\n")
+
+    first = run_ccpr("init", "--project", str(project), "--non-interactive")
+
+    assert first.returncode == 0, first.stderr
+    after_first = (project / ".gitattributes").read_bytes()
+    assert after_first == b"* text=auto\r\n*.png binary\r\n.claude/agent-memory/**/MEMORY.md merge=union\r\n"
+    second = run_ccpr("init", "--project", str(project), "--non-interactive")
+    assert second.returncode == 0, second.stderr
+    assert (project / ".gitattributes").read_bytes() == after_first
+
+
 @pytest.mark.parametrize("line", [b" .claude/", b"\t.claude/", b".claude/\t", b".claude/\\ "])
 def test_init_leaves_a_line_alone_that_git_does_not_read_as_a_blanket_claude_ignore(tmp_path, line):
     project = tmp_path / "project"
