@@ -1,8 +1,11 @@
 """`ccpr init` refuses an existing `ccpr.config.yml` that is not a valid config
 before it writes anything, through the real CLI entry point."""
 
+import os
 import subprocess
 from pathlib import Path
+
+import pytest
 
 from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_argv, ccpr_env, git, init_repo
 
@@ -52,6 +55,21 @@ def test_a_config_that_is_a_directory_stops_init_before_anything_is_written(tmp_
 
     _assert_refused(result, project, head_before)
     assert "is not a regular file" in result.stderr
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read a mode 000 file")
+def test_an_unreadable_config_stops_init_before_anything_is_written(tmp_path):
+    project = _project(tmp_path)
+    config = project / "ccpr.config.yml"
+    config.write_text(DEFAULT_CONFIG, encoding="utf-8")
+    config.chmod(0o000)
+    head_before = git(project, "rev-parse", "HEAD")
+    try:
+        result = _run_init(project)
+    finally:
+        config.chmod(0o644)
+
+    _assert_refused(result, project, head_before)
 
 
 def test_a_config_with_invalid_yaml_stops_init_before_anything_is_written(tmp_path):
