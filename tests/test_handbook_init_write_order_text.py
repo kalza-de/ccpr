@@ -153,11 +153,16 @@ def test_an_unusable_settings_file_in_step_6_leaves_steps_3_to_5(tmp_path):
 
 def test_a_failing_self_test_in_step_7_leaves_steps_3_to_6(tmp_path):
     project = _repo(tmp_path)
-    (project / "ccpr.config.yml").write_text("version: [\n", encoding="utf-8")
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n", encoding="utf-8"
+    )
+    (project / ".ccpr-state").mkdir()
+    (project / ".ccpr-state" / "workitems").symlink_to(tmp_path)
 
     result = _run_init(project)
 
     assert result.returncode == 1, result.stderr
+    assert "workitems" in result.stderr
     assert "chore(ccpr): init state directories" in _state_commit_subjects(project)
     assert "merge=union" in (project / ".gitattributes").read_text(encoding="utf-8")
     assert _copied_agents(project) == _shipped_agents()

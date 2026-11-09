@@ -7,9 +7,10 @@ interactive recipe. This must be safe to run non-interactively on
 every clone and in CI, and idempotent (a second run changes nothing).
 
 Before anything is written, entries of the submodule installation are
-detected (`ccpr.install.legacy`); any finding aborts with exit 1.
+detected (`ccpr.install.legacy`) and an existing `ccpr.config.yml` is checked
+with `load_config`; any finding aborts with exit 1.
 
-Exit codes: 0 = ok, 1 = a setup step, the legacy detection or the final self-test failed,
+Exit codes: 0 = ok, 1 = a setup step, the legacy detection, the config check or the final self-test failed,
 2 = usage error (the project root couldn't be determined: no such directory,
 no git repository without a `git init` offer, or a submodule / separate git
 directory).
@@ -28,6 +29,8 @@ from ccpr.install import settings as settings_mod
 from ccpr.install.self_test import REGISTRY_MISSING_REASON, self_test
 from ccpr import saferead
 from ccpr.paths import UnsafeStatePathError
+from ccpr.resolver import load_config
+from ccpr.schema.check import CONFIG_FILENAME
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry
 
@@ -85,6 +88,14 @@ def run_init(*, data_root, project=None, non_interactive=False, input_fn=input, 
         )
 
 
+CONFIG_NOT_WRITTEN_HINT = "nothing was written; repair ccpr.config.yml and run ccpr init again"
+
+
+def _config_errors(project_root):
+    """One line per issue of an existing `ccpr.config.yml`; an absent config has none."""
+    return [f"invalid {CONFIG_FILENAME}: {issue.format()}" for issue in load_config(project_root).issues]
+
+
 def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isatty):
     start = gitops.start_directory(project)
     try:
@@ -97,6 +108,10 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
     findings = legacy_mod.find_legacy_entries(project_root)
     if findings:
         return InitOutcome(EXIT_FAILURE, project_root, errors=[*findings, legacy_mod.PROCEDURE])
+
+    config_errors = _config_errors(project_root)
+    if config_errors:
+        return InitOutcome(EXIT_FAILURE, project_root, errors=[*config_errors, CONFIG_NOT_WRITTEN_HINT])
 
     registry, registry_error = _load_registry(data_root)
     if registry_error is not None:

@@ -210,21 +210,21 @@ def test_agent_conflict_fails_the_run(ccpr_root, git_project_root):
 
 
 def test_failing_self_test_check_fails_the_run(ccpr_root, git_project_root):
-    # An invalid ccpr.config.yml passes every earlier setup step (it
-    # isn't read until the final self-test) but must still fail the
-    # whole run -- the self-test result is the run's last word, not
-    # just advisory logging.
+    # A valid config passes every earlier setup step, but a failing self-test
+    # check must still fail the whole run -- the self-test result is the run's
+    # last word, not just advisory logging.
     (git_project_root / "ccpr.config.yml").write_text(
-        "version: 1\nwork_items:\n  provider: youtrack\ncompanion_level: phase\n",
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n",
         encoding="utf-8",
     )
+    (git_project_root / ".ccpr-state").mkdir()
+    (git_project_root / ".ccpr-state" / "workitems").symlink_to(git_project_root.parent)
 
     outcome = run_init(data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_FAILURE
     assert any("self-test" in e for e in outcome.errors)
-    self_test_ids = {r["id"] for r in outcome.self_test_results}
-    assert "config-invalid:work_items" in self_test_ids
+    assert {r["id"]: r["status"] for r in outcome.self_test_results}["workitems-files"] == "fail"
 
 
 def test_invalid_settings_json_fails_and_leaves_file_untouched(ccpr_root, git_project_root):

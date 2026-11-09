@@ -524,7 +524,26 @@ def test_json_flag_prints_a_valid_json_summary(tmp_path):
     assert payload["project_root"] == str(project)
 
 
-def test_invalid_config_fails_the_self_test_and_json_reports_it(tmp_path):
+def test_failing_self_test_check_makes_init_fail_and_json_reports_it(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n",
+        encoding="utf-8",
+    )
+    (project / ".ccpr-state").mkdir()
+    (project / ".ccpr-state" / "workitems").symlink_to(tmp_path)
+
+    result = run_ccpr("init", "--project", str(project), "--non-interactive", "--json")
+
+    assert result.returncode != 0
+    payload = json.loads(result.stdout)
+    assert payload["ok"] is False
+    assert any(r["id"] == "workitems-files" and r["status"] == "fail" for r in payload["self_test"])
+
+
+def test_invalid_config_makes_init_fail_before_the_self_test_and_json_reports_it(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     _init_git_repo(project)
@@ -538,7 +557,8 @@ def test_invalid_config_fails_the_self_test_and_json_reports_it(tmp_path):
     assert result.returncode != 0
     payload = json.loads(result.stdout)
     assert payload["ok"] is False
-    assert any(r["id"] == "config-invalid:work_items" and r["status"] == "fail" for r in payload["self_test"])
+    assert any(e.startswith("invalid ccpr.config.yml: ") and "work_items" in e for e in payload["errors"])
+    assert payload["self_test"] == []
 
 
 def test_project_owned_agent_conflict_exits_nonzero_and_is_not_overwritten(tmp_path):
