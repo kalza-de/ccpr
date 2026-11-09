@@ -96,7 +96,7 @@ class DetectionResult:
     suggested_commands: dict[str, str]  # command name -> shell command string
     commit_count: int
     is_greenfield: bool  # very few/no commits and no recognised source markers
-    existing_config: bool  # a ccpr.config.yml is already present
+    existing_config: bool  # anything under the name ccpr.config.yml counts: any file type, valid or not
 
 
 def detect(project_root):
