@@ -20,7 +20,6 @@ Claims about engine behaviour are backed by tests of that behaviour:
   `ccpr item show` reads one: test_cli_engine_backlog_review_recipe.py::test_the_item_commands_the_texts_name_do_what_the_texts_say
 """
 
-
 import pytest
 import yaml
 from ccpr.paths import data_root
@@ -630,4 +629,3 @@ def test_the_recipe_and_phase_titles_and_the_reviewers_model_are_the_ones_the_te
     assert _frontmatter(APPLY_MANIFEST)["title"] == "Backlog apply"
     assert _frontmatter(CHECK)["model"] == "opus"
     assert _frontmatter(CONFIRM)["model"] == "opus"
-
