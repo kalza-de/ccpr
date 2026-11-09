@@ -253,14 +253,22 @@ def _run_check(argv):
     # resolution.errors; dedupe on (file, field, reason, line).
     printed = set()
 
-    def _print_issue(issue):
-        nonlocal error_count
+    def _first_sighting(issue):
         key = (issue.file, issue.field, issue.reason, issue.line)
         if key in printed:
-            return
+            return False
         printed.add(key)
-        print(issue.format())
-        error_count += 1
+        return True
+
+    def _print_issue(issue):
+        nonlocal error_count
+        if _first_sighting(issue):
+            print(issue.format())
+            error_count += 1
+
+    def _print_warning(issue):
+        if _first_sighting(issue):
+            context.print_warning("ccpr check", issue.format())
 
     for path in files:
         for issue in check_file(path):
@@ -278,7 +286,7 @@ def _run_check(argv):
         for issue in resolver_errors:
             _print_issue(issue)
         for issue in resolver_warnings:
-            context.print_warning("ccpr check", issue.format())
+            _print_warning(issue)
 
     print(f"{len(files)} file(s) checked, {error_count} error(s)")
     return context.EXIT_ENGINE_ERROR if error_count else context.EXIT_OK
