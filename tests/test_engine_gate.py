@@ -446,6 +446,33 @@ def test_evaluate_artifact_criterion_fresh_head_fails_with_no_frontmatter_at_all
     assert report.criteria[0].status == "fail"
 
 
+@pytest.mark.parametrize(
+    "second_key",
+    [
+        pytest.param("d: [1", id="syntax-error"),
+        pytest.param("d: 2026-13-45", id="invalid-date"),
+        pytest.param("d: " + "[" * 1000 + "]" * 1000, id="deep-nesting"),
+    ],
+)
+def test_evaluate_artifact_criterion_fresh_head_fails_when_the_frontmatter_cannot_be_parsed(
+    project, ccpr_root, second_key
+):
+    manifest = _manifest(
+        "review", exit=[ArtifactCriterion(type="artifact", path="docs/REVIEW.md", fresh_head=True)]
+    )
+    resolution = _resolution("pb", ["review"], {"review": manifest})
+    state = runs.start(resolution, "pb", project)
+    (project / "docs").mkdir()
+    (project / "docs" / "REVIEW.md").write_text(f"---\nreviewed_head: x\n{second_key}\n---\nBody.\n")
+
+    report = evaluate_report(resolution, project, state.run, None)
+
+    assert report.criteria[0].status == "fail"
+    assert report.criteria[0].detail.startswith(
+        "docs/REVIEW.md: fresh_head: true requires valid YAML frontmatter:"
+    )
+
+
 def test_evaluate_artifact_criterion_combines_fresh_head_and_sections_like_holistic_review_does(
     project, ccpr_root
 ):

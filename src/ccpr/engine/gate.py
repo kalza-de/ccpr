@@ -27,7 +27,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import saferead
-import yaml
 from ..schema import document
 from ..schema.criteria import (
     ArtifactCriterion,
@@ -243,8 +242,8 @@ def _check_fresh_head(text, project_root, report_path):
         return "fresh_head: true requires YAML frontmatter with a 'reviewed_head' field, but none was found"
 
     try:
-        data = yaml.safe_load(fm.text)
-    except yaml.YAMLError as exc:
+        data = document.safe_load_yaml(fm.text)
+    except document.YamlParseError as exc:
         return f"fresh_head: true requires valid YAML frontmatter: {exc}"
 
     reviewed_head = data.get("reviewed_head") if isinstance(data, dict) else None

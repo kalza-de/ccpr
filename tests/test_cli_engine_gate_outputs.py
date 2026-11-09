@@ -180,6 +180,32 @@ def test_gate_pass_with_fresh_head_commits_a_report_edited_after_the_review(tmp_
     assert doc_commit[1] == ["docs/report.md"] and "docs/report.md" not in gate_commit[1]
 
 
+def test_gate_records_a_failed_attempt_when_the_fresh_head_report_has_an_invalid_date(tmp_path):
+    project_root = make_project(tmp_path)
+    manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8")
+        .replace("outputs: []", "outputs:\n  - docs/report.md", 1)
+        .replace(
+            '  - type: manual\n    check: "the outcome is clear"',
+            "  - type: artifact\n    path: docs/report.md\n    fresh_head: true",
+            1,
+        ),
+        encoding="utf-8",
+    )
+    run_ccpr(project_root, "runs", "start", "bugfix")
+    run_ccpr(project_root, "step", "done", "investigate")
+    run_ccpr(project_root, "outcome", "bug")
+    _write(project_root, "docs/report.md", "---\nreviewed_head: x\nd: 2026-13-45\n---\nreview\n")
+
+    result = run_ccpr(project_root, "gate")
+
+    assert result.returncode == 1 and "unexpected" not in result.stderr, result.stdout + result.stderr
+    assert "[fail] exit[0] (artifact)" in result.stdout
+    assert "requires valid YAML frontmatter" in result.stdout
+    assert json.loads(run_ccpr(project_root, "status", "--json").stdout)["gate_attempts"] == 1
+
+
 def test_decide_pass_with_conditions_refuses_an_unusable_output_before_writing_anything(tmp_path):
     project_root = make_project(tmp_path)
     _declare_phase_output(project_root, "docs/out.md")
