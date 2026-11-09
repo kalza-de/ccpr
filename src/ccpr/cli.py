@@ -274,8 +274,11 @@ def _run_check(argv):
         for issue in load_work_items(work_item_project_root).issues:
             _print_issue(issue)
 
-        for issue in _resolver_errors(work_item_project_root):
+        resolver_errors, resolver_warnings = _resolver_issues(work_item_project_root)
+        for issue in resolver_errors:
             _print_issue(issue)
+        for issue in resolver_warnings:
+            context.print_warning("ccpr check", issue.format())
 
     print(f"{len(files)} file(s) checked, {error_count} error(s)")
     return context.EXIT_ENGINE_ERROR if error_count else context.EXIT_OK
@@ -317,6 +320,6 @@ def _run_init(argv):
     return outcome.exit_code
 
 
-def _resolver_errors(project_root):
+def _resolver_issues(project_root):
     _, resolution = resolve_project(data_root(), project_root)
-    return resolution.errors
+    return resolution.errors, resolution.warnings
