@@ -151,6 +151,27 @@ def run(repo_root, args, *, literal=False, env=None, input=None, strip=True):
     return result.stdout.strip() if strip else result.stdout
 
 
+def run_nul(repo_root, args, *, names=None, literal=False, env=None):
+    """Run `git <args>` in `repo_root` for a NUL-separated listing and return its
+    names. In bytes, so nothing is translated (a `\\r` in a name stays); a name is
+    decoded as UTF-8 with `surrogateescape`, so one that is not UTF-8 does not
+    raise, and an empty field is dropped. `names` are written to git's stdin,
+    each followed by a NUL (for `--pathspec-from-file=- --pathspec-file-nul`).
+    `GitError` (carrying stderr) on a non-zero exit.
+    """
+    stdin = b"".join(name.encode("utf-8", errors="surrogateescape") + b"\0" for name in names) if names is not None else None
+    result = run_git(
+        ["git", *(["--literal-pathspecs"] if literal else []), "-C", str(repo_root), *args],
+        capture_output=True,
+        env=env,
+        input=stdin,
+    )
+    if result.returncode != 0:
+        stderr = result.stderr.decode("utf-8", errors="replace").strip()
+        raise GitError(f"git {' '.join(args)} failed in {repo_root}: {first_stderr_line(stderr)}", stderr=stderr)
+    return [field.decode("utf-8", errors="surrogateescape") for field in result.stdout.split(b"\0") if field]
+
+
 def run_literal(repo_root, args):
     """`run()` with pathspecs taken literally (`[`, `*` in a file name)."""
     return run(repo_root, args, literal=True)

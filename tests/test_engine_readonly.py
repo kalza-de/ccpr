@@ -311,7 +311,7 @@ def test_compute_baseline_raises_when_git_add_fails(project, monkeypatch):
 
     def _fake_run(args, **kwargs):
         if "add" in args:
-            return subprocess.CompletedProcess(args, returncode=128, stderr="fatal: boom")
+            return subprocess.CompletedProcess(args, returncode=128, stdout=b"", stderr=b"fatal: boom")
         return real_run(args, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", _fake_run)
@@ -486,14 +486,14 @@ def test_changed_paths_leaves_the_callers_index_alone(scoped_project):
 def _added_paths(monkeypatch):
     """Record the paths every `git add` of the throwaway index is asked to add (a NUL-separated list on stdin)."""
     added = []
-    real_run = gitops.run
+    real_run_nul = gitops.run_nul
 
-    def recording_run(repo_root, args, **kwargs):
+    def recording_run_nul(repo_root, args, **kwargs):
         if args[0] == "add":
-            added.extend(name for name in kwargs["input"].split("\0") if name)
-        return real_run(repo_root, args, **kwargs)
+            added.extend(kwargs["names"])
+        return real_run_nul(repo_root, args, **kwargs)
 
-    monkeypatch.setattr(gitops, "run", recording_run)
+    monkeypatch.setattr(gitops, "run_nul", recording_run_nul)
     return added
 
 
