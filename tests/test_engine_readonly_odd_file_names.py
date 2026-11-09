@@ -9,7 +9,8 @@ import pytest
 
 from ccpr.engine import readonly
 
-from _engine_test_helpers import commit_all, git, init_repo
+from _cli_engine_test_helpers import make_project, run_ccpr
+from _engine_test_helpers import commit_all, init_repo
 
 ODD_NAMES = [
     pytest.param(b"a\rb.txt", id="cr-inside"),
@@ -76,3 +77,12 @@ def test_changed_paths_returns_the_edited_file_name_byte_exact(project, name):
     _write(project, name, b"changed\n")
 
     assert readonly.changed_paths(project, base, ["."]) == [exact]
+
+
+def test_runs_start_works_with_an_untracked_file_whose_name_has_a_carriage_return(tmp_path):
+    project_root = make_project(tmp_path)
+    _write(project_root, b"a\rb.txt")
+
+    result = run_ccpr(project_root, "runs", "start", "bugfix")
+
+    assert result.returncode == 0, result.stderr
