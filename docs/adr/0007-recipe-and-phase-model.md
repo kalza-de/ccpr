@@ -25,11 +25,11 @@ stays small.**
   version, title and summary, the work-item and milestone policy, an
   ordered `phases` list, an optional `dod` and `based_on`, and an optional
   `requires` list of preconditions `ccpr runs start` checks before it
-  starts the run (today only `inbox-empty`). Each phase
-  entry may override the `team`, map `outcomes` to
-  `continue`, `end:<reason>` or `handoff:<recipe-id>`, and set
-  `repeat: per-sprint`. There are no conditions, no variables and no
-  nesting. The Markdown body is prose for the orchestrator.
+  starts the run (today only `inbox-empty`). Each phase entry may override
+  the `team`, map `outcomes` to `continue`, `end:<reason>` or
+  `handoff:<recipe-id>`, and set `repeat: per-sprint`. There are no
+  conditions, no variables and no nesting. The Markdown body is prose for
+  the orchestrator.
 - A phase is a manifest plus step files (`schema/phase.py`,
   `schema/step.py`). The manifest holds team, ordered `steps` (with
   `parallel` groups; `<phase-id>/<step-id>` reuses a step file of another
