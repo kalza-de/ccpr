@@ -132,7 +132,8 @@ def ingest(project_root):
     with every pending file and HEAD left as they were. So does a `rejected/`
     that is a symlink, a file, or a directory it cannot write to (only `ingest`
     writes there, so `unreadable_paths()` does not list it). Raises `InboxCommitError` (naming the
-    stranded files and the fix) if the commit fails.
+    stranded files and the fix) if the commit fails, except that a `StateIgnoredError`
+    passes through unchanged: its own message already says what to do.
     """
     project_root = Path(project_root)
     unreadable = unreadable_paths(project_root)
@@ -166,10 +167,13 @@ def _commit_inbox(project_root, result):
             if not (project_root / path).exists()
         ]
         gitops.commit_changes(project_root, [ENTRIES_SUBDIR, REJECTED_SUBDIR, *deleted_incoming], message)
+    except gitops.StateIgnoredError:
+        raise
     except gitops.GitError as exc:
-        stranded = ", ".join(getattr(exc, "paths", None) or ["the files it wrote"])
+        paths = getattr(exc, "paths", None)
+        stranded = f"the inbox files {', '.join(paths)}" if paths else "the files the inbox wrote"
         raise InboxCommitError(
-            f"the inbox files {stranded} could not be committed: {exc} -- "
+            f"{stranded} could not be committed: {exc} -- "
             "run `ccpr inbox ingest` again once git works"
         ) from exc
 

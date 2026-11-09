@@ -81,11 +81,29 @@ def test_inbox_ingest_is_refused_and_commits_the_entry_once_the_rule_is_removed(
     result = run_ccpr(project_root, "inbox", "ingest")
 
     _refused(result)
+    assert re.fullmatch(rf"ccpr inbox: error: {_REFUSAL}\n", result.stderr), result.stderr
     assert _head(project_root) == before
     assert [p for p in _tracked(project_root) if p] == []
     _remove_the_rule(project_root)
     assert run_ccpr(project_root, "inbox", "ingest").returncode == 0
     assert [p for p in _tracked(project_root) if p.startswith(".ccpr-state/inbox/entries/")] != []
+
+
+def test_inbox_resolve_is_refused_with_only_the_refusal_message(tmp_path):
+    project_root = make_project(tmp_path)
+    incoming = project_root / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True)
+    (incoming / "finding.md").write_text(_ENTRY, encoding="utf-8")
+    assert run_ccpr(project_root, "inbox", "ingest").returncode == 0
+    entry_id = Path(git(project_root, "ls-files", "--", ".ccpr-state/inbox/entries").split()[0]).stem
+    _ignore_the_state(project_root)
+    before = _head(project_root)
+
+    result = run_ccpr(project_root, "inbox", "resolve", entry_id, "--reject", "not needed")
+
+    _refused(result)
+    assert re.fullmatch(rf"ccpr inbox: error: {_REFUSAL}\n", result.stderr), result.stderr
+    assert _head(project_root) == before
 
 
 def test_init_is_refused_when_the_state_directory_is_ignored(tmp_path):

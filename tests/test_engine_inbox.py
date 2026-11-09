@@ -923,8 +923,13 @@ def test_a_git_failure_while_looking_for_leftovers_is_a_named_inbox_error_not_an
 
     monkeypatch.setattr(inbox.gitops, "uncommitted_paths", _boom)
 
-    with pytest.raises(inbox.InboxCommitError, match="ccpr inbox ingest"):
+    with pytest.raises(inbox.InboxCommitError, match="ccpr inbox ingest") as excinfo:
         inbox.ingest(project)
+
+    assert str(excinfo.value) == (
+        "the files the inbox wrote could not be committed: git status failed -- "
+        "run `ccpr inbox ingest` again once git works"
+    )
 
 
 def test_the_retry_also_commits_an_earlier_uncommitted_deletion_of_a_tracked_incoming_file(project):
