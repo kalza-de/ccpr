@@ -379,7 +379,7 @@ TEXT_CLAIMS = [
     (REPORT, 'An item that was not checked a second time has `none` in place of the second verdict.'),
     (REPORT, 'The previous state is the state `close-clear` recorded in `verdicts.md` from its fresh listing.'),
     (REPORT, 'Take the action of each row from `verdicts.md` too, where `close-clear` and `walk-through` recorded it.'),
-    (REPORT, 'An item whose final verdict is `PARTLY` or `CURRENT`'),
+    (REPORT, 'An item whose final verdict (the second verdict, else the first) is `PARTLY` or `CURRENT`'),
     (REPORT, 'and that has no action recorded in `verdicts.md`'),
     (REPORT, 'gets `no state or text write`;'),
     (REPORT, 'an item collected for differing verdicts keeps the action the walk-through recorded.'),
