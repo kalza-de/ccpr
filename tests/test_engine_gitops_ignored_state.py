@@ -54,7 +54,8 @@ def test_a_check_ignore_that_fails_with_another_code_leaves_the_commit_to_git_ad
 
     def check_ignore_fails(argv, **kwargs):
         if "check-ignore" in argv and "--no-index" in argv:
-            return subprocess.CompletedProcess(argv, 128, stdout=b"", stderr=b"fatal: broken\n")
+            naming_the_run_file = f".gitignore\0001\000.ccpr-state/\000{RUN}\000".encode()
+            return subprocess.CompletedProcess(argv, 128, stdout=naming_the_run_file, stderr=b"fatal: broken\n")
         return real_run_git(argv, **kwargs)
 
     monkeypatch.setattr(gitops, "run_git", check_ignore_fails)
