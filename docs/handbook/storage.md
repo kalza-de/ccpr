@@ -97,7 +97,7 @@ update.
 Every engine write under `.ccpr-state/` is committed immediately, one commit
 per write, containing only the files that write touched. ccpr never pushes.
 
-If git ignores a path ccpr is about to commit under `.ccpr-state/`, also through `.git/info/exclude` or a global excludes file, the command stops with exit `1`, names the path and the ignore rule, and commits nothing.
+If git ignores a path ccpr is about to commit under `.ccpr-state/`, also through `.git/info/exclude` or a global excludes file, the command stops with exit `1`, names the path and the ignore rule, and commits nothing. This holds also when the command has nothing new to commit.
 
 | Path | Content | Written by |
 | --- | --- | --- |

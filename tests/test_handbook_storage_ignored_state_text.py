@@ -43,3 +43,12 @@ def test_the_sentence_says_the_path_and_the_ignore_rule_are_named():
 
 def test_the_sentence_says_nothing_is_committed():
     assert _ignored_sentence().endswith("and commits nothing.")
+
+
+def test_the_section_says_the_refusal_holds_also_when_there_is_nothing_new_to_commit():
+    section = _written_and_committed_section()
+    sentence = _ignored_sentence()
+
+    assert section.index(sentence) + len(sentence) == section.index(
+        "This holds also when the command has nothing new to commit."
+    ) - 1
