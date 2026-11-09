@@ -91,6 +91,10 @@ def run_init(*, data_root, project=None, non_interactive=False, input_fn=input, 
 CONFIG_NOT_WRITTEN_HINT = "nothing was written except a git init accepted in this run; repair ccpr.config.yml and run ccpr init again"
 
 
+def _unreadable_project_file(project_root, messages, exc):
+    return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"cannot read a project file: {exc}"])
+
+
 def _config_errors(project_root):
     """One line per issue of an existing `ccpr.config.yml`; an absent config has none."""
     return [f"invalid {CONFIG_FILENAME}: {issue.format()}" for issue in load_config(project_root).issues]
@@ -136,14 +140,14 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
     try:
         replaced_ignores = projectfiles.replace_blanket_claude_ignore(project_root)
     except saferead.UnsafeFileReadError as exc:
-        return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"cannot read a project file: {exc}"])
+        return _unreadable_project_file(project_root, messages, exc)
     messages.extend(
         f"gitignore: replaced the blanket ignore {line} by {projectfiles.TARGETED_IGNORE}" for line in replaced_ignores
     )
     try:
         union_merge_written = projectfiles.ensure_union_merge_attribute(project_root)
     except saferead.UnsafeFileReadError as exc:
-        return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"cannot read a project file: {exc}"])
+        return _unreadable_project_file(project_root, messages, exc)
     if union_merge_written:
         messages.append(f"{projectfiles.GITATTRIBUTES_FILE}: added {projectfiles.UNION_MERGE_LINE}")
 
