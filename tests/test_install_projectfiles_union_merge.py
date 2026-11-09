@@ -17,15 +17,13 @@ LINE = UNION_MERGE_LINE
         pytest.param(b"* text=auto\r\nb", b"* text=auto\r\nb\r\n" + LINE.encode() + b"\r\n", id="crlf-no-final-newline"),
         pytest.param(b"", LINE.encode() + b"\n", id="empty-file"),
         pytest.param(b"*.png binary\r", b"*.png binary\r\n" + LINE.encode() + b"\n", id="lone-cr-only-file"),
-        pytest.param(b"\xc2\xa0" + LINE.encode(), None, id="leading-nbsp"),
-        pytest.param(b"\x0c" + LINE.encode() + b"\n", None, id="leading-formfeed"),
-        pytest.param(LINE.encode() + b"\xc2\xa0" + b"\n", None, id="trailing-nbsp"),
-        pytest.param(b"foo\xe2\x80\xa8" + LINE.encode() + b"\n", None, id="line-separator-char"),
+        pytest.param(b"\xc2\xa0" + LINE.encode(), b"\xc2\xa0" + LINE.encode() + b"\n" + LINE.encode() + b"\n", id="leading-nbsp"),
+        pytest.param(b"\x0c" + LINE.encode() + b"\n", b"\x0c" + LINE.encode() + b"\n" + LINE.encode() + b"\n", id="leading-formfeed"),
+        pytest.param(LINE.encode() + b"\xc2\xa0\n", LINE.encode() + b"\xc2\xa0\n" + LINE.encode() + b"\n", id="trailing-nbsp"),
+        pytest.param(b"foo\xe2\x80\xa8" + LINE.encode() + b"\n", b"foo\xe2\x80\xa8" + LINE.encode() + b"\n" + LINE.encode() + b"\n", id="line-separator-char"),
     ],
 )
 def test_a_missing_line_is_appended_with_the_files_own_ending(tmp_path, before, after):
-    if after is None:
-        after = before + (b"" if before.endswith(b"\n") else b"\n") + LINE.encode() + b"\n"
     (tmp_path / ".gitattributes").write_bytes(before)
 
     written = ensure_union_merge_attribute(tmp_path)
