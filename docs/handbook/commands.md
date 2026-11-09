@@ -180,7 +180,8 @@ configuration questions (that is the `project-setup` recipe). In order:
    nothing is created in the project (a `git init` from step 1 is the only
    possible exception); it names each entry and the manual procedure (remove the entries
    and the submodule by hand, then run `init` again). A file it cannot read or
-   parse yields no finding here.
+   parse yields no finding here. Then an existing `ccpr.config.yml` is checked;
+   see the paragraph after this list.
 3. Creates `.ccpr-local/recipes/`, `.ccpr-state/runs/` and
    `.ccpr-state/inbox/incoming/` (with `.gitkeep`) and the `.gitignore` files
    under `.ccpr-state/`; commits the new `.ccpr-state` files as

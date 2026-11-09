@@ -54,6 +54,13 @@ def test_the_handbook_says_a_legacy_finding_stops_init_before_step_3():
     assert "Any finding stops `init` with exit `1` before step 3, so nothing is created in the project" in _init_section()
 
 
+def test_the_handbook_step_2_points_to_the_config_check_after_the_list():
+    section = _init_section()
+    step_2 = section[section.index(" 2. Detects entries") : section.index(" 3. Creates")]
+
+    assert "Then an existing `ccpr.config.yml` is checked; see the paragraph after this list." in step_2
+
+
 def test_the_handbook_says_only_a_git_init_of_step_1_can_precede_a_legacy_finding():
     assert "(a `git init` from step 1 is the only possible exception)" in _init_section()
 
