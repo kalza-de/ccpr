@@ -65,3 +65,42 @@ def test_config_with_no_subcommand_is_a_usage_error(tmp_path):
 
     assert result.returncode == 2
     assert "detect" in result.stderr
+
+
+def _detect_project(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    _init_git_repo(project)
+    return project
+
+
+def test_config_detect_reports_a_config_directory_as_existing(tmp_path):
+    project = _detect_project(tmp_path)
+    (project / "ccpr.config.yml").mkdir()
+
+    as_json = run_ccpr("config", "detect", "--project", str(project), "--json")
+    as_text = run_ccpr("config", "detect", "--project", str(project))
+
+    assert as_json.returncode == 0, as_json.stderr
+    assert json.loads(as_json.stdout)["existing_config"] is True
+    assert as_text.returncode == 0, as_text.stderr
+    assert "existing config: True" in as_text.stdout
+
+
+def test_config_detect_reports_a_dangling_config_symlink_as_existing(tmp_path):
+    project = _detect_project(tmp_path)
+    (project / "ccpr.config.yml").symlink_to(project / "missing-target")
+
+    result = run_ccpr("config", "detect", "--project", str(project), "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["existing_config"] is True
+
+
+def test_config_detect_reports_no_config_when_nothing_exists_under_the_name(tmp_path):
+    project = _detect_project(tmp_path)
+
+    result = run_ccpr("config", "detect", "--project", str(project), "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["existing_config"] is False

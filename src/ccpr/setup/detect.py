@@ -10,6 +10,7 @@ the human instead.
 """
 
 import json
+import os
 import re
 import subprocess
 from dataclasses import dataclass
@@ -119,7 +120,7 @@ def detect(project_root):
         suggested_commands=_suggested_commands(project_root, languages),
         commit_count=commit_count,
         is_greenfield=(commit_count <= 1 and not languages),
-        existing_config=(project_root / CONFIG_FILENAME).is_file(),
+        existing_config=os.path.lexists(project_root / CONFIG_FILENAME),
     )
 
 
