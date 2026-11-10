@@ -84,8 +84,18 @@ def test_check_help_names_the_work_item_files_and_ties_the_not_counted_clause_to
 
     help_text = " ".join(capsys.readouterr().out.split())
     assert stop.value.code == 0
-    assert "the project's work-item files (with their cross-checks)" in help_text
+    assert "which the `files` provider writes (with their cross-checks)" in help_text
     assert "whose files (only these) are not counted in `N file(s) checked`" in help_text
+
+
+def test_check_help_names_the_directory_of_the_work_item_files_and_the_files_provider(capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "1000")
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["check", "--help"])
+
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert stop.value.code == 0
+    assert "the project's work-item files in `.ccpr-state/workitems/`, which the `files` provider writes" in help_text
 
 
 def test_check_reports_an_invalid_phase_manifest_in_the_project_ccpr_local(project, capsys):

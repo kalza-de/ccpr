@@ -210,7 +210,7 @@ def _run_check(argv):
         metavar="<path>",
         help=(
             "files or directories to check (default: the packaged recipes/, phases/ and agents/, "
-            "the project's work-item files (with their cross-checks), and the resolver check of "
+            "the project's work-item files in `.ccpr-state/workitems/`, which the `files` provider writes (with their cross-checks), and the resolver check of "
             "the project's `.ccpr-local` and the `recipe_sources` of ccpr.config.yml, "
             "whose files (only these) are not counted in `N file(s) checked`)"
         ),
