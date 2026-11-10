@@ -124,8 +124,9 @@ concerned (who works, who decides), not to protect files.
 | Request | Everything else: engine transitions only by the orchestrator, no subagent sets items to `done`, agent definitions are not adapted |
 
 **`unchanged`**: "these paths are unchanged since the phase started", based
-on the commit the run file records for the phase, covering the diff and new
-untracked files. Default paths for phases with subagents: `.ccpr-local/`,
+on a content tree of the working tree that the run file records when the
+phase starts (for the DoD, when the run starts), so an edit already present
+then does not count; it covers the diff and new untracked files. Default paths for phases with subagents: `.ccpr-local/`,
 `ccpr.config.yml`, `.claude/rules/**`. A phase that has to change one of them
 (`project-setup`, `retro`) declares it in its manifest (`may_change`).
 
