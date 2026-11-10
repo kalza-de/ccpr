@@ -20,4 +20,4 @@ not, they still describe the current code.
 - [0010](0010-wall-check-request.md): the protection model: wall, check, request; one guard left, the `unchanged` gate criterion
 - [0011](0011-less-engine-machinery.md): no claiming, unconditional resets, conditional passes only with an existing item, soft run-file trust, provider interface in the core
 - [0012](0012-sprint-item-worktrees.md): sprint build: one linked git worktree per item on `item/<id>`, the main checkout stays on the integration branch, merge commits only
-- [0013](0013-one-worktree-per-run.md): proposed: every code-building run in its own worktree on `run/<run-id>`, landing through a merge commit after `main` is merged in; run state stays on `main` (IC-204)
+- [0013](0013-one-worktree-per-run.md): proposed: every code-building run (recipe field `worktree: true`) and the sprint in its own worktree, landing through a merge commit after `main` is merged in; run state stays on `main`; changes 0012 (IC-204)

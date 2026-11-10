@@ -1,7 +1,7 @@
 # 0013 One linked git worktree per run
 
-- Status: Proposed (draft of 10.11.2026; decisions 1 to 5 taken by Olli on
-  10.11.2026, open points below still need a decision)
+- Status: Proposed (decisions 1 to 9 taken by Olli with Jonas on 10.11.2026;
+  not built)
 - Date: 10.11.2026
 - Related: IC-204, [ADR 0012](0012-sprint-item-worktrees.md) (item worktrees,
   the model this record extends), [ADR 0010](0010-wall-check-request.md)
@@ -33,8 +33,9 @@ which run. Git can, if every run has its own branch.
 ## Decision
 
 Every run that builds code builds it in a linked worktree on its own branch
-and reaches `main` through a merge commit. The rest of this section records
-the five decisions behind that.
+and reaches `main` through a merge commit. `main` stands for the project's
+base branch throughout this record. The rest of this section records the
+decisions behind that.
 
 1. **Run state stays on `main`.** The run file, the inbox and every document
    the engine commits at `ccpr step done` (review reports, retro outputs) are
@@ -84,38 +85,49 @@ the five decisions behind that.
    Merging first and testing on `main` was rejected: a red result leaves `main`
    red until the merge is reverted.
 
+6. **A recipe opts in with a field.** A recipe that builds code sets
+   `worktree: true` in its frontmatter (an extension by a new name, as
+   [ADR 0007](0007-recipe-and-phase-model.md) allows); the engine does not
+   derive it from a team. Shipped: `bugfix`. Project-local: this repository's
+   `change`. Recipes that only write state or documents (`inbox-triage`,
+   `backlog-review`, `release`, `project-setup`, `tutor`) leave the field out
+   and work as today.
+7. **The sprint moves into a worktree too.** The main checkout is always on
+   `main`. The sprint's integration branch `sprint/<name>` lives in the
+   sprint run's worktree; the item worktrees of ADR 0012 branch from it and
+   are merged into it there. The sprint's run state is committed on `main`
+   (decision 1). Every range of the sprint (holistic review, constitution
+   check) excludes what `main` reaches, so a base merged in by
+   `close-stories` (case 3) no longer reaches it. The sprint lands on `main`
+   as in decision 5. This changes [ADR 0012](0012-sprint-item-worktrees.md),
+   which gets an addendum when this is built.
+8. **The permitted directory is checked first.** Not yet tested: whether an
+   entry in `.claude/settings.local.json` (`permissions.additionalDirectories`)
+   lets the subagents of an interactive session write in the worktree without
+   a prompt. This is the first build step. If it does not hold, the build
+   stops and decision 3 is taken again with that result.
+9. **Open runs finish the old way.** The run file records at `runs start`
+   whether the run builds in a worktree. A run file without that record is
+   run as before, so a run open at the upgrade is not broken; only runs
+   started with the new version get a worktree. The record is left out while
+   it has its default value, since older ccpr loaders reject unknown fields.
+
 **The review range** of a run becomes the commits on `run/<run-id>` that
 `main` does not reach (`git log main..run/<run-id>`, diff
 `git diff main...run/<run-id>`). Case 1 and case 2 above no longer reach it.
 
 ## Consequences
 
-- Several runs may be open in one checkout, each with its own worktree.
-  Pausing a run for a quick fix needs no special handling.
+- Several runs may be open in one checkout, each with its own worktree,
+  including during a sprint. Pausing a run for a quick fix needs no special
+  handling.
 - Parallel runs wait for each other at landing: only one full suite runs at a
   time (rule in `.claude/rules/test-runs.md`).
-- A writing `ccpr` command refuses while the main checkout has a `run/*`
-  branch checked out, as it does for `item/*` today.
-- Step texts that name `run_base..HEAD` change to the new range: the review
-  phase (`manifest.md`, `review.md`) and every other user found when this is
-  built.
-
-## Open points
-
-These were not decided on 10.11.2026 and need a decision before the build:
-
-1. **Which recipes get a worktree.** Proposal: the code-building recipes
-   (`change`, `bugfix`). Recipes that only write state or documents
-   (`inbox-triage`, `backlog-review`, `release`, `tutor`) stay as today.
-2. **The sprint.** `software-project` already builds items in worktrees
-   (ADR 0012), with the sprint branch checked out in the main checkout. Either
-   it keeps that model and case 3 is fixed on its own (proposal: the ranges
-   exclude what `sprint_base` reaches, e.g.
-   `git log <iteration_base>..HEAD --not <sprint_base>`), or the sprint branch
-   moves into a run worktree too.
-3. **`additionalDirectories`.** Not yet tested: whether a directory entry in
-   `.claude/settings.local.json` lets subagents of an interactive session
-   write in the worktree without a prompt. This is the first thing to check
-   when building; if it does not hold, decision 3 has to be revisited.
-4. **Migration.** What happens to a run that is open when the new version is
-   installed (finish it the old way, or refuse until it is closed).
+- A writing `ccpr` command refuses while the main checkout has a `run/*`,
+  `sprint/*` or `item/*` branch checked out; today it refuses for `item/*`
+  only.
+- Step texts that name `run_base..HEAD` or `iteration_base..HEAD` change to
+  the new ranges: the review phase (`manifest.md`, `review.md`), the
+  holistic review, `p5-sprint` and every other user found when this is built.
+- ADR 0012 describes the sprint branch in the main checkout; that part becomes
+  history with decision 7.
