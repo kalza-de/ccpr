@@ -1,6 +1,6 @@
 # 0013 One linked git worktree per run
 
-- Status: Proposed (decisions 1 to 9 taken by Olli with Jonas on 10.11.2026;
+- Status: Proposed (decisions 1 to 10 taken by Olli with Jonas on 10.11.2026;
   not built)
 - Date: 10.11.2026
 - Related: IC-204, [ADR 0012](0012-sprint-item-worktrees.md) (item worktrees,
@@ -99,7 +99,11 @@ decisions behind that.
    (decision 1). Every range of the sprint (holistic review, constitution
    check) excludes what `main` reaches, so a base merged in by
    `close-stories` (case 3) no longer reaches it. The sprint lands on `main`
-   as in decision 5. This changes [ADR 0012](0012-sprint-item-worktrees.md),
+   as in decision 5. The unattended runner (`ccpr sprint run`,
+   `src/ccpr/engine/sprintrun.py`) takes the sprint run's worktree as its
+   integration checkout: it checks that worktree (clean, on `sprint/<name>`,
+   no git operation in progress) instead of the main checkout, starts its
+   headless sessions there and merges the items there. This changes [ADR 0012](0012-sprint-item-worktrees.md),
    which gets an addendum when this is built.
 8. **The permitted directory is checked first.** Not yet tested: whether an
    entry in `.claude/settings.local.json` (`permissions.additionalDirectories`)
@@ -111,6 +115,14 @@ decisions behind that.
    run as before, so a run open at the upgrade is not broken; only runs
    started with the new version get a worktree. The record is left out while
    it has its default value, since older ccpr loaders reject unknown fields.
+10. **The sprint runner picks its run among several open runs.** With a
+    worktree per run, several open runs are the normal case, and today
+    `ccpr sprint run` without `--run` refuses as soon as more than one run is
+    open. Without `--run` it takes the only open run that has a sprint for
+    its iteration (`ccpr sprint start` was run). If there are several, it
+    refuses and names them; if there is none, it refuses as today. `--run`
+    still wins. The runner itself is to be tested again before this is built:
+    its last test run by hand did not succeed, and the cause was not recorded.
 
 **The review range** of a run becomes the commits on `run/<run-id>` that
 `main` does not reach (`git log main..run/<run-id>`, diff
