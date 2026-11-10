@@ -243,7 +243,7 @@ def _cannot_write(directory, exc):
 
 
 def _reject(path, rejected_dir, reason):
-    """Move `path` into `rejected/` unchanged, with a sibling `<name>.reason` file.
+    """Move `path` into `rejected/` unchanged, with a sibling `<name>.md.reason` file.
 
     The reason is written first, then the atomic rename, so a crash in between
     leaves the incoming file for a retry to redo both.

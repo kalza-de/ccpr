@@ -109,7 +109,8 @@ def test_inbox_ingest_of_an_invalid_file_is_refused_while_a_rule_hides_its_reaso
     assert _head(project_root) == before
     (project_root / ".gitignore").write_text("", encoding="utf-8")
     commit_all(project_root, "stop ignoring the reason files")
-    run_ccpr(project_root, "inbox", "ingest")
+    second = run_ccpr(project_root, "inbox", "ingest")
+    assert second.returncode == 0, (second.stdout, second.stderr)
     assert ".ccpr-state/inbox/rejected/bad.md.reason" in _tracked(project_root)
 
 

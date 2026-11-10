@@ -635,10 +635,10 @@ def refuse_ignored_state(repo_root, paths, *, list_ignored_files=False):
     """Raise `StateIgnoredError` if git ignores a path under `.ccpr-state/` that is
     about to be committed, before anything is staged. `paths` are relative to
     `repo_root`; with `list_ignored_files`, the untracked ignored files ending in
-    `STATE_FILE_SUFFIXES` (`.md`, `.md.reason`)
-    under them count too (`commit_changes` would not see them). Judged without the
-    index, so a tracked file that a rule matches is ignored as well, and a
-    negated rule does not count. Files ccpr keeps ignored itself (`*.lock`,
+    `STATE_FILE_SUFFIXES` (`.md`, `.md.reason`) under them count too
+    (`commit_changes` would not see them). Judged without the index, so a
+    tracked file that a rule matches is ignored as well, and a negated rule
+    does not count. Files ccpr keeps ignored itself (`*.lock`,
     `*.tmp`, findings in `inbox/incoming/`) are never candidates. Paths outside
     `.ccpr-state/` are not checked.
     """
