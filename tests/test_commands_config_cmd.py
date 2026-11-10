@@ -2690,3 +2690,19 @@ def test_detect_json_lists_the_field_issue_of_a_schema_invalid_config(capsys, pr
 
     assert payload["config_issues"]
     assert any("work_items: missing required field" in issue for issue in payload["config_issues"])
+
+
+def test_detect_text_strips_escape_sequences_from_a_config_issue_line(capsys, project, monkeypatch):
+    monkeypatch.setattr(config_cmd, "config_issues", lambda _root: ["\x1b[31mred"])
+
+    code, out, err = _run(capsys, "detect", "--project", str(project))
+
+    assert code == 0, err
+    assert "\x1b" not in out
+    assert "config issue: " in out
+
+
+def test_detect_json_keeps_the_raw_config_issue_string(capsys, project, monkeypatch):
+    monkeypatch.setattr(config_cmd, "config_issues", lambda _root: ["\x1b[31mred"])
+
+    assert _detect_json(capsys, project)["config_issues"] == ["\x1b[31mred"]

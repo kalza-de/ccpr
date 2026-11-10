@@ -112,7 +112,7 @@ def _run_detect(args):
         print(f"greenfield: {result.is_greenfield}")
         print(f"existing config: {result.existing_config}")
         for issue in issues:
-            print(f"config issue: {issue}")
+            print(f"config issue: {sanitize_for_terminal(issue)}")
         if result.suggested_commands:
             print("suggested commands:")
             for name, command in result.suggested_commands.items():
