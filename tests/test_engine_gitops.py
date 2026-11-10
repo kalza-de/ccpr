@@ -76,6 +76,20 @@ def test_rev_parse_head_returns_the_current_commit(tmp_path):
     assert sha == _git(repo, "rev-parse", "HEAD").strip()
 
 
+def test_run_returns_git_stdout_without_surrounding_whitespace(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "f.txt").write_text("x\n")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    raw = _git(repo, "rev-parse", "HEAD")
+    assert raw.endswith("\n")
+
+    result = gitops.run(repo, ["rev-parse", "HEAD"])
+
+    assert result == raw.strip()
+    assert result == result.strip()
+
+
 def test_current_branch_names_the_branch_even_when_a_tag_on_another_commit_has_the_same_name(tmp_path):
     repo = _init_repo(tmp_path / "repo")
     (repo / "f.txt").write_text("x\n")
