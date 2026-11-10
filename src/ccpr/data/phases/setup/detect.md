@@ -21,7 +21,7 @@ project files, stays available).
 3. Note whether `existing_config` is true -- if it is, this run is a
    **reconfigure**: the `write` step will show a diff against the
    current `ccpr.config.yml` rather than creating a brand-new file.
-4. If `config_issues` is present, do not move on to `ask`: name each issue to the human and ask whether they repair `ccpr.config.yml` or remove it for a first write. When they have done it, run `ccpr config detect --json` again; go on only when it reports no `config_issues`.
+4. If `config_issues` is present, do not move on to `ask`: name each issue to the human and ask whether they repair `ccpr.config.yml` or remove it for a first write. When they have done it, run `ccpr config detect --json` again and use its output for the summary; go on only when it reports no `config_issues`.
 5. Summarise the findings for the human in one short paragraph before
    moving to `ask`. Don't ask about anything detection already
    answered confidently -- that's the whole point of running it first.
