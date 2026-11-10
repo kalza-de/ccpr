@@ -49,3 +49,9 @@ def test_step_4_holds_nothing_but_pinned_claims():
 def test_step_4_comes_after_the_existing_config_step_and_the_summary_is_step_5():
     assert "`existing_config`" in _step(3)
     assert _step(5).startswith("5. Summarise the findings for the human")
+
+
+def test_step_4_redoes_the_steps_that_note_the_findings_and_the_existing_config():
+    assert _step(2).startswith("2. Note what it found")
+    assert "`existing_config`" in _step(3)
+    assert "reconfigure" in _step(3)
