@@ -77,7 +77,7 @@ def test_check_help_names_ccpr_local_and_recipe_sources_and_the_count_rule(capsy
     assert "not counted" in help_text
 
 
-def test_check_help_names_the_work_item_files_and_ties_the_not_counted_clause_to_the_resolver_sources(capsys, monkeypatch):
+def test_check_help_ties_cross_checks_to_the_files_provider_and_the_not_counted_clause_to_the_resolver_sources(capsys, monkeypatch):
     monkeypatch.setenv("COLUMNS", "1000")
     with pytest.raises(SystemExit) as stop:
         cli.main(["check", "--help"])
