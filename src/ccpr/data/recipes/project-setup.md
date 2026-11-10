@@ -65,7 +65,8 @@ except `specialize/facts`, which the `system-architekt` runs:
 
 1. **detect** -- `ccpr config detect`: local, network-free facts
    (languages, git host guess, greenfield-ness, suggested test/lint
-   commands).
+   commands). While `config detect` reports `config_issues`, the run stops
+   before `ask`.
 2. **ask** -- the human is asked only what detection couldn't
    determine (project type, work-item provider, companion level,
    regulatory, ...). See `phases/setup/ask.md` for the exact list and
