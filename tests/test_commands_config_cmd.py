@@ -2646,3 +2646,47 @@ def test_detect_reports_no_issues_again_after_the_broken_config_is_removed(capsy
 
     assert "config_issues" not in payload
     assert payload["existing_config"] is False
+
+
+def test_detect_json_lists_the_could_not_read_issue_of_an_unreadable_config(capsys, project):
+    config = project / "ccpr.config.yml"
+    config.write_text(MINIMAL_CONFIG, encoding="utf-8")
+    config.chmod(0o000)
+    try:
+        if os.access(config, os.R_OK):
+            pytest.skip("file modes are not enforced for this user")
+        payload = _detect_json(capsys, project)
+    finally:
+        config.chmod(0o644)
+
+    assert any("could not read file" in issue for issue in payload["config_issues"])
+
+
+def test_detect_json_lists_a_fifo_config_as_not_a_regular_file_without_blocking(capsys, project):
+    import signal
+
+    if not hasattr(os, "mkfifo") or not hasattr(signal, "alarm"):
+        pytest.skip("FIFOs or alarms are not supported here")
+    os.mkfifo(project / "ccpr.config.yml")
+
+    def _blocked(_signum, _frame):
+        raise AssertionError("config detect blocked on the FIFO")
+
+    previous = signal.signal(signal.SIGALRM, _blocked)
+    signal.alarm(10)
+    try:
+        payload = _detect_json(capsys, project)
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+
+    assert any("is not a regular file" in issue for issue in payload["config_issues"])
+
+
+def test_detect_json_lists_the_field_issue_of_a_schema_invalid_config(capsys, project):
+    (project / "ccpr.config.yml").write_text("version: 99\n", encoding="utf-8")
+
+    payload = _detect_json(capsys, project)
+
+    assert payload["config_issues"]
+    assert any("work_items: missing required field" in issue for issue in payload["config_issues"])
