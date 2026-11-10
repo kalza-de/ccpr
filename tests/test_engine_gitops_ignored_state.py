@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from ccpr.engine import gitops
+from ccpr.engine import gitops, inbox
 from ccpr.install import layout
 
 from _engine_test_helpers import commit_all, git, init_repo
@@ -251,3 +251,20 @@ def test_a_project_inside_a_larger_git_repository_names_the_project_relative_pat
         gitops.commit_only(inner, ".ccpr-state/runs/bugfix-2222.md", "chore(ccpr): start")
 
     assert str(excinfo.value) == _message(".ccpr-state/runs/bugfix-2222.md", "sub/project/.gitignore", 1, ".ccpr-state/runs/")
+
+
+def test_an_ignored_reason_file_of_a_rejected_entry_under_a_given_directory_is_refused(project):
+    (project / ".gitignore").write_text("*.reason\n")
+    commit_all(project, "ignore the reason files")
+    _write(project, ".ccpr-state/inbox/rejected/bad.md.reason")
+
+    with pytest.raises(gitops.StateIgnoredError) as refused:
+        gitops.commit_changes(project, [".ccpr-state/inbox/rejected"], "chore(ccpr): inbox")
+
+    assert str(refused.value) == _message(".ccpr-state/inbox/rejected/bad.md.reason", ".gitignore", 1, "*.reason")
+
+
+def test_the_counted_state_file_suffixes_cover_the_rejected_reason_file_name_inbox_writes():
+    reason_file_name = f"bad.md{inbox.REASON_SUFFIX}"
+
+    assert reason_file_name.endswith(gitops.STATE_FILE_SUFFIXES)

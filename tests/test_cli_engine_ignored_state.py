@@ -89,6 +89,30 @@ def test_inbox_ingest_is_refused_and_commits_the_entry_once_the_rule_is_removed(
     assert [p for p in _tracked(project_root) if p.startswith(".ccpr-state/inbox/entries/")] != []
 
 
+def test_inbox_ingest_of_an_invalid_file_is_refused_while_a_rule_hides_its_reason_file(tmp_path):
+    project_root = make_project(tmp_path)
+    (project_root / ".gitignore").write_text(".ccpr-state/inbox/rejected/*.reason\n", encoding="utf-8")
+    commit_all(project_root, "ignore the reason files")
+    incoming = project_root / ".ccpr-state" / "inbox" / "incoming"
+    incoming.mkdir(parents=True, exist_ok=True)
+    (incoming / "bad.md").write_text("no frontmatter here\n", encoding="utf-8")
+    before = _head(project_root)
+
+    result = run_ccpr(project_root, "inbox", "ingest")
+
+    assert result.returncode == 1, (result.stdout, result.stderr)
+    assert re.search(
+        r"cannot commit \.ccpr-state/inbox/rejected/bad\.md\.reason: git ignores it "
+        r"\(\.gitignore:1: \.ccpr-state/inbox/rejected/\*\.reason\)",
+        result.stderr,
+    ), result.stderr
+    assert _head(project_root) == before
+    (project_root / ".gitignore").write_text("", encoding="utf-8")
+    commit_all(project_root, "stop ignoring the reason files")
+    run_ccpr(project_root, "inbox", "ingest")
+    assert ".ccpr-state/inbox/rejected/bad.md.reason" in _tracked(project_root)
+
+
 def test_inbox_resolve_is_refused_with_only_the_refusal_message(tmp_path):
     project_root = make_project(tmp_path)
     incoming = project_root / ".ccpr-state" / "inbox" / "incoming"

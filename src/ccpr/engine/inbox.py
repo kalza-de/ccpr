@@ -61,6 +61,7 @@ INCOMING_SUBDIR = INBOX_SUBDIR / "incoming"
 ENTRIES_SUBDIR = INBOX_SUBDIR / "entries"
 REJECTED_SUBDIR = INBOX_SUBDIR / "rejected"
 
+REASON_SUFFIX = ".reason"  # appended to the name of a rejected file
 MAX_INCOMING_SIZE = 64 * 1024  # 64 KiB
 
 CHECK_ENTRIES_COMMAND = f"`ccpr check {ENTRIES_SUBDIR.as_posix()}`"
@@ -249,7 +250,7 @@ def _reject(path, rejected_dir, reason):
     """
     try:
         rejected_dir.mkdir(parents=True, exist_ok=True)
-        reason_path = rejected_dir / f"{path.name}.reason"
+        reason_path = rejected_dir / f"{path.name}{REASON_SUFFIX}"
         atomic.write_atomic(reason_path, reason + "\n")
     except OSError as exc:
         raise _cannot_write(REJECTED_SUBDIR, exc) from exc
