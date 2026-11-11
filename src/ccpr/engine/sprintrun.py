@@ -213,7 +213,10 @@ def source_read_rules(resolution, project_root):
     The rule path starts with `/` after `Read(/`, which Claude Code reads as absolute.
     Reading through a symlink needs a rule for the link path and one for its target, so
     a source gets its resolved path and, when it differs, the path as written into the
-    prompts (symlinks kept).
+    prompts (symlinks kept). The paths are put into the rules verbatim: a path with glob
+    characters (`*`, `?`, `[`), a comma or a parenthesis is not escaped (Claude Code
+    documents no escape syntax), so such an install path may leave the rule not matching
+    and the session parked.
     """
     real_root = os.path.realpath(project_root)
     plain_root = os.path.abspath(project_root)
