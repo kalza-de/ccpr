@@ -85,3 +85,13 @@ def test_the_rules_follow_the_source_order(tmp_path):
     rules = sprintrun.source_read_rules(_resolution(dirs[0], local, dirs[1], dirs[2]), project)
 
     assert rules == [_rule(d) for d in dirs]
+
+
+def test_a_sibling_directory_sharing_the_project_name_prefix_gets_a_rule(tmp_path):
+    project = _project(tmp_path)
+    sibling = tmp_path / "project-shared"
+    sibling.mkdir()
+
+    rules = sprintrun.source_read_rules(_resolution(sibling), project)
+
+    assert rules == [f"Read(/{os.path.realpath(sibling)}/**)"]
