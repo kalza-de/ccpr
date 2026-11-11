@@ -13,7 +13,8 @@ the roles and the `ccpr item` commands; the runner only judges the outcome:
 Sessions run `--permission-mode acceptEdits` (file edits without a prompt; every
 other command still goes through the project's allowlist and the hooks, and a
 denied command ends up as a question like any other) with `--add-dir` for the
-directory the item worktrees live in. They are bound to the run through the
+directory the item worktrees live in and read-only `Read` rules for the source
+directories outside the project (where the step documents are). They are bound to the run through the
 existing session binding, never through a second mechanism. Nothing runs in
 parallel and nothing is retried. Session output goes to a log under the git
 common dir (local, never committed), next to a `session.json` marker that exists
@@ -201,6 +202,26 @@ def allowed_tools(test_command=None):
     if test_command and test_command.strip():
         commands.append(test_command.strip())
     return [rule for command in commands for rule in (f"Bash({command})", f"Bash({command} *)")]
+
+
+def source_read_rules(resolution, project_root):
+    """Read-only `--allowedTools` rules for the source directories outside the project.
+
+    Step documents come from the ccpr data root and the recipe sources; outside the
+    project a headless session may not read them unasked. A `Read` rule grants reading
+    only, unlike `--add-dir`, which would make the directory editable under `acceptEdits`.
+    The rule path starts with `/` after `Read(/`, which Claude Code reads as absolute.
+    """
+    root = os.path.realpath(project_root)
+    rules = []
+    for source in resolution.sources:
+        resolved = os.path.realpath(source.root)
+        if resolved == root or resolved.startswith(root.rstrip(os.sep) + os.sep):
+            continue
+        rule = f"Read(/{resolved}/**)"
+        if rule not in rules:
+            rules.append(rule)
+    return rules
 
 
 def worktrees_dir(project_root):
