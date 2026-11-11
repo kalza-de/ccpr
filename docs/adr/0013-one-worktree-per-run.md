@@ -157,7 +157,10 @@ decisions behind that.
    - Not checked: relative and symlink entries interactively; auto mode
      headless; git subcommands other than `status`; other allow-rule forms and
      other modes for the `cd <worktree> && git ...` block; a session whose
-     working directory is the worktree.
+     working directory is the worktree; Bash by a subagent in the worktree
+     interactively in accept-edits mode (the one interactive Bash check ran
+     `cd ... && git` and prompted); `git -C <worktree>` interactively; a
+     `code-reviewer` Read through a relative or symlink entry.
 9. **Open runs finish the old way.** The run file records at `runs start`
    whether the run builds in a worktree. A run file without that record is
    run as before, so a run open at the upgrade is not broken; only runs
