@@ -35,7 +35,7 @@ not set. `--run` only matters for commands that act on an existing run:
 `status`, `next`, `step done`, `outcome`, `gate`, `gate-manual`, `decide`, `runs bind`
 and `sprint start|next-item|run`. Everywhere else it is accepted
 and ignored (`runs`, `runs start`, `runs select`, `runs abandon`, `inbox`,
-`item`, `milestone`, `roadmap`, `sprint list`).
+`item`, `milestone`, `roadmap`, `sprint list`). `sprint worktree` takes no `--run`.
 
 ### Subcommands
 
@@ -128,7 +128,7 @@ request in the agent and step texts, not enforced:
 | Commands | Who | How |
 | --- | --- | --- |
 | `decide`, `runs abandon`, `gate-manual`, `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
-| `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
+| `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `sprint worktree`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
 | `item add`, `item set`, `milestone add`, `milestone release` | main session or a human terminal | request |
 | `item ask` | every role | request |
@@ -905,6 +905,53 @@ reason; further pickable items are not listed. `--json`:
 `{"sprint", "item" (id, title, type, priority, or null), "remaining" (id, title,
 state, reason)}`. Only entries under `## Open Questions` count as open
 questions.
+
+### `ccpr sprint worktree`
+
+```
+ccpr sprint worktree <id> [--project <dir>] [--json]
+```
+
+Prepares the worktree of item `<id>` for the sprint build and runs the
+project's `commands.setup` in it. The integration branch is the branch checked
+out in the main checkout; the worktree is `<project>.worktrees/<id>` next to
+the project, on branch `item/<id>`. Refused with exit `1`, nothing changed, on a
+detached HEAD or with an `item/*` branch checked out in the main checkout, and
+for an id other than letters, digits, `.`, `_` and `-`. Four cases:
+
+1. Neither branch nor worktree: `git worktree add -b item/<id> <worktree> <integration branch>`.
+2. The branch exists, the worktree does not: the branch is checked out in a new
+   worktree and rebased onto the integration branch as in case 4.
+3. Something else is at the path (a worktree on another branch or a detached
+   HEAD, a registered worktree whose directory is gone, a path that is no
+   worktree, or the branch checked out in another worktree): refused with exit
+   `1`, nothing changed; the message names the path and what is there.
+4. Both exist: if `git status --porcelain` in the worktree lists anything (an
+   untracked file counts), it is refused with exit `1` and the paths listed;
+   otherwise the branch is rebased onto the integration branch. If the rebase
+   fails, it is aborted, the branch stays as it was and the command exits `1`
+   naming the conflicting files.
+
+**Setup.** `commands.setup` of `ccpr.config.yml` is optional, next to `tests`
+and `lint`, for example `sh -c 'uv venv -q .venv && uv pip install -q -e . pytest ruff'`.
+After case 1, 2 or 4 succeeded it runs in the worktree, every time, also in an
+existing worktree, so a failed or partial setup is repaired by running the
+command again. It is parsed with `shlex` and run without a shell, like the
+gate's commands, with a 30 minute timeout. Without `commands.setup` nothing
+runs and the output says so. A non-zero exit, an unparsable or empty command or
+a timeout ends with exit `1`, the command, its exit status and the last 20
+lines of its output; the worktree stays. Files the setup creates in the
+worktree must be ignored by git, otherwise the next run finds the worktree
+dirty and refuses it. The main checkout's `.venv` is not reused: an editable
+install in it imports the main checkout's `src/`.
+
+`--json` prints `worktree`, `branch`, `integration_branch`, `created`,
+`rebased`, `commits` (the item branch's commits not on the integration branch
+after the command, `hash` and `subject`, oldest first) and `setup` (`null`
+without `commands.setup`, else `command` and `status` `ok`). Exit `0` only when
+the worktree is ready and the setup, if any, succeeded; `1` refused or failed;
+`2` usage error. It writes only into `<project>.worktrees/` and the git
+directory.
 
 ### `ccpr sprint run`
 

@@ -54,8 +54,10 @@ def test_build_md_still_names_the_git_commands_the_rules_are_derived_from():
 
     assert len(commands) >= 15
     assert any(c.startswith("git merge --no-ff") for c in commands)
-    assert any(c.startswith("git worktree add") for c in commands)
-    assert any(c.startswith("git rebase") for c in commands)
+    assert any(c.startswith("git worktree remove") for c in commands)
+    assert not any(
+        c.startswith(("git worktree add", "git rebase")) for c in commands
+    )  # `ccpr sprint worktree` does these
 
 
 @pytest.mark.parametrize("command", _build_md_commands())

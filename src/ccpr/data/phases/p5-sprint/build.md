@@ -78,19 +78,14 @@ the item would be picked again in the same state.
    one (or the item you were given). Exit `3`: nothing is pickable; the
    `remaining` list says why for each unfinished item. Go to "Done".
 2. Take the item: `ccpr item set <id> --state in-progress`.
-3. Prepare the worktree for `<worktree>` = `../<project-folder>.worktrees/<id>`.
-   Look at `git branch --list item/<id>` and `git worktree list`:
-   - Neither the branch nor the worktree exists: `git worktree add -b item/<id> <worktree> <integration-branch>`.
-   - The branch exists, the worktree does not (a parked item whose worktree
-     was removed): `git worktree add <worktree> item/<id>`, then rebase as below.
-   - The worktree exists without the branch: inconsistent. Ask (step 8) and
-     stop with this item.
-   - Both exist (a parked item): if `cd <worktree> && git status --porcelain`
-     shows anything (uncommitted or untracked files), ask and stop with this
-     item. Otherwise `cd <worktree> && git rebase <integration-branch>`. If the
-     rebase stops on a conflict, `cd <worktree> && git rebase --abort`, ask and stop
-     with this item. A rebase rewrites the hashes of the commits an earlier
-     sprint recorded; record the new ones.
+3. Prepare the worktree for `<worktree>` = `../<project-folder>.worktrees/<id>`
+   with `ccpr sprint worktree <id> --json`. It creates the worktree on branch
+   `item/<id>`, or brings an existing one up to date (a rebase onto the
+   integration branch), and runs `commands.setup` of `ccpr.config.yml` in it.
+   Exit `0`: the worktree is ready at the `worktree` field. When `rebased` is
+   true, record the new hashes from `commits`: a rebase rewrites the hashes of
+   the commits an earlier sprint recorded. Exit `1`: ask (step 8) with the
+   message the command printed and stop with this item.
 4. Brief `senior-developer` with the item (id, title, body: description,
    acceptance criteria, `## Open Questions`, `## Acceptance Log`), the
    worktree path, the rule above (it runs no `ccpr` command), and: test

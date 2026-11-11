@@ -68,3 +68,21 @@ On 14.10.2026 it was decided that the worktrees stay.
   sibling `<project>.worktrees/` directory is the one place outside the
   project and its git directory, apart from the credentials file, that ccpr
   creates (constitution C3).
+
+## Addendum 11.11.2026: the environment of a worktree
+
+- `git worktree add` does not copy ignored paths such as `.venv`, so a new
+  worktree has no project environment and the tests command cannot run there.
+- A project names how a new worktree gets its environment in `commands.setup`
+  of `ccpr.config.yml`: optional, next to `tests` and `lint`; without it
+  nothing runs; changed only through `ccpr config write`. The engine runs it:
+  `ccpr sprint worktree <id>` creates the worktree and runs `commands.setup`
+  in it, without a shell like the gate's commands, and the build step calls
+  only that command. The run worktrees of ADR 0013 use the same function.
+- The main checkout's `.venv` cannot be reused: with an editable install it
+  imports the main checkout's `src/`, so reusing, copying or linking it tests
+  the wrong code. Measured: a fresh `uv venv` plus
+  `uv pip install -e . pytest pytest-xdist ruff` in a clone took 0.75 s with a
+  warm uv cache (30 MB) and imports the clone's code.
+- Rejected: a fixed command per project type; the session running the setup
+  through Bash.

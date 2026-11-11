@@ -238,9 +238,7 @@ file; besides that, `ccpr sprint run` creates the empty directory
 
 The sprint build works on each item in its own linked git worktree on branch
 `item/<id>`, at `../<project folder>.worktrees/<id>`: a sibling of the project
-folder, so nothing needs a `.gitignore` entry. The build step
-([software-project recipe](recipes/software-project.md)) creates it with
-`git worktree add -b item/<id> <worktree> <integration branch>`; during a sprint the integration branch is the sprint branch `sprint/<sprint name>` (dependent items see their predecessors' code). After a merge
+folder, so nothing needs a `.gitignore` entry. `ccpr sprint worktree <id>` creates it, on a new branch `item/<id>` from the integration branch (during a sprint the sprint branch `sprint/<sprint name>`: dependent items see their predecessors' code), and runs `commands.setup` in it. git does not copy ignored files such as a `.venv` into a worktree, so `commands.setup` is what gives it its environment; see [`sprint worktree`](commands.md#ccpr-sprint-worktree). After a merge
 the main session removes the worktree and deletes the branch; branch and
 worktree of a parked item stay for the next sprint. Git keeps worktree
 metadata under `<git common dir>/worktrees/`.

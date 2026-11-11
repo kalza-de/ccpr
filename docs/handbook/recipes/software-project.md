@@ -104,6 +104,7 @@ records the decision in `docs/project/plan.md`. A retro closes the phase.
 Check the commands carefully: `commands.tests` is what the build later runs
 for every item. Each `commands` entry runs without a shell (no `&&`, pipes,
 `cd` or other shell syntax); the build runs exactly the tests command in the item's worktree.
+The optional `commands.setup` runs in every item worktree after it is created or updated and gives it its environment.
 
 Every item needs a milestone, or the P4 gate (`epic-planned`) fails.
 
@@ -242,9 +243,10 @@ worktree on the branch `item/<id>`: [item worktrees](../storage.md#d-item-worktr
    or accepted: it is parked with a question that says whether its branch is
    merged. When the runner gives a session one item, the runner does this
    parking itself.
-2. **Take it.** The item becomes `in-progress`. The worktree is created
-   fresh, or the branch of a parked item is reused and rebased onto the
-   integration branch. A dirty or inconsistent worktree or a rebase conflict
+2. **Take it.** The item becomes `in-progress`. `ccpr sprint worktree`
+   creates the worktree fresh, or reuses the branch of a parked item and
+   rebases it onto the integration branch, and runs `commands.setup` in it.
+   A dirty or inconsistent worktree, a rebase conflict or a failing setup
    becomes a question.
 3. **Build.** `senior-developer` works test-first in the worktree: one commit
    per TDD cycle, only this item's acceptance criteria, no extra scope.
