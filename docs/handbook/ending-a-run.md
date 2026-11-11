@@ -371,7 +371,8 @@ A session may also read, and only read, the directories the recipe steps come
 from when they lie outside the project (the ccpr data directory,
 `recipe_sources` entries) and, for a directory reached through a symlink, the
 link path as well as its target. That read access was verified live with
-Claude Code 2.1.322.
+Claude Code 2.1.322 for the installed ccpr data directory, directly and
+through a symlink.
 
 ### 4.1 Situations
 

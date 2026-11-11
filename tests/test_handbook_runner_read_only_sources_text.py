@@ -13,7 +13,10 @@ SENTENCE = (
     "project (the ccpr data directory, `recipe_sources` entries) and, for a directory reached through a symlink, "
     "the link path as well as its target."
 )
-VERIFIED_SENTENCE = "That read access was verified live with Claude Code 2.1.322."
+VERIFIED_SENTENCE = (
+    "That read access was verified live with Claude Code 2.1.322 for the installed ccpr data directory, "
+    "directly and through a symlink."
+)
 ANCHORS = {
     "commands.md": "Each session is a headless `claude -p` run in the project root",
     "ending-a-run.md": "Each session is a `claude -p` call with `--permission-mode acceptEdits`",
