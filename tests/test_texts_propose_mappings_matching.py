@@ -59,7 +59,10 @@ def test_handbook_says_names_match_ignoring_case_hyphen_space_and_underscore():
 def test_handbook_says_a_name_collision_places_neither_value():
     section = _commands_section()
 
-    assert "When two tracker values have the same normalised name, neither is proposed and both are listed as unplaced." in section
+    assert (
+        "When two tracker values have the same normalised name, neither is proposed and both are listed as unplaced."
+        in section
+    )
 
 
 def test_handbook_lists_the_default_values_and_when_they_apply():
@@ -77,8 +80,12 @@ def test_handbook_says_unplaced_values_are_listed_and_warned_about():
     section = _commands_section()
 
     assert "Unmatched ccpr values are left out and unplaced tracker values are listed as comment lines." in section
-    assert "When any tracker value stays unplaced, a `# warning:` comment line and a `warning:` line on stderr" in section
-    assert "say that every tracker value must be mapped, or reading an item that has an unmapped value fails." in section
+    assert (
+        "When any tracker value stays unplaced, a `# warning:` comment line and a `warning:` line on stderr" in section
+    )
+    assert (
+        "say that every tracker value must be mapped, or reading an item that has an unmapped value fails." in section
+    )
 
 
 def test_handbook_says_the_warning_and_using_line_go_to_stderr_so_only_stdout_is_the_answers_file():

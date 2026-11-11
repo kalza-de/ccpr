@@ -24,13 +24,9 @@ def sanitize_session_id(session_id):
     into a block.
     """
     if not isinstance(session_id, str):
-        raise UnsafeSessionId(
-            f"session_id must be a string, got {type(session_id).__name__}"
-        )
+        raise UnsafeSessionId(f"session_id must be a string, got {type(session_id).__name__}")
     if not 1 <= len(session_id) <= MAX_SESSION_ID_LENGTH:
         raise UnsafeSessionId("session_id is empty or exceeds the maximum length")
     if not _SAFE_SESSION_ID_RE.fullmatch(session_id):
-        raise UnsafeSessionId(
-            f"session_id contains characters outside [A-Za-z0-9_-]: {session_id!r}"
-        )
+        raise UnsafeSessionId(f"session_id contains characters outside [A-Za-z0-9_-]: {session_id!r}")
     return session_id

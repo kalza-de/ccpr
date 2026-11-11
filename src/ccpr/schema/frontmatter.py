@@ -47,7 +47,7 @@ def extract_frontmatter(content):
         raise FrontmatterError("no closing '---' frontmatter fence found")
 
     yaml_text = "\n".join(lines[1:closing_index])
-    body = "\n".join(lines[closing_index + 1:])
+    body = "\n".join(lines[closing_index + 1 :])
 
     return Frontmatter(
         text=yaml_text,

@@ -90,7 +90,19 @@ def test_a_duplicate_qualified_step_is_an_error(tmp_path):
 
 @pytest.mark.parametrize(
     "ref",
-    ["../audit/check", "audit/../check", "/audit/check", "audit//check", "audit/", "/check", "a/b/c", "audit/check/", "Audit/check", "audit/Check", "audit/check.md"],
+    [
+        "../audit/check",
+        "audit/../check",
+        "/audit/check",
+        "audit//check",
+        "audit/",
+        "/check",
+        "a/b/c",
+        "audit/check/",
+        "Audit/check",
+        "audit/Check",
+        "audit/check.md",
+    ],
 )
 def test_traversal_shaped_references_are_rejected(tmp_path, ref):
     root = _copy(tmp_path)
@@ -131,7 +143,9 @@ def _set_build_team(root, members):
     text = manifest.read_text(encoding="utf-8")
     start = text.index("team:\n")
     end = text.index("gate_by:")
-    manifest.write_text(text[:start] + "team:\n" + "".join(f"  - {m}\n" for m in members) + text[end:], encoding="utf-8")
+    manifest.write_text(
+        text[:start] + "team:\n" + "".join(f"  - {m}\n" for m in members) + text[end:], encoding="utf-8"
+    )
 
 
 def _set_recipe_team(root, members):
@@ -277,7 +291,9 @@ def test_an_invalid_reference_inside_a_parallel_group_is_rejected(tmp_path):
 
 def test_a_local_step_and_a_referenced_step_of_the_same_name_coexist(tmp_path):
     root = _copy(tmp_path)
-    (root / "phases" / "build" / "check.md").write_text("---\nid: check\nagent: dev\n---\nLocal check.\n", encoding="utf-8")
+    (root / "phases" / "build" / "check.md").write_text(
+        "---\nid: check\nagent: dev\n---\nLocal check.\n", encoding="utf-8"
+    )
     _set_build_steps(root, "  - implement\n  - check\n  - audit/check\n")
 
     resolution = resolve(root)

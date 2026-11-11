@@ -34,9 +34,7 @@ def test_concurrent_create_milestone_persists_every_reported_success(tmp_path):
     ctx = multiprocessing.get_context("forkserver")
     barrier = ctx.Barrier(n)
     queue = ctx.Queue()
-    procs = [
-        ctx.Process(target=_create_milestone_worker, args=(tmp_path, name, barrier, queue)) for name in names
-    ]
+    procs = [ctx.Process(target=_create_milestone_worker, args=(tmp_path, name, barrier, queue)) for name in names]
     for p in procs:
         p.start()
     for p in procs:

@@ -139,9 +139,7 @@ def require_config(ctx):
     `ccpr.config.yml` (commands that need `work_items.provider`).
     """
     if ctx.config is None:
-        raise UsageError(
-            f"no ccpr.config.yml found in {ctx.project_root} -- work_items.provider is not configured"
-        )
+        raise UsageError(f"no ccpr.config.yml found in {ctx.project_root} -- work_items.provider is not configured")
 
 
 def resolve_run_id(ctx, explicit_run_id):
@@ -247,7 +245,11 @@ def _bind_session(ctx, run_id):
 
 def add_global_flags(parser):
     """`--project`, `--run`, `--json` -- shared by every engine command."""
-    parser.add_argument("--project", metavar="<dir>", help="start directory of the project root lookup (default: CLAUDE_PROJECT_DIR, else the working directory)")
+    parser.add_argument(
+        "--project",
+        metavar="<dir>",
+        help="start directory of the project root lookup (default: CLAUDE_PROJECT_DIR, else the working directory)",
+    )
     parser.add_argument("--run", metavar="<run-id>", help="run id to act on (default: auto-selected)")
     parser.add_argument("--json", action="store_true", help="print machine-readable JSON instead of plain text")
     return parser

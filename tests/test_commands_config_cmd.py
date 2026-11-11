@@ -365,8 +365,7 @@ def test_write_reconfigure_preserves_regulatory_when_omitted(capsys, project):
         "---\nid: gdpr\ntitle: GDPR\ncriteria: []\n---\n# GDPR\n", encoding="utf-8"
     )
     (project / "ccpr.config.yml").write_text(
-        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
-        "regulatory:\n  - gdpr\n",
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\nregulatory:\n  - gdpr\n",
         encoding="utf-8",
     )
     answers = _write_answers(project, MINIMAL_ANSWERS)
@@ -433,8 +432,7 @@ def test_write_reconfigure_keeps_a_config_field_the_answers_never_mention(capsys
     # recipe_sources is not named in the answers file: a repeated write
     # (setup runs `config write` more than once) must not drop it.
     (project / "ccpr.config.yml").write_text(
-        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
-        "recipe_sources:\n  - ../shared-recipes\n",
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\nrecipe_sources:\n  - ../shared-recipes\n",
         encoding="utf-8",
     )
     answers = _write_answers(project, MINIMAL_ANSWERS)
@@ -455,9 +453,7 @@ def test_write_project_key_without_a_project_type_is_rejected_not_silently_dropp
     assert not (project / "ccpr.config.yml").is_file()
 
 
-def test_write_reconfigure_with_an_invalid_existing_config_carries_nothing_over(
-    capsys, project
-):
+def test_write_reconfigure_with_an_invalid_existing_config_carries_nothing_over(capsys, project):
     # An invalid existing config is treated as absent: nothing is carried
     # over from it, and the write neither crashes nor misbehaves.
     (project / "ccpr.config.yml").write_text(
@@ -667,9 +663,7 @@ def test_write_refuses_a_credentials_dir_inside_the_project(capsys, project, mon
     # CCPR_CONFIG_DIR right back inside the repo it's meant to stay
     # out of -- see the "Security notes" README section.
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(project / ".ccpr-secrets"))
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
-    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
 
@@ -681,9 +675,7 @@ def test_write_refuses_a_credentials_dir_inside_the_project(capsys, project, mon
 def test_write_youtrack_credentials_answer_is_written_to_the_credentials_file_not_the_repo_config(
     capsys, project, credentials_dir
 ):
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
-    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
 
@@ -711,12 +703,8 @@ def test_write_youtrack_credentials_answer_carries_the_login_into_the_credential
     assert credentials.resolve_login("tracker-1") == "jdoe"
 
 
-def test_write_youtrack_credentials_output_states_where_the_credentials_file_lives(
-    capsys, project, credentials_dir
-):
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
-    )
+def test_write_youtrack_credentials_output_states_where_the_credentials_file_lives(capsys, project, credentials_dir):
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
 
@@ -725,39 +713,35 @@ def test_write_youtrack_credentials_output_states_where_the_credentials_file_liv
 
 
 def test_write_youtrack_credentials_output_states_the_binding_plain(capsys, project, credentials_dir):
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
-    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
 
     assert code == 0, err
     assert (
-        f"binding $YOUTRACK_TOKEN to https://youtrack.invalid (instance 'tracker-1') in {credentials.credentials_path()}" in out
+        f"binding $YOUTRACK_TOKEN to https://youtrack.invalid (instance 'tracker-1') in {credentials.credentials_path()}"
+        in out
     )
 
 
 def test_write_youtrack_credentials_dry_run_output_states_the_binding_plain(capsys, project, credentials_dir):
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
-    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
-    code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run"
-    )
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run")
 
     assert code == 0, err
     assert (
-        f"binding $YOUTRACK_TOKEN to https://youtrack.invalid (instance 'tracker-1') in {credentials.credentials_path()}" in out
+        f"binding $YOUTRACK_TOKEN to https://youtrack.invalid (instance 'tracker-1') in {credentials.credentials_path()}"
+        in out
     )
     assert not credentials.credentials_path().is_file()
 
 
-def test_write_youtrack_credentials_output_states_the_binding_for_a_token_file(capsys, project, tmp_path, credentials_dir):
+def test_write_youtrack_credentials_output_states_the_binding_for_a_token_file(
+    capsys, project, tmp_path, credentials_dir
+):
     token_file = tmp_path / "yt.token"
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS_BASE + f"  token_file: {token_file}\n"
-    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS_BASE + f"  token_file: {token_file}\n")
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
 
@@ -766,13 +750,9 @@ def test_write_youtrack_credentials_output_states_the_binding_for_a_token_file(c
 
 
 def test_write_youtrack_credentials_dry_run_writes_nothing(capsys, project, credentials_dir):
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
-    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
-    code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run"
-    )
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run")
 
     assert code == 0, err
     assert not credentials.credentials_path().is_file()
@@ -780,10 +760,9 @@ def test_write_youtrack_credentials_dry_run_writes_nothing(capsys, project, cred
 
 def test_write_youtrack_credentials_preserves_entries_for_other_hosts(capsys, project, tmp_path, credentials_dir):
     credentials.upsert_credential(
-        "other", credentials.CredentialEntry(token_env="OTHER_TOKEN", base_url="https://other.invalid"))
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
+        "other", credentials.CredentialEntry(token_env="OTHER_TOKEN", base_url="https://other.invalid")
     )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
 
@@ -804,13 +783,9 @@ def test_write_youtrack_credentials_without_youtrack_provider_is_rejected(capsys
 
 
 def test_write_json_output_reports_the_full_credentials_subset_when_written(capsys, project, credentials_dir):
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
-    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
-    code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), "--json"
-    )
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json")
 
     assert code == 0, err
     payload = json.loads(out)
@@ -821,13 +796,9 @@ def test_write_json_output_reports_the_full_credentials_subset_when_written(caps
 
 
 def test_write_json_dry_run_reports_the_binding(capsys, project, credentials_dir):
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
-    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
-    code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), "--json", "--dry-run"
-    )
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json", "--dry-run")
 
     assert code == 0, err
     payload = json.loads(out)
@@ -839,9 +810,7 @@ def test_write_json_dry_run_reports_the_binding(capsys, project, credentials_dir
 def test_write_json_output_reports_credentials_not_written_when_no_answer_given(capsys, project, credentials_dir):
     answers = _write_answers(project, YOUTRACK_ANSWERS)
 
-    code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), "--json"
-    )
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json")
 
     assert code == 0, err
     payload = json.loads(out)
@@ -870,7 +839,9 @@ def test_show_reports_a_credentials_dir_inside_the_project_as_an_error(capsys, p
 
 def test_show_reports_a_found_youtrack_credential_without_revealing_the_value(capsys, project, credentials_dir):
     credentials.upsert_credential(
-        "tracker-1", credentials.CredentialEntry(token_env="YOUTRACK_TOKEN_VALUE_MARKER", base_url="https://youtrack.invalid"))
+        "tracker-1",
+        credentials.CredentialEntry(token_env="YOUTRACK_TOKEN_VALUE_MARKER", base_url="https://youtrack.invalid"),
+    )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
@@ -899,7 +870,9 @@ def test_show_reports_a_missing_youtrack_credential(capsys, project, credentials
 
 
 def test_show_json_reports_credentials_existence(capsys, project, credentials_dir):
-    credentials.upsert_credential("tracker-1", credentials.CredentialEntry(token_env="X", base_url="https://youtrack.invalid"))
+    credentials.upsert_credential(
+        "tracker-1", credentials.CredentialEntry(token_env="X", base_url="https://youtrack.invalid")
+    )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
@@ -973,7 +946,9 @@ def test_show_json_reports_a_broken_credentials_file_as_an_error(capsys, project
 
 def test_show_warns_when_a_private_ip_http_base_url_has_the_insecure_opt_in(capsys, project, credentials_dir):
     credentials.upsert_credential(
-        "tracker-1", credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"))
+        "tracker-1",
+        credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"),
+    )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
@@ -990,7 +965,9 @@ def test_show_warns_when_a_private_ip_http_base_url_has_the_insecure_opt_in(caps
 
 def test_show_json_reports_the_insecure_http_warning(capsys, project, credentials_dir):
     credentials.upsert_credential(
-        "tracker-1", credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"))
+        "tracker-1",
+        credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"),
+    )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
@@ -1005,7 +982,9 @@ def test_show_json_reports_the_insecure_http_warning(capsys, project, credential
 
 
 def test_show_never_warns_without_the_opt_in(capsys, project, credentials_dir):
-    credentials.upsert_credential("tracker-1", credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080"))
+    credentials.upsert_credential(
+        "tracker-1", credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080")
+    )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
@@ -1019,7 +998,9 @@ def test_show_never_warns_without_the_opt_in(capsys, project, credentials_dir):
 
 
 def test_show_json_never_reports_the_warning_key_without_the_opt_in(capsys, project, credentials_dir):
-    credentials.upsert_credential("tracker-1", credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080"))
+    credentials.upsert_credential(
+        "tracker-1", credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080")
+    )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
@@ -1049,7 +1030,9 @@ def test_show_never_warns_for_an_https_base_url(capsys, project, credentials_dir
 def test_show_insecure_http_warning_never_reveals_the_token(capsys, project, credentials_dir, monkeypatch):
     monkeypatch.setenv("X", "super-secret-token-value")
     credentials.upsert_credential(
-        "tracker-1", credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"))
+        "tracker-1",
+        credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"),
+    )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
         "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
@@ -1072,9 +1055,7 @@ def test_write_binding_line_and_json_show_the_login_that_is_written(capsys, proj
     assert code == 0, err
     assert "(login jdoe)" in out
 
-    code, out, err = _run(
-        capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run", "--json"
-    )
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run", "--json")
     assert json.loads(out)["credentials_login"] == "jdoe"
 
 
@@ -1084,9 +1065,7 @@ def test_rewriting_credentials_keeps_the_login_and_the_binding_line_shows_it(cap
         YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS + "  login: jdoe\n",
     )
     _run(capsys, "write", "--project", str(project), "--answers", str(with_login))
-    without_login = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS_BASE + "  token_env: OTHER_TOKEN\n"
-    )
+    without_login = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS_BASE + "  token_env: OTHER_TOKEN\n")
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(without_login))
 
@@ -1096,9 +1075,7 @@ def test_rewriting_credentials_keeps_the_login_and_the_binding_line_shows_it(cap
 
 
 def test_write_binding_line_has_no_login_part_without_a_login(capsys, project, credentials_dir):
-    answers = _write_answers(
-        project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS
-    )
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json", "--dry-run")
 
@@ -1189,8 +1166,7 @@ def test_propose_mappings_refuses_a_private_ip_http_url_without_the_opt_in_and_l
     monkeypatch.setenv("YOUTRACK_TOKEN", "super-secret-token-value")
     answers = _write_answers(
         project,
-        YOUTRACK_ANSWERS
-        + YOUTRACK_CREDENTIALS.replace("https://youtrack.invalid", "http://192.168.50.10:8080"),
+        YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS.replace("https://youtrack.invalid", "http://192.168.50.10:8080"),
     )
     code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
     assert code == 0, err
@@ -1426,9 +1402,7 @@ def test_second_write_without_credentials_leaves_the_filed_entry_untouched(
     before = credentials.credentials_path().read_text(encoding="utf-8")
     with_maps = _write_answers(
         project,
-        YOUTRACK_ANSWERS.replace(
-            "    project: CCP\n", "    project: CCP\n    type_map: {epic: Epic}\n"
-        ),
+        YOUTRACK_ANSWERS.replace("    project: CCP\n", "    project: CCP\n    type_map: {epic: Epic}\n"),
     )
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(with_maps))
@@ -1464,8 +1438,7 @@ def test_write_over_an_invalid_existing_config_says_nothing_is_carried_over(caps
 
 def test_write_over_an_invalid_existing_config_caps_a_long_issue_list(capsys, project):
     (project / "ccpr.config.yml").write_text(
-        "version: x\nwork_items: 5\ncompanion_level: 7\nregulatory: 3\n"
-        "commands: 4\nrecipe_sources: 5\nproject: 6\n",
+        "version: x\nwork_items: 5\ncompanion_level: 7\nregulatory: 3\ncommands: 4\nrecipe_sources: 5\nproject: 6\n",
         encoding="utf-8",
     )
     answers = _write_answers(project, MINIMAL_ANSWERS)
@@ -1600,9 +1573,7 @@ def test_write_over_an_invalid_config_with_an_invalid_pin_is_refused_and_leaves_
         ("ccpr_version: 0.4.2\nnested: " + "[" * 3000 + "]" * 3000 + "\n", "not valid YAML: "),
     ],
 )
-def test_write_over_a_config_that_is_not_readable_yaml_is_refused_and_leaves_the_file(
-    capsys, project, body, reason
-):
+def test_write_over_a_config_that_is_not_readable_yaml_is_refused_and_leaves_the_file(capsys, project, body, reason):
     config_path = _write_existing_config(project, body)
     answers = _write_answers(project, MINIMAL_ANSWERS)
 
@@ -1611,7 +1582,9 @@ def test_write_over_a_config_that_is_not_readable_yaml_is_refused_and_leaves_the
     assert code == 1
     assert "unexpected" not in err
     assert len(err.strip().splitlines()) == 1
-    assert err.startswith(f"ccpr config write: error: {config_path} is invalid and its ccpr_version cannot be kept ({reason}")
+    assert err.startswith(
+        f"ccpr config write: error: {config_path} is invalid and its ccpr_version cannot be kept ({reason}"
+    )
     assert err.strip().endswith(
         ") -- nothing written; repair the file by hand, or delete it, run ``ccpr config write`` again "
         "and have the human run ``ccpr config pin-version``."
@@ -1701,11 +1674,10 @@ def test_the_way_out_of_a_refused_pin_works_through_the_cli(capsys, project):
 
 # ------------------------------------------------ symbolic instance (IC-154)
 
+
 def _file_instance_credentials(base_url="https://youtrack.invalid", **entry_fields):
     entry_fields.setdefault("token_env", "YOUTRACK_TOKEN")
-    credentials.upsert_credential(
-        "tracker-1", credentials.CredentialEntry(base_url=base_url, **entry_fields)
-    )
+    credentials.upsert_credential("tracker-1", credentials.CredentialEntry(base_url=base_url, **entry_fields))
 
 
 def test_show_with_an_instance_reports_the_found_credential_and_never_prints_the_stored_host(
@@ -1732,9 +1704,7 @@ def test_show_with_an_instance_without_a_local_entry_names_the_instance(capsys, 
     assert "ccpr config write" in out
 
 
-def test_show_json_with_an_instance_reports_credentials_existence_and_the_instance(
-    capsys, project, credentials_dir
-):
+def test_show_json_with_an_instance_reports_credentials_existence_and_the_instance(capsys, project, credentials_dir):
     _file_instance_credentials()
     (project / "ccpr.config.yml").write_text(YOUTRACK_CONFIG, encoding="utf-8")
 
@@ -1775,7 +1745,6 @@ def test_propose_mappings_with_an_instance_uses_the_stored_host_and_token(
     assert "youtrack.invalid" not in err
 
 
-
 def test_write_with_an_instance_puts_the_host_in_the_credentials_file_and_only_the_name_in_the_config(
     capsys, project, credentials_dir
 ):
@@ -1790,7 +1759,10 @@ def test_write_with_an_instance_puts_the_host_in_the_credentials_file_and_only_t
     assert "base_url" not in config_text
     assert credentials.has_credential("tracker-1") == (True, "$YOUTRACK_TOKEN")
     assert credentials.resolve_login("tracker-1") == "jdoe"
-    assert f"binding $YOUTRACK_TOKEN to https://youtrack.invalid (instance 'tracker-1') in {credentials.credentials_path()}" in out
+    assert (
+        f"binding $YOUTRACK_TOKEN to https://youtrack.invalid (instance 'tracker-1') in {credentials.credentials_path()}"
+        in out
+    )
 
 
 def test_write_with_an_instance_json_reports_instance_and_bound_host(capsys, project, credentials_dir):
@@ -1881,7 +1853,9 @@ def test_write_refuses_answers_with_a_base_url_and_writes_nothing(
     config.write_text(MINIMAL_CONFIG, encoding="utf-8")
     answers = _write_answers(
         project,
-        YOUTRACK_ANSWERS.replace("    instance: tracker-1\n", instance_line + "    base_url: https://youtrack.example.com\n")
+        YOUTRACK_ANSWERS.replace(
+            "    instance: tracker-1\n", instance_line + "    base_url: https://youtrack.example.com\n"
+        )
         + credentials_answer,
     )
 
@@ -1916,9 +1890,7 @@ def test_write_over_an_existing_config_with_a_base_url_replaces_it_with_the_inst
 
 
 def _file_instance_at(base_url):
-    credentials.upsert_credential(
-        "tracker-1", credentials.CredentialEntry(token_env="OLD", base_url=base_url)
-    )
+    credentials.upsert_credential("tracker-1", credentials.CredentialEntry(token_env="OLD", base_url=base_url))
 
 
 def test_write_with_an_instance_states_a_rebinding_to_a_different_host(capsys, project, credentials_dir):
@@ -1969,13 +1941,7 @@ def test_write_with_an_instance_says_nothing_about_rebinding_for_a_new_or_same_h
 
 # ------------------------------------------------------------ pin-version
 
-PINNED_CONFIG = (
-    "# kept by the project\n"
-    "version: 1\n"
-    "work_items:\n"
-    "  provider: files\n"
-    "companion_level: phase\n"
-)
+PINNED_CONFIG = "# kept by the project\nversion: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
 PIN_VERSION_WAY = "ccpr config pin-version <version>"
 
 
@@ -2231,7 +2197,12 @@ def test_permission_mode_writes_only_settings_local_json(capsys, project, home_d
 def test_permission_mode_keeps_every_other_entry(capsys, project, home_dir):
     _write_local_settings(
         project,
-        json.dumps({"env": {"A": "1"}, "permissions": {"allow": ["Bash(ls:*)", "Bash(git status:*)"], "defaultMode": "acceptEdits"}}),
+        json.dumps(
+            {
+                "env": {"A": "1"},
+                "permissions": {"allow": ["Bash(ls:*)", "Bash(git status:*)"], "defaultMode": "acceptEdits"},
+            }
+        ),
     )
 
     code, _, err = _run(capsys, "permission-mode", "auto", "--project", str(project))
@@ -2287,7 +2258,9 @@ def test_permission_mode_refuses_a_non_utf8_file_and_leaves_it_byte_identical(ca
     assert path.read_bytes() == b"\xff\xfe{"
 
 
-def test_permission_mode_refuses_an_unreadable_file_and_leaves_it_byte_identical(capsys, project, home_dir, monkeypatch):
+def test_permission_mode_refuses_an_unreadable_file_and_leaves_it_byte_identical(
+    capsys, project, home_dir, monkeypatch
+):
     path = _write_local_settings(project, "{}")
     real_read_text = Path.read_text
 
@@ -2344,8 +2317,12 @@ def _assert_refused_before_writing(code, err):
     assert "delete that entry, then run `ccpr config write`" in err
 
 
-@pytest.mark.parametrize("credentials_answer", ["", YOUTRACK_CREDENTIALS], ids=["no-credentials-answer", "credentials-answer"])
-def test_write_with_an_invalid_credentials_file_changes_neither_file(capsys, project, credentials_dir, credentials_answer):
+@pytest.mark.parametrize(
+    "credentials_answer", ["", YOUTRACK_CREDENTIALS], ids=["no-credentials-answer", "credentials-answer"]
+)
+def test_write_with_an_invalid_credentials_file_changes_neither_file(
+    capsys, project, credentials_dir, credentials_answer
+):
     (project / "ccpr.config.yml").write_text(MINIMAL_CONFIG, encoding="utf-8")
     credentials_path = _file_url_keyed_credentials(credentials_dir)
     config_before = (project / "ccpr.config.yml").read_bytes()
@@ -2414,7 +2391,9 @@ def _write_with(capsys, project, tmp_path, answers_text, *flags):
     return _run(capsys, "write", "--project", str(project), "--answers", str(answers), *flags)
 
 
-def test_write_with_insecure_credentials_prints_the_warning_after_the_binding(capsys, project, credentials_dir, tmp_path):
+def test_write_with_insecure_credentials_prints_the_warning_after_the_binding(
+    capsys, project, credentials_dir, tmp_path
+):
     code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS + INSECURE_CREDENTIALS)
 
     assert code == 0, err
@@ -2451,7 +2430,9 @@ def test_write_dry_run_json_judges_the_answers_entry(capsys, project, credential
 
 def test_write_without_credentials_in_the_answers_warns_for_the_filed_entry(capsys, project, credentials_dir, tmp_path):
     credentials.upsert_credential(
-        "tracker-1", credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"))
+        "tracker-1",
+        credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"),
+    )
 
     code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS)
 
@@ -2463,7 +2444,9 @@ def test_write_dry_run_without_credentials_in_the_answers_warns_for_the_filed_en
     capsys, project, credentials_dir, tmp_path
 ):
     credentials.upsert_credential(
-        "tracker-1", credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"))
+        "tracker-1",
+        credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"),
+    )
 
     code, out, err = _write_with(capsys, project, tmp_path, YOUTRACK_ANSWERS, "--dry-run")
 
@@ -2503,7 +2486,9 @@ def test_write_with_an_https_entry_prints_no_warning(capsys, project, credential
 
 def test_write_with_the_files_provider_prints_no_warning(capsys, project, credentials_dir, tmp_path):
     credentials.upsert_credential(
-        "tracker-1", credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"))
+        "tracker-1",
+        credentials.CredentialEntry(token_env="X", allow_insecure_http=True, base_url="http://10.0.0.5:8080"),
+    )
 
     code, out, err = _write_with(capsys, project, tmp_path, MINIMAL_ANSWERS)
 

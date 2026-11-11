@@ -206,7 +206,9 @@ def _abandon_payload(run_id, outcome):
 SUBCOMMANDS = (
     context.Subcommand("start", "start a run of a recipe and bind this session to it", _configure_start, _run_start),
     context.Subcommand("select", "bind this session to an open run", _configure_select, _run_select),
-    context.Subcommand("bind", "bind the work item of a run started with `work_item.mode: later`", _configure_bind, _run_bind),
+    context.Subcommand(
+        "bind", "bind the work item of a run started with `work_item.mode: later`", _configure_bind, _run_bind
+    ),
     context.Subcommand(
         "abandon",
         "end a run without completing it (human only): an open run is closed like an abort and its work item goes back to open (on a sprint branch it is closed on the base branch too, which is checked out then, and the work item is reset there last), a run file that no longer loads is deleted",

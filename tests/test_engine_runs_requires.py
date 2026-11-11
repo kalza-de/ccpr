@@ -84,9 +84,7 @@ def test_start_at_a_phase_is_refused_the_same_way(project):
     head = _head(project)
 
     with pytest.raises(runs.InboxNotEmptyError):
-        runs.start(
-            _resolution(), "backlog-review", project, start_phase="p5-implementation", reason="mid-flow"
-        )
+        runs.start(_resolution(), "backlog-review", project, start_phase="p5-implementation", reason="mid-flow")
 
     _assert_nothing_written(project, head)
 

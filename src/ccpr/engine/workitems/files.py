@@ -40,7 +40,9 @@ _LOCK_FILENAME = "workitems.lock"
 _ID_PREFIX = "wi-"
 _ID_HEX_BYTES = 3  # wi- + 6 lowercase hex characters
 
-_UPDATABLE_FIELDS = frozenset({"title", "type", "state", "priority", "parent", "milestone", "sprint", "source", "depends_on", "body"})
+_UPDATABLE_FIELDS = frozenset(
+    {"title", "type", "state", "priority", "parent", "milestone", "sprint", "source", "depends_on", "body"}
+)
 
 
 @dataclass
@@ -187,9 +189,7 @@ class FilesWorkItemProvider(WorkItemProvider):
         if result.issues:
             details = "; ".join(issue.format() for issue in result.issues)
             raise WorkItemValidationError(details)
-        return _Universe(
-            items=result.items, bodies=result.bodies, milestones=result.milestones, sprints=result.sprints
-        )
+        return _Universe(items=result.items, bodies=result.bodies, milestones=result.milestones, sprints=result.sprints)
 
     def _check_cross_references(self, item, universe):
         if item.parent is not None:
@@ -399,7 +399,9 @@ class FilesWorkItemProvider(WorkItemProvider):
         sprint = Sprint(name=name)
         updated = SprintsFile(sprints=[*universe.sprints, sprint])
         self._write(
-            schema_check.sprints_file_path(self._project_root), _render_sprints(updated), f"sprint {_one_line(name)} create"
+            schema_check.sprints_file_path(self._project_root),
+            _render_sprints(updated),
+            f"sprint {_one_line(name)} create",
         )
         return sprint
 

@@ -4,10 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-MANIFEST = (
-    Path(__file__).resolve().parent.parent
-    / "src/ccpr/data/phases/review/manifest.md"
-)
+MANIFEST = Path(__file__).resolve().parent.parent / "src/ccpr/data/phases/review/manifest.md"
 
 
 def _body() -> str:

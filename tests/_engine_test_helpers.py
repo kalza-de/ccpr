@@ -125,9 +125,7 @@ def make_resolved_recipe(
 
 
 def make_resolution(recipe_id, phase_ids, *, version=1, work_item_mode="none", **kwargs):
-    resolved = make_resolved_recipe(
-        recipe_id, phase_ids, version=version, work_item_mode=work_item_mode, **kwargs
-    )
+    resolved = make_resolved_recipe(recipe_id, phase_ids, version=version, work_item_mode=work_item_mode, **kwargs)
     return Resolution(sources=[], recipes={recipe_id: resolved}, errors=[], warnings=[])
 
 

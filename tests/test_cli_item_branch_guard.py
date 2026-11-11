@@ -81,4 +81,6 @@ def test_a_linked_worktree_on_another_branch_stays_supported(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert _head(project_root) != before_main
-    assert subprocess.run(["git", "-C", str(project_root), "log", "-1", "--format=%s"], capture_output=True, text=True).stdout.startswith("chore(ccpr)")
+    assert subprocess.run(
+        ["git", "-C", str(project_root), "log", "-1", "--format=%s"], capture_output=True, text=True
+    ).stdout.startswith("chore(ccpr)")

@@ -89,7 +89,9 @@ def test_build_context_succeeds_with_an_explicit_project_directory(tmp_path):
 
 
 def test_a_project_root_error_is_a_usage_error_exit_code_with_the_message_on_stderr(tmp_path, capsys):
-    exit_code = context.failure_exit_code("ccpr fixture", gitops.ProjectRootError(f"{tmp_path} is not inside a git repository"))
+    exit_code = context.failure_exit_code(
+        "ccpr fixture", gitops.ProjectRootError(f"{tmp_path} is not inside a git repository")
+    )
 
     assert exit_code == context.EXIT_USAGE_ERROR
     err = capsys.readouterr().err

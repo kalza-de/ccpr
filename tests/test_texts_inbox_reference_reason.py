@@ -1,6 +1,5 @@
 """The inbox texts name the output that shows `reference` and `reason`."""
 
-
 import json
 import re
 

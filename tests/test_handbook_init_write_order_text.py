@@ -56,7 +56,9 @@ def _state_commit_subjects(project):
 
 
 def test_the_handbook_says_a_legacy_finding_stops_init_before_step_3():
-    assert "Any finding stops `init` with exit `1` before step 3, so nothing is created in the project" in _init_section()
+    assert (
+        "Any finding stops `init` with exit `1` before step 3, so nothing is created in the project" in _init_section()
+    )
 
 
 def test_the_handbook_step_2_points_to_the_config_check_after_the_list():
@@ -359,9 +361,7 @@ def test_a_failing_gitattributes_read_after_a_replacement_keeps_the_replaced_lin
 
     monkeypatch.setattr(projectfiles, "ensure_union_merge_attribute", unreadable)
 
-    outcome = run_init(
-        data_root=data_root(), project=project, non_interactive=True, input_fn=None, stdin_isatty=False
-    )
+    outcome = run_init(data_root=data_root(), project=project, non_interactive=True, input_fn=None, stdin_isatty=False)
 
     assert outcome.exit_code == 1
     assert REPLACED_LINE in outcome.messages

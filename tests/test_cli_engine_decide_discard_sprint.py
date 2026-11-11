@@ -76,7 +76,9 @@ def test_decide_discard_sprint_with_the_youtrack_provider_says_the_items_stay_do
     report = decide_cmd.discard_report(discarded, "youtrack")
 
     text = "\n".join(decide_cmd.discard_lines(report))
-    assert "with the youtrack provider these items stay done in the tracker; cleaning them up there is up to you" in text
+    assert (
+        "with the youtrack provider these items stay done in the tracker; cleaning them up there is up to you" in text
+    )
     assert "TESTPROJ-7" in text
     assert "sprints.yml" not in text
     assert report["provider"] == "youtrack"
@@ -93,7 +95,9 @@ def test_decide_discard_sprint_without_finished_items_says_so():
 def test_decide_discard_sprint_does_not_print_control_characters_of_tracker_text():
     title = "evil\x1b[31m title"
     discarded = SimpleNamespace(
-        sprint="S\x1b[0m", branch="sprint/S\x1b[0m", base="main",
+        sprint="S\x1b[0m",
+        branch="sprint/S\x1b[0m",
+        base="main",
         done_items=[SimpleNamespace(fields=SimpleNamespace(id="X-1", title=title))],
     )
 

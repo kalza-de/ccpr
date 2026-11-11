@@ -252,9 +252,7 @@ def test_missing_timestamp_is_rejected(project):
 
 def test_oversized_incoming_file_is_rejected(project):
     path = _incoming_dir(project) / "finding-1.md"
-    yaml_text = yaml.safe_dump(
-        {**VALID_FIELDS, "summary": "x" * 10}, sort_keys=False, default_flow_style=False
-    )
+    yaml_text = yaml.safe_dump({**VALID_FIELDS, "summary": "x" * 10}, sort_keys=False, default_flow_style=False)
     padding = "x" * (inbox.MAX_INCOMING_SIZE + 1)
     path.write_text(f"---\n{yaml_text}---\n<!-- {padding} -->\n", encoding="utf-8")
 
@@ -341,9 +339,7 @@ def test_ingest_on_a_missing_incoming_dir_is_a_noop(project):
 
 def test_counts_reports_open_and_high_totals(project):
     _write_incoming(project, "f1.md", location="a.py:1", summary="First.")
-    _write_incoming(
-        project, "f2.md", location="b.py:2", summary="Second.", severity="high", high_condition="data_loss"
-    )
+    _write_incoming(project, "f2.md", location="b.py:2", summary="Second.", severity="high", high_condition="data_loss")
     inbox.ingest(project)
 
     counts = inbox.counts(project)
@@ -382,9 +378,7 @@ def test_mark_seen_marker_lives_under_git_common_dir_not_working_tree(project):
 
     import subprocess
 
-    status = subprocess.run(
-        ["git", "-C", str(project), "status", "--porcelain"], capture_output=True, text=True
-    ).stdout
+    status = subprocess.run(["git", "-C", str(project), "status", "--porcelain"], capture_output=True, text=True).stdout
     assert status.strip() == ""
 
 
@@ -487,7 +481,10 @@ def test_a_failing_write_into_rejected_is_reported_naming_rejected_and_the_repai
 
     monkeypatch.setattr(inbox.atomic, "write_atomic", deny)
 
-    with pytest.raises(inbox.InboxUnreadableError, match=r"cannot write .ccpr-state/inbox/rejected .* -- repair it, then run ingest again"):
+    with pytest.raises(
+        inbox.InboxUnreadableError,
+        match=r"cannot write .ccpr-state/inbox/rejected .* -- repair it, then run ingest again",
+    ):
         inbox.ingest(project)
 
     assert (project / ".ccpr-state" / "inbox" / "incoming" / "bad.md").is_file()
@@ -888,7 +885,10 @@ def test_a_tracked_incoming_file_that_ingest_removes_is_deleted_in_the_ingest_co
     inbox.ingest(project)
 
     assert git(project, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").strip() == ""
-    assert ".ccpr-state/inbox/incoming/f1.md" in git(project, "show", "--name-only", "--no-renames", "--format=", "HEAD").split()
+    assert (
+        ".ccpr-state/inbox/incoming/f1.md"
+        in git(project, "show", "--name-only", "--no-renames", "--format=", "HEAD").split()
+    )
 
 
 def test_a_filesystem_without_hard_links_leaves_the_incoming_files_in_place_and_does_not_abort_the_batch(
@@ -1054,6 +1054,12 @@ def test_readers_name_an_unsearchable_inbox_instead_of_raising(project):
     try:
         assert inbox.list_entries(project) == []
         assert inbox.counts(project)["unreadable"] == [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"]
-        assert inbox.open_backlog(project) == ([], 0, [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"], [], [])
+        assert inbox.open_backlog(project) == (
+            [],
+            0,
+            [".ccpr-state/inbox/entries", ".ccpr-state/inbox/incoming"],
+            [],
+            [],
+        )
     finally:
         base.chmod(0o755)

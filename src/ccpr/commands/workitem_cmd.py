@@ -331,9 +331,7 @@ def _run_item_set(args):
         try:
             provider.set_assignee(args.item_id, login)
         except workitems.WorkItemError as exc:
-            context.print_error(
-                "ccpr item set", f"the item is in-progress but the assignee was not set: {exc}"
-            )
+            context.print_error("ccpr item set", f"the item is in-progress but the assignee was not set: {exc}")
             return context.EXIT_ENGINE_ERROR
     if claiming:
         context.print_login_hint("ccpr item set", provider)
@@ -490,13 +488,13 @@ ITEM_SUBCOMMANDS = (
         "ask", "record a question on a sprint item and put it back to open", _configure_item_ask, _run_item_ask
     ),
     context.Subcommand(
-        "resolve", "in-progress -> resolved (built, waiting for acceptance)", _configure_item_resolve,
+        "resolve",
+        "in-progress -> resolved (built, waiting for acceptance)",
+        _configure_item_resolve,
         _run_item_resolve,
     ),
     context.Subcommand("accept", "resolved -> done", _configure_item_resolve, _run_item_accept),
-    context.Subcommand(
-        "reject", "resolved -> in-progress, with the reason", _configure_item_reject, _run_item_reject
-    ),
+    context.Subcommand("reject", "resolved -> in-progress, with the reason", _configure_item_reject, _run_item_reject),
 )
 
 MILESTONE_SUBCOMMANDS = (

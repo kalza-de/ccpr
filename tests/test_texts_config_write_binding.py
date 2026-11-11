@@ -1,6 +1,5 @@
 """`ccpr config write` says when it prints the credentials binding."""
 
-
 import json
 import subprocess
 
@@ -41,10 +40,7 @@ def _comment_before_the_binding_print():
 def test_the_docstring_says_when_the_binding_is_stated_in_a_real_write_and_in_a_dry_run():
     text = _config_text()
 
-    assert (
-        "In a real write the binding is stated right after the config and the credentials file "
-        "are written" in text
-    )
+    assert "In a real write the binding is stated right after the config and the credentials file are written" in text
     assert "with `--dry-run` it is stated without writing either, so it can be read before confirming" in text
     assert "before touching the token" not in text
 

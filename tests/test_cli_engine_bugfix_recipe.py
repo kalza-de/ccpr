@@ -81,9 +81,7 @@ def test_bugfix_recipe_walks_bug_outcome_start_to_close_via_the_cli(tmp_path):
     assert json.loads(runs_list.stdout)["open"] == []
 
 
-def test_bugfix_recipe_each_passed_gate_moves_the_run_to_exactly_the_next_phase_of_the_recipe(
-    tmp_path, monkeypatch
-):
+def test_bugfix_recipe_each_passed_gate_moves_the_run_to_exactly_the_next_phase_of_the_recipe(tmp_path, monkeypatch):
     project_root = make_real_project(tmp_path)
     recipe_phases = [entry.use for entry in resolve(data_root(), project_root=project_root).recipe("bugfix").phases]
     started = run_ccpr(project_root, "runs", "start", "bugfix", "--json")
@@ -142,9 +140,7 @@ def test_bugfix_recipe_change_request_outcome_ends_the_run(tmp_path):
     started = run_ccpr(project_root, "runs", "start", "bugfix", "--json")
     run_id = json.loads(started.stdout)["run"]
 
-    write_sections(
-        project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
-    )
+    write_sections(project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
     run_step_done(project_root, "reproduce")
     assert run_ccpr(project_root, "outcome", "change_request").returncode == 0
 
@@ -175,9 +171,7 @@ def test_bugfix_recipe_not_reproducible_outcome_ends_the_run(tmp_path):
     started = run_ccpr(project_root, "runs", "start", "bugfix", "--json")
     run_id = json.loads(started.stdout)["run"]
 
-    write_sections(
-        project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
-    )
+    write_sections(project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
     run_step_done(project_root, "reproduce")
     assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
 
@@ -306,9 +300,7 @@ def test_bugfix_recipe_mirrors_the_work_item_to_open_on_an_end_outcome(tmp_path)
     started = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id, "--json")
     run_id = json.loads(started.stdout)["run"]
 
-    write_sections(
-        project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
-    )
+    write_sections(project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
     assert run_step_done(project_root, "reproduce").returncode == 0
     assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
     gate = judge(project_root, "exit[1]")

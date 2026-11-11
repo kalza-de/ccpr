@@ -120,5 +120,3 @@ def test_effort_and_isolation_and_color_are_optional_literals():
 
     assert issues == []
     assert instance.effort == "high"
-
-

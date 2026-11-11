@@ -29,7 +29,9 @@ def test_a_gate_that_records_a_failed_verdict_exits_1_with_the_report_on_stdout(
     monkeypatch.setenv("CCPR_SESSION_ID", "failed-gate-session")
     manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
     manifest.write_text(
-        manifest.read_text(encoding="utf-8").replace("type: manual\n    check: \"the outcome is clear\"", "type: command\n    run: tests"),
+        manifest.read_text(encoding="utf-8").replace(
+            'type: manual\n    check: "the outcome is clear"', "type: command\n    run: tests"
+        ),
         encoding="utf-8",
     )
     assert cli.main(["runs", "start", "bugfix"]) == 0
@@ -87,7 +89,9 @@ def test_a_failed_sprint_run_exits_1_with_the_report_on_stdout(tmp_path, monkeyp
     use_copy_data(monkeypatch, project_root)
     monkeypatch.setenv("CCPR_SESSION_ID", "failed-sprint-run-session")
     wrapper = tmp_path / "fake-claude"
-    wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(FAKE_CLAUDE))} "$@"\n', encoding="utf-8")
+    wrapper.write_text(
+        f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(FAKE_CLAUDE))} "$@"\n', encoding="utf-8"
+    )
     wrapper.chmod(0o755)
     monkeypatch.setenv("CCPR_CLAUDE_BIN", str(wrapper))
     monkeypatch.setenv("FAKE_CLAUDE_LOG", str(tmp_path / "claude-calls.jsonl"))

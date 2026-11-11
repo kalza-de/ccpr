@@ -128,7 +128,12 @@ _OPERATIONS = (
     ("CHERRY_PICK_HEAD", "cherry-pick", "git cherry-pick --continue", "git cherry-pick --abort"),
     ("REVERT_HEAD", "revert", "git revert --continue", "git revert --abort"),
     ("rebase-merge", "rebase", "git rebase --continue", "git rebase --abort"),
-    ("rebase-apply", "rebase or am", "git rebase --continue or git am --continue", "git rebase --abort or git am --abort"),
+    (
+        "rebase-apply",
+        "rebase or am",
+        "git rebase --continue or git am --continue",
+        "git rebase --abort or git am --abort",
+    ),
 )
 
 
@@ -335,7 +340,19 @@ def changed_paths(repo_root, old, new):
     paths are listed.
     """
     out = run_git(
-        ["git", "-C", str(repo_root), "diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none", old, new, "--"],
+        [
+            "git",
+            "-C",
+            str(repo_root),
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--ignore-submodules=none",
+            old,
+            new,
+            "--",
+        ],
         capture_output=True,
     )
     if out.returncode != 0:
@@ -476,9 +493,7 @@ def agent_memory_changes(repo_root):
     untracked change, sorted. Unlike `has_uncommitted_changes` this does not
     leave the memory out: a checkout of another branch refuses over it.
     """
-    listing = run_nul(
-        repo_root, ["status", "--porcelain", "-z", "--untracked-files=all", "--", AGENT_MEMORY_DIR]
-    )
+    listing = run_nul(repo_root, ["status", "--porcelain", "-z", "--untracked-files=all", "--", AGENT_MEMORY_DIR])
     paths = []
     entries = iter(listing)
     for entry in entries:
@@ -565,8 +580,19 @@ def uncommitted_paths(repo_root, paths):
         return []  # no paths must not mean "the whole repository": git status lists everything without a pathspec
     prefix = run(repo_root, ["rev-parse", "--show-prefix"])
     result = run_git(
-        ["git", "--literal-pathspecs", "-C", str(repo_root), "status", "--porcelain=v1", "-z", "--no-renames",
-         "--untracked-files=all", "--", *rels],
+        [
+            "git",
+            "--literal-pathspecs",
+            "-C",
+            str(repo_root),
+            "status",
+            "--porcelain=v1",
+            "-z",
+            "--no-renames",
+            "--untracked-files=all",
+            "--",
+            *rels,
+        ],
         capture_output=True,
     )
     if result.returncode != 0:
@@ -575,7 +601,7 @@ def uncommitted_paths(repo_root, paths):
     entries = [e.decode("utf-8", errors="surrogateescape") for e in result.stdout.split(b"\0") if e]
     unmerged = lambda code: "U" in code or code in ("AA", "DD")  # noqa: E731
     listed = [e[3:] for e in entries if not unmerged(e[:2]) and not e.endswith("/")]
-    return [path[len(prefix):] for path in listed if path.startswith(prefix)]
+    return [path[len(prefix) :] for path in listed if path.startswith(prefix)]
 
 
 def commit_changes(repo_root, paths, message):
@@ -608,7 +634,7 @@ def _is_under_state(rel):
 def _ccpr_keeps_ignored(rel):
     """Whether `rel` is a file ccpr's own `.gitignore` rules under `.ccpr-state/` keep out of git."""
     if rel.startswith(_INCOMING_DIRECTORY):
-        return rel[len(_INCOMING_DIRECTORY):] not in _INCOMING_KEPT
+        return rel[len(_INCOMING_DIRECTORY) :] not in _INCOMING_KEPT
     return any(fnmatch.fnmatchcase(posixpath.basename(rel), pattern) for pattern in _STATE_IGNORED_PATTERNS)
 
 
@@ -620,8 +646,19 @@ STATE_FILE_SUFFIXES = (".md", ".md.reason")
 
 def _ignored_files_under(repo_root, rels):
     result = run_git(
-        ["git", "--literal-pathspecs", "-C", str(repo_root), "ls-files", "-z", "--others", "--ignored",
-         "--exclude-standard", "--", *rels],
+        [
+            "git",
+            "--literal-pathspecs",
+            "-C",
+            str(repo_root),
+            "ls-files",
+            "-z",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--",
+            *rels,
+        ],
         capture_output=True,
     )
     if result.returncode != 0:
@@ -694,7 +731,9 @@ def _commit_only_paths(repo_root, message, paths):
             try:
                 run_literal(repo_root, ["commit", "--only", "-m", message, "--", *paths])
             except GitError as commit_error:
-                raise GitError(f"{commit_error} -- {_SEE_FULL_COMMIT_OUTPUT}", stderr=commit_error.stderr) from commit_error
+                raise GitError(
+                    f"{commit_error} -- {_SEE_FULL_COMMIT_OUTPUT}", stderr=commit_error.stderr
+                ) from commit_error
     except BaseException as exc:  # incl. an interrupt: the index must not keep the paths
         reset = run_git(
             ["git", "--literal-pathspecs", "-C", str(repo_root), "reset", "-q", "--", *paths],

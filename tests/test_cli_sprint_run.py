@@ -34,7 +34,9 @@ def _fake_claude_bin(tmp_path):
     test's interpreter, which has ccpr's dependencies; a `python3` on PATH may not.
     """
     wrapper = tmp_path / "fake-claude"
-    wrapper.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(FAKE_CLAUDE))} "$@"\n', encoding="utf-8")
+    wrapper.write_text(
+        f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(FAKE_CLAUDE))} "$@"\n', encoding="utf-8"
+    )
     wrapper.chmod(0o755)
     return wrapper
 
@@ -76,8 +78,20 @@ def _project(tmp_path, recipe="unattended-loop"):
 
 def _item(project_root, title, state="ready", priority="medium"):
     added = run_ccpr(
-        project_root, "item", "add", "--title", title, "--type", "story", "--priority", priority,
-        "--state", state, "--sprint", "project Sprint 1", "--json",
+        project_root,
+        "item",
+        "add",
+        "--title",
+        title,
+        "--type",
+        "story",
+        "--priority",
+        priority,
+        "--state",
+        state,
+        "--sprint",
+        "project Sprint 1",
+        "--json",
     )
     assert added.returncode == 0, added.stderr
     return json.loads(added.stdout)["fields"]["id"]
@@ -135,7 +149,8 @@ def test_an_item_that_ended_open_with_a_new_question_is_parked_and_the_next_one_
     second = _item(project_root, "B")
 
     result = _run(
-        project_root, tmp_path,
+        project_root,
+        tmp_path,
         {first: [["ask", "Which table?"]], second: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]},
     )
 
@@ -167,7 +182,9 @@ def test_a_session_that_outlives_the_timeout_is_killed_and_the_item_parked(tmp_p
     result = _run(project_root, tmp_path, {item: [["sleep", 30]], "final": [["step-done"]]}, "--timeout", "3")
 
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "exit timeout, state ready" in json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
+    assert (
+        "exit timeout, state ready" in json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
+    )
 
 
 def test_the_runner_fails_when_the_closing_session_does_not_finish_the_step(tmp_path):
@@ -237,8 +254,14 @@ def test_the_same_item_picked_twice_in_a_row_stops_the_runner(tmp_path, monkeypa
     monkeypatch.setattr(itemflow, "ask", lambda *a, **k: None)
 
     result = sprintrun.run_sprint(
-        ctx.resolution, project_root, run_id, lambda: provider, claude_bin="claude", timeout=5,
-        say=lambda line: None, run_session=lambda argv, cwd, log, timeout, on_start=None: 0,
+        ctx.resolution,
+        project_root,
+        run_id,
+        lambda: provider,
+        claude_bin="claude",
+        timeout=5,
+        say=lambda line: None,
+        run_session=lambda argv, cwd, log, timeout, on_start=None: 0,
     )
 
     assert result.stopped is not None and "loop guard" in result.stopped and item in result.stopped
@@ -258,8 +281,14 @@ def test_a_failing_park_stops_the_runner_with_an_error(tmp_path, monkeypatch):
     monkeypatch.setattr(itemflow, "ask", failing_ask)
 
     result = sprintrun.run_sprint(
-        ctx.resolution, project_root, run_id, lambda: provider, claude_bin="claude", timeout=5,
-        say=lambda line: None, run_session=lambda argv, cwd, log, timeout, on_start=None: 0,
+        ctx.resolution,
+        project_root,
+        run_id,
+        lambda: provider,
+        claude_bin="claude",
+        timeout=5,
+        say=lambda line: None,
+        run_session=lambda argv, cwd, log, timeout, on_start=None: 0,
     )
 
     assert result.stopped == f"could not park {item}: tracker refused"
@@ -276,8 +305,14 @@ def test_ctrl_c_stops_cleanly_after_the_child_was_dealt_with(tmp_path):
         raise KeyboardInterrupt
 
     result = sprintrun.run_sprint(
-        ctx.resolution, project_root, run_id, lambda: provider, claude_bin="claude", timeout=5,
-        say=lambda line: None, run_session=interrupted,
+        ctx.resolution,
+        project_root,
+        run_id,
+        lambda: provider,
+        claude_bin="claude",
+        timeout=5,
+        say=lambda line: None,
+        run_session=interrupted,
     )
 
     assert result.stopped == "interrupted" and not result.ok
@@ -321,7 +356,8 @@ def test_agent_memory_written_by_a_session_neither_dirties_the_checkout_nor_coun
     second = _item(project_root, "B")
 
     result = _run(
-        project_root, tmp_path,
+        project_root,
+        tmp_path,
         {first: [["memory"]], second: [["memory-commit"]], "final": [["step-done"]]},
     )
 
@@ -344,7 +380,8 @@ def test_a_wont_do_outcome_and_a_left_sprint_are_recorded_not_parked(tmp_path):
     moved = _item(project_root, "B")
 
     result = _run(
-        project_root, tmp_path,
+        project_root,
+        tmp_path,
         {dropped: [["wont-do"]], moved: [["leave-sprint"]], "final": [["step-done"]]},
     )
 
@@ -392,9 +429,11 @@ def test_a_grandchild_that_ignores_sigterm_does_not_outlive_the_killed_session(t
     pidfile = tmp_path / "orphan.pid"
 
     result = _run(
-        project_root, tmp_path,
+        project_root,
+        tmp_path,
         {item: [["spawn-orphan", str(pidfile)], ["sleep", 60]], "final": [["step-done"]]},
-        "--timeout", "3",
+        "--timeout",
+        "3",
     )
 
     assert result.returncode == 0, result.stdout + result.stderr
@@ -436,8 +475,11 @@ def test_sigterm_ends_the_runner_like_ctrl_c_with_a_summary_and_exit_130(tmp_pat
     item = _item(project_root, "A")
     process = subprocess.Popen(
         ccpr_argv("sprint", "run"),
-        cwd=project_root, env=ccpr_env(copy_src_root(project_root), _env(tmp_path, {item: [["sleep", 60]]})),
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        cwd=project_root,
+        env=ccpr_env(copy_src_root(project_root), _env(tmp_path, {item: [["sleep", 60]]})),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     for _ in range(100):  # wait until the session has started
         if _calls(tmp_path):
@@ -475,8 +517,12 @@ def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_p
     out_of_band = workitems.get_provider(ctx.project_root, ctx.config.work_items)
 
     def session_that_builds_and_accepts(argv, cwd, log, timeout, on_start=None):
-        for step in (["checkout", "-q", "-b", f"item/{item}"], ["commit", "-q", "--allow-empty", "-m", "feat: work"],
-                     ["checkout", "-q", "-"], ["merge", "-q", "--no-ff", "-m", f"feat: A ({item})", f"item/{item}"]):
+        for step in (
+            ["checkout", "-q", "-b", f"item/{item}"],
+            ["commit", "-q", "--allow-empty", "-m", "feat: work"],
+            ["checkout", "-q", "-"],
+            ["merge", "-q", "--no-ff", "-m", f"feat: A ({item})", f"item/{item}"],
+        ):
             git(project_root, *step)
         out_of_band.update_item(item, state="done")
         return 0
@@ -488,8 +534,14 @@ def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_p
         return created[-1]
 
     result = sprintrun.run_sprint(
-        ctx.resolution, project_root, run_id, make_provider, claude_bin="claude", timeout=5,
-        say=lambda line: None, run_session=session_that_builds_and_accepts,
+        ctx.resolution,
+        project_root,
+        run_id,
+        make_provider,
+        claude_bin="claude",
+        timeout=5,
+        say=lambda line: None,
+        run_session=session_that_builds_and_accepts,
     )
 
     assert result.done == [item]
@@ -528,8 +580,11 @@ def test_a_signalled_runner_takes_the_whole_session_with_it(tmp_path, sig):
     scenario = {item: [["spawn-orphan", str(pidfile)], ["sleep", 60]]}
     process = subprocess.Popen(
         ccpr_argv("sprint", "run"),
-        cwd=project_root, env=ccpr_env(copy_src_root(project_root), _env(tmp_path, scenario)),
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        cwd=project_root,
+        env=ccpr_env(copy_src_root(project_root), _env(tmp_path, scenario)),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     for _ in range(100):  # wait until the session has started its grandchild
         if pidfile.exists() and pidfile.read_text().strip():
@@ -549,8 +604,11 @@ def _marker_path(project_root, run_id):
 def _start_runner(project_root, tmp_path, scenario):
     return subprocess.Popen(
         ccpr_argv("sprint", "run"),
-        cwd=project_root, env=ccpr_env(copy_src_root(project_root), _env(tmp_path, scenario)),
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        cwd=project_root,
+        env=ccpr_env(copy_src_root(project_root), _env(tmp_path, scenario)),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
 
 
@@ -834,8 +892,11 @@ def test_the_summary_names_the_item_whose_session_was_interrupted(tmp_path):
     item = _item(project_root, "A")
     process = subprocess.Popen(
         ccpr_argv("sprint", "run"),
-        cwd=project_root, env=ccpr_env(copy_src_root(project_root), _env(tmp_path, {item: [["sleep", 60]]})),
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        cwd=project_root,
+        env=ccpr_env(copy_src_root(project_root), _env(tmp_path, {item: [["sleep", 60]]})),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
     )
     for _ in range(100):
         if _calls(tmp_path):
@@ -868,8 +929,14 @@ def test_the_runner_refuses_up_front_when_the_tracker_cannot_set_resolved(tmp_pa
 
     with pytest.raises(workitems.WorkItemValidationError, match="resolved"):
         sprintrun.run_sprint(
-            ctx.resolution, project_root, run_id, _NoResolved, claude_bin="claude", timeout=5,
-            say=lambda line: None, run_session=lambda *a, **k: pytest.fail("no session may start"),
+            ctx.resolution,
+            project_root,
+            run_id,
+            _NoResolved,
+            claude_bin="claude",
+            timeout=5,
+            say=lambda line: None,
+            run_session=lambda *a, **k: pytest.fail("no session may start"),
         )
 
 

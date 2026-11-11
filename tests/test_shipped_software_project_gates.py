@@ -169,7 +169,12 @@ EXPECTED_JUDGES = {
     "p0-discovery": [("review", "business-analyst"), ("manual", None)],
     "p1-concept": [("review", "system-architekt"), ("manual", None)],
     "p2-validation": [("review", "konzeptor"), ("manual", None)],
-    "p3-architecture": [("review", "senior-developer"), ("manual", None), ("manual", None), ("review", "senior-developer")],
+    "p3-architecture": [
+        ("review", "senior-developer"),
+        ("manual", None),
+        ("manual", None),
+        ("review", "senior-developer"),
+    ],
     "p3-ux": [("review", "konzeptor"), ("manual", None)],
     "p3-security": [("review", "system-architekt"), ("manual", None)],
     "p4-planning": [("review", "system-architekt"), ("manual", None)],

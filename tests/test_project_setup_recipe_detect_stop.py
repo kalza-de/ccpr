@@ -16,7 +16,4 @@ def _detect_item():
 
 
 def test_the_detect_item_says_detect_stops_before_ask_while_config_issues_are_reported():
-    assert (
-        "While `config detect` reports `config_issues`, the run stops before `ask`."
-        in _detect_item()
-    )
+    assert "While `config detect` reports `config_issues`, the run stops before `ask`." in _detect_item()

@@ -168,9 +168,12 @@ def _run_run(args):
     claude_bin = sprintrun.find_claude()
     with _terminate_like_ctrl_c():
         result = sprintrun.run_sprint(
-            ctx.resolution, ctx.project_root, run_id,
+            ctx.resolution,
+            ctx.project_root,
+            run_id,
             lambda: workitems.get_provider(ctx.project_root, ctx.config.work_items, project_key=_project_key(ctx)),
-            claude_bin=claude_bin, timeout=args.timeout,
+            claude_bin=claude_bin,
+            timeout=args.timeout,
             test_command=(ctx.config.commands or {}).get("tests"),
         )
     _print_run_summary(result)
@@ -181,7 +184,12 @@ def _run_run(args):
 
 
 SUBCOMMANDS = (
-    context.Subcommand("start", "start the sprint of the current iteration of a `repeat: per-sprint` phase", context.add_global_flags, _run_start),
+    context.Subcommand(
+        "start",
+        "start the sprint of the current iteration of a `repeat: per-sprint` phase",
+        context.add_global_flags,
+        _run_start,
+    ),
     context.Subcommand("list", "list the project's sprints", context.add_global_flags, _run_list),
     context.Subcommand(
         "run",

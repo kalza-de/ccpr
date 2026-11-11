@@ -49,7 +49,9 @@ class CredentialEntry:
         if sum(sources_set) != 1:
             return ["exactly one of 'token_env' or 'token_file' is required"]
         if self.token_env is not None and not _ENV_VAR_NAME_RE.match(self.token_env):
-            return [f"'token_env' must be an environment variable name (letters, digits, underscore), got {self.token_env!r}"]
+            return [
+                f"'token_env' must be an environment variable name (letters, digits, underscore), got {self.token_env!r}"
+            ]
         if self.login is not None and (not self.login or self.login != self.login.strip()):
             return ["'login' must not be empty or have leading/trailing whitespace"]
         if self.login is not None and len(self.login) > MAX_LOGIN_LENGTH:

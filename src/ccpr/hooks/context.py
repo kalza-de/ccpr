@@ -64,7 +64,9 @@ def _sanitize(text, max_length=_SANITIZE_MAX_LENGTH):
     return cleaned
 
 
-_ID_MAX_LENGTH = 64  # cap for one id-shaped token (a phase/step id, also qualified <phase-id>/<step-id>; an outcome name)
+_ID_MAX_LENGTH = (
+    64  # cap for one id-shaped token (a phase/step id, also qualified <phase-id>/<step-id>; an outcome name)
+)
 
 
 def _sanitize_id(text):
@@ -495,6 +497,7 @@ def _step_lines(info):
     if info.constraints:
         lines.append("Constraints: " + _capped_list(info.constraints, " | "))
     return lines
+
 
 # The project constitution: written by the human into the project, read here at
 # run time (never copied), so an edit reaches the next spawned subagent.

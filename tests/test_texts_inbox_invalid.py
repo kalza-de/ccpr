@@ -273,7 +273,9 @@ PATH_IN_MESSAGES = ".ccpr-state/inbox/entries/badbadbadbadbad0.md"
 
 
 def test_the_handbook_notice_is_what_inbox_prints(project_with_an_invalid_entry):
-    quoted = _quoted(COMMANDS, r"`` (inbox: invalid entry <paths> [^`]*`[^`]*`[^`]*) ``\. The exit code stays `0`, and `counts`")
+    quoted = _quoted(
+        COMMANDS, r"`` (inbox: invalid entry <paths> [^`]*`[^`]*`[^`]*) ``\. The exit code stays `0`, and `counts`"
+    )
 
     printed = run_ccpr(project_with_an_invalid_entry, "inbox")
 
@@ -289,7 +291,9 @@ def test_the_handbook_refusal_ending_is_what_runs_start_prints(project_with_an_i
 
 
 def test_the_handbook_gate_detail_is_the_text_the_gate_criterion_builds():
-    quoted = _quoted(COMMANDS, r"`` (invalid entry <paths> -- see why with `[^`]*`, then repair or delete it) ``\s+after any")
+    quoted = _quoted(
+        COMMANDS, r"`` (invalid entry <paths> -- see why with `[^`]*`, then repair or delete it) ``\s+after any"
+    )
 
     built = inbox.invalid_problem([PATH_IN_MESSAGES]) + ", then repair or delete it"
 

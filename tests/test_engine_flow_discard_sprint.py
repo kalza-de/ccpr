@@ -143,9 +143,7 @@ def _merge_in_progress(project, base):
     ],
     ids=["dirty", "agent-memory", "base-missing", "other-branch", "detached-head", "git-busy"],
 )
-def test_discard_sprint_is_refused_before_anything_is_written(
-    project, ccpr_root, break_precondition, error, key_text
-):
+def test_discard_sprint_is_refused_before_anything_is_written(project, ccpr_root, break_precondition, error, key_text):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
     break_precondition(project, base)

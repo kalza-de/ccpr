@@ -148,4 +148,3 @@ def test_a_binding_to_an_invalid_run_file_still_blocks(tmp_path):
 
     with pytest.raises(BoundPhaseBlock, match="could not be loaded"):
         load_bound_phase(_payload(project), data_root=data_root(), env={})
-

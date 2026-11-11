@@ -174,8 +174,7 @@ def _commit_inbox(project_root, result):
         paths = getattr(exc, "paths", None)
         stranded = f"the inbox files {', '.join(paths)}" if paths else "the files the inbox wrote"
         raise InboxCommitError(
-            f"{stranded} could not be committed: {exc} -- "
-            "run `ccpr inbox ingest` again once git works"
+            f"{stranded} could not be committed: {exc} -- run `ccpr inbox ingest` again once git works"
         ) from exc
 
 
@@ -379,7 +378,9 @@ def unreadable_paths(project_root):
     files that cannot be opened). A path that does not exist at all is not
     unreadable: it means empty.
     """
-    return [subdir.as_posix() for subdir in (ENTRIES_SUBDIR, INCOMING_SUBDIR) if _is_unreadable(project_root, subdir.name)]
+    return [
+        subdir.as_posix() for subdir in (ENTRIES_SUBDIR, INCOMING_SUBDIR) if _is_unreadable(project_root, subdir.name)
+    ]
 
 
 def _is_unreadable(project_root, name):
@@ -611,7 +612,9 @@ def incoming_message(waiting_line, stuck):
 
 def incoming_notice(counts):
     """The line telling that findings wait for `ingest` or are stuck, or `None` when neither."""
-    waiting_line = f"{counts['incoming']} incoming, not yet ingested -- run `ccpr inbox ingest`" if counts["incoming"] else None
+    waiting_line = (
+        f"{counts['incoming']} incoming, not yet ingested -- run `ccpr inbox ingest`" if counts["incoming"] else None
+    )
     return incoming_message(waiting_line, counts.get("stuck"))
 
 
@@ -663,7 +666,9 @@ def set_status(project_root, entry_id, status, *, reference=None, reason=None):
         raise InboxEntryError(f"entry {entry_id!r} is invalid on disk: {details}")
 
     if result.document.status != "open":
-        raise InboxEntryError(f"entry {entry_id!r} is already {result.document.status}; only an open entry can change status")
+        raise InboxEntryError(
+            f"entry {entry_id!r} is already {result.document.status}; only an open entry can change status"
+        )
 
     updated = dataclasses.replace(result.document, status=status, reference=reference, reason=reason)
     _, issues = document.load_dataclass(dump_dataclass(updated), InboxEntry)

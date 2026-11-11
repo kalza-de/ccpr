@@ -266,18 +266,16 @@ def test_gate_non_interactive_flag_skips_the_prompt_even_with_a_tty(tmp_path, mo
 def test_a_command_criterion_runs_exactly_once_per_gate_invocation(tmp_path):
     counter = tmp_path / "counter.txt"
     script = tmp_path / "count.py"
-    script.write_text(
-        f"with open({str(counter)!r}, 'a') as f:\n    f.write('run\\n')\n", encoding="utf-8"
-    )
+    script.write_text(f"with open({str(counter)!r}, 'a') as f:\n    f.write('run\\n')\n", encoding="utf-8")
     config = (
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n"
-        f"commands:\n  counted: \"{sys.executable} {script}\"\n"
+        f'commands:\n  counted: "{sys.executable} {script}"\n'
     )
     project_root = make_project(tmp_path, config=config)
     manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
-            "  - type: manual\n    check: \"the outcome is clear\"", "  - type: command\n    run: counted"
+            '  - type: manual\n    check: "the outcome is clear"', "  - type: command\n    run: counted"
         ),
         encoding="utf-8",
     )

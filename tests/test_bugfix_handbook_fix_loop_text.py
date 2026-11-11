@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-HANDBOOK = (
-    Path(__file__).resolve().parent.parent / "docs/handbook/recipes/bugfix.md"
-)
+HANDBOOK = Path(__file__).resolve().parent.parent / "docs/handbook/recipes/bugfix.md"
 
 
 def _review_section() -> str:

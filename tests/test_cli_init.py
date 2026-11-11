@@ -73,8 +73,7 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     # src/ccpr/data/hooks/registry.yml registers team-guard for PreToolUse.
     pretooluse_groups = settings["hooks"]["PreToolUse"]
     assert any(
-        group.get("matcher") == "Agent|Task"
-        and any(h["command"] == hook_command("team-guard") for h in group["hooks"])
+        group.get("matcher") == "Agent|Task" and any(h["command"] == hook_command("team-guard") for h in group["hooks"])
         for group in pretooluse_groups
     )
 
@@ -126,7 +125,11 @@ def _write_settings(project, data):
 def _legacy_hook_project(project):
     _write_settings(
         project,
-        {"hooks": {"PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": OLD_HOOK_COMMAND}]}]}},
+        {
+            "hooks": {
+                "PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": OLD_HOOK_COMMAND}]}]
+            }
+        },
     )
     return ".claude/settings.json", OLD_HOOK_COMMAND
 
@@ -142,7 +145,9 @@ def _legacy_allow_rule_project(project):
 
 
 def _legacy_submodule_project(project):
-    (project / ".gitmodules").write_text('[submodule ".ccpr"]\n\tpath = .ccpr\n\turl = https://example.invalid/ccpr.git\n')
+    (project / ".gitmodules").write_text(
+        '[submodule ".ccpr"]\n\tpath = .ccpr\n\turl = https://example.invalid/ccpr.git\n'
+    )
     return ".gitmodules", ".ccpr"
 
 
@@ -171,7 +176,11 @@ def test_init_on_a_project_with_a_legacy_entry_aborts_naming_it_and_writes_nothi
     assert result.returncode == 1, result.stderr
     findings = [line for line in result.stderr.splitlines() if file_name in line and entry in line]
     assert len(findings) == 1, result.stderr
-    procedure = [line for line in result.stderr.splitlines() if "settings.json" in line and "submodule" in line and "init" in line]
+    procedure = [
+        line
+        for line in result.stderr.splitlines()
+        if "settings.json" in line and "submodule" in line and "init" in line
+    ]
     assert len(procedure) == 1, result.stderr
     for shell_word in ("git ", "rm ", "sed ", "`"):
         assert shell_word not in procedure[0]
@@ -190,7 +199,9 @@ def test_init_on_a_project_without_legacy_entries_is_unaffected_by_the_detection
             "permissions": {"ask": ["Bash(ccpr decide:*)"]},
         },
     )
-    (project / ".gitmodules").write_text('[submodule "vendor"]\n\tpath = vendor\n\turl = https://example.invalid/v.git\n')
+    (project / ".gitmodules").write_text(
+        '[submodule "vendor"]\n\tpath = vendor\n\turl = https://example.invalid/v.git\n'
+    )
 
     result = run_ccpr("init", "--project", str(project), "--non-interactive")
 
@@ -248,7 +259,16 @@ def test_init_does_not_overwrite_a_same_name_file_outside_the_managed_block(tmp_
     assert own.read_text(encoding="utf-8") == "the project's own agent\n"
 
 
-BLANKET_CLAUDE_IGNORES = [".claude", ".claude/", "/.claude", "/.claude/", ".claude/*", ".claude/**", "/.claude/*", "/.claude/**"]
+BLANKET_CLAUDE_IGNORES = [
+    ".claude",
+    ".claude/",
+    "/.claude",
+    "/.claude/",
+    ".claude/*",
+    ".claude/**",
+    "/.claude/*",
+    "/.claude/**",
+]
 UNION_MERGE_LINE = ".claude/agent-memory/**/MEMORY.md merge=union"
 
 
@@ -650,7 +670,13 @@ def _project_with_settings(tmp_path, registry_text=None):
         (hooks_dir / "registry.yml").write_text(registry_text, encoding="utf-8")
     settings_path = project / ".claude" / "settings.json"
     settings_path.parent.mkdir(parents=True)
-    settings = {"hooks": {"PreToolUse": [{"matcher": "Agent|Task", "hooks": [{"type": "command", "command": hook_command("team-guard")}]}]}}
+    settings = {
+        "hooks": {
+            "PreToolUse": [
+                {"matcher": "Agent|Task", "hooks": [{"type": "command", "command": hook_command("team-guard")}]}
+            ]
+        }
+    }
     settings_path.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     return project, settings_path
 
@@ -671,10 +697,7 @@ def test_init_without_hook_registry_fails_and_writes_nothing(tmp_path):
 
     assert result.returncode == 1, result.stdout + result.stderr
     registry_path = ccpr_data_dir(project) / "hooks" / "registry.yml"
-    assert (
-        f"{registry_path}: {REGISTRY_MISSING_REASON}"
-        in result.stderr
-    )
+    assert f"{registry_path}: {REGISTRY_MISSING_REASON}" in result.stderr
     _assert_init_failed_without_writing(project, settings_path, settings_before, head_before)
 
 

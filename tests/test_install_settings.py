@@ -32,7 +32,7 @@ GUARD_COMMAND_TEMPLATE = (
     '(127 means ccpr is not on PATH); run ccpr --version to diagnose" >&2; exit 2; }}'
 )
 CONTEXT_COMMAND_TEMPLATE = (
-    'ccpr hook {name} 2>/dev/null || {{ rc=$?; '
+    "ccpr hook {name} 2>/dev/null || {{ rc=$?; "
     'echo "ccpr hook {name} failed with exit code $rc (127 means ccpr is not on PATH); '
     'run ccpr --version or reproduce with: ccpr hook {name} </dev/null" >&2; exit 1; }}'
 )
@@ -246,9 +246,7 @@ def test_shrinking_registry_removes_the_dropped_hook_but_keeps_foreign_ones(tmp_
     settings_path.parent.mkdir(parents=True)
     original = {
         "hooks": {
-            "PreToolUse": [
-                {"matcher": "Edit", "hooks": [{"type": "command", "command": "echo foreign", "timeout": 5}]}
-            ]
+            "PreToolUse": [{"matcher": "Edit", "hooks": [{"type": "command", "command": "echo foreign", "timeout": 5}]}]
         }
     }
     settings_path.write_text(json.dumps(original) + "\n", encoding="utf-8")
@@ -390,7 +388,9 @@ def test_a_command_with_a_trailing_newline_is_not_treated_as_ccprs_own(tmp_path)
 def test_a_guard_command_whose_message_names_another_hook_is_not_ccprs_own(tmp_path):
     settings_path = _settings_path(tmp_path)
     settings_path.parent.mkdir(parents=True)
-    odd = GUARD_COMMAND_TEMPLATE.format(name="team-guard").replace("echo \"ccpr hook team-guard", "echo \"ccpr hook other-guard")
+    odd = GUARD_COMMAND_TEMPLATE.format(name="team-guard").replace(
+        'echo "ccpr hook team-guard', 'echo "ccpr hook other-guard'
+    )
     assert odd != GUARD_COMMAND_TEMPLATE.format(name="team-guard")
     original = {
         "hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": odd, "timeout": 5}]}]}

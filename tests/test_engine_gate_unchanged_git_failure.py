@@ -32,9 +32,7 @@ def test_unknown_base_gives_an_error_result_not_a_pass(project, criterion_type):
 
 
 def test_read_only_check_with_an_unusable_baseline_gives_an_error_result(project):
-    run_state = SimpleNamespace(
-        phase="review", read_only_baseline=SimpleNamespace(phase="review", tree=UNKNOWN_BASE)
-    )
+    run_state = SimpleNamespace(phase="review", read_only_baseline=SimpleNamespace(phase="review", tree=UNKNOWN_BASE))
 
     result = gate._evaluate_read_only(run_state, project)
 
@@ -80,4 +78,3 @@ def test_a_keyboard_interrupt_is_not_swallowed(project, monkeypatch):
 
     with pytest.raises(KeyboardInterrupt):
         gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
-

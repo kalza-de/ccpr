@@ -172,8 +172,7 @@ def test_manifest_says_a_tracker_failure_of_the_reset_is_raised_last_and_names_i
     ending = _end_of_run_paragraph()
 
     assert (
-        "A tracker failure of that reset is raised last, after both closes, and names "
-        "`ccpr item set <id> --state open`"
+        "A tracker failure of that reset is raised last, after both closes, and names `ccpr item set <id> --state open`"
     ) in ending
 
 

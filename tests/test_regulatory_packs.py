@@ -112,9 +112,7 @@ def test_gate_rejects_an_in_team_judge_without_fresh():
     stale = ReviewCriterion(type="review", by=fresh.by, check=fresh.check, fresh=False)
 
     def evaluate(criterion):
-        return gate._evaluate_criterion(
-            "regulatory:gdpr[0]", criterion, None, None, None, team=security.team
-        )
+        return gate._evaluate_criterion("regulatory:gdpr[0]", criterion, None, None, None, team=security.team)
 
     assert evaluate(fresh).status == "pending"
     rejected = evaluate(stale)

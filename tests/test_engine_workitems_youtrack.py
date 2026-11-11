@@ -52,7 +52,12 @@ def _inward_subtask_link(parent_id):
     """
     return {
         "direction": "INWARD",
-        "linkType": {"name": "Subtask", "sourceToTarget": "parent for", "targetToSource": "subtask of", "directed": True},
+        "linkType": {
+            "name": "Subtask",
+            "sourceToTarget": "parent for",
+            "targetToSource": "subtask of",
+            "directed": True,
+        },
         "issues": [{"idReadable": parent_id}],
     }
 
@@ -66,7 +71,12 @@ def _outward_parent_for_link(child_id):
     """
     return {
         "direction": "OUTWARD",
-        "linkType": {"name": "Subtask", "sourceToTarget": "parent for", "targetToSource": "subtask of", "directed": True},
+        "linkType": {
+            "name": "Subtask",
+            "sourceToTarget": "parent for",
+            "targetToSource": "subtask of",
+            "directed": True,
+        },
         "issues": [{"idReadable": child_id}],
     }
 
@@ -83,14 +93,20 @@ def _depend_link(direction, *issue_ids):
     """
     return {
         "direction": direction,
-        "linkType": {"name": "Depend", "sourceToTarget": "is required for", "targetToSource": "depends on",
-                     "directed": True},
+        "linkType": {
+            "name": "Depend",
+            "sourceToTarget": "is required for",
+            "targetToSource": "depends on",
+            "directed": True,
+        },
         "issues": [{"idReadable": issue_id} for issue_id in issue_ids],
     }
 
 
 def _set_depend_link(issue, direction, issue_id, *, present):
-    entries = [link for link in issue["links"] if link["linkType"]["name"] == "Depend" and link["direction"] == direction]
+    entries = [
+        link for link in issue["links"] if link["linkType"]["name"] == "Depend" and link["direction"] == direction
+    ]
     ids = [i["idReadable"] for link in entries for i in link["issues"]]
     ids = [*ids, issue_id] if present and issue_id not in ids else [i for i in ids if present or i != issue_id]
     issue["links"] = [link for link in issue["links"] if link not in entries]
@@ -196,8 +212,13 @@ class _FakeYouTrack:
         self._next_id = 1
         self._next_internal_id = 1
         self.bundle_values = {"Fix versions": [], "Sprints": []}
-        self.custom_field_ids = {"Type": "pcf-type", "State": "pcf-state", "Priority": "pcf-priority",
-                                  "Fix versions": "pcf-fixversions", "Sprints": "pcf-sprints"}
+        self.custom_field_ids = {
+            "Type": "pcf-type",
+            "State": "pcf-state",
+            "Priority": "pcf-priority",
+            "Fix versions": "pcf-fixversions",
+            "Sprints": "pcf-sprints",
+        }
         # A real instance answers HTTP 400 "Element name should be unique" for
         # a bundle value that already exists (verified live); set True to
         # simulate a tracker that accepts duplicates.
@@ -307,9 +328,7 @@ class _FakeYouTrack:
 
         if method == "GET" and path == "/issues":
             query_text = unquote(params.get("query", ""))
-            project_filter = (
-                query_text.removeprefix("project: ") if query_text.startswith("project: ") else None
-            )
+            project_filter = query_text.removeprefix("project: ") if query_text.startswith("project: ") else None
             matching = [
                 issue
                 for issue in self.issues.values()
@@ -336,9 +355,7 @@ class _FakeYouTrack:
             # respond HTTP 400 "Invalid structure of entity id: <x>".
             given_project_id = (body.get("project") or {}).get("id")
             if given_project_id != self.project:
-                raise TransportError(
-                    f"POST {url}: HTTP 400 -- Invalid structure of entity id: {given_project_id}"
-                )
+                raise TransportError(f"POST {url}: HTTP 400 -- Invalid structure of entity id: {given_project_id}")
             item_id = f"TEST-{self._next_id}"
             self._next_id += 1
             issue = {
@@ -413,21 +430,27 @@ class _FakeYouTrack:
             return {}
 
         if method == "GET" and path == "/issueLinkTypes":
-            return self._respond([{"id": f"lt-{i}", "name": name} for i, name in enumerate(self.link_types)], fields_param)
+            return self._respond(
+                [{"id": f"lt-{i}", "name": name} for i, name in enumerate(self.link_types)], fields_param
+            )
 
         if method == "GET" and path in self._admin_project_paths("/customFields"):
             entries = [{"id": pcf_id, "field": {"name": name}} for name, pcf_id in self.custom_field_ids.items()]
             return self._respond(entries, fields_param)
 
-        if method == "GET" and path.endswith("/bundle/values") and any(
-            path.startswith(p + "/customFields/") for p in self._admin_project_paths()
+        if (
+            method == "GET"
+            and path.endswith("/bundle/values")
+            and any(path.startswith(p + "/customFields/") for p in self._admin_project_paths())
         ):
             pcf_id = path.rsplit("/customFields/", 1)[1].removesuffix("/bundle/values")
             field_name = next(name for name, id_ in self.custom_field_ids.items() if id_ == pcf_id)
             return self._respond(self.bundle_values.get(field_name, []), fields_param)
 
-        if method == "POST" and path.endswith("/bundle/values") and any(
-            path.startswith(p + "/customFields/") for p in self._admin_project_paths()
+        if (
+            method == "POST"
+            and path.endswith("/bundle/values")
+            and any(path.startswith(p + "/customFields/") for p in self._admin_project_paths())
         ):
             pcf_id = path.rsplit("/customFields/", 1)[1].removesuffix("/bundle/values")
             field_name = next(name for name, id_ in self.custom_field_ids.items() if id_ == pcf_id)
@@ -437,8 +460,10 @@ class _FakeYouTrack:
             existing.append(body)
             return self._respond(body, fields_param)
 
-        if method == "POST" and "/bundle/values/" in path and any(
-            path.startswith(p + "/customFields/") for p in self._admin_project_paths()
+        if (
+            method == "POST"
+            and "/bundle/values/" in path
+            and any(path.startswith(p + "/customFields/") for p in self._admin_project_paths())
         ):
             pcf_id, value_id = path.rsplit("/customFields/", 1)[1].split("/bundle/values/")
             field_name = next(name for name, id_ in self.custom_field_ids.items() if id_ == pcf_id)
@@ -475,9 +500,7 @@ def test_provider_requires_state_map():
 
 def test_provider_requires_priority_map():
     with pytest.raises(WorkItemValidationError, match="priority_map"):
-        YouTrackWorkItemProvider(
-            "/proj", make_config(priority_map=None), token="t", request_json=lambda *a, **k: None
-        )
+        YouTrackWorkItemProvider("/proj", make_config(priority_map=None), token="t", request_json=lambda *a, **k: None)
 
 
 @pytest.mark.parametrize(
@@ -498,9 +521,7 @@ def test_provider_rejects_a_map_with_duplicate_tracker_values(map_name, bad_map)
 def test_provider_rejects_resolved_mapped_to_the_tracker_value_of_done():
     bad_map = {**STATE_MAP, "resolved": "Fixed"}  # done is "Fixed"
     with pytest.raises(WorkItemValidationError, match="state_map"):
-        YouTrackWorkItemProvider(
-            "/proj", make_config(state_map=bad_map), token="t", request_json=lambda *a, **k: None
-        )
+        YouTrackWorkItemProvider("/proj", make_config(state_map=bad_map), token="t", request_json=lambda *a, **k: None)
 
 
 # -- depends_on -------------------------------------------------------------
@@ -1209,7 +1230,11 @@ def test_list_milestones_converts_a_release_date_to_iso(provider, fake):
 
 
 def test_list_milestones_reads_the_released_flag_of_a_fix_version(provider, fake):
-    fake.bundle_values["Fix versions"] = [{"name": "v1", "released": True}, {"name": "v2", "released": False}, {"name": "v3"}]
+    fake.bundle_values["Fix versions"] = [
+        {"name": "v1", "released": True},
+        {"name": "v2", "released": False},
+        {"name": "v3"},
+    ]
 
     released = {m.name: m.released for m in provider.list_milestones()}
 
@@ -1361,8 +1386,7 @@ def test_release_milestone_with_a_malformed_fix_version_answer_raises_work_item_
         malformed.release_milestone("v1")
 
     assert str(exc_info.value) == (
-        "unexpected response from the youtrack tracker: the 'Fix versions' bundle values "
-        "do not have the expected shape"
+        "unexpected response from the youtrack tracker: the 'Fix versions' bundle values do not have the expected shape"
     )
     assert fake.bundle_value_updates == []
 
@@ -1957,8 +1981,7 @@ def test_health_check_fails_naming_every_missing_required_field_with_the_hint_to
 
     assert health.ok is False
     assert health.detail == (
-        "youtrack project '0-0' has no custom field 'Type', 'Priority' -- "
-        "add the field to this project in youtrack"
+        "youtrack project '0-0' has no custom field 'Type', 'Priority' -- add the field to this project in youtrack"
     )
     assert "'State'" not in health.detail
     assert "add" in health.detail
@@ -2038,17 +2061,14 @@ def _provider_whose_listing_raises(fake, tmp_path, error):
 
 
 @pytest.mark.parametrize("status", [401, 403])
-def test_health_check_stays_ok_and_says_the_fields_were_not_checked_when_the_listing_is_refused(
-    fake, tmp_path, status
-):
+def test_health_check_stays_ok_and_says_the_fields_were_not_checked_when_the_listing_is_refused(fake, tmp_path, status):
     refused = _provider_whose_listing_raises(fake, tmp_path, AuthError(f"authentication failed (HTTP {status})"))
 
     health = refused.health_check()
 
     assert health.ok is True
     assert health.detail == (
-        "connected as test-user; project custom fields not checked: "
-        "the token has no permission to list them"
+        "connected as test-user; project custom fields not checked: the token has no permission to list them"
     )
 
 
@@ -2086,9 +2106,7 @@ def test_health_check_still_fails_when_the_field_listing_has_a_bad_shape(fake, t
     assert odd.health_check().ok is False
 
 
-@pytest.mark.parametrize(
-    "error", [AuthError("authentication failed (HTTP 403)"), TransportError("connection refused")]
-)
+@pytest.mark.parametrize("error", [AuthError("authentication failed (HTTP 403)"), TransportError("connection refused")])
 def test_a_tracker_that_cannot_be_used_is_reported_with_the_unusable_prefix_once(fake, tmp_path, monkeypatch, error):
     from ccpr.engine import workitems
     from ccpr.schema.config import WorkItemsConfig
@@ -2246,9 +2264,7 @@ def test_propose_mappings_rejects_a_malformed_project_shape_before_any_request(f
     assert fake.seen_urls == []
 
 
-def test_propose_mappings_refuses_an_unsafe_base_url_without_sending_anything(
-    fake, filed_token, tmp_path, monkeypatch
-):
+def test_propose_mappings_refuses_an_unsafe_base_url_without_sending_anything(fake, filed_token, tmp_path, monkeypatch):
     # Plain http to a public host in the instance's entry: resolve_token() raises
     # CredentialsError, surfaced as a WorkItemError that never holds the token.
     credentials_file = tmp_path / "cfg" / "credentials.yml"
@@ -2438,7 +2454,9 @@ def test_the_sprint_field_name_comes_from_the_config(fake, tmp_path):
         tmp_path, make_config(sprint_field="Iterations"), token=fake.token, request_json=fake
     )
     fake.seed_issue("TEST-1", **_fields_with_sprints("TESTPROJ Sprint 1", field_name="Iterations"))
-    fake.seed_issue("TEST-2", **_fields_with_sprints("TESTPROJ Sprint 1", "TESTPROJ Sprint 2"))  # default field: ignored
+    fake.seed_issue(
+        "TEST-2", **_fields_with_sprints("TESTPROJ Sprint 1", "TESTPROJ Sprint 2")
+    )  # default field: ignored
 
     assert custom.get_item("TEST-1").fields.sprint == "TESTPROJ Sprint 1"
     assert custom.get_item("TEST-2").fields.sprint is None
@@ -2591,8 +2609,9 @@ def test_create_next_sprint_does_not_retry_a_failure_that_is_not_a_name_clash(pr
             raise TransportError("POST: HTTP 500")
         return fake(url, token=token, method=method, body=body, timeout=timeout)
 
-    failing = YouTrackWorkItemProvider(provider._project_root, make_config(), token=fake.token,
-                                       request_json=failing_request)
+    failing = YouTrackWorkItemProvider(
+        provider._project_root, make_config(), token=fake.token, request_json=failing_request
+    )
 
     with pytest.raises(WorkItemError, match="500"):
         failing.create_next_sprint()
@@ -3000,7 +3019,9 @@ def test_propose_mappings_with_an_instance_uses_the_locally_stored_host(fake, in
     fake.bundle_values["State"] = []
     fake.bundle_values["Priority"] = []
 
-    proposal = propose_mappings(instance_credentials, make_config(type_map=None, state_map=None, priority_map=None), request_json=fake)
+    proposal = propose_mappings(
+        instance_credentials, make_config(type_map=None, state_map=None, priority_map=None), request_json=fake
+    )
 
     assert proposal["type_map"] == {"epic": "Epic"}
     assert all(url.startswith("https://youtrack.invalid/api/") for url in fake.seen_urls)
@@ -3065,7 +3086,16 @@ def test_propose_mappings_adds_the_default_type_values_the_tracker_has_in_table_
     _our_tracker_bundles(fake)
     fake.bundle_values["Type"] = [
         {"name": n}
-        for n in ("Performance Problem", "Usability Problem", "Exception", "Cosmetics", "Bug", "Feature", "Task", "Epic")
+        for n in (
+            "Performance Problem",
+            "Usability Problem",
+            "Exception",
+            "Cosmetics",
+            "Bug",
+            "Feature",
+            "Task",
+            "Epic",
+        )
     ]
 
     proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
@@ -3089,7 +3119,9 @@ def test_propose_mappings_does_not_propose_a_default_the_tracker_lacks(fake, fil
     assert proposal["state_map"] == {"done": "Done"}
     assert proposal["priority_map"] == {"medium": "Normal"}
     assert proposal["defaults"] == {
-        "type_map": {}, "state_map": {}, "priority_map": {"medium": ["Normal"]},
+        "type_map": {},
+        "state_map": {},
+        "priority_map": {"medium": ["Normal"]},
     }
 
 
@@ -3099,7 +3131,10 @@ def test_propose_mappings_reports_which_entries_came_from_the_default_table(fake
     proposal = propose_mappings(filed_token, _unmapped_config(), request_json=fake)
 
     assert proposal["defaults"]["priority_map"] == {
-        "critical": ["Show-stopper"], "high": ["Major"], "medium": ["Normal"], "low": ["Minor"],
+        "critical": ["Show-stopper"],
+        "high": ["Major"],
+        "medium": ["Normal"],
+        "low": ["Minor"],
     }
     assert proposal["defaults"]["state_map"] == {"open": ["Backlog"], "wont-do": ["Cancelled"]}
     assert proposal["defaults"]["type_map"] == {"story": ["Feature"], "bug": ["Cosmetics"]}
@@ -3162,9 +3197,7 @@ def test_a_proposal_with_list_entries_reads_every_tracker_value_back_and_writes_
         "state_map": _complete_with_unplaced_values(
             proposal["state_map"], ["open", "ready", "in-progress", "done", "wont-do"]
         ),
-        "priority_map": _complete_with_unplaced_values(
-            proposal["priority_map"], ["critical", "high", "medium", "low"]
-        ),
+        "priority_map": _complete_with_unplaced_values(proposal["priority_map"], ["critical", "high", "medium", "low"]),
     }
     config = make_config(**maps)
     provider_ = YouTrackWorkItemProvider(tmp_path, config, token=fake.token, request_json=fake)

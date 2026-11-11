@@ -15,7 +15,4 @@ def test_gitattributes_forces_lf_line_endings_for_all_text_files():
 
     lines = [line.strip() for line in content.splitlines() if line.strip()]
 
-    assert any(
-        line.startswith("*") and "text=auto" in line and "eol=lf" in line
-        for line in lines
-    )
+    assert any(line.startswith("*") and "text=auto" in line and "eol=lf" in line for line in lines)

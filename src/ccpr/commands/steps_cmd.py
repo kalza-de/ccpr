@@ -55,5 +55,7 @@ def run_outcome(argv):
 
 
 STEP_SUBCOMMANDS = (
-    context.Subcommand("done", "record that a step of the current phase is done (one commit)", _configure_step_done, _run_step_done),
+    context.Subcommand(
+        "done", "record that a step of the current phase is done (one commit)", _configure_step_done, _run_step_done
+    ),
 )

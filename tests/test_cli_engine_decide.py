@@ -48,9 +48,7 @@ def test_decide_pass_with_conditions_requires_an_item(tmp_path):
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)
 
-    result = run_ccpr(
-        project_root, "decide", _open_decision_id(project_root), "pass-with-conditions"
-    )
+    result = run_ccpr(project_root, "decide", _open_decision_id(project_root), "pass-with-conditions")
 
     assert result.returncode == 2
 
@@ -75,9 +73,7 @@ def test_decide_rejects_item_on_an_option_other_than_pass_with_conditions(tmp_pa
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)
 
-    result = run_ccpr(
-        project_root, "decide", _open_decision_id(project_root), "retry", "--item", "IC-1"
-    )
+    result = run_ccpr(project_root, "decide", _open_decision_id(project_root), "retry", "--item", "IC-1")
 
     assert result.returncode == 2
     assert "--item" in result.stderr
@@ -87,7 +83,15 @@ def test_decide_pass_with_conditions_advances_and_records_the_linked_item(tmp_pa
     project_root = make_project(tmp_path)
     _fail_triage_gate_three_times(project_root)
     added = run_ccpr(
-        project_root, "item", "add", "--title", "add a regression test", "--type", "task", "--priority", "medium",
+        project_root,
+        "item",
+        "add",
+        "--title",
+        "add a regression test",
+        "--type",
+        "task",
+        "--priority",
+        "medium",
         "--json",
     )
     item_id = json.loads(added.stdout)["fields"]["id"]
@@ -167,9 +171,7 @@ def test_decide_gate_decision_with_an_unknown_run_id_is_a_clean_engine_error(tmp
     project_root = make_project(tmp_path)
     run_ccpr(project_root, "runs", "start", "bugfix")
 
-    result = run_ccpr(
-        project_root, "decide", "some-decision", "retry", "--run", "does-not-exist"
-    )
+    result = run_ccpr(project_root, "decide", "some-decision", "retry", "--run", "does-not-exist")
 
     assert result.returncode == 1
     assert "Traceback" not in result.stderr
@@ -229,7 +231,10 @@ def test_decide_abort_json_on_the_sprint_branch_names_the_second_close(tmp_path)
     payload = json.loads(result.stdout)
     assert payload["closed"] is True
     assert payload["sprint_close"] == {
-        "branch": "sprint/Sprint-1", "base": base, "branch_kept": True, "base_skipped": None,
+        "branch": "sprint/Sprint-1",
+        "base": base,
+        "branch_kept": True,
+        "base_skipped": None,
     }
 
 

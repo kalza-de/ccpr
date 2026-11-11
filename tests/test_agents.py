@@ -90,8 +90,7 @@ def test_bash_tool_is_exactly_on_the_four_designated_roles():
         should_have_bash = agent.name in BASH_ROLES
 
         assert has_bash == should_have_bash, (
-            f"{agent.name}: Bash tool presence {has_bash} does not match "
-            f"policy (should have Bash: {should_have_bash})"
+            f"{agent.name}: Bash tool presence {has_bash} does not match policy (should have Bash: {should_have_bash})"
         )
 
 
@@ -108,8 +107,7 @@ def test_non_bash_agents_never_instruct_bash_usage():
         for line in text.splitlines():
             if "bash" in line.lower():
                 assert "no bash" in line.lower(), (
-                    f"{agent.name}: unexpected Bash mention without a "
-                    f"'no Bash' disclaimer: {line!r}"
+                    f"{agent.name}: unexpected Bash mention without a 'no Bash' disclaimer: {line!r}"
                 )
 
 
@@ -137,9 +135,7 @@ def test_every_body_has_the_common_operating_rules_section():
 def test_every_description_is_short_with_no_example_block():
     for path in _agent_files():
         agent = _load(path).document
-        assert len(agent.description) <= 300, (
-            f"{agent.name}: description is {len(agent.description)} chars (max 300)"
-        )
+        assert len(agent.description) <= 300, f"{agent.name}: description is {len(agent.description)} chars (max 300)"
         assert "<example" not in agent.description.lower(), (
             f"{agent.name}: description still contains an <example> block"
         )

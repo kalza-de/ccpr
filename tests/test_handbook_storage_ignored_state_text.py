@@ -49,6 +49,7 @@ def test_the_section_says_the_refusal_holds_also_when_there_is_nothing_new_to_co
     section = _written_and_committed_section()
     sentence = _ignored_sentence()
 
-    assert section.index(sentence) + len(sentence) == section.index(
-        "This holds also when the command has nothing new to commit."
-    ) - 1
+    assert (
+        section.index(sentence) + len(sentence)
+        == section.index("This holds also when the command has nothing new to commit.") - 1
+    )

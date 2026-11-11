@@ -134,7 +134,9 @@ def test_gate_pass_commits_an_output_declared_only_by_a_step(tmp_path):
     project_root = make_project(tmp_path)
     step_file = ccpr_data_dir(project_root) / "phases" / "triage" / "investigate.md"
     step_file.write_text(
-        step_file.read_text(encoding="utf-8").replace("agent: dev\n", "agent: dev\noutputs:\n  - docs/step-only.md\n", 1),
+        step_file.read_text(encoding="utf-8").replace(
+            "agent: dev\n", "agent: dev\noutputs:\n  - docs/step-only.md\n", 1
+        ),
         encoding="utf-8",
     )
     run_ccpr(project_root, "runs", "start", "bugfix")

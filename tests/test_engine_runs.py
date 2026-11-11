@@ -244,9 +244,7 @@ def test_start_accepts_a_work_item_when_mode_is_required(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="required")
     item_id = make_work_item(project, type="bug")
 
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert state.work_item == item_id
 
@@ -287,9 +285,7 @@ def test_start_refuses_an_optional_work_item_omitted_when_the_dod_needs_an_epic(
     assert runs.list_open(project).runs == []
 
 
-def test_start_at_a_later_phase_ignores_an_epic_done_criterion_on_a_skipped_earlier_phase(
-    project, ccpr_root
-):
+def test_start_at_a_later_phase_ignores_an_epic_done_criterion_on_a_skipped_earlier_phase(project, ccpr_root):
     """Regression (IC-17 fix pass #2, item 4): the optional-mode guard
     used to scan *every* phase's `exit` criteria regardless of where a
     mid-flow `start(start_phase=...)` actually begins -- a criterion
@@ -340,9 +336,7 @@ def test_start_refuses_a_non_epic_work_item_when_a_reachable_criterion_needs_an_
     item_id = make_work_item(project, type="story")
 
     with pytest.raises(runs.WorkItemNotAllowedError):
-        runs.start(
-            resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-        )
+        runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert runs.list_open(project).runs == []
 
@@ -357,9 +351,7 @@ def test_start_accepts_an_epic_work_item_when_a_reachable_criterion_needs_an_epi
     )
     item_id = make_work_item(project, type="epic")
 
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert state.work_item == item_id
 
@@ -410,15 +402,11 @@ def test_start_raises_when_the_work_item_does_not_exist(project, ccpr_root):
 
 
 def test_start_rejects_a_work_item_whose_type_the_recipe_does_not_allow(project, ccpr_root):
-    resolution = make_resolution(
-        "bugfix", ["p5-implementation"], work_item_mode="optional", work_item_types=["bug"]
-    )
+    resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional", work_item_types=["bug"])
     item_id = make_work_item(project, type="task")
 
     with pytest.raises(runs.WorkItemNotAllowedError):
-        runs.start(
-            resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-        )
+        runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert runs.list_open(project).runs == []
 
@@ -427,9 +415,7 @@ def test_start_accepts_any_work_item_type_when_the_recipe_declares_no_restrictio
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional", work_item_types=None)
     item_id = make_work_item(project, type="epic")
 
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert state.work_item == item_id
 
@@ -440,9 +426,7 @@ def test_start_rejects_a_work_item_that_is_already_closed(project, ccpr_root, cl
     item_id = make_work_item(project, state=closed_state)
 
     with pytest.raises(runs.WorkItemClosedError):
-        runs.start(
-            resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-        )
+        runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert runs.list_open(project).runs == []
 
@@ -451,17 +435,13 @@ def test_start_mirrors_an_open_work_item_to_in_progress(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
 
-    runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     provider = workitems.FilesWorkItemProvider(project)
     assert provider.get_item(item_id).fields.state == "in-progress"
 
 
-def test_start_raises_a_loud_mirror_error_when_marking_the_work_item_in_progress_fails(
-    project, ccpr_root, monkeypatch
-):
+def test_start_raises_a_loud_mirror_error_when_marking_the_work_item_in_progress_fails(project, ccpr_root, monkeypatch):
     """The run's own file/commit is the primary side effect and is
     already done by the time the mirror runs (see runs.start()'s
     docstring) -- a mirror failure must still surface loudly, not get
@@ -479,9 +459,7 @@ def test_start_raises_a_loud_mirror_error_when_marking_the_work_item_in_progress
     monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: real_provider)
 
     with pytest.raises(runs.WorkItemMirrorError) as excinfo:
-        runs.start(
-            resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-        )
+        runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     # The run itself was created despite the mirror failure -- see the
     # docstring's rationale for why this is the accepted trade-off.
@@ -505,9 +483,7 @@ def test_start_raises_when_the_work_items_tracker_is_unreachable(project, ccpr_r
     monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: _UnreachableProvider())
 
     with pytest.raises(runs.WorkItemUnavailableError):
-        runs.start(
-            resolution, "bugfix", project, work_item="wi-000000", work_items_config=FILES_WORK_ITEMS_CONFIG
-        )
+        runs.start(resolution, "bugfix", project, work_item="wi-000000", work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert runs.list_open(project).runs == []
 
@@ -839,9 +815,7 @@ def test_close_raises_run_not_found_for_a_missing_run(project):
 def test_close_with_mirror_done_sets_the_work_item_to_done(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     runs.close(project, state.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
 
@@ -852,9 +826,7 @@ def test_close_with_mirror_done_sets_the_work_item_to_done(project, ccpr_root):
 def test_close_with_mirror_open_resets_the_work_item_to_open(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     runs.close(project, state.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
 
@@ -868,9 +840,7 @@ def test_ending_one_of_two_runs_on_the_same_item_opens_the_item(project, ccpr_ro
     """
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    first = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    first = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     runs.close(project, first.run, "aborted", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="open")
@@ -890,12 +860,8 @@ def test_close_with_mirror_open_never_reopens_an_item_already_marked_done(projec
     """
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    first = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
-    second = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    first = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
+    second = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     runs.close(project, first.run, "done", work_items_config=FILES_WORK_ITEMS_CONFIG, mirror="done")
     provider = workitems.FilesWorkItemProvider(project)
     assert provider.get_item(item_id).fields.state == "done"
@@ -924,9 +890,7 @@ def test_close_without_a_mirror_request_never_touches_the_work_item(project, ccp
     """
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     runs.close(project, state.run, "done")
 
@@ -937,9 +901,7 @@ def test_close_without_a_mirror_request_never_touches_the_work_item(project, ccp
 def test_close_raises_when_a_referenced_work_item_has_no_work_items_config(project, ccpr_root):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     with pytest.raises(runs.WorkItemConfigMissingError):
         runs.close(project, state.run, "done", mirror="done")
@@ -957,14 +919,10 @@ def test_close_reports_an_incomplete_provider_config_the_same_way_as_an_unreacha
 
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     with pytest.raises(runs.WorkItemUnavailableError):
-        runs.close(
-            project, state.run, "done", work_items_config=WorkItemsConfig(provider="youtrack"), mirror="done"
-        )
+        runs.close(project, state.run, "done", work_items_config=WorkItemsConfig(provider="youtrack"), mirror="done")
 
 
 def test_close_raises_a_loud_mirror_error_when_updating_the_work_item_fails(project, ccpr_root, monkeypatch):
@@ -975,9 +933,7 @@ def test_close_raises_a_loud_mirror_error_when_updating_the_work_item_fails(proj
     """
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     real_provider = workitems.FilesWorkItemProvider(project)
 
@@ -1011,9 +967,7 @@ def test_start_mirror_error_names_no_planning_agent_as_able_to_run_the_repair(pr
     monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: real_provider)
 
     with pytest.raises(runs.WorkItemMirrorError) as excinfo:
-        runs.start(
-            resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-        )
+        runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert "in-progress and assigning it to you failed" in str(excinfo.value)
     assert "planning agent" not in str(excinfo.value)
@@ -1022,9 +976,7 @@ def test_start_mirror_error_names_no_planning_agent_as_able_to_run_the_repair(pr
 def test_close_mirror_error_names_no_planning_agent_as_able_to_run_the_repair(project, ccpr_root, monkeypatch):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     real_provider = workitems.FilesWorkItemProvider(project)
 
     def _boom(item_id, new_state):
@@ -1046,9 +998,7 @@ def test_close_says_the_run_is_closed_and_names_the_item_set_way_out_when_the_it
 ):
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state=start_state)
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     hook = project / ".git" / "hooks" / "pre-commit"
     hook.write_text(f"#!/bin/sh\n! git diff --cached --name-only | grep -q {item_id}\n")
     hook.chmod(0o755)
@@ -1311,13 +1261,17 @@ def test_a_failing_restore_does_not_hide_the_commit_error(project, ccpr_root, mo
         raise OSError("the restore error")
 
     monkeypatch.setattr(runs.gitops, "commit_only", _commit_fails)
-    monkeypatch.setattr(runs.atomic, "write_atomic", lambda path, text, *a, **k: _restore_fails() if "milestone: null" in text else None)
+    monkeypatch.setattr(
+        runs.atomic, "write_atomic", lambda path, text, *a, **k: _restore_fails() if "milestone: null" in text else None
+    )
 
     with pytest.raises(gitops.GitError, match="the commit error"):
         runs.update(project, state.run, "test", milestone="write-tests")
 
 
-def test_a_start_interrupted_after_its_commit_went_through_keeps_the_committed_run_file(project, ccpr_root, monkeypatch):
+def test_a_start_interrupted_after_its_commit_went_through_keeps_the_committed_run_file(
+    project, ccpr_root, monkeypatch
+):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     real_commit_only = gitops.commit_only
 
@@ -1470,8 +1424,15 @@ def test_start_rejects_start_iteration_for_a_non_repeating_phase(project, ccpr_r
 
 def _state_for(recipe_id):
     return lambda run_id: RunState(
-        run=run_id, status="open", recipe=recipe_id, recipe_version=1, ccpr_ref="abc", phase="triage",
-        iteration=0, gate_attempts=0, decisions=[]
+        run=run_id,
+        status="open",
+        recipe=recipe_id,
+        recipe_version=1,
+        ccpr_ref="abc",
+        phase="triage",
+        iteration=0,
+        gate_attempts=0,
+        decisions=[],
     )
 
 
@@ -1524,9 +1485,7 @@ def test_start_accepts_a_work_item_when_mode_is_later(project, ccpr_root):
     resolution = make_resolution("planning", ["p0"], work_item_mode="later")
     item_id = make_work_item(project, type="epic")
 
-    state = runs.start(
-        resolution, "planning", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "planning", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
     assert state.work_item == item_id
 
@@ -1557,9 +1516,7 @@ def _start_later_run(project, ccpr_root, **resolution_kwargs):
 
 
 def _bind(resolution, project, run_id, item_id):
-    return runs.bind_work_item(
-        resolution, project, run_id, item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    return runs.bind_work_item(resolution, project, run_id, item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
 
 
 def test_bind_records_the_work_item_in_the_run_file_and_commits_the_boundary(project, ccpr_root):
@@ -1570,7 +1527,10 @@ def test_bind_records_the_work_item_in_the_run_file_and_commits_the_boundary(pro
 
     assert bound.work_item == item_id
     assert runs.load_run(project, state.run).work_item == item_id
-    assert git(project, "log", "--format=%s", "--grep", f"{state.run} bind", "-1").strip() == f"chore(ccpr): {state.run} bind"
+    assert (
+        git(project, "log", "--format=%s", "--grep", f"{state.run} bind", "-1").strip()
+        == f"chore(ccpr): {state.run} bind"
+    )
     assert git(project, "status", "--porcelain", "--", f".ccpr-state/runs/{state.run}.md").strip() == ""
 
 
@@ -1607,7 +1567,11 @@ def test_bind_is_refused_when_the_recipe_mode_is_not_later(project, ccpr_root, m
     resolution = make_resolution("planning", ["p0"], work_item_mode=mode)
     item_id = make_work_item(project, type="epic")
     state = runs.start(
-        resolution, "planning", project, work_item=item_id if mode == "required" else None, work_items_config=FILES_WORK_ITEMS_CONFIG,
+        resolution,
+        "planning",
+        project,
+        work_item=item_id if mode == "required" else None,
+        work_items_config=FILES_WORK_ITEMS_CONFIG,
     )
     other_id = make_work_item(project, type="epic")
 
@@ -1620,9 +1584,7 @@ def test_bind_is_refused_when_the_recipe_mode_is_not_later(project, ccpr_root, m
 def test_bind_is_refused_when_the_run_already_has_a_work_item(project, ccpr_root):
     resolution = make_resolution("planning", ["p0"], work_item_mode="later")
     first_id = make_work_item(project, type="epic")
-    state = runs.start(
-        resolution, "planning", project, work_item=first_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "planning", project, work_item=first_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     second_id = make_work_item(project, type="epic")
 
     with pytest.raises(runs.WorkItemModeError, match="already"):
@@ -1698,9 +1660,7 @@ def test_bind_for_an_unknown_run_raises_run_not_found(project, ccpr_root):
         _bind(resolution, project, "planning-ffff", "EPIC-1")
 
 
-def test_bind_raises_a_loud_mirror_error_but_keeps_the_binding_when_the_tracker_fails(
-    project, ccpr_root, monkeypatch
-):
+def test_bind_raises_a_loud_mirror_error_but_keeps_the_binding_when_the_tracker_fails(project, ccpr_root, monkeypatch):
     resolution, state = _start_later_run(project, ccpr_root)
     item_id = make_work_item(project, type="epic")
     real_provider = workitems.FilesWorkItemProvider(project)
@@ -2002,7 +1962,10 @@ def test_start_sprint_returns_the_recorded_sprint_even_after_the_gate_has_passed
 def test_start_sprint_is_refused_while_a_decision_is_open(project, ccpr_root):
     resolution, state = _start_sprint_run(project, ccpr_root)
     runs.update(
-        project, state.run, "test", decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open", kind="repeat")]
+        project,
+        state.run,
+        "test",
+        decisions=[Decision(id="d1", question="q?", options=["a", "b"], state="open", kind="repeat")],
     )
 
     with pytest.raises(runs.SprintNotAllowedError, match="decision"):
@@ -2035,7 +1998,10 @@ def test_start_sprint_commits_the_run_file_on_the_sprint_branch_and_not_on_the_b
 
     _start_sprint(resolution, project, state.run, project_key="APP")
 
-    assert git(project, "log", "-1", "--format=%s", "sprint/APP-Sprint-1", "--").strip() == f"chore(ccpr): {state.run} sprint"
+    assert (
+        git(project, "log", "-1", "--format=%s", "sprint/APP-Sprint-1", "--").strip()
+        == f"chore(ccpr): {state.run} sprint"
+    )
     assert "sprint: APP Sprint 1" in _run_file_on(project, "sprint/APP-Sprint-1", state.run)
     assert "sprint: APP Sprint 1" not in _run_file_on(project, base, state.run)
     assert "sprint_base: null" in _run_file_on(project, base, state.run)
@@ -2048,7 +2014,9 @@ def test_start_sprint_starts_the_branch_at_the_head_it_was_called_on(project, cc
     _start_sprint(resolution, project, state.run, project_key="APP")
 
     assert gitops.is_ancestor(project, head, "sprint/APP-Sprint-1")
-    first_on_the_branch = git(project, "rev-list", "--parents", "--reverse", f"{head}..sprint/APP-Sprint-1").splitlines()[0]
+    first_on_the_branch = git(
+        project, "rev-list", "--parents", "--reverse", f"{head}..sprint/APP-Sprint-1"
+    ).splitlines()[0]
     assert first_on_the_branch.split()[1:] == [head]
 
 
@@ -2093,9 +2061,7 @@ def test_start_sprint_with_the_youtrack_provider_creates_the_branch_and_records_
     assert runs.load_run(project, state.run).sprint_base == base
 
 
-def test_start_sprint_that_cannot_return_to_the_base_names_the_branch_and_the_way_out(
-    project, ccpr_root, monkeypatch
-):
+def test_start_sprint_that_cannot_return_to_the_base_names_the_branch_and_the_way_out(project, ccpr_root, monkeypatch):
     resolution, state = _start_sprint_run(project, ccpr_root)
     base = gitops.current_branch(project)
     real_run = gitops.run
@@ -2221,7 +2187,9 @@ def _conflict_marked(text, *, around_whole_file):
     if around_whole_file:
         return f"<<<<<<< HEAD\n{text}=======\n{text.replace('open', 'closed', 1)}>>>>>>> other\n"
     lines = text.splitlines(keepends=True)
-    return "".join([lines[0], "<<<<<<< HEAD\n", lines[1], "=======\n", "run: other-1111\n", ">>>>>>> other\n", *lines[2:]])
+    return "".join(
+        [lines[0], "<<<<<<< HEAD\n", lines[1], "=======\n", "run: other-1111\n", ">>>>>>> other\n", *lines[2:]]
+    )
 
 
 @pytest.fixture(params=[True, False], ids=["whole-file", "inside-frontmatter"])

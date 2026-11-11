@@ -27,9 +27,7 @@ def test_valid_pack_loads_without_issues():
     assert instance.criteria == [
         RegulatoryCriterionEntry(
             tags=["data-handling"],
-            criterion=ManualCriterion(
-                type="manual", check="personal data processing is documented"
-            ),
+            criterion=ManualCriterion(type="manual", check="personal data processing is documented"),
         )
     ]
 

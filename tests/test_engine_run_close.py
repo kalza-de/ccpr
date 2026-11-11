@@ -33,7 +33,9 @@ def ccpr_root(tmp_path):
 
 @pytest.fixture
 def resolution():
-    return make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]}, outcomes={"fix": {"done": "continue"}})
+    return make_resolution(
+        "bugfix", ["fix"], step_groups={"fix": [["implement"]]}, outcomes={"fix": {"done": "continue"}}
+    )
 
 
 @pytest.fixture
@@ -157,7 +159,9 @@ def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resoluti
 # -- a run file that is not what HEAD holds is an issue, not a run ---------------
 
 
-def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(project, ccpr_root, resolution):
+def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(
+    project, ccpr_root, resolution
+):
     state = runs.start(resolution, "bugfix", project)
     path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
     path.write_text(path.read_text() + "Body text added by hand.\n")
@@ -167,4 +171,3 @@ def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrit
     assert [r.run for r in result.runs] == [state.run]
     assert result.issues == []
     assert runs.load_run(project, state.run).run == state.run  # the very same verdict from the verified read
-

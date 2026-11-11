@@ -107,13 +107,10 @@ def _validate_shape(payload, required_fields):
             raise GuardFailedClosed(f"missing required field {field_name!r}")
         value = payload[field_name]
         # isinstance(True, int) is True; a bool must not satisfy an int field.
-        type_ok = isinstance(value, expected_type) and not (
-            expected_type is int and isinstance(value, bool)
-        )
+        type_ok = isinstance(value, expected_type) and not (expected_type is int and isinstance(value, bool))
         if not type_ok:
             raise GuardFailedClosed(
-                f"field {field_name!r}: expected {expected_type.__name__}, "
-                f"got {type(value).__name__}"
+                f"field {field_name!r}: expected {expected_type.__name__}, got {type(value).__name__}"
             )
 
 
@@ -157,9 +154,7 @@ def run_guard(
         _validate_shape(payload, required_fields)
         decision = decide(payload)
         if not isinstance(decision, Decision):
-            raise GuardFailedClosed(
-                f"guard returned {type(decision).__name__}, expected Decision"
-            )
+            raise GuardFailedClosed(f"guard returned {type(decision).__name__}, expected Decision")
 
         if decision.allowed:
 

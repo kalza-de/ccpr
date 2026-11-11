@@ -201,7 +201,10 @@ def resolve_token(instance, *, path=None, project_root=None):
     entry = _entry_for(credentials_file, instance)
     target = Path(path) if path is not None else credentials_path()
     if entry is None:
-        return None, f"no credentials for {label}; run `ccpr config write --answers <file>` to add them (checked {target})"
+        return (
+            None,
+            f"no credentials for {label}; run `ccpr config write --answers <file>` to add them (checked {target})",
+        )
 
     base_url = entry.base_url
     problem = base_url_shape_problem(base_url)

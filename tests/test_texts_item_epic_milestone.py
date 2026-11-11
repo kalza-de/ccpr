@@ -63,8 +63,7 @@ def test_sight_proposes_none_for_both_and_asks_nothing_when_there_is_no_choice()
     text = SIGHT_2()
 
     assert (
-        "With no open epic and no unreleased milestone it proposes `none` for both and asks nothing about them."
-        in text
+        "With no open epic and no unreleased milestone it proposes `none` for both and asks nothing about them." in text
     )
 
 
@@ -161,7 +160,9 @@ def test_reproduce_reads_the_open_epics_and_the_unreleased_milestones_from_the_l
 def test_reproduce_proposes_none_for_both_and_asks_nothing_when_there_is_no_choice():
     text = _change_request_bullet()
 
-    assert "With no open epic and no unreleased milestone it proposes `none` for both and asks nothing about them." in text
+    assert (
+        "With no open epic and no unreleased milestone it proposes `none` for both and asks nothing about them." in text
+    )
 
 
 def test_reproduce_adds_the_flags_only_for_a_value_the_user_chose():

@@ -33,9 +33,7 @@ def test_normal_text_is_printed_and_exit_code_is_zero():
     def build(payload):
         return ContextResult(text=f"[ccpr] hello {payload['session_id']}")
 
-    exit_code = run_context_hook(
-        build, name="fixture", stdin=_stdin({"session_id": "abc"}), stdout=stdout
-    )
+    exit_code = run_context_hook(build, name="fixture", stdin=_stdin({"session_id": "abc"}), stdout=stdout)
 
     assert exit_code == 0
     assert stdout.getvalue().strip() == "[ccpr] hello abc"
@@ -216,7 +214,11 @@ def test_env_updates_reject_an_unsafe_variable_name_but_still_print_text(tmp_pat
         return ContextResult(text="[ccpr] ok", env_updates={"NOT VALID; rm -rf /": "x"})
 
     exit_code = run_context_hook(
-        build, name="fixture", stdin=_stdin({"session_id": "sess-123"}), stdout=stdout, env={"CLAUDE_ENV_FILE": str(env_file)}
+        build,
+        name="fixture",
+        stdin=_stdin({"session_id": "sess-123"}),
+        stdout=stdout,
+        env={"CLAUDE_ENV_FILE": str(env_file)},
     )
 
     assert exit_code == 0
@@ -241,7 +243,11 @@ def test_env_updates_reject_a_trailing_newline_variable_name(tmp_path):
         return ContextResult(text="[ccpr] ok", env_updates={"CCPR_SESSION_ID\n": "x"})
 
     exit_code = run_context_hook(
-        build, name="fixture", stdin=_stdin({"session_id": "sess-123"}), stdout=stdout, env={"CLAUDE_ENV_FILE": str(env_file)}
+        build,
+        name="fixture",
+        stdin=_stdin({"session_id": "sess-123"}),
+        stdout=stdout,
+        env={"CLAUDE_ENV_FILE": str(env_file)},
     )
 
     assert exit_code == 0

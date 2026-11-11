@@ -5,11 +5,12 @@ per-file structural validation (`check_file()`, reused by `ccpr check
 `files` work-item provider's "validate on every read").
 """
 
-
 from ccpr.schema.check import check_file, load_work_items
 
 
-def _write_item(directory, item_id, *, type="task", parent=None, milestone=None, state="open", sprint=None, depends_on=None):
+def _write_item(
+    directory, item_id, *, type="task", parent=None, milestone=None, state="open", sprint=None, depends_on=None
+):
     directory.mkdir(parents=True, exist_ok=True)
     lines = [f"id: {item_id}", "title: Demo item", f"type: {type}", f"state: {state}", "priority: medium"]
     if parent is not None:

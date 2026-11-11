@@ -82,7 +82,11 @@ def test_retro_exit_is_a_machine_checked_report_and_nothing_manual():
     assert [c["type"] for c in exit_criteria] == ["artifact"]
     assert exit_criteria[0]["path"] == "docs/retros/{run}-{phase}-{iteration}.md"
     assert exit_criteria[0]["sections"] == [
-        "What happened", "Went well", "Went wrong", "Instincts", "Proposals",
+        "What happened",
+        "Went well",
+        "Went wrong",
+        "Instincts",
+        "Proposals",
     ]
 
 
@@ -113,7 +117,12 @@ def test_retro_instincts_are_the_orchestrators_own_words_capped_at_300_character
 
 
 def test_retro_report_is_per_phase_and_iteration_in_every_trigger():
-    for parts in (("retro", "manifest.md"), ("p4-planning", "manifest.md"), ("p5-sprint", "manifest.md"), ("p6-qa", "manifest.md")):
+    for parts in (
+        ("retro", "manifest.md"),
+        ("p4-planning", "manifest.md"),
+        ("p5-sprint", "manifest.md"),
+        ("p6-qa", "manifest.md"),
+    ):
         criteria = _frontmatter(*parts)["exit"]
         paths = [c["path"] for c in criteria if c.get("path", "").startswith("docs/retros/")]
         assert paths == ["docs/retros/{run}-{phase}-{iteration}.md"], parts
@@ -213,7 +222,9 @@ def test_the_constitution_criterion_is_appended_so_the_earlier_criterion_ids_sta
         last_judged = exit_[len(exit_) - 1 - appended_after]
 
         assert "Must rule" in last_judged.get("check", ""), phase
-        assert [c["type"] for c in exit_[len(exit_) - appended_after:]] == (["sprint-branch"] if appended_after else [])
+        assert [c["type"] for c in exit_[len(exit_) - appended_after :]] == (
+            ["sprint-branch"] if appended_after else []
+        )
 
 
 def test_the_constitution_criterion_passes_when_the_project_has_no_constitution_file():

@@ -967,7 +967,10 @@ def test_an_answered_question_does_not_block_ready_and_the_answer_can_come_with_
     updated = provider.update_item(item.fields.id, body=_ANSWERED, state="ready")
 
     assert updated.fields.state == "ready"
-    assert provider.create_item(title="U", type="task", priority="low", state="ready", body=_ANSWERED).fields.state == "ready"
+    assert (
+        provider.create_item(title="U", type="task", priority="low", state="ready", body=_ANSWERED).fields.state
+        == "ready"
+    )
 
 
 def test_other_states_are_not_blocked_by_open_questions(provider):

@@ -136,7 +136,12 @@ def _content_tree_hash(project_root, paths=(".",)):
         _seed_from_head(project_root, env)
         _stage_working_tree(project_root, paths, env)
         _stage_ignored_files_the_real_index_tracks(project_root, paths, env)
-        gitops.run(project_root, ["rm", "-r", "--cached", "--ignore-unmatch", "-q", "--", *_EXCLUDED_DIRS], literal=True, env=env)
+        gitops.run(
+            project_root,
+            ["rm", "-r", "--cached", "--ignore-unmatch", "-q", "--", *_EXCLUDED_DIRS],
+            literal=True,
+            env=env,
+        )
         return gitops.run(project_root, ["write-tree"], env=env).strip()
     finally:
         temp_index.unlink(missing_ok=True)

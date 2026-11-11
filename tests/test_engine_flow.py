@@ -20,7 +20,16 @@ from ccpr.install.layout import STATE_GITIGNORE
 from ccpr.resolver import resolve
 from ccpr.schema.run import Decision
 
-from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, decide_repeat, evaluate_report, git, init_repo, make_resolution, make_work_item
+from _engine_test_helpers import (
+    FILES_WORK_ITEMS_CONFIG,
+    commit_all,
+    decide_repeat,
+    evaluate_report,
+    git,
+    init_repo,
+    make_resolution,
+    make_work_item,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "flow"
 
@@ -660,9 +669,7 @@ def test_gate_passed_with_an_end_outcome_named_done_still_mirrors_to_open_not_do
         work_item_mode="optional",
     )
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "already_fixed")
 
@@ -682,9 +689,7 @@ def test_gate_passed_with_an_end_outcome_mirrors_the_work_item_to_open(project, 
         work_item_mode="optional",
     )
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "not_reproducible")
 
@@ -707,9 +712,7 @@ def test_gate_passed_with_a_handoff_outcome_does_not_mirror_the_work_item(projec
         work_item_mode="optional",
     )
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "escalate")
 
@@ -732,9 +735,7 @@ def _corrupt_workitems_store(project_root):
     (workitems_dir / "wi-badbad.md").write_text("---\nid: wi-badbad\ntitle: broken\n---\n", encoding="utf-8")
 
 
-def test_gate_passed_with_an_end_outcome_leaves_the_run_untouched_when_the_mirror_preflight_fails(
-    project, ccpr_root
-):
+def test_gate_passed_with_an_end_outcome_leaves_the_run_untouched_when_the_mirror_preflight_fails(project, ccpr_root):
     """`runs.close()` resolves and health-checks the mirror provider before it
     touches the run file, so a provider failure leaves the run exactly as it
     was -- still open, gate not passed, no commit -- ready for an ordinary
@@ -748,9 +749,7 @@ def test_gate_passed_with_an_end_outcome_leaves_the_run_untouched_when_the_mirro
         work_item_mode="optional",
     )
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     flow.step_done(resolution, project, state.run, "investigate")
     flow.record_outcome(resolution, project, state.run, "not_reproducible")
     log_before = _log(project)
@@ -1264,7 +1263,10 @@ def test_deciding_a_sprint_records_the_decision_as_its_own_commit_on_the_sprint_
 
     decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
 
-    assert git(project, "log", "-1", "--format=%s", "sprint/APP-Sprint-1", "--").strip() == f"chore(ccpr): {run_id} decision"
+    assert (
+        git(project, "log", "-1", "--format=%s", "sprint/APP-Sprint-1", "--").strip()
+        == f"chore(ccpr): {run_id} decision"
+    )
 
 
 def _refusal_leaves_everything_as_it_was(project, run_id, head, branch):
@@ -1663,9 +1665,7 @@ def test_a_tag_on_another_commit_named_like_the_sprint_branch_does_not_hide_the_
     )
 
 
-def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_this_runs_decision(
-    project, ccpr_root
-):
+def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_this_runs_decision(project, ccpr_root):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
     _commit_run_file_on_new_sprint_branch(
@@ -1688,7 +1688,11 @@ def test_a_decision_already_decided_on_the_sprint_branch_is_not_pointed_to(proje
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
     gate.decide(
-        resolution, project, run_id, decision_id, "discard-sprint",
+        resolution,
+        project,
+        run_id,
+        decision_id,
+        "discard-sprint",
         config=SimpleNamespace(work_items=FILES_WORK_ITEMS_CONFIG),
     )
     assert gitops.current_branch(project) == base
@@ -1726,9 +1730,7 @@ def test_a_failed_checkout_after_the_decision_was_recorded_says_what_state_the_r
     assert runs.load_run(project, run_id).decisions[0].state == "decided"
 
 
-def test_a_failed_merge_after_the_decision_was_recorded_says_what_state_the_repo_is_in(
-    project, ccpr_root, monkeypatch
-):
+def test_a_failed_merge_after_the_decision_was_recorded_says_what_state_the_repo_is_in(project, ccpr_root, monkeypatch):
     base = gitops.current_branch(project)
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
     real_run = gitops.run

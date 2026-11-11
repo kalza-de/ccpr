@@ -239,9 +239,7 @@ def load_work_items(project_root):
                     document.Issue(file, "parent", f"parent {item.parent!r} does not exist or is invalid on disk")
                 )
             elif parent.type != "epic":
-                issues.append(
-                    document.Issue(file, "parent", f"{item.parent!r} is not an epic (type={parent.type!r})")
-                )
+                issues.append(document.Issue(file, "parent", f"{item.parent!r} is not an epic (type={parent.type!r})"))
         if item.milestone is not None and item.milestone not in milestone_names:
             issues.append(document.Issue(file, "milestone", f"references unknown milestone {item.milestone!r}"))
         if item.sprint is not None and item.sprint not in seen_sprint_names:

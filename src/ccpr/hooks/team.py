@@ -38,7 +38,6 @@ only on session, run and phase, so the guard's value rests on the run file being
 trustworthy.
 """
 
-
 from ..engine import flow
 from ..schema.criteria import ReviewCriterion
 from .bound_phase import BoundPhaseBlock, load_bound_phase
@@ -120,6 +119,4 @@ def decide(payload, *, data_root, env):
     if subagent_type in allowed:
         return Decision.allow(f"{subagent_type!r} is allowed in phase {phase!r} (allowed: {sorted(allowed)})")
 
-    return Decision.block(
-        f"{subagent_type!r} is not allowed in phase {phase!r}; allowed subagents: {sorted(allowed)}"
-    )
+    return Decision.block(f"{subagent_type!r} is not allowed in phase {phase!r}; allowed subagents: {sorted(allowed)}")

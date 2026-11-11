@@ -41,9 +41,7 @@ def run(
         return context.EXIT_OK
 
     if not isatty():
-        context.print_error(
-            "ccpr start", "needs an interactive terminal; not starting a nested session"
-        )
+        context.print_error("ccpr start", "needs an interactive terminal; not starting a nested session")
         return context.EXIT_USAGE_ERROR
 
     if which("claude") is None:

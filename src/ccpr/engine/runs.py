@@ -21,7 +21,11 @@ from pathlib import Path
 from .. import paths as ccpr_paths
 import yaml
 from ..schema import document
-from ..schema.criteria import WorkItemsCriterion, workitems_check_requires_epic_work_item, workitems_check_requires_milestone
+from ..schema.criteria import (
+    WorkItemsCriterion,
+    workitems_check_requires_epic_work_item,
+    workitems_check_requires_milestone,
+)
 from ..schema.frontmatter import FrontmatterError, extract_frontmatter
 from ..schema.loader import dump_dataclass
 from ..schema.run import EntryDeclaration, RunState
@@ -176,7 +180,7 @@ def _validate(run_state):
 
 
 def _conflict_message(raw, path):
-    """"resolve the merge conflict in <path>" if `raw` still holds the markers of an
+    """ "resolve the merge conflict in <path>" if `raw` still holds the markers of an
     unresolved git merge (all three: `<<<<<<< `, `=======`, `>>>>>>> `), else `None`.
     """
     lines = raw.splitlines()
@@ -224,7 +228,9 @@ def _read_with_text(project_root, run_id):
     result = document.load_markdown_text(raw, RunState, file=str(path))
     if not result.ok:
         details = "; ".join(issue.format() for issue in result.issues)
-        raise RunFileError(f"run file {path} is invalid: {details}{integrity.abandon_hint(_relative_to_project(path, project_root))}")
+        raise RunFileError(
+            f"run file {path} is invalid: {details}{integrity.abandon_hint(_relative_to_project(path, project_root))}"
+        )
     return result.document, result.body, raw
 
 
@@ -304,9 +310,7 @@ def _create_run_file(runs_dir, recipe_id, build_state, max_attempts=50):
         _validate(run_state)
         if atomic.create_exclusive(path, _render(run_state, "")):
             return run_state, path
-    raise RunFileError(
-        f"could not allocate a unique run id for recipe {recipe_id!r} after {max_attempts} attempts"
-    )
+    raise RunFileError(f"could not allocate a unique run id for recipe {recipe_id!r} after {max_attempts} attempts")
 
 
 def _enforce_work_item_mode(mode, work_item):
@@ -439,15 +443,13 @@ def _resolve_start_point(resolved, start_phase, start_iteration, reason):
     if target.repeat == "per-sprint":
         if start_iteration is None:
             raise MidFlowEntryError(
-                f"phase {start_phase!r} repeats per-sprint; a mid-flow start() into it requires "
-                "start_iteration"
+                f"phase {start_phase!r} repeats per-sprint; a mid-flow start() into it requires start_iteration"
             )
         if start_iteration < 0:
             raise MidFlowEntryError(f"start_iteration must be >= 0, got {start_iteration}")
     elif start_iteration not in (None, 0):
         raise MidFlowEntryError(
-            f"phase {start_phase!r} does not repeat; start_iteration must be omitted or 0, "
-            f"got {start_iteration}"
+            f"phase {start_phase!r} does not repeat; start_iteration must be omitted or 0, got {start_iteration}"
         )
 
     iteration = start_iteration if start_iteration is not None else 0
@@ -502,8 +504,7 @@ def _validate_work_item(provider, resolved, work_item, from_phase, *, purpose="s
             f"does not allow (allowed: {', '.join(allowed_types)})"
         )
     if item.fields.type != "epic" and any(
-        workitems_check_requires_epic_work_item(c.check)
-        for c in _workitems_criteria(resolved, from_phase=from_phase)
+        workitems_check_requires_epic_work_item(c.check) for c in _workitems_criteria(resolved, from_phase=from_phase)
     ):
         # `work_item.types` may allow more than epic-done/epic-planned/epic-bound
         # need: they always need the run's own item to be an epic.
@@ -579,9 +580,7 @@ def start(
 
     # Resolved first: the actual starting phase decides which `exit` criteria
     # `_workitems_criteria()` must consider.
-    phase, iteration, entry_declaration = _resolve_start_point(
-        resolved, start_phase, start_iteration, reason
-    )
+    phase, iteration, entry_declaration = _resolve_start_point(resolved, start_phase, start_iteration, reason)
 
     _enforce_requires(resolved.recipe, project_root)
     _enforce_work_item_mode(resolved.recipe.work_item.mode, work_item)
@@ -608,6 +607,7 @@ def start(
     content_base = read_only_baseline.tree if read_only_baseline else readonly.compute_content_base(project_root)
 
     runs_dir = _verify_runs_dir(project_root, create=True)
+
     def build_state(run_id):
         return RunState(
             run=run_id,
@@ -739,9 +739,7 @@ def start_sprint(resolution, project_root, run_id, *, work_items_config=None, pr
                 "decide on the next iteration before starting a sprint"
             )
         if any(d.state == "open" for d in run_state.decisions):
-            raise SprintNotAllowedError(
-                f"run {run_id!r} has an open decision -- resolve it before starting a sprint"
-            )
+            raise SprintNotAllowedError(f"run {run_id!r} has an open decision -- resolve it before starting a sprint")
         base = _require_checkout_for_sprint_branch(project_root)
         provider = _work_items_provider(project_root, work_items_config, project_key=project_key)
         sprint = provider.create_next_sprint()
@@ -944,8 +942,18 @@ def mirror_closed_run(provider, run_state, mirror):
 
 
 def close(
-    project_root, run_id, result, *, handoff=None, work_items_config=None, mirror=None, provider=None, detail=None,
-    last_gate=None, event="close", record_mirror=None,
+    project_root,
+    run_id,
+    result,
+    *,
+    handoff=None,
+    work_items_config=None,
+    mirror=None,
+    provider=None,
+    detail=None,
+    last_gate=None,
+    event="close",
+    record_mirror=None,
 ):
     """Close a run: one `update()` to `status: closed` (event `close`); the file
     stays as history. The commit body records recipe, result, `handoff` (nothing
@@ -1082,8 +1090,13 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
         from . import flow
 
         sprint_close = flow.close_leaving_the_sprint_branch(
-            project_root, run_state, result="abandoned", work_items_config=work_items_config, mirror="open",
-            detail=f"reason: {reason.strip()}", event="abandon",
+            project_root,
+            run_state,
+            result="abandoned",
+            work_items_config=work_items_config,
+            mirror="open",
+            detail=f"reason: {reason.strip()}",
+            event="abandon",
         )
         outcome = AbandonOutcome(closed=True, sprint_close=sprint_close)
         if sprint_close is None:
@@ -1103,7 +1116,9 @@ def _delete_run_file(project_root, run_id, path, reason):
 
     path.unlink(missing_ok=True)
     if gitops.show_head_content(project_root, relative_path) is None:
-        gitops.run_literal(project_root, ["rm", "--cached", "-q", "--ignore-unmatch", "--", relative_path])  # a staged file
+        gitops.run_literal(
+            project_root, ["rm", "--cached", "-q", "--ignore-unmatch", "--", relative_path]
+        )  # a staged file
     else:
         try:
             gitops.commit_only(project_root, relative_path, f"chore(ccpr): {run_id} abandon\n\nreason: {reason}")

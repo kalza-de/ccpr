@@ -179,5 +179,5 @@ def fake_installed_ccpr(project_root, version):
 def pin_ccpr_version(project_root, version):
     """Put `ccpr_version: <version>` into the project's config and commit it."""
     config = project_root / "ccpr.config.yml"
-    config.write_text(config.read_text(encoding="utf-8") + f"ccpr_version: \"{version}\"\n", encoding="utf-8")
+    config.write_text(config.read_text(encoding="utf-8") + f'ccpr_version: "{version}"\n', encoding="utf-8")
     commit_all(project_root, f"pin ccpr {version}")

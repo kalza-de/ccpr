@@ -18,9 +18,7 @@ GROUPS = {
 
 
 def _proper_prefixes(subcommands):
-    return sorted(
-        {name[:length] for name in subcommands for length in range(1, len(name))} - set(subcommands)
-    )
+    return sorted({name[:length] for name in subcommands for length in range(1, len(name))} - set(subcommands))
 
 
 @pytest.mark.parametrize(

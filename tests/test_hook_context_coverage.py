@@ -31,9 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 def _write_test_module(tests_hooks_dir, filename, hook, cases):
     tests_hooks_dir.mkdir(parents=True, exist_ok=True)
     cases_repr = "{" + ", ".join(repr(c) for c in cases) + "}"
-    (tests_hooks_dir / filename).write_text(
-        f"CONTEXT_COVERAGE = {{'hook': {hook!r}, 'cases': {cases_repr}}}\n"
-    )
+    (tests_hooks_dir / filename).write_text(f"CONTEXT_COVERAGE = {{'hook': {hook!r}, 'cases': {cases_repr}}}\n")
 
 
 def test_discover_context_hooks_lists_context_names_only():
@@ -83,9 +81,7 @@ def test_find_context_coverage_gaps_is_empty_for_a_fully_covered_hook():
 
 
 def test_find_stale_context_registrations_flags_coverage_for_a_removed_hook():
-    stale = find_stale_context_registrations(
-        ["a-hook"], {"a-hook": {"normal"}, "ghost-hook": {"normal"}}
-    )
+    stale = find_stale_context_registrations(["a-hook"], {"a-hook": {"normal"}, "ghost-hook": {"normal"}})
 
     assert stale == {"ghost-hook"}
 

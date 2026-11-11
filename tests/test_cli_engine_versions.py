@@ -90,7 +90,11 @@ def test_the_version_the_subprocess_sees_is_the_fake_dist_info_not_one_from_site
     )
 
     result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, cwd=str(project_root), env=ccpr_env(copy_src_root(project_root))
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        cwd=str(project_root),
+        env=ccpr_env(copy_src_root(project_root)),
     )
 
     assert result.returncode == 0, result.stderr
@@ -266,7 +270,10 @@ def test_a_closed_run_is_not_refused_for_its_version(tmp_path):
 def _rewrite_run_file_with_only_a_ccpr_ref(project_root, run_id):
     (path,) = list((project_root / ".ccpr-state" / "runs").rglob(f"{run_id}.md"))
     text = path.read_text(encoding="utf-8")
-    path.write_text(re.sub(r"^ccpr_version: .*$", "ccpr_ref: 0123456789abcdef0123456789abcdef01234567", text, flags=re.M), encoding="utf-8")
+    path.write_text(
+        re.sub(r"^ccpr_version: .*$", "ccpr_ref: 0123456789abcdef0123456789abcdef01234567", text, flags=re.M),
+        encoding="utf-8",
+    )
     commit_all(project_root, "run file with a ccpr_ref only")
 
 

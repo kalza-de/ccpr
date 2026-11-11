@@ -121,9 +121,7 @@ def test_duplicate_phase_id_across_sources_is_an_error_naming_both_paths():
 def test_unknown_phase_in_use_is_an_error():
     resolution = resolve(FIXTURES / "unknown_phase_use")
 
-    assert any(
-        e.field == "phases[0].use" and "missing-phase" in e.reason for e in resolution.errors
-    )
+    assert any(e.field == "phases[0].use" and "missing-phase" in e.reason for e in resolution.errors)
 
 
 def test_duplicate_phase_use_within_one_recipe_is_an_error():
@@ -138,8 +136,7 @@ def test_duplicate_phase_use_within_one_recipe_is_an_error():
     resolution = resolve(FIXTURES / "duplicate_phase_use_in_recipe")
 
     assert any(
-        e.field == "phases[1].use" and "p1" in e.reason and "already used" in e.reason
-        for e in resolution.errors
+        e.field == "phases[1].use" and "p1" in e.reason and "already used" in e.reason for e in resolution.errors
     )
 
 
@@ -202,9 +199,7 @@ def test_agents_directory_may_not_define_a_real_orchestrator_agent():
     # agent. Reject the file outright instead of silently accepting it.
     resolution = resolve(FIXTURES / "orchestrator_agent_file_reserved")
 
-    assert any(
-        "orchestrator" in e.reason and "reserved" in e.reason for e in resolution.errors
-    )
+    assert any("orchestrator" in e.reason and "reserved" in e.reason for e in resolution.errors)
 
 
 def test_recipe_team_override_reintroducing_gate_by_is_an_error():

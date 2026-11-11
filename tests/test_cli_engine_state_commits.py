@@ -40,7 +40,10 @@ def _commits_since(project_root, before):
     """`[(subject, [paths])]` of the commits made after `before`, oldest first."""
     shas = git(project_root, "rev-list", "--reverse", f"{before}..HEAD").split()
     return [
-        (git(project_root, "log", "-1", "--format=%s", sha).strip(), sorted(git(project_root, "show", "--name-only", "--format=", sha).split()))
+        (
+            git(project_root, "log", "-1", "--format=%s", sha).strip(),
+            sorted(git(project_root, "show", "--name-only", "--format=", sha).split()),
+        )
         for sha in shas
     ]
 
@@ -62,7 +65,9 @@ def test_item_add_commits_the_new_item_file(tmp_path):
 
     item = _add_item(project_root)
 
-    assert _commits_since(project_root, before) == [(f"chore(ccpr): item {item} add", [f".ccpr-state/workitems/{item}.md"])]
+    assert _commits_since(project_root, before) == [
+        (f"chore(ccpr): item {item} add", [f".ccpr-state/workitems/{item}.md"])
+    ]
     assert _dirty_state(project_root) == []
 
 
@@ -73,7 +78,9 @@ def test_item_set_commits_the_changed_item_file(tmp_path):
 
     _ok(project_root, "item", "set", item, "--state", "done")
 
-    assert _commits_since(project_root, before) == [(f"chore(ccpr): item {item} set", [f".ccpr-state/workitems/{item}.md"])]
+    assert _commits_since(project_root, before) == [
+        (f"chore(ccpr): item {item} set", [f".ccpr-state/workitems/{item}.md"])
+    ]
     assert _dirty_state(project_root) == []
 
 
@@ -104,7 +111,9 @@ def test_milestone_release_commits_milestones_yml(tmp_path):
 
     _ok(project_root, "milestone", "release", "m1")
 
-    assert _commits_since(project_root, before) == [("chore(ccpr): milestone m1 release", [".ccpr-state/milestones.yml"])]
+    assert _commits_since(project_root, before) == [
+        ("chore(ccpr): milestone m1 release", [".ccpr-state/milestones.yml"])
+    ]
     assert _dirty_state(project_root) == []
 
 
@@ -180,7 +189,10 @@ def test_decide_pass_with_conditions_commits_the_run_file(tmp_path):
     _ok(project_root, "decide", decision, "pass-with-conditions", "--item", item_id)
 
     assert _dirty_state(project_root) == []
-    assert git(project_root, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").count("workitems/") == 0
+    assert (
+        git(project_root, "status", "--porcelain", "--untracked-files=all", "--", ".ccpr-state").count("workitems/")
+        == 0
+    )
 
 
 def test_a_user_commit_of_all_tracked_changes_after_engine_commands_finds_no_engine_state(tmp_path):
@@ -212,7 +224,9 @@ sys.exit(main({argv!r}))
 
 
 @pytest.mark.parametrize("command", [("item", "add", "--title", "t", "--type", "task", "--priority", "medium")])
-def test_a_command_killed_between_the_state_write_and_its_commit_leaves_a_file_the_next_commands_cope_with(tmp_path, command):
+def test_a_command_killed_between_the_state_write_and_its_commit_leaves_a_file_the_next_commands_cope_with(
+    tmp_path, command
+):
     project_root = make_project(tmp_path)
     code = KILLED_AFTER_THE_WRITE.format(scripts=str(copy_src_root(project_root)), argv=list(command))
 

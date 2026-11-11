@@ -54,8 +54,16 @@ def test_full_run_via_dod_fail_three_times_then_pass_with_conditions(tmp_path):
     project_root = make_project(tmp_path, config=_FAILING_CONFIG)
     _advance_through_every_phase(project_root)
     added = run_ccpr(
-        project_root, "item", "add", "--title", "follow up on the flaky test command", "--type", "task",
-        "--priority", "medium", "--json",
+        project_root,
+        "item",
+        "add",
+        "--title",
+        "follow up on the flaky test command",
+        "--type",
+        "task",
+        "--priority",
+        "medium",
+        "--json",
     )
     item_id = json.loads(added.stdout)["fields"]["id"]
 
@@ -87,5 +95,3 @@ def test_full_run_via_dod_fail_three_times_then_pass_with_conditions(tmp_path):
     # The linked item survives the run's own close and stays open.
     shown = run_ccpr(project_root, "item", "show", item_id, "--json")
     assert json.loads(shown.stdout)["fields"]["state"] == "open"
-
-

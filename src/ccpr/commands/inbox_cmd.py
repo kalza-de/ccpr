@@ -114,7 +114,17 @@ def _run_resolve(args):
         entry = inbox_mod.set_status(ctx.project_root, args.entry_id, "rejected", reason=args.reject.strip())
 
     if args.json:
-        print(json.dumps({"entry": entry.fingerprint, "status": entry.status, "reference": entry.reference, "reason": entry.reason}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "entry": entry.fingerprint,
+                    "status": entry.status,
+                    "reference": entry.reference,
+                    "reason": entry.reason,
+                },
+                indent=2,
+            )
+        )
     else:
         print(sanitize_for_terminal(f"inbox: {entry.fingerprint} {entry.status} ({entry.reference or entry.reason})"))
 
@@ -122,8 +132,18 @@ def _run_resolve(args):
 
 
 SUBCOMMANDS = (
-    context.Subcommand("ingest", "turn the files in the incoming folder into inbox entries and commit them", context.add_global_flags, _run_ingest),
-    context.Subcommand("mark-seen", "record that the inbox was looked at (a local marker, not committed)", context.add_global_flags, _run_mark_seen),
+    context.Subcommand(
+        "ingest",
+        "turn the files in the incoming folder into inbox entries and commit them",
+        context.add_global_flags,
+        _run_ingest,
+    ),
+    context.Subcommand(
+        "mark-seen",
+        "record that the inbox was looked at (a local marker, not committed)",
+        context.add_global_flags,
+        _run_mark_seen,
+    ),
     context.Subcommand(
         "resolve",
         "close an entry as converted (--ref) or rejected (--reject); the decision is recorded and committed by the engine",

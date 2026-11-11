@@ -113,7 +113,9 @@ def sprint_close_line(sprint_close):
     if sprint_close.skipped is None:
         line = f"the run is closed on {branch} and on {base!r}, which is checked out now; {kept}"
     else:
-        line = f"the run is closed on {branch}; {base!r} is checked out now and left alone: {sprint_close.skipped}; {kept}"
+        line = (
+            f"the run is closed on {branch}; {base!r} is checked out now and left alone: {sprint_close.skipped}; {kept}"
+        )
     return sanitize_for_terminal(line)
 
 

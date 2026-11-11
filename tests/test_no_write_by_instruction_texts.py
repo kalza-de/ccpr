@@ -173,7 +173,10 @@ def test_code_reviewer_description_says_it_does_not_modify_files_by_instruction(
 def test_project_guide_description_says_it_does_not_modify_files_by_instruction():
     description = _line(PROJECT_GUIDE, "description:")
 
-    assert "It does not modify project files, by instruction: it recommends, the orchestrator or user triggers." in description
+    assert (
+        "It does not modify project files, by instruction: it recommends, the orchestrator or user triggers."
+        in description
+    )
 
 
 @pytest.mark.parametrize(

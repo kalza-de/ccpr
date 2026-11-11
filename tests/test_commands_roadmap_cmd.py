@@ -155,9 +155,7 @@ def test_roadmap_json_shows_whether_a_milestone_is_released(project, capsys):
 def test_roadmap_counts_done_and_wont_do_separately(project, capsys):
     add_milestone(project, "sprint-1", capsys=capsys)
     add_item_json(project, title="A", type="task", priority="low", state="done", milestone="sprint-1", capsys=capsys)
-    add_item_json(
-        project, title="B", type="task", priority="low", state="wont-do", milestone="sprint-1", capsys=capsys
-    )
+    add_item_json(project, title="B", type="task", priority="low", state="wont-do", milestone="sprint-1", capsys=capsys)
     add_item_json(project, title="C", type="task", priority="low", milestone="sprint-1", capsys=capsys)
 
     exit_code = run_roadmap(project, "--json")
@@ -192,9 +190,7 @@ def test_roadmap_counts_a_ready_item_as_open_work(project, capsys):
 
 def test_roadmap_flags_an_overdue_milestone_with_open_items(project, capsys):
     add_milestone(project, "sprint-past", target="2020-01-01", capsys=capsys)
-    add_item_json(
-        project, title="Still open", type="task", priority="low", milestone="sprint-past", capsys=capsys
-    )
+    add_item_json(project, title="Still open", type="task", priority="low", milestone="sprint-past", capsys=capsys)
 
     exit_code = run_roadmap(project, "--json", today=date(2026, 1, 1))
 
@@ -218,9 +214,7 @@ def test_roadmap_does_not_flag_a_past_milestone_with_no_open_items(project, caps
 
 def test_roadmap_does_not_flag_a_milestone_with_no_target(project, capsys):
     add_milestone(project, "sprint-open-ended", capsys=capsys)
-    add_item_json(
-        project, title="X", type="task", priority="low", milestone="sprint-open-ended", capsys=capsys
-    )
+    add_item_json(project, title="X", type="task", priority="low", milestone="sprint-open-ended", capsys=capsys)
 
     exit_code = run_roadmap(project, "--json", today=date(2099, 1, 1))
 
@@ -267,9 +261,7 @@ def test_roadmap_text_output_mentions_the_milestone_and_open_item(project, capsy
 
 def test_roadmap_text_output_includes_the_milestone_description(project, capsys):
     add_milestone(project, "sprint-1", capsys=capsys)
-    workitem_cmd.run_milestone(
-        ["add", "sprint-2", "--description", "Second sprint", "--project", str(project)]
-    )
+    workitem_cmd.run_milestone(["add", "sprint-2", "--description", "Second sprint", "--project", str(project)])
     capsys.readouterr()
 
     exit_code = run_roadmap(project)
@@ -311,9 +303,7 @@ def test_roadmap_text_output_neutralises_a_hostile_item_title(project, capsys):
 
 
 def test_roadmap_text_output_neutralises_a_hostile_milestone_description(project, capsys):
-    workitem_cmd.run_milestone(
-        ["add", "sprint-2", "--description", _HOSTILE, "--project", str(project)]
-    )
+    workitem_cmd.run_milestone(["add", "sprint-2", "--description", _HOSTILE, "--project", str(project)])
     capsys.readouterr()
 
     exit_code = run_roadmap(project)

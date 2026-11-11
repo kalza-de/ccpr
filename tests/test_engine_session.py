@@ -164,9 +164,7 @@ def test_close_still_mirrors_when_a_binding_file_is_not_utf8(project, ccpr_root)
 
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")
-    state = runs.start(
-        resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG
-    )
+    state = runs.start(resolution, "bugfix", project, work_item=item_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
     session.bind(project, "good", state.run)
     sessions_dir = gitops.common_dir(project) / "ccpr" / "sessions"
     (sessions_dir / "broken").write_bytes(b"\xff")

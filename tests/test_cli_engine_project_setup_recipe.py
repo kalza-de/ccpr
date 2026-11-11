@@ -8,7 +8,15 @@ from ccpr.paths import data_root
 import json
 import re
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, SHIPPED_DATA_ROOT, ccpr_data_dir, git, make_project, run_ccpr, run_step_done
+from _cli_engine_test_helpers import (
+    DEFAULT_CONFIG,
+    SHIPPED_DATA_ROOT,
+    ccpr_data_dir,
+    git,
+    make_project,
+    run_ccpr,
+    run_step_done,
+)
 
 
 SETUP_STEPS = (

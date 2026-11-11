@@ -58,4 +58,3 @@ def test_no_open_run_and_a_committed_closed_run_file_that_fails_validation_is_a_
     assert result.returncode == 1, result.stderr
     assert f"{run_id}.md is invalid: " in result.stderr
     assert f"`ccpr runs abandon {run_id} --reason <why>`" in result.stderr
-

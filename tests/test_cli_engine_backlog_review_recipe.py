@@ -221,7 +221,11 @@ def test_the_git_evidence_commands_collect_names_match_a_whole_id_on_merged_hist
     git(repo, "config", "user.name", "Some Author")
     git(repo, "config", "user.email", "some.author@example.org")
     git(repo, "checkout", "-q", "-b", "main")
-    for name, message in [("a", "fix: IC-25 the small one"), ("b", "feat: IC-257 the big one"), ("c", "docs: refs IC-25, IC-257")]:
+    for name, message in [
+        ("a", "fix: IC-25 the small one"),
+        ("b", "feat: IC-257 the big one"),
+        ("c", "docs: refs IC-25, IC-257"),
+    ]:
         (repo / f"{name}.txt").write_text(name, encoding="utf-8")
         commit_all(repo, message)
     git(repo, "checkout", "-q", "-b", "unmerged")
@@ -231,7 +235,9 @@ def test_the_git_evidence_commands_collect_names_match_a_whole_id_on_merged_hist
     by_id = _git_command_in(
         "phases/backlog-check/collect.md", re.escape("log --format='%h %s' -E --grep='<id>($|[^0-9])'"), id="IC-25"
     )
-    by_path = _git_command_in("phases/backlog-check/collect.md", re.escape("log -n 5 --format='%h %s' -- <path>"), path="a.txt")
+    by_path = _git_command_in(
+        "phases/backlog-check/collect.md", re.escape("log -n 5 --format='%h %s' -- <path>"), path="a.txt"
+    )
 
     found = git(repo, *by_id)
     last = git(repo, *by_path)
@@ -345,7 +351,9 @@ def test_backlog_apply_gate_fails_without_the_report_and_waits_for_the_humans_co
     assert current_phase(project_root) == "backlog-apply"
 
 
-def test_backlog_apply_gate_has_no_read_only_or_unchanged_criterion_so_a_repair_in_a_project_file_needs_no_abandon(tmp_path):
+def test_backlog_apply_gate_has_no_read_only_or_unchanged_criterion_so_a_repair_in_a_project_file_needs_no_abandon(
+    tmp_path,
+):
     project_root = make_real_project(tmp_path)
     run_id = _start(project_root)
     _walk_check(project_root)
@@ -400,7 +408,9 @@ def test_the_listing_command_close_clear_names_shows_an_item_closed_during_the_r
     _ok(project_root, "item", "set", closed_wont_do, "--state", "wont-do")
     listing = _command_in("phases/backlog-apply/close-clear.md", r"item list --json")
 
-    states = {entry["fields"]["id"]: entry["fields"]["state"] for entry in json.loads(_ok(project_root, *listing).stdout)}
+    states = {
+        entry["fields"]["id"]: entry["fields"]["state"] for entry in json.loads(_ok(project_root, *listing).stdout)
+    }
 
     assert states[closed_done] == "done"
     assert states[closed_wont_do] == "wont-do"
@@ -431,14 +441,22 @@ def test_an_epic_is_closed_after_the_close_of_its_open_child_and_not_while_a_chi
 
     def children_states(epic):
         command = _command_in("phases/backlog-apply/close-clear.md", r"item list --epic <id> --json", id=epic)
-        return {entry["fields"]["id"]: entry["fields"]["state"] for entry in json.loads(_ok(project_root, *command).stdout)}
+        return {
+            entry["fields"]["id"]: entry["fields"]["state"] for entry in json.loads(_ok(project_root, *command).stdout)
+        }
 
     assert children_states(closing_epic) == {closing_child: "open"}
-    _ok(project_root, *_command_in("phases/backlog-apply/close-clear.md", r"item set <id> --state done", id=closing_child))
+    _ok(
+        project_root,
+        *_command_in("phases/backlog-apply/close-clear.md", r"item set <id> --state done", id=closing_child),
+    )
     closed_children = children_states(closing_epic)
     assert set(closed_children.values()) <= {"done", "wont-do"}
     assert closed_children == {closing_child: "done"}
-    _ok(project_root, *_command_in("phases/backlog-apply/close-clear.md", r"item set <id> --state done", id=closing_epic))
+    _ok(
+        project_root,
+        *_command_in("phases/backlog-apply/close-clear.md", r"item set <id> --state done", id=closing_epic),
+    )
 
     assert _state(project_root, closing_epic) == "done"
     assert not set(children_states(kept_epic).values()) <= {"done", "wont-do"}
@@ -472,7 +490,10 @@ def test_the_walk_through_shows_an_epic_with_the_current_states_of_its_children(
 
     shown = json.loads(_ok(project_root, *show).stdout)
 
-    assert {entry["fields"]["id"]: entry["fields"]["state"] for entry in shown} == {closed_child: "done", open_child: "open"}
+    assert {entry["fields"]["id"]: entry["fields"]["state"] for entry in shown} == {
+        closed_child: "done",
+        open_child: "open",
+    }
 
 
 def test_a_close_is_undone_with_the_previous_state_the_fresh_listing_showed(tmp_path):
@@ -481,13 +502,17 @@ def test_a_close_is_undone_with_the_previous_state_the_fresh_listing_showed(tmp_
     resolved = _add_item(project_root, "Waits for acceptance")
     _ok(project_root, "item", "set", in_progress, "--state", "in-progress")
     _ok(project_root, "item", "set", resolved, "--state", "resolved")
-    listing = json.loads(_ok(project_root, *_command_in("phases/backlog-apply/close-clear.md", r"item list --json")).stdout)
+    listing = json.loads(
+        _ok(project_root, *_command_in("phases/backlog-apply/close-clear.md", r"item list --json")).stdout
+    )
     previous = {entry["fields"]["id"]: entry["fields"]["state"] for entry in listing}
     for item in (in_progress, resolved):
         _ok(project_root, *_command_in("phases/backlog-apply/close-clear.md", r"item set <id> --state done", id=item))
         assert _state(project_root, item) == "done"
     for item in (in_progress, resolved):
-        undo = _command_in(HANDBOOK_PAGE, r"item set <id> --state <old state>", id=item, **{"old state": previous[item]})
+        undo = _command_in(
+            HANDBOOK_PAGE, r"item set <id> --state <old state>", id=item, **{"old state": previous[item]}
+        )
         _ok(project_root, *undo)
 
     assert [_state(project_root, item) for item in (in_progress, resolved)] == ["in-progress", "resolved"]
@@ -543,7 +568,12 @@ def _assign_cases(items, milestones):
     closed = {"done", "wont-do"}
     by_id = {entry["fields"]["id"]: entry["fields"] for entry in items}
     released = {m["name"] for m in milestones if m["released"]}
-    cases = {"without an epic": set(), "under a closed epic": set(), "without a milestone": set(), "in a released milestone": set()}
+    cases = {
+        "without an epic": set(),
+        "under a closed epic": set(),
+        "without a milestone": set(),
+        "in a released milestone": set(),
+    }
     for fields in by_id.values():
         if fields["state"] in closed:
             continue

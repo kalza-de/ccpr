@@ -14,4 +14,3 @@ def next_sprint_name(key, existing_names):
     pattern = re.compile(rf"{re.escape(key)} Sprint ([0-9]{{1,9}})")
     numbers = [int(m.group(1)) for m in (pattern.fullmatch(name) for name in existing_names) if m]
     return f"{key} Sprint {max(numbers, default=0) + 1}"
-

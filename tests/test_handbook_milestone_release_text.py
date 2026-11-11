@@ -77,9 +77,7 @@ def test_commands_handbook_describes_the_refusals_of_release():
         "With `milestone_mode: human` it refuses, sends no request and exits `1`; mark that value "
         "released in the tracker instead."
     ) in section
-    assert (
-        "An unknown or an already released milestone is refused with exit `1` and nothing is written."
-    ) in section
+    assert ("An unknown or an already released milestone is refused with exit `1` and nothing is written.") in section
 
 
 def test_commands_handbook_says_roadmap_json_carries_the_released_key():

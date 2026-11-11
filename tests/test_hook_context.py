@@ -16,7 +16,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cli_engine_test_helpers import ccpr_data_dir, make_project  # noqa: E402
-from _engine_test_helpers import commit_run_file_as_engine, init_repo, make_resolution, make_resolved_recipe, mark_run_closed  # noqa: E402
+from _engine_test_helpers import (
+    commit_run_file_as_engine,
+    init_repo,
+    make_resolution,
+    make_resolved_recipe,
+    mark_run_closed,
+)  # noqa: E402
 
 from ccpr import credentials  # noqa: E402
 import pytest
@@ -54,7 +60,11 @@ def test_summarize_gate_due():
 
 def test_summarize_decision_pending():
     decision = Decision(
-        id="decision-1", question="Another iteration?", options=["next-iteration", "phase-complete"], state="open", kind="repeat"
+        id="decision-1",
+        question="Another iteration?",
+        options=["next-iteration", "phase-complete"],
+        state="open",
+        kind="repeat",
     )
     action = flow.DecisionPending(decision=decision)
     assert "Another iteration?" in context.summarize_action(action)
@@ -379,9 +389,7 @@ def test_bound_run_line_sanitizes_and_caps_a_schema_invalid_run_files_error_mess
     run_state = runs.start(resolution, "fixture-recipe", project)
     session.bind(project, "sess-1", run_state.run)
     malicious = "status: 'open\x1b[31mnotes: " + ("x" * 500) + "\ncontrol\x07chars"
-    (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").write_text(
-        f"---\n{malicious}\n---\n", encoding="utf-8"
-    )
+    (project / ".ccpr-state" / "runs" / f"{run_state.run}.md").write_text(f"---\n{malicious}\n---\n", encoding="utf-8")
     commit_run_file_as_engine(project, run_state.run)
 
     line = context.bound_run_line(resolution, project, "sess-1")
@@ -548,9 +556,7 @@ def test_build_session_start_context_includes_the_insecure_http_warning_when_set
     assert "unencrypted" in result.text.lower()
 
 
-def test_build_session_start_context_still_shows_the_brief_when_insecure_http_warning_raises(
-    tmp_path, monkeypatch
-):
+def test_build_session_start_context_still_shows_the_brief_when_insecure_http_warning_raises(tmp_path, monkeypatch):
     project = _new_project(tmp_path)
 
     def _boom(*args, **kwargs):
@@ -569,12 +575,14 @@ def test_build_session_start_context_still_shows_the_brief_when_insecure_http_wa
 # version_warning_line: the installed ccpr against the project's `ccpr_version`
 # ---------------------------------------------------------------------------
 
-_BASE_CONFIG = "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\ncommands:\n  tests: \"true\"\n"
+_BASE_CONFIG = 'version: 1\nwork_items:\n  provider: files\ncompanion_level: step\ncommands:\n  tests: "true"\n'
 
 
 def _project_pinned_to(tmp_path, pin):
     project = _new_project(tmp_path)
-    (project / "ccpr.config.yml").write_text(_BASE_CONFIG + (f'ccpr_version: "{pin}"\n' if pin else ""), encoding="utf-8")
+    (project / "ccpr.config.yml").write_text(
+        _BASE_CONFIG + (f'ccpr_version: "{pin}"\n' if pin else ""), encoding="utf-8"
+    )
     return project
 
 
@@ -978,7 +986,9 @@ def test_build_session_start_context_marks_seen_only_after_later_sections_are_co
     monkeypatch.setattr(context.inbox, "mark_seen", _tracking_mark_seen)
     monkeypatch.setattr(context, "config_status_line", _tracking_config_status_line)
 
-    context.build_session_start_context(_payload("sess-1"), data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)})
+    context.build_session_start_context(
+        _payload("sess-1"), data_root=data_root(), env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
 
     assert calls == ["config_status_line", "mark_seen"]
 
@@ -1056,7 +1066,9 @@ def test_build_prompt_status_line_falls_back_to_payload_cwd_when_claude_project_
     resolution = resolve(data_root(), project_root=project, config=None)
     runs.start(resolution, "guard-test", project)
 
-    line = context.build_prompt_status_line({"session_id": "sess-unbound", "cwd": str(project)}, data_root=data_root(), env={})
+    line = context.build_prompt_status_line(
+        {"session_id": "sess-unbound", "cwd": str(project)}, data_root=data_root(), env={}
+    )
 
     assert line != ""
     assert "1 run" in line

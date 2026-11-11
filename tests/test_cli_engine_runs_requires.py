@@ -93,9 +93,7 @@ def test_start_at_a_phase_is_refused_too(tmp_path):
     _open_an_entry(project_root)
     head = git(project_root, "rev-parse", "HEAD")
 
-    result = run_ccpr(
-        project_root, "runs", "start", "needs-empty-inbox", "--at-phase", "retro", "--reason", "mid-flow"
-    )
+    result = run_ccpr(project_root, "runs", "start", "needs-empty-inbox", "--at-phase", "retro", "--reason", "mid-flow")
 
     assert result.returncode == 1
     assert "starts only with an empty inbox" in result.stderr
@@ -199,4 +197,14 @@ def test_runs_start_has_no_flag_that_overrides_the_inbox_check(tmp_path):
 
     flags = set(re.findall(r"--[a-z-]+", run_ccpr(project_root, "runs", "start", "--help").stdout))
 
-    assert flags == {"--help", "--project", "--run", "--json", "--work-item", "--milestone", "--at-phase", "--iteration", "--reason"}
+    assert flags == {
+        "--help",
+        "--project",
+        "--run",
+        "--json",
+        "--work-item",
+        "--milestone",
+        "--at-phase",
+        "--iteration",
+        "--reason",
+    }

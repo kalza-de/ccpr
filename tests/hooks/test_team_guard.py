@@ -35,6 +35,7 @@ GUARD_COVERAGE = {
     "cases": {"allowed", "forbidden", "broken_input"},
 }
 
+
 def _payload(session_id, *, tool_name="Agent", cwd=None, tool_input=None, subagent_type=None):
     if tool_input is None:
         tool_input = {"subagent_type": subagent_type} if subagent_type is not None else {}
@@ -331,5 +332,3 @@ def test_guard_call_is_well_within_the_harness_deadline(tmp_path):
     # back, not pinned, since CI/dev-box noise makes a tight bound
     # flaky.
     assert elapsed < 5.0, f"team-guard took {elapsed:.3f}s, uncomfortably close to the 10s deadline"
-
-

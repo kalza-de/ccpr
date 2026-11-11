@@ -186,12 +186,13 @@ def test_a_separate_git_dir_project_is_a_usage_error_without_the_git_init_offer(
     work = tmp_path / "work"
     work.mkdir()
     subprocess.run(
-        ["git", "init", "-q", "--separate-git-dir", str(tmp_path / "elsewhere")], cwd=work, check=True, capture_output=True
+        ["git", "init", "-q", "--separate-git-dir", str(tmp_path / "elsewhere")],
+        cwd=work,
+        check=True,
+        capture_output=True,
     )
 
-    outcome = run_init(
-        data_root=ccpr_root, project=work, non_interactive=False, input_fn=_no_prompt, stdin_isatty=True
-    )
+    outcome = run_init(data_root=ccpr_root, project=work, non_interactive=False, input_fn=_no_prompt, stdin_isatty=True)
 
     assert outcome.exit_code == EXIT_USAGE_ERROR
     assert any(str(work) in e and "not named .git" in e for e in outcome.errors)

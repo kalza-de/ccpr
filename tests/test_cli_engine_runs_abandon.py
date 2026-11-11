@@ -98,7 +98,9 @@ def test_a_run_file_in_an_old_format_is_deleted_in_one_commit_with_the_reason_an
     item = _item(project_root)
     run_id = _start(project_root, "--work-item", item)
     path = project_root / _file(run_id)
-    _commit_run_file(project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"))
+    _commit_run_file(
+        project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1")
+    )
     assert run_ccpr(project_root, "status", "--run", run_id).returncode != 0
     commits = int(git(project_root, "rev-list", "--count", "HEAD"))
 
@@ -255,7 +257,10 @@ def test_abandon_json_on_the_sprint_branch_names_the_second_close(tmp_path):
     payload = json.loads(result.stdout)
     assert payload["run"] == run_id and payload["closed"] is True
     assert payload["sprint_close"] == {
-        "branch": "sprint/Sprint-1", "base": base, "branch_kept": True, "base_skipped": None,
+        "branch": "sprint/Sprint-1",
+        "base": base,
+        "branch_kept": True,
+        "base_skipped": None,
     }
     assert payload["sprint_branches_open"] == []
 
@@ -393,7 +398,9 @@ def test_abandon_json_of_a_deleted_run_file_names_the_work_item_and_keeps_the_tr
     item = _item(project_root)
     run_id = _start(project_root, "--work-item", item)
     path = project_root / _file(run_id)
-    _commit_run_file(project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"))
+    _commit_run_file(
+        project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1")
+    )
 
     result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
 
@@ -409,7 +416,10 @@ def test_abandon_json_without_any_sprint_has_no_close_and_no_open_branches(tmp_p
     result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
 
     assert json.loads(result.stdout) == {
-        "run": run_id, "closed": True, "sprint_close": None, "sprint_branches_open": [],
+        "run": run_id,
+        "closed": True,
+        "sprint_close": None,
+        "sprint_branches_open": [],
     }
 
 
@@ -437,7 +447,9 @@ def test_abandon_of_a_deleted_run_file_prints_its_line_on_stdout_and_the_tracker
     item = _item(project_root)
     run_id = _start(project_root, "--work-item", item)
     path = project_root / _file(run_id)
-    _commit_run_file(project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"))
+    _commit_run_file(
+        project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1")
+    )
 
     result = _abandon(project_root, run_id)
 
@@ -489,7 +501,9 @@ def test_abandon_with_an_unloadable_base_copy_exits_1_and_names_the_three_steps(
     base = _start_a_sprint_by_hand(project_root, run_id)
     git(project_root, "checkout", "-q", base)
     path = project_root / _file(run_id)
-    _commit_run_file(project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"))
+    _commit_run_file(
+        project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1")
+    )
     git(project_root, "checkout", "-q", "sprint/Sprint-1")
 
     result = _abandon(project_root, run_id)
@@ -578,7 +592,23 @@ def _broken_run_with_raw_work_item(project_root, run_id, raw):
     _commit_run_file(project_root, run_id, broken)
 
 
-@pytest.mark.parametrize("raw", [" null", " Null", " NULL", " ~", "", " true", " False", " 0", " 1.5", " [unclosed", " 2024-13-45", " " + "[" * 5000])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        " null",
+        " Null",
+        " NULL",
+        " ~",
+        "",
+        " true",
+        " False",
+        " 0",
+        " 1.5",
+        " [unclosed",
+        " 2024-13-45",
+        " " + "[" * 5000,
+    ],
+)
 def test_abandon_of_an_unloadable_run_file_whose_work_item_is_no_string_names_no_work_item(tmp_path, raw):
     project_root = make_project(tmp_path)
     run_id = _start(project_root)

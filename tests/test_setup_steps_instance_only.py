@@ -93,7 +93,10 @@ def test_recipe_rule_says_the_config_carries_the_instance_and_refuses_a_base_url
 
     assert "`youtrack` block carries `instance`, `project`" in bullet
     assert "under the `instance` name together with the `base_url` the answers give" in bullet
-    assert "A `base_url` in the `youtrack` block is refused, so the committed config never names the tracker host." in bullet
+    assert (
+        "A `base_url` in the `youtrack` block is refused, so the committed config never names the tracker host."
+        in bullet
+    )
     assert "(or `instance`)" not in bullet
 
 

@@ -13,7 +13,15 @@ import shutil
 import subprocess
 
 import pytest
-from _cli_engine_test_helpers import SHIPPED_DATA_ROOT, ccpr_argv, ccpr_env, copy_src_root, git, launch_kwargs, make_project
+from _cli_engine_test_helpers import (
+    SHIPPED_DATA_ROOT,
+    ccpr_argv,
+    ccpr_env,
+    copy_src_root,
+    git,
+    launch_kwargs,
+    make_project,
+)
 from _inbox_entry_states import (
     ENTRIES,
     NAME,
@@ -298,7 +306,11 @@ def test_the_gate_detail_escapes_control_characters_in_the_file_name(project):
     shown = _hostile(project)
 
     result = run(project.root, "gate", "--non-interactive")
-    detail = next(c for c in json.loads(run(project.root, "gate", "--non-interactive", "--json").stdout)["criteria"] if c["type"] == "inbox")["detail"]
+    detail = next(
+        c
+        for c in json.loads(run(project.root, "gate", "--non-interactive", "--json").stdout)["criteria"]
+        if c["type"] == "inbox"
+    )["detail"]
 
     assert "\x1b" not in result.stdout + result.stderr
     assert detail.startswith(f"invalid entry {shown} -- see why with")
@@ -511,9 +523,12 @@ def _delete(path):
 def _track(project, relative):
     """Commit the damaged file if git can; some states (a FIFO, no permission) are not trackable."""
     subprocess.run(["git", "-C", str(project.root), "add", "-A"], capture_output=True)
-    tracked = subprocess.run(
-        ["git", "-C", str(project.root), "ls-files", "--error-unmatch", relative], capture_output=True
-    ).returncode == 0
+    tracked = (
+        subprocess.run(
+            ["git", "-C", str(project.root), "ls-files", "--error-unmatch", relative], capture_output=True
+        ).returncode
+        == 0
+    )
     if tracked:
         git(project.root, "commit", "-q", "-m", "the damaged file", "--allow-empty")
     return tracked
@@ -580,7 +595,15 @@ def test_deleting_a_tracked_file_not_yet_ingested_lets_the_start_through(project
 
 @NEEDS_ROOT_SKIP
 @pytest.mark.parametrize(
-    "state_id", ["invalid-yaml", "no-frontmatter", "missing-field", "no-fingerprint", "fingerprint-differs-from-the-name", "mode-000"]
+    "state_id",
+    [
+        "invalid-yaml",
+        "no-frontmatter",
+        "missing-field",
+        "no-fingerprint",
+        "fingerprint-differs-from-the-name",
+        "mode-000",
+    ],
 )
 def test_repairing_the_file_as_the_message_says_reads_it_as_an_open_entry_again(project, state_id):
     state = state_by_id(state_id)
@@ -618,7 +641,9 @@ def _conflict(project):
     return f"{ENTRIES}/{entry}.md"
 
 
-def test_a_merge_conflict_in_an_entry_is_named_while_the_merge_runs_and_resolving_it_lets_the_gate_read_the_entry(project):
+def test_a_merge_conflict_in_an_entry_is_named_while_the_merge_runs_and_resolving_it_lets_the_gate_read_the_entry(
+    project,
+):
     path = _conflict(project)
     assert "<<<<<<<" in (project.root / path).read_text(encoding="utf-8")
 
@@ -633,7 +658,10 @@ def test_a_merge_conflict_in_an_entry_is_named_while_the_merge_runs_and_resolvin
     assert shown.returncode == 1
     assert path in shown.stdout
     inbox_result = next(c for c in report["criteria"] if c["type"] == "inbox")
-    assert (inbox_result["status"], inbox_result["detail"]) == ("pass", "no open inbox entry, nothing waiting in incoming/")
+    assert (inbox_result["status"], inbox_result["detail"]) == (
+        "pass",
+        "no open inbox entry, nothing waiting in incoming/",
+    )
     entry = json.loads(run(project.root, "inbox", "--json", "--all").stdout)["entries"][0]
     assert (entry["status"], entry["reason"]) == ("rejected", "no action needed")
 

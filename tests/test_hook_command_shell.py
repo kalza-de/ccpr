@@ -62,11 +62,7 @@ def _context_message(name, rc):
     only the first stderr line of a non-blocking error, so ccpr's own stderr is
     discarded.
     """
-    return (
-        f"ccpr hook {name} failed with exit code {rc} ({NOT_ON_PATH}); "
-        + CONTEXT_HINT.format(name=name)
-        + "\n"
-    )
+    return f"ccpr hook {name} failed with exit code {rc} ({NOT_ON_PATH}); " + CONTEXT_HINT.format(name=name) + "\n"
 
 
 # ---- guard ---------------------------------------------------------------

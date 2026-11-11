@@ -296,9 +296,7 @@ def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, ru
     except saferead.UnsafeFileReadError as exc:
         if exc.missing:
             return CriterionResult(criterion_id, "artifact", "fail", detail=f"{display_path}: file not found")
-        return CriterionResult(
-            criterion_id, "artifact", "error", detail=f"{display_path}: could not read: {exc}"
-        )
+        return CriterionResult(criterion_id, "artifact", "error", detail=f"{display_path}: could not read: {exc}")
 
     if criterion.fresh_head:
         freshness_issue = _check_fresh_head(text, project_root, display_path)
@@ -360,7 +358,14 @@ def _evaluate_command(criterion_id, criterion, project_root, config):
 
 
 def _evaluate_criterion(
-    criterion_id, criterion, project_root, config, fallback_judge, team=None, run_state=None, workitems_provider=None,
+    criterion_id,
+    criterion,
+    project_root,
+    config,
+    fallback_judge,
+    team=None,
+    run_state=None,
+    workitems_provider=None,
     scope=None,
 ):
     if isinstance(criterion, ArtifactCriterion):
@@ -374,7 +379,9 @@ def _evaluate_criterion(
     if isinstance(criterion, SprintBranchCriterion):
         return _evaluate_sprint_branch(criterion_id, project_root, run_state)
     if isinstance(criterion, UnchangedCriterion):
-        return _evaluate_unchanged(criterion_id, "unchanged", _unchanged_base(run_state, scope), criterion.paths, project_root)
+        return _evaluate_unchanged(
+            criterion_id, "unchanged", _unchanged_base(run_state, scope), criterion.paths, project_root
+        )
     if isinstance(criterion, ReviewCriterion):
         if team is not None and not criterion.fresh and criterion.by in team:
             # Regulatory pack criteria load only here, so the resolver's
@@ -396,7 +403,9 @@ def _evaluate_unchanged(criterion_id, criterion_type, base, paths, project_root,
     git cannot do the comparison.
     """
     if not base:
-        return CriterionResult(criterion_id, criterion_type, "error", detail="no base recorded for this phase to compare against")
+        return CriterionResult(
+            criterion_id, criterion_type, "error", detail="no base recorded for this phase to compare against"
+        )
     try:
         changed = readonly.changed_paths(project_root, base, paths, excluding=excluding)
     except Exception as exc:  # any failure to compute the paths must fail closed, never pass
@@ -634,9 +643,7 @@ def _check_milestone_done(criterion_id, run_state, provider, scope):
     return CriterionResult(criterion_id, "workitems", "pass", detail=f"milestone {milestone!r}: no open items")
 
 
-def _check_milestone_released(
-    criterion_id, run_state, provider, scope
-):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
+def _check_milestone_released(criterion_id, run_state, provider, scope):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
     """`pass` iff the run's milestone is marked released in the tracker."""
     milestone, detail = _lookup_milestone(run_state, provider)
     if detail is not None:
@@ -649,18 +656,14 @@ def _check_milestone_released(
     return CriterionResult(criterion_id, "workitems", "pass", detail=f"milestone {milestone.name!r}: released")
 
 
-def _check_milestone_exists(
-    criterion_id, run_state, provider, scope
-):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
+def _check_milestone_exists(criterion_id, run_state, provider, scope):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
     milestones = provider.list_milestones()
     if not milestones:
         return CriterionResult(criterion_id, "workitems", "fail", detail="no milestones exist yet")
     return CriterionResult(criterion_id, "workitems", "pass", detail=f"{len(milestones)} milestone(s) exist")
 
 
-def _check_epic_planned(
-    criterion_id, run_state, provider, scope
-):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
+def _check_epic_planned(criterion_id, run_state, provider, scope):  # noqa: ARG001 -- uniform _WORKITEMS_CHECKS signature
     epic, detail = _resolve_epic(run_state, provider)
     if detail is not None:
         return CriterionResult(criterion_id, "workitems", "fail", detail=detail)
@@ -975,7 +978,10 @@ def list_criteria(resolution, project_root, run_id, config):
     `evaluate()` raises for a gate that is not due.
     """
     resolved, _run_state, scope, entry = _scope(resolution, project_root, run_id)
-    refs = [CriterionRef(criterion_id, criterion.type) for criterion_id, criterion, _ in _scoped_criteria(resolution, resolved, scope, entry, config)]
+    refs = [
+        CriterionRef(criterion_id, criterion.type)
+        for criterion_id, criterion, _ in _scoped_criteria(resolution, resolved, scope, entry, config)
+    ]
     implicit = _implicit_criterion_id(scope, entry)
     if implicit is not None:
         refs.append(CriterionRef(implicit, implicit))
@@ -1046,8 +1052,13 @@ def _advance(resolution, project_root, run_id, scope, config, *, provider=None, 
 
     if scope == "dod":
         runs.close(
-            project_root, run_id, result="done", work_items_config=work_items_config, mirror="done",
-            provider=provider, last_gate=last_gate,
+            project_root,
+            run_id,
+            result="done",
+            work_items_config=work_items_config,
+            mirror="done",
+            provider=provider,
+            last_gate=last_gate,
         )
         return True, "done", None
 
@@ -1074,9 +1085,7 @@ def record(evaluation, config, judgements=None):
     resolution, project_root, run_state = evaluation.resolution, evaluation.project_root, evaluation.run_state
     scope, criteria, run_id = evaluation.scope, evaluation.criteria, run_state.run
     if runs.load_run(project_root, run_id) != run_state:
-        raise NotGateDueError(
-            f"run {run_id!r} changed since the gate was evaluated; run the gate again"
-        )
+        raise NotGateDueError(f"run {run_id!r} changed since the gate was evaluated; run the gate again")
 
     final_criteria = []
     for result in criteria:
@@ -1096,9 +1105,7 @@ def record(evaluation, config, judgements=None):
 
     closed, close_result, handoff = False, None, None
     if verdict == "passed":
-        closed, close_result, handoff = _advance(
-            resolution, project_root, run_id, scope, config, last_gate=last_gate
-        )
+        closed, close_result, handoff = _advance(resolution, project_root, run_id, scope, config, last_gate=last_gate)
     else:
         _record_failure(project_root, run_id, run_state, scope, attempt, last_gate)
 
@@ -1154,12 +1161,16 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
         )
         return DecideOutcome(run_state=discarded.run_state, discarded=discarded)
     if decision.kind == "repeat":
-        return DecideOutcome(
-            run_state=flow.apply_repeat_decision(resolution, project_root, run_id, decision, option)
-        )
+        return DecideOutcome(run_state=flow.apply_repeat_decision(resolution, project_root, run_id, decision, option))
     return _decide_gate(
-        resolution, project_root, run_id, run_state, decision, option,
-        items=items, config=config,
+        resolution,
+        project_root,
+        run_id,
+        run_state,
+        decision,
+        option,
+        items=items,
+        config=config,
     )
 
 
@@ -1247,8 +1258,12 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
 
     if option == "retry":
         runs.update(
-            project_root, run_id, "gate-decision", f"decision: {decision_id} -> {option}",
-            decisions=new_decisions, gate_attempts=0,
+            project_root,
+            run_id,
+            "gate-decision",
+            f"decision: {decision_id} -> {option}",
+            decisions=new_decisions,
+            gate_attempts=0,
         )
         return DecideOutcome(run_state=runs.load_run(project_root, run_id))
 

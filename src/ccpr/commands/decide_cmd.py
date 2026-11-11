@@ -13,6 +13,7 @@ from ..engine import gate as gate_mod, runs as runs_mod
 from ..text_safety import sanitize_for_terminal
 from . import context, render
 
+
 @context.guarded("ccpr decide")
 def run(argv):
     parser = argparse.ArgumentParser(prog="ccpr decide")
@@ -24,8 +25,7 @@ def run(argv):
 
     if args.items and args.option != "pass-with-conditions":
         print(
-            "ccpr decide: error: --item is only valid for "
-            "'decide <gate-decision-id> pass-with-conditions'",
+            "ccpr decide: error: --item is only valid for 'decide <gate-decision-id> pass-with-conditions'",
             file=sys.stderr,
         )
         return context.EXIT_USAGE_ERROR

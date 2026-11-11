@@ -117,4 +117,3 @@ def test_no_version_message_contains_a_source_url_or_install_command(message):
 def test_the_source_url_and_install_pattern_catches_what_it_guards_against():
     for bad in ["pip install ccpr", "uv tool install ccpr", "see https://example.org", "git+ssh://x/y", "run upgrade"]:
         assert _SOURCE_URL_OR_INSTALL.search(bad), bad
-

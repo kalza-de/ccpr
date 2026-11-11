@@ -74,7 +74,9 @@ def _separate_git_dir_checkout(tmp_path):
     work = tmp_path / "work"
     work.mkdir()
     subprocess.run(
-        ["git", "init", "-q", "--separate-git-dir", str(tmp_path / "elsewhere"), str(work)], check=True, capture_output=True
+        ["git", "init", "-q", "--separate-git-dir", str(tmp_path / "elsewhere"), str(work)],
+        check=True,
+        capture_output=True,
     )
     return work
 

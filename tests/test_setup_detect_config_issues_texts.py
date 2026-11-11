@@ -27,7 +27,9 @@ STEP_4_CLAIMS = [
     pytest.param("4. If `config_issues` is present,", id="applies-when-config-issues-present"),
     pytest.param("do not move on to `ask`:", id="do-not-move-on-to-ask"),
     pytest.param("name each issue to the human", id="name-each-issue"),
-    pytest.param("and ask whether they repair `ccpr.config.yml` or remove it for a first write.", id="ask-repair-or-remove"),
+    pytest.param(
+        "and ask whether they repair `ccpr.config.yml` or remove it for a first write.", id="ask-repair-or-remove"
+    ),
     pytest.param("When they have done it, run `ccpr config detect --json` again", id="run-detect-again"),
     pytest.param("and redo steps 2 and 3 with its output;", id="redo-steps-2-and-3-with-the-rerun-output"),
     pytest.param("go on only when it reports no `config_issues`.", id="go-on-only-without-issues"),

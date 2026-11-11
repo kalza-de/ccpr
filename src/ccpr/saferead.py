@@ -62,9 +62,7 @@ def read_text(path, max_size=None):
     """
     with _open_regular_file(path) as (fd, st):
         if max_size is not None and st.st_size > max_size:
-            raise UnsafeFileReadError(
-                f"exceeds the {max_size}-byte cap (got {st.st_size} bytes)", size=st.st_size
-            )
+            raise UnsafeFileReadError(f"exceeds the {max_size}-byte cap (got {st.st_size} bytes)", size=st.st_size)
         raw = os.read(fd, st.st_size)
     try:
         return raw.decode("utf-8")

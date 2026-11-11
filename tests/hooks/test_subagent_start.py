@@ -95,9 +95,7 @@ def _new_project(tmp_path, steps=(("draft", "debugger"),), *, plain=False, paral
         manifest_steps = "  - parallel:\n" + "".join(f"      - {step_id}\n" for step_id in ids)
     else:
         manifest_steps = "".join(f"  - {step_id}\n" for step_id in ids)
-    (phase_dir / "manifest.md").write_text(
-        PHASE_MANIFEST_MD.replace("{steps}\n", manifest_steps), encoding="utf-8"
-    )
+    (phase_dir / "manifest.md").write_text(PHASE_MANIFEST_MD.replace("{steps}\n", manifest_steps), encoding="utf-8")
     for step_id, agent in steps:
         body = STEP_WITHOUT_EXTRAS_MD if plain else STEP_MD.format(id=step_id, agent=agent)
         (phase_dir / f"{step_id}.md").write_text(body.replace("id: plain", f"id: {step_id}"), encoding="utf-8")

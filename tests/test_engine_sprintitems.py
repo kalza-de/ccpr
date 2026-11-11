@@ -85,7 +85,9 @@ def test_a_dependency_that_is_wont_do_or_outside_the_sprint_still_counts_by_its_
 
 def test_an_open_item_is_not_pickable_and_says_whether_it_has_questions(provider):
     plain = _add(provider, "plain", state="open")
-    asked = _add(provider, "asked", state="open", body="X.\n\n## Open Questions\n\n- 2026-10-04: Which?\n- 2026-10-05: Why?\n")
+    asked = _add(
+        provider, "asked", state="open", body="X.\n\n## Open Questions\n\n- 2026-10-04: Which?\n- 2026-10-05: Why?\n"
+    )
 
     result = sprintitems.next_item(provider, SPRINT)
 

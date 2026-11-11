@@ -12,7 +12,9 @@ from _cli_engine_test_helpers import init_repo
 
 INVALID_RECIPE = "---\nid: broken\n---\nBody.\n"
 INVALID_PHASE_MANIFEST = "---\nid: broken\n---\nBody.\n"
-CONFIG_WITH_SHARED_SOURCE = "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\nrecipe_sources:\n  - shared\n"
+CONFIG_WITH_SHARED_SOURCE = (
+    "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\nrecipe_sources:\n  - shared\n"
+)
 
 
 @pytest.fixture
@@ -77,7 +79,9 @@ def test_check_help_names_ccpr_local_and_recipe_sources_and_the_count_rule(capsy
     assert "not counted" in help_text
 
 
-def test_check_help_ties_cross_checks_to_the_files_provider_and_the_not_counted_clause_to_the_resolver_sources(capsys, monkeypatch):
+def test_check_help_ties_cross_checks_to_the_files_provider_and_the_not_counted_clause_to_the_resolver_sources(
+    capsys, monkeypatch
+):
     monkeypatch.setenv("COLUMNS", "1000")
     with pytest.raises(SystemExit) as stop:
         cli.main(["check", "--help"])

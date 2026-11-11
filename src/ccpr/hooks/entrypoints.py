@@ -83,7 +83,9 @@ class _HookArgumentParser(argparse.ArgumentParser):
 
 def _parse(argv):
     parser = _HookArgumentParser(prog="ccpr hook", description="Run one of ccpr's Claude Code hooks.")
-    parser.add_argument("name", metavar="<name>", choices=sorted(HOOK_KINDS), help="the hook: " + ", ".join(sorted(HOOK_KINDS)))
+    parser.add_argument(
+        "name", metavar="<name>", choices=sorted(HOOK_KINDS), help="the hook: " + ", ".join(sorted(HOOK_KINDS))
+    )
     return parser.parse_args(argv)
 
 

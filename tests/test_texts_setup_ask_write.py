@@ -1,6 +1,5 @@
 """The setup `ask` and `write` steps say what the provider and the credentials file do."""
 
-
 import re
 import socket
 import subprocess
@@ -125,5 +124,3 @@ def test_a_login_in_the_answers_goes_to_the_credentials_file_only_and_is_not_che
     assert code == 0, capsys.readouterr().err
     assert credentials.resolve_login("tracker-1") == "jdoe"
     assert "jdoe" not in (project / "ccpr.config.yml").read_text(encoding="utf-8")
-
-

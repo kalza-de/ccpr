@@ -82,7 +82,9 @@ def test_the_checker_sees_every_static_form_of_a_forbidden_import(tmp_path, snip
 def test_the_checker_ignores_imports_that_stay_inside_the_package_or_use_neutral_modules(tmp_path):
     (tmp_path / "engine").mkdir()
     module = tmp_path / "engine" / "x.py"
-    module.write_text("from . import gitops\nfrom ..errors import EngineError\nfrom ccpr import atomic\n", encoding="utf-8")
+    module.write_text(
+        "from . import gitops\nfrom ..errors import EngineError\nfrom ccpr import atomic\n", encoding="utf-8"
+    )
 
     assert _imported_top_level_packages(module, root=tmp_path) & {"hooks", "commands"} == set()
 

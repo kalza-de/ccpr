@@ -84,9 +84,7 @@ def test_decide_returning_non_decision_fails_closed():
 def test_empty_stdin_fails_closed():
     stderr = io.StringIO()
 
-    exit_code = run_guard(
-        lambda payload: Decision.allow(), name="fake", stdin=_stdin(""), stderr=stderr
-    )
+    exit_code = run_guard(lambda payload: Decision.allow(), name="fake", stdin=_stdin(""), stderr=stderr)
 
     assert exit_code == 2
     assert "failed closed" in stderr.getvalue()
@@ -95,9 +93,7 @@ def test_empty_stdin_fails_closed():
 def test_invalid_json_fails_closed():
     stderr = io.StringIO()
 
-    exit_code = run_guard(
-        lambda payload: Decision.allow(), name="fake", stdin=_stdin("not json"), stderr=stderr
-    )
+    exit_code = run_guard(lambda payload: Decision.allow(), name="fake", stdin=_stdin("not json"), stderr=stderr)
 
     assert exit_code == 2
     assert "failed closed" in stderr.getvalue()
@@ -106,9 +102,7 @@ def test_invalid_json_fails_closed():
 def test_non_object_json_fails_closed():
     stderr = io.StringIO()
 
-    exit_code = run_guard(
-        lambda payload: Decision.allow(), name="fake", stdin=_stdin("[1, 2, 3]"), stderr=stderr
-    )
+    exit_code = run_guard(lambda payload: Decision.allow(), name="fake", stdin=_stdin("[1, 2, 3]"), stderr=stderr)
 
     assert exit_code == 2
     assert "failed closed" in stderr.getvalue()
@@ -186,9 +180,7 @@ def test_unsafe_session_id_inside_decide_fails_closed():
         return Decision.allow("safe")
 
     stderr = io.StringIO()
-    exit_code = run_guard(
-        decide, name="fake", stdin=_stdin({"session_id": "../etc"}), stderr=stderr
-    )
+    exit_code = run_guard(decide, name="fake", stdin=_stdin({"session_id": "../etc"}), stderr=stderr)
 
     assert exit_code == 2
     assert "failed closed" in stderr.getvalue()

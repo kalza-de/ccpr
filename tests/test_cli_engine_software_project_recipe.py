@@ -26,7 +26,15 @@ import yaml
 from ccpr.schema.frontmatter import extract_frontmatter
 
 DISCOVERY = "docs/project/discovery.md"
-DISCOVERY_SECTIONS = ["Starting Point", "Problem", "Target Audience", "Goals", "Alternatives", "Open Questions", "Decision"]
+DISCOVERY_SECTIONS = [
+    "Starting Point",
+    "Problem",
+    "Target Audience",
+    "Goals",
+    "Alternatives",
+    "Open Questions",
+    "Decision",
+]
 STEPS = ["inventory", "analyse-code", "interview", "frame", "decide"]
 
 # These tests call ccpr directly, so hooks (e.g. the permission prompt for judging a
@@ -146,8 +154,18 @@ def _add_milestone(project_root, name="v1.0 MVP"):
 
 def _add_epic(project_root):
     result = run_ccpr(
-        project_root, "item", "add", "--type", "epic", "--title", "MVP", "--priority", "high",
-        "--milestone", "v1.0 MVP", "--json",
+        project_root,
+        "item",
+        "add",
+        "--type",
+        "epic",
+        "--title",
+        "MVP",
+        "--priority",
+        "high",
+        "--milestone",
+        "v1.0 MVP",
+        "--json",
     )
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)["fields"]["id"]
@@ -159,7 +177,9 @@ def _p1_steps_done(project_root):
 
 
 def _judge_p1(project_root):
-    return run_ccpr(project_root, "gate-manual", "--judge", "exit[3]=pass", "--judge", "exit[4]=pass", "--non-interactive", "--json")
+    return run_ccpr(
+        project_root, "gate-manual", "--judge", "exit[3]=pass", "--judge", "exit[4]=pass", "--non-interactive", "--json"
+    )
 
 
 def test_software_project_p1_full_flow_binds_the_epic_and_passes_the_gate(tmp_path):
@@ -201,8 +221,17 @@ def test_software_project_started_at_p1_with_an_epic_needs_no_bind(tmp_path):
     _add_milestone(project_root)
     epic_id = _add_epic(project_root)
     started = run_ccpr(
-        project_root, "runs", "start", "software-project", "--at-phase", "p1-concept", "--work-item", epic_id,
-        "--reason", "concept redo", "--json"
+        project_root,
+        "runs",
+        "start",
+        "software-project",
+        "--at-phase",
+        "p1-concept",
+        "--work-item",
+        epic_id,
+        "--reason",
+        "concept redo",
+        "--json",
     )
     assert started.returncode == 0, started.stderr
     _write_concept(project_root)
@@ -262,7 +291,9 @@ def _write_validation(project_root):
 
 
 def _judge_review_and_manual(project_root):
-    return run_ccpr(project_root, "gate-manual", "--judge", "exit[1]=pass", "--judge", "exit[2]=pass", "--non-interactive", "--json")
+    return run_ccpr(
+        project_root, "gate-manual", "--judge", "exit[1]=pass", "--judge", "exit[2]=pass", "--non-interactive", "--json"
+    )
 
 
 def _walk_into_p2(project_root):
@@ -323,8 +354,15 @@ def test_software_project_p2_stop_outcome_ends_the_run_as_rejected(tmp_path):
 
 ARCHITECTURE = "docs/project/architecture.md"
 ARCHITECTURE_SECTIONS = [
-    "Stack", "Components", "Data Model", "Interfaces", "Non-Functional Requirements",
-    "Decisions", "Test Strategy", "Infrastructure", "Open Questions",
+    "Stack",
+    "Components",
+    "Data Model",
+    "Interfaces",
+    "Non-Functional Requirements",
+    "Decisions",
+    "Test Strategy",
+    "Infrastructure",
+    "Open Questions",
 ]
 P3_ARCHITECTURE_STEPS = ["architecture", "infrastructure", "specialize/ask", "specialize/facts", "specialize/apply"]
 STACK = "docs/project/stack.md"
@@ -334,8 +372,15 @@ UX_SECTIONS = ["Decision", "User Flows", "Screens", "Accessibility", "Dark Mode"
 P3_UX_STEPS = ["need", "design"]
 SECURITY = "docs/project/security.md"
 SECURITY_SECTIONS = [
-    "Assets", "Threat Model", "Authentication", "Authorization", "Data Protection",
-    "API Security", "Threat Coverage", "Accepted Risks", "Open Questions",
+    "Assets",
+    "Threat Model",
+    "Authentication",
+    "Authorization",
+    "Data Protection",
+    "API Security",
+    "Threat Coverage",
+    "Accepted Risks",
+    "Open Questions",
 ]
 P3_SECURITY_STEPS = ["threats", "controls"]
 
@@ -356,10 +401,14 @@ def _judge_p3_architecture(project_root):
     return run_ccpr(
         project_root,
         "gate-manual",
-        "--judge", "exit[1]=pass",
-        "--judge", "exit[2]=pass",
-        "--judge", "exit[4]=pass",
-        "--judge", "exit[5]=pass",
+        "--judge",
+        "exit[1]=pass",
+        "--judge",
+        "exit[2]=pass",
+        "--judge",
+        "exit[4]=pass",
+        "--judge",
+        "exit[5]=pass",
         "--non-interactive",
         "--json",
     )
@@ -445,14 +494,28 @@ def _bound_epic(project_root):
 
 def _add_story(project_root, title):
     result = run_ccpr(
-        project_root, "item", "add", "--type", "story", "--title", title, "--priority", "high",
-        "--parent", _bound_epic(project_root), "--milestone", "v1.0 MVP", "--json",
+        project_root,
+        "item",
+        "add",
+        "--type",
+        "story",
+        "--title",
+        title,
+        "--priority",
+        "high",
+        "--parent",
+        _bound_epic(project_root),
+        "--milestone",
+        "v1.0 MVP",
+        "--json",
     )
     assert result.returncode == 0, result.stderr
 
 
 def _judge_p4(project_root):
-    return run_ccpr(project_root, "gate-manual", "--judge", "exit[4]=pass", "--judge", "exit[5]=pass", "--non-interactive", "--json")
+    return run_ccpr(
+        project_root, "gate-manual", "--judge", "exit[4]=pass", "--judge", "exit[5]=pass", "--non-interactive", "--json"
+    )
 
 
 def _walk_into_p4(project_root):
@@ -544,7 +607,18 @@ def _prepare_p5_gate(project_root, item_state="done"):
 
 
 def _judge_p5(project_root):
-    return run_ccpr(project_root, "gate-manual", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass", "--judge", "exit[8]=pass", "--non-interactive", "--json")
+    return run_ccpr(
+        project_root,
+        "gate-manual",
+        "--judge",
+        "exit[6]=pass",
+        "--judge",
+        "exit[7]=pass",
+        "--judge",
+        "exit[8]=pass",
+        "--non-interactive",
+        "--json",
+    )
 
 
 def _walk_into_p5(project_root):
@@ -690,8 +764,18 @@ def _write_qa(project_root):
 
 def _judge_p6(project_root):
     return run_ccpr(
-        project_root, "gate-manual", "--judge", "exit[5]=pass", "--judge", "exit[6]=pass", "--judge", "exit[7]=pass",
-        "--judge", "exit[8]=pass", "--non-interactive", "--json",
+        project_root,
+        "gate-manual",
+        "--judge",
+        "exit[5]=pass",
+        "--judge",
+        "exit[6]=pass",
+        "--judge",
+        "exit[7]=pass",
+        "--judge",
+        "exit[8]=pass",
+        "--non-interactive",
+        "--json",
     )
 
 
@@ -719,8 +803,18 @@ def test_software_project_p6_gate_names_an_open_epic_bug_and_passes_once_it_is_d
     _prepare_p6_gate(project_root)
     bug = json.loads(
         run_ccpr(
-            project_root, "item", "add", "--type", "bug", "--title", "Crash on login", "--priority", "high",
-            "--parent", _bound_epic(project_root), "--json",
+            project_root,
+            "item",
+            "add",
+            "--type",
+            "bug",
+            "--title",
+            "Crash on login",
+            "--priority",
+            "high",
+            "--parent",
+            _bound_epic(project_root),
+            "--json",
         ).stdout
     )
     blocked = _judge_p6(project_root)

@@ -50,24 +50,45 @@ SETUP_WRITE = DATA / "phases" / "setup" / "write.md"
 SETUP_RECIPE = DATA / "recipes" / "project-setup.md"
 
 CLAIMS = [
-    (DOCS / "commands.md", "`youtrack` needs a resolvable token, a request that succeeds and a project with the custom fields `Type`, `State` and `Priority`;"),
-    (DOCS / "commands.md", "a missing milestone or sprint field is only a warning that names `milestone_field` or `sprint_field`;"),
+    (
+        DOCS / "commands.md",
+        "`youtrack` needs a resolvable token, a request that succeeds and a project with the custom fields `Type`, `State` and `Priority`;",
+    ),
+    (
+        DOCS / "commands.md",
+        "a missing milestone or sprint field is only a warning that names `milestone_field` or `sprint_field`;",
+    ),
     (SETUP_HANDBOOK, "The milestone field is `Fix versions`."),
     (SETUP_HANDBOOK, "If your project's field has another name, set `milestone_field` in the `youtrack` block;"),
     (SETUP_HANDBOOK, "it is left out of the written file while it is `Fix versions`."),
-    (DOCS / "commands.md", "a token that may not list the project's custom fields makes that check a warning that says the fields were not checked;"),
+    (
+        DOCS / "commands.md",
+        "a token that may not list the project's custom fields makes that check a warning that says the fields were not checked;",
+    ),
     (SETUP_HANDBOOK, "- **A token that may not list the project's custom fields does not fail the `check` step.**"),
-    (SETUP_HANDBOOK, "The provider health check stays ok and the `ccpr init` self-test warns, both saying the fields were not checked; any other failure of the listing still fails."),
-    (SETUP_HANDBOOK, "A project without the field (a project from YouTrack's Scrum template has `Sprints` instead) is named by the health check and the `ccpr init` self-test, which do not fail on it;"),
+    (
+        SETUP_HANDBOOK,
+        "The provider health check stays ok and the `ccpr init` self-test warns, both saying the fields were not checked; any other failure of the listing still fails.",
+    ),
+    (
+        SETUP_HANDBOOK,
+        "A project without the field (a project from YouTrack's Scrum template has `Sprints` instead) is named by the health check and the `ccpr init` self-test, which do not fail on it;",
+    ),
     (SETUP_HANDBOOK, "a milestone command fails and names `milestone_field`."),
     (SETUP_HANDBOOK, "A config with a custom `milestone_field` is rejected by ccpr older than 0.5.2."),
     (SETUP_HANDBOOK, "Milestones are not mapped onto `Sprints`."),
     (SETUP_HANDBOOK, "`engine` lets ccpr create a new milestone value itself and needs project-admin rights,"),
     (SETUP_HANDBOOK, "- **A project without `Type`, `State` or `Priority` fails the `check` step.**"),
-    (SETUP_HANDBOOK, "The provider health check and the `ccpr init` self-test name every missing field; add it in the tracker."),
+    (
+        SETUP_HANDBOOK,
+        "The provider health check and the `ccpr init` self-test name every missing field; add it in the tracker.",
+    ),
     (SETUP_ASK, "`milestone_mode`, `milestone_field` and `sprint_field`, never the token source."),
     (SETUP_ASK, "may create a new milestone value itself; needs project-admin rights)"),
-    (SETUP_ASK, "Ask for `milestone_field` only when the project's milestone field is not named `Fix versions`, and leave it out of the answers otherwise."),
+    (
+        SETUP_ASK,
+        "Ask for `milestone_field` only when the project's milestone field is not named `Fix versions`, and leave it out of the answers otherwise.",
+    ),
     (SETUP_WRITE, "# milestone_field: Releases # only when the project's field is not `Fix versions`"),
     (SETUP_RECIPE, "`project`, the maps, `milestone_mode`, `milestone_field` and `sprint_field`, never a token"),
 ]

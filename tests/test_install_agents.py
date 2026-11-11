@@ -168,11 +168,7 @@ def test_poisoned_managed_block_entry_outside_agents_dir_is_never_deleted(ccpr_r
     canary = project_root.parent / "canary.txt"
     canary.write_text("do not delete me\n")
     project_root.mkdir(exist_ok=True)
-    (project_root / ".gitignore").write_text(
-        f"{GITIGNORE_MANAGED_START}\n"
-        "../canary.txt\n"
-        f"{GITIGNORE_MANAGED_END}\n"
-    )
+    (project_root / ".gitignore").write_text(f"{GITIGNORE_MANAGED_START}\n../canary.txt\n{GITIGNORE_MANAGED_END}\n")
 
     result = sync_agents(ccpr_root, project_root)
 
@@ -185,11 +181,7 @@ def test_poisoned_managed_block_entry_with_absolute_path_is_never_deleted(ccpr_r
     victim = tmp_path / "victim.txt"
     victim.write_text("do not delete me either\n")
     project_root.mkdir(exist_ok=True)
-    (project_root / ".gitignore").write_text(
-        f"{GITIGNORE_MANAGED_START}\n"
-        f"{victim}\n"
-        f"{GITIGNORE_MANAGED_END}\n"
-    )
+    (project_root / ".gitignore").write_text(f"{GITIGNORE_MANAGED_START}\n{victim}\n{GITIGNORE_MANAGED_END}\n")
 
     sync_agents(ccpr_root, project_root)
 
@@ -201,11 +193,7 @@ def test_poisoned_managed_block_entry_is_not_silently_adopted_either(ccpr_root, 
     # Beyond "not deleted": a bogus entry must not leak back into the
     # rewritten gitignore block as if it were a legitimate ccpr copy.
     project_root.mkdir(exist_ok=True)
-    (project_root / ".gitignore").write_text(
-        f"{GITIGNORE_MANAGED_START}\n"
-        "../../etc/passwd\n"
-        f"{GITIGNORE_MANAGED_END}\n"
-    )
+    (project_root / ".gitignore").write_text(f"{GITIGNORE_MANAGED_START}\n../../etc/passwd\n{GITIGNORE_MANAGED_END}\n")
 
     sync_agents(ccpr_root, project_root)
 

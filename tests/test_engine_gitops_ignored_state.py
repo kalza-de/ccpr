@@ -66,7 +66,9 @@ def test_a_check_ignore_that_fails_with_another_code_leaves_the_commit_to_git_ad
     assert RUN in git(project, "ls-files").split()
 
 
-@pytest.mark.parametrize("pattern", [".ccpr-state/", ".ccpr-state", "/.ccpr-state/", ".ccpr-state/runs/", ".ccpr-state/*"])
+@pytest.mark.parametrize(
+    "pattern", [".ccpr-state/", ".ccpr-state", "/.ccpr-state/", ".ccpr-state/runs/", ".ccpr-state/*"]
+)
 def test_an_untracked_run_file_that_a_gitignore_rule_matches_is_refused_naming_the_rule(project, pattern):
     (project / ".gitignore").write_text(f"{pattern}\n")
     commit_all(project, "ignore the state")
@@ -220,9 +222,7 @@ def test_an_ignored_markdown_entry_under_a_given_directory_is_still_refused(proj
         gitops.commit_changes(project, [".ccpr-state/inbox/entries"], "chore(ccpr): inbox")
 
 
-@pytest.mark.parametrize(
-    "kept", [line[1:] for line in layout.INCOMING_GITIGNORE.splitlines() if line.startswith("!")]
-)
+@pytest.mark.parametrize("kept", [line[1:] for line in layout.INCOMING_GITIGNORE.splitlines() if line.startswith("!")])
 def test_every_file_the_incoming_gitignore_keeps_in_git_is_a_candidate_for_the_refusal(project, kept):
     (project / ".gitignore").write_text(".ccpr-state/inbox/incoming/\n")
     commit_all(project, "ignore the incoming directory")
@@ -250,7 +250,9 @@ def test_a_project_inside_a_larger_git_repository_names_the_project_relative_pat
     with pytest.raises(gitops.StateIgnoredError) as excinfo:
         gitops.commit_only(inner, ".ccpr-state/runs/bugfix-2222.md", "chore(ccpr): start")
 
-    assert str(excinfo.value) == _message(".ccpr-state/runs/bugfix-2222.md", "sub/project/.gitignore", 1, ".ccpr-state/runs/")
+    assert str(excinfo.value) == _message(
+        ".ccpr-state/runs/bugfix-2222.md", "sub/project/.gitignore", 1, ".ccpr-state/runs/"
+    )
 
 
 def test_an_ignored_reason_file_of_a_rejected_entry_under_a_given_directory_is_refused(project):

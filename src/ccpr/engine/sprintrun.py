@@ -130,7 +130,9 @@ def merged_with_own_commits(project_root, item_id, base=None):
     ancestor of HEAD too, so ancestry alone proves nothing.
     """
     branch = f"{gitops.ITEM_BRANCH_PREFIX}{item_id}"
-    if gitops.branch_exists(project_root, branch) and not gitops.is_ancestor(project_root, f"refs/heads/{branch}", "HEAD"):
+    if gitops.branch_exists(project_root, branch) and not gitops.is_ancestor(
+        project_root, f"refs/heads/{branch}", "HEAD"
+    ):
         return False
     return any(f"({item_id})" in subject for subject in gitops.merge_subjects(project_root, base, "HEAD"))
 
@@ -169,9 +171,20 @@ def unattended_step(resolution, project_root, run_id):
 # `branch -D` and `worktree prune` are not). `*` as in `claude --help`: `Bash(git diff *)`.
 _ALLOWED_COMMANDS = (
     "ccpr",
-    "git status", "git diff", "git log", "git add", "git commit", "git merge", "git rebase",
-    "git branch --list", "git branch --merged", "git branch --show-current", "git branch -d",
-    "git worktree add", "git worktree remove", "git worktree list",
+    "git status",
+    "git diff",
+    "git log",
+    "git add",
+    "git commit",
+    "git merge",
+    "git rebase",
+    "git branch --list",
+    "git branch --merged",
+    "git branch --show-current",
+    "git branch -d",
+    "git worktree add",
+    "git worktree remove",
+    "git worktree list",
     "cd",  # `cd <worktree> && <command>`: Claude Code checks each part of a compound on its own
 )
 
@@ -333,7 +346,9 @@ def recheck_unclean_end(project_root, marker, marker_path, start_branch, sprint,
             if not done_is_merged(project_root, item, head_before):
                 reason = unmerged_done_reason(item, start_branch)
     if reason is not None:
-        raise RunnerRefusedError(f"a previous session ended uncleanly and its re-check failed: {reason}; marker: {marker_path}")
+        raise RunnerRefusedError(
+            f"a previous session ended uncleanly and its re-check failed: {reason}; marker: {marker_path}"
+        )
     marker_path.unlink(missing_ok=True)
     say(f"a previous session ended uncleanly; re-checked {head_before[:7]}..HEAD: clean")
 
@@ -369,7 +384,7 @@ def _item_prompt(run_id, info, item_id):
 def _final_prompt(run_id, info):
     return (
         f"Sprint run {run_id}, step {info.id}. `ccpr sprint next-item` reports nothing pickable. Complete the step as "
-        f"the step file {info.document} describes under \"Done\": record the sprint document sections if no item was "
+        f'the step file {info.document} describes under "Done": record the sprint document sections if no item was '
         f"built and run `ccpr step done {info.id}`. Do not build any item."
     )
 
@@ -382,7 +397,11 @@ def run_session(argv, cwd, log_path, timeout, on_start=None):
     """
     with open(log_path, "wb") as log:
         process = subprocess.Popen(
-            argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            argv,
+            cwd=cwd,
+            stdin=subprocess.DEVNULL,
+            stdout=log,
+            stderr=subprocess.STDOUT,
             start_new_session=True,
         )
         try:
@@ -423,7 +442,15 @@ def _kill_group(process):
 
 
 def run_sprint(
-    resolution, project_root, run_id, make_provider, *, claude_bin, timeout, say=None, run_session=run_session,
+    resolution,
+    project_root,
+    run_id,
+    make_provider,
+    *,
+    claude_bin,
+    timeout,
+    say=None,
+    run_session=run_session,
     test_command=None,
 ):
     """Run the sprint's pickable items one by one, then the closing session.
@@ -464,8 +491,18 @@ def run_sprint(
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
         log_path = logs / f"{stamp}-{label}.log"
         argv = [
-            claude_bin, "-p", "--permission-mode", "acceptEdits", "--allowedTools", *allowed_tools(test_command),
-            "--add-dir", str(worktrees), "--session-id", session_id, "--", prompt,
+            claude_bin,
+            "-p",
+            "--permission-mode",
+            "acceptEdits",
+            "--allowedTools",
+            *allowed_tools(test_command),
+            "--add-dir",
+            str(worktrees),
+            "--session-id",
+            session_id,
+            "--",
+            prompt,
         ]
 
         def on_start(pid):
@@ -526,7 +563,9 @@ def run_sprint(
             after = provider.get_item(item_id)
             state = after.fields.state
             done_unmerged = (
-                after.fields.sprint == sprint and state == "done" and not done_is_merged(project_root, item_id, head_before)
+                after.fields.sprint == sprint
+                and state == "done"
+                and not done_is_merged(project_root, item_id, head_before)
             )
             session_checked()
             entries = itemflow.section_entries(after.body, itemflow.QUESTIONS_HEADING)

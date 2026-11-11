@@ -1,6 +1,5 @@
 """The `bugfix` recipe text says what the engine does."""
 
-
 import re
 
 from ccpr.paths import data_root
@@ -68,5 +67,3 @@ def test_bugfix_says_a_passed_gate_moves_the_run_only_to_the_next_phase_of_the_r
         "the next phase in the recipe's own `phases` list." in paragraph
     )
     assert "phase order in" not in _flat(BUGFIX)
-
-

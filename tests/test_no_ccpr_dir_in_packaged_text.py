@@ -44,4 +44,3 @@ def test_no_file_under_src_ccpr_names_a_dot_ccpr_directory():
                 offenders.append(f"{relative}:{number}: {line.strip()}")
 
     assert not offenders, "`.ccpr` under src/ccpr/:\n" + "\n".join(offenders)
-

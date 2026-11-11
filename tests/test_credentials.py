@@ -552,7 +552,9 @@ UNPARSABLE_BASE_URLS = ["http://[192.0.2.1]", "https://h.example:99999", "https:
 
 
 @pytest.mark.parametrize("base_url", UNPARSABLE_BASE_URLS)
-def test_resolve_token_refuses_a_base_url_urlsplit_cannot_parse_with_a_credentials_error(base_url, monkeypatch, tmp_path):
+def test_resolve_token_refuses_a_base_url_urlsplit_cannot_parse_with_a_credentials_error(
+    base_url, monkeypatch, tmp_path
+):
     path = tmp_path / "credentials.yml"
     _write_instance_entry(path, base_url=base_url)
     monkeypatch.setenv("MY_TOKEN_VAR", "the-token-value")
@@ -825,7 +827,9 @@ def test_resolve_token_rejects_a_stored_base_url_whose_host_is_read_differently_
 
 def test_insecure_http_warning_never_raises_for_a_foreign_scheme(tmp_path):
     path = tmp_path / "credentials.yml"
-    _write_instance_entry(path, base_url="ftp://192.168.50.10", extra="    token_env: X\n    allow_insecure_http: true\n")
+    _write_instance_entry(
+        path, base_url="ftp://192.168.50.10", extra="    token_env: X\n    allow_insecure_http: true\n"
+    )
 
     assert credentials.insecure_http_warning(INSTANCE, path=path) is None
 
@@ -849,7 +853,9 @@ def test_insecure_http_warning_none_for_an_https_base_url(tmp_path):
 
 def test_insecure_http_warning_none_for_a_loopback_base_url(tmp_path):
     path = tmp_path / "credentials.yml"
-    _write_instance_entry(path, base_url="http://127.0.0.1:8080", extra="    token_env: X\n    allow_insecure_http: true\n")
+    _write_instance_entry(
+        path, base_url="http://127.0.0.1:8080", extra="    token_env: X\n    allow_insecure_http: true\n"
+    )
 
     assert credentials.insecure_http_warning(INSTANCE, path=path) is None
 
@@ -870,7 +876,9 @@ def test_insecure_http_warning_none_when_no_credentials_entry_exists(tmp_path):
 
 def test_insecure_http_warning_names_the_instance_not_the_host(tmp_path):
     path = tmp_path / "credentials.yml"
-    _write_instance_entry(path, base_url="http://192.168.50.10", extra="    token_env: X\n    allow_insecure_http: true\n")
+    _write_instance_entry(
+        path, base_url="http://192.168.50.10", extra="    token_env: X\n    allow_insecure_http: true\n"
+    )
 
     warning = credentials.insecure_http_warning(INSTANCE, path=path)
 
@@ -883,14 +891,18 @@ def test_insecure_http_warning_names_the_instance_not_the_host(tmp_path):
 def test_insecure_http_warning_none_for_a_public_ip_even_with_the_opt_in(tmp_path):
     # resolve_token() refuses it outright, so there's nothing to "warn" about.
     path = tmp_path / "credentials.yml"
-    _write_instance_entry(path, base_url="http://93.184.216.34", extra="    token_env: X\n    allow_insecure_http: true\n")
+    _write_instance_entry(
+        path, base_url="http://93.184.216.34", extra="    token_env: X\n    allow_insecure_http: true\n"
+    )
 
     assert credentials.insecure_http_warning(INSTANCE, path=path) is None
 
 
 def test_insecure_http_warning_never_reveals_the_token(monkeypatch, tmp_path):
     path = tmp_path / "credentials.yml"
-    _write_instance_entry(path, base_url="http://192.168.50.10", extra="    token_env: X\n    allow_insecure_http: true\n")
+    _write_instance_entry(
+        path, base_url="http://192.168.50.10", extra="    token_env: X\n    allow_insecure_http: true\n"
+    )
     monkeypatch.setenv("X", "super-secret-token-value")
 
     warning = credentials.insecure_http_warning(INSTANCE, path=path)
@@ -1006,7 +1018,9 @@ def test_upsert_credential_rejects_a_missing_or_unusable_base_url_or_name(tmp_pa
 @pytest.mark.skipif(credentials.sys.platform == "win32", reason="symlinks need elevated privileges on Windows")
 def test_upsert_credential_refuses_to_replace_a_symlinked_credentials_file(tmp_path):
     real = tmp_path / "real-credentials.yml"
-    real.write_text("credentials:\n  other:\n    base_url: https://example.com\n    token_env: OTHER\n", encoding="utf-8")
+    real.write_text(
+        "credentials:\n  other:\n    base_url: https://example.com\n    token_env: OTHER\n", encoding="utf-8"
+    )
     link = tmp_path / "credentials.yml"
     link.symlink_to(real)
 

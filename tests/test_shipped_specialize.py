@@ -150,7 +150,13 @@ def test_the_setup_phase_and_the_architecture_phase_reference_the_same_two_steps
         "constitution",
         "commit",
     ]
-    assert architecture["steps"] == ["architecture", "infrastructure", "specialize/ask", "specialize/facts", "specialize/apply"]
+    assert architecture["steps"] == [
+        "architecture",
+        "infrastructure",
+        "specialize/ask",
+        "specialize/facts",
+        "specialize/apply",
+    ]
     assert "system-architekt" in setup["team"]
 
 
@@ -294,10 +300,7 @@ def _greenfield_paragraph():
 def test_facts_counts_a_stated_section_of_only_dont_know_answers_as_nothing_stated():
     paragraph = _greenfield_paragraph()
 
-    assert (
-        'A `## Stated` section whose points are all "don\'t know" counts as no `## Stated` content'
-        in paragraph
-    )
+    assert 'A `## Stated` section whose points are all "don\'t know" counts as no `## Stated` content' in paragraph
     assert "greenfield applies and no rules are drafted" in paragraph
 
 
@@ -443,10 +446,7 @@ def test_ask_inserts_a_missing_stated_section_directly_after_the_stack_heading()
     writing = text[text.index("**Writing.**") :]
     rerun = writing[writing.index("If the file already has a `## Stated` section") :]
 
-    assert (
-        "If the file exists without a `## Stated` section, insert it directly after the `# Stack` heading"
-        in rerun
-    )
+    assert "If the file exists without a `## Stated` section, insert it directly after the `# Stack` heading" in rerun
 
 
 def test_a_stack_change_in_the_architecture_phase_repeats_ask_facts_and_apply():

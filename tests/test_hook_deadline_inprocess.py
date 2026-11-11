@@ -94,8 +94,19 @@ def _run_context(handler, streams, **kwargs):
     )
 
 
-GUARD = Harness("guard", 2, _run_guard, lambda: Decision.allow("fine"), "stderr", "stdout", "ccpr guard fx allowed: fine", "ccpr guard fx failed closed")
-CONTEXT = Harness("context", 0, _run_context, lambda: ContextResult(text="fine"), "stderr", "stdout", "fine", "[ccpr] fx unavailable")
+GUARD = Harness(
+    "guard",
+    2,
+    _run_guard,
+    lambda: Decision.allow("fine"),
+    "stderr",
+    "stdout",
+    "ccpr guard fx allowed: fine",
+    "ccpr guard fx failed closed",
+)
+CONTEXT = Harness(
+    "context", 0, _run_context, lambda: ContextResult(text="fine"), "stderr", "stdout", "fine", "[ccpr] fx unavailable"
+)
 
 
 @pytest.fixture(params=[GUARD, CONTEXT], ids=lambda h: h.name)

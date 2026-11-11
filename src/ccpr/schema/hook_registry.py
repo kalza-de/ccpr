@@ -65,8 +65,7 @@ class HookRegistryEntry:
             )
         if not SAFE_NAME_PATTERN.fullmatch(self.name):
             issues.append(
-                "name: must be lower-case words joined by hyphens "
-                "(no path separators, quotes, or shell metacharacters)"
+                "name: must be lower-case words joined by hyphens (no path separators, quotes, or shell metacharacters)"
             )
         elif self.name not in HOOK_KINDS:
             issues.append(f"name: {self.name!r} is not a hook ccpr has; known hooks: {', '.join(sorted(HOOK_KINDS))}")

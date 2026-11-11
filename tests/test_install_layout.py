@@ -136,7 +136,9 @@ def test_incoming_gitignore_ignores_agent_findings_but_not_the_layout_files(tmp_
 
     status = subprocess.run(
         ["git", "-C", str(tmp_path), "status", "--porcelain", "--untracked-files=all"],
-        check=True, capture_output=True, text=True,
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout
 
     assert ".ccpr-state/inbox/incoming/.gitignore" in result.files

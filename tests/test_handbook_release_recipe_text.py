@@ -154,15 +154,15 @@ TEXT_CLAIMS = {
     ),
     "page-takes-the-finished-version-through-the-three-parts": (
         PAGE,
-        'this recipe takes the finished version through preparation, deployment and the release mark.',
+        "this recipe takes the finished version through preparation, deployment and the release mark.",
     ),
     "page-nothing-goes-to-production-without-the-go": (
         PAGE,
-        'Nothing goes to production without your go, and you confirm the go-live yourself.',
+        "Nothing goes to production without your go, and you confirm the go-live yourself.",
     ),
     "page-glance-row-deploy": (
         PAGE,
-        '| `release-deploy` | `devops` (staging), the orchestrator (asks you), `devops` (production), then `qa-tester` | a fresh `qa-tester`, and you | `docs/releases/<run>-deploy.md` |',
+        "| `release-deploy` | `devops` (staging), the orchestrator (asks you), `devops` (production), then `qa-tester` | a fresh `qa-tester`, and you | `docs/releases/<run>-deploy.md` |",
     ),
     "page-deploy-staging-step": (
         PAGE,
@@ -170,67 +170,67 @@ TEXT_CLAIMS = {
     ),
     "page-deploy-staging-without-a-staging-environment": (
         PAGE,
-        'Where the project has no staging environment, `Staging` says `not applicable` with the reason and lists the production steps `devops` will run.',
+        "Where the project has no staging environment, `Staging` says `not applicable` with the reason and lists the production steps `devops` will run.",
     ),
     "page-deploy-staging-does-not-deploy-to-production": (
         PAGE,
-        'It does not deploy to production.',
+        "It does not deploy to production.",
     ),
     "page-go-ahead-step": (
         PAGE,
-        '`go-ahead`: the orchestrator puts `Staging` in front of you and asks for your go to deploy to production.',
+        "`go-ahead`: the orchestrator puts `Staging` in front of you and asks for your go to deploy to production.",
     ),
     "page-without-the-go-the-run-waits": (
         PAGE,
-        'Without your go nothing goes to production and the run waits: you can give the go later or end the run.',
+        "Without your go nothing goes to production and the run waits: you can give the go later or end the run.",
     ),
     "page-a-failed-staging-is-not-put-to-you": (
         PAGE,
-        'If staging failed, you are not asked.',
+        "If staging failed, you are not asked.",
     ),
     "page-deploy-production-step": (
         PAGE,
-        '`deploy-production`: with your go in its briefing, `devops` deploys to production, runs the smoke tests and adds `Production` and `Status`.',
+        "`deploy-production`: with your go in its briefing, `devops` deploys to production, runs the smoke tests and adds `Production` and `Status`.",
     ),
     "page-failed-smoke-test-is-rolled-back-and-recorded": (
         PAGE,
-        'A failed smoke test is rolled back as the rollback plan says, and the failure and the rollback go into `Status`.',
+        "A failed smoke test is rolled back as the rollback plan says, and the failure and the rollback go into `Status`.",
     ),
     "page-production-step-without-the-go-deploys-nothing": (
         PAGE,
-        'Without your go in the briefing it deploys nothing.',
+        "Without your go in the briefing it deploys nothing.",
     ),
     "page-second-opinion-step": (
         PAGE,
-        '`second-opinion`: `qa-tester` (no shell) reads the log and adds the section `Second Opinion`; every gap becomes a line starting `Doubt:`, a secret or internal address it sees in the log included.',
+        "`second-opinion`: `qa-tester` (no shell) reads the log and adds the section `Second Opinion`; every gap becomes a line starting `Doubt:`, a secret or internal address it sees in the log included.",
     ),
     "page-deploy-gate-criteria": (
         PAGE,
-        'The gate has three criteria: the four sections (`Staging`, `Production`, `Status` and `Second Opinion`), a fresh `qa-tester` who judges that the deployment succeeded, every smoke test is green, a rollback plan is present and the log holds no secret value, token or internal host name, address or URL, and your confirmation of the go-live.',
+        "The gate has three criteria: the four sections (`Staging`, `Production`, `Status` and `Second Opinion`), a fresh `qa-tester` who judges that the deployment succeeded, every smoke test is green, a rollback plan is present and the log holds no secret value, token or internal host name, address or URL, and your confirmation of the go-live.",
     ),
     "page-confirmation-comes-after-production": (
         PAGE,
-        'That confirmation comes after the production deploy and confirms its result; your go before it is step 2.',
+        "That confirmation comes after the production deploy and confirms its result; your go before it is step 2.",
     ),
     "page-manual-go-live-goes-through-gate-manual": (
         PAGE,
-        'A `manual` criterion goes through `ccpr gate-manual` with all verdicts of the gate in one call; plain `ccpr gate --judge` refuses it.',
+        "A `manual` criterion goes through `ccpr gate-manual` with all verdicts of the gate in one call; plain `ccpr gate --judge` refuses it.",
     ),
     "page-failed-deployment-is-an-ordinary-failed-attempt": (
         PAGE,
-        'A failed deployment has no mechanism of its own. A rolled-back deployment makes the review criterion fail, which counts as a failed gate attempt.',
+        "A failed deployment has no mechanism of its own. A rolled-back deployment makes the review criterion fail, which counts as a failed gate attempt.",
     ),
     "page-failed-staging-smoke-test-ends-the-same-way": (
         PAGE,
-        'A failed staging smoke test ends the same way: nothing goes to production and the gate fails because `Production` is missing.',
+        "A failed staging smoke test ends the same way: nothing goes to production and the gate fails because `Production` is missing.",
     ),
     "page-failed-deployment-is-fixed-outside-a-step": (
         PAGE,
-        '`devops` fixes the cause or redeploys outside any step and updates the log, and the gate runs again with a fresh judge.',
+        "`devops` fixes the cause or redeploys outside any step and updates the log, and the gate runs again with a fresh judge.",
     ),
     "page-redeploy-to-production-needs-the-go-again": (
         PAGE,
-        'A redeploy to production needs your go again.',
+        "A redeploy to production needs your go again.",
     ),
     "page-third-failed-attempt-opens-a-decision": (
         PAGE,
@@ -272,8 +272,7 @@ TEXT_CLAIMS = {
     ),
     "page-use-something-else-when-items-are-open": (
         PAGE,
-        "| Items of the milestone are still open: finish them with `software-project` or [bugfix](bugfix.md) "
-        "first |",
+        "| Items of the milestone are still open: finish them with `software-project` or [bugfix](bugfix.md) first |",
     ),
     "page-use-something-else-to-fix-one-bug": (PAGE, "| | You want to fix one bug: [bugfix](bugfix.md) |"),
     "page-retro-runs-like-in-the-other-recipes": (PAGE, "Then `retro` runs like in the other recipes."),

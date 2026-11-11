@@ -40,8 +40,8 @@ def triage_gate(tmp_path, monkeypatch):
     manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
-            "  - type: manual\n    check: \"the outcome is clear\"",
-            "  - type: command\n    run: tests\n  - type: manual\n    check: \"the outcome is clear\"",
+            '  - type: manual\n    check: "the outcome is clear"',
+            '  - type: command\n    run: tests\n  - type: manual\n    check: "the outcome is clear"',
         ),
         encoding="utf-8",
     )
@@ -78,7 +78,7 @@ def dod_gate(tmp_path, monkeypatch):
         .replace("  - use: fix\n  - use: review\n  - use: retro\n", "")
         .replace(
             "  - type: command\n    run: tests\n",
-            "  - type: command\n    run: tests\n  - type: manual\n    check: \"ship it\"\n",
+            '  - type: command\n    run: tests\n  - type: manual\n    check: "ship it"\n',
         ),
         encoding="utf-8",
     )
@@ -132,9 +132,7 @@ def test_gate_list_json_is_a_list_of_id_and_type_without_evaluating(triage_gate,
     assert evaluate_calls == []
 
 
-def test_gate_list_together_with_judge_is_a_usage_error_and_records_nothing(
-    triage_gate, evaluate_calls, capsys
-):
+def test_gate_list_together_with_judge_is_a_usage_error_and_records_nothing(triage_gate, evaluate_calls, capsys):
     head_before = gitops.run(triage_gate, ["rev-parse", "HEAD"])
     capsys.readouterr()
 

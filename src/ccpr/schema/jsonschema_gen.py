@@ -199,7 +199,7 @@ def _strip_lint_directive(comment):
     """
     if not comment.lower().startswith("noqa"):
         return comment
-    remainder = comment[len("noqa"):].lstrip()
+    remainder = comment[len("noqa") :].lstrip()
     if remainder.startswith(":"):
         remainder = remainder[1:].lstrip()
         # Skip past the comma-separated error codes, e.g. "E501".

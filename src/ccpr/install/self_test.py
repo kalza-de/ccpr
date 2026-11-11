@@ -41,7 +41,12 @@ from ccpr import credentials
 from ccpr import paths as ccpr_paths
 from ccpr.engine.workitems.http import NoRedirectHandler
 from ccpr.engine.workitems.provider import WorkItemAuthError, WorkItemError
-from ccpr.engine.workitems.youtrack import FIELDS_NOT_CHECKED, missing_project_fields, optional_field_gap, required_field_gap
+from ccpr.engine.workitems.youtrack import (
+    FIELDS_NOT_CHECKED,
+    missing_project_fields,
+    optional_field_gap,
+    required_field_gap,
+)
 from ccpr.install import agents as agents_mod
 from ccpr.install import legacy as legacy_mod
 from ccpr.install.settings import PERMISSION_RULES, hook_command
@@ -179,9 +184,7 @@ def _check_registry_hooks(data_root, settings_data):
         if found:
             results.append(CheckResult(check_id, "ok", f"settings.json: {entry.event}/{entry.name} registered"))
         else:
-            results.append(
-                CheckResult(check_id, "fail", f"settings.json: missing hook for {entry.event}/{entry.name}")
-            )
+            results.append(CheckResult(check_id, "fail", f"settings.json: missing hook for {entry.event}/{entry.name}"))
 
     return results
 

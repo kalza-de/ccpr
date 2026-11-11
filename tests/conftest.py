@@ -119,5 +119,7 @@ def exit_recorder(monkeypatch):
     for thread in running:
         thread.join(_WATCHDOG_FINISH_BOUND_SECONDS)
     if any(thread.is_alive() for thread in running):
-        pytest.fail("a Watchdog timer or thread is still running after the test; os._exit stays replaced so it cannot kill the process")
+        pytest.fail(
+            "a Watchdog timer or thread is still running after the test; os._exit stays replaced so it cannot kill the process"
+        )
     os._exit = real_exit

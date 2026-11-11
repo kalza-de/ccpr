@@ -66,6 +66,5 @@ def older_refusal(expected, installed):
 
 def older_than_run_refusal(run_id, run_version, installed, abandon_command):
     return (
-        f"run {run_id} needs ccpr >= {run_version}, installed is {installed}; "
-        f"a human ends it with `{abandon_command}`"
+        f"run {run_id} needs ccpr >= {run_version}, installed is {installed}; a human ends it with `{abandon_command}`"
     )

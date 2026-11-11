@@ -45,5 +45,3 @@ def section_entries(body, heading):
         return []
     start, end = bounds
     return [line for line in lines[start + 1 : end] if line.startswith("- ")]
-
-

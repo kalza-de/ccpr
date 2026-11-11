@@ -135,9 +135,7 @@ def test_check_on_repo_discovers_the_shipped_agents_recipes_and_phases(tmp_path)
     # against an explicit empty directory below, independent of repo
     # content.
     expected_count = sum(
-        len(list((data_root() / sub).rglob("*.md")))
-        for sub in DEFAULT_SCAN_DIRS
-        if (data_root() / sub).is_dir()
+        len(list((data_root() / sub).rglob("*.md"))) for sub in DEFAULT_SCAN_DIRS if (data_root() / sub).is_dir()
     )
     assert expected_count > 0
 

@@ -241,8 +241,18 @@ def test_runs_bind_turns_an_unexpected_failure_into_a_clean_engine_error(tmp_pat
 
 def _add_in_progress_bug(project_root):
     result = run_ccpr(
-        project_root, "item", "add", "--title", "a bug", "--type", "bug", "--priority", "medium",
-        "--state", "in-progress", "--json",
+        project_root,
+        "item",
+        "add",
+        "--title",
+        "a bug",
+        "--type",
+        "bug",
+        "--priority",
+        "medium",
+        "--state",
+        "in-progress",
+        "--json",
     )
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)["fields"]["id"]

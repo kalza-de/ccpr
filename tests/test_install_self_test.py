@@ -612,7 +612,9 @@ def test_youtrack_reachable_with_valid_token_is_ok(ccpr_root, tmp_path, monkeypa
 
     assert _fails(results) == []
     assert _result(results, "workitems-youtrack-reachable").status == "ok"
-    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2  # ping, then field listing
+    assert (
+        _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2
+    )  # ping, then field listing
 
 
 def _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir, config_text=None):
@@ -678,7 +680,9 @@ def test_youtrack_project_without_the_sprint_field_is_a_warn_naming_the_config_k
 def test_youtrack_self_test_checks_the_configured_milestone_field(
     ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
 ):
-    config_text = _youtrack_config_text().replace("    project: CCP\n", "    project: CCP\n    milestone_field: Releases\n")
+    config_text = _youtrack_config_text().replace(
+        "    project: CCP\n", "    project: CCP\n    milestone_field: Releases\n"
+    )
 
     results = _self_test_against(
         youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir, config_text=config_text
@@ -976,7 +980,9 @@ def test_youtrack_instance_reaches_the_locally_stored_host_with_its_token(
 
     assert _fails(results) == []
     assert _result(results, "workitems-youtrack-reachable").status == "ok"
-    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2  # ping, then field listing
+    assert (
+        _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2
+    )  # ping, then field listing
     checking = _result(results, "workitems-youtrack-checking")
     assert "tracker-1" in checking.message
     assert _base_url(youtrack_server) in checking.message
@@ -1002,9 +1008,7 @@ def test_youtrack_instance_failure_messages_name_the_instance_not_the_host(
     assert "127.0.0.1" not in failure.message
 
 
-def test_youtrack_instance_without_a_local_entry_is_a_fail_naming_the_instance(
-    ccpr_root, tmp_path, credentials_dir
-):
+def test_youtrack_instance_without_a_local_entry_is_a_fail_naming_the_instance(ccpr_root, tmp_path, credentials_dir):
     project_root = tmp_path / "project"
     project_root.mkdir()
     _write_healthy_project(ccpr_root, project_root)

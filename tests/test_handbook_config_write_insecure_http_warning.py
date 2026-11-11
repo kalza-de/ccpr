@@ -22,8 +22,7 @@ def test_the_handbook_says_a_dry_run_judges_the_credentials_in_the_answers():
 
 def test_the_handbook_names_the_condition_of_the_warning():
     assert (
-        "When the entry is plain http to a literal private IP with `allow_insecure_http: true`"
-        in _credentials_bullet()
+        "When the entry is plain http to a literal private IP with `allow_insecure_http: true`" in _credentials_bullet()
     )
 
 

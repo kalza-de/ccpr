@@ -59,7 +59,9 @@ def test_no_production_module_spawns_a_subprocess_outside_the_git_helper():
 
 def test_run_git_ignores_a_replace_ref_while_plain_git_follows_it(tmp_path):
     def git(*args):
-        return subprocess.run(["git", "-C", str(tmp_path), *args], capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(
+            ["git", "-C", str(tmp_path), *args], capture_output=True, text=True, check=True
+        ).stdout.strip()
 
     git("init", "-q")
     git("config", "user.email", "test@example.com")

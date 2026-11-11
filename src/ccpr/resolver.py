@@ -218,9 +218,7 @@ def _discover_sources(data_root, project_root, config):
         for rel in config.recipe_sources:
             path = project_root / rel
             if not path.is_dir():
-                errors.append(
-                    Issue("<config>", "recipe_sources", f"path {rel!r} does not exist: {path}")
-                )
+                errors.append(Issue("<config>", "recipe_sources", f"path {rel!r} does not exist: {path}"))
                 continue
             sources.append(Source(rel, "shared", path))
 
@@ -354,7 +352,10 @@ def _lookup_step_reference(reference, record, phases_by_id):
         return None, f"step reference {reference!r}: phase {phase_id!r} not found"
     if step_id in other.steps:
         return other.steps[step_id], None
-    return None, f"step reference {reference!r}: phase {phase_id!r} has no step file '{step_id}.md' (not found or invalid)"
+    return (
+        None,
+        f"step reference {reference!r}: phase {phase_id!r} has no step file '{step_id}.md' (not found or invalid)",
+    )
 
 
 def _team_issues(record, phases_by_id, team, file, field, team_source):
@@ -504,8 +505,7 @@ def _cross_check(recipes_by_id, phases_by_id, agents):
                     Issue(
                         file,
                         "based_on",
-                        f"based on {ref_id}@{ref_version}, but the current version is "
-                        f"{ref_record.recipe.version}",
+                        f"based on {ref_id}@{ref_version}, but the current version is {ref_record.recipe.version}",
                     )
                 )
 

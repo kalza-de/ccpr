@@ -118,9 +118,7 @@ def test_failed_cleanup_error_holds_only_first_lines_tells_how_to_see_the_rest_a
 
 
 def test_git_init_failure_message_holds_only_the_first_stderr_line_and_stderr_keeps_all(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        install_run.gitops, "git_init", lambda path: subprocess.CompletedProcess([], 128, "", STDERR)
-    )
+    monkeypatch.setattr(install_run.gitops, "git_init", lambda path: subprocess.CompletedProcess([], 128, "", STDERR))
     start = tmp_path / "plain"
     start.mkdir()
 

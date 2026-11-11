@@ -51,7 +51,9 @@ def _guard(cwd, *, project_dir=None):
 
 
 @pytest.mark.parametrize("claude_project_dir_is_the_worktree", [False, True])
-def test_guard_in_a_linked_worktree_finds_the_binding_in_the_main_checkout(tmp_path, claude_project_dir_is_the_worktree):
+def test_guard_in_a_linked_worktree_finds_the_binding_in_the_main_checkout(
+    tmp_path, claude_project_dir_is_the_worktree
+):
     worktree, subdirectory = _bound_project_with_worktree(tmp_path)
 
     result = _guard(subdirectory, project_dir=worktree if claude_project_dir_is_the_worktree else None)

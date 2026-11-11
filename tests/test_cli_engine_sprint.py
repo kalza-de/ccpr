@@ -163,7 +163,9 @@ def test_sprint_without_a_subcommand_is_a_usage_error(tmp_path):
 
 
 def _add_item(project_root, title, *args):
-    added = run_ccpr(project_root, "item", "add", "--title", title, "--type", "story", "--priority", "medium", "--json", *args)
+    added = run_ccpr(
+        project_root, "item", "add", "--title", title, "--type", "story", "--priority", "medium", "--json", *args
+    )
     assert added.returncode == 0, added.stderr
     return json.loads(added.stdout)["fields"]["id"]
 

@@ -4,15 +4,18 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-from .criteria import Criterion, WorkItemsCriterion, workitems_check_requires_epic_work_item, workitems_check_requires_milestone
+from .criteria import (
+    Criterion,
+    WorkItemsCriterion,
+    workitems_check_requires_epic_work_item,
+    workitems_check_requires_milestone,
+)
 
 # Anchored with \Z (not $): $ also matches right before a trailing
 # newline, which would let "bugfix\n" slip through as a valid id.
 ID_PATTERN = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*\Z")
 BASED_ON_PATTERN = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*)@([0-9]+)\Z")
-OUTCOME_TARGET_PATTERN = re.compile(
-    r"\Acontinue\Z|\Aend:.+\Z|\Ahandoff:[a-z0-9]+(?:-[a-z0-9]+)*\Z"
-)
+OUTCOME_TARGET_PATTERN = re.compile(r"\Acontinue\Z|\Aend:.+\Z|\Ahandoff:[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 
 
 WorkItemMode = Literal["required", "optional", "later", "none"]
@@ -66,8 +69,7 @@ class PhaseEntry:
             for name, target in self.outcomes.items():
                 if not OUTCOME_TARGET_PATTERN.match(target):
                     errors.append(
-                        f"outcomes.{name}: {target!r} must be 'continue', 'end:<reason>' "
-                        "or 'handoff:<recipe-id>'"
+                        f"outcomes.{name}: {target!r} must be 'continue', 'end:<reason>' or 'handoff:<recipe-id>'"
                     )
         return errors
 
@@ -118,16 +120,12 @@ class Recipe:
                 continue
             if workitems_check_requires_epic_work_item(criterion.check):
                 if self.work_item.mode == "none":
-                    errors.append(
-                        f"dod[{i}]: {criterion.check!r} requires a work item, but work_item.mode is 'none'"
-                    )
+                    errors.append(f"dod[{i}]: {criterion.check!r} requires a work item, but work_item.mode is 'none'")
                 elif self.work_item.types is not None and "epic" not in self.work_item.types:
                     errors.append(
                         f"dod[{i}]: {criterion.check!r} requires the work item to be an epic, but "
                         f"work_item.types ({self.work_item.types}) excludes 'epic'"
                     )
             elif workitems_check_requires_milestone(criterion.check) and self.milestone.mode == "none":
-                errors.append(
-                    f"dod[{i}]: {criterion.check!r} requires a milestone, but milestone.mode is 'none'"
-                )
+                errors.append(f"dod[{i}]: {criterion.check!r} requires a milestone, but milestone.mode is 'none'")
         return errors

@@ -127,7 +127,9 @@ def _sprint_run(project, *, start_sprint=True):
         repeats={"sprint": "per-sprint"},
         work_item_mode="optional",
     )
-    state = runs.start(resolution, "software-project", project, work_item=item, work_items_config=FILES_WORK_ITEMS_CONFIG)
+    state = runs.start(
+        resolution, "software-project", project, work_item=item, work_items_config=FILES_WORK_ITEMS_CONFIG
+    )
     if start_sprint:
         runs.start_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
     gate_decision = Decision(
@@ -305,17 +307,29 @@ def _recreate_the_base_as_the_message_says(project, base, message, base_tip_befo
 @CLOSERS
 def test_a_dirty_checkout_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
     _refuses_writes_nothing_and_its_way_out_works(
-        project, tracker, _dirty_checkout, "the checkout has uncommitted changes -- commit or stash them first; closing the run checks out '{base}'",
-        _commit_everything, close, result,
+        project,
+        tracker,
+        _dirty_checkout,
+        "the checkout has uncommitted changes -- commit or stash them first; closing the run checks out '{base}'",
+        _commit_everything,
+        close,
+        result,
     )
 
 
 @CLOSERS
-def test_uncommitted_agent_memory_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
+def test_uncommitted_agent_memory_refuses_writes_nothing_and_its_way_out_works(
+    project, ccpr_root, tracker, close, result
+):
     _refuses_writes_nothing_and_its_way_out_works(
-        project, tracker, _untracked_agent_memory, "the agent memory has uncommitted changes (.claude/agent-memory/qa/new.md) -- commit or stash them first; "
+        project,
+        tracker,
+        _untracked_agent_memory,
+        "the agent memory has uncommitted changes (.claude/agent-memory/qa/new.md) -- commit or stash them first; "
         "checking out '{base}' would fail over them; closing the run checks out '{base}'",
-        _commit_everything, close, result,
+        _commit_everything,
+        close,
+        result,
     )
 
 
@@ -331,9 +345,13 @@ def test_a_git_operation_in_progress_refuses_writes_nothing_and_its_way_out_work
 @CLOSERS
 def test_a_missing_base_branch_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
     _refuses_writes_nothing_and_its_way_out_works(
-        project, tracker, _base_branch_deleted,
+        project,
+        tracker,
+        _base_branch_deleted,
         "the base branch '{base}' of sprint 'APP Sprint 1' no longer exists -- recreate it where the sprint started (git branch {base} ",
-        _recreate_the_base_as_the_message_says, close, result,
+        _recreate_the_base_as_the_message_says,
+        close,
+        result,
     )
 
 
@@ -392,7 +410,9 @@ def test_a_missing_base_branch_without_the_start_commit_is_recreated_from_the_re
     _closes_on_both_branches_after_the_way_out(project, tracker, refused)
 
 
-def test_a_missing_base_branch_takes_the_reflog_line_when_the_log_lookup_fails(project, ccpr_root, tracker, monkeypatch):
+def test_a_missing_base_branch_takes_the_reflog_line_when_the_log_lookup_fails(
+    project, ccpr_root, tracker, monkeypatch
+):
     real_run = gitops.run
 
     def fail_the_log(repo_root, args, **kwargs):
@@ -418,7 +438,9 @@ def _no_reflog_hint(base):
 
 def _sha_of_the_creation_line(project):
     lines = [
-        line for line in git(project, "reflog", "show", SPRINT_BRANCH).splitlines() if "branch: Created from HEAD" in line
+        line
+        for line in git(project, "reflog", "show", SPRINT_BRANCH).splitlines()
+        if "branch: Created from HEAD" in line
     ]
     assert len(lines) == 1
     return lines[0].split()[0]
@@ -525,7 +547,9 @@ def _the_close_on_the_base_fails(monkeypatch):
     return "closing the run on {base!r} failed: simulated", "{base}"
 
 
-@pytest.mark.parametrize("break_it", [_the_checkout_fails, _the_close_on_the_base_fails], ids=["checkout-fails", "base-close-fails"])
+@pytest.mark.parametrize(
+    "break_it", [_the_checkout_fails, _the_close_on_the_base_fails], ids=["checkout-fails", "base-close-fails"]
+)
 @CLOSERS
 def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
     project, ccpr_root, tracker, monkeypatch, break_it, close, result
@@ -771,7 +795,9 @@ def test_base_copy_already_closed_or_missing_is_skipped_with_a_note(
 
 @pytest.mark.parametrize("start_sprint", [False, True], ids=["no-sprint", "sprint-checkout-elsewhere"])
 @CLOSERS
-def test_off_the_sprint_branch_abort_and_abandon_are_unchanged(project, ccpr_root, tracker, close, result, start_sprint):
+def test_off_the_sprint_branch_abort_and_abandon_are_unchanged(
+    project, ccpr_root, tracker, close, result, start_sprint
+):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project, start_sprint=start_sprint)
     on = "scratch" if start_sprint else base
@@ -828,9 +854,7 @@ def test_an_unusable_tracker_refuses_the_close_on_the_sprint_branch_before_anyth
     assert runs.load_run(project, run_id).status == "open"
 
 
-def test_a_run_without_a_work_item_is_closed_on_both_branches_without_asking_the_tracker(
-    project, ccpr_root, tracker
-):
+def test_a_run_without_a_work_item_is_closed_on_both_branches_without_asking_the_tracker(project, ccpr_root, tracker):
     base = gitops.current_branch(project)
     resolution, run_id, _item = _sprint_run(project)
     runs.update(project, run_id, "unbind", work_item=None)
@@ -999,7 +1023,8 @@ def test_the_sprint_start_commit_lookup_skips_commits_that_only_look_like_the_st
     future = {**os.environ, "GIT_COMMITTER_DATE": "2099-01-01T00:00:00"}
     subprocess.run(
         ["git", "-C", str(project), "commit", "-q", "--allow-empty", "-m", f"{subject}\n\nsprint: APP Sprint 1"],
-        check=True, env=future,
+        check=True,
+        env=future,
     )
     git(project, "checkout", "-q", SPRINT_BRANCH)
     git(project, "merge", "-q", "--no-ff", "side", "-m", "merge the side branch")
@@ -1036,7 +1061,12 @@ def test_close_writes_the_mirror_it_performs_and_not_the_one_it_only_records(pro
     _resolution, run_id, _item = _sprint_run(project)
 
     runs.close(
-        project, run_id, result="aborted", mirror="open", record_mirror="done", work_items_config=FILES_WORK_ITEMS_CONFIG
+        project,
+        run_id,
+        result="aborted",
+        mirror="open",
+        record_mirror="done",
+        work_items_config=FILES_WORK_ITEMS_CONFIG,
     )
 
     assert _mirror_lines(_run_file_commit_message(project, "HEAD", run_id)) == ["mirror: open"]

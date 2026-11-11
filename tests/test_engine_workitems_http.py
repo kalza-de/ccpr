@@ -178,9 +178,7 @@ def test_request_json_sanitizes_control_characters_in_the_error_description(echo
 
 def test_request_json_never_leaks_the_token_via_the_error_description(echo_server):
     _EchoHandler.response_code = 400
-    _EchoHandler.response_body = json.dumps({"error_description": "token was Bearer s3cr3t, rejected"}).encode(
-        "utf-8"
-    )
+    _EchoHandler.response_body = json.dumps({"error_description": "token was Bearer s3cr3t, rejected"}).encode("utf-8")
 
     with pytest.raises(workitems_http.TransportError) as exc_info:
         workitems_http.request_json(_url(echo_server), token="s3cr3t")

@@ -139,9 +139,7 @@ def read_managed_block(gitignore_path):
     start, end = pair
 
     return {
-        line.strip()
-        for line in lines[start + 1 : end]
-        if line.strip() and MANAGED_ENTRY_PATTERN.match(line.strip())
+        line.strip() for line in lines[start + 1 : end] if line.strip() and MANAGED_ENTRY_PATTERN.match(line.strip())
     }
 
 

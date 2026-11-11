@@ -51,9 +51,7 @@ def current_phase(project_root):
 
 def reach_fix_phase(project_root, run_id):
     """Walk the `triage` phase to a `bug` outcome, landing on `fix`."""
-    write_sections(
-        project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
-    )
+    write_sections(project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
     assert run_step_done(project_root, "reproduce").returncode == 0
     assert run_ccpr(project_root, "outcome", "bug").returncode == 0
 
@@ -81,9 +79,7 @@ def reach_retro_phase(project_root, run_id):
     # written with all four required sections, and the fresh
     # code-reviewer re-check (exit[1]) and the constitution check (exit[2])
     # are judged. --
-    write_sections(
-        project_root, f"docs/reviews/{run_id}-review.md", ["Critical", "Important", "Notes", "Verdict"]
-    )
+    write_sections(project_root, f"docs/reviews/{run_id}-review.md", ["Critical", "Important", "Notes", "Verdict"])
     assert run_step_done(project_root, "review").returncode == 0
     assert run_step_done(project_root, "address-findings").returncode == 0
 
@@ -110,7 +106,9 @@ def reach_dod_due(project_root, run_id, instinct_commit=None):
         instinct.parent.mkdir(parents=True, exist_ok=True)
         instinct.write_text("- an instinct\n", encoding="utf-8")
         subprocess.run(["git", "add", "--", instinct_commit], cwd=project_root, check=True)
-        subprocess.run(["git", "commit", "-q", "-m", "docs: an instinct", "--", instinct_commit], cwd=project_root, check=True)
+        subprocess.run(
+            ["git", "commit", "-q", "-m", "docs: an instinct", "--", instinct_commit], cwd=project_root, check=True
+        )
     assert run_step_done(project_root, "reflect").returncode == 0
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")

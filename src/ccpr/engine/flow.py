@@ -140,8 +140,7 @@ def current_entry(resolved_recipe, run_state):
     entry = resolved_recipe.entry(run_state.phase)
     if entry is None:
         raise IllegalStateError(
-            f"run is on phase {run_state.phase!r}, which recipe {resolved_recipe.recipe.id!r} "
-            "does not have"
+            f"run is on phase {run_state.phase!r}, which recipe {resolved_recipe.recipe.id!r} does not have"
         )
     return entry
 
@@ -245,7 +244,9 @@ def step_done(resolution, project_root, run_id, step_id):
         raise IllegalTransitionError(f"step {step_id!r} is already done")
 
     _commit_step_outputs(entry, project_root, run_state, step_id)
-    return runs.update(project_root, run_id, "step-done", f"step: {step_id}", steps_done=[*run_state.steps_done, step_id])
+    return runs.update(
+        project_root, run_id, "step-done", f"step: {step_id}", steps_done=[*run_state.steps_done, step_id]
+    )
 
 
 def _expanded(declared, run_state):
@@ -298,11 +299,11 @@ def _commit_step_outputs(entry, project_root, run_state, step_id):
     outputs = _declared_outputs(entry, run_state, step_id)
     problems = [problem for output in outputs if (problem := _output_problem(project_root, output))]
     if problems:
-        raise IllegalTransitionError(f"step {step_id!r} cannot be done, declared output(s) not usable: " + "; ".join(problems))
+        raise IllegalTransitionError(
+            f"step {step_id!r} cannot be done, declared output(s) not usable: " + "; ".join(problems)
+        )
 
-    gitops.commit_changes(
-        project_root, outputs, f"docs(ccpr): {run_state.run} {step_id} outputs\n\nstep: {step_id}"
-    )
+    gitops.commit_changes(project_root, outputs, f"docs(ccpr): {run_state.run} {step_id} outputs\n\nstep: {step_id}")
 
 
 def _present_phase_outputs(entry, project_root, run_state):
@@ -376,8 +377,7 @@ def _repeat_decision(run_state):
     return Decision(
         id=run_state.new_decision_id(),
         question=(
-            f"Phase {run_state.phase!r}, iteration {run_state.iteration}: "
-            "another iteration, or is the phase complete?"
+            f"Phase {run_state.phase!r}, iteration {run_state.iteration}: another iteration, or is the phase complete?"
         ),
         options=[*_REPEAT_OPTIONS, *([DISCARD_SPRINT] if has_sprint_branch else [])],
         state="open",
@@ -438,9 +438,7 @@ def gate_passed(resolution, project_root, run_id, *, work_items_config=None, las
     if not _steps_complete(entry, run_state):
         raise IllegalTransitionError(f"cannot pass the gate while phase {run_state.phase!r} has open steps")
     if entry.outcomes and run_state.outcome is None:
-        raise IllegalTransitionError(
-            f"phase {run_state.phase!r} declares outcomes; record one before passing the gate"
-        )
+        raise IllegalTransitionError(f"phase {run_state.phase!r} declares outcomes; record one before passing the gate")
 
     _commit_phase_outputs(entry, project_root, run_state)
 
@@ -479,8 +477,13 @@ def gate_passed(resolution, project_root, run_id, *, work_items_config=None, las
         # No phase is entered: the DoD gate reuses this run state (phase id and
         # gate_attempts), so only the attempt budget is renewed for it.
         return runs.update(
-            project_root, run_id, "gate-pass", f"phase: {run_state.phase} (final)",
-            gate_passed=True, gate_attempts=0, **recorded,
+            project_root,
+            run_id,
+            "gate-pass",
+            f"phase: {run_state.phase} (final)",
+            gate_passed=True,
+            gate_attempts=0,
+            **recorded,
         )
 
     return runs.update(
@@ -613,9 +616,7 @@ def discard_sprint(resolution, project_root, run_id, decision, done_items_of):
             f"checked out now: {now!r}. Finish by hand: `git checkout {base}`. "
             "The decision stays recorded, nothing was undone."
         ) from exc
-    return SprintDiscard(
-        run_state=recorded, sprint=run_state.sprint, branch=branch, base=base, done_items=done_items
-    )
+    return SprintDiscard(run_state=recorded, sprint=run_state.sprint, branch=branch, base=base, done_items=done_items)
 
 
 SKIPPED_ALREADY_CLOSED = "its copy of the run file is already closed"
@@ -660,7 +661,11 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
         return None
     branch, base = target
     _require_checkout_ready_to_leave_sprint_branch(
-        project_root, run_state, branch, base, f"closing the run checks out {base!r}",
+        project_root,
+        run_state,
+        branch,
+        base,
+        f"closing the run checks out {base!r}",
         base_missing_way_out=lambda: _recreate_base_hint(project_root, run_state, base),
     )
     mirror = close_kwargs.get("mirror")

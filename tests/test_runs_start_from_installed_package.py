@@ -46,7 +46,10 @@ def test_runs_start_works_from_a_tool_installed_from_a_git_tag(tmp_path):
     )
     commit_all(project_root, "initial project state")
     installed_ccpr = tmp_path / "uv-tool-bin" / "ccpr"
-    clean_env = {"PATH": "/usr/bin:/bin", "CCPR_CONFIG_DIR": str(tmp_path / "ccpr-config")}  # no PYTHONPATH: the installed package is what runs
+    clean_env = {
+        "PATH": "/usr/bin:/bin",
+        "CCPR_CONFIG_DIR": str(tmp_path / "ccpr-config"),
+    }  # no PYTHONPATH: the installed package is what runs
     started = run_checked([str(installed_ccpr), "runs", "start", "bugfix", "--json"], project_root, clean_env)
 
     assert json.loads(started)["ccpr_version"] == _TAG.removeprefix("v")

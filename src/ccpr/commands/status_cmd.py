@@ -22,7 +22,13 @@ from ..schema.workitem import UNSTARTED_STATES
 
 def _work_item_summary(item):
     fields = item.fields
-    return {"id": fields.id, "title": fields.title, "type": fields.type, "state": fields.state, "priority": fields.priority}
+    return {
+        "id": fields.id,
+        "title": fields.title,
+        "type": fields.type,
+        "state": fields.state,
+        "priority": fields.priority,
+    }
 
 
 def _overdue_milestones(provider, open_items, *, today):
@@ -164,7 +170,9 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
         "gate_attempts": run_state.gate_attempts,
         "gate_attempts_left": _gate_attempts_left(run_state),
         "selected_by": selected_by,
-        "last_gate": None if run_state.last_gate is None else {
+        "last_gate": None
+        if run_state.last_gate is None
+        else {
             "verdict": run_state.last_gate.verdict,
             "attempt": run_state.last_gate.attempt,
             "phase": run_state.last_gate.phase,

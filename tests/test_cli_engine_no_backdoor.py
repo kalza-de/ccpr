@@ -62,7 +62,19 @@ def test_documented_engine_subcommands_are_exactly_these():
     # engine subcommand should be a deliberate, visible edit to this
     # set, not an accidental side effect of some other change.
     assert set(ENGINE_COMMANDS) == {
-        "status", "next", "runs", "step", "outcome", "gate", "gate-manual", "decide", "inbox", "item", "milestone", "roadmap", "sprint",
+        "status",
+        "next",
+        "runs",
+        "step",
+        "outcome",
+        "gate",
+        "gate-manual",
+        "decide",
+        "inbox",
+        "item",
+        "milestone",
+        "roadmap",
+        "sprint",
     }
 
 
@@ -102,9 +114,7 @@ def _imports_atomic(tree):
 
 def test_only_config_cmd_imports_the_atomic_writer():
     importers = {
-        path.name
-        for path in COMMANDS_DIR.glob("*.py")
-        if _imports_atomic(ast.parse(path.read_text(encoding="utf-8")))
+        path.name for path in COMMANDS_DIR.glob("*.py") if _imports_atomic(ast.parse(path.read_text(encoding="utf-8")))
     }
 
     assert importers == MAY_IMPORT_ATOMIC
@@ -127,9 +137,7 @@ def test_runs_abandon_is_the_only_way_to_end_a_run_outside_the_gate_and_stays_in
     # longer loads, but takes no field value from the caller: it is no raw state
     # setter. It is reachable from one command only (human-only in the hook).
     callers = sorted(
-        path.name
-        for path in COMMANDS_DIR.glob("*.py")
-        if "runs_mod.abandon(" in path.read_text(encoding="utf-8")
+        path.name for path in COMMANDS_DIR.glob("*.py") if "runs_mod.abandon(" in path.read_text(encoding="utf-8")
     )
 
     assert callers == ["runs_cmd.py"]

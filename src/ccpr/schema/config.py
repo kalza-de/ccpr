@@ -17,9 +17,7 @@ _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 # time). Sending a token there still needs the `allow_insecure_http`
 # opt-in (ccpr.credentials). Deliberately excludes 100.64.0.0/10 (CGNAT,
 # RFC 6598): ISP-shared space, another customer could hold the address.
-_PRIVATE_IPV4_NETWORKS = [
-    ipaddress.ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
-]
+_PRIVATE_IPV4_NETWORKS = [ipaddress.ip_network(cidr) for cidr in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
 _PRIVATE_IPV6_NETWORK = ipaddress.ip_network("fd00::/8")
 
 # Pre-1.0 rename playbook -> recipe, plus the removed `default_recipe`: the
@@ -264,7 +262,9 @@ class ProjectMeta:
 
     def validate(self):
         if self.key is not None and not _PROJECT_ID_RE.match(self.key):
-            return [f"key: must match {_PROJECT_ID_RE.pattern} (letters, digits, underscore, hyphen only), got {self.key!r}"]
+            return [
+                f"key: must match {_PROJECT_ID_RE.pattern} (letters, digits, underscore, hyphen only), got {self.key!r}"
+            ]
         return []
 
 

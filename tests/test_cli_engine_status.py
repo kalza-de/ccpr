@@ -140,7 +140,9 @@ def test_next_json_omits_constraints_for_a_step_that_has_none(tmp_path):
 
     payload = json.loads(run_ccpr(project_root, "next", "--json").stdout)
 
-    assert payload["documents"] == {"investigate": str(ccpr_data_dir(project_root) / "phases" / "triage/investigate.md")}
+    assert payload["documents"] == {
+        "investigate": str(ccpr_data_dir(project_root) / "phases" / "triage/investigate.md")
+    }
     assert payload["constraints"] == {}
 
 
@@ -285,7 +287,9 @@ def test_a_failing_auto_bind_is_a_warning_and_the_command_still_runs(tmp_path, m
         raise OSError("disk full")
 
     monkeypatch.setattr(session, "bind", _boom)
-    ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"})
+    ctx = context.build_context(
+        data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"}
+    )
 
     assert context.resolve_run_id(ctx, None) == run_id
     assert _bound(project_root, "s-1") is None
@@ -314,7 +318,9 @@ def test_resolve_run_names_how_the_run_was_selected(tmp_path):
 
     project_root = make_project(tmp_path)
     run_id = _start_run(project_root)
-    bound_ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"})
+    bound_ctx = context.build_context(
+        data_root=ccpr_data_dir(project_root), project=project_root, env={"CCPR_SESSION_ID": "s-1"}
+    )
     no_session_ctx = context.build_context(data_root=ccpr_data_dir(project_root), project=project_root, env={})
 
     assert context.resolve_run(no_session_ctx, run_id) == (run_id, "flag")

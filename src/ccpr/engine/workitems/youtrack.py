@@ -64,7 +64,9 @@ _SOURCE_FOOTER_SEP = "\n\n---\n"
 
 _LIST_PAGE_SIZE = 200
 
-_UPDATABLE_FIELDS = frozenset({"title", "type", "state", "priority", "parent", "milestone", "sprint", "source", "depends_on", "body"})
+_UPDATABLE_FIELDS = frozenset(
+    {"title", "type", "state", "priority", "parent", "milestone", "sprint", "source", "depends_on", "body"}
+)
 
 # Every id interpolated into a URL path or /api/commands query (item_id,
 # parent, project) must match this shape first, or a value like
@@ -124,8 +126,7 @@ def _validate_value_map(name, value_map):
         for tracker_value in tracker_values:
             if not isinstance(tracker_value, str) or not tracker_value:
                 raise WorkItemValidationError(
-                    f"{name}.{ccpr_value}: tracker value entries must be non-empty strings, "
-                    f"got {tracker_value!r}"
+                    f"{name}.{ccpr_value}: tracker value entries must be non-empty strings, got {tracker_value!r}"
                 )
             if tracker_value in seen:
                 raise WorkItemValidationError(
@@ -320,9 +321,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         advice = "add " + ", ".join(f"`{state}: <tracker state>`" for state in missing)
         message = f"state_map has no entry for {', '.join(missing)} -- {advice} to work_items.youtrack.state_map in ccpr.config.yml"
         if "resolved" in missing:
-            message += (
-                "; map resolved to a non-terminal 'waiting for acceptance' state, not one that closes the issue"
-            )
+            message += "; map resolved to a non-terminal 'waiting for acceptance' state, not one that closes the issue"
         raise WorkItemValidationError(message)
 
     # -- login ---------------------------------------------------------
@@ -468,8 +467,13 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
 
         # A map may name a ccpr key that isn't a valid WorkItem value (typo);
         # load_dataclass() rejects it as the files provider does.
-        data = {"id": raw["idReadable"], "title": raw["summary"], "type": item_type, "state": state,
-                "priority": priority}
+        data = {
+            "id": raw["idReadable"],
+            "title": raw["summary"],
+            "type": item_type,
+            "state": state,
+            "priority": priority,
+        }
         if parent is not None:
             data["parent"] = parent
         if milestone is not None:
@@ -511,9 +515,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
             internal_id = entry.get("id") if entry else None
             short_name = entry.get("shortName") if entry else None
             if not internal_id or not short_name:
-                raise WorkItemError(
-                    f"could not resolve an id/shortName for youtrack project {self._config.project!r}"
-                )
+                raise WorkItemError(f"could not resolve an id/shortName for youtrack project {self._config.project!r}")
             # Both are interpolated into a query and a payload: check the id
             # shape rather than trust the tracker's response.
             _validate_id_shape("id", internal_id)
@@ -629,7 +631,9 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         `Depend` link type; checked before anything is written, so a missing
         type leaves no half-created item behind.
         """
-        names = [entry.get("name") for entry in _expect_list(self._request("/issueLinkTypes?fields=name"), "link types")]
+        names = [
+            entry.get("name") for entry in _expect_list(self._request("/issueLinkTypes?fields=name"), "link types")
+        ]
         if _LINK_TYPE_DEPEND not in names:
             raise WorkItemError(
                 f"the youtrack tracker has no link type {_LINK_TYPE_DEPEND!r}, which ccpr uses for depends_on -- "
@@ -716,8 +720,16 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
     ):
         depends_on = list(depends_on or ())
         self._validate_shape(
-            "PENDING", title=title, type=type, state=state, priority=priority, parent=parent, milestone=milestone,
-            sprint=sprint, source=source, depends_on=depends_on,
+            "PENDING",
+            title=title,
+            type=type,
+            state=state,
+            priority=priority,
+            parent=parent,
+            milestone=milestone,
+            sprint=sprint,
+            source=source,
+            depends_on=depends_on,
         )
         if state == "ready":
             check_ready_has_no_open_questions(body)
@@ -743,7 +755,11 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         ]
         if milestone is not None:
             custom_fields.append(
-                {"name": self._config.milestone_field, "$type": "MultiVersionIssueCustomField", "value": [{"name": milestone}]}
+                {
+                    "name": self._config.milestone_field,
+                    "$type": "MultiVersionIssueCustomField",
+                    "value": [{"name": milestone}],
+                }
             )
         if sprint is not None:
             custom_fields.append(self._sprint_custom_field(sprint))
@@ -820,8 +836,16 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         body = fields.get("body", current.body)
 
         self._validate_shape(
-            item_id, title=title, type=item_type, state=state, priority=priority, parent=parent,
-            milestone=milestone, sprint=sprint, source=source, depends_on=depends_on,
+            item_id,
+            title=title,
+            type=item_type,
+            state=state,
+            priority=priority,
+            parent=parent,
+            milestone=milestone,
+            sprint=sprint,
+            source=source,
+            depends_on=depends_on,
         )
         if state == "ready" and current_fields.state != "ready":
             check_ready_has_no_open_questions(body)
@@ -1022,7 +1046,9 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return self._resolve_project_ids()[1]
 
     def list_sprints(self):
-        return [Sprint(name=name) for name in self.bundle_value_names(self._config.sprint_field, config_key="sprint_field")]
+        return [
+            Sprint(name=name) for name in self.bundle_value_names(self._config.sprint_field, config_key="sprint_field")
+        ]
 
     def create_sprint(self, name):
         if not name.strip():

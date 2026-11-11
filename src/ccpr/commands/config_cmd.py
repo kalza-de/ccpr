@@ -67,6 +67,7 @@ from ..setup.detect import config_issues, detect
 from ..text_safety import sanitize_for_terminal
 from . import context
 
+
 def build_parser():
     return context.build_group_parser("ccpr config", None, SUBCOMMANDS)
 
@@ -77,7 +78,11 @@ def run(argv):
 
 
 def _add_project_flag(parser):
-    parser.add_argument("--project", metavar="<dir>", help="start directory of the project root lookup (default: CLAUDE_PROJECT_DIR, else the working directory)")
+    parser.add_argument(
+        "--project",
+        metavar="<dir>",
+        help="start directory of the project root lookup (default: CLAUDE_PROJECT_DIR, else the working directory)",
+    )
 
 
 def _add_json_flag(parser):
@@ -209,7 +214,9 @@ def _run_propose_mappings(args):
     project_root = gitops.project_root(args.project)
     loaded = load_config(project_root)
     if loaded.path is None:
-        context.print_error(prog, f"no {CONFIG_FILENAME} at {project_root / CONFIG_FILENAME} -- run `ccpr config write` first")
+        context.print_error(
+            prog, f"no {CONFIG_FILENAME} at {project_root / CONFIG_FILENAME} -- run `ccpr config write` first"
+        )
         return context.EXIT_ENGINE_ERROR
     failure = _config_load_failure(prog, loaded)
     if failure is not None:
@@ -327,7 +334,12 @@ def _youtrack_credentials_status(work_items, project_root):
 
 def _configure_write(parser):
     _add_project_flag(parser)
-    parser.add_argument("--answers", required=True, metavar="<file.yml>", help="answers file (ccpr.schema.config.SetupAnswers; complete example in the project-setup `write` step)")
+    parser.add_argument(
+        "--answers",
+        required=True,
+        metavar="<file.yml>",
+        help="answers file (ccpr.schema.config.SetupAnswers; complete example in the project-setup `write` step)",
+    )
     parser.add_argument("--dry-run", action="store_true", help="show what would change without writing")
     _add_json_flag(parser)
 
@@ -538,7 +550,9 @@ def _run_pin_version(args):
     project_root = gitops.project_root(args.project)
     loaded = load_config(project_root)
     if loaded.path is None:
-        context.print_error(prog, f"no {CONFIG_FILENAME} at {project_root / CONFIG_FILENAME} -- run `ccpr config write` first")
+        context.print_error(
+            prog, f"no {CONFIG_FILENAME} at {project_root / CONFIG_FILENAME} -- run `ccpr config write` first"
+        )
         return context.EXIT_ENGINE_ERROR
     failure = _config_load_failure(prog, loaded)
     if failure is not None:
@@ -722,8 +736,18 @@ def _unified_diff(old_text, new_text):
 
 
 SUBCOMMANDS = (
-    context.Subcommand("detect", "report what the project looks like (languages, commands, git host), without writing anything", _configure_detect, _run_detect),
-    context.Subcommand("write", "merge the detected facts and an answers file into ccpr.config.yml (shows a diff; --dry-run writes nothing)", _configure_write, _run_write),
+    context.Subcommand(
+        "detect",
+        "report what the project looks like (languages, commands, git host), without writing anything",
+        _configure_detect,
+        _run_detect,
+    ),
+    context.Subcommand(
+        "write",
+        "merge the detected facts and an answers file into ccpr.config.yml (shows a diff; --dry-run writes nothing)",
+        _configure_write,
+        _run_write,
+    ),
     context.Subcommand("show", "show the ccpr.config.yml on disk", _configure_show, _run_show),
     context.Subcommand(
         "propose-mappings",

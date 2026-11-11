@@ -116,9 +116,7 @@ sys.exit(main({argv!r}))
 
 def test_a_start_killed_before_its_run_file_exists_leaves_no_run_file_and_a_new_start_works(tmp_path):
     project_root = make_project(tmp_path)
-    code = KILLED_BEFORE_THE_LINK.format(
-        scripts=str(copy_src_root(project_root)), argv=["runs", "start", "bugfix"]
-    )
+    code = KILLED_BEFORE_THE_LINK.format(scripts=str(copy_src_root(project_root)), argv=["runs", "start", "bugfix"])
 
     killed = subprocess.run([sys.executable, "-c", code], cwd=str(project_root), capture_output=True, text=True)
 

@@ -86,7 +86,9 @@ def test_unattended_is_carried_and_defaults_to_false(tmp_path):
         "---\nid: build\ntitle: B\ntags: []\nteam: [dev]\ninputs: []\noutputs: []\nsteps: [one, two]\n"
         "exit:\n  - type: manual\n    check: ok\n---\nbody\n"
     )
-    (root / "phases" / "build" / "one.md").write_text("---\nid: one\nagent: orchestrator\nunattended: true\n---\nbody\n")
+    (root / "phases" / "build" / "one.md").write_text(
+        "---\nid: one\nagent: orchestrator\nunattended: true\n---\nbody\n"
+    )
     (root / "phases" / "build" / "two.md").write_text("---\nid: two\nagent: orchestrator\n---\nbody\n")
     resolved = resolve(root).recipe("r")
 

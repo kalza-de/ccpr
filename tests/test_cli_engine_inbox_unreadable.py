@@ -353,9 +353,7 @@ def test_start_at_a_phase_is_refused_with_the_same_message(project, name, how, p
     project.break_it(name, how)
     head = _head(project)
 
-    result = run_ccpr(
-        project.root, "runs", "start", "backlog-review", "--at-phase", "retro", "--reason", "mid-flow"
-    )
+    result = run_ccpr(project.root, "runs", "start", "backlog-review", "--at-phase", "retro", "--reason", "mid-flow")
 
     assert (result.returncode, result.stderr) == (1, _refusal(paths))
     assert not (project.root / ".ccpr-state" / "runs").exists()
@@ -433,7 +431,9 @@ def test_ingest_exits_1_naming_the_incoming_path_and_leaves_the_pending_file(pro
     assert result.stderr == _ingest_error(_named_by_ingest(name, paths))
     assert _head(project) == head
     if how == "symlink":
-        assert (project.outside / "incoming" / "pending.md" if name == "inbox" else project.outside / "pending.md").exists()
+        assert (
+            project.outside / "incoming" / "pending.md" if name == "inbox" else project.outside / "pending.md"
+        ).exists()
 
 
 @pytest.mark.parametrize("name, how, paths", INCOMING_CASES)

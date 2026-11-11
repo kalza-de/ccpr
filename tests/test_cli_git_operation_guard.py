@@ -48,9 +48,7 @@ def project_with_run(tmp_path):
     and two diverged branches ready for a conflicting operation.
     """
     project_root = make_project(tmp_path)
-    added = run_ccpr(
-        project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium", "--json"
-    )
+    added = run_ccpr(project_root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium", "--json")
     assert added.returncode == 0, added.stderr
     item = json.loads(added.stdout)["fields"]["id"]
     assert run_ccpr(project_root, "runs", "start", "bugfix").returncode == 0
@@ -79,7 +77,9 @@ def _arguments(command, item):
 
 
 @pytest.mark.parametrize("operation", list(OPERATION_NAMES))
-def test_every_writing_command_refuses_and_changes_nothing_while_git_is_stopped_in_an_operation(project_with_run, operation):
+def test_every_writing_command_refuses_and_changes_nothing_while_git_is_stopped_in_an_operation(
+    project_with_run, operation
+):
     project_root, item = project_with_run
     start_stopped_operation(project_root, operation)
     before = _snapshot(project_root)
@@ -97,7 +97,18 @@ def test_a_read_only_command_still_works_during_a_merge(project_with_run):
     project_root, item = project_with_run
     start_stopped_operation(project_root, "merge")
 
-    for command in (("status",), ("next",), ("runs",), ("inbox",), ("inbox", "mark-seen"), ("item", "list"), ("item", "show", item), ("milestone", "list"), ("sprint", "list"), ("roadmap",)):
+    for command in (
+        ("status",),
+        ("next",),
+        ("runs",),
+        ("inbox",),
+        ("inbox", "mark-seen"),
+        ("item", "list"),
+        ("item", "show", item),
+        ("milestone", "list"),
+        ("sprint", "list"),
+        ("roadmap",),
+    ):
         result = run_ccpr(project_root, *command)
 
         assert result.returncode == 0, (command, result.stderr)
@@ -209,8 +220,12 @@ def test_the_last_of_repeated_project_flags_is_the_one_checked_like_argparse_doe
     project_root, _item = project_with_run
     quiet = str(project_root)
 
-    busy_last = _run_from_elsewhere(project_root, project_root, *_ITEM_ADD, "--project", quiet, "--project", str(busy_repo))
-    busy_first = _run_from_elsewhere(project_root, project_root, *_ITEM_ADD, "--project", str(busy_repo), "--project", quiet)
+    busy_last = _run_from_elsewhere(
+        project_root, project_root, *_ITEM_ADD, "--project", quiet, "--project", str(busy_repo)
+    )
+    busy_first = _run_from_elsewhere(
+        project_root, project_root, *_ITEM_ADD, "--project", str(busy_repo), "--project", quiet
+    )
 
     assert "a merge is in progress" in busy_last.stderr
     assert busy_first.returncode == 0, busy_first.stderr

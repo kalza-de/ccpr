@@ -116,9 +116,7 @@ def test_an_aborted_run_resets_the_item_to_open_and_leaves_the_assignee(project,
     assert tracker.get_item(item_id).assignee == "me"
 
 
-def test_an_aborted_run_resets_an_item_assigned_to_someone_else_without_touching_assignees(
-    project, ccpr_root, tracker
-):
+def test_an_aborted_run_resets_an_item_assigned_to_someone_else_without_touching_assignees(project, ccpr_root, tracker):
     item_id = make_work_item(project, state="open")
     state = _start(project, ccpr_root, item_id)
     tracker.assignees[item_id] = "someone-else"

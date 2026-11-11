@@ -87,7 +87,9 @@ def ask(provider, item_id, text, *, today=None):
             f"cannot ask on {item_id!r}: it is {item.fields.state!r}, a finished item takes no more questions"
         )
     if item.fields.sprint is None:
-        raise WorkItemValidationError(f"cannot ask on {item_id!r}: it is in no sprint, questions belong to sprint items")
+        raise WorkItemValidationError(
+            f"cannot ask on {item_id!r}: it is in no sprint, questions belong to sprint items"
+        )
     return provider.update_item(item_id, body=_append_to_section(item.body, QUESTIONS_HEADING, entry), state="open")
 
 

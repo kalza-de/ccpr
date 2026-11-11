@@ -336,9 +336,7 @@ def test_status_shows_a_notice_when_the_provider_is_unreachable(tmp_path, capsys
 def test_status_text_output_mentions_the_epic_and_open_item(tmp_path):
     project_root = _make_project(tmp_path)
     epic_id = _add_item(project_root, "--title", "Epic 1", "--type", "epic", "--priority", "high")
-    _add_item(
-        project_root, "--title", "Open child", "--type", "task", "--priority", "medium", "--parent", epic_id
-    )
+    _add_item(project_root, "--title", "Open child", "--type", "task", "--priority", "medium", "--parent", epic_id)
     run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", epic_id)
 
     result = run_ccpr(project_root, "status")
@@ -427,7 +425,9 @@ def test_status_text_output_neutralises_a_hostile_provider_error(tmp_path, capsy
     assert "\x07" not in out
 
 
-def test_status_text_output_neutralises_a_control_character_in_the_state_of_a_non_epic_item(tmp_path, capsys, monkeypatch):
+def test_status_text_output_neutralises_a_control_character_in_the_state_of_a_non_epic_item(
+    tmp_path, capsys, monkeypatch
+):
     project_root = _make_project(tmp_path)
     story_id = _add_item(project_root, "--title", "A story", "--type", "story", "--priority", "medium")
     run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", story_id)

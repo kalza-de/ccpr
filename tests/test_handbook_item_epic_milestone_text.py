@@ -74,7 +74,10 @@ def _table_row(path, first_cell):
 def test_item_add_names_the_hint_as_one_stderr_line_after_the_create():
     text = _paragraph(_item_add_section(), "hint line on stderr")
 
-    assert "When the new item is not an epic, `item add` prints at most one hint line on stderr after it created the item." in text
+    assert (
+        "When the new item is not an epic, `item add` prints at most one hint line on stderr after it created the item."
+        in text
+    )
     assert "The hint names the new item's id and the `ccpr item set` command that sets what is missing:" in text
 
 
@@ -175,4 +178,6 @@ def test_bugfix_change_request_row_asks_for_an_epic_and_a_milestone_before_the_i
     row = _table_row("recipes/bugfix.md", "`change_request`")
 
     assert "first proposes an epic and a milestone and asks you, and you may leave either empty;" in row
-    assert "then creates a work item for it (`ccpr item add`, type `task`, with the epic and milestone you chose)" in row
+    assert (
+        "then creates a work item for it (`ccpr item add`, type `task`, with the epic and milestone you chose)" in row
+    )

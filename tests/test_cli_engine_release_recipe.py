@@ -24,8 +24,18 @@ def _ok(project_root, *args):
 
 def _add_item(project_root, title):
     result = _ok(
-        project_root, "item", "add", "--type", "story", "--title", title, "--priority", "high",
-        "--milestone", "v1", "--json",
+        project_root,
+        "item",
+        "add",
+        "--type",
+        "story",
+        "--title",
+        title,
+        "--priority",
+        "high",
+        "--milestone",
+        "v1",
+        "--json",
     )
     return json.loads(result.stdout)["fields"]["id"]
 

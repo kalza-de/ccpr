@@ -88,7 +88,9 @@ def run_init(*, data_root, project=None, non_interactive=False, input_fn=input, 
         )
 
 
-CONFIG_NOT_WRITTEN_HINT = "nothing was written except a git init accepted in this run; repair ccpr.config.yml and run ccpr init again"
+CONFIG_NOT_WRITTEN_HINT = (
+    "nothing was written except a git init accepted in this run; repair ccpr.config.yml and run ccpr init again"
+)
 
 
 def _unreadable_project_file(project_root, messages, exc):
@@ -127,15 +129,15 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
         layout_result = layout_mod.ensure_layout(project_root)
     except UnsafeStatePathError as exc:
         return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"unsafe state layout: {exc}"])
-    messages.append(
-        f"directories: {len(layout_result.created)} created, {len(layout_result.unchanged)} unchanged"
-    )
+    messages.append(f"directories: {len(layout_result.created)} created, {len(layout_result.unchanged)} unchanged")
     state_files = [path for path in layout_result.files if path.startswith(".ccpr-state/")]
     try:
         if state_files:
             gitops.commit_changes(project_root, state_files, "chore(ccpr): init state directories")
     except gitops.GitError as exc:
-        return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"could not commit the state directories: {exc}"])
+        return InitOutcome(
+            EXIT_FAILURE, project_root, messages=messages, errors=[f"could not commit the state directories: {exc}"]
+        )
 
     try:
         replaced_ignores = projectfiles.replace_blanket_claude_ignore(project_root)
@@ -157,7 +159,9 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
             len(agent_result.created), len(agent_result.updated), len(agent_result.unchanged), len(agent_result.removed)
         )
     )
-    messages.extend(f"agent copy overwritten: {rel} differed from the installed definition" for rel in agent_result.updated)
+    messages.extend(
+        f"agent copy overwritten: {rel} differed from the installed definition" for rel in agent_result.updated
+    )
     if not agent_result.ok:
         errors = [f"conflict: {rel} already exists and is not a previous ccpr copy" for rel in agent_result.conflicts]
         return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=errors)
@@ -224,7 +228,9 @@ def _resolve_root_offering_git_init(start, non_interactive, input_fn, stdin_isat
             raise
 
     resolved = start.resolve()
-    answer = input_fn(f"{resolved} is not inside a git repository. Run `git init` there and use it as the project root? [y/N] ")
+    answer = input_fn(
+        f"{resolved} is not inside a git repository. Run `git init` there and use it as the project root? [y/N] "
+    )
     if str(answer).strip().lower() not in ("y", "yes"):
         raise _GitInitDeclined("aborted -- a git repository is required")
 

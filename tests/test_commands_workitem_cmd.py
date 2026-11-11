@@ -123,9 +123,7 @@ def test_item_add_creates_and_prints_the_item(project, capsys):
 
 
 def test_item_add_json_output_is_parseable(project, capsys):
-    exit_code = run_item(
-        project, "add", "--title", "Fix crash", "--type", "bug", "--priority", "high", "--json"
-    )
+    exit_code = run_item(project, "add", "--title", "Fix crash", "--type", "bug", "--priority", "high", "--json")
 
     assert exit_code == 0
     payload = json.loads(capsys.readouterr().out)
@@ -213,9 +211,7 @@ def test_item_add_body_file_refuses_a_symlink(project, tmp_path, capsys):
 
 
 def _add_item(project, capsys, *extra):
-    exit_code = run_item(
-        project, "add", "--title", "A", "--type", "task", "--priority", "low", "--json", *extra
-    )
+    exit_code = run_item(project, "add", "--title", "A", "--type", "task", "--priority", "low", "--json", *extra)
     assert exit_code == 0
     return json.loads(capsys.readouterr().out)
 
@@ -236,9 +232,7 @@ def _spy_on_provider_write(monkeypatch, method_name):
 
 
 @pytest.mark.parametrize("content", ["", " \n\t\n"], ids=["zero-byte", "whitespace-only"])
-def test_item_set_empty_body_file_is_a_usage_error_and_keeps_the_body(
-    project, tmp_path, capsys, content, monkeypatch
-):
+def test_item_set_empty_body_file_is_a_usage_error_and_keeps_the_body(project, tmp_path, capsys, content, monkeypatch):
     real = tmp_path / "real.md"
     real.write_text("Real body", encoding="utf-8")
     item_id = _add_item(project, capsys, "--body-file", str(real))["fields"]["id"]
@@ -257,9 +251,7 @@ def test_item_set_empty_body_file_is_a_usage_error_and_keeps_the_body(
 
 
 @pytest.mark.parametrize("content", ["", " \n\t\n"], ids=["zero-byte", "whitespace-only"])
-def test_item_set_empty_body_file_with_other_fields_writes_nothing(
-    project, tmp_path, capsys, content, monkeypatch
-):
+def test_item_set_empty_body_file_with_other_fields_writes_nothing(project, tmp_path, capsys, content, monkeypatch):
     real = tmp_path / "real.md"
     real.write_text("Real body", encoding="utf-8")
     item = _add_item(project, capsys, "--body-file", str(real))
@@ -281,9 +273,7 @@ def test_item_set_empty_body_file_with_other_fields_writes_nothing(
 
 
 @pytest.mark.parametrize("content", ["", " \n\t\n"], ids=["zero-byte", "whitespace-only"])
-def test_item_add_empty_body_file_is_a_usage_error_and_creates_nothing(
-    project, tmp_path, capsys, content, monkeypatch
-):
+def test_item_add_empty_body_file_is_a_usage_error_and_creates_nothing(project, tmp_path, capsys, content, monkeypatch):
     empty = tmp_path / "empty.md"
     empty.write_text(content, encoding="utf-8")
     create_item = _spy_on_provider_write(monkeypatch, "create_item")
@@ -318,9 +308,7 @@ def test_item_add_rejects_unknown_type_at_the_flag(project, capsys):
 
 
 def test_item_add_with_a_dangling_parent_is_an_engine_error(project, capsys):
-    exit_code = run_item(
-        project, "add", "--title", "X", "--type", "task", "--priority", "low", "--parent", "wi-000000"
-    )
+    exit_code = run_item(project, "add", "--title", "X", "--type", "task", "--priority", "low", "--parent", "wi-000000")
 
     assert exit_code == 1
     assert "wi-000000" in capsys.readouterr().err
@@ -422,7 +410,9 @@ def test_item_set_accepts_the_ready_state(project, capsys):
 def test_item_set_clear_parent(project, capsys):
     run_item(project, "add", "--title", "Epic", "--type", "epic", "--priority", "medium", "--json")
     epic_id = json.loads(capsys.readouterr().out)["fields"]["id"]
-    run_item(project, "add", "--title", "Story", "--type", "story", "--priority", "medium", "--parent", epic_id, "--json")
+    run_item(
+        project, "add", "--title", "Story", "--type", "story", "--priority", "medium", "--parent", epic_id, "--json"
+    )
     story_id = json.loads(capsys.readouterr().out)["fields"]["id"]
 
     exit_code = run_item(project, "set", story_id, "--clear-parent", "--json")
@@ -675,7 +665,10 @@ def test_milestone_release_json_prints_the_milestone(project, capsys):
 
     assert exit_code == 0
     assert json.loads(capsys.readouterr().out) == {
-        "name": "v1", "target": "2030-01-01", "description": None, "released": True
+        "name": "v1",
+        "target": "2030-01-01",
+        "description": None,
+        "released": True,
     }
 
 
@@ -1199,9 +1192,7 @@ def test_item_add_hint_way_out_sets_the_epic_and_the_milestone(project, capsys):
     _add_milestone(project, capsys, "0.6.0")
     new_id, err = _add_plain(project, capsys)
     command = re.search(r"`([^`]+)`", err).group(1)
-    words = shlex.split(
-        command.replace("<epic-id>", epic_id).replace("<name>", "0.6.0")
-    )
+    words = shlex.split(command.replace("<epic-id>", epic_id).replace("<name>", "0.6.0"))
     assert words[:3] == ["ccpr", "item", "set"]
 
     exit_code = cli.main([*words[1:], "--project", str(project)])
@@ -1311,7 +1302,9 @@ def test_item_add_under_the_youtrack_provider_with_an_unreadable_issue_is_create
     "basic_fields, cause",
     [
         pytest.param({"type_name": "Bug-ish"}, "has no ccpr mapping for tracker Type value 'Bug-ish'", id="no-mapping"),
-        pytest.param({"versions": ["0.5.0", "0.6.0"]}, "has more than one value in 'Fix versions'", id="two-fix-versions"),
+        pytest.param(
+            {"versions": ["0.5.0", "0.6.0"]}, "has more than one value in 'Fix versions'", id="two-fix-versions"
+        ),
     ],
 )
 def test_item_list_under_the_youtrack_provider_fails_and_names_the_unreadable_issue(

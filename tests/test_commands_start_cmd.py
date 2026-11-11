@@ -51,26 +51,20 @@ def test_start_execs_claude_with_the_start_prompt_in_the_project_root(project, t
 def test_start_passes_extra_arguments_to_claude_before_the_prompt(project, tmp_path):
     _, exec_calls, _ = start(["--model", "opus", "--verbose"])
 
-    assert exec_calls == [
-        ("claude", ["claude", "--model", "opus", "--verbose", "--", start_cmd.START_PROMPT])
-    ]
+    assert exec_calls == [("claude", ["claude", "--model", "opus", "--verbose", "--", start_cmd.START_PROMPT])]
 
 
 def test_start_separates_the_prompt_so_a_trailing_flag_cannot_swallow_it(project, tmp_path):
     _, exec_calls, _ = start(["--add-dir", "../x"])
 
-    assert exec_calls == [
-        ("claude", ["claude", "--add-dir", "../x", "--", start_cmd.START_PROMPT])
-    ]
+    assert exec_calls == [("claude", ["claude", "--add-dir", "../x", "--", start_cmd.START_PROMPT])]
 
 
 def test_start_with_closed_stdin_is_refused_like_no_terminal(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(start_cmd.sys, "stdin", None)
     execvp = Recorder()
 
-    code = start_cmd.run(
-        [], execvp=execvp, chdir=Recorder(), which=lambda name: "/usr/bin/claude"
-    )
+    code = start_cmd.run([], execvp=execvp, chdir=Recorder(), which=lambda name: "/usr/bin/claude")
 
     assert code == 2
     assert execvp.calls == []

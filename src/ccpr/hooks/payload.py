@@ -80,4 +80,3 @@ def get_agent_type(payload):
     or `None`. Not a subagent test.
     """
     return _get_optional_str(payload, "agent_type")
-

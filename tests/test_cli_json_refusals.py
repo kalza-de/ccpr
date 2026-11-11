@@ -104,7 +104,7 @@ def _json_flag_paragraph() -> str:
 def test_handbook_says_json_refusals_print_one_stderr_line_and_no_json():
     paragraph = _json_flag_paragraph()
 
-    assert "a refusal, an error or \"nothing to do\" prints one line on stderr" in paragraph
+    assert 'a refusal, an error or "nothing to do" prints one line on stderr' in paragraph
     assert "no JSON on stdout" in paragraph
     assert "for example `status` without an open run" in paragraph
 

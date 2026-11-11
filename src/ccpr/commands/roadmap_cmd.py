@@ -60,9 +60,7 @@ def _build_payload(provider, *, today):
     milestone_payloads = [
         _milestone_payload(milestone, by_milestone.get(milestone.name, []), today=today) for milestone in milestones
     ]
-    unassigned_open_items = [
-        _item_summary(item) for item in by_milestone.get(None, []) if is_open(item.fields)
-    ]
+    unassigned_open_items = [_item_summary(item) for item in by_milestone.get(None, []) if is_open(item.fields)]
 
     return {"milestones": milestone_payloads, "unassigned_open_items": unassigned_open_items}
 

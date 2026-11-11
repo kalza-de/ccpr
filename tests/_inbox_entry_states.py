@@ -94,7 +94,11 @@ STATES = [
     State("empty-file", _write(""), "no opening '---' frontmatter fence"),
     State("missing-field", _write(_without_line(valid_text(), "summary:")), "summary: missing required field"),
     State("unknown-field", _write(valid_text().replace("---\nDetails", "foo: 1\n---\nDetails")), "foo: unknown field"),
-    State("unknown-status", _write(valid_text().replace("fingerprint:", "status: bogus\nfingerprint:")), "status: expected one of"),
+    State(
+        "unknown-status",
+        _write(valid_text().replace("fingerprint:", "status: bogus\nfingerprint:")),
+        "status: expected one of",
+    ),
     State(
         "conflict-markers",
         _write(valid_text().replace("kind: bug", "<<<<<<< HEAD\nkind: bug\n=======\nkind: docs\n>>>>>>> side")),

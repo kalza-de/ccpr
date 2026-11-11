@@ -57,7 +57,11 @@ def test_the_handbook_paragraph_holds_nothing_but_pinned_sentences():
 
 
 def test_the_exit_code_table_names_a_run_file_that_does_not_load_for_exit_1_and_keeps_no_open_run_for_exit_3():
-    rows = {line.split("|")[1].strip(): line for line in COMMANDS_HANDBOOK.read_text(encoding="utf-8").splitlines() if line.startswith("| `")}
+    rows = {
+        line.split("|")[1].strip(): line
+        for line in COMMANDS_HANDBOOK.read_text(encoding="utf-8").splitlines()
+        if line.startswith("| `")
+    }
 
     assert "a run file that does not load" in rows["`1`"]
     assert rows["`3`"].startswith("| `3` | Nothing to do: no open run,")

@@ -144,7 +144,10 @@ def test_start_of_an_inbox_empty_recipe_is_refused_naming_the_stuck_file(project
     result = run_ccpr(project, "runs", "start", "backlog-review")
 
     assert result.returncode == 1
-    assert result.stderr == f"ccpr runs: error: recipe 'backlog-review' starts only with an empty inbox, but {STUCK_PART}\n"
+    assert (
+        result.stderr
+        == f"ccpr runs: error: recipe 'backlog-review' starts only with an empty inbox, but {STUCK_PART}\n"
+    )
     assert "inbox-triage" not in result.stderr
     assert not (project / ".ccpr-state" / "runs").exists()
 

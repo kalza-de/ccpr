@@ -33,9 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 def _write_test_module(tests_hooks_dir, filename, hook, cases):
     tests_hooks_dir.mkdir(parents=True, exist_ok=True)
     cases_repr = "{" + ", ".join(repr(c) for c in cases) + "}"
-    (tests_hooks_dir / filename).write_text(
-        f"GUARD_COVERAGE = {{'hook': {hook!r}, 'cases': {cases_repr}}}\n"
-    )
+    (tests_hooks_dir / filename).write_text(f"GUARD_COVERAGE = {{'hook': {hook!r}, 'cases': {cases_repr}}}\n")
 
 
 def test_discover_guard_hooks_lists_guard_names_only():
