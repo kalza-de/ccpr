@@ -145,11 +145,13 @@ decisions behind that.
      in `<scratch>/proj/.claude/settings.local.json`. For the
      `senior-developer` and `code-reviewer` checks, copy the project agents
      into `<scratch>/proj/.claude/agents/`. Headless, from `<scratch>/proj`:
-     `claude -p "<prompt>" --permission-mode acceptEdits --output-format json`,
+     `claude -p "<prompt>" --permission-mode acceptEdits --output-format json
+     --allowedTools 'Bash(git status:*)' 'Bash(git -C:*)'`,
      with a prompt that has a subagent Write `<scratch>/proj.worktrees/run-x/<file>`,
      Edit it, and run `git -C <scratch>/proj.worktrees/run-x status --short`
-     (the form that passes; `cd <scratch>/proj.worktrees/run-x && git status
-     --short` shows the block). Interactively, the same prompt in `claude`
+     (it passes only with those two allow rules; without them it is denied;
+     `cd <scratch>/proj.worktrees/run-x && git status --short` shows the
+     block). Interactively, the same prompt in `claude`
      started in `<scratch>/proj`, in accept-edits mode. Compare with the entry
      removed.
    - Not checked: relative and symlink entries interactively; auto mode
