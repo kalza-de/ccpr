@@ -64,14 +64,16 @@ def test_a_symlink_inside_the_project_gets_the_rule_of_its_target(tmp_path):
     assert "recipes-link" not in rules[0]
 
 
-def test_two_sources_resolving_to_one_directory_give_one_rule(tmp_path):
+def test_sources_naming_one_directory_by_path_and_by_link_give_each_rule_once(tmp_path):
     project = _project(tmp_path)
     shared = tmp_path / "shared"
     shared.mkdir()
     link = tmp_path / "alias"
     link.symlink_to(shared)
 
-    assert sprintrun.source_read_rules(_resolution(shared, link, shared), project) == [_rule(shared)]
+    rules = sprintrun.source_read_rules(_resolution(shared, link, shared), project)
+
+    assert rules == [_rule(shared), f"Read(/{os.path.abspath(link)}/**)"]
 
 
 def test_the_rules_follow_the_source_order(tmp_path):
@@ -95,3 +97,41 @@ def test_a_sibling_directory_sharing_the_project_name_prefix_gets_a_rule(tmp_pat
     rules = sprintrun.source_read_rules(_resolution(sibling), project)
 
     assert rules == [f"Read(/{os.path.realpath(sibling)}/**)"]
+
+
+def _linked_directory(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    return real, link
+
+
+def test_a_data_root_reached_through_a_symlink_outside_the_project_gets_the_resolved_and_the_link_rule(tmp_path):
+    project = _project(tmp_path)
+    real, link = _linked_directory(tmp_path)
+
+    rules = sprintrun.source_read_rules(_resolution(link), project)
+
+    assert rules == [f"Read(/{os.path.realpath(real)}/**)", f"Read(/{os.path.abspath(link)}/**)"]
+
+
+def test_a_source_without_a_symlink_in_its_path_gets_exactly_one_rule(tmp_path):
+    project = _project(tmp_path)
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert os.path.abspath(plain) == os.path.realpath(plain)
+
+    assert sprintrun.source_read_rules(_resolution(plain), project) == [f"Read(/{os.path.realpath(plain)}/**)"]
+
+
+def test_a_symlink_inside_the_project_to_an_outside_directory_gets_only_the_rule_of_its_target(tmp_path):
+    project = _project(tmp_path)
+    real = tmp_path / "real"
+    real.mkdir()
+    link = project / "inside-link"
+    link.symlink_to(real)
+
+    rules = sprintrun.source_read_rules(_resolution(link), project)
+
+    assert rules == [f"Read(/{os.path.realpath(real)}/**)"]

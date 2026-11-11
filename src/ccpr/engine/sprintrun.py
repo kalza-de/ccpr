@@ -211,17 +211,27 @@ def source_read_rules(resolution, project_root):
     project a headless session may not read them unasked. A `Read` rule grants reading
     only, unlike `--add-dir`, which would make the directory editable under `acceptEdits`.
     The rule path starts with `/` after `Read(/`, which Claude Code reads as absolute.
+    Reading through a symlink needs a rule for the link path and one for its target, so
+    a source gets its resolved path and, when it differs, the path as written into the
+    prompts (symlinks kept).
     """
-    root = os.path.realpath(project_root)
+    real_root = os.path.realpath(project_root)
+    plain_root = os.path.abspath(project_root)
     rules = []
     for source in resolution.sources:
-        resolved = os.path.realpath(source.root)
-        if resolved == root or resolved.startswith(root.rstrip(os.sep) + os.sep):
-            continue
-        rule = f"Read(/{resolved}/**)"
-        if rule not in rules:
-            rules.append(rule)
+        candidates = [
+            (os.path.realpath(source.root), real_root),
+            (os.path.abspath(source.root), plain_root),
+        ]
+        for path, root in candidates:
+            rule = f"Read(/{path}/**)"
+            if not _is_inside(path, root) and rule not in rules:
+                rules.append(rule)
     return rules
+
+
+def _is_inside(path, root):
+    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
 def worktrees_dir(project_root):

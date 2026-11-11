@@ -984,6 +984,26 @@ def test_a_branch_deleted_after_its_merge_is_reported_as_merged_and_deleted(tmp_
     assert f"branch item/{item} was merged into " in body and "and deleted" in body
 
 
+def _read_rule_directories(argv):
+    return [
+        Path(arg[len("Read(/") : -len("/**)")]) for arg in argv if arg.startswith("Read(//") and arg.endswith("/**)")
+    ]
+
+
+def _assert_each_session_may_read_its_step_document(tmp_path):
+    calls = _calls(tmp_path)
+    assert len(calls) == 2  # the item session and the closing session
+    for call in calls:
+        argv = call["argv"]
+        document = Path(re.search(r"step file (\S+)", argv[-1]).group(1))
+        assert document.is_absolute() and document.name == "build.md"
+        read_dirs = _read_rule_directories(argv)
+        assert any(document.is_relative_to(directory) for directory in read_dirs), (document, read_dirs)
+        assert any(document.resolve().is_relative_to(directory) for directory in read_dirs), (document, read_dirs)
+        assert argv.count("--add-dir") == 1
+        assert argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
+
+
 def test_each_session_may_read_the_step_document_it_is_told_to_follow(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")
@@ -993,17 +1013,19 @@ def test_each_session_may_read_the_step_document_it_is_told_to_follow(tmp_path):
     result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
 
     assert result.returncode == 0, result.stdout + result.stderr
-    calls = _calls(tmp_path)
-    assert len(calls) == 2  # the item session and the closing session
-    for call in calls:
-        argv = call["argv"]
-        document = Path(re.search(r"step file (\S+)", argv[-1]).group(1))
-        assert document.is_absolute() and document.name == "build.md"
-        read_dirs = [
-            Path(arg[len("Read(/") : -len("/**)")])
-            for arg in argv
-            if arg.startswith("Read(//") and arg.endswith("/**)")
-        ]
-        assert any(document.resolve().is_relative_to(directory) for directory in read_dirs), (document, read_dirs)
-        assert argv.count("--add-dir") == 1
-        assert argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
+    _assert_each_session_may_read_its_step_document(tmp_path)
+
+
+def test_each_session_may_read_the_step_document_when_the_data_root_is_reached_through_a_symlink(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    ccpr_copy = tmp_path / "ccpr"
+    ccpr_copy.rename(tmp_path / "ccpr-real")
+    ccpr_copy.symlink_to(tmp_path / "ccpr-real")
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    prompt = _calls(tmp_path)[0]["argv"][-1]
+    assert f"{tmp_path}/ccpr/src/ccpr/data/" in prompt  # the prompt keeps the link path
+    _assert_each_session_may_read_its_step_document(tmp_path)
