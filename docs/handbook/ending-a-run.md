@@ -365,8 +365,13 @@ not pickable, so a new run never resumes it.
 Each session is a `claude -p` call with `--permission-mode acceptEdits` and an
 allow-list of Bash commands; a command outside it is denied and becomes a
 question in the ticket. How that behaves at runtime (rule matching, hooks in
-headless mode, subagents under `acceptEdits`) is not verified live. A session may also read, and only read, the directories the recipe steps come from when they lie outside the
-project (the ccpr data directory, `recipe_sources` entries).
+headless mode, subagents under `acceptEdits`) is not verified live.
+
+A session may also read, and only read, the directories the recipe steps come
+from when they lie outside the project (the ccpr data directory,
+`recipe_sources` entries) and, for a directory reached through a symlink, the
+link path as well as its target. That read access was verified live with
+Claude Code 2.1.322.
 
 ### 4.1 Situations
 
