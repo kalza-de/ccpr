@@ -3,7 +3,8 @@
 to build.
 
 `start` is an engine transition (it changes the run file), which only the
-orchestrator in the main session runs; `list` and `next-item` are read-only. `run`
+orchestrator in the main session runs; `list` and `next-item` are read-only.
+`worktree` prepares an item's worktree and runs the project's `commands.setup` in it. `run`
 is the sprint runner (`ccpr.engine.sprintrun`): human-started, long-running.
 """
 
@@ -14,7 +15,7 @@ import signal
 import sys
 
 from ..engine import runs as runs_mod
-from ..engine import sprintitems, sprintrun, workitems
+from ..engine import sprintitems, sprintrun, workitems, worktrees
 from ..errors import EngineError
 from ..text_safety import sanitize_for_terminal
 from . import context
@@ -107,6 +108,38 @@ def _run_next_item(args):
     return context.EXIT_OK if result.item is not None else context.EXIT_NOTHING_TO_DO
 
 
+def _configure_worktree(parser):
+    parser.add_argument("id", metavar="<id>", help="the work item id; its branch is item/<id>")
+    parser.add_argument(
+        "--project",
+        metavar="<dir>",
+        help="start directory of the project root lookup (default: CLAUDE_PROJECT_DIR, else the working directory)",
+    )
+    parser.add_argument("--json", action="store_true", help="print machine-readable JSON instead of plain text")
+
+
+def _run_worktree(args):
+    ctx = context.build_context(project=args.project)
+    setup_command = (ctx.config.commands or {}).get("setup") if ctx.config is not None else None
+    result = worktrees.prepare_item_worktree(ctx.project_root, args.id, setup_command=setup_command)
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+        return context.EXIT_OK
+    print(f"worktree ready: {sanitize_for_terminal(result.worktree)}")
+    print(
+        f"  branch {sanitize_for_terminal(result.branch)} ({'created' if result.created else 'existing'}), "
+        f"integration branch {sanitize_for_terminal(result.integration_branch)}, "
+        f"{'rebased' if result.rebased else 'not rebased'}"
+    )
+    for commit in result.commits:
+        print(f"  {commit['hash']} {sanitize_for_terminal(commit['subject'])}")
+    if result.setup is None:
+        print("  no commands.setup in ccpr.config.yml: nothing was run")
+    else:
+        print(f"  setup ok: {sanitize_for_terminal(result.setup['command'])}")
+    return context.EXIT_OK
+
+
 EXIT_INTERRUPTED = 130  # the shell's convention for "ended by SIGINT"
 
 
@@ -196,6 +229,12 @@ SUBCOMMANDS = (
         "human only: run the sprint's `unattended` step, one headless session per pickable item",
         _configure_run,
         _run_run,
+    ),
+    context.Subcommand(
+        "worktree",
+        "prepare the worktree of item <id> (create or rebase it) and run `commands.setup` in it",
+        _configure_worktree,
+        _run_worktree,
     ),
     context.Subcommand(
         "next-item",

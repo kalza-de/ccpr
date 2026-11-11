@@ -1,0 +1,171 @@
+"""`ccpr sprint worktree <id>` through the real entry point: exit codes, `--json`,
+the plain text, the setup from `commands.setup` and the way out a refusal names.
+"""
+
+import json
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+from _git_operation_helpers import add_conflicting_branches, start_stopped_operation
+from _cli_engine_test_helpers import DEFAULT_CONFIG, commit_all, git, make_project, run_ccpr
+
+SETUP = f'{sys.executable} -c \'open("setup-ran", "w").write("ok")\''
+
+
+def _project(tmp_path, setup=None):
+    config = DEFAULT_CONFIG + (f"  setup: {json.dumps(setup)}\n" if setup else "")
+    root = make_project(tmp_path, config=config)
+    (root / ".gitignore").write_text("setup-ran\n", encoding="utf-8")
+    commit_all(root, "ignore the setup marker")
+    return root
+
+
+def _worktree(project_root, item="IC-1"):
+    return project_root.parent / "project.worktrees" / item
+
+
+def test_a_new_item_worktree_is_created_and_reported_as_json(tmp_path):
+    project_root = _project(tmp_path)
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1", "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert Path(payload["worktree"]).resolve() == _worktree(project_root).resolve()
+    assert payload["branch"] == "item/IC-1"
+    assert payload["integration_branch"] == git(project_root, "branch", "--show-current").strip()
+    assert payload["created"] is True and payload["rebased"] is False
+    assert payload["commits"] == [] and payload["setup"] is None
+    assert git(_worktree(project_root), "branch", "--show-current").strip() == "item/IC-1"
+
+
+def test_commits_of_a_rebased_branch_carry_the_new_hash_and_subject(tmp_path):
+    project_root = _project(tmp_path)
+    run_ccpr(project_root, "sprint", "worktree", "IC-1")
+    worktree = _worktree(project_root)
+    (worktree / "item.txt").write_text("x\n", encoding="utf-8")
+    git(worktree, "add", "item.txt")
+    git(worktree, "commit", "-q", "-m", "feat: item work")
+    (project_root / "later.txt").write_text("y\n", encoding="utf-8")
+    commit_all(project_root, "feat: later")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1", "--json")
+
+    payload = json.loads(result.stdout)
+    assert payload["created"] is False and payload["rebased"] is True
+    assert payload["commits"] == [{"hash": git(worktree, "rev-parse", "HEAD").strip(), "subject": "feat: item work"}]
+
+
+def test_commands_setup_runs_in_the_worktree_and_is_reported(tmp_path):
+    project_root = _project(tmp_path, setup=SETUP)
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1", "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["setup"] == {"command": SETUP, "status": "ok"}
+    assert (_worktree(project_root) / "setup-ran").read_text(encoding="utf-8") == "ok"
+    assert not (project_root / "setup-ran").exists()
+
+
+def test_a_failing_setup_exits_1_names_the_command_and_keeps_the_worktree(tmp_path):
+    failing = f"{sys.executable} -c 'import sys; print(\"no network\"); sys.exit(4)'"
+    project_root = _project(tmp_path, setup=failing)
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 1
+    assert failing in result.stderr and "exit status 4" in result.stderr and "no network" in result.stderr
+    assert _worktree(project_root).is_dir()
+
+
+def test_plain_output_says_when_no_setup_is_configured(tmp_path):
+    project_root = _project(tmp_path)
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 0, result.stderr
+    assert "worktree ready:" in result.stdout and "item/IC-1 (created)" in result.stdout
+    assert "no commands.setup in ccpr.config.yml: nothing was run" in result.stdout
+
+
+def test_plain_output_names_the_setup_that_ran(tmp_path):
+    project_root = _project(tmp_path, setup=SETUP)
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert f"setup ok: {SETUP}" in result.stdout
+
+
+def test_a_dirty_worktree_exits_1_and_lists_the_paths(tmp_path):
+    project_root = _project(tmp_path)
+    run_ccpr(project_root, "sprint", "worktree", "IC-1")
+    (_worktree(project_root) / "scratch.txt").write_text("x\n", encoding="utf-8")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1", "--json")
+
+    assert result.returncode == 1
+    assert "scratch.txt" in result.stderr and result.stdout == ""
+
+
+def test_the_way_out_of_a_foreign_worktree_refusal_works_when_run_from_the_message(tmp_path):
+    project_root = _project(tmp_path)
+    git(project_root, "worktree", "add", "-q", "-b", "other", str(_worktree(project_root)))
+    refused = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+    assert refused.returncode == 1
+
+    first, second = re.findall(r"`([^`]+)`", refused.stderr)
+    removed = subprocess.run(shlex.split(first), cwd=project_root, capture_output=True, text=True)
+    assert removed.returncode == 0, removed.stderr
+    assert second.startswith("ccpr sprint worktree IC-1")
+    retried = run_ccpr(project_root, *shlex.split(second)[1:])
+
+    assert retried.returncode == 0, retried.stderr
+    assert git(_worktree(project_root), "branch", "--show-current").strip() == "item/IC-1"
+
+
+def test_a_detached_main_checkout_exits_1_and_creates_nothing(tmp_path):
+    project_root = _project(tmp_path)
+    git(project_root, "checkout", "-q", "--detach")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 1 and "detached HEAD" in result.stderr
+    assert not _worktree(project_root).exists()
+
+
+def test_an_item_branch_in_the_main_checkout_exits_1_and_creates_nothing(tmp_path):
+    project_root = _project(tmp_path)
+    git(project_root, "checkout", "-q", "-b", "item/IC-9")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 1 and "item/IC-9" in result.stderr
+    assert not _worktree(project_root).exists()
+
+
+def test_an_invalid_item_id_exits_1(tmp_path):
+    project_root = _project(tmp_path)
+
+    result = run_ccpr(project_root, "sprint", "worktree", "../x")
+
+    assert result.returncode == 1 and "invalid item id" in result.stderr
+
+
+def test_the_item_id_is_required(tmp_path):
+    project_root = _project(tmp_path)
+
+    assert run_ccpr(project_root, "sprint", "worktree").returncode == 2
+
+
+def test_a_git_operation_in_progress_in_the_main_checkout_refuses_and_creates_nothing(tmp_path):
+    project_root = _project(tmp_path)
+    add_conflicting_branches(project_root)
+    start_stopped_operation(project_root, "merge")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 1 and "merge is in progress" in result.stderr
+    assert not _worktree(project_root).exists()
