@@ -118,6 +118,24 @@ def test_a_conflict_when_rebasing_a_fresh_checkout_aborts_and_leaves_the_branch(
     assert git(project, "rev-parse", f"item/{ITEM}").strip() == before
 
 
+def test_a_failing_worktree_listing_refuses_with_gits_error_and_creates_nothing(project, monkeypatch):
+    real_run_git = gitops.run_git
+
+    def failing_listing(argv, **kwargs):
+        if argv[3:5] == ["worktree", "list"]:
+            return subprocess.CompletedProcess(argv, 128, stdout=b"", stderr=b"fatal: listing is broken\nmore\n")
+        return real_run_git(argv, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_git", failing_listing)
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    assert str(caught.value) == "cannot list the git worktrees: fatal: listing is broken"
+    assert not _wt(project).exists()
+    assert not gitops.branch_exists(project, f"item/{ITEM}")
+
+
 # -- case 3: something else is at the worktree path ------------------------
 
 
@@ -159,6 +177,41 @@ def test_a_file_at_the_path_is_refused(project):
 
     with pytest.raises(WorktreeError, match="not a git worktree"):
         prepare_item_worktree(project, ITEM)
+
+
+def test_a_directory_at_the_path_is_refused_naming_the_path_and_its_entry_count(project):
+    _wt(project).mkdir(parents=True)
+    (_wt(project) / "keep.txt").write_text("mine\n", encoding="utf-8")
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    assert f"{_wt(project)} exists but is not a git worktree (it is a directory with 1 entries)" in str(caught.value)
+
+
+def test_a_file_at_the_path_is_refused_naming_the_path_and_that_it_is_a_file(project):
+    _wt(project).parent.mkdir(parents=True)
+    _wt(project).write_text("a file\n", encoding="utf-8")
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    assert f"{_wt(project)} exists but is not a git worktree (it is a file)" in str(caught.value)
+
+
+def test_a_symlink_to_a_directory_at_the_path_is_refused_as_a_file_not_counted_as_a_directory(project, tmp_path):
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    (target / "keep.txt").write_text("mine\n", encoding="utf-8")
+    _wt(project).parent.mkdir(parents=True)
+    _wt(project).symlink_to(target, target_is_directory=True)
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    message = str(caught.value)
+    assert f"{_wt(project)} exists but is not a git worktree (it is a file)" in message
+    assert "directory with" not in message
 
 
 def test_a_registered_worktree_whose_directory_is_gone_is_refused(project):
@@ -238,6 +291,17 @@ def test_a_modified_tracked_file_makes_the_worktree_dirty_and_is_listed(project)
         prepare_item_worktree(project, ITEM)
 
     assert _head(_wt(project)) == head
+
+
+def test_a_staged_rename_is_listed_by_its_new_path_without_the_origin_path_garbled_in(project):
+    prepare_item_worktree(project, ITEM)
+    git(_wt(project), "mv", "base.txt", "renamed.txt")
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    listed = str(caught.value).split("uncommitted or untracked files: ", 1)[1]
+    assert listed == "renamed.txt"
 
 
 def test_an_untracked_file_counts_as_dirty(project):
