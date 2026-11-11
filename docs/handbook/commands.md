@@ -933,10 +933,11 @@ for an id other than letters, digits, `.`, `_` and `-`. Four cases:
    naming the conflicting files.
 
 **Setup.** `commands.setup` of `ccpr.config.yml` is optional, next to `tests`
-and `lint`, for example `sh -c 'uv venv -q .venv && uv pip install -q -e . pytest ruff'`.
+and `lint`, for example `sh -c 'uv venv -q --allow-existing .venv && uv pip install -q -e . pytest ruff'`.
 After case 1, 2 or 4 succeeded it runs in the worktree, every time, also in an
 existing worktree, so a failed or partial setup is repaired by running the
-command again. It is parsed with `shlex` and run without a shell, like the
+command again. The setup must be safe to run again, because it runs on every
+call, an existing `.venv` included. It is parsed with `shlex` and run without a shell, like the
 gate's commands, with a 30 minute timeout. Without `commands.setup` nothing
 runs and the output says so. A non-zero exit, an unparsable or empty command or
 a timeout ends with exit `1`, the command, its exit status and the last 20

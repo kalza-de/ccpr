@@ -192,7 +192,7 @@ def test_commands_describes_the_setup_command():
 
     assert (
         "`commands.setup` of `ccpr.config.yml` is optional, next to `tests` and `lint`, for example "
-        "`sh -c 'uv venv -q .venv && uv pip install -q -e . pytest ruff'`." in section
+        "`sh -c 'uv venv -q --allow-existing .venv && uv pip install -q -e . pytest ruff'`." in section
     )
     assert (
         "After case 1, 2 or 4 succeeded it runs in the worktree, every time, also in an existing worktree, "
@@ -203,6 +203,13 @@ def test_commands_describes_the_setup_command():
         in section
     )
     assert "Without `commands.setup` nothing runs and the output says so." in section
+
+
+def test_commands_says_the_setup_must_be_safe_to_run_again():
+    assert (
+        "The setup must be safe to run again, because it runs on every call, an existing `.venv` included."
+        in _section(COMMANDS, SECTION)
+    )
 
 
 def test_commands_says_what_a_failing_setup_does():
