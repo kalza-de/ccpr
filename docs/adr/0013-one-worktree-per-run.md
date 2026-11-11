@@ -136,8 +136,9 @@ decisions behind that.
      subagent; the main session's `cd <worktree> && ls .` passed with `cd` and
      `ls` allow rules. `git -C <worktree> status --short` (main session,
      headless) passed with `Bash(git status:*)` and `Bash(git -C:*)`. Step texts and
-     briefings for worktrees therefore use `git -C <worktree>`; for the
-     sprint runner this is IC-312.
+     briefings for worktrees use `git -C <worktree>` where it passes the same
+     check; each git subcommand needs its own check and allow rule, and for
+     the sprint runner this is IC-312.
    - To repeat it: in a throwaway git repo `<scratch>/proj` with a worktree
      made by `git worktree add -b run/x ../proj.worktrees/run-x`, set
      `{"permissions": {"additionalDirectories": ["<scratch>/proj.worktrees"]}}`
