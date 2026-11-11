@@ -121,7 +121,8 @@ decisions behind that.
      relative entry (`../<project>.worktrees`) works headless for the main
      session and a `senior-developer` subagent.
    - The real-path entry does not cover a path through a symlink to the
-     worktree directory (denied headless and interactive). An extra entry
+     worktree directory (headless: denied; interactive: prompted, and the
+     answer was No). An extra entry
      naming the symlink path made it work (headless only).
    - `cd <worktree> && git status --short` was blocked by a Claude Code check
      for a `cd` before a version-control command. Measured: headless in
