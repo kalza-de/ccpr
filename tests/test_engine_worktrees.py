@@ -1,0 +1,436 @@
+"""`prepare_item_worktree` on real git repositories: the four cases of an item's
+worktree (none, branch only, foreign occupant, both), and `run_setup`.
+"""
+
+import os
+import re
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from ccpr.engine import gitops, sprintrun, worktrees
+from ccpr.engine.worktrees import WorktreeError, WorktreeSetupError, prepare_item_worktree, run_setup
+
+from _cli_engine_test_helpers import commit_all, git, init_repo
+
+ITEM = "IC-1"
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = init_repo(tmp_path / "project")
+    (root / "base.txt").write_text("base\n", encoding="utf-8")
+    (root / ".gitignore").write_text("setup-ran\nseen\nargv\nshell-ran\n", encoding="utf-8")
+    commit_all(root, "base")
+    return root
+
+
+def _wt(project, item=ITEM):
+    return sprintrun.worktrees_dir(project) / item
+
+
+def _commit(root, name, text, message):
+    (Path(root) / name).write_text(text, encoding="utf-8")
+    git(root, "add", name)
+    git(root, "commit", "-q", "-m", message)
+
+
+def _integration(project):
+    return gitops.current_branch(project)
+
+
+def _head(root):
+    return git(root, "rev-parse", "HEAD").strip()
+
+
+def _item_branch_with_commit(project, name="item.txt"):
+    """Branch item/IC-1 one commit ahead of the base; the main checkout stays on its branch."""
+    integration = _integration(project)
+    git(project, "checkout", "-q", "-b", f"item/{ITEM}")
+    _commit(project, name, "item\n", "feat: item work")
+    git(project, "checkout", "-q", integration)
+
+
+def _registered_paths(project):
+    out = git(project, "worktree", "list", "--porcelain")
+    return [Path(line.split(" ", 1)[1]).resolve() for line in out.splitlines() if line.startswith("worktree ")]
+
+
+# -- case 1: neither branch nor worktree -----------------------------------
+
+
+def test_a_new_item_gets_a_worktree_on_a_new_branch_from_the_integration_branch(project):
+    result = prepare_item_worktree(project, ITEM)
+
+    assert Path(result.worktree) == _wt(project)
+    assert result.branch == f"item/{ITEM}"
+    assert result.integration_branch == _integration(project)
+    assert result.created is True and result.rebased is False
+    assert gitops.current_branch(_wt(project)) == f"item/{ITEM}"
+    assert _head(_wt(project)) == _head(project)
+    assert result.commits == []
+    assert result.setup is None
+
+
+def test_the_worktree_is_created_next_to_the_project_not_inside_it(project):
+    prepare_item_worktree(project, ITEM)
+
+    assert _wt(project).parent == project.parent / "project.worktrees"
+    assert not (project / "project.worktrees").exists()
+    assert _wt(project).resolve() in _registered_paths(project)
+
+
+# -- case 2: the branch exists, the worktree does not ----------------------
+
+
+def test_an_existing_branch_without_a_worktree_is_checked_out_and_rebased(project):
+    _item_branch_with_commit(project)
+    _commit(project, "later.txt", "later\n", "feat: integration moved on")
+    old_item_head = git(project, "rev-parse", f"item/{ITEM}").strip()
+
+    result = prepare_item_worktree(project, ITEM)
+
+    assert result.created is True and result.rebased is True
+    assert (_wt(project) / "later.txt").exists() and (_wt(project) / "item.txt").exists()
+    assert [c["subject"] for c in result.commits] == ["feat: item work"]
+    assert result.commits[0]["hash"] == _head(_wt(project)) != old_item_head
+
+
+def test_an_existing_branch_already_on_the_integration_branch_is_not_rebased(project):
+    _item_branch_with_commit(project)
+
+    result = prepare_item_worktree(project, ITEM)
+
+    assert result.created is True and result.rebased is False
+
+
+def test_a_conflict_when_rebasing_a_fresh_checkout_aborts_and_leaves_the_branch(project):
+    _item_branch_with_commit(project, name="clash.txt")
+    _commit(project, "clash.txt", "integration\n", "feat: same file")
+    before = git(project, "rev-parse", f"item/{ITEM}").strip()
+
+    with pytest.raises(WorktreeError, match="clash.txt"):
+        prepare_item_worktree(project, ITEM)
+
+    assert git(project, "rev-parse", f"item/{ITEM}").strip() == before
+
+
+# -- case 3: something else is at the worktree path ------------------------
+
+
+def test_a_worktree_on_another_branch_at_the_path_is_refused_and_left_alone(project):
+    git(project, "worktree", "add", "-q", "-b", "other", str(_wt(project)))
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    message = str(caught.value)
+    assert str(_wt(project)) in message and "other" in message
+    assert gitops.current_branch(_wt(project)) == "other"
+    assert not gitops.branch_exists(project, f"item/{ITEM}")
+
+
+def test_a_detached_worktree_at_the_path_is_refused_and_says_so(project):
+    git(project, "worktree", "add", "-q", "--detach", str(_wt(project)))
+
+    with pytest.raises(WorktreeError, match="detached HEAD"):
+        prepare_item_worktree(project, ITEM)
+
+    assert not gitops.branch_exists(project, f"item/{ITEM}")
+
+
+def test_a_directory_at_the_path_that_is_no_worktree_is_refused_and_untouched(project):
+    _wt(project).mkdir(parents=True)
+    (_wt(project) / "keep.txt").write_text("mine\n", encoding="utf-8")
+
+    with pytest.raises(WorktreeError, match="not a git worktree"):
+        prepare_item_worktree(project, ITEM)
+
+    assert (_wt(project) / "keep.txt").read_text(encoding="utf-8") == "mine\n"
+    assert not gitops.branch_exists(project, f"item/{ITEM}")
+
+
+def test_a_file_at_the_path_is_refused(project):
+    _wt(project).parent.mkdir(parents=True)
+    _wt(project).write_text("a file\n", encoding="utf-8")
+
+    with pytest.raises(WorktreeError, match="not a git worktree"):
+        prepare_item_worktree(project, ITEM)
+
+
+def test_a_registered_worktree_whose_directory_is_gone_is_refused(project):
+    prepare_item_worktree(project, ITEM)
+    subprocess.run(["rm", "-rf", str(_wt(project))], check=True)
+
+    with pytest.raises(WorktreeError, match="directory is missing"):
+        prepare_item_worktree(project, ITEM)
+
+
+def test_the_item_branch_checked_out_in_another_worktree_is_refused(project):
+    other = project.parent / "elsewhere"
+    git(project, "worktree", "add", "-q", "-b", f"item/{ITEM}", str(other))
+
+    with pytest.raises(WorktreeError, match="checked out in another worktree"):
+        prepare_item_worktree(project, ITEM)
+
+    assert not _wt(project).exists()
+
+
+def test_the_way_out_named_in_the_refusal_can_be_run_from_the_message(project):
+    git(project, "worktree", "add", "-q", "-b", "other", str(_wt(project)))
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    commands = re.findall(r"`([^`]+)`", str(caught.value))
+    assert commands[0].startswith("git worktree remove")
+    subprocess.run(shlex.split(commands[0]), cwd=project, check=True, capture_output=True)
+    assert commands[1] == f"ccpr sprint worktree {ITEM}"
+    assert prepare_item_worktree(project, ITEM).created is True
+
+
+# -- case 4: both exist -----------------------------------------------------
+
+
+def test_an_existing_clean_worktree_that_is_up_to_date_is_left_as_it_is(project):
+    first = prepare_item_worktree(project, ITEM)
+    head = _head(_wt(project))
+
+    again = prepare_item_worktree(project, ITEM)
+
+    assert again.created is False and again.rebased is False
+    assert _head(_wt(project)) == head and again.worktree == first.worktree
+
+
+def test_an_existing_clean_worktree_is_rebased_onto_the_integration_branch(project):
+    prepare_item_worktree(project, ITEM)
+    _commit(_wt(project), "item.txt", "item\n", "feat: item work")
+    _commit(project, "later.txt", "later\n", "feat: integration moved on")
+    old = _head(_wt(project))
+
+    result = prepare_item_worktree(project, ITEM)
+
+    assert result.created is False and result.rebased is True
+    assert (_wt(project) / "later.txt").exists()
+    assert result.commits == [{"hash": _head(_wt(project)), "subject": "feat: item work"}]
+    assert result.commits[0]["hash"] != old
+
+
+def test_commits_lists_the_item_commits_oldest_first(project):
+    prepare_item_worktree(project, ITEM)
+    _commit(_wt(project), "a.txt", "a\n", "feat: first")
+    _commit(_wt(project), "b.txt", "b\n", "feat: second")
+
+    result = prepare_item_worktree(project, ITEM)
+
+    assert [c["subject"] for c in result.commits] == ["feat: first", "feat: second"]
+
+
+def test_a_modified_tracked_file_makes_the_worktree_dirty_and_is_listed(project):
+    prepare_item_worktree(project, ITEM)
+    (_wt(project) / "base.txt").write_text("changed\n", encoding="utf-8")
+    _commit(project, "later.txt", "later\n", "feat: integration moved on")
+    head = _head(_wt(project))
+
+    with pytest.raises(WorktreeError, match=r"uncommitted or untracked.*base\.txt"):
+        prepare_item_worktree(project, ITEM)
+
+    assert _head(_wt(project)) == head
+
+
+def test_an_untracked_file_counts_as_dirty(project):
+    prepare_item_worktree(project, ITEM)
+    (_wt(project) / "scratch.txt").write_text("x\n", encoding="utf-8")
+
+    with pytest.raises(WorktreeError, match=r"scratch\.txt"):
+        prepare_item_worktree(project, ITEM)
+
+
+def test_a_rebase_conflict_is_aborted_and_names_the_files(project):
+    prepare_item_worktree(project, ITEM)
+    _commit(_wt(project), "clash.txt", "item\n", "feat: item work")
+    _commit(project, "clash.txt", "integration\n", "feat: same file")
+    head = _head(_wt(project))
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    assert "clash.txt" in str(caught.value) and "aborted" in str(caught.value)
+    assert _head(_wt(project)) == head
+    assert git(_wt(project), "status", "--porcelain") == ""
+    git_dir = git(_wt(project), "rev-parse", "--git-dir").strip()
+    assert not (Path(git_dir if os.path.isabs(git_dir) else _wt(project) / git_dir) / "rebase-merge").exists()
+
+
+def test_a_rebase_that_fails_without_a_conflict_is_aborted_and_gives_git_s_reason(project):
+    prepare_item_worktree(project, ITEM)
+    _commit(_wt(project), "item.txt", "item\n", "feat: item work")
+    _commit(project, "later.txt", "later\n", "feat: integration moved on")
+    hook = project / ".git" / "hooks" / "pre-rebase"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text("#!/bin/sh\necho hook says no >&2\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    head = _head(_wt(project))
+
+    with pytest.raises(WorktreeError, match=r"onto .* failed: .*hook says no.*aborted"):
+        prepare_item_worktree(project, ITEM)
+
+    assert _head(_wt(project)) == head
+
+
+def test_a_long_list_of_dirty_paths_is_cut_with_a_count(project):
+    prepare_item_worktree(project, ITEM)
+    for number in range(25):
+        (_wt(project) / f"scratch-{number:02}.txt").write_text("x\n", encoding="utf-8")
+
+    with pytest.raises(WorktreeError, match=r"scratch-00\.txt.*\(and 5 more\)"):
+        prepare_item_worktree(project, ITEM)
+
+
+# -- the main checkout ------------------------------------------------------
+
+
+def test_a_detached_head_in_the_main_checkout_is_refused(project):
+    git(project, "checkout", "-q", "--detach")
+
+    with pytest.raises(WorktreeError, match="detached HEAD"):
+        prepare_item_worktree(project, ITEM)
+
+    assert not _wt(project).exists()
+    assert not gitops.branch_exists(project, f"item/{ITEM}")
+
+
+def test_an_item_branch_checked_out_in_the_main_checkout_is_refused(project):
+    git(project, "checkout", "-q", "-b", "item/IC-9")
+
+    with pytest.raises(gitops.ItemBranchCheckedOutError, match=r"item/IC-9"):
+        prepare_item_worktree(project, ITEM)
+
+    assert not _wt(project).exists()
+
+
+@pytest.mark.parametrize("bad", ["", "../x", "a/b", ".hidden", "a b", "x..y", "-n"])
+def test_an_item_id_that_is_no_safe_path_and_branch_name_is_refused(project, bad):
+    with pytest.raises(WorktreeError, match="invalid item id"):
+        prepare_item_worktree(project, bad)
+
+    assert not sprintrun.worktrees_dir(project).exists()
+
+
+# -- setup ------------------------------------------------------------------
+
+MARKER_SETUP = f'{sys.executable} -c \'import os; open("setup-ran", "a").write(os.getcwd() + chr(10))\''
+
+
+def test_setup_runs_in_the_new_worktree_and_is_reported(project):
+    result = prepare_item_worktree(project, ITEM, setup_command=MARKER_SETUP)
+
+    lines = (_wt(project) / "setup-ran").read_text(encoding="utf-8").splitlines()
+    assert [Path(line).resolve() for line in lines] == [_wt(project).resolve()]
+    assert not (project / "setup-ran").exists()
+    assert result.setup == {"command": MARKER_SETUP, "status": "ok"}
+
+
+def test_setup_runs_again_on_an_existing_worktree(project):
+    prepare_item_worktree(project, ITEM, setup_command=MARKER_SETUP)
+
+    prepare_item_worktree(project, ITEM, setup_command=MARKER_SETUP)
+
+    assert len((_wt(project) / "setup-ran").read_text(encoding="utf-8").splitlines()) == 2
+
+
+def test_setup_runs_after_the_rebase_of_an_existing_branch(project):
+    _item_branch_with_commit(project)
+    command = f'{sys.executable} -c \'import os; open("seen", "w").write(str(os.path.exists("item.txt")))\''
+
+    prepare_item_worktree(project, ITEM, setup_command=command)
+
+    assert (_wt(project) / "seen").read_text(encoding="utf-8") == "True"
+
+
+def test_without_a_setup_command_nothing_runs(project):
+    result = prepare_item_worktree(project, ITEM, setup_command=None)
+
+    assert result.setup is None
+    assert sorted(p.name for p in _wt(project).iterdir() if p.name != ".git") == [".gitignore", "base.txt"]
+
+
+def test_setup_is_not_run_when_the_worktree_is_refused(project):
+    prepare_item_worktree(project, ITEM)
+    (_wt(project) / "scratch.txt").write_text("x\n", encoding="utf-8")
+
+    with pytest.raises(WorktreeError):
+        prepare_item_worktree(project, ITEM, setup_command=MARKER_SETUP)
+
+    assert not (_wt(project) / "setup-ran").exists()
+
+
+def test_a_failing_setup_keeps_the_worktree_and_names_command_status_and_output(project):
+    command = f"{sys.executable} -c 'import sys; print(\"boom line\"); sys.exit(7)'"
+
+    with pytest.raises(WorktreeSetupError) as caught:
+        prepare_item_worktree(project, ITEM, setup_command=command)
+
+    message = str(caught.value)
+    assert command in message and "exit status 7" in message and "boom line" in message
+    assert gitops.current_branch(_wt(project)) == f"item/{ITEM}"
+
+
+def test_only_the_last_lines_of_a_failing_setups_output_are_shown(project):
+    command = f"{sys.executable} -c 'import sys; [print(\"line\", i) for i in range(100)]; sys.exit(1)'"
+
+    with pytest.raises(WorktreeSetupError) as caught:
+        prepare_item_worktree(project, ITEM, setup_command=command)
+
+    assert "line 99" in str(caught.value) and "line 10\n" not in str(caught.value)
+
+
+def test_a_setup_that_times_out_keeps_the_worktree_and_names_the_command(project):
+    command = f"{sys.executable} -c 'import time; time.sleep(30)'"
+
+    with pytest.raises(WorktreeSetupError, match=r"timed out") as caught:
+        prepare_item_worktree(project, ITEM, setup_command=command, setup_timeout=0.3)
+
+    assert command in str(caught.value)
+    assert _wt(project).is_dir()
+
+
+@pytest.mark.parametrize("command", ["echo 'open", "", "   "])
+def test_an_unparsable_or_empty_setup_fails_naming_it(project, command):
+    with pytest.raises(WorktreeSetupError, match=r"could not run") as caught:
+        prepare_item_worktree(project, ITEM, setup_command=command)
+
+    assert repr(command)[1:-1] in str(caught.value) or command in str(caught.value)
+    assert _wt(project).is_dir()
+
+
+def test_a_setup_command_that_cannot_be_started_fails(project):
+    with pytest.raises(WorktreeSetupError, match=r"could not run"):
+        prepare_item_worktree(project, ITEM, setup_command="/nonexistent/program --flag")
+
+
+def test_setup_is_run_without_a_shell(project):
+    command = f'{sys.executable} -c \'import sys; open("argv", "w").write(repr(sys.argv[1:]))\' ; touch shell-ran && x'
+
+    prepare_item_worktree(project, ITEM, setup_command=command)
+
+    assert not (_wt(project) / "shell-ran").exists()
+    assert (_wt(project) / "argv").read_text(encoding="utf-8") == repr([";", "touch", "shell-ran", "&&", "x"])
+
+
+def test_run_setup_works_on_any_worktree_path(tmp_path):
+    directory = tmp_path / "anywhere"
+    directory.mkdir()
+
+    status = run_setup(directory, MARKER_SETUP)
+
+    assert status == {"command": MARKER_SETUP, "status": "ok"}
+    assert (directory / "setup-ran").exists()
+
+
+def test_the_default_setup_timeout_is_the_gates_command_timeout():
+    from ccpr.engine import gate
+
+    assert worktrees.DEFAULT_SETUP_TIMEOUT_SECONDS == gate.DEFAULT_COMMAND_TIMEOUT_SECONDS

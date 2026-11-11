@@ -1,0 +1,211 @@
+"""An item's worktree for the sprint build: created, or brought up to date, and
+given its environment by the project's `commands.setup`.
+
+`prepare_item_worktree` is the whole of build.md's "prepare the worktree":
+the four cases (nothing yet, branch only, something else at the path, both)
+and the setup. `run_setup` runs the setup alone, for any worktree path.
+Every git call names its directory with `-C`; nothing runs through a shell.
+"""
+
+import re
+import shlex
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from ..errors import EngineError
+from ..text_safety import sanitize_for_terminal
+from . import gitops
+from .commandrun import CommandNotRunError, run_command_line
+from .gate import DEFAULT_COMMAND_TIMEOUT_SECONDS
+from .sprintrun import worktrees_dir
+
+DEFAULT_SETUP_TIMEOUT_SECONDS = DEFAULT_COMMAND_TIMEOUT_SECONDS
+_SETUP_OUTPUT_LINES = 20
+_MAX_PATHS_SHOWN = 20
+_ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+
+
+class WorktreeError(EngineError):
+    """The item's worktree cannot be prepared; nothing was changed unless the message says otherwise."""
+
+
+class WorktreeSetupError(WorktreeError):
+    """`commands.setup` failed or could not run; the worktree stays."""
+
+
+@dataclass(frozen=True)
+class ItemWorktree:
+    worktree: str
+    branch: str
+    integration_branch: str
+    created: bool
+    rebased: bool
+    commits: list = field(
+        default_factory=list
+    )  # item commits not on the integration branch: hash, subject; oldest first
+    setup: dict | None = None  # None without `commands.setup`, else {"command", "status": "ok"}
+
+    def to_dict(self):
+        return asdict(self)
+
+
+def prepare_item_worktree(project_root, item_id, setup_command=None, setup_timeout=DEFAULT_SETUP_TIMEOUT_SECONDS):
+    """Make `<project>.worktrees/<item_id>` a clean worktree of branch `item/<item_id>`,
+    rebased onto the branch checked out in the main checkout, and run `setup_command` in it.
+
+    Raises `WorktreeError` (refusals, before anything changed; a rebase conflict, after it was
+    aborted), `WorktreeSetupError` (setup failed, worktree kept) or `ItemBranchCheckedOutError`.
+    """
+    if not _ITEM_ID.match(item_id) or ".." in item_id or item_id.endswith((".lock", ".")):
+        raise WorktreeError(
+            f"invalid item id {item_id!r}: letters, digits, '.', '_' and '-' only, starting with a letter or digit"
+        )
+    integration = gitops.current_branch(project_root)
+    if integration is None:
+        raise WorktreeError(
+            f"the main checkout {project_root} is on a detached HEAD, not on a branch -- "
+            "check out the integration branch first"
+        )
+    gitops.ensure_not_on_item_branch(project_root)
+
+    branch = f"{gitops.ITEM_BRANCH_PREFIX}{item_id}"
+    path = worktrees_dir(project_root) / item_id
+    registered = _registered_worktrees(project_root)
+    is_registered = path.resolve() in registered
+    occupant = registered.get(path.resolve())
+    retry = f"`git worktree remove {shlex.quote(str(path))}`, then `ccpr sprint worktree {item_id}`"
+
+    if not is_registered:
+        _refuse_unregistered_occupant(path, item_id)
+        _refuse_branch_elsewhere(branch, registered, item_id)
+        created = True
+        if gitops.branch_exists(project_root, branch):
+            gitops.run(project_root, ["worktree", "add", str(path), branch])
+        else:
+            gitops.run(project_root, ["worktree", "add", "-b", branch, str(path), integration])
+        rebased = _rebase(path, branch, integration)
+    else:
+        if occupant != branch:
+            raise WorktreeError(
+                f"{path} is a worktree on {_describe_checkout(occupant)}, not on branch {branch} -- "
+                f"a human must look; to start over use {retry} again"
+            )
+        if not path.is_dir():
+            raise WorktreeError(
+                f"{path} is registered as a worktree but its directory is missing -- "
+                "a human must look (`git worktree prune` forgets it)"
+            )
+        created = False
+        dirty = _dirty_paths(path)
+        if dirty:
+            raise WorktreeError(f"the worktree {path} has uncommitted or untracked files: {_listing(dirty)}")
+        rebased = _rebase(path, branch, integration)
+
+    setup = run_setup(path, setup_command, setup_timeout) if setup_command is not None else None
+    return ItemWorktree(str(path), branch, integration, created, rebased, _item_commits(path, integration), setup)
+
+
+def run_setup(worktree, command, timeout=DEFAULT_SETUP_TIMEOUT_SECONDS):
+    """Run the project's setup `command` in `worktree`. Returns `{"command", "status": "ok"}`;
+    `WorktreeSetupError` for a non-zero exit (with its status and the last lines of its output)
+    or a command that could not run (unparsable, empty, not startable, timed out).
+    """
+    try:
+        outcome = run_command_line(command, worktree, timeout)
+    except CommandNotRunError as exc:
+        raise WorktreeSetupError(f"setup `{command}` could not run in {worktree}: {exc}") from exc
+    if outcome.returncode != 0:
+        lines = outcome.output_tail.splitlines()[-_SETUP_OUTPUT_LINES:]
+        raise WorktreeSetupError(
+            f"setup `{command}` failed in {worktree} with exit status {outcome.returncode}"
+            + ("\n" + "\n".join(lines) if lines else "")
+        )
+    return {"command": command, "status": "ok"}
+
+
+def _registered_worktrees(project_root):
+    """{resolved path: checked-out branch, or None for a detached HEAD} of every worktree of the repository."""
+    result = gitops.run_git(
+        ["git", "-C", str(project_root), "worktree", "list", "--porcelain", "-z"], capture_output=True
+    )
+    if result.returncode != 0:
+        raise WorktreeError(
+            "cannot list the git worktrees: " + gitops.first_stderr_line(result.stderr.decode(errors="replace"))
+        )
+    worktrees = {}
+    current = None
+    for entry in result.stdout.split(b"\0"):
+        text = entry.decode("utf-8", errors="surrogateescape")
+        if text.startswith("worktree "):
+            current = Path(text.removeprefix("worktree ")).resolve()
+            worktrees[current] = None
+        elif text.startswith("branch refs/heads/") and current is not None:
+            worktrees[current] = text.removeprefix("branch refs/heads/")
+    return worktrees
+
+
+def _describe_checkout(branch):
+    return "a detached HEAD" if branch is None else f"branch {branch}"
+
+
+def _refuse_unregistered_occupant(path, item_id):
+    if not path.exists() and not path.is_symlink():
+        return
+    what = (
+        "a file" if not path.is_dir() or path.is_symlink() else f"a directory with {len(list(path.iterdir()))} entries"
+    )
+    raise WorktreeError(
+        f"{path} exists but is not a git worktree (it is {what}) -- move it away, "
+        f"then run `ccpr sprint worktree {item_id}` again"
+    )
+
+
+def _refuse_branch_elsewhere(branch, registered, item_id):
+    for other, checked_out in registered.items():
+        if checked_out == branch:
+            raise WorktreeError(
+                f"branch {branch} is checked out in another worktree, {other} -- "
+                f"a human must look; `ccpr sprint worktree {item_id}` expects it at its own path"
+            )
+
+
+def _dirty_paths(worktree):
+    listing = gitops.run_nul(worktree, ["status", "--porcelain", "-z"])
+    paths = []
+    entries = iter(listing)
+    for entry in entries:
+        paths.append(entry[3:])
+        if entry[0] in "RC":
+            next(entries, None)  # the origin path of a rename or copy
+    return paths
+
+
+def _listing(paths):
+    shown = [sanitize_for_terminal(p) for p in paths[:_MAX_PATHS_SHOWN]]
+    more = len(paths) - len(shown)
+    return ", ".join(shown) + (f" (and {more} more)" if more else "")
+
+
+def _rebase(worktree, branch, integration):
+    """Rebase `branch` (checked out in `worktree`) onto `integration`; True if the branch moved.
+    On a failure the rebase is aborted and the branch is as it was.
+    """
+    before = gitops.run(worktree, ["rev-parse", "HEAD"])
+    result = gitops.run_git(["git", "-C", str(worktree), "rebase", integration], capture_output=True, text=True)
+    if result.returncode != 0:
+        conflicting = gitops.run_nul(worktree, ["diff", "--name-only", "--diff-filter=U", "-z"])
+        gitops.run_git(["git", "-C", str(worktree), "rebase", "--abort"], capture_output=True, text=True)
+        reason = (
+            f"conflicts in {_listing(conflicting)}"
+            if conflicting
+            else f"failed: {gitops.first_stderr_line(result.stderr.strip())}"
+        )
+        raise WorktreeError(
+            f"rebasing {branch} onto {integration} {reason}; the rebase was aborted and the branch is as it was"
+        )
+    return gitops.run(worktree, ["rev-parse", "HEAD"]) != before
+
+
+def _item_commits(worktree, integration):
+    lines = gitops.run(worktree, ["log", "--reverse", "--format=%H %s", f"{integration}..HEAD"]).splitlines()
+    return [dict(zip(("hash", "subject"), line.split(" ", 1))) for line in lines]
