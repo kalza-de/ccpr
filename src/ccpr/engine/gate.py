@@ -20,8 +20,6 @@ from ..errors import EngineError
 import dataclasses
 import posixpath
 import re
-import shlex
-import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,9 +43,9 @@ from ..schema.run import Decision, LastGate
 from ..schema.workitem import OPEN_STATES as _OPEN_WORKITEM_STATES
 from ..text_safety import sanitize_for_terminal
 from . import artifact_paths, flow, gitops, inbox, readonly, runs, workitems
+from .commandrun import CommandNotRunError, run_command_line
 
 DEFAULT_COMMAND_TIMEOUT_SECONDS = 30 * 60
-_COMMAND_OUTPUT_TAIL_CHARS = 4000
 _MAX_ARTIFACT_READ_SIZE = 1024 * 1024  # 1 MiB
 _GATE_DECISION_OPTIONS = ("retry", "pass-with-conditions", "abort")
 FAILURE_STREAK_FOR_DECISION = 3
@@ -315,10 +313,6 @@ def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, ru
     return CriterionResult(criterion_id, "artifact", "pass", detail=f"{display_path}: all sections present")
 
 
-def _tail(text):
-    return text[-_COMMAND_OUTPUT_TAIL_CHARS:]
-
-
 def _evaluate_command(criterion_id, criterion, project_root, config):
     commands = (config.commands or {}) if config is not None else {}
     command_str = commands.get(criterion.run)
@@ -331,29 +325,13 @@ def _evaluate_command(criterion_id, criterion, project_root, config):
         )
 
     try:
-        argv = shlex.split(command_str)
-    except ValueError as exc:
-        return CriterionResult(criterion_id, "command", "error", detail=f"{criterion.run}: could not parse: {exc}")
-
-    if not argv:
-        return CriterionResult(criterion_id, "command", "error", detail=f"{criterion.run}: empty command")
-
-    try:
-        result = subprocess.run(
-            argv,
-            cwd=str(project_root),
-            capture_output=True,
-            text=True,
-            timeout=DEFAULT_COMMAND_TIMEOUT_SECONDS,
-            shell=False,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        # Could not start, or timed out: no exit code, so a check that didn't run, not a failure.
+        outcome = run_command_line(command_str, project_root, DEFAULT_COMMAND_TIMEOUT_SECONDS)
+    except CommandNotRunError as exc:
+        # No exit code (unparsable, empty, not startable, timed out): a check that didn't run, not a failure.
         return CriterionResult(criterion_id, "command", "error", detail=f"{criterion.run}: {exc}")
 
-    tail = _tail(result.stdout + result.stderr)
-    status = "pass" if result.returncode == 0 else "fail"
-    detail = f"exit {result.returncode}" + (f"\n{tail}" if tail else "")
+    status = "pass" if outcome.returncode == 0 else "fail"
+    detail = f"exit {outcome.returncode}" + (f"\n{outcome.output_tail}" if outcome.output_tail else "")
     return CriterionResult(criterion_id, "command", status, detail=detail)
 
 
