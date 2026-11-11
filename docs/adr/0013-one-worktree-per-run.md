@@ -1,6 +1,7 @@
 # 0013 One linked git worktree per run
 
-- Status: Proposed (decisions 1 to 10 taken by Olli with Jonas on 10.11.2026;
+- Status: Accepted 11.11.2026 by Jonas, after reading it with Olli on
+  10.11.2026 (decisions 1 to 10 taken by Olli with Jonas on 10.11.2026;
   not built)
 - Date: 10.11.2026
 - Related: IC-204, [ADR 0012](0012-sprint-item-worktrees.md) (item worktrees,
