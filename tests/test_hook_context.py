@@ -22,7 +22,7 @@ from _engine_test_helpers import (
     make_resolution,
     make_resolved_recipe,
     mark_run_closed,
-)  # noqa: E402
+)
 
 from ccpr import credentials  # noqa: E402
 import pytest
