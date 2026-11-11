@@ -518,6 +518,7 @@ def run_sprint(
             "acceptEdits",
             "--allowedTools",
             *allowed_tools(test_command),
+            *source_read_rules(resolution, project_root),
             "--add-dir",
             str(worktrees),
             "--session-id",

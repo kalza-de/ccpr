@@ -5,6 +5,7 @@ ended without a result, and finishes with a closing session.
 
 import json
 import os
+import re
 import shlex
 import signal
 import subprocess
@@ -981,3 +982,28 @@ def test_a_branch_deleted_after_its_merge_is_reported_as_merged_and_deleted(tmp_
     assert result.returncode == 0, result.stdout + result.stderr
     body = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
     assert f"branch item/{item} was merged into " in body and "and deleted" in body
+
+
+def test_each_session_may_read_the_step_document_it_is_told_to_follow(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    data_dir = ccpr_data_dir(project_root).resolve()
+    assert not data_dir.is_relative_to(project_root.resolve())  # the installed-package situation
+
+    result = _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = _calls(tmp_path)
+    assert len(calls) == 2  # the item session and the closing session
+    for call in calls:
+        argv = call["argv"]
+        document = Path(re.search(r"step file (\S+)", argv[-1]).group(1))
+        assert document.is_absolute() and document.name == "build.md"
+        read_dirs = [
+            Path(arg[len("Read(/") : -len("/**)")])
+            for arg in argv
+            if arg.startswith("Read(//") and arg.endswith("/**)")
+        ]
+        assert any(document.resolve().is_relative_to(directory) for directory in read_dirs), (document, read_dirs)
+        assert argv.count("--add-dir") == 1
+        assert argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
