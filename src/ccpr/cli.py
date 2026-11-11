@@ -74,10 +74,8 @@ READ_ONLY_COMMANDS = {
 # command's default view). A subcommand not listed is treated as writing.
 READ_ONLY_SUBCOMMANDS = {
     "runs": {None, "select"},  # list open runs; `select` only binds the session (state under .git, no commit)
-    "inbox": {
-        None,
-        "mark-seen",
-    },  # show the inbox; `mark-seen` only writes a marker under .git (no commit); ingest and resolve write
+    # show the inbox; `mark-seen` only writes a marker under .git (no commit); ingest and resolve write
+    "inbox": {None, "mark-seen"},
     "item": {"show", "list"},  # add and set write
     "milestone": {"list"},  # add and release write
     "sprint": {"list", "next-item"},  # start writes

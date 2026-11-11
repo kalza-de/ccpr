@@ -122,9 +122,8 @@ def test_deadline_line_and_report_are_never_both_written(exit_recorder):
 
 
 def test_forced_exit_comes_although_a_failed_report_notice_blocks_on_the_stream(exit_recorder, monkeypatch):
-    monkeypatch.setattr(
-        watchdog_module, "DEADLINE_MESSAGE_GRACE_SECONDS", 0.01
-    )  # the blocked write is abandoned after this
+    # the blocked write is abandoned after this
+    monkeypatch.setattr(watchdog_module, "DEADLINE_MESSAGE_GRACE_SECONDS", 0.01)
     stream_blocked = threading.Event()
     release_stream = threading.Event()
 

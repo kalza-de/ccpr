@@ -612,9 +612,8 @@ def test_youtrack_reachable_with_valid_token_is_ok(ccpr_root, tmp_path, monkeypa
 
     assert _fails(results) == []
     assert _result(results, "workitems-youtrack-reachable").status == "ok"
-    assert (
-        _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2
-    )  # ping, then field listing
+    # ping, then field listing
+    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2
 
 
 def _self_test_against(youtrack_server, ccpr_root, tmp_path, monkeypatch, credentials_dir, config_text=None):
@@ -980,9 +979,8 @@ def test_youtrack_instance_reaches_the_locally_stored_host_with_its_token(
 
     assert _fails(results) == []
     assert _result(results, "workitems-youtrack-reachable").status == "ok"
-    assert (
-        _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2
-    )  # ping, then field listing
+    # ping, then field listing
+    assert _YoutrackTestHandler.seen_authorization == ["Bearer super-secret-token-value"] * 2
     checking = _result(results, "workitems-youtrack-checking")
     assert "tracker-1" in checking.message
     assert _base_url(youtrack_server) in checking.message

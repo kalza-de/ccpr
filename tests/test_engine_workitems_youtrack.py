@@ -2454,9 +2454,8 @@ def test_the_sprint_field_name_comes_from_the_config(fake, tmp_path):
         tmp_path, make_config(sprint_field="Iterations"), token=fake.token, request_json=fake
     )
     fake.seed_issue("TEST-1", **_fields_with_sprints("TESTPROJ Sprint 1", field_name="Iterations"))
-    fake.seed_issue(
-        "TEST-2", **_fields_with_sprints("TESTPROJ Sprint 1", "TESTPROJ Sprint 2")
-    )  # default field: ignored
+    # default field: ignored
+    fake.seed_issue("TEST-2", **_fields_with_sprints("TESTPROJ Sprint 1", "TESTPROJ Sprint 2"))
 
     assert custom.get_item("TEST-1").fields.sprint == "TESTPROJ Sprint 1"
     assert custom.get_item("TEST-2").fields.sprint is None

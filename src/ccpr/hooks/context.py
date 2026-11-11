@@ -64,9 +64,8 @@ def _sanitize(text, max_length=_SANITIZE_MAX_LENGTH):
     return cleaned
 
 
-_ID_MAX_LENGTH = (
-    64  # cap for one id-shaped token (a phase/step id, also qualified <phase-id>/<step-id>; an outcome name)
-)
+# cap for one id-shaped token (a phase/step id, also qualified <phase-id>/<step-id>; an outcome name)
+_ID_MAX_LENGTH = 64
 
 
 def _sanitize_id(text):

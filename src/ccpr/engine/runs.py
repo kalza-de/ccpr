@@ -1116,9 +1116,8 @@ def _delete_run_file(project_root, run_id, path, reason):
 
     path.unlink(missing_ok=True)
     if gitops.show_head_content(project_root, relative_path) is None:
-        gitops.run_literal(
-            project_root, ["rm", "--cached", "-q", "--ignore-unmatch", "--", relative_path]
-        )  # a staged file
+        # a staged file
+        gitops.run_literal(project_root, ["rm", "--cached", "-q", "--ignore-unmatch", "--", relative_path])
     else:
         try:
             gitops.commit_only(project_root, relative_path, f"chore(ccpr): {run_id} abandon\n\nreason: {reason}")
