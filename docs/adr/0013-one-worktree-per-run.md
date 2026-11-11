@@ -125,13 +125,17 @@ decisions behind that.
      answer was No). An extra entry
      naming the symlink path made it work (headless only).
    - `cd <worktree> && git status --short` was blocked by a Claude Code check
-     for a `cd` before a version-control command. Measured: headless in
-     accept-edits mode with no allow rule, with `Bash(git status:*)`, with
-     `Bash(cd:*)` and `Bash(git:*)`, and with the sprint runner's form
-     (`Bash(cd)`, `Bash(cd *)`, `Bash(git status)`, `Bash(git status *)`);
-     interactively in accept-edits mode it prompted. `cd <worktree> && ls`
-     passed with `cd` and `ls` allow rules. `git -C <worktree> status --short`
-     passed with `Bash(git status:*)` and `Bash(git -C:*)`. Step texts and
+     for a `cd` before a version-control command. Measured by the main
+     session, headless in accept-edits mode, with no allow rule, with
+     `Bash(git status:*)`, with `Bash(cd:*)` and `Bash(git:*)`, and with the
+     sprint runner's form (`Bash(cd)`, `Bash(cd *)`, `Bash(git status)`,
+     `Bash(git status *)`); interactively in accept-edits mode a
+     general-purpose subagent's command prompted, and the answer was No.
+     `cd <worktree> && ls` passed headless for a `senior-developer` subagent
+     with `Bash(cd *)` and `Bash(ls *)` allowed, and for a general-purpose
+     subagent; the main session's `cd <worktree> && ls .` passed with `cd` and
+     `ls` allow rules. `git -C <worktree> status --short` (main session,
+     headless) passed with `Bash(git status:*)` and `Bash(git -C:*)`. Step texts and
      briefings for worktrees therefore use `git -C <worktree>`; for the
      sprint runner this is IC-312.
    - To repeat it: in a throwaway git repo `<scratch>/proj` with a worktree
