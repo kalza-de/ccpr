@@ -3,6 +3,7 @@
 import os
 from types import SimpleNamespace
 
+from ccpr import resolver
 from ccpr.engine import sprintrun
 from ccpr.resolver import Source
 
@@ -135,3 +136,15 @@ def test_a_symlink_inside_the_project_to_an_outside_directory_gets_only_the_rule
     rules = sprintrun.source_read_rules(_resolution(link), project)
 
     assert rules == [f"Read(/{os.path.realpath(real)}/**)"]
+
+
+def test_a_resolved_project_with_its_data_root_outside_the_project_gets_a_rule_for_the_data_root(tmp_path):
+    project = _project(tmp_path)
+    data_root = tmp_path / "site" / "ccpr" / "data"
+    (data_root / "agents").mkdir(parents=True)
+    (data_root / "recipes").mkdir()
+    (data_root / "phases").mkdir()
+
+    resolution = resolver.resolve(data_root, project_root=project)
+
+    assert sprintrun.source_read_rules(resolution, project) == [_rule(data_root)]
