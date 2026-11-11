@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from ccpr import resolver
 from ccpr.engine import sprintrun
 from ccpr.resolver import Source
+from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 
 
 def _resolution(*roots):
@@ -148,3 +149,23 @@ def test_a_resolved_project_with_its_data_root_outside_the_project_gets_a_rule_f
     resolution = resolver.resolve(data_root, project_root=project)
 
     assert sprintrun.source_read_rules(resolution, project) == [_rule(data_root)]
+
+
+def test_a_real_recipe_source_next_to_the_project_gets_a_rule(tmp_path):
+    project = _project(tmp_path)
+    data_root = tmp_path / "site" / "ccpr" / "data"
+    for name in ("agents", "recipes", "phases"):
+        (data_root / name).mkdir(parents=True)
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    config = ProjectConfig(
+        version=1,
+        work_items=WorkItemsConfig(provider="files"),
+        companion_level="phase",
+        recipe_sources=["../shared"],
+    )
+
+    resolution = resolver.resolve(data_root, project_root=project, config=config)
+
+    assert [source.name for source in resolution.sources] == ["ccpr", "../shared"]
+    assert sprintrun.source_read_rules(resolution, project) == [_rule(data_root), _rule(shared)]
