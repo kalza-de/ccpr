@@ -53,7 +53,7 @@ def test_a_recipe_source_next_to_the_project_gets_a_rule_with_its_resolved_path(
     assert ".." not in rules[0]
 
 
-def test_a_symlink_inside_the_project_gets_the_rule_of_its_target(tmp_path):
+def test_a_symlink_inside_the_project_to_an_outside_directory_lists_the_resolved_rule_first(tmp_path):
     project = _project(tmp_path)
     target = tmp_path / "elsewhere"
     target.mkdir()
@@ -62,7 +62,7 @@ def test_a_symlink_inside_the_project_gets_the_rule_of_its_target(tmp_path):
 
     rules = sprintrun.source_read_rules(_resolution(link), project)
 
-    assert rules == [_rule(target)]
+    assert rules[0] == _rule(target)
     assert "recipes-link" not in rules[0]
 
 
@@ -127,7 +127,7 @@ def test_a_source_without_a_symlink_in_its_path_gets_exactly_one_rule(tmp_path):
     assert sprintrun.source_read_rules(_resolution(plain), project) == [f"Read(/{os.path.realpath(plain)}/**)"]
 
 
-def test_a_symlink_inside_the_project_to_an_outside_directory_gets_only_the_rule_of_its_target(tmp_path):
+def test_a_symlink_inside_the_project_to_an_outside_directory_gets_the_rule_of_its_target_and_of_the_link(tmp_path):
     project = _project(tmp_path)
     real = tmp_path / "real"
     real.mkdir()
@@ -136,7 +136,17 @@ def test_a_symlink_inside_the_project_to_an_outside_directory_gets_only_the_rule
 
     rules = sprintrun.source_read_rules(_resolution(link), project)
 
-    assert rules == [f"Read(/{os.path.realpath(real)}/**)"]
+    assert rules == [f"Read(/{os.path.realpath(real)}/**)", f"Read(/{os.path.abspath(link)}/**)"]
+
+
+def test_a_symlink_inside_the_project_to_an_inside_directory_gets_no_rule(tmp_path):
+    project = _project(tmp_path)
+    real = project / "real"
+    real.mkdir()
+    link = project / "inside-link"
+    link.symlink_to(real)
+
+    assert sprintrun.source_read_rules(_resolution(link), project) == []
 
 
 def test_a_resolved_project_with_its_data_root_outside_the_project_gets_a_rule_for_the_data_root(tmp_path):
