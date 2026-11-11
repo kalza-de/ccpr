@@ -19,9 +19,9 @@ SUBPROCESS_CALLS = {"run", "Popen", "call", "check_call", "check_output", "getou
 # recipe-defined command runner (never git).
 # engine/sprintrun.py: the one `claude` session Popen of the sprint runner (never git; its
 # git calls go through gitops).
-ALLOWED_CALLS = {"engine/gitops.py": 1, "engine/gate.py": 1, "engine/sprintrun.py": 1}
+ALLOWED_CALLS = {"engine/gitops.py": 1, "engine/commandrun.py": 1, "engine/sprintrun.py": 1}
 # Modules that may import subprocess at all (setup/detect.py only for its exception types).
-ALLOWED_IMPORTS = {"engine/gitops.py", "engine/gate.py", "setup/detect.py", "engine/sprintrun.py"}
+ALLOWED_IMPORTS = {"engine/gitops.py", "engine/commandrun.py", "setup/detect.py", "engine/sprintrun.py"}
 
 
 def _subprocess_calls(tree):
