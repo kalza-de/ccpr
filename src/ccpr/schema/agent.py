@@ -20,6 +20,9 @@ from dataclasses import dataclass
 from typing import Literal
 
 
+PermissionMode = Literal["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions", "plan", "manual"]
+
+
 @dataclass
 class HookCommand:
     """One command a hook runs."""
@@ -54,7 +57,7 @@ class Agent:
     tools: str | list[str] | None = None  # comma-separated string or list; inherits all tools if omitted
     disallowedTools: str | list[str] | None = None  # tools to deny; applied before `tools`
     model: str | None = None  # e.g. sonnet/opus/haiku/fable, a full model id, or "inherit"
-    permissionMode: Literal["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions", "plan", "manual"] | None = None  # permission mode for this subagent's tool calls
+    permissionMode: PermissionMode | None = None  # permission mode for this subagent's tool calls
     maxTurns: int | None = None  # agentic turn limit before the subagent is marked partial
     skills: list[str] | None = None  # skills to preload for this subagent
     mcpServers: list[str] | None = None  # MCP server names to make available (see module docstring)

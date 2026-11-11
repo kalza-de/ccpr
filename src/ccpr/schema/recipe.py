@@ -15,6 +15,10 @@ OUTCOME_TARGET_PATTERN = re.compile(
 )
 
 
+WorkItemMode = Literal["required", "optional", "later", "none"]
+RunRequirements = list[Literal["inbox-empty"]] | None
+
+
 @dataclass
 class WorkItemPolicy:
     """Whether and how this recipe ties to an external work item.
@@ -24,7 +28,7 @@ class WorkItemPolicy:
     it doesn't match. `None` means no restriction.
     """
 
-    mode: Literal["required", "optional", "later", "none"]  # whether a work item is required (`later`: may be bound after the start)
+    mode: WorkItemMode  # whether a work item is required (`later`: may be bound after the start)
     types: list[Literal["epic", "story", "bug", "task"]] | None = None  # allowed types; None = no restriction
 
 
@@ -81,7 +85,7 @@ class Recipe:
     milestone: MilestonePolicy = field(default_factory=lambda: MilestonePolicy(mode="none"))
     dod: list[Criterion] | None = None  # definition of done for the whole recipe
     based_on: str | None = None  # "<recipe-id>@<version>" this recipe derives from
-    requires: list[Literal["inbox-empty"]] | None = None  # conditions `ccpr runs start` checks before it writes anything
+    requires: RunRequirements = None  # conditions `ccpr runs start` checks before it writes anything
 
     def validate(self):
         errors = []

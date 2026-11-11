@@ -30,6 +30,7 @@ class ParallelStep:
 # A step entry in the ordered `steps` list: either a plain step id, or
 # a `{parallel: [...]}` group of step ids that run together.
 StepEntry = str | ParallelStep
+StepEntries = list[StepEntry]
 
 
 @dataclass
@@ -42,7 +43,7 @@ class PhaseManifest:
     team: list[str]  # default agent team for this phase
     inputs: list[str]  # documents/artifacts this phase expects to exist
     outputs: list[str]  # documents/artifacts this phase produces
-    steps: list[StepEntry]  # ordered step ids, with optional parallel groups; '<phase-id>/<step-id>' reuses a step file of another phase
+    steps: StepEntries  # ordered step ids, with optional parallel groups; '<phase-id>/<step-id>' reuses a step file of another phase
     exit: list[Criterion]  # criteria that must hold before the phase gate passes
     gate_by: str | None = None  # agent that judges the gate; must not be a team member
     read_only: bool = False  # the phase's working tree must not change; gate adds a "read-only" criterion

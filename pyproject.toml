@@ -28,5 +28,8 @@ markers = [
     "build: builds the wheel with uv and installs it into a venv; needs uv and network, deselect offline with -m \"not build\"",
 ]
 
+[tool.ruff]
+line-length = 120
+
 [tool.ruff.lint]
 select = ["E9", "F"]
