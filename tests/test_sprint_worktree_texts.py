@@ -314,3 +314,10 @@ def test_adr_records_the_rejected_options_and_the_reuse_for_run_worktrees():
     assert "Rejected: a fixed command per project type; the session running the setup through Bash." in section
     assert "The run worktrees of ADR 0013 will use the same function." in section
 
+
+def test_adr_says_the_setup_runs_with_the_trust_of_the_tests_command():
+    assert (
+        "The setup runs with the same trust as the `tests` command: project-configured, read from the main "
+        "checkout's `ccpr.config.yml`, with the item worktree as its working directory, so it runs item-branch code."
+        in _section(ADR, ADDENDUM)
+    )

@@ -79,6 +79,9 @@ On 14.10.2026 it was decided that the worktrees stay.
   `ccpr sprint worktree <id>` creates the worktree and runs `commands.setup`
   in it, without a shell like the gate's commands, and the build step calls
   only that command. The run worktrees of ADR 0013 will use the same function.
+- The setup runs with the same trust as the `tests` command: project-configured,
+  read from the main checkout's `ccpr.config.yml`, with the item worktree as
+  its working directory, so it runs item-branch code.
 - The main checkout's `.venv` cannot be reused: with an editable install it
   imports the main checkout's `src/`, so reusing, copying or linking it tests
   the wrong code. Measured: a fresh `uv venv` plus
