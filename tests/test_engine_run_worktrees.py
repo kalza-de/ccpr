@@ -167,7 +167,7 @@ def test_a_detached_head_in_the_main_checkout_is_refused(project):
     assert not _wt(project).exists()
 
 
-@pytest.mark.parametrize("run_id", ["../escape", "a/b", "", "x y", "-x", "bad.lock", "a..b"])
+@pytest.mark.parametrize("run_id", ["../escape", "a/b", "", "x y", "-x", "bad.lock", "bad.", "a..b"])
 def test_a_run_id_that_is_not_a_plain_name_is_refused_before_anything_changes(project, run_id):
     before = _branches(project)
 
@@ -277,6 +277,38 @@ def test_a_cleanup_that_fails_names_what_is_left_and_commands_that_remove_it(pro
     finally:
         if stuck.exists():
             os.chmod(stuck, stat.S_IRWXU)
+
+
+def test_a_removal_that_git_refuses_names_the_directory_the_registration_and_the_branch_in_the_order_to_remove_them(
+    project, monkeypatch
+):
+    real_run = gitops.run
+
+    def refuse_to_remove_the_worktree(repo_root, args, **kwargs):
+        if args[:2] == ["worktree", "remove"]:
+            raise gitops.GitError("git worktree remove failed: refused")
+        return real_run(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run", refuse_to_remove_the_worktree)
+    created = create_run_worktree(project, RUN)
+
+    with pytest.raises(WorktreeError, match=r"could not be removed completely") as caught:
+        remove_run_worktree(project, created)
+
+    message = str(caught.value)
+    assert "refused" in message
+    assert (
+        f"still there: the directory {_wt(project)}, its registration as a git worktree, branch run/{RUN};" in message
+    )
+    way_out = message.split("remove it by hand:", 1)[1]
+    assert way_out.index("delete the directory") < way_out.index("git worktree prune") < way_out.index("git branch -D")
+    monkeypatch.setattr(gitops, "run", real_run)
+    shutil.rmtree(_wt(project))
+    for command in re.findall(r"`([^`]+)`", way_out):
+        argv = shlex.split(command)
+        subprocess.run(["git", "-C", str(project), *argv[1:]], check=True, capture_output=True)
+    assert f"run/{RUN}" not in _branches(project)
+    assert _registered(project) == [project.resolve()]
 
 
 def test_an_interrupt_during_the_setup_removes_the_worktree_and_branch_and_propagates(project, monkeypatch):

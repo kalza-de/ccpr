@@ -146,3 +146,36 @@ def test_a_path_that_is_taken_is_refused_through_the_cli(tmp_path, monkeypatch, 
     assert f"{occupant}" in capsys.readouterr().err.replace(str(occupant.resolve()), str(occupant))
     assert (occupant / "mine.txt").read_text(encoding="utf-8") == "keep\n"
     assert _run_files(root) == []
+
+
+def _rewrite_config(root, text):
+    (root / "ccpr.config.yml").write_text(text, encoding="utf-8")
+
+
+def test_a_worktree_recipe_without_commands_setup_makes_the_worktree_and_runs_nothing(tmp_path):
+    root = _project(tmp_path, setup=None)
+
+    run_id = _start(root)["run"]
+
+    assert _wt(root, run_id).is_dir()
+    assert not (_wt(root, run_id) / "setup-ran").exists()
+
+
+def test_a_worktree_recipe_in_a_config_without_a_commands_block_makes_the_worktree_and_runs_nothing(tmp_path):
+    root = _project(tmp_path)
+    _rewrite_config(root, "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n")
+
+    run_id = _start(root)["run"]
+
+    assert _wt(root, run_id).is_dir()
+    assert not (_wt(root, run_id) / "setup-ran").exists()
+
+
+def test_a_worktree_recipe_in_a_project_without_a_config_file_makes_the_worktree(tmp_path):
+    root = _project(tmp_path)
+    (root / "ccpr.config.yml").unlink()
+
+    result = run_ccpr(root, "runs", "start", "in-worktree", "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert _wt(root, json.loads(result.stdout)["run"]).is_dir()

@@ -239,6 +239,43 @@ def test_a_failing_cleanup_after_a_failed_commit_does_not_hide_the_commit_error(
     assert _run_files(project) == []
 
 
+def test_a_run_file_that_is_taken_after_the_worktree_was_made_removes_that_worktree_and_tries_another_id(
+    project, monkeypatch
+):
+    _fixed_ids(monkeypatch, "aaaa", "bbbb")
+    real_create = atomic.create_exclusive
+    calls = []
+
+    def lose_the_first(path, text):
+        calls.append(path.name)
+        return False if len(calls) == 1 else real_create(path, text)
+
+    monkeypatch.setattr(atomic, "create_exclusive", lose_the_first)
+
+    state = runs.start(_resolution(), "change", project, setup_command=MARKER_SETUP)
+
+    assert state.run == "change-bbbb"
+    assert not _wt(project, "change-aaaa").exists()
+    assert "run/change-aaaa" not in _branches(project)
+    assert _wt(project, "change-bbbb").is_dir()
+
+
+def test_a_commit_that_fails_for_a_recipe_without_the_field_removes_no_worktree(project, monkeypatch):
+    removals = []
+
+    def failing_commit(*args, **kwargs):
+        raise gitops.GitError("commit failed")
+
+    monkeypatch.setattr(gitops, "commit_only", failing_commit)
+    monkeypatch.setattr(worktrees, "remove_run_worktree", lambda *args: removals.append(args))
+
+    with pytest.raises(gitops.GitError, match="commit failed"):
+        runs.start(_resolution(worktree=False), "change", project)
+
+    assert removals == []
+    assert _run_files(project) == []
+
+
 def test_a_recipe_without_the_field_never_calls_the_worktree_code(project, monkeypatch):
     def forbidden(*args, **kwargs):
         raise AssertionError("worktree code called")

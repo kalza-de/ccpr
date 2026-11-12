@@ -108,3 +108,20 @@ def test_a_symlinked_file_is_refused_and_its_target_left_alone(tmp_path):
         settings.add_additional_directory(tmp_path, DIRECTORY)
 
     assert target.read_text(encoding="utf-8") == "{}"
+
+
+def test_a_file_that_cannot_be_opened_is_refused_naming_it(tmp_path):
+    import os
+
+    _local(tmp_path).parent.mkdir()
+    _local(tmp_path).write_text("{}", encoding="utf-8")
+    os.chmod(_local(tmp_path), 0)
+    try:
+        if os.access(_local(tmp_path), os.R_OK):
+            pytest.skip("this user can read a mode 000 file")
+        with pytest.raises(settings.InvalidSettingsError, match="cannot read file") as caught:
+            settings.add_additional_directory(tmp_path, DIRECTORY)
+    finally:
+        os.chmod(_local(tmp_path), 0o600)
+
+    assert str(_local(tmp_path)) in str(caught.value)

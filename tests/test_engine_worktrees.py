@@ -764,3 +764,14 @@ def test_importing_worktrees_does_not_import_the_sprint_runner():
     result = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
 
     assert result.returncode == 0, result.stderr
+
+
+def test_importing_the_runs_engine_in_a_fresh_interpreter_succeeds_and_pulls_in_worktrees_without_the_sprint_runner():
+    code = (
+        "import sys, ccpr.engine.runs; "
+        "sys.exit(0 if 'ccpr.engine.worktrees' in sys.modules and 'ccpr.engine.sprintrun' not in sys.modules else 1)"
+    )
+
+    result = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+
+    assert result.returncode == 0, result.stderr
