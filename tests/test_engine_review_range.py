@@ -160,3 +160,7 @@ def test_an_undeterminable_range_has_no_warning(repo):
     run_base = _commit_on_another_branch(repo)
 
     assert worktrees.review_range_warning(repo, _state(worktree=True, run_base=run_base), None) is None
+
+
+def test_a_run_without_a_worktree_has_no_warning_even_when_its_run_base_is_not_in_the_repository(repo):
+    assert _warning(repo, _state(worktree=False, run_base="abc123")) is None
