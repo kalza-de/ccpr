@@ -147,7 +147,10 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
     messages.extend(
         f"gitignore: replaced the blanket ignore {line} by {projectfiles.TARGETED_IGNORE}" for line in replaced_ignores
     )
-    if projectfiles.ensure_targeted_ignore(project_root, lambda rel: gitops.is_ignored(project_root, rel)):
+    local_settings_tracked = gitops.is_tracked(project_root, projectfiles.TARGETED_IGNORE)
+    if not local_settings_tracked and projectfiles.ensure_targeted_ignore(
+        project_root, lambda rel: gitops.is_ignored(project_root, rel)
+    ):
         messages.append(f"gitignore: added {projectfiles.TARGETED_IGNORE}")
     try:
         union_merge_written = projectfiles.ensure_union_merge_attribute(project_root)
@@ -184,14 +187,21 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
     )
 
     directory = str(worktrees_dir(project_root))
-    try:
-        directory_added = settings_mod.add_additional_directory(project_root, directory)
-    except settings_mod.InvalidSettingsError as exc:
-        return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[str(exc)])
-    if directory_added:
-        messages.append(f"settings.local.json: added {directory} to permissions.additionalDirectories")
+    if local_settings_tracked:
+        messages.append(
+            f"settings.local.json: {projectfiles.TARGETED_IGNORE} is tracked by git, so init added no ignore "
+            f"line and wrote no path into it -- run `git rm --cached {projectfiles.TARGETED_IGNORE}`, "
+            "then `ccpr init` again"
+        )
     else:
-        messages.append(f"settings.local.json: {directory} is already in permissions.additionalDirectories")
+        try:
+            directory_added = settings_mod.add_additional_directory(project_root, directory)
+        except settings_mod.InvalidSettingsError as exc:
+            return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[str(exc)])
+        if directory_added:
+            messages.append(f"settings.local.json: added {directory} to permissions.additionalDirectories")
+        else:
+            messages.append(f"settings.local.json: {directory} is already in permissions.additionalDirectories")
 
     self_test_results = self_test(project_root, data_root)
     self_test_dicts = [{"id": r.id, "status": r.status, "message": r.message} for r in self_test_results]

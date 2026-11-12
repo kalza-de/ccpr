@@ -214,7 +214,10 @@ configuration questions (that is the `project-setup` recipe). In order:
    `permissions.additionalDirectories` in the user-local `.claude/settings.local.json`, never in
    `.claude/settings.json`, so that subagents may write in a run's worktree. It creates the file if it is
    missing, keeps every other key and entry, and adds nothing twice. It says what it added, or that the
-   directory was already there. A file that is not a JSON object, or is a symlink, stops `init`.
+   directory was already there. If git tracks `.claude/settings.local.json`, step 4 adds no ignore line for
+   it and this step writes no path into it; `init` then says `settings.local.json: .claude/settings.local.json
+   is tracked by git` and names the way out: run `git rm --cached .claude/settings.local.json`, then
+   `ccpr init` again, which adds the path. A file that is not a JSON object, or is a symlink, stops `init`.
 8. Runs a self-test (agent copies, settings and hooks; the `legacy-entries`
    check, which fails on the same entries as step 2; with a config, its
    validity and the work-item provider: `youtrack` needs a resolvable token, a

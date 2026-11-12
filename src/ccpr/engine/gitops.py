@@ -204,6 +204,16 @@ def is_ignored(repo_root, path):
     return result.returncode == 0
 
 
+def is_tracked(repo_root, path):
+    """Whether git tracks `path` (relative to `repo_root`), i.e. it is in the index."""
+    result = run_git(
+        ["git", "-C", str(repo_root), "ls-files", "--error-unmatch", "--", path],
+        capture_output=True,
+        text=True,
+    )
+    return result.returncode == 0
+
+
 def is_git_repo(path):
     """Whether `path` is inside a git working tree (or is one itself). A bare
     repository, or the inside of a `.git` directory, is not.

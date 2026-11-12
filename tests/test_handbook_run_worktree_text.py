@@ -103,7 +103,7 @@ def test_init_says_what_it_adds_to_settings_local_json():
         "`permissions.additionalDirectories` in the user-local `.claude/settings.local.json`, never in "
         "`.claude/settings.json`, so that subagents may write in a run's worktree. It creates the file if it is "
         "missing, keeps every other key and entry, and adds nothing twice. It says what it added, or that the "
-        "directory was already there. A file that is not a JSON object, or is a symlink, stops `init`."
+        "directory was already there."
     ) in _section("### `ccpr init`", "### `ccpr check`")
 
 
