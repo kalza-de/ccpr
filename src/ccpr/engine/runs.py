@@ -666,15 +666,9 @@ def start(
 
     def prepare_worktree(run_id):
         nonlocal created_worktree
-        created_worktree = worktrees.create_run_worktree(project_root, run_id, setup_command)
-        made = created_worktree
-
-        def undo():
-            nonlocal created_worktree
-            created_worktree = None
-            worktrees.remove_run_worktree(project_root, made)
-
-        return undo
+        created = worktrees.create_run_worktree(project_root, run_id, setup_command)
+        created_worktree = created
+        return lambda: worktrees.remove_run_worktree(project_root, created)
 
     run_state, path = _create_run_file(
         runs_dir, recipe_id, build_state, prepare=prepare_worktree if resolved.recipe.worktree else None
