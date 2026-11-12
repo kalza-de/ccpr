@@ -123,7 +123,7 @@ def create_run_worktree(project_root, run_id, setup_command=None, setup_timeout=
     the branch checked out in the main checkout, and run `setup_command` in it.
 
     A run's worktree is always new: anything at the path, a registration of it or an existing
-    `run/<run_id>` branch is refused, with nothing changed. A failing setup removes the worktree and
+    `run/<run_id>` branch is refused, with nothing changed. A failing setup or an interrupt removes the worktree and
     branch again before it raises `WorktreeSetupError`, which says so. Raises `WorktreeError` for the
     refusals and for a removal that fails.
     """
@@ -135,13 +135,17 @@ def create_run_worktree(project_root, run_id, setup_command=None, setup_timeout=
     if gitops.branch_exists(project_root, branch):
         raise WorktreeError(f"branch {branch} already exists -- {_START_AGAIN}")
 
-    gitops.run(project_root, ["worktree", "add", "-b", branch, str(path), _head_ref(integration)])
     created = RunWorktree(str(path), branch, integration)
-    if setup_command is None:
-        return created
+    setup_started = False
     try:
+        gitops.run(project_root, ["worktree", "add", "-b", branch, str(path), _head_ref(integration)])
+        if setup_command is None:
+            return created
+        setup_started = True
         setup = run_setup(path, setup_command, setup_timeout)
     except BaseException as exc:  # incl. an interrupt: the run was never written, so nothing may linger
+        if isinstance(exc, gitops.GitError) and not setup_started:
+            raise  # git refused the add itself, so it made nothing of ours to remove
         outcome = _removal_outcome(project_root, created)
         if isinstance(exc, WorktreeSetupError):
             raise WorktreeSetupError(f"{exc}\n{outcome}") from exc

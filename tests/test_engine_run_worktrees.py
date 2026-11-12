@@ -324,3 +324,58 @@ def test_an_interrupt_during_the_setup_removes_the_worktree_and_branch_and_propa
 
     _nothing_created(project, before)
     assert not _wt(project).exists()
+
+
+@pytest.mark.parametrize("setup", [None, MARKER_SETUP], ids=["no-setup", "with-setup"])
+def test_an_interrupt_right_after_the_worktree_was_added_removes_the_worktree_and_branch(project, monkeypatch, setup):
+    before = _branches(project)
+    real_run = gitops.run
+
+    def interrupted_after_the_add(repo_root, args, **kwargs):
+        out = real_run(repo_root, args, **kwargs)
+        if args[:2] == ["worktree", "add"]:
+            raise KeyboardInterrupt
+        return out
+
+    monkeypatch.setattr(gitops, "run", interrupted_after_the_add)
+
+    with pytest.raises(KeyboardInterrupt):
+        create_run_worktree(project, RUN, setup_command=setup)
+
+    monkeypatch.setattr(gitops, "run", real_run)
+    _nothing_created(project, before)
+    assert not _wt(project).exists()
+
+
+def test_a_worktree_add_that_fails_removes_nothing(project, monkeypatch):
+    calls = []
+    real_run = gitops.run
+
+    def failing_add(repo_root, args, **kwargs):
+        calls.append(args[:2])
+        if args[:2] == ["worktree", "add"]:
+            raise gitops.GitError("git worktree add failed: refused")
+        return real_run(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run", failing_add)
+
+    with pytest.raises(gitops.GitError, match="refused"):
+        create_run_worktree(project, RUN, setup_command=MARKER_SETUP)
+
+    assert ["worktree", "remove"] not in calls
+    assert ["branch", "-D"] not in calls
+
+
+def test_a_git_error_raised_by_the_setup_still_removes_the_worktree_and_branch(project, monkeypatch):
+    before = _branches(project)
+
+    def git_error_in_setup(*args, **kwargs):
+        raise gitops.GitError("git failed inside the setup")
+
+    monkeypatch.setattr(worktrees, "run_setup", git_error_in_setup)
+
+    with pytest.raises(gitops.GitError, match="inside the setup"):
+        create_run_worktree(project, RUN, setup_command=MARKER_SETUP)
+
+    _nothing_created(project, before)
+    assert not _wt(project).exists()
