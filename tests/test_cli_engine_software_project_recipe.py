@@ -687,7 +687,7 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "ccpr sprint next-item" in build
     assert "ccpr item resolve <id>" in build and "ccpr item accept <id>" in build
     assert "ccpr item reject <id>" in build and "ccpr item ask <id>" in build
-    assert "git add <paths>" in build
+    assert "git -C <worktree> add <paths>" in build
     assert "at most 3" in build
 
 
