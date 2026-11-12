@@ -205,6 +205,9 @@
           "type": "null"
         }
       ]
+    },
+    "worktree": {
+      "type": "boolean"
     }
   },
   "additionalProperties": false,

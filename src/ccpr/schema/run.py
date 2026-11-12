@@ -155,6 +155,9 @@ class RunState:
     # the check then falls back to the commit base.
     iteration_content_base: str | None = None
     run_content_base: str | None = None
+    # True when the run builds in its own git worktree (`worktree: true` in its recipe); the
+    # field is left out of the run file while False, since older loaders reject unknown fields.
+    worktree: bool = False
 
     # The old text/due `conditions` list is rejected hard, no migration
     # shim: `deferred_items` replaces it and the shapes don't convert.

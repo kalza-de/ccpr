@@ -523,3 +523,19 @@ def test_sprint_base_defaults_to_none_so_an_older_run_file_loads_unchanged():
     assert older_issues == [] and given_issues == []
     assert older.sprint_base is None
     assert given.sprint_base == "main"
+
+
+def test_worktree_defaults_to_false_for_a_run_file_without_it_and_round_trips():
+    without, issues_without = load_dataclass(VALID, RunState)
+    with_field, issues_with = load_dataclass({**VALID, "worktree": True}, RunState)
+
+    assert issues_without == [] and issues_with == []
+    assert without.worktree is False
+    assert with_field.worktree is True
+
+
+def test_worktree_rejects_a_non_boolean():
+    instance, issues = load_dataclass({**VALID, "worktree": "yes"}, RunState)
+
+    assert instance is None
+    assert any(i.field_path == "worktree" for i in issues), issues

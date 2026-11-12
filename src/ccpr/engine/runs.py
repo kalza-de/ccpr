@@ -157,11 +157,15 @@ _EITHER_OF_THE_TWO_VERSION_FIELDS = ("ccpr_version", "ccpr_ref")
 
 
 def _frontmatter_yaml_text(run_state):
-    """The frontmatter of `run_state`; of `ccpr_version` and `ccpr_ref` only the one that is set."""
+    """The frontmatter of `run_state`; of `ccpr_version` and `ccpr_ref` only the one that is set,
+    and `worktree` only for a run that builds in a worktree (older loaders reject unknown fields).
+    """
     data = dump_dataclass(run_state)
     for field in _EITHER_OF_THE_TWO_VERSION_FIELDS:
         if data[field] is None:
             del data[field]
+    if not data["worktree"]:
+        del data["worktree"]
     return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
 
 

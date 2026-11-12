@@ -1470,6 +1470,42 @@ def test_create_run_file_picks_a_new_id_when_the_first_one_is_taken(tmp_path, mo
     assert second.run == "bugfix-bbbb"
 
 
+def _frontmatter_keys(run_state):
+    text = runs._render(run_state, "")
+    return yaml.safe_load(text.split("---\n")[1])
+
+
+def test_a_run_file_leaves_worktree_out_while_it_is_false_and_writes_it_when_true():
+    plain = _state_for("bugfix")("bugfix-aaaa")
+    in_worktree = _state_for("bugfix")("bugfix-bbbb")
+    in_worktree.worktree = True
+
+    assert "worktree" not in _frontmatter_keys(plain)
+    assert _frontmatter_keys(in_worktree)["worktree"] is True
+
+
+def test_a_run_file_without_worktree_loads_updates_and_stays_without_it(project):
+    resolution = make_resolution("bugfix", ["p5-implementation", "p6-qa"])
+    state = runs.start(resolution, "bugfix", project)
+
+    runs.update(project, state.run, "note", "a change", gate_attempts=1)
+
+    text = (project / ".ccpr-state" / "runs" / f"{state.run}.md").read_text()
+    assert "worktree" not in text
+    assert runs.load_run(project, state.run).worktree is False
+
+
+def test_an_update_keeps_a_run_in_a_worktree_marked_as_such(project):
+    resolution = make_resolution("bugfix", ["p5-implementation", "p6-qa"])
+    state = runs.start(resolution, "bugfix", project)
+    runs.update(project, state.run, "note", "mark", worktree=True)
+
+    runs.update(project, state.run, "note", "a change", gate_attempts=1)
+
+    assert runs.load_run(project, state.run).worktree is True
+    assert "worktree: true" in (project / ".ccpr-state" / "runs" / f"{state.run}.md").read_text()
+
+
 # -- work_item.mode: later ---------------------------------------------------
 
 
