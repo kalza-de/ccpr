@@ -81,7 +81,7 @@ def prepare_item_worktree(project_root, item_id, setup_command=None, setup_timeo
         if gitops.branch_exists(project_root, branch):
             gitops.run(project_root, ["worktree", "add", str(path), branch])
         else:
-            gitops.run(project_root, ["worktree", "add", "-b", branch, str(path), integration])
+            gitops.run(project_root, ["worktree", "add", "-b", branch, str(path), _head_ref(integration)])
         rebased = _rebase(path, branch, integration)
     else:
         if occupant != branch:
@@ -143,6 +143,11 @@ def _registered_worktrees(project_root):
     return worktrees
 
 
+def _head_ref(branch):
+    """The full ref of a local branch, so a tag of the same name cannot take its place as a revision."""
+    return f"refs/heads/{branch}"
+
+
 def _describe_checkout(branch):
     return "a detached HEAD" if branch is None else f"branch {branch}"
 
@@ -190,7 +195,9 @@ def _rebase(worktree, branch, integration):
     On a failure the rebase is aborted; the error says so only when the abort was checked.
     """
     before = gitops.run(worktree, ["rev-parse", "HEAD"])
-    result = gitops.run_git(["git", "-C", str(worktree), "rebase", integration], capture_output=True, text=True)
+    result = gitops.run_git(
+        ["git", "-C", str(worktree), "rebase", _head_ref(integration)], capture_output=True, text=True
+    )
     if result.returncode != 0:
         conflicting = _conflicting_paths(worktree)
         aborted = _abort_rebase(worktree, before)
@@ -228,5 +235,5 @@ def _abort_rebase(worktree, head_before):
 
 
 def _item_commits(worktree, integration):
-    entries = gitops.run_nul(worktree, ["log", "-z", "--reverse", "--format=%H %s", f"{integration}..HEAD"])
+    entries = gitops.run_nul(worktree, ["log", "-z", "--reverse", "--format=%H %s", f"{_head_ref(integration)}..HEAD"])
     return [dict(zip(("hash", "subject"), entry.split(" ", 1))) for entry in entries]

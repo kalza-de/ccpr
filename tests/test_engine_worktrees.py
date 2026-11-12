@@ -118,6 +118,35 @@ def test_a_conflict_when_rebasing_a_fresh_checkout_aborts_and_leaves_the_branch(
     assert git(project, "rev-parse", f"item/{ITEM}").strip() == before
 
 
+def _tag_named_like_the_integration_branch_on_an_older_commit(project):
+    older = _head(project)
+    _commit(project, "later.txt", "later\n", "feat: integration moved on")
+    git(project, "tag", _integration(project), older)
+    return older
+
+
+def test_a_tag_named_like_the_integration_branch_does_not_become_the_base_of_a_new_branch(project):
+    _tag_named_like_the_integration_branch_on_an_older_commit(project)
+
+    prepare_item_worktree(project, ITEM)
+
+    assert _head(_wt(project)) == _head(project)
+
+
+def test_a_tag_named_like_the_integration_branch_does_not_change_rebase_or_commit_list(project):
+    integration = _integration(project)
+    older = _tag_named_like_the_integration_branch_on_an_older_commit(project)
+    git(project, "branch", f"item/{ITEM}", older)
+    git(project, "checkout", "-q", f"item/{ITEM}")
+    _commit(project, "item.txt", "item\n", "feat: item work")
+    git(project, "switch", "-q", integration)
+
+    result = prepare_item_worktree(project, ITEM)
+
+    assert result.rebased is True
+    assert [c["subject"] for c in result.commits] == ["feat: item work"]
+
+
 def test_a_failing_worktree_listing_refuses_with_gits_error_and_creates_nothing(project, monkeypatch):
     real_run_git = gitops.run_git
 
