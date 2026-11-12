@@ -29,7 +29,7 @@ def project(tmp_path):
 
 
 def _wt(project, item=ITEM):
-    return sprintrun.worktrees_dir(project) / item
+    return worktrees.worktrees_dir(project) / item
 
 
 def _commit(root, name, text, message):
@@ -66,7 +66,7 @@ def test_the_worktree_path_the_runner_names_is_the_one_the_command_creates_for_a
     result = prepare_item_worktree(link, ITEM)
 
     assert sprintrun.item_worktree(link, ITEM) == result.worktree
-    assert sprintrun.item_worktree(link, ITEM) == str(sprintrun.worktrees_dir(link) / ITEM)
+    assert sprintrun.item_worktree(link, ITEM) == str(worktrees.worktrees_dir(link) / ITEM)
 
 
 # -- case 1: neither branch nor worktree -----------------------------------
@@ -617,7 +617,7 @@ def test_an_item_id_that_is_no_safe_path_and_branch_name_is_refused(project, bad
     with pytest.raises(WorktreeError, match="invalid item id"):
         prepare_item_worktree(project, bad)
 
-    assert not sprintrun.worktrees_dir(project).exists()
+    assert not worktrees.worktrees_dir(project).exists()
 
 
 # -- setup ------------------------------------------------------------------
@@ -752,6 +752,14 @@ def test_the_default_setup_timeout_is_the_gates_command_timeout():
 
 def test_importing_worktrees_does_not_import_the_gate():
     code = "import sys, ccpr.engine.worktrees; sys.exit(1 if 'ccpr.engine.gate' in sys.modules else 0)"
+
+    result = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_importing_worktrees_does_not_import_the_sprint_runner():
+    code = "import sys, ccpr.engine.worktrees; sys.exit(1 if 'ccpr.engine.sprintrun' in sys.modules else 0)"
 
     result = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
 

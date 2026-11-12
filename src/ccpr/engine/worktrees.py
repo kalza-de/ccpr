@@ -16,12 +16,17 @@ from ..errors import EngineError
 from ..text_safety import sanitize_for_terminal
 from . import gitops
 from .commandrun import DEFAULT_COMMAND_TIMEOUT_SECONDS, CommandNotRunError, run_command_line
-from .sprintrun import worktrees_dir
 
 DEFAULT_SETUP_TIMEOUT_SECONDS = DEFAULT_COMMAND_TIMEOUT_SECONDS
 _SETUP_OUTPUT_LINES = 20
 _MAX_PATHS_SHOWN = 20
 _ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+
+
+def worktrees_dir(project_root):
+    """Where the worktrees live (see build.md): next to the project."""
+    root = Path(project_root).resolve()
+    return root.parent / f"{root.name}.worktrees"
 
 
 class WorktreeError(EngineError):

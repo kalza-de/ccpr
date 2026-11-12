@@ -32,13 +32,13 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from pathlib import Path
 
 from ..atomic import write_atomic
 from ..errors import EngineError
 from ..saferead import UnsafeFileReadError, read_text
 from ..schema.workitem import TERMINAL_STATES
 from . import flow, gitops, itemflow, runs, session, sprintitems, stepdocs
+from .worktrees import worktrees_dir
 
 CLAUDE_BIN_ENV = "CCPR_CLAUDE_BIN"  # a test hook: the binary to run instead of `claude`
 DEFAULT_TIMEOUT_SECONDS = 3 * 60 * 60
@@ -296,12 +296,6 @@ def source_read_rules(resolution, project_root):
 
 def _is_inside(path, root):
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
-
-
-def worktrees_dir(project_root):
-    """Where the item worktrees live (see build.md): next to the project."""
-    root = Path(project_root).resolve()
-    return root.parent / f"{root.name}.worktrees"
 
 
 def _log_dir(project_root, run_id):
