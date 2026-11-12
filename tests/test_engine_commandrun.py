@@ -38,7 +38,7 @@ def test_the_output_tail_keeps_only_the_end(tmp_path, monkeypatch):
 def test_the_output_tail_is_stdout_followed_by_stderr(tmp_path):
     code = "import sys; print('out'); print('err', file=sys.stderr)"
 
-    outcome = run_command_line(f"{sys.executable} -c \"{code}\"", tmp_path, 60)
+    outcome = run_command_line(f'{sys.executable} -c "{code}"', tmp_path, 60)
 
     assert outcome.output_tail == "out\nerr\n"
 
