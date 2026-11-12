@@ -169,3 +169,118 @@ def test_a_git_operation_in_progress_in_the_main_checkout_refuses_and_creates_no
 
     assert result.returncode == 1 and "merge is in progress" in result.stderr
     assert not _worktree(project_root).exists()
+
+
+def _commit_in(root, name, subject):
+    (root / name).write_text("x\n", encoding="utf-8")
+    git(root, "add", name)
+    git(root, "commit", "-q", "-m", subject)
+
+
+def test_plain_output_of_a_new_worktree_is_exactly_these_lines(tmp_path):
+    project_root = _project(tmp_path)
+    integration = git(project_root, "branch", "--show-current").strip()
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        f"worktree ready: {_worktree(project_root).resolve()}",
+        f"  branch item/IC-1 (created), integration branch {integration}, not rebased",
+        "  no commands.setup in ccpr.config.yml: nothing was run",
+    ]
+
+
+def test_plain_output_of_an_up_to_date_existing_worktree_says_existing_and_not_rebased(tmp_path):
+    project_root = _project(tmp_path)
+    integration = git(project_root, "branch", "--show-current").strip()
+    run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[1] == (
+        f"  branch item/IC-1 (existing), integration branch {integration}, not rebased"
+    )
+
+
+def test_plain_output_lists_each_item_commit_as_hash_and_sanitized_subject_after_a_rebase(tmp_path):
+    project_root = _project(tmp_path)
+    integration = git(project_root, "branch", "--show-current").strip()
+    run_ccpr(project_root, "sprint", "worktree", "IC-1")
+    worktree = _worktree(project_root)
+    _commit_in(worktree, "a.txt", "feat: first")
+    _commit_in(worktree, "b.txt", "feat: red\x1b[31m and\rspoofed")
+    first, second = git(worktree, "log", "--reverse", "--format=%H", f"{integration}..HEAD").split()
+    (project_root / "later.txt").write_text("y\n", encoding="utf-8")
+    commit_all(project_root, "feat: later")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 0, result.stderr
+    hashes = git(worktree, "log", "--reverse", "--format=%H", f"{integration}..HEAD").split()
+    assert hashes != [first, second]
+    assert result.stdout.splitlines()[1:4] == [
+        f"  branch item/IC-1 (existing), integration branch {integration}, rebased",
+        f"  {hashes[0]} feat: first",
+        f"  {hashes[1]} feat: red\\x1b[31m and\\x0dspoofed",
+    ]
+    assert "\x1b" not in result.stdout and "\r" not in result.stdout
+
+
+def test_plain_output_shows_a_control_character_of_the_setup_command_sanitized(tmp_path):
+    setup = f"{sys.executable} -c pass \x1b[31m"
+    project_root = _project(tmp_path, setup=setup)
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == f"  setup ok: {sys.executable} -c pass \\x1b[31m"
+    assert "\x1b" not in result.stdout
+
+
+def test_plain_output_shows_a_control_character_of_the_worktree_path_sanitized(tmp_path):
+    project_root = _project(tmp_path)
+    odd_root = project_root.with_name("pro\x1bject")
+    project_root.rename(odd_root)
+
+    result = run_ccpr(odd_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[0].endswith("pro\\x1bject.worktrees/IC-1")
+    assert "\x1b" not in result.stdout
+
+
+def test_plain_output_shows_a_control_character_of_the_integration_branch_sanitized(tmp_path):
+    project_root = _project(tmp_path)
+    git(project_root, "branch", "-m", "trunk\u0085next")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[1] == r"  branch item/IC-1 (created), integration branch trunk\x85next, not rebased"
+    assert "\u0085" not in result.stdout
+
+
+def test_a_dirty_path_with_a_control_character_is_listed_sanitized(tmp_path):
+    project_root = _project(tmp_path)
+    run_ccpr(project_root, "sprint", "worktree", "IC-1")
+    (_worktree(project_root) / "evil\x1b[31m.txt").write_text("x\n", encoding="utf-8")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 1
+    assert "uncommitted or untracked files: evil\\x1b[31m.txt" in result.stderr
+    assert "\x1b" not in result.stderr
+
+
+def test_a_project_without_a_config_file_still_gets_its_worktree_and_runs_no_setup(tmp_path):
+    project_root = _project(tmp_path)
+    (project_root / "ccpr.config.yml").unlink()
+    commit_all(project_root, "drop the config")
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == "  no commands.setup in ccpr.config.yml: nothing was run"
+    assert _worktree(project_root).is_dir()
