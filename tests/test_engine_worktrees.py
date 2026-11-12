@@ -594,3 +594,11 @@ def test_the_default_setup_timeout_is_the_gates_command_timeout():
     from ccpr.engine import gate
 
     assert worktrees.DEFAULT_SETUP_TIMEOUT_SECONDS == gate.DEFAULT_COMMAND_TIMEOUT_SECONDS
+
+
+def test_importing_worktrees_does_not_import_the_gate():
+    code = "import sys, ccpr.engine.worktrees; sys.exit(1 if 'ccpr.engine.gate' in sys.modules else 0)"
+
+    result = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
+
+    assert result.returncode == 0, result.stderr

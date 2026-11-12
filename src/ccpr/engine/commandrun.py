@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from ..errors import EngineError
 
 OUTPUT_TAIL_CHARS = 4000
+DEFAULT_COMMAND_TIMEOUT_SECONDS = 30 * 60
 
 
 class CommandNotRunError(EngineError):

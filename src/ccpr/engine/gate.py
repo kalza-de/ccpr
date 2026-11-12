@@ -43,9 +43,8 @@ from ..schema.run import Decision, LastGate
 from ..schema.workitem import OPEN_STATES as _OPEN_WORKITEM_STATES
 from ..text_safety import sanitize_for_terminal
 from . import artifact_paths, flow, gitops, inbox, readonly, runs, workitems
-from .commandrun import CommandNotRunError, run_command_line
+from .commandrun import DEFAULT_COMMAND_TIMEOUT_SECONDS, CommandNotRunError, run_command_line
 
-DEFAULT_COMMAND_TIMEOUT_SECONDS = 30 * 60
 _MAX_ARTIFACT_READ_SIZE = 1024 * 1024  # 1 MiB
 _GATE_DECISION_OPTIONS = ("retry", "pass-with-conditions", "abort")
 FAILURE_STREAK_FOR_DECISION = 3

@@ -15,8 +15,7 @@ from pathlib import Path
 from ..errors import EngineError
 from ..text_safety import sanitize_for_terminal
 from . import gitops
-from .commandrun import CommandNotRunError, run_command_line
-from .gate import DEFAULT_COMMAND_TIMEOUT_SECONDS
+from .commandrun import DEFAULT_COMMAND_TIMEOUT_SECONDS, CommandNotRunError, run_command_line
 from .sprintrun import worktrees_dir
 
 DEFAULT_SETUP_TIMEOUT_SECONDS = DEFAULT_COMMAND_TIMEOUT_SECONDS
