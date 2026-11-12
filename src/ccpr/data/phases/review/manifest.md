@@ -25,8 +25,9 @@ exit:
     by: code-reviewer
     check: >-
       docs/reviews/{run}-review.md's base_commit correctly identifies
-      this run's run_base (see "Determining the diff range" below),
-      and re-reviewing that base against the project's *current* HEAD
+      the base of this run's review range (see "Determining the diff
+      range" below),
+      and re-reviewing that base against the range's *current* head
       -- which may include address-findings' own commits, made after
       the report was written -- turns up no unresolved Critical
       finding
@@ -35,14 +36,14 @@ exit:
     by: code-reviewer
     check: >-
       no Must rule of .claude/rules/constitution.md is broken by the diff or
-      by a commit message of run_base..HEAD, address-findings' own commits
+      by a commit message of the review range, address-findings' own commits
       included (a rule about commits is otherwise unchecked); a project with
       no such file passes this criterion
     fresh: true
 ---
 # Review phase
 
-`code-reviewer` reviews the run's diff (`run_base..HEAD`, effectively
+`code-reviewer` reviews the run's diff (the review range, effectively
 the fix phase's own work -- see "Determining the diff range" below)
 for correctness, test quality and scope creep; `senior-developer`
 resolves whatever Critical
@@ -62,29 +63,41 @@ starts, its own `iteration_base` already equals the *end* of the fix
 phase, not its start -- diffing from it would show nothing until
 `address-findings` makes its own commits.
 
-Use `RunState.run_base` instead: the project's `HEAD` when the run
-itself started, set once by `runs.start()` and never touched again by
-any later phase transition (unlike `iteration_base`). Read it with
-`ccpr status --json`'s `run_base` field -- it holds the same value for
-the whole life of the run, so there is nothing to carry over from an
-earlier session and nothing to recover from git history.
+Use the review range the engine states instead: `ccpr status --json`'s
+`review_range` field has `base` and `head`. The review reads the commits
+`<base>..<head>` and the diff `<base>...<head>`. It is read from there
+every time, so nothing is carried over from an earlier session and
+nothing is recovered from git history.
 
-`run_base..HEAD` reviews the whole bugfix run, not just the fix
+For a run without a worktree `review_range` is `run_base..HEAD`: `base` is
+`RunState.run_base`, the project's `HEAD` when the run itself started, set
+once by `runs.start()` and never touched again by any later phase
+transition (unlike `iteration_base`), and `head` is `HEAD`.
+
+For a run in a worktree (`ccpr status --json` shows `worktree`) it is the
+integration branch (the branch checked out in the main checkout) up to
+`run/<run id>`: the commits on the run branch that the integration branch
+does not reach. A commit that another run lands on the integration branch
+while this run is paused, or that a pull brings in during the run, is not
+in it. If the engine cannot determine it, `ccpr status` fails with the
+reason and the review does not start.
+
+The review range reviews the whole bugfix run, not just the fix
 phase's own diff -- and that is exactly right here, not a
 simplification that loses precision: `triage` (the only phase before
 `fix`) writes nothing but a documentation note,
 `docs/bugfix/{run}-triage.md` (see `phases/triage/manifest.md`), never
-production code, so `run_base..HEAD` and "the fix phase's own base
+production code, so the review range and "the fix phase's own base
 commit..HEAD" cover the identical set of production-code changes.
 
-The *target* is always the project's current `HEAD` at review time,
-read fresh -- not a value captured earlier -- since `address-findings`
-may move it during this same phase.
+The *target* is always `head` at review time, read fresh -- not a value
+captured earlier -- since `address-findings` may move it during this same
+phase.
 
 ## The constitution check (exit[2])
 
 Same check as in `holistic-review` (`phases/holistic-review/manifest.md`,
-"The constitution check"), over `run_base..HEAD`: no **Must** rule of the
+"The constitution check"), over the review range: no **Must** rule of the
 project's `.claude/rules/constitution.md` is broken, by the diff or by a commit
 message. The judge is a fresh `code-reviewer` for the same reason as exit[1];
 it has no shell, so the orchestrator hands over the commit messages

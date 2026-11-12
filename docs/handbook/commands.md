@@ -495,6 +495,16 @@ For a run that builds in a worktree (see [`ccpr runs start`](#ccpr-runs-start)),
 `worktree: <path>` after `run base:` and `--json` has `worktree` with that path. Both are left out
 for any other run.
 
+`--json` has `review_range` with `base` and `head`, and the text has the line `review range: <base>..<head>`,
+right after the `worktree:` line when there is one, else after `run base:`. A review reads the commits
+`<base>..<head>` and the diff `<base>...<head>`. For a run without a worktree it is `run_base..HEAD`: `base` is the
+run base and `head` is `HEAD`. For a run in a worktree it is the commits on `run/<run id>` that the branch checked
+out in the main checkout does not reach (`base` is `refs/heads/<that branch>`, `head` is
+`refs/heads/run/<run id>`), so commits that another run lands on that branch while this run is paused, or that a
+pull brings in during the run, are not in it. For a run in a worktree, `ccpr status` exits `1` naming the reason
+when the main checkout is on a detached HEAD or has a `run/*` or `item/*` branch checked out, or when the run
+branch does not exist.
+
 An invalid file in `inbox/entries/` (see [`ccpr inbox`](#ccpr-inbox)) is named on a line after the inbox counters:
 `` inbox: invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it; the counts above may be too low ``.
 The exit code stays `0`, and `--json` carries the paths as `inbox.invalid`, only when there are some.
@@ -766,6 +776,8 @@ tree its subject lives in:
 - `command` criteria (tests and lint, in the phase exits and in the definition of done) run in the worktree;
   the command line is still read from `ccpr.config.yml` in the main checkout.
 - `artifact` paths are looked up in the main checkout.
+- `fresh_head` compares the report's `reviewed_head` with the tip of `run/<run id>`, not with the `HEAD` of the main
+  checkout; a run branch that does not exist fails the criterion, naming the branch.
 - A run without a worktree is judged as before.
 - The run records the content tree of its worktree as it records the main checkout's: when the run starts
   (after the setup) and when each phase or iteration begins. They are kept reachable under

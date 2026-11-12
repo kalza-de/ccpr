@@ -13,6 +13,11 @@ established. Do not re-diagnose from scratch -- build on it; if you
 find it's actually wrong once you dig in, say so explicitly rather than
 silently fixing something else.
 
+For a run in a worktree (`ccpr status --json` has a `worktree` field),
+write the code and the tests in that worktree and commit there with
+`git -C <worktree> ...`. The session stays in the main checkout, and the
+run's state files (`.ccpr-state/`) are never written in the worktree.
+
 1. **Red**: write a test that reproduces the bug as triage described
    it. Run it and confirm it fails, for the right reason.
 2. **Green**: implement the minimal fix for the root cause triage

@@ -10,6 +10,11 @@ constraints:
 Read `docs/reviews/<run>-review.md` (the run id is `ccpr status
 --json`'s `run` field).
 
+For a run in a worktree (`ccpr status --json` has a `worktree` field),
+write the code and the tests in that worktree and commit there with
+`git -C <worktree> ...`. The session stays in the main checkout, and the
+run's state files (`.ccpr-state/`) are never written in the worktree.
+
 1. If both `### Critical` and `### Important` read "No findings":
    state that explicitly and stop here. No commit needed -- this run's
    fix already passed review as written.

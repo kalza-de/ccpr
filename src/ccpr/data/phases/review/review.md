@@ -3,20 +3,20 @@ id: review
 agent: code-reviewer
 model: opus
 constraints:
-  - "Review the whole run's diff (run_base..HEAD) -- see the orchestrator's prep steps below for the exact range. Do not review the triage note's own commit; it's documentation, not production code."
+  - "Review the whole run's diff (the review range of `ccpr status --json`) -- see the orchestrator's prep steps below for the exact range. Do not review the triage note's own commit; it's documentation, not production code."
   - "You do not write files, by instruction: return the full report as your result. Do not attempt to write docs/reviews/ yourself."
 ---
 Orchestrator, before delegating this step:
 
 1. Run `ccpr status --json` for this run's `run` id and read its
-   `run_base` field (see this phase manifest's "Determining the diff
-   range" section for why this, not `iteration_base`, is the right
-   base here).
-2. Capture the project's current `HEAD` sha (`git rev-parse HEAD`) and
-   produce `git diff <run_base>..<that HEAD>` (or the equivalent
+   `review_range` field, `base` and `head` (see this phase manifest's
+   "Determining the diff range" section for why this, not `iteration_base`,
+   is the right range here).
+2. Capture the sha of `head` (`git rev-parse <head>`) and
+   produce `git diff <base>...<that sha>` (or the equivalent
    changed-file list for a very large diff).
 3. Also produce the commit messages of the range:
-   `git log --format='%h %B' <run_base>..<that HEAD>` (the reviewer has
+   `git log --format='%h %B' <base>..<that sha>` (the reviewer has
    no shell). Say explicitly "no constitution file" if
    `.claude/rules/constitution.md` does not exist, otherwise hand over its
    `## Must` rules inline (the reviewer has no shell and must not guess). Brief `code-reviewer` with the diff
@@ -47,7 +47,8 @@ Orchestrator, once the report comes back:
 
 1. Write `docs/reviews/<run>-review.md` (substituting the run id) with
    YAML frontmatter:
-   - `base_commit`: the `run_base` value read in step 1 above
+   - `base_commit`: the output of `git merge-base <base> <head>` for the
+     `base` and `head` read in step 1 above
    - `verdict`: `passed` if the report's `### Verdict` line is
      `Approve` or `Approve with notes`, else `failed`
    followed by the agent's report verbatim (its `### Critical`,
@@ -59,8 +60,8 @@ Orchestrator, once the report comes back:
 
 The phase's constitution criterion (exit[2]) is judged later by a fresh
 `code-reviewer` with no shell: at gate time, brief it with the diff and the
-`git log` messages of `run_base..HEAD` (read fresh, `address-findings`' own
-commits included), and say explicitly "no constitution file" or hand over the
+`git log` messages of the review range (read fresh from `ccpr status --json`,
+`address-findings`' own commits included), and say explicitly "no constitution file" or hand over the
 Must rules inline.
 
 This step produces the report; it does not judge it. Proceed to the
