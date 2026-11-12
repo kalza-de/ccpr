@@ -167,9 +167,11 @@ def unattended_step(resolution, project_root, run_id):
     return run_state, unattended[0]
 
 
-# Exactly the command forms `src/ccpr/data/phases/p5-sprint/build.md` uses, no wider (a test derives the git
-# commands from build.md and checks every one is covered and that push, reset, clean, config,
-# `branch -D` and `worktree prune` are not). `*` as in `claude --help`: `Bash(git diff *)`.
+# Exactly the command forms `src/ccpr/data/phases/p5-sprint/build.md` uses, no wider (a test derives the
+# commands from build.md and checks every one is covered, that every rule here is used by one, and that
+# push, reset, clean, config, `branch -D` and `worktree prune` are not allowed, with or without `-C`).
+# `*` as in `claude --help`: `Bash(git diff *)`. A git command in an item worktree runs as `git -C <worktree> ...`,
+# allowed per subcommand, never as a blanket `git -C`.
 _ALLOWED_COMMANDS = (
     "ccpr",
     "git status",
@@ -178,15 +180,18 @@ _ALLOWED_COMMANDS = (
     "git add",
     "git commit",
     "git merge",
-    "git rebase",
-    "git branch --list",
     "git branch --merged",
     "git branch --show-current",
     "git branch -d",
-    "git worktree add",
     "git worktree remove",
-    "git worktree list",
-    "cd",  # `cd <worktree> && <command>`: Claude Code checks each part of a compound on its own
+    "git -C * status",
+    "git -C * add",
+    "git -C * commit",
+    "git -C * diff",
+    "git -C * log",
+    # `cd <worktree> && <commands.tests>`, a command that is not git: Claude Code blocks a `cd` before a
+    # version-control command whatever the rules, so no git command runs after a `cd`
+    "cd",
 )
 
 

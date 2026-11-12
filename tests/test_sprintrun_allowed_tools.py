@@ -35,8 +35,8 @@ def _allowed(command, rules):
 
 
 def _build_md_commands():
-    """Every command of build.md that a session runs: the `git ...` spans, and the commands
-    after `&&` in a `cd <worktree> && ...` span, placeholders filled in.
+    """Every command of build.md that a session runs: the `git ...` and `ccpr ...` spans, and the
+    commands after `&&` in a `cd <worktree> && ...` span, placeholders filled in.
     """
     commands = []
     for span in _CODE_SPAN.findall(BUILD_MD.read_text(encoding="utf-8")):
@@ -44,7 +44,7 @@ def _build_md_commands():
             continue
         for part in span.split(" && "):
             part = _PLACEHOLDER.sub("x", part.strip())
-            if part.startswith(("git ", "cd ")):
+            if part.startswith(("git ", "cd ", "ccpr ")):
                 commands.append(part)
     return commands
 
@@ -82,7 +82,22 @@ def test_every_git_command_of_build_md_is_allowed(command):
         "git worktree prune",
         "git worktree lock x",
         "git -C x push",
-        "git -C x status",
+        "git -C x push origin main",
+        "git -C x reset --hard",
+        "git -C x reset --hard HEAD~1",
+        "git -C x clean -fd",
+        "git -C x config user.name x",
+        "git -C x config --global x y",
+        "git -C x branch -D item/x",
+        "git -C x worktree prune",
+        "git -C x merge item/x",
+        "git -C x rebase main",
+        "git -C x checkout main",
+        "git -C x statusx",
+        "git rebase main",
+        "git branch --list",
+        "git worktree add x y",
+        "git worktree list",
         "git checkout main",
         "git stash",
         "git diffx",
@@ -113,3 +128,19 @@ def test_the_ccpr_command_and_cd_are_allowed():
 
     for command in ("ccpr item resolve x", "ccpr sprint next-item", "cd ../project.worktrees/x"):
         assert _allowed(command, rules), command
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git -C x status",
+        "git -C x status --short",
+        "git -C ../proj.worktrees/IC-1 add src/a.py tests/test_a.py",
+        "git -C x commit -m 'fix: x'",
+        "git -C x diff main...item/x",
+        "git -C x log main..item/x",
+    ],
+)
+def test_the_worktree_git_forms_of_the_step_4_briefing_are_allowed(command):
+    assert _allowed(command, sprintrun.allowed_tools("pytest -q")), command
+
