@@ -179,3 +179,33 @@ def test_a_worktree_recipe_in_a_project_without_a_config_file_makes_the_worktree
 
     assert result.returncode == 0, result.stderr
     assert _wt(root, json.loads(result.stdout)["run"]).is_dir()
+
+
+WORKTREE_BASE_KEYS = ("worktree_iteration_content_base", "worktree_run_content_base")
+
+
+def _run_file_keys(root, run_id):
+    text = (root / ".ccpr-state" / "runs" / f"{run_id}.md").read_text(encoding="utf-8")
+    return [key for key in WORKTREE_BASE_KEYS if f"{key}:" in text]
+
+
+def test_runs_start_and_runs_print_no_worktree_base_keys_though_the_run_file_holds_them(tmp_path):
+    root = _project(tmp_path)
+
+    started = _start(root)
+
+    assert _run_file_keys(root, started["run"]) == list(WORKTREE_BASE_KEYS)
+    assert not [key for key in WORKTREE_BASE_KEYS if key in started]
+    listed = json.loads(run_ccpr(root, "runs", "--json").stdout)["open"]
+    assert not [key for run in listed for key in WORKTREE_BASE_KEYS if key in run]
+
+
+def test_status_prints_no_worktree_base_keys_or_lines(tmp_path):
+    root = _project(tmp_path)
+    _start(root)
+
+    as_json = run_ccpr(root, "status", "--json")
+    plain = run_ccpr(root, "status")
+
+    assert not [key for key in WORKTREE_BASE_KEYS if key in as_json.stdout or key in plain.stdout]
+    assert "content_base" not in plain.stdout

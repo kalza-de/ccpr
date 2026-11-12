@@ -158,6 +158,12 @@ class RunState:
     # True when the run builds in its own git worktree (`worktree: true` in its recipe); the
     # field is left out of the run file while False, since older loaders reject unknown fields.
     worktree: bool = False
+    # For a run in a worktree: the content tree hash of the worktree (same kind as the two content
+    # bases above) recorded at the same moments. `unchanged` and `read-only` compare the worktree
+    # against them; None for a run without a worktree and in a run file written before they existed,
+    # which fails those checks closed. Left out of the run file while None.
+    worktree_iteration_content_base: str | None = None
+    worktree_run_content_base: str | None = None
 
     # The old text/due `conditions` list is rejected hard, no migration
     # shim: `deferred_items` replaces it and the shapes don't convert.

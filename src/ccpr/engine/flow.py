@@ -28,7 +28,7 @@ from pathlib import Path
 
 from ..schema.run import Decision
 from ..text_safety import sanitize_for_terminal
-from . import artifact_paths, gitops, readonly, runs
+from . import artifact_paths, gitops, readonly, runs, worktrees
 
 _REPEAT_OPTIONS = ("next-iteration", "phase-complete")
 DISCARD_SPRINT = "discard-sprint"  # offered besides `_REPEAT_OPTIONS` while the run has a sprint branch
@@ -385,15 +385,21 @@ def _repeat_decision(run_state):
     )
 
 
-def _fresh_phase_state(project_root, run_id, entry, iteration):
+def _fresh_phase_state(project_root, run_state, entry, iteration):
     """The run-state fields that define a freshly entered phase iteration: no
     steps done, no outcome, no gate passed, a fresh attempt budget, and the
-    baselines taken now. The one place that says what "fresh" means, shared by
-    advancing to the next phase and by starting the next iteration.
+    baselines taken now (also the worktree's, for a run in one). The one place
+    that says what "fresh" means, shared by advancing to the next phase and by
+    starting the next iteration.
     """
+    run_id = run_state.run
     read_only_baseline = _read_only_baseline_for(project_root, entry)
     content_base = read_only_baseline.tree if read_only_baseline else readonly.compute_content_base(project_root)
     readonly.pin(project_root, run_id, content_base)
+    worktree_base = None
+    if run_state.worktree:
+        worktree_base = readonly.compute_content_base(worktrees.run_worktree_path(project_root, run_id))
+        readonly.pin(project_root, run_id, worktree_base)
     return dict(
         iteration=iteration,
         sprint=None,
@@ -405,6 +411,7 @@ def _fresh_phase_state(project_root, run_id, entry, iteration):
         read_only_baseline=read_only_baseline,
         iteration_base=gitops.rev_parse_head(project_root),
         iteration_content_base=content_base,
+        worktree_iteration_content_base=worktree_base,
     )
 
 
@@ -492,7 +499,7 @@ def gate_passed(resolution, project_root, run_id, *, work_items_config=None, las
         "gate-pass",
         f"phase: {run_state.phase} -> {next_entry.use}",
         phase=next_entry.use,
-        **_fresh_phase_state(project_root, run_id, next_entry, 0),
+        **_fresh_phase_state(project_root, run_state, next_entry, 0),
         **recorded,
     )
 
@@ -825,7 +832,7 @@ def _record_repeat_decision(resolved, project_root, run_id, run_state, decision,
             "decision",
             f"decision: {decision_id} -> {option}\niteration: {next_iteration}",
             decisions=new_decisions,
-            **_fresh_phase_state(project_root, run_id, entry, next_iteration),
+            **_fresh_phase_state(project_root, run_state, entry, next_iteration),
         )
 
     # Only `phase-complete` is left: `discard-sprint` and `next-iteration` returned above.
@@ -850,5 +857,5 @@ def _record_repeat_decision(resolved, project_root, run_id, run_state, decision,
         f"decision: {decision_id} -> {option}\nphase: {run_state.phase} -> {next_entry.use}",
         decisions=new_decisions,
         phase=next_entry.use,
-        **_fresh_phase_state(project_root, run_id, next_entry, 0),
+        **_fresh_phase_state(project_root, run_state, next_entry, 0),
     )

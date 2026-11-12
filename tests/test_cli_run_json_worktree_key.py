@@ -59,3 +59,16 @@ def test_a_run_in_a_worktree_prints_the_worktree_path(tmp_path, command, recipe)
     printed = command(root)
 
     assert Path(printed["worktree"]).resolve() == worktree_of(root, run_id).resolve()
+
+
+WORKTREE_BASE_KEYS = ("worktree_iteration_content_base", "worktree_run_content_base")
+
+
+@pytest.mark.parametrize("command, recipe", [(_bind, "planning-later"), (_sprint_start, "sprint-loop")])
+def test_a_run_in_a_worktree_prints_no_worktree_base_keys(tmp_path, command, recipe):
+    root = _project_with_worktree_recipes(tmp_path)
+    _start(root, f"{recipe}-wt")
+
+    printed = command(root)
+
+    assert not [key for key in WORKTREE_BASE_KEYS if key in printed]

@@ -155,11 +155,13 @@ def _relative_to_project(path, project_root):
 
 
 _EITHER_OF_THE_TWO_VERSION_FIELDS = ("ccpr_version", "ccpr_ref")
+_WORKTREE_BASE_FIELDS = ("worktree_iteration_content_base", "worktree_run_content_base")
 
 
 def _frontmatter_yaml_text(run_state):
     """The frontmatter of `run_state`; of `ccpr_version` and `ccpr_ref` only the one that is set,
-    and `worktree` only for a run that builds in a worktree (older loaders reject unknown fields).
+    and `worktree` and its content bases only for a run that builds in a worktree (older loaders reject
+    unknown fields).
     """
     data = dump_dataclass(run_state)
     for field in _EITHER_OF_THE_TWO_VERSION_FIELDS:
@@ -167,6 +169,9 @@ def _frontmatter_yaml_text(run_state):
             del data[field]
     if not data["worktree"]:
         del data["worktree"]
+    for field in _WORKTREE_BASE_FIELDS:
+        if data[field] is None:
+            del data[field]
     return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
 
 
@@ -327,20 +332,20 @@ def _create_run_file(runs_dir, recipe_id, build_state, max_attempts=50, *, prepa
     exist, and two concurrent `start()` calls can never claim the same id.
     Returns `(run_state, path)`.
 
-    `prepare(run_id)`, when given, runs for the chosen id before its file is created and returns
-    an `undo()`; the file is created only once it returned. `undo` is called when the file could
-    not be created (the id was taken meanwhile, or the creation raised; the error then stays the
-    one raised).
+    `prepare(run_id)`, when given, runs for the chosen id before the state is built and its file is
+    created, and returns an `undo()`; so `build_state` can see what `prepare` made. `undo` is called
+    when the state is invalid or the file could not be created (the id was taken meanwhile, or the
+    creation raised; the error then stays the one raised).
     """
     for _ in range(max_attempts):
         run_id = f"{recipe_id}-{secrets.token_hex(2)}"
         path = runs_dir / f"{run_id}.md"
         if path.exists():
             continue
-        run_state = build_state(run_id)
-        _validate(run_state)
         undo = _nothing_to_undo if prepare is None else prepare(run_id)
         try:
+            run_state = build_state(run_id)
+            _validate(run_state)
             claimed = atomic.create_exclusive(path, _render(run_state, ""))
         except BaseException as error:
             _undo_without_hiding(error, undo)
@@ -672,25 +677,40 @@ def start(
             iteration_content_base=content_base,
             run_content_base=content_base,
             worktree=resolved.recipe.worktree,
+            worktree_iteration_content_base=worktree_base,
+            worktree_run_content_base=worktree_base,
         )
 
     # A run in a worktree gets it before its run file is written: the file is the commitment, so a
     # refusal or a failing setup leaves no run behind, and the run id (chosen by
     # `_create_run_file`) names the worktree and its branch.
     created_worktree = None
+    worktree_base = None
 
     def prepare_worktree(run_id):
-        nonlocal created_worktree
+        nonlocal created_worktree, worktree_base
         created = worktrees.create_run_worktree(project_root, run_id, setup_command)
         created_worktree = created
-        return lambda: worktrees.remove_run_worktree(project_root, created)
+
+        def undo():
+            worktrees.remove_run_worktree(project_root, created)
+
+        try:
+            # After the setup, so what the setup made is not a change a gate later finds.
+            worktree_base = readonly.compute_content_base(created.worktree)
+        except BaseException as error:
+            _undo_without_hiding(error, undo)
+            raise
+        return undo
 
     run_state, path = _create_run_file(
         runs_dir, recipe_id, build_state, prepare=prepare_worktree if resolved.recipe.worktree else None
     )
     run_id = run_state.run
     try:
-        readonly.pin(project_root, run_id, content_base)
+        for tree in (content_base, worktree_base):
+            if tree is not None:
+                readonly.pin(project_root, run_id, tree)
         relative_path = _relative_to_project(path, project_root)
         gitops.commit_only(project_root, relative_path, f"chore(ccpr): {run_id} start")
     except BaseException as error:  # incl. an interrupt: a run that was never committed must not linger

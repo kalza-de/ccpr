@@ -397,6 +397,20 @@ def test_content_bases_round_trip():
     assert instance.run_content_base == "b" * 40
 
 
+def test_worktree_content_bases_default_to_none_and_round_trip():
+    default, issues = load_dataclass(VALID, RunState)
+    assert issues == []
+    assert default.worktree_iteration_content_base is None
+    assert default.worktree_run_content_base is None
+
+    data = {**VALID, "worktree_iteration_content_base": "a" * 40, "worktree_run_content_base": "b" * 40}
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.worktree_iteration_content_base == "a" * 40
+    assert instance.worktree_run_content_base == "b" * 40
+
+
 def test_work_item_defaults_to_none():
     instance, issues = load_dataclass(VALID, RunState)
 
