@@ -951,8 +951,8 @@ install in it imports the main checkout's `src/`.
 after the command, `hash` and `subject`, oldest first) and `setup` (`null`
 without `commands.setup`, else `command` and `status` `ok`). Exit `0` only when
 the worktree is ready and the setup, if any, succeeded; `1` refused or failed;
-`2` usage error. It writes only into `<project>.worktrees/` and the git
-directory.
+`2` usage error. ccpr itself writes only into `<project>.worktrees/` and the git
+directory; what `commands.setup` writes is up to that command.
 
 ### `ccpr sprint run`
 

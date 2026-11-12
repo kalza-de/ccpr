@@ -248,7 +248,10 @@ def test_commands_describes_output_and_exit_codes():
 
 
 def test_commands_says_where_it_writes():
-    assert "It writes only into `<project>.worktrees/` and the git directory." in _section(COMMANDS, SECTION)
+    assert (
+        "ccpr itself writes only into `<project>.worktrees/` and the git directory; "
+        "what `commands.setup` writes is up to that command."
+    ) in _section(COMMANDS, SECTION)
 
 
 def test_commands_lists_the_command_for_the_orchestrator_and_says_it_has_no_run_flag():
