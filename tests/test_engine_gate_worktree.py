@@ -599,3 +599,14 @@ def test_fresh_head_of_a_run_without_a_worktree_is_still_compared_with_the_proje
     result = _fresh_head(resolution, project, state)
     assert result.status == "fail"
     assert "the project's HEAD" in result.detail
+
+
+def test_fresh_head_without_a_run_state_is_compared_with_the_projects_head(project):
+    from ccpr.engine import gate
+
+    criterion = ArtifactCriterion(type="artifact", path="report.md", fresh_head=True)
+    _write_report(project, gitops.rev_parse_head(project))
+
+    result = gate._evaluate_artifact("exit[0]", criterion, project, None, run_state=None)
+
+    assert result.status == "pass"

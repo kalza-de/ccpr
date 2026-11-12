@@ -112,7 +112,7 @@ def test_status_of_a_worktree_run_fails_clearly_on_a_detached_head_of_the_main_c
 
     result = run_ccpr(root, "status", "--run", run_id)
 
-    assert result.returncode != 0
+    assert result.returncode == 1
     assert "detached HEAD" in result.stderr
     assert "Traceback" not in result.stderr
 
@@ -125,7 +125,7 @@ def test_status_of_a_worktree_run_fails_clearly_when_the_run_branch_is_gone(tmp_
 
     result = run_ccpr(root, "status", "--run", run_id)
 
-    assert result.returncode != 0
+    assert result.returncode == 1
     assert f"run/{run_id}" in result.stderr and "does not exist" in result.stderr
     assert "Traceback" not in result.stderr
 
