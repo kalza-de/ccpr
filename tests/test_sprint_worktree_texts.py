@@ -152,7 +152,7 @@ def test_build_step_4_denied_words_are_exactly_the_deny_list_subcommands():
 def test_build_step_5_briefs_every_fix_with_step_4s_git_form_and_commit_rule():
     assert (
         "Brief every fix (a review round, red tests, a rejection) with step 4's git form "
-        "(`git -C <worktree> ...`, never `cd <worktree> && git ...`) and its commit rule." in _build_step(5)
+        "(`git -C <worktree> status`, never `cd <worktree> && git status`) and its commit rule." in _build_step(5)
     )
 
 
