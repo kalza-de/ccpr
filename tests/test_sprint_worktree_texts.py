@@ -112,41 +112,108 @@ def test_build_step_4_stages_by_explicit_path_and_checks_status_in_the_git_c_for
     assert "`git add <paths>`" not in step
 
 
-_DENIED_WORDS = (
-    "`push`, `reset`, `clean`, `config`, `checkout`, `restore`, `switch`, `branch -D`, `worktree prune`, "
-    "`rebase`, `merge`, `remote`, `fetch`, `pull`, `gc`, `update-ref` or `filter-branch`"
-)
+def test_build_step_4_no_longer_has_the_deny_list_workarounds():
+    step = _build_step(4)
 
-
-def test_build_step_4_denies_any_argument_that_is_exactly_a_listed_word_not_only_a_commit_message():
+    for removed in ("deny list", "denied", "./<path>", "commit-msg", "-F ", "multi-line"):
+        assert removed not in step, removed
     assert (
-        f"An argument that is exactly one of the words {_DENIED_WORDS} is denied by the runner's deny list, "
-        "a commit message word as well as a path." in _build_step(4)
+        "build only this item's acceptance criteria and add no scope. It reports back, with any question, in its result."
+        in step
     )
 
 
-def test_build_step_4_writes_a_path_that_is_a_denied_word_as_dot_slash_path():
-    assert "Write such a path as `./<path>` (`git -C <worktree> add ./config`)." in _build_step(4)
+def test_build_md_names_no_deny_list():
+    assert "deny list" not in " ".join(BUILD_MD.read_text(encoding="utf-8").split())
 
 
-def test_build_step_4_writes_a_commit_message_with_a_denied_word_to_a_file_next_to_the_worktree():
+def _before_step(number):
+    text = " ".join(BUILD_MD.read_text(encoding="utf-8").split())
+    block = text[text.index("## Before each item") : text.index("## For each item")]
+    parts = re.split(r" (?=\d\. )", block)
+    return next(part for part in parts if part.startswith(f"{number}. "))
+
+
+def test_build_md_says_the_prompt_names_both_paths_and_every_git_command_names_its_directory():
+    text = _flat(BUILD_MD)
+
     assert (
-        "Write such a commit message with the Write tool to `<worktree>.commit-msg` (the file next to the "
-        "worktree, `../<project-folder>.worktrees/<id>.commit-msg`) and commit with "
-        "`git -C <worktree> commit -F <worktree>.commit-msg`, or write it as a multi-line message." in _build_step(4)
+        "**Every git command names its directory.** The sprint runner's prompt names two absolute paths, "
+        "`<project root>` (the main checkout) and `<worktree>` (the item's worktree), and the runner allows git "
+        "only in the form `git -C <project root> ...` and `git -C <worktree> ...`." in text
     )
 
 
-def test_build_step_4_leaves_the_commit_message_file_where_it_is_because_it_lies_outside_the_repository():
-    assert "Leave the `<id>.commit-msg` file where it is; it lies outside the repository." in _build_step(4)
+def test_build_md_says_main_checkout_git_is_project_root_worktree_git_is_worktree_and_none_is_bare():
+    assert (
+        "So every git command in the main checkout runs as `git -C <project root> ...`, every one in the "
+        "worktree as `git -C <worktree> ...`, and none as a bare `git ...`: a bare command follows the "
+        "session's working directory, which step 6's `cd` moves into the worktree." in _flat(BUILD_MD)
+    )
 
 
-def test_build_step_4_denied_words_are_exactly_the_deny_list_subcommands():
-    from ccpr.engine import sprintrun
+def test_build_md_says_what_the_project_root_is_without_the_runner():
+    assert "Without the runner, `<project root>` is the path of the main checkout." in _flat(BUILD_MD)
 
-    words = re.search(r"one of the words (.*?) is denied by", _build_step(4)).group(1)
 
-    assert re.findall(r"`([^`]+)`", words) == list(sprintrun._DENIED_GIT_C_SUBCOMMANDS)
+def test_build_before_step_1_checks_the_main_checkout_with_git_c_project_root():
+    step = _before_step(1)
+
+    assert "`git -C <project root> branch --show-current` names a branch" in step
+    assert "`git -C <project root> status` shows no changes" in step
+
+
+def test_build_before_step_2_checks_a_leftover_branch_with_git_c_project_root():
+    assert (
+        "(`git -C <project root> branch --merged` also lists a fresh branch with no commits of its own; "
+        'a branch counts as merged only if `git -C <project root> log --merges --grep "(<id>)" --oneline` '
+        "finds its merge commit)." in _before_step(2)
+    )
+
+
+def test_build_step_5_hands_the_reviewer_the_diff_and_log_of_the_project_root():
+    assert (
+        "Brief `code-reviewer` with the output of `git -C <project root> diff <integration-branch>...item/<id>` "
+        "and the commit list `git -C <project root> log <integration-branch>..item/<id>` (it has no shell)."
+        in _build_step(5)
+    )
+
+
+def test_build_step_7_runs_the_protected_path_check_in_the_project_root():
+    step = _build_step(7)
+
+    assert (
+        "first the protected-path check: "
+        "`git -C <project root> diff --name-only <integration-branch>...item/<id>` must list nothing under" in step
+    )
+    assert (
+        'Phrase the question as "the branch touches protected paths; see '
+        '`git -C <project root> diff --name-only <integration-branch>...item/<id>`".' in step
+    )
+
+
+def test_build_step_7_merges_in_the_project_root_and_aborts_a_conflict_there():
+    step = _build_step(7)
+
+    assert (
+        "Then, in the main checkout run "
+        '`git -C <project root> merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>`' in step
+    )
+    assert "On a conflict run `git -C <project root> merge --abort`, ask" in step
+
+
+def test_build_step_7_removes_the_worktree_and_deletes_the_branch_from_the_project_root():
+    assert (
+        "Then `git -C <project root> worktree remove --force <worktree>` (build output may be left in it) "
+        "and `git -C <project root> branch -d item/<id>`." in _build_step(7)
+    )
+
+
+def test_build_step_9_commits_the_sprint_document_with_git_c_project_root():
+    assert (
+        "(`git -C <project root> add docs/project/sprint.md`, then "
+        '`git -C <project root> commit -m "docs: sprint record for <id>" -- docs/project/sprint.md`)' in _build_step(9)
+    )
 
 
 def test_build_step_5_briefs_every_fix_with_step_4s_git_form_and_commit_rule():
@@ -164,35 +231,73 @@ def test_build_steps_6_and_7_send_red_tests_and_a_rejection_to_the_fix_of_step_5
 # -- commands.md: the runner's allow-list --------------------------------------
 
 
-def test_commands_handbook_names_the_deny_list_that_wins_over_the_allow_list():
+def _runner_paragraph():
+    text = _flat(HANDBOOK / "commands.md")
+    start = text.index("Each session is a headless `claude -p` run")
+    return text[start : text.index("A session may also read, and only read", start)]
+
+
+def test_commands_handbook_names_exact_path_rules_with_no_star_before_a_subcommand():
+    paragraph = _runner_paragraph()
+
+    assert (
+        "an allow-list built per session, in which every git rule names an exact directory, "
+        "`git -C <path> <subcommand>`, and none has a `*` before the subcommand (Claude Code's `*` spans "
+        "several words, so `git -C * status` would also match `git -C <dir> -c <option> status`)." in paragraph
+    )
+    assert "Each rule is allowed bare and with arguments." in paragraph
+
+
+def test_commands_handbook_lists_the_rules_of_an_item_session():
+    assert (
+        "An item session gets `ccpr`, `git -C <worktree>` with `status`, `add`, `commit`, `diff` or `log`, "
+        "`git -C <project root>` with `status`, `diff`, `log`, `add`, `commit`, `merge`, `branch --merged`, "
+        "`branch --show-current`, `branch -d` or `worktree remove`, `cd` and the project's test command."
+        in _runner_paragraph()
+    )
+
+
+def test_commands_handbook_lists_the_rules_of_the_closing_session():
+    assert (
+        "The closing session gets `ccpr` and read-only git on the project root: `git -C <project root>` with "
+        "`status`, `log` or `diff`, no worktree rule and no writing git." in _runner_paragraph()
+    )
+
+
+def test_commands_handbook_says_why_there_is_no_bare_git_rule():
+    assert (
+        "There is no bare `git ...` rule, because a bare command follows the session's working directory, "
+        "which `cd <worktree> && <tests>` moves." in _runner_paragraph()
+    )
+
+
+def test_commands_handbook_says_a_symlinked_path_gets_a_rule_for_its_realpath_too():
+    assert (
+        "A path that is reached through a symlink (`/tmp` is `/private/tmp` on macOS) gets a rule for the path "
+        "as the runner has it and for its realpath." in _runner_paragraph()
+    )
+
+
+def test_commands_handbook_says_the_paths_are_not_escaped():
+    assert (
+        "Paths are put into the rules unescaped, so a path with glob characters, a comma or a parenthesis may "
+        "leave a rule not matching and the session parked." in _runner_paragraph()
+    )
+
+
+def test_commands_handbook_says_the_prompt_names_the_exact_paths():
+    assert (
+        "The prompt names the exact project root (and, in an item session, the exact worktree) and says every "
+        "git command runs as `git -C <that path> ...`." in _runner_paragraph()
+    )
+
+
+def test_commands_handbook_no_longer_describes_a_deny_list():
     text = _flat(HANDBOOK / "commands.md")
 
-    assert (
-        "The runner also passes a deny list (`--disallowedTools`) for the destructive and outward git "
-        "subcommands in the `git -C <worktree>` form: `push`, `reset`, `clean`, `config`, `checkout`, "
-        "`restore`, `switch`, `branch -D`, `worktree prune`, `rebase`, `merge`, `remote`, `fetch`, `pull`, "
-        "`gc`, `update-ref` and `filter-branch`, each bare and with arguments." in text
-    )
-    assert (
-        "A deny rule wins over an allow rule, because Claude Code's `*` spans several words and "
-        "`git -C * status` alone would also match `git -C <worktree> push status`." in text
-    )
-    assert (
-        "Known false positive: any argument that is exactly one of these words is denied, a commit message "
-        "word as well as a path." in text
-    )
-    assert "A path is written as `./<path>` (`git -C <worktree> add ./config`)." in text
-    assert "A commit message is written with `git -C <worktree> commit -F <file>` or as a multi-line message." in text
-    assert "The `<id>.commit-msg` file next to the worktree is left there; it lies outside the repository." in text
-
-
-def test_commands_handbook_names_git_c_worktree_for_the_item_worktree_in_the_allow_list():
-    assert (
-        "the git forms the build step uses (in the item worktree `git -C <worktree>` with `status`, `add`, "
-        "`commit`, `diff` or `log` only; no `git push`, `reset`, `clean`, `config`, `branch -D` or "
-        "`worktree prune`, with or without `-C`), `cd` and the project's test command."
-        in _flat(HANDBOOK / "commands.md")
-    )
+    assert "--disallowedTools" not in text
+    assert "deny list" not in text
+    assert "commit-msg" not in text
 
 
 # -- storage.md section D ---------------------------------------------------

@@ -168,78 +168,78 @@ def unattended_step(resolution, project_root, run_id):
 
 
 # Exactly the command forms `src/ccpr/data/phases/p5-sprint/build.md` uses, no wider (a test derives the
-# commands from build.md and checks every one is covered, that every rule here is used by one, and that
-# push, reset, clean, config, `branch -D` and `worktree prune` are not allowed, with or without `-C`).
-# `*` as in `claude --help`: `Bash(git diff *)`. A git command in an item worktree runs as `git -C <worktree> ...`,
-# allowed per subcommand, never as a blanket `git -C`. The allow list alone does not limit git: Claude Code's `*`
-# spans several words, so `git -C * status` also matches `git -C <worktree> push status ...`; `_DENIED_GIT_C_SUBCOMMANDS`
-# is passed as `--disallowedTools`, which wins over an allow rule.
-_ALLOWED_COMMANDS = (
-    "ccpr",
-    "git status",
-    "git diff",
-    "git log",
-    "git add",
-    "git commit",
-    "git merge",
-    "git branch --merged",
-    "git branch --show-current",
-    "git branch -d",
-    "git worktree remove",
-    "git -C * status",
-    "git -C * add",
-    "git -C * commit",
-    "git -C * diff",
-    "git -C * log",
-    # `cd <worktree> && <commands.tests>`, a command that is not git: Claude Code blocks a `cd` before a
-    # version-control command whatever the rules, so no git command runs after a `cd`
-    "cd",
-)
-
-
-_DENIED_GIT_C_SUBCOMMANDS = (
-    "push",
-    "reset",
-    "clean",
-    "config",
-    "checkout",
-    "restore",
-    "switch",
-    "branch -D",
-    "worktree prune",
-    "rebase",
+# commands from build.md and checks every one is covered, that every rule is used by one, and that push,
+# reset, clean, config, `branch -D` and `worktree prune` are not allowed). Every git rule names an exact
+# directory, `git -C <path> <subcommand>`, never a `*` before the subcommand: Claude Code's `*` spans several
+# words, so `git -C * status` would also match `git -C <dir> -c <option> status` and `git -C <dir> push
+# status ...`. A bare `git ...` follows the session's working directory, which `cd <worktree> && <tests>`
+# moves, so no bare git rule exists.
+_WORKTREE_GIT = ("status", "add", "commit", "diff", "log")
+_PROJECT_GIT = (
+    "status",
+    "diff",
+    "log",
+    "add",
+    "commit",
     "merge",
-    "remote",
-    "fetch",
-    "pull",
-    "gc",
-    "update-ref",
-    "filter-branch",
+    "branch --merged",
+    "branch --show-current",
+    "branch -d",
+    "worktree remove",
 )
+_CLOSING_PROJECT_GIT = ("status", "log", "diff")
 
 
-def disallowed_tools():
-    """The `--disallowedTools` rules of a runner session: the destructive and outward git
-    subcommands in the `git -C <worktree>` form, each bare and with arguments. A deny rule
-    wins over an allow rule, which closes the `git -C * status` match of
-    `git -C <worktree> push status ...`. Known false positive: a commit message that
-    contains such a word is denied; the build step has it committed with `-F <file>`.
+def item_worktree(project_root, item_id):
+    """The path of an item's worktree as the runner names it to the session: next to the project
+    root as given (see `worktrees_dir` for the resolved form the engine creates it at).
     """
-    return [rule for sub in _DENIED_GIT_C_SUBCOMMANDS for rule in (f"Bash(git -C * {sub})", f"Bash(git -C * {sub} *)")]
+    root = Path(os.path.abspath(project_root))
+    return str(root.parent / f"{root.name}.worktrees" / item_id)
 
 
-def allowed_tools(test_command=None):
+def _path_forms(path):
+    """The path as given (made absolute) and, when it differs, its `os.path.realpath`."""
+    plain = os.path.abspath(path)
+    return list(dict.fromkeys((plain, os.path.realpath(plain))))
+
+
+def _git_rules(path, subcommands):
+    return [
+        f"Bash(git -C {form} {sub}{suffix})"
+        for form in _path_forms(path)
+        for sub in subcommands
+        for suffix in ("", " *")
+    ]
+
+
+def allowed_tools(project_root, worktree=None, test_command=None):
     """The `--allowedTools` rules of a runner session, and nothing the session
     could not do without: a headless `claude -p` cannot ask, so a Bash command no
     rule allows is denied (and becomes a question in the ticket). Scoped to the
     sessions the runner starts; no project setting changes. Each command is
-    allowed bare and with arguments. The test command runs as
-    `cd <worktree> && <commands.tests>`.
+    allowed bare and with arguments.
+
+    An item session (`worktree` given) gets `ccpr`, `git -C <worktree>` for
+    `status`, `add`, `commit`, `diff` and `log`, `git -C <project root>` for the
+    main checkout steps of build.md, `cd` and the test command (run as
+    `cd <worktree> && <commands.tests>`). The closing session (no `worktree`)
+    gets `ccpr` and `git -C <project root> status|log|diff` only.
+
+    Each path gets a rule as given and, when it differs, for its realpath (a path
+    may be reached through a symlink, as `/tmp` on macOS). The paths are put into
+    the rules verbatim: a path with glob characters (`*`, `?`, `[`), a comma or a
+    parenthesis is not escaped (Claude Code documents no escape syntax), so such a
+    path may leave the rules not matching and the session parked.
     """
-    commands = list(_ALLOWED_COMMANDS)
+    rules = ["Bash(ccpr)", "Bash(ccpr *)"]
+    if worktree is None:
+        return rules + _git_rules(project_root, _CLOSING_PROJECT_GIT)
+    rules += _git_rules(worktree, _WORKTREE_GIT) + _git_rules(project_root, _PROJECT_GIT)
+    commands = ["cd"]
     if test_command and test_command.strip():
         commands.append(test_command.strip())
-    return [rule for command in commands for rule in (f"Bash({command})", f"Bash({command} *)")]
+    return rules + [rule for command in commands for rule in (f"Bash({command})", f"Bash({command} *)")]
 
 
 def source_read_rules(resolution, project_root):
@@ -452,19 +452,23 @@ def _branch_note(project_root, item_id, start_branch):
     return f"branch {branch} exists with no commits of its own"
 
 
-def _item_prompt(run_id, info, item_id):
+def _item_prompt(run_id, info, item_id, project_root):
     return (
         f"Sprint run {run_id}, step {info.id}. Follow the step file {info.document} for exactly one item: {item_id}. "
         "Do that item, record it as the step file says, and stop. Do not look for another item and do not mark the "
-        f"step done."
+        f"step done. The project root is {os.path.abspath(project_root)} and the worktree of the item is "
+        f"{item_worktree(project_root, item_id)}; every git command runs as `git -C <that path> ...`, "
+        "the project root for the main checkout and the worktree for the item's code."
     )
 
 
-def _final_prompt(run_id, info):
+def _final_prompt(run_id, info, project_root):
     return (
         f"Sprint run {run_id}, step {info.id}. `ccpr sprint next-item` reports nothing pickable. Complete the step as "
         f'the step file {info.document} describes under "Done": record the sprint document sections if no item was '
-        f"built and run `ccpr step done {info.id}`. Do not build any item."
+        f"built and run `ccpr step done {info.id}`. Do not build any item. The project root is "
+        f"{os.path.abspath(project_root)}; the only git commands allowed are `git -C {os.path.abspath(project_root)} "
+        "status`, `log` and `diff`."
     )
 
 
@@ -569,16 +573,15 @@ def run_sprint(
         session.bind(project_root, session_id, run_id)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
         log_path = logs / f"{stamp}-{label}.log"
+        worktree = None if item == FINAL_SESSION else item_worktree(project_root, item)
         argv = [
             claude_bin,
             "-p",
             "--permission-mode",
             "acceptEdits",
             "--allowedTools",
-            *allowed_tools(test_command),
+            *allowed_tools(project_root, worktree, test_command),
             *source_read_rules(resolution, project_root),
-            "--disallowedTools",
-            *disallowed_tools(),
             "--add-dir",
             str(worktrees),
             "--session-id",
@@ -631,7 +634,9 @@ def run_sprint(
             questions_before = len(itemflow.section_entries(picked.item.body, itemflow.QUESTIONS_HEADING))
             head_before = gitops.rev_parse_head(project_root)
             say(f"{item_id}: starting a session")
-            code, log_path = start_session(item_id, _item_prompt(run_id, info, item_id), item_id, head_before)
+            code, log_path = start_session(
+                item_id, _item_prompt(run_id, info, item_id, project_root), item_id, head_before
+            )
             say(f"{item_id}: session ended (exit {code}); log: {log_path}")
 
             current_item = None
@@ -681,7 +686,7 @@ def run_sprint(
 
         say("nothing pickable: starting the closing session")
         head_before = gitops.rev_parse_head(project_root)
-        code, log_path = start_session("final", _final_prompt(run_id, info), FINAL_SESSION, head_before)
+        code, log_path = start_session("final", _final_prompt(run_id, info, project_root), FINAL_SESSION, head_before)
         say(f"closing session ended (exit {code}); log: {log_path}")
         unsafe = stop_if_unsafe(log_path, head_before)
         session_checked()

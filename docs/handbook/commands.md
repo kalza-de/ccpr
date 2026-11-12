@@ -989,23 +989,25 @@ refuses with `the main checkout is on '<current>', the runner started on
 marker it cannot read or parse is refused too, naming the file.
 
 Each session is a headless `claude -p` run in the project root with
-`--permission-mode acceptEdits` (never a bypass mode), an allow-list limited to
-`ccpr`, the git forms the build step uses (in the item worktree
-`git -C <worktree>` with `status`, `add`, `commit`, `diff` or `log` only; no
-`git push`, `reset`, `clean`, `config`, `branch -D` or `worktree prune`, with or
-without `-C`), `cd` and the project's test command.
-The runner also passes a deny list (`--disallowedTools`) for the destructive and
-outward git subcommands in the `git -C <worktree>` form: `push`, `reset`,
-`clean`, `config`, `checkout`, `restore`, `switch`, `branch -D`, `worktree
-prune`, `rebase`, `merge`, `remote`, `fetch`, `pull`, `gc`, `update-ref` and
-`filter-branch`, each bare and with arguments. A deny rule wins over an allow
-rule, because Claude Code's `*` spans several words and `git -C * status` alone
-would also match `git -C <worktree> push status`. Known false positive: any
-argument that is exactly one of these words is denied, a commit message word as
-well as a path. A path is written as `./<path>` (`git -C <worktree> add
-./config`). A commit message is written with `git -C <worktree> commit -F
-<file>` or as a multi-line message. The `<id>.commit-msg` file next to the
-worktree is left there; it lies outside the repository.
+`--permission-mode acceptEdits` (never a bypass mode) and an allow-list built
+per session, in which every git rule names an exact directory,
+`git -C <path> <subcommand>`, and none has a `*` before the subcommand (Claude
+Code's `*` spans several words, so `git -C * status` would also match
+`git -C <dir> -c <option> status`). Each rule is allowed bare and with
+arguments. An item session gets `ccpr`, `git -C <worktree>` with `status`,
+`add`, `commit`, `diff` or `log`, `git -C <project root>` with `status`, `diff`,
+`log`, `add`, `commit`, `merge`, `branch --merged`, `branch --show-current`,
+`branch -d` or `worktree remove`, `cd` and the project's test command. The
+closing session gets `ccpr` and read-only git on the project root: `git -C
+<project root>` with `status`, `log` or `diff`, no worktree rule and no
+writing git. There is no bare `git ...` rule, because a bare command follows the
+session's working directory, which `cd <worktree> && <tests>` moves. A path that
+is reached through a symlink (`/tmp` is `/private/tmp` on macOS) gets a rule for
+the path as the runner has it and for its realpath. Paths are put into the
+rules unescaped, so a path with glob characters, a comma or a parenthesis may
+leave a rule not matching and the session parked. The prompt names the exact
+project root (and, in an item session, the exact worktree) and says every git
+command runs as `git -C <that path> ...`.
 A session may also read, and only read, the directories the recipe steps come
 from when they lie outside the project (the ccpr data directory,
 `recipe_sources` entries) and, for a directory reached through a symlink, the

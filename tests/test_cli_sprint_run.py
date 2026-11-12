@@ -124,14 +124,61 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
     assert argv[:3] == ["-p", "--permission-mode", "acceptEdits"]
     assert "--add-dir" in argv and argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
     # every variadic flag is closed by the next flag, and the prompt follows `--`
-    tools = argv[argv.index("--allowedTools") + 1 : argv.index("--disallowedTools")]
-    denied = argv[argv.index("--disallowedTools") + 1 : argv.index("--add-dir")]
-    assert denied == sprintrun.disallowed_tools() and "Bash(git -C * push *)" in denied
-    assert "Bash(ccpr *)" in tools and "Bash(git merge *)" in tools
+    tools = argv[argv.index("--allowedTools") + 1 : argv.index("--add-dir")]
+    assert "--disallowedTools" not in argv
+    assert "Bash(ccpr *)" in tools
+    worktree = sprintrun.item_worktree(project_root, item)
+    assert f"Bash(git -C {worktree} commit *)" in tools
+    assert f"Bash(git -C {os.path.abspath(project_root)} merge *)" in tools
+    assert not any(
+        rule.startswith("Bash(git -C *") or rule.startswith("Bash(git ") and " -C " not in rule for rule in tools
+    )
     assert "Bash(true)" in tools and "Bash(true *)" in tools  # the project's test command (DEFAULT_CONFIG: "true")
     assert argv[-2] == "--", "the prompt follows `--`, independent of the variadic --add-dir"
     assert f"exactly one item: {item}." in argv[-1] and run_id in argv[-1] and "build.md" in argv[-1]
     assert "nothing pickable" in calls[1]["argv"][-1]
+
+
+def test_an_item_session_gets_the_rules_of_its_worktree_and_the_closing_session_those_of_the_project_root_only(
+    tmp_path,
+):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    item_argv, closing_argv = (call["argv"] for call in _calls(tmp_path))
+    worktree = sprintrun.item_worktree(project_root, item)
+    root = os.path.abspath(project_root)
+    assert f"Bash(git -C {worktree} status)" in item_argv
+    assert f"Bash(git -C {root} worktree remove *)" in item_argv
+    assert not any(worktree in arg for arg in closing_argv[:-1])
+    assert f"Bash(git -C {root} status)" in closing_argv
+    assert not any(
+        " merge" in arg or " commit" in arg or " add" in arg for arg in closing_argv if arg.startswith("Bash(git")
+    )
+    assert "Bash(cd)" in item_argv and "Bash(cd)" not in closing_argv
+    assert "Bash(true)" not in closing_argv
+
+
+def test_the_prompts_name_the_exact_paths_and_the_git_c_form(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
+
+    item_prompt, closing_prompt = (call["argv"][-1] for call in _calls(tmp_path))
+    root = os.path.abspath(project_root)
+    assert (
+        f"The project root is {root} and the worktree of the item is {sprintrun.item_worktree(project_root, item)}; "
+        "every git command runs as `git -C <that path> ...`, the project root for the main checkout and the "
+        "worktree for the item's code." in item_prompt
+    )
+    assert (
+        f"The project root is {root}; the only git commands allowed are `git -C {root} status`, `log` and `diff`."
+        in closing_prompt
+    )
+    assert "worktree" not in closing_prompt
 
 
 def test_each_session_is_bound_to_the_run_through_the_existing_session_binding(tmp_path):

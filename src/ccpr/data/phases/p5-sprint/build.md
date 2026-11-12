@@ -47,12 +47,21 @@ even though its role may run it.
 The worktree goes outside the project tree, next to it:
 `../<project-folder>.worktrees/<id>` (nothing needs a `.gitignore` entry).
 
+**Every git command names its directory.** The sprint runner's prompt names
+two absolute paths, `<project root>` (the main checkout) and `<worktree>` (the
+item's worktree), and the runner allows git only in the form
+`git -C <project root> ...` and `git -C <worktree> ...`. So every git command
+in the main checkout runs as `git -C <project root> ...`, every one in the
+worktree as `git -C <worktree> ...`, and none as a bare `git ...`: a bare command
+follows the session's working directory, which step 6's `cd` moves into the
+worktree. Without the runner, `<project root>` is the path of the main checkout.
+
 ## Before each item
 
 1. The main checkout must be on its integration branch, clean, with no git
-   operation in progress: `git branch --show-current` names a branch (note
+   operation in progress: `git -C <project root> branch --show-current` names a branch (note
    its name as the integration branch; do not assume `main`), and
-   `git status` shows no changes (apart from `.claude/agent-memory/`, which the
+   `git -C <project root> status` shows no changes (apart from `.claude/agent-memory/`, which the
    agents write during every session; `close-stories` commits it) and no merge,
    rebase, cherry-pick or revert in progress. If any of that is not so, stop the whole step and report it
    to the human. Never repair it yourself.
@@ -62,9 +71,9 @@ The worktree goes outside the project tree, next to it:
    Any item of the sprint in `in-progress` or `resolved` that this session
    did not start is such a leftover. Never resume it and never accept it:
    `ccpr item ask <id> "previous session ended in state <state>; branch item/<id> is <merged into the integration branch | not merged>; needs a human"`
-   (`git branch --merged` also lists a fresh branch with no commits of its own;
-   a branch counts as merged only if `git log --merges --grep "(<id>)" --oneline`
-   finds its merge commit). The item
+   (`git -C <project root> branch --merged` also lists a fresh branch with no
+   commits of its own; a branch counts as merged only if
+   `git -C <project root> log --merges --grep "(<id>)" --oneline` finds its merge commit). The item
    goes back to `open`, parked; `close-stories` names it for the human.
 
 ## For each item
@@ -100,21 +109,11 @@ the item would be picked again in the same state.
    `git add -A` or `git add .`), `git -C <worktree> status` before every
    commit, never `.ccpr-state/` (except filing an out-of-scope finding in the
    main checkout's `.ccpr-state/inbox/incoming/`, never the worktree's copy), build only this item's
-   acceptance criteria and add no scope. An argument that is exactly one of
-   the words `push`, `reset`, `clean`, `config`, `checkout`, `restore`,
-   `switch`, `branch -D`, `worktree prune`, `rebase`, `merge`, `remote`,
-   `fetch`, `pull`, `gc`, `update-ref` or `filter-branch` is denied by the
-   runner's deny list, a commit message word as well as a path. Write such a
-   path as `./<path>` (`git -C <worktree> add ./config`). Write such a commit
-   message with the Write tool to `<worktree>.commit-msg` (the file next to
-   the worktree, `../<project-folder>.worktrees/<id>.commit-msg`) and commit
-   with `git -C <worktree> commit -F <worktree>.commit-msg`, or write it as a
-   multi-line message. Leave the `<id>.commit-msg` file where it is; it lies
-   outside the repository. It reports back, with any question, in its result.
+   acceptance criteria and add no scope. It reports back, with any question, in its result.
 5. Review loop. Keep one review-round counter per item, at most 3 rounds.
    Brief `code-reviewer` with the output of
-   `git diff <integration-branch>...item/<id>` and the commit list
-   `git log <integration-branch>..item/<id>` (it has no shell). Have
+   `git -C <project root> diff <integration-branch>...item/<id>` and the commit list
+   `git -C <project root> log <integration-branch>..item/<id>` (it has no shell). Have
    `senior-developer` fix every Critical and Important finding with tests and
    commits of their own, then review again (the next round). A fix for red
    tests belongs to the current round. Brief every fix (a review round, red
@@ -129,21 +128,21 @@ the item would be picked again in the same state.
 7. Acceptance. Brief `qa-tester` (no shell) with the acceptance criteria, the
    diff, the test names and the last full test result, and ask for a verdict
    per criterion.
-   - Accepted: first the protected-path check: `git diff --name-only <integration-branch>...item/<id>`
+   - Accepted: first the protected-path check: `git -C <project root> diff --name-only <integration-branch>...item/<id>`
      must list nothing under `.ccpr-state/`, `.claude/` or `.ccpr-local/`
      (`.claude/agent-memory/` is no protected path: the agents write it), and
      not `ccpr.config.yml`. If it
      does, do not merge: ask (step 8) and stop with this item; a human decides.
      Phrase the question as "the branch touches protected paths; see
-     `git diff --name-only <integration-branch>...item/<id>`". Then, in the main checkout run
-     `git merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>`
+     `git -C <project root> diff --name-only <integration-branch>...item/<id>`". Then, in the main checkout run
+     `git -C <project root> merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>`
      (a merge commit with a message, so no editor opens; do not assume
-     fast-forward). On a conflict run `git merge --abort`, ask "merge
+     fast-forward). On a conflict run `git -C <project root> merge --abort`, ask "merge
      conflict ..." naming the files (step 8) and stop with this item. After a
      clean merge run `ccpr item accept <id>`; if that command fails, stop the
      whole step and report it (the branch is merged but the item is still
-     `resolved`: `close-stories` names it). Then `git worktree remove --force <worktree>`
-     (build output may be left in it) and `git branch -d item/<id>`.
+     `resolved`: `close-stories` names it). Then `git -C <project root> worktree remove --force <worktree>`
+     (build output may be left in it) and `git -C <project root> branch -d item/<id>`.
    - Not accepted: `ccpr item reject <id> "<reason>"` (back to
      `in-progress`, the reason goes to `## Acceptance Log`), have
      `senior-developer` fix, review again (step 5), run the tests (step 6),
@@ -166,8 +165,8 @@ the item would be picked again in the same state.
    `## Review` add: the review rounds and their findings, the `qa-tester`
    verdict and any rejections (or "not reached"). Create a section the first
    time it is needed. Then commit `docs/project/sprint.md` on the integration
-   branch by explicit path (`git add docs/project/sprint.md`, then
-   `git commit -m "docs: sprint record for <id>" -- docs/project/sprint.md`).
+   branch by explicit path (`git -C <project root> add docs/project/sprint.md`, then
+   `git -C <project root> commit -m "docs: sprint record for <id>" -- docs/project/sprint.md`).
    The sprint list and the tracker state files are committed by the engine
    itself; do not commit them.
 
