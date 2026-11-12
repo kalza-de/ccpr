@@ -218,7 +218,8 @@ def run(argv, *, today=None):
         if payload["review_range"] is None:
             print(f"review range: cannot be determined -- {sanitize_for_terminal(payload['review_range_error'])}")
         else:
-            print(f"review range: {payload['review_range']['base']}..{payload['review_range']['head']}")
+            review_range = payload["review_range"]
+            print(f"review range: {review_range['base'] or '(none)'}..{review_range['head']}")
         print(f"team: {format_team(payload['team'])}")
         print(f"status: {payload['status']}")
         if payload["unavailable"] is not None:

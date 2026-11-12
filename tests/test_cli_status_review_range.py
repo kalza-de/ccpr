@@ -107,6 +107,22 @@ def test_status_prints_the_range_of_a_run_without_a_worktree_as_run_base_to_head
     assert lines[index + 1] == f"review range: {started['run_base']}..HEAD"
 
 
+def test_status_prints_none_for_the_range_base_of_a_run_without_a_run_base(tmp_path):
+    root = _project(tmp_path)
+    run_id = _start(root, "plain")["run"]
+    state_file = root / ".ccpr-state" / "runs" / f"{run_id}.md"
+    state_file.write_text(
+        "\n".join(line for line in state_file.read_text(encoding="utf-8").splitlines() if "run_base" not in line)
+        + "\n",
+        encoding="utf-8",
+    )
+
+    lines = run_ccpr(root, "status", "--run", run_id).stdout.splitlines()
+
+    assert "run base: (none)" in lines
+    assert "review range: (none)..HEAD" in lines
+
+
 def _undeterminable(root, run_id):
     """`status --json` and plain `status` of a run whose range cannot be determined: both exit 0."""
     as_json = run_ccpr(root, "status", "--run", run_id, "--json")
@@ -154,7 +170,7 @@ def test_status_of_a_worktree_run_shows_everything_else_when_the_main_checkout_i
     assert f"run: {run_id}" in plain and "status: open" in plain
 
 
-@pytest.mark.parametrize("how", ["detached", "run/other"])
+@pytest.mark.parametrize("how", ["detached", "run/other", "item/IC-1"])
 def test_the_way_out_named_for_the_main_checkout_makes_the_range_determinable_again(tmp_path, how):
     root = _project(tmp_path)
     run_id = _start(root)["run"]
