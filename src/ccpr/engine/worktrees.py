@@ -187,22 +187,44 @@ def _listing(paths):
 
 def _rebase(worktree, branch, integration):
     """Rebase `branch` (checked out in `worktree`) onto `integration`; True if the branch moved.
-    On a failure the rebase is aborted and the branch is as it was.
+    On a failure the rebase is aborted; the error says so only when the abort was checked.
     """
     before = gitops.run(worktree, ["rev-parse", "HEAD"])
     result = gitops.run_git(["git", "-C", str(worktree), "rebase", integration], capture_output=True, text=True)
     if result.returncode != 0:
-        conflicting = gitops.run_nul(worktree, ["diff", "--name-only", "--diff-filter=U", "-z"])
-        gitops.run_git(["git", "-C", str(worktree), "rebase", "--abort"], capture_output=True, text=True)
+        conflicting = _conflicting_paths(worktree)
+        aborted = _abort_rebase(worktree, before)
         reason = (
             f"conflicts in {_listing(conflicting)}"
             if conflicting
             else f"failed: {gitops.first_stderr_line(result.stderr.strip())}"
         )
-        raise WorktreeError(
-            f"rebasing {branch} onto {integration} {reason}; the rebase was aborted and the branch is as it was"
+        outcome = (
+            "the rebase was aborted and the branch is as it was"
+            if aborted
+            else f"the rebase could not be aborted -- {worktree} may be stopped in the middle of it, "
+            "a human must finish or abort it there"
         )
+        raise WorktreeError(f"rebasing {branch} onto {integration} {reason}; {outcome}")
     return gitops.run(worktree, ["rev-parse", "HEAD"]) != before
+
+
+def _conflicting_paths(worktree):
+    try:
+        return gitops.run_nul(worktree, ["diff", "--name-only", "--diff-filter=U", "-z"])
+    except gitops.GitError:
+        return []
+
+
+def _abort_rebase(worktree, head_before):
+    """True if `rebase --abort` succeeded and the branch is back at `head_before`."""
+    result = gitops.run_git(["git", "-C", str(worktree), "rebase", "--abort"], capture_output=True, text=True)
+    if result.returncode != 0:
+        return False
+    try:
+        return gitops.run(worktree, ["rev-parse", "HEAD"]) == head_before
+    except gitops.GitError:
+        return False
 
 
 def _item_commits(worktree, integration):

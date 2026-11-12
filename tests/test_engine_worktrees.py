@@ -427,6 +427,57 @@ def test_a_rebase_that_fails_without_a_conflict_is_aborted_and_gives_git_s_reaso
     assert _head(_wt(project)) == head
 
 
+def _conflicting_item(project):
+    prepare_item_worktree(project, ITEM)
+    _commit(_wt(project), "clash.txt", "item\n", "feat: item work")
+    _commit(project, "clash.txt", "integration\n", "feat: same file")
+
+
+def _rebase_in_progress(worktree):
+    git_dir = git(worktree, "rev-parse", "--git-dir").strip()
+    return (Path(git_dir if os.path.isabs(git_dir) else Path(worktree) / git_dir) / "rebase-merge").exists()
+
+
+def test_a_failing_conflict_listing_still_aborts_the_rebase_and_gives_git_s_reason(project, monkeypatch):
+    _conflicting_item(project)
+    head = _head(_wt(project))
+
+    real_run_nul = gitops.run_nul
+
+    def failing_conflict_listing(repo_root, args, **kwargs):
+        if args[0] == "diff":
+            raise gitops.GitError("listing failed")
+        return real_run_nul(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_nul", failing_conflict_listing)
+
+    with pytest.raises(WorktreeError, match=r"onto .* failed: .*aborted and the branch is as it was"):
+        prepare_item_worktree(project, ITEM)
+
+    assert _head(_wt(project)) == head
+    assert not _rebase_in_progress(_wt(project))
+
+
+def test_a_failed_abort_is_not_reported_as_aborted_and_names_the_worktree(project, monkeypatch):
+    _conflicting_item(project)
+    real_run_git = gitops.run_git
+
+    def abort_fails(argv, **kwargs):
+        if argv[3:5] == ["rebase", "--abort"]:
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="cannot abort\n")
+        return real_run_git(argv, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_git", abort_fails)
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    message = str(caught.value)
+    assert "clash.txt" in message and str(_wt(project)) in message
+    assert "could not be aborted" in message and "a human must finish" in message
+    assert "the branch is as it was" not in message
+
+
 def test_a_long_list_of_dirty_paths_is_cut_with_a_count(project):
     prepare_item_worktree(project, ITEM)
     for number in range(25):
