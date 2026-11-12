@@ -460,7 +460,7 @@ def test_a_rebase_conflict_is_aborted_and_names_the_files(project):
     assert not (Path(git_dir if os.path.isabs(git_dir) else _wt(project) / git_dir) / "rebase-merge").exists()
 
 
-def test_a_rebase_that_fails_without_a_conflict_is_aborted_and_gives_git_s_reason(project):
+def test_a_rebase_that_fails_before_it_starts_leaves_the_branch_as_it_was_and_says_so(project):
     prepare_item_worktree(project, ITEM)
     _commit(_wt(project), "item.txt", "item\n", "feat: item work")
     _commit(project, "later.txt", "later\n", "feat: integration moved on")
@@ -470,10 +470,12 @@ def test_a_rebase_that_fails_without_a_conflict_is_aborted_and_gives_git_s_reaso
     hook.chmod(0o755)
     head = _head(_wt(project))
 
-    with pytest.raises(WorktreeError, match=r"onto .* failed: .*hook says no.*aborted"):
+    with pytest.raises(WorktreeError, match=r"onto .* failed: .*hook says no.*the branch is as it was") as caught:
         prepare_item_worktree(project, ITEM)
 
+    assert "could not be aborted" not in str(caught.value)
     assert _head(_wt(project)) == head
+    assert not _rebase_in_progress(_wt(project))
 
 
 def _conflicting_item(project):
@@ -525,6 +527,48 @@ def test_a_failed_abort_is_not_reported_as_aborted_and_names_the_worktree(projec
     assert "clash.txt" in message and str(_wt(project)) in message
     assert "could not be aborted" in message and "a human must finish" in message
     assert "the branch is as it was" not in message
+
+
+def test_a_rebase_left_in_progress_at_the_old_head_is_not_reported_as_aborted(project, monkeypatch):
+    prepare_item_worktree(project, ITEM)
+    _commit(_wt(project), "item.txt", "item\n", "feat: item work")
+    _commit(project, "later.txt", "later\n", "feat: integration moved on")
+    stale = Path(git(_wt(project), "rev-parse", "--path-format=absolute", "--git-path", "rebase-merge").strip())
+    hook = project / ".git" / "hooks" / "pre-rebase"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f"#!/bin/sh\nmkdir '{stale}'\nexit 1\n", encoding="utf-8")
+    hook.chmod(0o755)
+    real_run_git = gitops.run_git
+
+    def abort_fails(argv, **kwargs):
+        if argv[3:5] == ["rebase", "--abort"]:
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="cannot abort\n")
+        return real_run_git(argv, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_git", abort_fails)
+
+    with pytest.raises(WorktreeError, match=r"could not be aborted") as caught:
+        prepare_item_worktree(project, ITEM)
+
+    assert "the branch is as it was" not in str(caught.value)
+
+
+def test_an_abort_that_leaves_the_branch_at_another_head_is_not_reported_as_aborted(project, monkeypatch):
+    _conflicting_item(project)
+    real_run_git = gitops.run_git
+
+    def abort_then_move_head(argv, **kwargs):
+        result = real_run_git(argv, **kwargs)
+        if argv[3:5] == ["rebase", "--abort"]:
+            git(_wt(project), "reset", "-q", "--hard", "HEAD~1")
+        return result
+
+    monkeypatch.setattr(gitops, "run_git", abort_then_move_head)
+
+    with pytest.raises(WorktreeError, match=r"could not be aborted") as caught:
+        prepare_item_worktree(project, ITEM)
+
+    assert "the branch is as it was" not in str(caught.value)
 
 
 def test_a_long_list_of_dirty_paths_is_cut_with_a_count(project):

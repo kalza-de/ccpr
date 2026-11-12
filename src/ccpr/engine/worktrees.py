@@ -228,14 +228,24 @@ def _conflicting_paths(worktree):
 
 
 def _abort_rebase(worktree, head_before):
-    """True if `rebase --abort` succeeded and the branch is back at `head_before`."""
-    result = gitops.run_git(["git", "-C", str(worktree), "rebase", "--abort"], capture_output=True, text=True)
-    if result.returncode != 0:
-        return False
+    """True if no rebase is left in progress and the branch is at `head_before`.
+
+    `rebase --abort` is tried but its exit status does not decide: a rebase that failed before it
+    started has nothing to abort, and git's own state is what says whether the branch is as it was.
+    """
+    gitops.run_git(["git", "-C", str(worktree), "rebase", "--abort"], capture_output=True, text=True)
     try:
-        return gitops.run(worktree, ["rev-parse", "HEAD"]) == head_before
+        return not _rebase_in_progress(worktree) and gitops.run(worktree, ["rev-parse", "HEAD"]) == head_before
     except gitops.GitError:
         return False
+
+
+def _rebase_in_progress(worktree):
+    for name in ("rebase-merge", "rebase-apply"):
+        path = Path(gitops.run(worktree, ["rev-parse", "--git-path", name]))
+        if (path if path.is_absolute() else Path(worktree) / path).exists():
+            return True
+    return False
 
 
 def _item_commits(worktree, integration):
