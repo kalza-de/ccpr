@@ -180,3 +180,63 @@ def test_a_worktree_whose_base_cannot_be_computed_is_removed_again_and_leaves_no
     assert not worktrees.worktrees_dir(project).exists() or list(worktrees.worktrees_dir(project).iterdir()) == []
     assert not (project / ".ccpr-state" / "runs").exists() or list((project / ".ccpr-state" / "runs").iterdir()) == []
     assert _pinned_refs(project) == []
+
+
+def _assert_start_left_nothing_behind(project, branches_before):
+    assert git(project, "for-each-ref", "--format=%(refname)", "refs/heads").split() == branches_before
+    assert not worktrees.worktrees_dir(project).exists() or list(worktrees.worktrees_dir(project).iterdir()) == []
+    assert git(project, "worktree", "list", "--porcelain").count("worktree ") == 1
+    assert not (project / ".ccpr-state" / "runs").exists() or list((project / ".ccpr-state" / "runs").iterdir()) == []
+    assert _pinned_refs(project) == []
+
+
+def test_a_run_state_that_cannot_be_built_after_its_worktree_exists_leaves_no_run_and_no_worktree(project, monkeypatch):
+    def fail(*args, **kwargs):
+        raise RuntimeError("state cannot be built")
+
+    monkeypatch.setattr(runs, "RunState", fail)
+    branches_before = git(project, "for-each-ref", "--format=%(refname)", "refs/heads").split()
+
+    with pytest.raises(RuntimeError, match="state cannot be built"):
+        runs.start(_two_phases(), "change", project)
+
+    _assert_start_left_nothing_behind(project, branches_before)
+
+
+def test_a_run_state_that_fails_validation_after_its_worktree_exists_leaves_no_run_and_no_worktree(
+    project, monkeypatch
+):
+    def invalid(run_state):
+        raise runs.RunFileError("run state is invalid")
+
+    monkeypatch.setattr(runs, "_validate", invalid)
+    branches_before = git(project, "for-each-ref", "--format=%(refname)", "refs/heads").split()
+
+    with pytest.raises(runs.RunFileError, match="run state is invalid"):
+        runs.start(_two_phases(), "change", project)
+
+    _assert_start_left_nothing_behind(project, branches_before)
+
+
+def test_phase_complete_records_the_worktrees_fresh_iteration_base_and_pins_it(project):
+    resolution = make_resolution(
+        "software-project",
+        ["sprint", "review"],
+        step_groups={"sprint": [["iterate"]], "review": [["code-review"]]},
+        repeats={"sprint": "per-sprint"},
+        worktree=True,
+    )
+    state = runs.start(resolution, "software-project", project)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+    (_wt(project, state.run) / "SPRINT-1.md").write_text("sprint 1 work in the worktree\n")
+    in_worktree = readonly.compute_content_base(_wt(project, state.run))
+    assert in_worktree != state.worktree_iteration_content_base
+
+    updated = decide_repeat(resolution, project, state.run, decision_id, "phase-complete")
+
+    assert updated.phase == "review"
+    assert updated.worktree_iteration_content_base == in_worktree
+    assert updated.worktree_run_content_base == state.worktree_run_content_base
+    assert any(ref.endswith(f"/{in_worktree}") for ref in _pinned_refs(project))
