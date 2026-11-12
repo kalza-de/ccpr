@@ -214,6 +214,19 @@ def test_a_symlink_to_a_directory_at_the_path_is_refused_as_a_file_not_counted_a
     assert "directory with" not in message
 
 
+def test_a_dangling_symlink_at_the_path_is_refused_as_a_file_and_nothing_is_created(project, tmp_path):
+    _wt(project).parent.mkdir(parents=True)
+    _wt(project).symlink_to(tmp_path / "missing-target")
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    assert f"{_wt(project)} exists but is not a git worktree (it is a file)" in str(caught.value)
+    assert _wt(project).is_symlink() and not _wt(project).exists()
+    assert not gitops.branch_exists(project, f"item/{ITEM}")
+    assert _registered_paths(project) == [project.resolve()]
+
+
 def test_a_registered_worktree_whose_directory_is_gone_is_refused(project):
     prepare_item_worktree(project, ITEM)
     subprocess.run(["rm", "-rf", str(_wt(project))], check=True)
@@ -400,7 +413,7 @@ def test_an_item_branch_checked_out_in_the_main_checkout_is_refused(project):
     assert not _wt(project).exists()
 
 
-@pytest.mark.parametrize("bad", ["", "../x", "a/b", ".hidden", "a b", "x..y", "-n"])
+@pytest.mark.parametrize("bad", ["", "../x", "a/b", ".hidden", "a b", "x..y", "-n", "x.lock", "x."])
 def test_an_item_id_that_is_no_safe_path_and_branch_name_is_refused(project, bad):
     with pytest.raises(WorktreeError, match="invalid item id"):
         prepare_item_worktree(project, bad)
@@ -473,7 +486,8 @@ def test_only_the_last_lines_of_a_failing_setups_output_are_shown(project):
     with pytest.raises(WorktreeSetupError) as caught:
         prepare_item_worktree(project, ITEM, setup_command=command)
 
-    assert "line 99" in str(caught.value) and "line 10\n" not in str(caught.value)
+    shown = str(caught.value).splitlines()[1:]
+    assert shown == [f"line {i}" for i in range(80, 100)]
 
 
 def test_a_setup_that_times_out_keeps_the_worktree_and_names_the_command(project):
