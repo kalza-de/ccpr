@@ -88,6 +88,7 @@ class Recipe:
     dod: list[Criterion] | None = None  # definition of done for the whole recipe
     based_on: str | None = None  # "<recipe-id>@<version>" this recipe derives from
     requires: RunRequirements = None  # conditions `ccpr runs start` checks before it writes anything
+    worktree: bool = False  # true: `ccpr runs start` creates the run's own git worktree and branch
 
     def validate(self):
         errors = []

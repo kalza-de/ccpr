@@ -297,3 +297,19 @@ def test_requires_rejects_an_unknown_value():
 
     assert instance is None
     assert any(i.field_path == "requires[0]" for i in issues), issues
+
+
+def test_worktree_defaults_to_false_and_accepts_a_boolean():
+    without, issues_without = load_dataclass(VALID, Recipe)
+    enabled, issues_enabled = load_dataclass({**VALID, "worktree": True}, Recipe)
+
+    assert issues_without == [] and issues_enabled == []
+    assert without.worktree is False
+    assert enabled.worktree is True
+
+
+def test_worktree_rejects_a_non_boolean():
+    instance, issues = load_dataclass({**VALID, "worktree": "yes"}, Recipe)
+
+    assert instance is None
+    assert any(i.field_path == "worktree" for i in issues), issues

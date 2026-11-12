@@ -97,6 +97,10 @@
         }
       ],
       "description": "conditions `ccpr runs start` checks before it writes anything"
+    },
+    "worktree": {
+      "type": "boolean",
+      "description": "true: `ccpr runs start` creates the run's own git worktree and branch"
     }
   },
   "additionalProperties": false,
