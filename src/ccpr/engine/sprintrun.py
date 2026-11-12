@@ -240,10 +240,13 @@ def allowed_tools(project_root, worktree=None, test_command=None):
     gets `ccpr` and `git -C <project root> status|log|diff` only.
 
     Each path gets a rule as given and, when it differs, for its realpath (a path
-    may be reached through a symlink, as `/tmp` on macOS). The paths are put into
-    the rules verbatim: a path with glob characters (`*`, `?`, `[`), a comma or a
-    parenthesis is not escaped (Claude Code documents no escape syntax), so such a
-    path may leave the rules not matching and the session parked.
+    may be reached through a symlink, as `/tmp` on macOS). A path the shell would quote (one with a space, for
+    example) also gets its rules with the path in double and in single quotes; a
+    path holding `"`, `$`, a backtick or a backslash gets no double-quoted form,
+    one holding `'` no single-quoted form. Apart from those quoted forms the paths
+    are put into the rules verbatim: a path with glob characters (`*`, `?`, `[`), a
+    comma or a parenthesis is not escaped (Claude Code documents no escape
+    syntax), so such a path may leave the rules not matching and the session parked.
     """
     rules = ["Bash(ccpr)", "Bash(ccpr *)"]
     if worktree is None:

@@ -1003,8 +1003,12 @@ closing session gets `ccpr` and read-only git on the project root: `git -C
 writing git. There is no bare `git ...` rule, because a bare command follows the
 session's working directory, which `cd <worktree> && <tests>` moves. A path that
 is reached through a symlink (`/tmp` is `/private/tmp` on macOS) gets a rule for
-the path as the runner has it and for its realpath. Paths are put into the
-rules unescaped, so a path with glob characters, a comma or a parenthesis may
+the path as the runner has it and for its realpath. A path that the shell
+would quote (one with a space, for example) also gets its rules with the path in
+double quotes and in single quotes; a path holding a double quote, `$`, a
+backtick or a backslash gets no double-quoted form, and a path holding a single
+quote gets no single-quoted form. Apart from those quoted forms, paths are put
+into the rules unescaped, so a path with glob characters, a comma or a parenthesis may
 leave a rule not matching and the session parked. The prompt names the exact
 project root (and, in an item session, the exact worktree) and says every git
 command runs as `git -C <that path> ...`.

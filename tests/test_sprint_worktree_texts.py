@@ -5,6 +5,7 @@
 import re
 from pathlib import Path
 
+from ccpr.engine import sprintrun
 from ccpr.paths import data_root
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -278,10 +279,35 @@ def test_commands_handbook_says_a_symlinked_path_gets_a_rule_for_its_realpath_to
     )
 
 
-def test_commands_handbook_says_the_paths_are_not_escaped():
+def test_commands_handbook_says_a_path_the_shell_quotes_gets_its_rules_in_quoted_form_too():
+    paragraph = _runner_paragraph()
+
     assert (
-        "Paths are put into the rules unescaped, so a path with glob characters, a comma or a parenthesis may "
-        "leave a rule not matching and the session parked." in _runner_paragraph()
+        "A path that the shell would quote (one with a space, for example) also gets its rules with the path in "
+        "double quotes and in single quotes" in paragraph
+    )
+    assert "a path holding a double quote, `$`, a backtick or a backslash gets no double-quoted form" in paragraph
+    assert "a path holding a single quote gets no single-quoted form" in paragraph
+
+
+def test_commands_handbook_says_the_other_special_characters_are_not_escaped():
+    assert (
+        "Apart from those quoted forms, paths are put into the rules unescaped, so a path with glob characters, "
+        "a comma or a parenthesis may leave a rule not matching and the session parked." in _runner_paragraph()
+    )
+
+
+def test_allowed_tools_docstring_says_a_path_the_shell_quotes_gets_its_rules_in_quoted_form_too():
+    doc = " ".join(sprintrun.allowed_tools.__doc__.split())
+
+    assert (
+        "A path the shell would quote (one with a space, for example) also gets its rules with the path in "
+        'double and in single quotes; a path holding `"`, `$`, a backtick or a backslash gets no double-quoted '
+        "form, one holding `'` no single-quoted form." in doc
+    )
+    assert (
+        "Apart from those quoted forms the paths are put into the rules verbatim: a path with glob characters "
+        "(`*`, `?`, `[`), a comma or a parenthesis is not escaped" in doc
     )
 
 
