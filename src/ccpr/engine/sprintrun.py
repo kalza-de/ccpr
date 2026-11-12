@@ -171,7 +171,9 @@ def unattended_step(resolution, project_root, run_id):
 # commands from build.md and checks every one is covered, that every rule here is used by one, and that
 # push, reset, clean, config, `branch -D` and `worktree prune` are not allowed, with or without `-C`).
 # `*` as in `claude --help`: `Bash(git diff *)`. A git command in an item worktree runs as `git -C <worktree> ...`,
-# allowed per subcommand, never as a blanket `git -C`.
+# allowed per subcommand, never as a blanket `git -C`. The allow list alone does not limit git: Claude Code's `*`
+# spans several words, so `git -C * status` also matches `git -C <worktree> push status ...`; `_DENIED_GIT_C_SUBCOMMANDS`
+# is passed as `--disallowedTools`, which wins over an allow rule.
 _ALLOWED_COMMANDS = (
     "ccpr",
     "git status",
@@ -193,6 +195,37 @@ _ALLOWED_COMMANDS = (
     # version-control command whatever the rules, so no git command runs after a `cd`
     "cd",
 )
+
+
+_DENIED_GIT_C_SUBCOMMANDS = (
+    "push",
+    "reset",
+    "clean",
+    "config",
+    "checkout",
+    "restore",
+    "switch",
+    "branch -D",
+    "worktree prune",
+    "rebase",
+    "merge",
+    "remote",
+    "fetch",
+    "pull",
+    "gc",
+    "update-ref",
+    "filter-branch",
+)
+
+
+def disallowed_tools():
+    """The `--disallowedTools` rules of a runner session: the destructive and outward git
+    subcommands in the `git -C <worktree>` form, each bare and with arguments. A deny rule
+    wins over an allow rule, which closes the `git -C * status` match of
+    `git -C <worktree> push status ...`. Known false positive: a commit message that
+    contains such a word is denied; the build step has it committed with `-F <file>`.
+    """
+    return [rule for sub in _DENIED_GIT_C_SUBCOMMANDS for rule in (f"Bash(git -C * {sub})", f"Bash(git -C * {sub} *)")]
 
 
 def allowed_tools(test_command=None):
@@ -544,6 +577,8 @@ def run_sprint(
             "--allowedTools",
             *allowed_tools(test_command),
             *source_read_rules(resolution, project_root),
+            "--disallowedTools",
+            *disallowed_tools(),
             "--add-dir",
             str(worktrees),
             "--session-id",

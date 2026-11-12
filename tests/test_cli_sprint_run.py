@@ -124,7 +124,9 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
     assert argv[:3] == ["-p", "--permission-mode", "acceptEdits"]
     assert "--add-dir" in argv and argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
     # every variadic flag is closed by the next flag, and the prompt follows `--`
-    tools = argv[argv.index("--allowedTools") + 1 : argv.index("--add-dir")]
+    tools = argv[argv.index("--allowedTools") + 1 : argv.index("--disallowedTools")]
+    denied = argv[argv.index("--disallowedTools") + 1 : argv.index("--add-dir")]
+    assert denied == sprintrun.disallowed_tools() and "Bash(git -C * push *)" in denied
     assert "Bash(ccpr *)" in tools and "Bash(git merge *)" in tools
     assert "Bash(true)" in tools and "Bash(true *)" in tools  # the project's test command (DEFAULT_CONFIG: "true")
     assert argv[-2] == "--", "the prompt follows `--`, independent of the variadic --add-dir"
