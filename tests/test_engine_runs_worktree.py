@@ -2,6 +2,10 @@
 its setup, the order (the run is written only once both exist) and the cleanup.
 """
 
+import re
+import shlex
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -356,3 +360,102 @@ def test_an_undo_that_fails_while_creating_the_file_raised_does_not_hide_that_er
 
     with pytest.raises(OSError, match="disk full"):
         runs._create_run_file(tmp_path, "change", _state_for("change"), prepare=lambda run_id: failing_undo)
+
+
+def _refuse_removing_worktrees(monkeypatch):
+    real_run = gitops.run
+
+    def refuse(repo_root, args, **kwargs):
+        if args[:2] == ["worktree", "remove"]:
+            raise gitops.GitError("git worktree remove failed: refused")
+        return real_run(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run", refuse)
+    return real_run
+
+
+def _run_the_way_out(project, error, run_id, monkeypatch, real_run):
+    message = str(error)
+    assert f"still there: the directory {_wt(project, run_id)}, its registration as a git worktree" in message
+    way_out = message.split("remove it by hand:", 1)[1]
+    assert f"delete the directory {_wt(project, run_id)}" in way_out
+    monkeypatch.setattr(gitops, "run", real_run)
+    shutil.rmtree(_wt(project, run_id))
+    for command in re.findall(r"`([^`]+)`", way_out):
+        argv = shlex.split(command)
+        assert argv[:2] in (["git", "worktree"], ["git", "branch"]), command
+        subprocess.run(["git", "-C", str(project), *argv[1:]], check=True, capture_output=True)
+    assert f"run/{run_id}" not in _branches(project)
+    assert git(project, "worktree", "list", "--porcelain").count("worktree ") == 1
+
+
+def test_a_failed_removal_after_a_failed_commit_names_what_is_left_and_commands_that_remove_it(project, monkeypatch):
+    _fixed_ids(monkeypatch, "aaaa")
+
+    def failing_commit(*args, **kwargs):
+        raise gitops.GitError("commit failed")
+
+    monkeypatch.setattr(gitops, "commit_only", failing_commit)
+    real_run = _refuse_removing_worktrees(monkeypatch)
+
+    with pytest.raises(gitops.GitError) as caught:
+        runs.start(_resolution(), "change", project)
+
+    assert str(caught.value).startswith("commit failed")
+    assert "could not be removed completely" in str(caught.value)
+    assert _run_files(project) == []
+    _run_the_way_out(project, caught.value, "change-aaaa", monkeypatch, real_run)
+
+
+def test_a_failed_removal_after_the_run_file_could_not_be_created_names_what_is_left_and_commands_that_remove_it(
+    project, monkeypatch
+):
+    _fixed_ids(monkeypatch, "aaaa")
+
+    def failing_create(path, text):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(atomic, "create_exclusive", failing_create)
+    real_run = _refuse_removing_worktrees(monkeypatch)
+
+    with pytest.raises(OSError) as caught:
+        runs.start(_resolution(), "change", project)
+
+    assert str(caught.value).startswith("disk full")
+    assert "could not be removed completely" in str(caught.value)
+    _run_the_way_out(project, caught.value, "change-aaaa", monkeypatch, real_run)
+
+
+def test_a_failed_removal_after_an_interrupted_commit_names_what_is_left_on_stderr(project, monkeypatch, capsys):
+    _fixed_ids(monkeypatch, "aaaa")
+
+    def interrupted_commit(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(gitops, "commit_only", interrupted_commit)
+    _refuse_removing_worktrees(monkeypatch)
+
+    with pytest.raises(KeyboardInterrupt):
+        runs.start(_resolution(), "change", project)
+
+    assert "still there: the directory" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("error", [OSError(28, "no space left"), ValueError(5)], ids=["two-arguments", "not-a-string"])
+def test_a_failed_undo_reports_on_stderr_for_an_error_whose_message_cannot_take_it(
+    tmp_path, monkeypatch, capsys, error
+):
+    def failing_create(path, text):
+        raise error
+
+    def failing_undo():
+        raise WorktreeError("still there: the directory x")
+
+    monkeypatch.setattr(atomic, "create_exclusive", failing_create)
+    args_before = error.args
+
+    with pytest.raises(type(error)) as caught:
+        runs._create_run_file(tmp_path, "change", _state_for("change"), prepare=lambda run_id: failing_undo)
+
+    assert caught.value.args == args_before
+    assert "still there: the directory x" in capsys.readouterr().err

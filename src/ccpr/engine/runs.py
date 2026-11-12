@@ -15,6 +15,7 @@ import contextlib
 import dataclasses
 import re
 import secrets
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -304,6 +305,21 @@ def _nothing_to_undo():
     """The `undo` of a run id that needed no preparation."""
 
 
+def _undo_without_hiding(error, undo):
+    """Call `undo()` while `error` is being raised. If it fails, the error stays the primary one and
+    gets what `undo` reports (what is left and how to remove it) appended; an error whose message
+    cannot take that (an interrupt, an error with several arguments) gets it on stderr instead.
+    """
+    try:
+        undo()
+    except Exception as cleanup_error:
+        left = str(cleanup_error)
+        if len(error.args) == 1 and isinstance(error.args[0], str):
+            error.args = (f"{error.args[0]}\n{left}",)
+        else:
+            print(left, file=sys.stderr)
+
+
 def _create_run_file(runs_dir, recipe_id, build_state, max_attempts=50, *, prepare=None):
     """Pick a free `<recipe-id>-<4 lowercase hex>` run id, build the run state for
     it with `build_state(run_id)` and create its file with the full content in
@@ -326,9 +342,8 @@ def _create_run_file(runs_dir, recipe_id, build_state, max_attempts=50, *, prepa
         undo = _nothing_to_undo if prepare is None else prepare(run_id)
         try:
             claimed = atomic.create_exclusive(path, _render(run_state, ""))
-        except BaseException:
-            with contextlib.suppress(Exception):
-                undo()
+        except BaseException as error:
+            _undo_without_hiding(error, undo)
             raise
         if claimed:
             return run_state, path
@@ -678,14 +693,13 @@ def start(
         readonly.pin(project_root, run_id, content_base)
         relative_path = _relative_to_project(path, project_root)
         gitops.commit_only(project_root, relative_path, f"chore(ccpr): {run_id} start")
-    except BaseException:  # incl. an interrupt: a run that was never committed must not linger
+    except BaseException as error:  # incl. an interrupt: a run that was never committed must not linger
         with contextlib.suppress(Exception):
             readonly.release(project_root, run_id)
         if gitops.show_head_content(project_root, _relative_to_project(path, project_root)) is None:
             path.unlink(missing_ok=True)
             if created_worktree is not None:
-                with contextlib.suppress(Exception):
-                    worktrees.remove_run_worktree(project_root, created_worktree)
+                _undo_without_hiding(error, lambda: worktrees.remove_run_worktree(project_root, created_worktree))
         raise
 
     if work_item is not None:
