@@ -990,8 +990,10 @@ marker it cannot read or parse is refused too, naming the file.
 
 Each session is a headless `claude -p` run in the project root with
 `--permission-mode acceptEdits` (never a bypass mode), an allow-list limited to
-`ccpr`, the git forms the build step uses (no `git push`, `reset`, `clean`,
-`config`, `branch -D` or `worktree prune`), `cd` and the project's test command.
+`ccpr`, the git forms the build step uses (in the item worktree
+`git -C <worktree>` with `status`, `add`, `commit`, `diff` or `log` only; no
+`git push`, `reset`, `clean`, `config`, `branch -D` or `worktree prune`, with or
+without `-C`), `cd` and the project's test command.
 A session may also read, and only read, the directories the recipe steps come
 from when they lie outside the project (the ccpr data directory,
 `recipe_sources` entries) and, for a directory reached through a symlink, the

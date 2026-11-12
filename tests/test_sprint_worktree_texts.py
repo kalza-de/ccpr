@@ -112,6 +112,18 @@ def test_build_step_4_stages_by_explicit_path_and_checks_status_in_the_git_c_for
     assert "`git add <paths>`" not in step
 
 
+# -- commands.md: the runner's allow-list --------------------------------------
+
+
+def test_commands_handbook_names_git_c_worktree_for_the_item_worktree_in_the_allow_list():
+    assert (
+        "the git forms the build step uses (in the item worktree `git -C <worktree>` with `status`, `add`, "
+        "`commit`, `diff` or `log` only; no `git push`, `reset`, `clean`, `config`, `branch -D` or "
+        "`worktree prune`, with or without `-C`), `cd` and the project's test command."
+        in _flat(HANDBOOK / "commands.md")
+    )
+
+
 # -- storage.md section D ---------------------------------------------------
 
 
