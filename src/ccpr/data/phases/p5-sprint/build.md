@@ -100,7 +100,12 @@ the item would be picked again in the same state.
    `git add -A` or `git add .`), `git -C <worktree> status` before every
    commit, never `.ccpr-state/` (except filing an out-of-scope finding in the
    main checkout's `.ccpr-state/inbox/incoming/`, never the worktree's copy), build only this item's
-   acceptance criteria and add no scope. It reports back, with any question,
+   acceptance criteria and add no scope. A commit message that contains one of the words `push`, `reset`,
+   `clean`, `config`, `checkout`, `restore`, `switch`, `branch -D`, `worktree prune`, `rebase`, `merge`,
+   `remote`, `fetch`, `pull`, `gc`, `update-ref` or `filter-branch` is denied by the runner's deny list, so
+   write it with the Write tool to `<worktree>.commit-msg` (the file next to the worktree,
+   `../<project-folder>.worktrees/<id>.commit-msg`) and commit with
+   `git -C <worktree> commit -F <worktree>.commit-msg`. It reports back, with any question,
    in its result.
 5. Review loop. Keep one review-round counter per item, at most 3 rounds.
    Brief `code-reviewer` with the output of

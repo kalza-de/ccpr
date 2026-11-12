@@ -112,7 +112,46 @@ def test_build_step_4_stages_by_explicit_path_and_checks_status_in_the_git_c_for
     assert "`git add <paths>`" not in step
 
 
+def test_build_step_4_has_a_commit_message_with_a_denied_word_written_to_a_file_next_to_the_worktree():
+    step = _build_step(4)
+
+    assert (
+        "A commit message that contains one of the words `push`, `reset`, `clean`, `config`, `checkout`, "
+        "`restore`, `switch`, `branch -D`, `worktree prune`, `rebase`, `merge`, `remote`, `fetch`, `pull`, `gc`, "
+        "`update-ref` or `filter-branch` is denied by the runner's deny list, so write it with the Write tool to "
+        "`<worktree>.commit-msg` (the file next to the worktree, `../<project-folder>.worktrees/<id>.commit-msg`) "
+        "and commit with `git -C <worktree> commit -F <worktree>.commit-msg`." in step
+    )
+
+
+def test_build_step_4_denied_words_are_exactly_the_deny_list_subcommands():
+    from ccpr.engine import sprintrun
+
+    words = re.search(r"one of the words (.*?) is denied by", _build_step(4)).group(1)
+
+    assert re.findall(r"`([^`]+)`", words) == list(sprintrun._DENIED_GIT_C_SUBCOMMANDS)
+
+
 # -- commands.md: the runner's allow-list --------------------------------------
+
+
+def test_commands_handbook_names_the_deny_list_that_wins_over_the_allow_list():
+    text = _flat(HANDBOOK / "commands.md")
+
+    assert (
+        "The runner also passes a deny list (`--disallowedTools`) for the destructive and outward git "
+        "subcommands in the `git -C <worktree>` form: `push`, `reset`, `clean`, `config`, `checkout`, "
+        "`restore`, `switch`, `branch -D`, `worktree prune`, `rebase`, `merge`, `remote`, `fetch`, `pull`, "
+        "`gc`, `update-ref` and `filter-branch`, each bare and with arguments." in text
+    )
+    assert (
+        "A deny rule wins over an allow rule, because Claude Code's `*` spans several words and "
+        "`git -C * status` alone would also match `git -C <worktree> push status`." in text
+    )
+    assert (
+        "Known false positive: a commit message that contains one of these words is denied, so such a "
+        "message is committed with `git -C <worktree> commit -F <file>`." in text
+    )
 
 
 def test_commands_handbook_names_git_c_worktree_for_the_item_worktree_in_the_allow_list():
