@@ -79,6 +79,7 @@ def make_resolved_recipe(
     dod=None,
     exit_criteria=None,
     summary="test recipe",
+    worktree=False,
 ):
     """A `ResolvedRecipe` built directly from dataclasses (not the
     file-based resolver) so engine tests don't need real recipe/phase
@@ -107,6 +108,7 @@ def make_resolved_recipe(
         ],
         milestone=MilestonePolicy(mode=milestone_mode),
         dod=dod,
+        worktree=worktree,
     )
     phases = [
         ResolvedPhaseEntry(

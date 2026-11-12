@@ -34,7 +34,7 @@ from ..schema.workitem import TERMINAL_STATES as _CLOSED_WORK_ITEM_STATES
 from ..schema.workitem import UNSTARTED_STATES as _UNSTARTED_WORK_ITEM_STATES
 from .. import atomic
 from .. import versioning
-from . import bindings, gitops, inbox, integrity, readonly, workitems
+from . import bindings, gitops, inbox, integrity, readonly, workitems, worktrees
 
 RUNS_SUBDIR = Path(".ccpr-state") / "runs"
 _RUNS_STATE_PART = "runs"  # the `parts` argument to ccpr_paths.verify_state_dir()
@@ -300,20 +300,39 @@ def load_run(project_root, run_id):
     return run_state
 
 
-def _create_run_file(runs_dir, recipe_id, build_state, max_attempts=50):
+def _nothing_to_undo():
+    """The `undo` of a run id that needed no preparation."""
+
+
+def _create_run_file(runs_dir, recipe_id, build_state, max_attempts=50, *, prepare=None):
     """Pick a free `<recipe-id>-<4 lowercase hex>` run id, build the run state for
     it with `build_state(run_id)` and create its file with the full content in
     one step (`atomic.create_exclusive()`): no empty or partial run file can
     exist, and two concurrent `start()` calls can never claim the same id.
     Returns `(run_state, path)`.
+
+    `prepare(run_id)`, when given, runs for the chosen id before its file is created and returns
+    an `undo()`; the file is created only once it returned. `undo` is called when the file could
+    not be created (the id was taken meanwhile, or the creation raised; the error then stays the
+    one raised).
     """
     for _ in range(max_attempts):
         run_id = f"{recipe_id}-{secrets.token_hex(2)}"
         path = runs_dir / f"{run_id}.md"
+        if path.exists():
+            continue
         run_state = build_state(run_id)
         _validate(run_state)
-        if atomic.create_exclusive(path, _render(run_state, "")):
+        undo = _nothing_to_undo if prepare is None else prepare(run_id)
+        try:
+            claimed = atomic.create_exclusive(path, _render(run_state, ""))
+        except BaseException:
+            with contextlib.suppress(Exception):
+                undo()
+            raise
+        if claimed:
             return run_state, path
+        undo()
     raise RunFileError(f"could not allocate a unique run id for recipe {recipe_id!r} after {max_attempts} attempts")
 
 
@@ -550,6 +569,7 @@ def start(
     start_phase=None,
     start_iteration=None,
     reason=None,
+    setup_command=None,
 ):
     """Start a new run of `recipe_id` and commit it as `start`.
 
@@ -565,6 +585,11 @@ def start(
     `WorkItemConfigMissingError`, `WorkItemUnavailableError`,
     `workitems.WorkItemNotFoundError`, `WorkItemNotAllowedError`,
     `WorkItemClosedError`, `MilestoneNotFoundError`.
+
+    For a recipe with `worktree: true` the run's worktree and branch (`worktrees.create_run_worktree()`,
+    which runs `setup_command` in it) are made before the run file is written. A refusal or failing setup
+    raises `worktrees.WorktreeError` and leaves no run file, commit, worktree or branch of this call; a
+    failure after the file was written removes the worktree with the run file.
 
     After the run is written and committed, a `work_item` is mirrored to
     `in-progress`. A failure there raises `WorkItemMirrorError` and leaves the
@@ -631,9 +656,29 @@ def start(
             read_only_baseline=read_only_baseline,
             iteration_content_base=content_base,
             run_content_base=content_base,
+            worktree=resolved.recipe.worktree,
         )
 
-    run_state, path = _create_run_file(runs_dir, recipe_id, build_state)
+    # A run in a worktree gets it before its run file is written: the file is the commitment, so a
+    # refusal or a failing setup leaves no run behind, and the run id (chosen by
+    # `_create_run_file`) names the worktree and its branch.
+    created_worktree = None
+
+    def prepare_worktree(run_id):
+        nonlocal created_worktree
+        created_worktree = worktrees.create_run_worktree(project_root, run_id, setup_command)
+        made = created_worktree
+
+        def undo():
+            nonlocal created_worktree
+            created_worktree = None
+            worktrees.remove_run_worktree(project_root, made)
+
+        return undo
+
+    run_state, path = _create_run_file(
+        runs_dir, recipe_id, build_state, prepare=prepare_worktree if resolved.recipe.worktree else None
+    )
     run_id = run_state.run
     try:
         readonly.pin(project_root, run_id, content_base)
@@ -644,6 +689,9 @@ def start(
             readonly.release(project_root, run_id)
         if gitops.show_head_content(project_root, _relative_to_project(path, project_root)) is None:
             path.unlink(missing_ok=True)
+            if created_worktree is not None:
+                with contextlib.suppress(Exception):
+                    worktrees.remove_run_worktree(project_root, created_worktree)
         raise
 
     if work_item is not None:
