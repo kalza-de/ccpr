@@ -71,6 +71,8 @@ MANIFEST_CLAIMS = [
     "in during the run, is not in it.",
     "If the engine cannot determine it, `ccpr status` still shows everything else, `review_range` is `null` and "
     "`review_range_error` has the reason and the way out; the review does not start until it can.",
+    "If `review_range`'s `base` is `null` (a run without a worktree that started in a repository without a commit, so "
+    "`run_base` is null), the review range has no base and the review does not start.",
     "`base_commit` is the output of `git merge-base <base> <head>` for that `base` and `head`: the run base for a "
     "run without a worktree, the fork point of the run branch for a run in a worktree.",
     "The review range reviews the whole bugfix run, not just the fix phase's own diff",
@@ -91,6 +93,8 @@ REVIEW_CLAIMS = [
     "has a `review_range` again.",
     "Capture the sha of `head` (`git rev-parse <head>`) and produce `git diff <base>...<that sha>`",
     "`git log --format='%h %B' <base>..<that sha>`",
+    "If `review_range`'s `base` is `null`, stop, do not brief `code-reviewer`, and tell the human that the run started "
+    "in a repository without a commit, so its review range has no base.",
     "`base_commit`: the output of `git merge-base <base> <head>` for the `base` and `head` read in step 1 above",
     "`git log` messages of the review range (read fresh from `ccpr status --json`, `address-findings`' own commits included)",
 ]

@@ -107,7 +107,7 @@ def test_status_prints_the_range_of_a_run_without_a_worktree_as_run_base_to_head
     assert lines[index + 1] == f"review range: {started['run_base']}..HEAD"
 
 
-def test_status_prints_none_for_the_range_base_of_a_run_without_a_run_base(tmp_path):
+def _run_without_run_base(tmp_path):
     root = _project(tmp_path)
     run_id = _start(root, "plain")["run"]
     state_file = root / ".ccpr-state" / "runs" / f"{run_id}.md"
@@ -116,11 +116,22 @@ def test_status_prints_none_for_the_range_base_of_a_run_without_a_run_base(tmp_p
         + "\n",
         encoding="utf-8",
     )
+    return root, run_id
+
+
+def test_status_prints_none_for_the_range_base_of_a_run_without_a_run_base(tmp_path):
+    root, run_id = _run_without_run_base(tmp_path)
 
     lines = run_ccpr(root, "status", "--run", run_id).stdout.splitlines()
 
     assert "run base: (none)" in lines
     assert "review range: (none)..HEAD" in lines
+
+
+def test_status_json_has_a_null_range_base_for_a_run_without_a_run_base(tmp_path):
+    root, run_id = _run_without_run_base(tmp_path)
+
+    assert _range(root, run_id) == {"base": None, "head": "HEAD"}
 
 
 def _undeterminable(root, run_id):

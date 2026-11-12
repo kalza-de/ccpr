@@ -15,6 +15,9 @@ Orchestrator, before delegating this step:
    determined: stop, do not brief `code-reviewer`, and tell the human the
    `review_range_error` (the reason and the way out); go on with step 2 only
    when `ccpr status --json` has a `review_range` again.
+   If `review_range`'s `base` is `null`, stop, do not brief `code-reviewer`,
+   and tell the human that the run started in a repository without a commit,
+   so its review range has no base.
 2. Capture the sha of `head` (`git rev-parse <head>`) and
    produce `git diff <base>...<that sha>` (or the equivalent
    changed-file list for a very large diff).

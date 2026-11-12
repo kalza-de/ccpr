@@ -85,6 +85,10 @@ in it. If the engine cannot determine it, `ccpr status` still shows
 everything else, `review_range` is `null` and `review_range_error` has the
 reason and the way out; the review does not start until it can.
 
+If `review_range`'s `base` is `null` (a run without a worktree that started in
+a repository without a commit, so `run_base` is null), the review range has no
+base and the review does not start.
+
 `base_commit` is the output of `git merge-base <base> <head>` for that `base`
 and `head`: the run base for a run without a worktree, the fork point of the
 run branch for a run in a worktree.
