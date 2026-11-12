@@ -752,6 +752,28 @@ The same command and flags as `ccpr gate`, except that `--judge` also takes
 call. It stores no verdict beforehand and adds no run state. It has its own
 `ask` rule, so Claude Code puts the question to the human.
 
+#### Gate criteria of a run in a worktree
+
+In a run that builds in a worktree (see [`ccpr runs start`](#ccpr-runs-start)), each gate criterion looks at the
+tree its subject lives in:
+
+- `read-only` and `unchanged` (the declared ones, the default `unchanged` check and the ones of the definition
+  of done) compare the main checkout and the worktree, each against its own base, and give one result.
+- When either tree changed, the result is `fail` and its detail names the changed paths with the tree they are
+  in, `main checkout` or `worktree`.
+- If either comparison cannot be made, or the run has no base recorded for its worktree (it was started
+  before the run recorded one), the result is an `error`, never a `pass`, and the detail names the tree.
+- `command` criteria (tests and lint, in the phase exits and in the definition of done) run in the worktree;
+  the command line is still read from `ccpr.config.yml` in the main checkout.
+- `artifact` paths are looked up in the main checkout.
+- A run without a worktree is judged as before.
+- The run records the content tree of its worktree as it records the main checkout's: when the run starts
+  (after the setup) and when each phase or iteration begins. They are kept reachable under
+  `refs/ccpr/baselines/<run>/` like the other trees, and the run file holds them as
+  `worktree_iteration_content_base` and `worktree_run_content_base`, left out for any other run.
+- Neither base is shown in the `--json` output of `ccpr runs`, `ccpr runs start`, `ccpr runs bind` and
+  `ccpr sprint start`, nor by `ccpr status`.
+
 #### The default `unchanged` check and `may_change`
 
 A phase with a non-empty effective team gets an `unchanged` criterion
