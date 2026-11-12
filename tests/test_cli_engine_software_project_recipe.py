@@ -674,13 +674,17 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     # the rules that keep the engine's commits on main and the worktree's state copy unused
     assert "integration branch (the sprint branch `sprint/<name>` during a sprint)" in build
     assert "subagents never run `ccpr`" in build
-    assert "git diff --name-only <integration-branch>...item/<id>" in build and "protected-path check" in build
+    assert (
+        "git -C <project root> diff --name-only <integration-branch>...item/<id>" in build
+        and "protected-path check" in build
+    )
     assert "finds the project root through the git common directory" in build
     assert "Before each item" in build and "needs a human" in build and "Never repair" in build
     assert "apart from `.claude/agent-memory/`" in build
     assert "stop the whole step" in build and "failed `ccpr` write" in build
     assert "separate rejection counter" in build and "is not reset by a rejection" in build
-    assert 'git merge --no-ff -m "' in build and "git worktree remove --force" in build
+    assert 'git -C <project root> merge --no-ff -m "' in build
+    assert "git -C <project root> worktree remove --force" in build
     assert "One item per session" in build and "no item was built" in build
     assert "item/<id>" in build
     assert "must never be used" in build
