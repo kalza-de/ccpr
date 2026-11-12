@@ -26,7 +26,9 @@ exit:
     check: >-
       docs/reviews/{run}-review.md's base_commit correctly identifies
       the base of this run's review range (see "Determining the diff
-      range" below),
+      range" below; `base_commit` is the output of
+      `git merge-base <base> <head>`: the run base for a run without a
+      worktree, the fork point of the run branch for a run in a worktree),
       and re-reviewing that base against the range's *current* head
       -- which may include address-findings' own commits, made after
       the report was written -- turns up no unresolved Critical
@@ -82,6 +84,10 @@ while this run is paused, or that a pull brings in during the run, is not
 in it. If the engine cannot determine it, `ccpr status` still shows
 everything else, `review_range` is `null` and `review_range_error` has the
 reason and the way out; the review does not start until it can.
+
+`base_commit` is the output of `git merge-base <base> <head>` for that `base`
+and `head`: the run base for a run without a worktree, the fork point of the
+run branch for a run in a worktree.
 
 The review range reviews the whole bugfix run, not just the fix
 phase's own diff -- and that is exactly right here, not a

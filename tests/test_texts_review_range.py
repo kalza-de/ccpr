@@ -48,7 +48,9 @@ def _from(path, start, end):
 #   ::test_a_determinable_range_has_no_error_field_and_a_run_without_a_worktree_is_unaffected_by_the_checkout
 MANIFEST_CLAIMS = [
     # exit[1] and exit[2] criteria
-    'the base of this run\'s review range (see "Determining the diff range" below),',
+    'the base of this run\'s review range (see "Determining the diff range" below;',
+    "`base_commit` is the output of `git merge-base <base> <head>`: the run base for a run without a worktree, "
+    "the fork point of the run branch for a run in a worktree),",
     "re-reviewing that base against the range's *current* head",
     "by a commit message of the review range, address-findings' own commits included",
     # intro and constitution paragraphs
@@ -69,6 +71,8 @@ MANIFEST_CLAIMS = [
     "in during the run, is not in it.",
     "If the engine cannot determine it, `ccpr status` still shows everything else, `review_range` is `null` and "
     "`review_range_error` has the reason and the way out; the review does not start until it can.",
+    "`base_commit` is the output of `git merge-base <base> <head>` for that `base` and `head`: the run base for a "
+    "run without a worktree, the fork point of the run branch for a run in a worktree.",
     "The review range reviews the whole bugfix run, not just the fix phase's own diff",
     "and that is exactly right here, not a simplification that loses precision: `triage` (the only phase before "
     "`fix`) writes nothing but a documentation note, `docs/bugfix/{run}-triage.md` (see `phases/triage/manifest.md`), "

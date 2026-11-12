@@ -506,6 +506,8 @@ the run branch of a run in a worktree does not exist, the range cannot be determ
 and shows everything else, `--json` has `review_range` as `null` and `review_range_error` with the reason and the
 way out, and the text has `review range: cannot be determined -- <reason and way out>` in place of the range.
 A run without a worktree is not affected.
+The review's `base_commit` is the output of `git merge-base <base> <head>`: the run base for a run without a
+worktree, the fork point of the run branch for a run in a worktree.
 
 An invalid file in `inbox/entries/` (see [`ccpr inbox`](#ccpr-inbox)) is named on a line after the inbox counters:
 `` inbox: invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it; the counts above may be too low ``.
