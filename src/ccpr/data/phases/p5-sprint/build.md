@@ -100,15 +100,17 @@ the item would be picked again in the same state.
    `git add -A` or `git add .`), `git -C <worktree> status` before every
    commit, never `.ccpr-state/` (except filing an out-of-scope finding in the
    main checkout's `.ccpr-state/inbox/incoming/`, never the worktree's copy), build only this item's
-   acceptance criteria and add no scope. An argument that is exactly one of the words `push`, `reset`,
-   `clean`, `config`, `checkout`, `restore`, `switch`, `branch -D`, `worktree prune`, `rebase`, `merge`,
-   `remote`, `fetch`, `pull`, `gc`, `update-ref` or `filter-branch` is denied by the runner's deny list,
-   a commit message word as well as a path. Write such a path as `./<path>` (`git -C <worktree> add ./config`).
-   Write such a commit message with the Write tool to `<worktree>.commit-msg` (the file next to the worktree,
-   `../<project-folder>.worktrees/<id>.commit-msg`) and commit with
-   `git -C <worktree> commit -F <worktree>.commit-msg`, or write it as a multi-line message.
-   Leave the `<id>.commit-msg` file where it is; it lies outside the repository. It reports back, with any question,
-   in its result.
+   acceptance criteria and add no scope. An argument that is exactly one of
+   the words `push`, `reset`, `clean`, `config`, `checkout`, `restore`,
+   `switch`, `branch -D`, `worktree prune`, `rebase`, `merge`, `remote`,
+   `fetch`, `pull`, `gc`, `update-ref` or `filter-branch` is denied by the
+   runner's deny list, a commit message word as well as a path. Write such a
+   path as `./<path>` (`git -C <worktree> add ./config`). Write such a commit
+   message with the Write tool to `<worktree>.commit-msg` (the file next to
+   the worktree, `../<project-folder>.worktrees/<id>.commit-msg`) and commit
+   with `git -C <worktree> commit -F <worktree>.commit-msg`, or write it as a
+   multi-line message. Leave the `<id>.commit-msg` file where it is; it lies
+   outside the repository. It reports back, with any question, in its result.
 5. Review loop. Keep one review-round counter per item, at most 3 rounds.
    Brief `code-reviewer` with the output of
    `git diff <integration-branch>...item/<id>` and the commit list

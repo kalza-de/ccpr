@@ -994,17 +994,18 @@ Each session is a headless `claude -p` run in the project root with
 `git -C <worktree>` with `status`, `add`, `commit`, `diff` or `log` only; no
 `git push`, `reset`, `clean`, `config`, `branch -D` or `worktree prune`, with or
 without `-C`), `cd` and the project's test command.
-The runner also passes a deny list (`--disallowedTools`) for the destructive and outward git
-subcommands in the `git -C <worktree>` form: `push`, `reset`, `clean`, `config`, `checkout`,
-`restore`, `switch`, `branch -D`, `worktree prune`, `rebase`, `merge`, `remote`, `fetch`, `pull`,
-`gc`, `update-ref` and `filter-branch`, each bare and with arguments.
-A deny rule wins over an allow rule, because Claude Code's `*` spans several words and
-`git -C * status` alone would also match `git -C <worktree> push status`.
-Known false positive: any argument that is exactly one of these words is denied, a commit message
-word as well as a path.
-A path is written as `./<path>` (`git -C <worktree> add ./config`).
-A commit message is written with `git -C <worktree> commit -F <file>` or as a multi-line message.
-The `<id>.commit-msg` file next to the worktree is left there; it lies outside the repository.
+The runner also passes a deny list (`--disallowedTools`) for the destructive and
+outward git subcommands in the `git -C <worktree>` form: `push`, `reset`,
+`clean`, `config`, `checkout`, `restore`, `switch`, `branch -D`, `worktree
+prune`, `rebase`, `merge`, `remote`, `fetch`, `pull`, `gc`, `update-ref` and
+`filter-branch`, each bare and with arguments. A deny rule wins over an allow
+rule, because Claude Code's `*` spans several words and `git -C * status` alone
+would also match `git -C <worktree> push status`. Known false positive: any
+argument that is exactly one of these words is denied, a commit message word as
+well as a path. A path is written as `./<path>` (`git -C <worktree> add
+./config`). A commit message is written with `git -C <worktree> commit -F
+<file>` or as a multi-line message. The `<id>.commit-msg` file next to the
+worktree is left there; it lies outside the repository.
 A session may also read, and only read, the directories the recipe steps come
 from when they lie outside the project (the ccpr data directory,
 `recipe_sources` entries) and, for a directory reached through a symlink, the
