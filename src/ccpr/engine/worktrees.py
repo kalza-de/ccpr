@@ -175,7 +175,7 @@ def _dirty_paths(worktree):
     entries = iter(listing)
     for entry in entries:
         paths.append(entry[3:])
-        if entry[0] in "RC":
+        if entry[0] in "RC" or entry[1] in "RC":
             next(entries, None)  # the origin path of a rename or copy
     return paths
 

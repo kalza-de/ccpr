@@ -343,6 +343,19 @@ def test_a_staged_rename_is_listed_by_its_new_path_without_the_origin_path_garbl
     assert listed == "renamed.txt"
 
 
+def test_an_unstaged_rename_is_listed_by_its_new_path_without_the_origin_path_garbled_in(project):
+    prepare_item_worktree(project, ITEM)
+    (_wt(project) / "base.txt").rename(_wt(project) / "renamed.txt")
+    git(_wt(project), "add", "-N", "renamed.txt")
+    assert git(_wt(project), "status", "--porcelain").splitlines() == [" R base.txt -> renamed.txt"]
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    listed = str(caught.value).split("uncommitted or untracked files: ", 1)[1]
+    assert listed == "renamed.txt"
+
+
 def test_dirty_paths_with_a_carriage_return_or_vertical_tab_are_listed_whole(project):
     prepare_item_worktree(project, ITEM)
     (_wt(project) / "a\rb.txt").write_text("x\n", encoding="utf-8")
