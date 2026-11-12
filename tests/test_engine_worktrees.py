@@ -281,6 +281,19 @@ def test_commits_lists_the_item_commits_oldest_first(project):
     assert [c["subject"] for c in result.commits] == ["feat: first", "feat: second"]
 
 
+@pytest.mark.parametrize("separator", ["\r", "\x0b", "\x0c", "\x1c", "\x85", "\u2028"])
+def test_commits_keeps_a_subject_with_a_line_separator_character_whole(project, separator):
+    prepare_item_worktree(project, ITEM)
+    subject = f"feat: before{separator}after"
+    _commit(_wt(project), "a.txt", "a\n", subject)
+    _commit(_wt(project), "b.txt", "b\n", "feat: next")
+
+    result = prepare_item_worktree(project, ITEM)
+
+    assert [c["subject"] for c in result.commits] == [subject, "feat: next"]
+    assert [c["hash"] for c in result.commits] == git(_wt(project), "log", "--reverse", "--format=%H").split()[1:]
+
+
 def test_a_modified_tracked_file_makes_the_worktree_dirty_and_is_listed(project):
     prepare_item_worktree(project, ITEM)
     (_wt(project) / "base.txt").write_text("changed\n", encoding="utf-8")

@@ -207,5 +207,5 @@ def _rebase(worktree, branch, integration):
 
 
 def _item_commits(worktree, integration):
-    lines = gitops.run(worktree, ["log", "--reverse", "--format=%H %s", f"{integration}..HEAD"]).splitlines()
-    return [dict(zip(("hash", "subject"), line.split(" ", 1))) for line in lines]
+    entries = gitops.run_nul(worktree, ["log", "-z", "--reverse", "--format=%H %s", f"{integration}..HEAD"])
+    return [dict(zip(("hash", "subject"), entry.split(" ", 1))) for entry in entries]
