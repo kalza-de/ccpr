@@ -1,11 +1,11 @@
 """The runner's `--allowedTools` rules are exactly what `src/ccpr/data/phases/p5-sprint/build.md` needs.
 
-Every git rule names an exact path (`git -C <path> <subcommand>`); `_matches` is OUR approximation of Claude Code's Bash rule matching as `claude --help` and
-its documentation describe it: `Bash(cmd)` matches exactly `cmd`; a trailing ` *` matches
-`cmd` and `cmd <anything>` (a word boundary, so `git diff *` does not match `git diffx`);
-a `*` elsewhere matches any text. Claude Code additionally splits a compound command
-(`&&`, `;`, `|`) and checks each part on its own, which is why the tests look at single
-commands. If a real session disagrees, the live smoke test is the judge.
+Every git rule names an exact path (`git -C <path> <subcommand>`); `_matches` is OUR approximation of
+Claude Code's Bash rule matching as `claude --help` and its documentation describe it: `Bash(cmd)` matches
+exactly `cmd`; a trailing ` *` matches `cmd` and `cmd <anything>` (a word boundary, so `git diff *` does not
+match `git diffx`); a `*` elsewhere matches any text. Claude Code additionally splits a compound command
+(`&&`, `;`, `|`) and checks each part on its own, which is why the tests look at single commands. If a real
+session disagrees, the live smoke test is the judge.
 """
 
 import os
