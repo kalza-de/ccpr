@@ -108,3 +108,55 @@ def test_the_reason_of_a_missing_run_branch_is_its_own_message(repo):
         worktrees.review_range(repo, _state(worktree=True))
 
     assert worktrees.review_range_or_reason(repo, _state(worktree=True)) == (None, str(refusal.value))
+
+
+def _commit_on_another_branch(repo):
+    """A commit that the checked out branch does not contain; returns its full sha."""
+    main = gitops.current_branch(repo)
+    git(repo, "checkout", "-q", "-b", "elsewhere")
+    (repo / "elsewhere.txt").write_text("x\n")
+    commit_all(repo, "elsewhere")
+    sha = git(repo, "rev-parse", "HEAD").strip()
+    git(repo, "checkout", "-q", main)
+    return sha
+
+
+def _warning(repo, state):
+    return worktrees.review_range_warning(repo, state, worktrees.review_range(repo, state))
+
+
+def test_a_range_whose_integration_branch_lacks_the_run_base_has_the_warning(repo):
+    run_base = _commit_on_another_branch(repo)
+    branch = gitops.current_branch(repo)
+
+    assert _warning(repo, _state(worktree=True, run_base=run_base)) == (
+        f"the main checkout is on branch {branch}, which does not contain the run's start commit {run_base} -- "
+        "the review range then also holds commits that are not this run's; switch back to the branch the run "
+        "started from (for example `git switch main` in the main checkout) or confirm this range"
+    )
+
+
+def test_a_range_whose_integration_branch_contains_the_run_base_has_no_warning(repo):
+    run_base = git(repo, "rev-parse", "HEAD").strip()
+    (repo / "later.txt").write_text("x\n")
+    commit_all(repo, "later")
+
+    assert _warning(repo, _state(worktree=True, run_base=run_base)) is None
+
+
+def test_a_run_without_a_worktree_has_no_warning_whatever_the_branch_holds(repo):
+    run_base = _commit_on_another_branch(repo)
+
+    assert _warning(repo, _state(worktree=False, run_base=run_base)) is None
+
+
+def test_a_run_without_a_run_base_has_no_warning(repo):
+    _commit_on_another_branch(repo)
+
+    assert _warning(repo, _state(worktree=True, run_base=None)) is None
+
+
+def test_an_undeterminable_range_has_no_warning(repo):
+    run_base = _commit_on_another_branch(repo)
+
+    assert worktrees.review_range_warning(repo, _state(worktree=True, run_base=run_base), None) is None

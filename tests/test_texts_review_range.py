@@ -40,6 +40,11 @@ def _from(path, start, end):
 # RANGE_WORKTREE: ::test_a_run_in_a_worktree_reviews_its_own_branch_against_the_integration_branch
 # RANGE_OTHER_RUN: ::test_another_run_landing_on_the_integration_branch_in_between_is_not_in_the_range
 # RANGE_PULL: ::test_a_pull_of_the_integration_branch_during_the_run_is_not_in_the_range
+# RANGE_WARNING: test_cli_status_review_range.py::test_status_warns_when_the_integration_branch_does_not_contain_the_runs_start,
+#   ::test_the_way_out_named_by_the_warning_makes_it_disappear,
+#   ::test_a_worktree_run_on_its_own_integration_branch_has_no_warning_even_after_another_commit_landed,
+#   ::test_a_run_without_a_worktree_has_no_warning_when_the_checkout_is_off_its_start,
+#   ::test_an_undeterminable_range_has_no_warning (engine cases: test_engine_review_range.py::test_a_run_without_a_run_base_has_no_warning)
 # RANGE_UNDETERMINABLE: test_cli_status_review_range.py::
 #   test_status_of_a_worktree_run_shows_everything_else_when_the_main_checkout_is_not_on_the_integration_branch
 #   (detached HEAD, run and item branch), ::test_status_of_a_worktree_run_shows_everything_else_when_the_run_branch_is_gone,
@@ -73,6 +78,9 @@ MANIFEST_CLAIMS = [
     "`review_range_error` has the reason and the way out; the review does not start until it can.",
     "If `review_range`'s `base` is `null` (a run without a worktree that started in a repository without a commit, so "
     "`run_base` is null), the review range has no base and the review does not start.",
+    "If the branch checked out in the main checkout does not contain the run's start commit (`run_base`), "
+    "`ccpr status` also has `review_range_warning`; the review shows it to the human and goes on only after the "
+    "human confirms this range or has switched the main checkout.",
     "`base_commit` is the output of `git merge-base <base> <head>` for that `base` and `head`: the run base for a "
     "run without a worktree, the fork point of the run branch for a run in a worktree.",
     "The review range reviews the whole bugfix run, not just the fix phase's own diff",
@@ -95,6 +103,8 @@ REVIEW_CLAIMS = [
     "`git log --format='%h %B' <base>..<that sha>`",
     "If `review_range`'s `base` is `null`, stop, do not brief `code-reviewer`, and tell the human that the run started "
     "in a repository without a commit, so its review range has no base.",
+    "If `review_range_warning` is present, show it to the human and go on with step 2 only after the human "
+    "confirms this range or has switched the main checkout (then read `ccpr status --json` again).",
     "`base_commit`: the output of `git merge-base <base> <head>` for the `base` and `head` read in step 1 above",
     "`git log` messages of the review range (read fresh from `ccpr status --json`, `address-findings`' own commits included)",
 ]

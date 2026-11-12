@@ -189,6 +189,9 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
     }
     if range_error is not None:
         payload["review_range_error"] = range_error
+    range_warning = worktrees.review_range_warning(ctx.project_root, run_state, run_range)
+    if range_warning is not None:
+        payload["review_range_warning"] = range_warning
     if run_state.worktree:
         payload["worktree"] = str(worktrees.run_worktree_path(ctx.project_root, run_state.run))
     return payload, action
@@ -220,6 +223,8 @@ def run(argv, *, today=None):
         else:
             review_range = payload["review_range"]
             print(f"review range: {review_range['base'] or '(none)'}..{review_range['head']}")
+            if "review_range_warning" in payload:
+                print(f"review range warning: {sanitize_for_terminal(payload['review_range_warning'])}")
         print(f"team: {format_team(payload['team'])}")
         print(f"status: {payload['status']}")
         if payload["unavailable"] is not None:

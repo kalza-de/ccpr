@@ -7,6 +7,9 @@ import json
 
 import pytest
 
+from ccpr.commands import status_cmd
+from ccpr.engine import worktrees
+
 from _cli_engine_test_helpers import git, run_ccpr
 from _run_worktree_test_helpers import project as _project, start as _start, worktree_of as _wt
 
@@ -249,3 +252,106 @@ def test_status_of_a_worktree_run_names_the_integration_branch_whatever_it_is_ca
     run_id = _start(root)["run"]
 
     assert _range(root, run_id)["base"] == "refs/heads/develop"
+
+
+def _on_a_branch_without_the_runs_start(root, run_id):
+    """Switch the main checkout to an ordinary branch of other history (the files stay, so the run file is
+    still there) that does not contain the run's start commit."""
+    run_base = git(root, "rev-parse", f"run/{run_id}").strip()
+    git(root, "checkout", "-q", "--orphan", "older")
+    git(root, "commit", "-q", "-m", "squashed")
+    return run_base
+
+
+def _warning_text(root, run_base):
+    return (
+        f"the main checkout is on branch older, which does not contain the run's start commit {run_base} -- "
+        "the review range then also holds commits that are not this run's; switch back to the branch the run "
+        "started from (for example `git switch main` in the main checkout) or confirm this range"
+    )
+
+
+def test_status_warns_when_the_integration_branch_does_not_contain_the_runs_start(tmp_path):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    run_base = _on_a_branch_without_the_runs_start(root, run_id)
+
+    as_json = run_ccpr(root, "status", "--run", run_id, "--json")
+    plain = run_ccpr(root, "status", "--run", run_id)
+
+    assert as_json.returncode == 0 and plain.returncode == 0
+    payload = json.loads(as_json.stdout)
+    assert payload["review_range_warning"] == _warning_text(root, run_base)
+    assert payload["review_range"] == {"base": "refs/heads/older", "head": f"refs/heads/run/{run_id}"}
+    lines = plain.stdout.splitlines()
+    index = lines.index(f"review range: refs/heads/older..refs/heads/run/{run_id}")
+    assert lines[index + 1] == f"review range warning: {_warning_text(root, run_base)}"
+
+
+def test_the_way_out_named_by_the_warning_makes_it_disappear(tmp_path):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    _on_a_branch_without_the_runs_start(root, run_id)
+    message = json.loads(run_ccpr(root, "status", "--run", run_id, "--json").stdout)["review_range_warning"]
+
+    command = message.split("`")[1]
+    assert command == "git switch main"
+    git(root, *command.split()[1:])
+
+    payload = json.loads(run_ccpr(root, "status", "--run", run_id, "--json").stdout)
+    assert "review_range_warning" not in payload
+    assert not any(
+        line.startswith("review range warning")
+        for line in run_ccpr(root, "status", "--run", run_id).stdout.splitlines()
+    )
+
+
+def test_a_worktree_run_on_its_own_integration_branch_has_no_warning_even_after_another_commit_landed(tmp_path):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    _commit_in(root, "landed.txt")
+
+    payload = json.loads(run_ccpr(root, "status", "--run", run_id, "--json").stdout)
+    plain = run_ccpr(root, "status", "--run", run_id).stdout
+
+    assert "review_range_warning" not in payload
+    assert "review range warning" not in plain
+
+
+def test_a_run_without_a_worktree_has_no_warning_when_the_checkout_is_off_its_start(tmp_path):
+    root = _project(tmp_path)
+    started = _start(root, "plain")
+    run_id, run_base = started["run"], started["run_base"]
+    git(root, "checkout", "-q", "--orphan", "older")
+    git(root, "commit", "-q", "-m", "squashed")
+
+    payload = json.loads(run_ccpr(root, "status", "--run", run_id, "--json").stdout)
+    plain = run_ccpr(root, "status", "--run", run_id).stdout
+
+    assert payload["run_base"] == run_base
+    assert "review_range_warning" not in payload and "review range warning" not in plain
+
+
+def test_an_undeterminable_range_has_no_warning(tmp_path):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    _on_a_branch_without_the_runs_start(root, run_id)
+    git(root, "checkout", "-q", "--detach")
+
+    payload, plain = _undeterminable(root, run_id)
+
+    assert payload["review_range"] is None and "review_range_warning" not in payload
+    assert "review range warning" not in plain
+
+
+def test_status_prints_the_warning_without_terminal_control_characters(tmp_path, monkeypatch, capsys):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    monkeypatch.setattr(worktrees, "review_range_warning", lambda *args: "warn\x1b[31m red\x07")
+
+    exit_code = status_cmd.run(["--project", str(root), "--run", run_id])
+
+    out = capsys.readouterr().out
+    assert exit_code == 0
+    assert "review range warning: warn" in out
+    assert "\x1b" not in out and "\x07" not in out

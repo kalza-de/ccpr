@@ -18,6 +18,9 @@ Orchestrator, before delegating this step:
    If `review_range`'s `base` is `null`, stop, do not brief `code-reviewer`,
    and tell the human that the run started in a repository without a commit,
    so its review range has no base.
+   If `review_range_warning` is present, show it to the human and go on with
+   step 2 only after the human confirms this range or has switched the main
+   checkout (then read `ccpr status --json` again).
 2. Capture the sha of `head` (`git rev-parse <head>`) and
    produce `git diff <base>...<that sha>` (or the equivalent
    changed-file list for a very large diff).

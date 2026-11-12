@@ -89,6 +89,11 @@ If `review_range`'s `base` is `null` (a run without a worktree that started in
 a repository without a commit, so `run_base` is null), the review range has no
 base and the review does not start.
 
+If the branch checked out in the main checkout does not contain the run's
+start commit (`run_base`), `ccpr status` also has `review_range_warning`; the
+review shows it to the human and goes on only after the human confirms this
+range or has switched the main checkout.
+
 `base_commit` is the output of `git merge-base <base> <head>` for that `base`
 and `head`: the run base for a run without a worktree, the fork point of the
 run branch for a run in a worktree.

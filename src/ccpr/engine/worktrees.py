@@ -83,6 +83,24 @@ def review_range_or_reason(project_root, run_state):
         return None, f"{exc} (for example `git switch main` in the main checkout)"
 
 
+def review_range_warning(project_root, run_state, run_range):
+    """A warning for the range of a run in a worktree whose integration branch does not contain the run's
+    start commit (the main checkout is on some other branch, so the range also holds commits that are not the
+    run's), else `None`: for a run without a worktree, without a run base, or without a determinable range.
+    """
+    if run_range is None or not run_state.worktree or run_state.run_base is None:
+        return None
+    if gitops.is_ancestor(project_root, run_state.run_base, run_range.base):
+        return None
+    integration = run_range.base.removeprefix("refs/heads/")
+    return (
+        f"the main checkout is on branch {integration}, which does not contain the run's start commit "
+        f"{run_state.run_base} -- the review range then also holds commits that are not this run's; switch back "
+        "to the branch the run started from (for example `git switch main` in the main checkout) or confirm "
+        "this range"
+    )
+
+
 class WorktreeError(EngineError):
     """The item's worktree cannot be prepared; nothing was changed unless the message says otherwise."""
 

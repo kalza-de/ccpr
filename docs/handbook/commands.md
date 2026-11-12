@@ -508,6 +508,11 @@ way out, and the text has `review range: cannot be determined -- <reason and way
 A run without a worktree is not affected.
 The review's `base_commit` is the output of `git merge-base <base> <head>`: the run base for a run without a
 worktree, the fork point of the run branch for a run in a worktree.
+For a run in a worktree whose integration branch does not contain the run's start commit (`run_base`), `--json` also
+has `review_range_warning` with the reason and the way out and the text has `review range warning: <text>` right after
+the `review range:` line; the range is still shown, and the review shows the warning to the human, who confirms the
+range or switches the main checkout first. A run without a worktree, without a run base or with an undeterminable range
+has none.
 
 An invalid file in `inbox/entries/` (see [`ccpr inbox`](#ccpr-inbox)) is named on a line after the inbox counters:
 `` inbox: invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it; the counts above may be too low ``.
