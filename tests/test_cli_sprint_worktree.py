@@ -258,7 +258,9 @@ def test_plain_output_shows_a_control_character_of_the_integration_branch_saniti
     result = run_ccpr(project_root, "sprint", "worktree", "IC-1")
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines()[1] == r"  branch item/IC-1 (created), integration branch trunk\x85next, not rebased"
+    assert (
+        result.stdout.splitlines()[1] == r"  branch item/IC-1 (created), integration branch trunk\x85next, not rebased"
+    )
     assert "\u0085" not in result.stdout
 
 
