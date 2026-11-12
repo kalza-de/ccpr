@@ -79,3 +79,32 @@ def test_an_item_branch_checked_out_in_the_main_checkout_is_refused(repo):
 
     with pytest.raises(gitops.ItemBranchCheckedOutError):
         worktrees.review_range(repo, _state(worktree=True))
+
+
+@pytest.mark.parametrize(
+    ("setup", "error"),
+    [
+        (["checkout", "-q", "--detach"], worktrees.WorktreeError),
+        (["checkout", "-q", "run/r1"], gitops.RunBranchCheckedOutError),
+        (["checkout", "-q", "-b", "item/IC-1"], gitops.ItemBranchCheckedOutError),
+    ],
+)
+def test_the_reason_of_a_refused_range_is_the_refusal_and_one_way_out(repo, setup, error):
+    git(repo, *setup)
+    with pytest.raises(error) as refusal:
+        worktrees.review_range(repo, _state(worktree=True))
+
+    review_range, reason = worktrees.review_range_or_reason(repo, _state(worktree=True))
+
+    assert review_range is None
+    assert reason == f"{refusal.value} (for example `git switch main` in the main checkout)"
+    assert "<integration branch>" not in reason
+    assert reason.split("`")[1] == "git switch main"
+
+
+def test_the_reason_of_a_missing_run_branch_is_its_own_message(repo):
+    git(repo, "branch", "-D", "run/r1")
+    with pytest.raises(worktrees.RunBranchMissingError) as refusal:
+        worktrees.review_range(repo, _state(worktree=True))
+
+    assert worktrees.review_range_or_reason(repo, _state(worktree=True)) == (None, str(refusal.value))

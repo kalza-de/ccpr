@@ -71,9 +71,6 @@ def review_range(project_root, run_state):
     return ReviewRange(_head_ref(integration), _head_ref(branch))
 
 
-_SWITCH_BACK = "run `git switch <integration branch>` in the main checkout (for example `git switch main`)"
-
-
 def review_range_or_reason(project_root, run_state):
     """`(review_range, None)`, or `(None, reason)` when `review_range` refuses: the reason names what is
     wrong and the way out, for `ccpr status`, which shows everything else of the run all the same.
@@ -83,7 +80,7 @@ def review_range_or_reason(project_root, run_state):
     except RunBranchMissingError as exc:
         return None, str(exc)
     except (WorktreeError, gitops.RunBranchCheckedOutError, gitops.ItemBranchCheckedOutError) as exc:
-        return None, f"{exc} -- {_SWITCH_BACK}"
+        return None, f"{exc} (for example `git switch main` in the main checkout)"
 
 
 class WorktreeError(EngineError):

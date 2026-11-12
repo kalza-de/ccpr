@@ -11,6 +11,9 @@ from _cli_engine_test_helpers import git, run_ccpr
 from _run_worktree_test_helpers import project as _project, start as _start, worktree_of as _wt
 
 
+WAY_OUT_SUFFIX = " (for example `git switch main` in the main checkout)"
+
+
 def _commit_in(tree, name):
     (tree / name).write_text(f"{name}\n", encoding="utf-8")
     git(tree, "add", name)
@@ -188,7 +191,10 @@ def test_the_way_out_named_for_the_main_checkout_makes_the_range_determinable_ag
     _break_the_main_checkout(root, how)
     message = _undeterminable(root, run_id)[0]["review_range_error"]
 
-    command = _way_out_command(message, "<integration branch>", "main")
+    assert message.endswith(WAY_OUT_SUFFIX)
+    assert "<integration branch>" not in message
+    command = message.split("`")[1]
+    assert command == "git switch main"
     git(root, *command.split()[1:])
 
     assert _range(root, run_id) == {"base": "refs/heads/main", "head": f"refs/heads/run/{run_id}"}
