@@ -102,3 +102,17 @@ def test_a_settings_local_file_that_is_not_json_makes_init_fail_naming_it_and_le
     assert result.returncode == 1
     assert str(_local(project)) in result.stderr and "invalid JSON" in result.stderr
     assert _local(project).read_text(encoding="utf-8") == "{not json"
+
+
+def test_a_settings_local_file_that_is_a_symlink_makes_init_fail_and_its_target_is_left_alone(tmp_path):
+    project = _project(tmp_path)
+    target = tmp_path / "elsewhere.json"
+    target.write_text("{}", encoding="utf-8")
+    _local(project).parent.mkdir()
+    _local(project).symlink_to(target)
+
+    result = run_ccpr(project, "init", "--non-interactive")
+
+    assert result.returncode == 1
+    assert "symlink" in result.stderr
+    assert target.read_text(encoding="utf-8") == "{}"

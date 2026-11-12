@@ -25,7 +25,9 @@ stays small.**
   version, title and summary, the work-item and milestone policy, an
   ordered `phases` list, an optional `dod` and `based_on`, and an optional
   `requires` list of preconditions `ccpr runs start` checks before it
-  starts the run (today only `inbox-empty`). Each phase entry may override
+  starts the run (today only `inbox-empty`), and an optional boolean
+  `worktree` (default `false`) that has `ccpr runs start` give the run its
+  own git worktree. Each phase entry may override
   the `team`, map `outcomes` to `continue`, `end:<reason>` or
   `handoff:<recipe-id>`, and set `repeat: per-sprint`. There are no
   conditions, no variables and no nesting. The Markdown body is prose for

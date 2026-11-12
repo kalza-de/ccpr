@@ -38,7 +38,7 @@ def test_the_handbook_does_not_mention_a_wrapper():
 
 def test_commands_handbook_says_a_bare_ccpr_or_project_worktree_acts_on_the_main_checkout():
     assert (
-        "A bare `ccpr` in an item worktree, or with `--project <worktree>`, acts on the main checkout "
+        "A bare `ccpr` in an item or run worktree, or with `--project <worktree>`, acts on the main checkout "
         "(the project root is the parent of the git common dir)" in _flat(HANDBOOK / "commands.md")
     )
 
@@ -46,7 +46,10 @@ def test_commands_handbook_says_a_bare_ccpr_or_project_worktree_acts_on_the_main
 def test_commands_handbook_says_the_refusal_comes_only_from_an_item_branch_in_the_main_checkout():
     text = _flat(HANDBOOK / "commands.md")
 
-    assert "and is refused only when the main checkout itself has an `item/<id>` branch checked out." in text
+    assert (
+        "and is refused only when the main checkout itself has an `item/<id>` or `run/<run id>` branch checked out."
+        in text
+    )
     assert "only `--project <worktree>` hits the refusal" not in text
 
 

@@ -76,6 +76,23 @@ def test_start_creates_the_runs_worktree_on_its_branch_runs_the_setup_and_record
     assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} start"
 
 
+def test_the_worktree_is_made_before_the_run_file_is_written(project, monkeypatch):
+    seen = {}
+    real_create = worktrees.create_run_worktree
+
+    def create_and_look(project_root, run_id, *args, **kwargs):
+        seen["run files before"] = _run_files(project)
+        seen["run id"] = run_id
+        return real_create(project_root, run_id, *args, **kwargs)
+
+    monkeypatch.setattr(worktrees, "create_run_worktree", create_and_look)
+
+    state = runs.start(_resolution(), "change", project)
+
+    assert seen == {"run files before": [], "run id": state.run}
+    assert _run_files(project) == [f"{state.run}.md"]
+
+
 def test_start_of_a_recipe_without_the_field_creates_no_worktree_branch_or_record(project):
     branches = _branches(project)
 

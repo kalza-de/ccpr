@@ -70,6 +70,16 @@ def test_status_names_the_worktree_of_a_run_in_a_worktree(tmp_path):
     assert f"worktree: {_wt(root, run_id).resolve()}" in plain.stdout.splitlines()
 
 
+def test_status_prints_the_worktree_line_right_after_the_run_base_line(tmp_path):
+    root = _project(tmp_path)
+    _start(root)
+
+    lines = run_ccpr(root, "status").stdout.splitlines()
+
+    index = next(i for i, line in enumerate(lines) if line.startswith("run base:"))
+    assert lines[index + 1].startswith("worktree: ")
+
+
 def test_status_of_a_run_without_the_record_has_no_worktree_field_or_line(tmp_path):
     root = _project(tmp_path)
     _start(root, "plain")

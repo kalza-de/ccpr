@@ -245,7 +245,8 @@ def test_the_init_section_names_the_numbered_steps_it_refers_to():
 
     assert re.search(r"\b5\. Copies `agents/\*\.md`", section)
     assert re.search(r"\b6\. Merges ccpr's hook registrations", section)
-    assert re.search(r"\b7\. Runs a self-test", section)
+    assert re.search(r"\b7\. Adds the worktrees directory", section)
+    assert re.search(r"\b8\. Runs a self-test", section)
 
 
 def _step_4():

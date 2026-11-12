@@ -107,12 +107,14 @@ read-only below is guarded: it refuses, and changes nothing, when
 
 - a merge, rebase, cherry-pick, revert or `am` is in progress, `.git/index.lock`
   exists, or paths are unmerged;
-- the branch of a work item (`item/<id>`) is checked out in the project root.
-  The engine commits state on the checked-out branch, so run it in the main
-  checkout. A bare `ccpr` in an item worktree, or with `--project <worktree>`,
+- the branch of a work item (`item/<id>`) or of a run (`run/<run id>`) is checked
+  out in the project root. The engine commits state on the checked-out branch, so run it in the main
+  checkout; a run in a worktree builds in its own worktree and leaves the main checkout on its branch.
+  A bare `ccpr` in an item or run worktree, or with `--project <worktree>`,
   acts on the main checkout (the project root is the parent of the git common
-  dir) and is refused only when the main checkout itself has an `item/<id>`
-  branch checked out.
+  dir) and is refused only when the main checkout itself has an `item/<id>` or
+  `run/<run id>` branch checked out. The message names the branch and says to switch
+  the main checkout back to the integration branch first. A `sprint/<name>` branch is not refused.
 
 Not guarded (never refused by the git check): `check`, `start`, `status`, `next`, `roadmap`, `runs`
 (list), `runs select`, `inbox` (list), `inbox mark-seen`, `item show|list`,
@@ -204,7 +206,12 @@ configuration questions (that is the `project-setup` recipe). In order:
    `SendMessage`, run and settings files, `ccpr decide`, `ccpr runs abandon`, `ccpr`) into
    `.claude/settings.json`; nothing else in the file changes. A file that is not
    a JSON object, or is a symlink, stops `init`.
-7. Runs a self-test (agent copies, settings and hooks; the `legacy-entries`
+7. Adds the worktrees directory (`<project>.worktrees` next to the project, as an absolute path) to
+   `permissions.additionalDirectories` in the user-local `.claude/settings.local.json`, never in
+   `.claude/settings.json`, so that subagents may write in a run's worktree. It creates the file if it is
+   missing, keeps every other key and entry, and adds nothing twice. It says what it added, or that the
+   directory was already there. A file that is not a JSON object, or is a symlink, stops `init`.
+8. Runs a self-test (agent copies, settings and hooks; the `legacy-entries`
    check, which fails on the same entries as step 2; with a config, its
    validity and the work-item provider: `youtrack` needs a resolvable token, a
    request that succeeds and a project with the custom fields `Type`, `State`
@@ -462,7 +469,7 @@ ccpr status [--project <dir>] [--run <run-id>] [--json]
 ```
 
 Snapshot of the run: id, recipe and version, phase and iteration, base commits,
-effective team, status, next action, open decisions, deferred items, gate
+the run's worktree (see below), effective team, status, next action, open decisions, deferred items, gate
 attempts, last verdict, how the run was selected, inbox counters (and a line when
 files wait or are stuck in `incoming/`, and a line naming an inbox directory that cannot be read;
 `--json` carries those paths as `inbox.unreadable` and the stuck files as `inbox.stuck`), and for a run with an epic the epic, its open items
@@ -473,6 +480,10 @@ problem becomes a one-line notice. A
 `ccpr versions:` line names the installed version, the project's pin and the
 version the run started under (`--json`: `ccpr_versions` with `installed`,
 `expected`, `run`). Works for a closed run via `--run`. Read-only.
+
+For a run that builds in a worktree (see [`ccpr runs start`](#ccpr-runs-start)), the text has the line
+`worktree: <path>` after `run base:` and `--json` has `worktree` with that path. Both are left out
+for any other run.
 
 An invalid file in `inbox/entries/` (see [`ccpr inbox`](#ccpr-inbox)) is named on a line after the inbox counters:
 `` inbox: invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it; the counts above may be too low ``.
@@ -497,7 +508,8 @@ ccpr runs [--project <dir>] [--json]
 
 Lists open runs. Run files that do not load, are uncommitted, differ from `HEAD`
 or hold merge markers are listed as issues on stderr, most with the way out
-`ccpr runs abandon <id> --reason <why>`. Read-only.
+`ccpr runs abandon <id> --reason <why>`. In `--json`, a run that builds in a worktree has `worktree` with
+its path; the field is left out for any other run. Read-only.
 
 ### `ccpr runs start`
 
@@ -524,6 +536,16 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
   tree of the working tree at that moment (what `unchanged` compares
   against), and commits
   `chore(ccpr): <run> start`.
+- A recipe with `worktree: true` (a boolean in its frontmatter, `false` when left out) gets its own git
+  worktree: before it writes the run file, `ccpr runs start` creates `<project>.worktrees/<run id>` on a
+  new branch `run/<run id>` from the branch checked out in the main checkout, and runs `commands.setup` of
+  `ccpr.config.yml` in it if there is one. A failing setup is reported with its exit status and the last
+  lines of its output. Anything already at that path, or an existing `run/<run id>` branch, is refused
+  with exit `1` and nothing is changed; the message says to start the run again, which picks another run id.
+  If the worktree, its setup or the run file fails, `runs start` exits `1` naming the cause, writes no
+  run file and no commit, and removes the worktree and branch it created itself, never one that was there
+  before. The run file then has `worktree: true`, left out for any other run, and a run file without it runs
+  as before. The command prints the line `worktree: <path>`, and `--json` has `worktree` with that path.
 - A work item is validated first and nothing is written if that fails: it exists,
   is not `done` or `wont-do`, has a type the recipe allows, and is an epic if a
   gate criterion needs one. Criteria that need `--work-item` (unless
