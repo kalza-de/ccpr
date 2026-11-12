@@ -1004,6 +1004,7 @@ Known false positive: any argument that is exactly one of these words is denied,
 word as well as a path.
 A path is written as `./<path>` (`git -C <worktree> add ./config`).
 A commit message is written with `git -C <worktree> commit -F <file>` or as a multi-line message.
+The `<id>.commit-msg` file next to the worktree is left there; it lies outside the repository.
 A session may also read, and only read, the directories the recipe steps come
 from when they lie outside the project (the ccpr data directory,
 `recipe_sources` entries) and, for a directory reached through a symlink, the

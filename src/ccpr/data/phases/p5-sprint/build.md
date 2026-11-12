@@ -106,7 +106,8 @@ the item would be picked again in the same state.
    a commit message word as well as a path. Write such a path as `./<path>` (`git -C <worktree> add ./config`).
    Write such a commit message with the Write tool to `<worktree>.commit-msg` (the file next to the worktree,
    `../<project-folder>.worktrees/<id>.commit-msg`) and commit with
-   `git -C <worktree> commit -F <worktree>.commit-msg`, or write it as a multi-line message. It reports back, with any question,
+   `git -C <worktree> commit -F <worktree>.commit-msg`, or write it as a multi-line message.
+   Leave the `<id>.commit-msg` file where it is; it lies outside the repository. It reports back, with any question,
    in its result.
 5. Review loop. Keep one review-round counter per item, at most 3 rounds.
    Brief `code-reviewer` with the output of

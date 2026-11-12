@@ -137,6 +137,10 @@ def test_build_step_4_writes_a_commit_message_with_a_denied_word_to_a_file_next_
     )
 
 
+def test_build_step_4_leaves_the_commit_message_file_where_it_is_because_it_lies_outside_the_repository():
+    assert "Leave the `<id>.commit-msg` file where it is; it lies outside the repository." in _build_step(4)
+
+
 def test_build_step_4_denied_words_are_exactly_the_deny_list_subcommands():
     from ccpr.engine import sprintrun
 
@@ -179,6 +183,7 @@ def test_commands_handbook_names_the_deny_list_that_wins_over_the_allow_list():
     )
     assert "A path is written as `./<path>` (`git -C <worktree> add ./config`)." in text
     assert "A commit message is written with `git -C <worktree> commit -F <file>` or as a multi-line message." in text
+    assert "The `<id>.commit-msg` file next to the worktree is left there; it lies outside the repository." in text
 
 
 def test_commands_handbook_names_git_c_worktree_for_the_item_worktree_in_the_allow_list():
