@@ -1000,8 +1000,10 @@ subcommands in the `git -C <worktree>` form: `push`, `reset`, `clean`, `config`,
 `gc`, `update-ref` and `filter-branch`, each bare and with arguments.
 A deny rule wins over an allow rule, because Claude Code's `*` spans several words and
 `git -C * status` alone would also match `git -C <worktree> push status`.
-Known false positive: a commit message that contains one of these words is denied, so such a
-message is committed with `git -C <worktree> commit -F <file>`.
+Known false positive: any argument that is exactly one of these words is denied, a commit message
+word as well as a path.
+A path is written as `./<path>` (`git -C <worktree> add ./config`).
+A commit message is written with `git -C <worktree> commit -F <file>` or as a multi-line message.
 A session may also read, and only read, the directories the recipe steps come
 from when they lie outside the project (the ccpr data directory,
 `recipe_sources` entries) and, for a directory reached through a symlink, the

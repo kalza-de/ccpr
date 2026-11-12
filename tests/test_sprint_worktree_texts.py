@@ -112,15 +112,28 @@ def test_build_step_4_stages_by_explicit_path_and_checks_status_in_the_git_c_for
     assert "`git add <paths>`" not in step
 
 
-def test_build_step_4_has_a_commit_message_with_a_denied_word_written_to_a_file_next_to_the_worktree():
-    step = _build_step(4)
+_DENIED_WORDS = (
+    "`push`, `reset`, `clean`, `config`, `checkout`, `restore`, `switch`, `branch -D`, `worktree prune`, "
+    "`rebase`, `merge`, `remote`, `fetch`, `pull`, `gc`, `update-ref` or `filter-branch`"
+)
 
+
+def test_build_step_4_denies_any_argument_that_is_exactly_a_listed_word_not_only_a_commit_message():
     assert (
-        "A commit message that contains one of the words `push`, `reset`, `clean`, `config`, `checkout`, "
-        "`restore`, `switch`, `branch -D`, `worktree prune`, `rebase`, `merge`, `remote`, `fetch`, `pull`, `gc`, "
-        "`update-ref` or `filter-branch` is denied by the runner's deny list, so write it with the Write tool to "
-        "`<worktree>.commit-msg` (the file next to the worktree, `../<project-folder>.worktrees/<id>.commit-msg`) "
-        "and commit with `git -C <worktree> commit -F <worktree>.commit-msg`." in step
+        f"An argument that is exactly one of the words {_DENIED_WORDS} is denied by the runner's deny list, "
+        "a commit message word as well as a path." in _build_step(4)
+    )
+
+
+def test_build_step_4_writes_a_path_that_is_a_denied_word_as_dot_slash_path():
+    assert "Write such a path as `./<path>` (`git -C <worktree> add ./config`)." in _build_step(4)
+
+
+def test_build_step_4_writes_a_commit_message_with_a_denied_word_to_a_file_next_to_the_worktree():
+    assert (
+        "Write such a commit message with the Write tool to `<worktree>.commit-msg` (the file next to the "
+        "worktree, `../<project-folder>.worktrees/<id>.commit-msg`) and commit with "
+        "`git -C <worktree> commit -F <worktree>.commit-msg`, or write it as a multi-line message." in _build_step(4)
     )
 
 
@@ -161,9 +174,11 @@ def test_commands_handbook_names_the_deny_list_that_wins_over_the_allow_list():
         "`git -C * status` alone would also match `git -C <worktree> push status`." in text
     )
     assert (
-        "Known false positive: a commit message that contains one of these words is denied, so such a "
-        "message is committed with `git -C <worktree> commit -F <file>`." in text
+        "Known false positive: any argument that is exactly one of these words is denied, a commit message "
+        "word as well as a path." in text
     )
+    assert "A path is written as `./<path>` (`git -C <worktree> add ./config`)." in text
+    assert "A commit message is written with `git -C <worktree> commit -F <file>` or as a multi-line message." in text
 
 
 def test_commands_handbook_names_git_c_worktree_for_the_item_worktree_in_the_allow_list():
