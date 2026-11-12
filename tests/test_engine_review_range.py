@@ -164,3 +164,14 @@ def test_an_undeterminable_range_has_no_warning(repo):
 
 def test_a_run_without_a_worktree_has_no_warning_even_when_its_run_base_is_not_in_the_repository(repo):
     assert _warning(repo, _state(worktree=False, run_base="abc123")) is None
+
+
+def test_a_worktree_run_whose_run_base_is_not_in_the_repository_has_the_warning(repo):
+    unknown = "0" * 40
+    branch = gitops.current_branch(repo)
+
+    assert _warning(repo, _state(worktree=True, run_base=unknown)) == (
+        f"the main checkout is on branch {branch}, which does not contain the run's start commit {unknown} -- "
+        "the review range then also holds commits that are not this run's; switch back to the branch the run "
+        "started from (for example `git switch main` in the main checkout) or confirm this range"
+    )
