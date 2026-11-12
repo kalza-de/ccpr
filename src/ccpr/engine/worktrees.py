@@ -38,6 +38,39 @@ def run_worktree_path(project_root, run_id):
     return worktrees_dir(project_root) / run_id
 
 
+@dataclass(frozen=True)
+class ReviewRange:
+    """What a review of a run reads: the commits of `head` that `base` does not reach (`base..head`), the
+    diff being `base...head`. Both are refs git resolves in the main checkout.
+    """
+
+    base: str | None
+    head: str
+
+
+def review_range(project_root, run_state):
+    """The review range of a run: `run_base..HEAD` for a run without a worktree; for a run in one,
+    the commits of `run/<run id>` that the integration branch (the branch checked out in the main checkout)
+    does not reach, so what other runs land on it or a pull brings in is not the run's own.
+
+    Raises `WorktreeError` for a run in a worktree when the main checkout is on a detached HEAD or the run
+    branch is missing, and a git error when the main checkout has a `run/*` or `item/*` branch checked out
+    (it is then not the integration branch).
+    """
+    if not run_state.worktree:
+        return ReviewRange(run_state.run_base, "HEAD")
+    gitops.ensure_not_on_run_branch(project_root)
+    gitops.ensure_not_on_item_branch(project_root)
+    integration = _integration_branch(project_root)
+    branch = f"{gitops.RUN_BRANCH_PREFIX}{run_state.run}"
+    if not gitops.branch_exists(project_root, branch):
+        raise WorktreeError(
+            f"the branch {branch} of run {run_state.run} does not exist, so its review range cannot be "
+            "determined -- a human must look"
+        )
+    return ReviewRange(_head_ref(integration), _head_ref(branch))
+
+
 class WorktreeError(EngineError):
     """The item's worktree cannot be prepared; nothing was changed unless the message says otherwise."""
 

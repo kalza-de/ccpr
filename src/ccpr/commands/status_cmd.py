@@ -6,6 +6,7 @@ run's epic (its open items and any overdue milestone among them).
 """
 
 import argparse
+import dataclasses
 import json
 from datetime import date
 
@@ -161,6 +162,7 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
         "iteration": run_state.iteration,
         "iteration_base": run_state.iteration_base,
         "run_base": run_state.run_base,
+        "review_range": dataclasses.asdict(worktrees.review_range(ctx.project_root, run_state)),
         "team": list(team),
         "status": run_state.status,
         "unavailable": unavailable,
@@ -209,6 +211,7 @@ def run(argv, *, today=None):
         print(f"run base: {payload['run_base'] or '(none)'}")
         if "worktree" in payload:
             print(f"worktree: {sanitize_for_terminal(payload['worktree'])}")
+        print(f"review range: {payload['review_range']['base']}..{payload['review_range']['head']}")
         print(f"team: {format_team(payload['team'])}")
         print(f"status: {payload['status']}")
         if payload["unavailable"] is not None:
