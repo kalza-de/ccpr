@@ -3,6 +3,7 @@ recorded (run start, every transition into a phase or iteration), pinned like th
 them out of the run file while unset.
 """
 
+import shutil
 import sys
 
 import pytest
@@ -240,3 +241,17 @@ def test_phase_complete_records_the_worktrees_fresh_iteration_base_and_pins_it(p
     assert updated.worktree_iteration_content_base == in_worktree
     assert updated.worktree_run_content_base == state.worktree_run_content_base
     assert any(ref.endswith(f"/{in_worktree}") for ref in _pinned_refs(project))
+
+
+def test_a_transition_whose_worktree_base_cannot_be_computed_raises_and_pins_nothing_new(project):
+    resolution = _two_phases()
+    state = runs.start(resolution, "change", project)
+    flow.step_done(resolution, project, state.run, "implement")
+    (project / "main-only.txt").write_text("a change that would make a new main base\n")
+    shutil.rmtree(_wt(project, state.run))
+    pinned_before = _pinned_refs(project)
+
+    with pytest.raises(gitops.GitError):
+        flow.gate_passed(resolution, project, state.run)
+
+    assert _pinned_refs(project) == pinned_before

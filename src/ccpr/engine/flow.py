@@ -395,10 +395,11 @@ def _fresh_phase_state(project_root, run_state, entry, iteration):
     run_id = run_state.run
     read_only_baseline = _read_only_baseline_for(project_root, entry)
     content_base = read_only_baseline.tree if read_only_baseline else readonly.compute_content_base(project_root)
-    readonly.pin(project_root, run_id, content_base)
     worktree_base = None
     if run_state.worktree:
         worktree_base = readonly.compute_content_base(worktrees.run_worktree_path(project_root, run_id))
+    readonly.pin(project_root, run_id, content_base)
+    if worktree_base is not None:
         readonly.pin(project_root, run_id, worktree_base)
     return dict(
         iteration=iteration,
