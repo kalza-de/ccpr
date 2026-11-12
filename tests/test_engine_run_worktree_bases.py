@@ -255,3 +255,12 @@ def test_a_transition_whose_worktree_base_cannot_be_computed_raises_and_pins_not
         flow.gate_passed(resolution, project, state.run)
 
     assert _pinned_refs(project) == pinned_before
+
+
+def test_abandoning_a_worktree_run_releases_the_pinned_trees_of_the_main_checkout_and_the_worktree(project):
+    state = runs.start(_two_phases(), "change", project, setup_command=UNIGNORED_SETUP)
+    assert len(_pinned_refs(project)) == 2
+
+    runs.abandon(project, state.run, "no longer needed")
+
+    assert _pinned_refs(project) == []
