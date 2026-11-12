@@ -113,7 +113,9 @@ the item would be picked again in the same state.
    `git log <integration-branch>..item/<id>` (it has no shell). Have
    `senior-developer` fix every Critical and Important finding with tests and
    commits of their own, then review again (the next round). A fix for red
-   tests belongs to the current round. Findings still unresolved after round
+   tests belongs to the current round. Brief every fix (a review round, red
+   tests, a rejection) with step 4's git form (`git -C <worktree> ...`, never
+   `cd <worktree> && git ...`) and its commit rule. Findings still unresolved after round
    3, or tests still red after round 3: ask with what is open (step 8) and
    stop with this item.
 6. Run the project's full test command (`commands.tests` of
