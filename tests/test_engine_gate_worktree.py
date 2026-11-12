@@ -3,6 +3,7 @@
 main checkout. A run without the record is judged as before.
 """
 
+import dataclasses
 import shutil
 import sys
 from pathlib import Path
@@ -212,6 +213,57 @@ def test_read_only_fails_closed_when_the_worktree_directory_is_gone(project):
     shutil.rmtree(_wt(project, state.run))
 
     assert result().status == "error"
+
+
+def _build_then_read_only_audit(project):
+    resolution = _resolution()
+    resolved = resolution.recipes["pb"]
+    build = resolved.phases[0]
+    audit = dataclasses.replace(
+        build, use="audit", manifest=dataclasses.replace(build.manifest, id="audit", read_only=True)
+    )
+    resolved.phases.append(audit)
+    resolved.recipe.phases.append(PhaseEntry(use="audit"))
+    state = runs.start(resolution, "pb", project)
+    (_wt(project, state.run) / "built-in-build-phase.md").write_text("allowed while the build phase runs\n")
+    return resolution, state
+
+
+def test_read_only_phase_entered_by_a_gate_measures_from_the_fresh_worktree_base(project):
+    resolution, state = _build_then_read_only_audit(project)
+    in_worktree = readonly.compute_content_base(_wt(project, state.run))
+
+    updated = flow.gate_passed(resolution, project, state.run)
+
+    assert updated.phase == "audit"
+    assert updated.worktree_iteration_content_base == in_worktree
+    assert updated.worktree_iteration_content_base != state.worktree_iteration_content_base
+    assert _result(resolution, project, state.run, "read-only").status == "pass"
+
+
+def test_read_only_phase_entered_by_a_gate_fails_on_a_worktree_write_and_names_the_tree(project):
+    resolution, state = _build_then_read_only_audit(project)
+    flow.gate_passed(resolution, project, state.run)
+    (_wt(project, state.run) / "written-in-audit.md").write_text("oops\n")
+
+    outcome = _result(resolution, project, state.run, "read-only")
+
+    assert outcome.status == "fail"
+    assert f"{WORKTREE}: changed since the phase began: written-in-audit.md" in outcome.detail
+    assert "built-in-build-phase.md" not in outcome.detail
+    assert MAIN not in outcome.detail
+
+
+def test_read_only_phase_entered_by_a_gate_fails_on_a_main_checkout_write_and_names_the_tree(project):
+    resolution, state = _build_then_read_only_audit(project)
+    flow.gate_passed(resolution, project, state.run)
+    (project / "written-in-main.md").write_text("oops\n")
+
+    outcome = _result(resolution, project, state.run, "read-only")
+
+    assert outcome.status == "fail"
+    assert f"{MAIN}: changed since the phase began: written-in-main.md" in outcome.detail
+    assert WORKTREE not in outcome.detail
 
 
 def test_read_only_of_a_run_without_a_worktree_is_judged_as_before(project):
