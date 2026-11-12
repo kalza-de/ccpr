@@ -191,11 +191,8 @@ _CLOSING_PROJECT_GIT = ("status", "log", "diff")
 
 
 def item_worktree(project_root, item_id):
-    """The path of an item's worktree as the runner names it to the session: next to the project
-    root as given (see `worktrees_dir` for the resolved form the engine creates it at).
-    """
-    root = Path(os.path.abspath(project_root))
-    return str(root.parent / f"{root.name}.worktrees" / item_id)
+    """The path of an item's worktree, the one `ccpr sprint worktree` creates (see `worktrees_dir`)."""
+    return str(worktrees_dir(project_root) / item_id)
 
 
 def _path_forms(path):

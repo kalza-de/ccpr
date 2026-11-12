@@ -59,6 +59,16 @@ def _registered_paths(project):
     return [Path(line.split(" ", 1)[1]).resolve() for line in out.splitlines() if line.startswith("worktree ")]
 
 
+def test_the_worktree_path_the_runner_names_is_the_one_the_command_creates_for_a_symlinked_project(project, tmp_path):
+    link = tmp_path / "linked-project"
+    link.symlink_to(project)
+
+    result = prepare_item_worktree(link, ITEM)
+
+    assert sprintrun.item_worktree(link, ITEM) == result.worktree
+    assert sprintrun.item_worktree(link, ITEM) == str(sprintrun.worktrees_dir(link) / ITEM)
+
+
 # -- case 1: neither branch nor worktree -----------------------------------
 
 
