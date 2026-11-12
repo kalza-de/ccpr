@@ -153,6 +153,8 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
         "run": run_state.ccpr_version,
     }
 
+    run_range, range_error = worktrees.review_range_or_reason(ctx.project_root, run_state)
+
     payload = {
         "run": run_state.run,
         "recipe": run_state.recipe,
@@ -162,7 +164,7 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
         "iteration": run_state.iteration,
         "iteration_base": run_state.iteration_base,
         "run_base": run_state.run_base,
-        "review_range": dataclasses.asdict(worktrees.review_range(ctx.project_root, run_state)),
+        "review_range": None if run_range is None else dataclasses.asdict(run_range),
         "team": list(team),
         "status": run_state.status,
         "unavailable": unavailable,
@@ -185,6 +187,8 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
         "inbox": inbox.counts(ctx.project_root),
         "work_item": _work_item_view(ctx, run_state, today=effective_today),
     }
+    if range_error is not None:
+        payload["review_range_error"] = range_error
     if run_state.worktree:
         payload["worktree"] = str(worktrees.run_worktree_path(ctx.project_root, run_state.run))
     return payload, action
@@ -211,7 +215,10 @@ def run(argv, *, today=None):
         print(f"run base: {payload['run_base'] or '(none)'}")
         if "worktree" in payload:
             print(f"worktree: {sanitize_for_terminal(payload['worktree'])}")
-        print(f"review range: {payload['review_range']['base']}..{payload['review_range']['head']}")
+        if payload["review_range"] is None:
+            print(f"review range: cannot be determined -- {sanitize_for_terminal(payload['review_range_error'])}")
+        else:
+            print(f"review range: {payload['review_range']['base']}..{payload['review_range']['head']}")
         print(f"team: {format_team(payload['team'])}")
         print(f"status: {payload['status']}")
         if payload["unavailable"] is not None:

@@ -5,6 +5,8 @@ so what other runs land on the integration branch, or a pull brings in, is not i
 
 import json
 
+import pytest
+
 from _cli_engine_test_helpers import git, run_ccpr
 from _run_worktree_test_helpers import project as _project, start as _start, worktree_of as _wt
 
@@ -105,29 +107,107 @@ def test_status_prints_the_range_of_a_run_without_a_worktree_as_run_base_to_head
     assert lines[index + 1] == f"review range: {started['run_base']}..HEAD"
 
 
-def test_status_of_a_worktree_run_fails_clearly_on_a_detached_head_of_the_main_checkout(tmp_path):
+def _undeterminable(root, run_id):
+    """`status --json` and plain `status` of a run whose range cannot be determined: both exit 0."""
+    as_json = run_ccpr(root, "status", "--run", run_id, "--json")
+    plain = run_ccpr(root, "status", "--run", run_id)
+    assert as_json.returncode == 0, as_json.stderr
+    assert plain.returncode == 0, plain.stderr
+    return json.loads(as_json.stdout), plain.stdout
+
+
+def _way_out_command(message, placeholder, replacement):
+    """The first backticked command of `message`, with its placeholder filled in."""
+    command = message.split("`")[1]
+    assert placeholder in command
+    return command.replace(placeholder, replacement)
+
+
+def _break_the_main_checkout(root, how):
+    if how == "detached":
+        git(root, "checkout", "-q", "--detach")
+    else:
+        git(root, "checkout", "-q", "-b", how)
+
+
+@pytest.mark.parametrize(
+    ("how", "reason"),
+    [
+        ("detached", "detached HEAD"),
+        ("run/other", "branch run/other checked out"),
+        ("item/IC-1", "branch item/IC-1 checked out"),
+    ],
+)
+def test_status_of_a_worktree_run_shows_everything_else_when_the_main_checkout_is_not_on_the_integration_branch(
+    tmp_path, how, reason
+):
     root = _project(tmp_path)
     run_id = _start(root)["run"]
-    git(root, "checkout", "-q", "--detach")
+    _break_the_main_checkout(root, how)
 
-    result = run_ccpr(root, "status", "--run", run_id)
+    payload, plain = _undeterminable(root, run_id)
 
-    assert result.returncode == 1
-    assert "detached HEAD" in result.stderr
-    assert "Traceback" not in result.stderr
+    assert payload["review_range"] is None
+    assert reason in payload["review_range_error"]
+    assert payload["run"] == run_id and payload["worktree"] == str(_wt(root, run_id))
+    assert f"review range: cannot be determined -- {payload['review_range_error']}" in plain.splitlines()
+    assert f"run: {run_id}" in plain and "status: open" in plain
 
 
-def test_status_of_a_worktree_run_fails_clearly_when_the_run_branch_is_gone(tmp_path):
+@pytest.mark.parametrize("how", ["detached", "run/other"])
+def test_the_way_out_named_for_the_main_checkout_makes_the_range_determinable_again(tmp_path, how):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    _break_the_main_checkout(root, how)
+    message = _undeterminable(root, run_id)[0]["review_range_error"]
+
+    command = _way_out_command(message, "<integration branch>", "main")
+    git(root, *command.split()[1:])
+
+    assert _range(root, run_id) == {"base": "refs/heads/main", "head": f"refs/heads/run/{run_id}"}
+
+
+def test_status_of_a_worktree_run_shows_everything_else_when_the_run_branch_is_gone(tmp_path):
     root = _project(tmp_path)
     run_id = _start(root)["run"]
     git(root, "worktree", "remove", "--force", str(_wt(root, run_id)))
     git(root, "branch", "-D", f"run/{run_id}")
 
-    result = run_ccpr(root, "status", "--run", run_id)
+    payload, plain = _undeterminable(root, run_id)
 
-    assert result.returncode == 1
-    assert f"run/{run_id}" in result.stderr and "does not exist" in result.stderr
-    assert "Traceback" not in result.stderr
+    assert payload["review_range"] is None
+    assert f"run/{run_id}" in payload["review_range_error"] and "does not exist" in payload["review_range_error"]
+    assert "git switch" not in payload["review_range_error"]
+    assert f"review range: cannot be determined -- {payload['review_range_error']}" in plain.splitlines()
+    assert payload["run"] == run_id
+
+
+def test_the_way_out_named_for_a_missing_run_branch_restores_the_range(tmp_path):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    _commit_in(_wt(root, run_id), "own.txt")
+    tip = git(root, "rev-parse", f"run/{run_id}").strip()
+    git(root, "worktree", "remove", "--force", str(_wt(root, run_id)))
+    git(root, "branch", "-D", f"run/{run_id}")
+    message = _undeterminable(root, run_id)[0]["review_range_error"]
+
+    command = _way_out_command(message, "<last commit of the run>", tip)
+    git(root, *command.split()[1:])
+
+    assert _subjects(root, _range(root, run_id)) == ["add own.txt"]
+
+
+def test_a_determinable_range_has_no_error_field_and_a_run_without_a_worktree_is_unaffected_by_the_checkout(tmp_path):
+    root = _project(tmp_path)
+    worktree_run = _start(root)["run"]
+    assert "review_range_error" not in json.loads(run_ccpr(root, "status", "--run", worktree_run, "--json").stdout)
+    plain_run = _start(root, "plain")["run"]
+    git(root, "checkout", "-q", "--detach")
+
+    payload, text = _undeterminable(root, plain_run)
+
+    assert payload["review_range"]["head"] == "HEAD" and "review_range_error" not in payload
+    assert "cannot be determined" not in text
 
 
 def test_status_of_a_worktree_run_names_the_integration_branch_whatever_it_is_called(tmp_path):

@@ -64,15 +64,34 @@ def review_range(project_root, run_state):
     integration = _integration_branch(project_root)
     branch = f"{gitops.RUN_BRANCH_PREFIX}{run_state.run}"
     if not gitops.branch_exists(project_root, branch):
-        raise WorktreeError(
-            f"the branch {branch} of run {run_state.run} does not exist, so its review range cannot be "
-            "determined -- a human must look"
+        raise RunBranchMissingError(
+            f"the branch {branch} of run {run_state.run} does not exist, so its review range cannot be determined -- "
+            f"restore it with `git branch {branch} <last commit of the run>` (`git reflog` lists the commit)"
         )
     return ReviewRange(_head_ref(integration), _head_ref(branch))
 
 
+_SWITCH_BACK = "run `git switch <integration branch>` in the main checkout (for example `git switch main`)"
+
+
+def review_range_or_reason(project_root, run_state):
+    """`(review_range, None)`, or `(None, reason)` when `review_range` refuses: the reason names what is
+    wrong and the way out, for `ccpr status`, which shows everything else of the run all the same.
+    """
+    try:
+        return review_range(project_root, run_state), None
+    except RunBranchMissingError as exc:
+        return None, str(exc)
+    except (WorktreeError, gitops.RunBranchCheckedOutError, gitops.ItemBranchCheckedOutError) as exc:
+        return None, f"{exc} -- {_SWITCH_BACK}"
+
+
 class WorktreeError(EngineError):
     """The item's worktree cannot be prepared; nothing was changed unless the message says otherwise."""
+
+
+class RunBranchMissingError(WorktreeError):
+    """The branch of a run in a worktree does not exist."""
 
 
 class WorktreeSetupError(WorktreeError):
