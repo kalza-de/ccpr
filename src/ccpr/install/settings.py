@@ -36,7 +36,7 @@ The messages are one line and use no backtick or `$(`: inside double quotes both
 would run a command. Only `$rc` expands.
 
 `settings.json` and `settings.local.json` are never read or written through a
-symlink: `merge_settings()` and `set_default_mode()` raise `InvalidSettingsError` first. Reading through a planted symlink and
+symlink: `merge_settings()`, `set_default_mode()` and `add_additional_directory()` raise `InvalidSettingsError` first. Reading through a planted symlink and
 merging its content into what is written back would be a file-read primitive
 (same stance as `ccpr.install.agents`).
 """
@@ -226,31 +226,69 @@ def set_default_mode(project_root, mode):
     symlink, unreadable, not valid UTF-8 or not a JSON object, or `permissions`
     is not an object.
     """
-    local_path = Path(project_root) / ".claude" / "settings.local.json"
-
-    if local_path.is_symlink():
-        raise InvalidSettingsError(f"{local_path}: refusing to read/write through a symlink")
-
-    data = {}
-    if local_path.is_file():
-        try:
-            data = json.loads(local_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            raise InvalidSettingsError(f"{local_path}: invalid JSON: {exc}") from exc
-        except (UnicodeDecodeError, OSError) as exc:
-            raise InvalidSettingsError(f"{local_path}: cannot read file: {exc}") from exc
-        if not isinstance(data, dict):
-            raise InvalidSettingsError(f"{local_path}: expected a JSON object at the top level")
-
-    permissions = data.setdefault("permissions", {})
-    if not isinstance(permissions, dict):
-        raise InvalidSettingsError(f"{local_path}: permissions: expected a JSON object")
+    local_path = _local_settings_path(project_root)
+    data = _load_local_settings(local_path)
+    permissions = _local_permissions(data, local_path)
 
     previous = permissions.get("defaultMode")
     permissions["defaultMode"] = mode
+    _write_local_settings(local_path, data)
+    return previous
+
+
+def add_additional_directory(project_root, directory):
+    """Add `directory` to `permissions.additionalDirectories` in
+    `<project_root>/.claude/settings.local.json`, creating the file if missing,
+    keeping every other entry. Returns whether it was added (`False`: already
+    listed, the file is not written). Raises `InvalidSettingsError` (writing
+    nothing) like `set_default_mode()`, and if `additionalDirectories` is not an array.
+    """
+    local_path = _local_settings_path(project_root)
+    data = _load_local_settings(local_path)
+    permissions = _local_permissions(data, local_path)
+
+    directories = permissions.setdefault("additionalDirectories", [])
+    if not isinstance(directories, list):
+        raise InvalidSettingsError(f"{local_path}: permissions.additionalDirectories: expected a JSON array")
+    if directory in directories:
+        return False
+    directories.append(directory)
+    _write_local_settings(local_path, data)
+    return True
+
+
+def _local_settings_path(project_root):
+    local_path = Path(project_root) / ".claude" / "settings.local.json"
+    if local_path.is_symlink():
+        raise InvalidSettingsError(f"{local_path}: refusing to read/write through a symlink")
+    return local_path
+
+
+def _load_local_settings(local_path):
+    """The JSON object of `settings.local.json`, `{}` if the file is missing."""
+    if not local_path.is_file():
+        return {}
+    try:
+        data = json.loads(local_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise InvalidSettingsError(f"{local_path}: invalid JSON: {exc}") from exc
+    except (UnicodeDecodeError, OSError) as exc:
+        raise InvalidSettingsError(f"{local_path}: cannot read file: {exc}") from exc
+    if not isinstance(data, dict):
+        raise InvalidSettingsError(f"{local_path}: expected a JSON object at the top level")
+    return data
+
+
+def _local_permissions(data, local_path):
+    permissions = data.setdefault("permissions", {})
+    if not isinstance(permissions, dict):
+        raise InvalidSettingsError(f"{local_path}: permissions: expected a JSON object")
+    return permissions
+
+
+def _write_local_settings(local_path, data):
     local_path.parent.mkdir(parents=True, exist_ok=True)
     write_atomic(local_path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-    return previous
 
 
 def _is_ccpr_command(command):

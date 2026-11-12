@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ccpr.engine import gitops
+from ccpr.engine.worktrees import worktrees_dir
 from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
 from ccpr.install import legacy as legacy_mod
@@ -179,6 +180,16 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
             len(settings_result.rules_added),
         )
     )
+
+    directory = str(worktrees_dir(project_root))
+    try:
+        directory_added = settings_mod.add_additional_directory(project_root, directory)
+    except settings_mod.InvalidSettingsError as exc:
+        return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[str(exc)])
+    if directory_added:
+        messages.append(f"settings.local.json: added {directory} to permissions.additionalDirectories")
+    else:
+        messages.append(f"settings.local.json: {directory} is already in permissions.additionalDirectories")
 
     self_test_results = self_test(project_root, data_root)
     self_test_dicts = [{"id": r.id, "status": r.status, "message": r.message} for r in self_test_results]
