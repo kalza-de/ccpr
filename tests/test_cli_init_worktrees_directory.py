@@ -3,9 +3,10 @@ and in no committed file.
 """
 
 import json
-
 import subprocess
 from pathlib import Path
+
+import pytest
 
 from ccpr.engine.worktrees import worktrees_dir
 
@@ -116,3 +117,20 @@ def test_a_settings_local_file_that_is_a_symlink_makes_init_fail_and_its_target_
     assert result.returncode == 1
     assert "symlink" in result.stderr
     assert target.read_text(encoding="utf-8") == "{}"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [b"[]", b'{"permissions": []}', b'{"permissions": {"additionalDirectories": "x"}}', b"\xff\xfe"],
+    ids=["not-an-object", "permissions-not-an-object", "directories-not-an-array", "not-utf8"],
+)
+def test_a_settings_local_file_init_cannot_merge_into_makes_it_exit_one_naming_it_and_writes_nothing(tmp_path, raw):
+    project = _project(tmp_path)
+    _local(project).parent.mkdir()
+    _local(project).write_bytes(raw)
+
+    result = run_ccpr(project, "init", "--non-interactive")
+
+    assert result.returncode == 1
+    assert str(_local(project)) in result.stderr
+    assert _local(project).read_bytes() == raw

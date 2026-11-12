@@ -217,7 +217,10 @@ configuration questions (that is the `project-setup` recipe). In order:
    directory was already there. If git tracks `.claude/settings.local.json`, step 4 adds no ignore line for
    it and this step writes no path into it; `init` then says `settings.local.json: .claude/settings.local.json
    is tracked by git` and names the way out: run `git rm --cached .claude/settings.local.json`, then
-   `ccpr init` again, which adds the path. A file that is not a JSON object, or is a symlink, stops `init`.
+   `ccpr init` again, which adds the path. `init` stops with exit `1`, naming the file and writing
+   nothing into it, if the file is a symlink, cannot be read, is not valid JSON, is not a JSON object, has a
+   `permissions` that is not a JSON object, or has a `permissions.additionalDirectories` that is not a JSON
+   array.
 8. Runs a self-test (agent copies, settings and hooks; the `legacy-entries`
    check, which fails on the same entries as step 2; with a config, its
    validity and the work-item provider: `youtrack` needs a resolvable token, a

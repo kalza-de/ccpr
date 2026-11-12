@@ -105,6 +105,14 @@ def test_init_says_what_it_adds_to_settings_local_json():
         "missing, keeps every other key and entry, and adds nothing twice. It says what it added, or that the "
         "directory was already there."
     ) in _section("### `ccpr init`", "### `ccpr check`")
+    # test_install_settings_local_directories.py::test_a_file_that_cannot_be_merged_is_refused_naming_it_and_left_as_it_was
+    # (invalid JSON, not an object, `permissions` not an object, `additionalDirectories` not an array, unreadable),
+    # ::test_a_symlinked_file_is_refused_and_its_target_left_alone and test_cli_init_worktrees_directory.py (exit 1)
+    assert (
+        "`init` stops with exit `1`, naming the file and writing nothing into it, if the file is a symlink, "
+        "cannot be read, is not valid JSON, is not a JSON object, has a `permissions` that is not a JSON object, "
+        "or has a `permissions.additionalDirectories` that is not a JSON array."
+    ) in _section("### `ccpr init`", "### `ccpr check`")
 
 
 def test_the_guard_list_names_the_run_branch_and_that_a_sprint_branch_is_not_refused():
