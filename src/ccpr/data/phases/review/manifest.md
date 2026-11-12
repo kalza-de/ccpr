@@ -79,8 +79,9 @@ integration branch (the branch checked out in the main checkout) up to
 `run/<run id>`: the commits on the run branch that the integration branch
 does not reach. A commit that another run lands on the integration branch
 while this run is paused, or that a pull brings in during the run, is not
-in it. If the engine cannot determine it, `ccpr status` fails with the
-reason and the review does not start.
+in it. If the engine cannot determine it, `ccpr status` still shows
+everything else, `review_range` is `null` and `review_range_error` has the
+reason and the way out; the review does not start until it can.
 
 The review range reviews the whole bugfix run, not just the fix
 phase's own diff -- and that is exactly right here, not a

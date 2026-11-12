@@ -501,9 +501,11 @@ right after the `worktree:` line when there is one, else after `run base:`. A re
 run base and `head` is `HEAD`. For a run in a worktree it is the commits on `run/<run id>` that the branch checked
 out in the main checkout does not reach (`base` is `refs/heads/<that branch>`, `head` is
 `refs/heads/run/<run id>`), so commits that another run lands on that branch while this run is paused, or that a
-pull brings in during the run, are not in it. For a run in a worktree, `ccpr status` exits `1` naming the reason
-when the main checkout is on a detached HEAD or has a `run/*` or `item/*` branch checked out, or when the run
-branch does not exist.
+pull brings in during the run, are not in it. When the main checkout is on a detached HEAD or has a `run/*` or `item/*` branch checked out, or when
+the run branch of a run in a worktree does not exist, the range cannot be determined: `ccpr status` still exits `0`
+and shows everything else, `--json` has `review_range` as `null` and `review_range_error` with the reason and the
+way out, and the text has `review range: cannot be determined -- <reason and way out>` in place of the range.
+A run without a worktree is not affected.
 
 An invalid file in `inbox/entries/` (see [`ccpr inbox`](#ccpr-inbox)) is named on a line after the inbox counters:
 `` inbox: invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it; the counts above may be too low ``.

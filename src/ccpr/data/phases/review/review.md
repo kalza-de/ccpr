@@ -11,7 +11,10 @@ Orchestrator, before delegating this step:
 1. Run `ccpr status --json` for this run's `run` id and read its
    `review_range` field, `base` and `head` (see this phase manifest's
    "Determining the diff range" section for why this, not `iteration_base`,
-   is the right range here).
+   is the right range here). If `review_range` is `null`, the range cannot be
+   determined: stop, do not brief `code-reviewer`, and tell the human the
+   `review_range_error` (the reason and the way out); go on with step 2 only
+   when `ccpr status --json` has a `review_range` again.
 2. Capture the sha of `head` (`git rev-parse <head>`) and
    produce `git diff <base>...<that sha>` (or the equivalent
    changed-file list for a very large diff).

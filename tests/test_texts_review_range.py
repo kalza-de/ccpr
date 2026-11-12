@@ -33,9 +33,12 @@ def _from(path, start, end):
 # RANGE_WORKTREE: ::test_a_run_in_a_worktree_reviews_its_own_branch_against_the_integration_branch
 # RANGE_OTHER_RUN: ::test_another_run_landing_on_the_integration_branch_in_between_is_not_in_the_range
 # RANGE_PULL: ::test_a_pull_of_the_integration_branch_during_the_run_is_not_in_the_range
-# RANGE_FAILS: ::test_status_of_a_worktree_run_fails_clearly_on_a_detached_head_of_the_main_checkout,
-#   ::test_status_of_a_worktree_run_fails_clearly_when_the_run_branch_is_gone,
-#   test_engine_review_range.py (run and item branch checked out)
+# RANGE_UNDETERMINABLE: test_cli_status_review_range.py::
+#   test_status_of_a_worktree_run_shows_everything_else_when_the_main_checkout_is_not_on_the_integration_branch
+#   (detached HEAD, run and item branch), ::test_status_of_a_worktree_run_shows_everything_else_when_the_run_branch_is_gone,
+#   ::test_the_way_out_named_for_the_main_checkout_makes_the_range_determinable_again,
+#   ::test_the_way_out_named_for_a_missing_run_branch_restores_the_range,
+#   ::test_a_determinable_range_has_no_error_field_and_a_run_without_a_worktree_is_unaffected_by_the_checkout
 MANIFEST_CLAIMS = [
     # exit[1] and exit[2] criteria
     'the base of this run\'s review range (see "Determining the diff range" below),',
@@ -57,7 +60,8 @@ MANIFEST_CLAIMS = [
     "integration branch does not reach.",
     "A commit that another run lands on the integration branch while this run is paused, or that a pull brings "
     "in during the run, is not in it.",
-    "If the engine cannot determine it, `ccpr status` fails with the reason and the review does not start.",
+    "If the engine cannot determine it, `ccpr status` still shows everything else, `review_range` is `null` and "
+    "`review_range_error` has the reason and the way out; the review does not start until it can.",
     "The review range reviews the whole bugfix run, not just the fix phase's own diff",
     "and that is exactly right here, not a simplification that loses precision: `triage` (the only phase before "
     "`fix`) writes nothing but a documentation note, `docs/bugfix/{run}-triage.md` (see `phases/triage/manifest.md`), "
@@ -71,6 +75,9 @@ REVIEW_CLAIMS = [
     "Review the whole run's diff (the review range of `ccpr status --json`)",
     "read its `review_range` field, `base` and `head`",
     "is the right range here).",
+    "If `review_range` is `null`, the range cannot be determined: stop, do not brief `code-reviewer`, and tell the "
+    "human the `review_range_error` (the reason and the way out); go on with step 2 only when `ccpr status --json` "
+    "has a `review_range` again.",
     "Capture the sha of `head` (`git rev-parse <head>`) and produce `git diff <base>...<that sha>`",
     "`git log --format='%h %B' <base>..<that sha>`",
     "`base_commit`: the output of `git merge-base <base> <head>` for the `base` and `head` read in step 1 above",
@@ -90,9 +97,11 @@ STATUS_PARAGRAPH = (
     "the run base and `head` is `HEAD`. For a run in a worktree it is the commits on `run/<run id>` that the branch "
     "checked out in the main checkout does not reach (`base` is `refs/heads/<that branch>`, `head` is "
     "`refs/heads/run/<run id>`), so commits that another run lands on that branch while this run is paused, or that "
-    "a pull brings in during the run, are not in it. For a run in a worktree, `ccpr status` exits `1` naming the "
-    "reason when the main checkout is on a detached HEAD or has a `run/*` or `item/*` branch checked out, or when "
-    "the run branch does not exist."
+    "a pull brings in during the run, are not in it. When the main checkout is on a detached HEAD or has a "
+    "`run/*` or `item/*` branch checked out, or when the run branch of a run in a worktree does not exist, the range "
+    "cannot be determined: `ccpr status` still exits `0` and shows everything else, `--json` has `review_range` as "
+    "`null` and `review_range_error` with the reason and the way out, and the text has `review range: cannot be "
+    "determined -- <reason and way out>` in place of the range. A run without a worktree is not affected."
 )
 
 FRESH_HEAD_BULLET = (
@@ -103,7 +112,7 @@ FRESH_HEAD_BULLET = (
 
 @pytest.mark.parametrize("claim", MANIFEST_CLAIMS)
 def test_review_manifest_says(claim):
-    # RANGE_RUN_WITHOUT, RANGE_WORKTREE, RANGE_OTHER_RUN, RANGE_PULL, RANGE_FAILS above;
+    # RANGE_RUN_WITHOUT, RANGE_WORKTREE, RANGE_OTHER_RUN, RANGE_PULL, RANGE_UNDETERMINABLE above;
     # test_review_manifest_fix_loop_text.py pins the intro paragraph's other claims
     assert _flat(MANIFEST).count(claim) == 1
 
@@ -131,7 +140,7 @@ def test_build_steps_say_a_worktree_run_is_written_and_committed_in_its_worktree
 
 
 def test_handbook_status_says_the_range_per_run_kind_and_when_it_fails():
-    # RANGE_* above; the exit code: test_cli_status_review_range.py (detached HEAD, missing run branch)
+    # RANGE_* above; the undeterminable range: RANGE_UNDETERMINABLE
     assert _from(COMMANDS, "### `ccpr status`", "### `ccpr next`").count(STATUS_PARAGRAPH) == 1
 
 
