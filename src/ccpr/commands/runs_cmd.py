@@ -9,7 +9,6 @@ it and removes a run file that no longer loads, but sets no field to a value of
 the caller's choosing. See docs/adr/0004-run-state-flow-and-gate-engine.md.
 """
 
-import dataclasses
 import json
 import sys
 
@@ -36,24 +35,13 @@ def run(argv):
     return context.run_group(build_parser(), argv)
 
 
-def _run_view(run_state, project_root):
-    """The run as JSON: its fields, with `worktree` the path of the run's worktree, left out for a
-    run that does not build in one."""
-    view = dataclasses.asdict(run_state)
-    if run_state.worktree:
-        view["worktree"] = str(worktrees.run_worktree_path(project_root, run_state.run))
-    else:
-        del view["worktree"]
-    return view
-
-
 def _run_list(args):
     ctx = context.build_context(project=args.project)
     result = runs_mod.list_open(ctx.project_root)
 
     if args.json:
         payload = {
-            "open": [_run_view(r, ctx.project_root) for r in result.runs],
+            "open": [render.run_view(r, ctx.project_root) for r in result.runs],
             "issues": [issue.format() for issue in result.issues],
         }
         print(json.dumps(payload, indent=2))
@@ -105,7 +93,7 @@ def _run_start(args):
         _print_login_hint("ccpr runs start", ctx.project_root, work_items_config)
 
     if args.json:
-        print(json.dumps(_run_view(run_state, ctx.project_root), indent=2))
+        print(json.dumps(render.run_view(run_state, ctx.project_root), indent=2))
     else:
         print(f"started {render.run_summary_line(run_state)}")
         if run_state.worktree:
@@ -145,7 +133,7 @@ def _run_bind(args):
     _print_login_hint("ccpr runs bind", ctx.project_root, work_items_config)
 
     if args.json:
-        print(json.dumps(dataclasses.asdict(run_state), indent=2))
+        print(json.dumps(render.run_view(run_state, ctx.project_root), indent=2))
     else:
         print(f"bound {args.work_item} to {render.run_summary_line(run_state)}")
 

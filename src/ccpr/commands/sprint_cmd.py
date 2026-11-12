@@ -18,7 +18,7 @@ from ..engine import runs as runs_mod
 from ..engine import sprintitems, sprintrun, workitems, worktrees
 from ..errors import EngineError
 from ..text_safety import sanitize_for_terminal
-from . import context
+from . import context, render
 
 
 def build_parser():
@@ -48,7 +48,7 @@ def _run_start(args):
         project_key=_project_key(ctx),
     )
     if args.json:
-        print(json.dumps(dataclasses.asdict(run_state), indent=2))
+        print(json.dumps(render.run_view(run_state, ctx.project_root), indent=2))
     else:
         print(f"{sanitize_for_terminal(run_state.sprint)} (run {run_state.run}, iteration {run_state.iteration})")
     return context.EXIT_OK

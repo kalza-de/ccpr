@@ -7,7 +7,7 @@ action classes are a closed union and get an explicit mapping.
 
 import dataclasses
 
-from ..engine import flow
+from ..engine import flow, worktrees
 from ..text_safety import sanitize_for_terminal
 
 
@@ -138,3 +138,14 @@ def open_sprint_branches_line(run_id, branches):
             "this branch, so they can be deleted"
         )
     return sanitize_for_terminal(line)
+
+
+def run_view(run_state, project_root):
+    """The run as JSON: its fields, with `worktree` the path of the run's worktree, left out for a
+    run that does not build in one."""
+    view = dataclasses.asdict(run_state)
+    if run_state.worktree:
+        view["worktree"] = str(worktrees.run_worktree_path(project_root, run_state.run))
+    else:
+        del view["worktree"]
+    return view
