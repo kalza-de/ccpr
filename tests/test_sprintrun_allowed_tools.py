@@ -308,3 +308,95 @@ def test_the_deny_list_of_the_earlier_runner_is_gone():
 
 def test_the_worktree_path_of_an_item_is_next_to_the_project_root():
     assert sprintrun.item_worktree("/work/proj", "IC-1") == "/work/proj.worktrees/IC-1"
+
+
+# -- paths the shell quotes -----------------------------------------------------
+
+_QUOTED_GIT_RULE = re.compile(r"""Bash\(git -C (?:"[^"*]+"|'[^'*]+') ([a-z][a-z -]*?)( \*)?\)""")
+
+
+def test_a_path_with_a_space_also_gets_its_git_rules_in_double_and_single_quotes():
+    project = "/my work/proj"
+    worktree = "/my work/proj.worktrees/IC-1"
+
+    rules = sprintrun.allowed_tools(project, worktree)
+
+    for path in (project, worktree):
+        assert f"Bash(git -C {path} status)" in rules
+        for quote in ('"', "'"):
+            assert f"Bash(git -C {quote}{path}{quote} status)" in rules
+            assert f"Bash(git -C {quote}{path}{quote} status *)" in rules
+    assert _allowed(f'git -C "{project}" status --short', rules)
+    assert _allowed(f"git -C '{project}' merge item/x", rules)
+    assert _allowed(f'git -C "{worktree}" commit -m x', rules)
+    assert not _allowed(f'git -C "{project}" push', rules)
+    assert not _allowed(f'git -C "{project}" -c x=y status', rules)
+    assert not _allowed('git -C "/my work/other" status', rules)
+
+
+def test_the_closing_session_gets_the_quoted_forms_of_a_path_with_a_space_too():
+    rules = sprintrun.allowed_tools("/my work/proj")
+
+    assert _allowed('git -C "/my work/proj" log --oneline', rules)
+    assert _allowed("git -C '/my work/proj' diff", rules)
+    assert not _allowed('git -C "/my work/proj" commit -m x', rules)
+
+
+def test_a_path_that_needs_no_quoting_gets_no_quoted_rule():
+    rules = _item_rules()
+
+    assert not any('"' in rule or "'" in rule for rule in rules)
+
+
+def test_every_symlink_form_of_a_path_with_a_space_gets_its_quoted_rules(tmp_path):
+    real = tmp_path / "real dir"
+    real.mkdir()
+    link = tmp_path / "link dir"
+    link.symlink_to(real)
+    project = str(link / "proj")
+    real_project = os.path.realpath(project)
+    assert real_project != project
+
+    rules = sprintrun.allowed_tools(project)
+
+    for path in (project, real_project):
+        assert _allowed(f'git -C "{path}" status', rules), path
+        assert _allowed(f"git -C '{path}' status", rules), path
+
+
+@pytest.mark.parametrize("rules", [sprintrun.allowed_tools("/my work/proj", "/my work/proj.worktrees/IC-1")])
+def test_no_quoted_git_rule_has_a_star_before_the_subcommand(rules):
+    quoted = [rule for rule in _git_rules(rules) if '"' in rule or "'" in rule]
+
+    assert quoted
+    for rule in quoted:
+        assert _QUOTED_GIT_RULE.fullmatch(rule), rule  # the only `*` is the trailing argument wildcard
+
+
+def test_a_path_with_a_single_quote_gets_only_the_double_quoted_form():
+    path = "/it's/proj"
+
+    rules = sprintrun.allowed_tools(path)
+
+    assert _allowed(f'git -C "{path}" status', rules)
+    assert not _allowed(f"git -C '{path}' status", rules)
+    assert not any(rule.count("'") > 1 for rule in rules)
+
+
+def test_a_path_with_a_double_quote_gets_only_the_single_quoted_form():
+    path = '/say "hi"/proj'
+
+    rules = sprintrun.allowed_tools(path)
+
+    assert _allowed(f"git -C '{path}' status", rules)
+    assert not _allowed(f'git -C "{path}" status', rules)
+
+
+@pytest.mark.parametrize("char", ["$", "`", "\\"])
+def test_a_path_with_a_character_the_shell_expands_inside_double_quotes_gets_no_double_quoted_form(char):
+    path = f"/odd {char}/proj"
+
+    rules = sprintrun.allowed_tools(path)
+
+    assert _allowed(f"git -C '{path}' status", rules)
+    assert not _allowed(f'git -C "{path}" status', rules)

@@ -24,6 +24,7 @@ one refuses while the session lives and re-checks its commits otherwise.
 
 import json
 import os
+import shlex
 import shutil
 import signal
 import subprocess
@@ -201,10 +202,25 @@ def _path_forms(path):
     return list(dict.fromkeys((plain, os.path.realpath(plain))))
 
 
+def _spellings(path):
+    """How a session may write `path` after `git -C`: as is and, when the shell would quote it, also in
+    double quotes (unless it holds `"`, `$`, a backtick or a backslash) and in single quotes (unless it
+    holds `'`).
+    """
+    spellings = [path]
+    if shlex.quote(path) != path:
+        if not any(char in path for char in '"$`\\'):
+            spellings.append(f'"{path}"')
+        if "'" not in path:
+            spellings.append(f"'{path}'")
+    return spellings
+
+
 def _git_rules(path, subcommands):
     return [
-        f"Bash(git -C {form} {sub}{suffix})"
+        f"Bash(git -C {spelling} {sub}{suffix})"
         for form in _path_forms(path)
+        for spelling in _spellings(form)
         for sub in subcommands
         for suffix in ("", " *")
     ]
