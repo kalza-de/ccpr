@@ -494,3 +494,108 @@ def test_an_artifact_is_looked_up_in_the_main_checkout(project):
 
     assert in_worktree_only.status == "fail"
     assert in_main.status == "pass"
+
+
+# --- artifact: fresh_head ------------------------------------------------------------------------
+
+
+def _fresh_head_run(project):
+    exit_ = [ArtifactCriterion(type="artifact", path="report.md", fresh_head=True)]
+    resolution, state = _start(project, exit=exit_)
+    return resolution, state, _wt(project, state.run)
+
+
+def _commit_in_worktree(worktree, name):
+    (worktree / name).write_text(f"{name}\n")
+    gitops.run(worktree, ["add", name])
+    gitops.run(worktree, ["commit", "-q", "-m", f"add {name}"])
+
+
+def _write_report(project, reviewed_head):
+    (project / "report.md").write_text(f"---\nreviewed_head: {reviewed_head}\n---\nbody\n")
+
+
+def _fresh_head(resolution, project, state):
+    return _result(resolution, project, state.run, "exit[0]")
+
+
+def test_fresh_head_of_a_worktree_run_passes_when_reviewed_head_is_the_run_branch_tip(project):
+    resolution, state, worktree = _fresh_head_run(project)
+    _commit_in_worktree(worktree, "own.txt")
+    _write_report(project, gitops.rev_parse_head(worktree))
+
+    assert _fresh_head(resolution, project, state).status == "pass"
+
+
+def test_fresh_head_of_a_worktree_run_ignores_code_another_run_put_on_the_integration_branch(project):
+    resolution, state, worktree = _fresh_head_run(project)
+    _commit_in_worktree(worktree, "own.txt")
+    _write_report(project, gitops.rev_parse_head(worktree))
+    (project / "other-runs-code.txt").write_text("x\n")
+    commit_all(project, "another run lands")
+
+    assert _fresh_head(resolution, project, state).status == "pass"
+
+
+def test_fresh_head_of_a_worktree_run_is_stale_when_the_run_branch_moved_after_the_review(project):
+    resolution, state, worktree = _fresh_head_run(project)
+    _commit_in_worktree(worktree, "own.txt")
+    _write_report(project, gitops.rev_parse_head(worktree))
+    _commit_in_worktree(worktree, "after-the-review.txt")
+
+    result = _fresh_head(resolution, project, state)
+
+    assert result.status == "fail"
+    assert "stale review" in result.detail and "after-the-review.txt" in result.detail
+    assert f"run/{state.run}" in result.detail
+
+
+def test_fresh_head_of_a_worktree_run_is_stale_for_a_review_made_before_the_runs_own_commit(project):
+    resolution, state, worktree = _fresh_head_run(project)
+    forked_from = gitops.rev_parse_head(worktree)
+    _commit_in_worktree(worktree, "own.txt")
+    _write_report(project, forked_from)
+
+    result = _fresh_head(resolution, project, state)
+
+    assert result.status == "fail"
+    assert "own.txt" in result.detail
+
+
+def test_fresh_head_of_a_worktree_run_is_stale_when_reviewed_head_is_not_in_the_run_branch(project):
+    resolution, state, worktree = _fresh_head_run(project)
+    (project / "unrelated.txt").write_text("x\n")
+    commit_all(project, "a commit the run branch does not have")
+    _write_report(project, gitops.rev_parse_head(project))
+
+    result = _fresh_head(resolution, project, state)
+
+    assert result.status == "fail"
+    assert f"not a commit in the history of the run branch run/{state.run}" in result.detail
+
+
+def test_fresh_head_of_a_worktree_run_fails_naming_the_branch_when_it_is_missing(project):
+    resolution, state, worktree = _fresh_head_run(project)
+    _write_report(project, gitops.rev_parse_head(project))
+    gitops.run(project, ["worktree", "remove", "--force", str(worktree)])
+    gitops.run(project, ["branch", "-D", f"run/{state.run}"])
+
+    result = _fresh_head(resolution, project, state)
+
+    assert result.status == "fail"
+    assert f"the run branch run/{state.run} does not exist" in result.detail
+
+
+def test_fresh_head_of_a_run_without_a_worktree_is_still_compared_with_the_projects_head(project):
+    resolution, state = _start(
+        project, worktree=False, exit=[ArtifactCriterion(type="artifact", path="report.md", fresh_head=True)]
+    )
+    _write_report(project, gitops.rev_parse_head(project))
+    assert _fresh_head(resolution, project, state).status == "pass"
+
+    (project / "later.txt").write_text("x\n")
+    commit_all(project, "later")
+
+    result = _fresh_head(resolution, project, state)
+    assert result.status == "fail"
+    assert "the project's HEAD" in result.detail

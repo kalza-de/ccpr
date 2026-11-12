@@ -208,27 +208,38 @@ def _extract_headings(text):
     return headings
 
 
-def _stale_paths(project_root, reviewed_head, report_path):
-    """The paths changed in `reviewed_head..HEAD` that do not keep a report
-    fresh, or `None` if `reviewed_head` is not an ancestor of HEAD (unknown
+def _stale_paths(project_root, reviewed_head, report_path, target="HEAD"):
+    """The paths changed in `reviewed_head..target` that do not keep a report
+    fresh, or `None` if `reviewed_head` is not an ancestor of `target` (unknown
     commit included). Only engine state (`.ccpr-state/`) and the report file
     itself may change without invalidating the review.
     """
-    if not gitops.is_ancestor(project_root, reviewed_head, "HEAD"):
+    if not gitops.is_ancestor(project_root, reviewed_head, target):
         return None
     report = posixpath.normpath(report_path)
     return [
         path
-        for path in gitops.changed_paths(project_root, reviewed_head, "HEAD")
+        for path in gitops.changed_paths(project_root, reviewed_head, target)
         if path != report and not path.startswith(".ccpr-state/")
     ]
 
 
-def _check_fresh_head(text, project_root, report_path):
+def _fresh_head_target(run_state):
+    """`(ref, label)` of what a report's `reviewed_head` must be current against: the project's HEAD,
+    or for a run in a worktree the tip of its run branch, where the reviewed code lives.
+    """
+    if run_state is not None and run_state.worktree:
+        branch = f"{gitops.RUN_BRANCH_PREFIX}{run_state.run}"
+        return f"refs/heads/{branch}", f"the run branch {branch}"
+    return "HEAD", "the project's HEAD"
+
+
+def _check_fresh_head(text, project_root, report_path, run_state=None):
     """`None` if `text`'s frontmatter has a `reviewed_head` that is still
     current, else the reason it isn't. `reviewed_head` must be a full sha
     (`_FULL_SHA_RE` rejects an abbreviated value). It is current if it equals
-    HEAD, or is an ancestor of HEAD and every path changed since is under
+    the target (`_fresh_head_target`: HEAD, or a worktree run's branch), or is
+    an ancestor of it and every path changed since is under
     `.ccpr-state/` or is the report itself (`report_path`, repo-relative) --
     a failed gate attempt commits engine state, and the report may be
     committed after its review.
@@ -253,19 +264,22 @@ def _check_fresh_head(text, project_root, report_path):
             "not a short/partial one"
         )
 
-    current_head = gitops.rev_parse_head(project_root)
+    target, label = _fresh_head_target(run_state)
+    if target != "HEAD" and not gitops.branch_exists(project_root, target.removeprefix("refs/heads/")):
+        return f"fresh_head: {label} does not exist, so the review cannot be compared with it"
+    current_head = gitops.run(project_root, ["rev-parse", target])
     if reviewed_head == current_head:
         return None
-    stale = _stale_paths(project_root, reviewed_head, report_path)
+    stale = _stale_paths(project_root, reviewed_head, report_path, target)
     if stale is None:
         return (
-            f"stale review: reviewed_head {reviewed_head[:12]} is not a commit in the history of the "
-            f"project's HEAD {current_head[:12]} -- re-review needed"
+            f"stale review: reviewed_head {reviewed_head[:12]} is not a commit in the history of "
+            f"{label} {current_head[:12]} -- re-review needed"
         )
     if stale:
         shown = ", ".join(sanitize_for_terminal(p) for p in stale[:5])
         return (
-            f"stale review: reviewed_head is {reviewed_head[:12]}, but the project's HEAD is now "
+            f"stale review: reviewed_head is {reviewed_head[:12]}, but {label} is now "
             f"{current_head[:12]} and {shown} changed since -- re-review needed"
         )
     return None
@@ -296,7 +310,7 @@ def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, ru
         return CriterionResult(criterion_id, "artifact", "error", detail=f"{display_path}: could not read: {exc}")
 
     if criterion.fresh_head:
-        freshness_issue = _check_fresh_head(text, project_root, display_path)
+        freshness_issue = _check_fresh_head(text, project_root, display_path, run_state)
         if freshness_issue is not None:
             return CriterionResult(criterion_id, "artifact", "fail", detail=f"{display_path}: {freshness_issue}")
 
