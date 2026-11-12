@@ -657,6 +657,9 @@ def start(
 
     runs_dir = _verify_runs_dir(project_root, create=True)
 
+    created_worktree = None
+    worktree_base = None
+
     def build_state(run_id):
         return RunState(
             run=run_id,
@@ -684,9 +687,6 @@ def start(
     # A run in a worktree gets it before its run file is written: the file is the commitment, so a
     # refusal or a failing setup leaves no run behind, and the run id (chosen by
     # `_create_run_file`) names the worktree and its branch.
-    created_worktree = None
-    worktree_base = None
-
     def prepare_worktree(run_id):
         nonlocal created_worktree, worktree_base
         created = worktrees.create_run_worktree(project_root, run_id, setup_command)
