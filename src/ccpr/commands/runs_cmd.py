@@ -15,8 +15,9 @@ import sys
 
 from ..engine import runs as runs_mod
 from ..engine import session as session_mod
-from ..engine import workitems
+from ..engine import workitems, worktrees
 from ..sessionid import UnsafeSessionId
+from ..text_safety import sanitize_for_terminal
 from . import context, render
 
 
@@ -35,13 +36,24 @@ def run(argv):
     return context.run_group(build_parser(), argv)
 
 
+def _run_view(run_state, project_root):
+    """The run as JSON: its fields, with `worktree` the path of the run's worktree, left out for a
+    run that does not build in one."""
+    view = dataclasses.asdict(run_state)
+    if run_state.worktree:
+        view["worktree"] = str(worktrees.run_worktree_path(project_root, run_state.run))
+    else:
+        del view["worktree"]
+    return view
+
+
 def _run_list(args):
     ctx = context.build_context(project=args.project)
     result = runs_mod.list_open(ctx.project_root)
 
     if args.json:
         payload = {
-            "open": [dataclasses.asdict(r) for r in result.runs],
+            "open": [_run_view(r, ctx.project_root) for r in result.runs],
             "issues": [issue.format() for issue in result.issues],
         }
         print(json.dumps(payload, indent=2))
@@ -81,6 +93,7 @@ def _run_start(args):
         start_phase=args.at_phase,
         start_iteration=args.iteration,
         reason=args.reason,
+        setup_command=(ctx.config.commands or {}).get("setup") if ctx.config is not None else None,
     )
     if ctx.session_id:
         try:
@@ -92,9 +105,13 @@ def _run_start(args):
         _print_login_hint("ccpr runs start", ctx.project_root, work_items_config)
 
     if args.json:
-        print(json.dumps(dataclasses.asdict(run_state), indent=2))
+        print(json.dumps(_run_view(run_state, ctx.project_root), indent=2))
     else:
         print(f"started {render.run_summary_line(run_state)}")
+        if run_state.worktree:
+            print(
+                f"worktree: {sanitize_for_terminal(str(worktrees.run_worktree_path(ctx.project_root, run_state.run)))}"
+            )
 
     return context.EXIT_OK
 

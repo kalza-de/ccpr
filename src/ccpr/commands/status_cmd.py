@@ -13,7 +13,7 @@ from .. import versioning
 from ..engine import flow, inbox
 from ..engine.gate import FAILURE_STREAK_FOR_DECISION
 from ..engine import runs as runs_mod
-from ..engine import workitems
+from ..engine import workitems, worktrees
 from . import context, render, workitem_view
 from ..teamdisplay import format_team
 from ..text_safety import sanitize_for_terminal
@@ -152,7 +152,7 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
         "run": run_state.ccpr_version,
     }
 
-    return {
+    payload = {
         "run": run_state.run,
         "recipe": run_state.recipe,
         "recipe_version": run_state.recipe_version,
@@ -182,7 +182,10 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
         },
         "inbox": inbox.counts(ctx.project_root),
         "work_item": _work_item_view(ctx, run_state, today=effective_today),
-    }, action
+    }
+    if run_state.worktree:
+        payload["worktree"] = str(worktrees.run_worktree_path(ctx.project_root, run_state.run))
+    return payload, action
 
 
 @context.guarded("ccpr status")
@@ -204,6 +207,8 @@ def run(argv, *, today=None):
         print(f"phase: {payload['phase']} (iteration {payload['iteration']})")
         print(f"iteration base: {payload['iteration_base'] or '(none)'}")
         print(f"run base: {payload['run_base'] or '(none)'}")
+        if "worktree" in payload:
+            print(f"worktree: {sanitize_for_terminal(payload['worktree'])}")
         print(f"team: {format_team(payload['team'])}")
         print(f"status: {payload['status']}")
         if payload["unavailable"] is not None:
