@@ -171,10 +171,17 @@ def test_commands_describes_cases_1_and_2():
     )
 
 
+def test_commands_says_an_empty_directory_at_the_path_is_used():
+    assert "An empty directory at the path counts as nothing being there: the worktree is created in it." in _section(
+        COMMANDS, SECTION
+    )
+
+
 def test_commands_describes_case_3():
     assert (
         "3. Something else is at the path (a worktree on another branch or a detached HEAD, a registered worktree "
-        "whose directory is gone, a path that is no worktree, or the branch checked out in another worktree): "
+        "whose directory is gone, a file or a directory with entries at the path that is no worktree, or the branch "
+        "checked out in another worktree): "
         "refused with exit `1`, nothing changed; the message names the path and what is there."
         in _section(COMMANDS, SECTION)
     )

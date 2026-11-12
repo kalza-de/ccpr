@@ -155,9 +155,13 @@ def _describe_checkout(branch):
 def _refuse_unregistered_occupant(path, item_id):
     if not path.exists() and not path.is_symlink():
         return
-    what = (
-        "a file" if not path.is_dir() or path.is_symlink() else f"a directory with {len(list(path.iterdir()))} entries"
-    )
+    if path.is_dir() and not path.is_symlink():
+        entries = len(list(path.iterdir()))
+        if entries == 0:
+            return  # `git worktree add` accepts an empty directory
+        what = f"a directory with {entries} entries"
+    else:
+        what = "a file"
     raise WorktreeError(
         f"{path} exists but is not a git worktree (it is {what}) -- move it away, "
         f"then run `ccpr sprint worktree {item_id}` again"

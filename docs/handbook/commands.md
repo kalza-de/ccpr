@@ -923,9 +923,11 @@ for an id other than letters, digits, `.`, `_` and `-`. Four cases:
 2. The branch exists, the worktree does not: the branch is checked out in a new
    worktree and rebased onto the integration branch as in case 4.
 3. Something else is at the path (a worktree on another branch or a detached
-   HEAD, a registered worktree whose directory is gone, a path that is no
-   worktree, or the branch checked out in another worktree): refused with exit
-   `1`, nothing changed; the message names the path and what is there.
+   HEAD, a registered worktree whose directory is gone, a file or a directory
+   with entries at the path that is no worktree, or the branch checked out in
+   another worktree): refused with exit `1`, nothing changed; the message names
+   the path and what is there. An empty directory at the path counts as nothing
+   being there: the worktree is created in it.
 4. Both exist: if `git status --porcelain` in the worktree lists anything (an
    untracked file counts), it is refused with exit `1` and the paths listed;
    otherwise the branch is rebased onto the integration branch. If the rebase

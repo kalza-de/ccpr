@@ -221,6 +221,26 @@ def test_a_file_at_the_path_is_refused(project):
         prepare_item_worktree(project, ITEM)
 
 
+def test_an_empty_directory_at_the_path_gets_the_worktree(project):
+    _wt(project).mkdir(parents=True)
+
+    result = prepare_item_worktree(project, ITEM)
+
+    assert result.created is True
+    assert gitops.current_branch(_wt(project)) == f"item/{ITEM}"
+    assert (_wt(project) / "base.txt").exists()
+
+
+def test_an_empty_directory_at_the_path_gets_the_worktree_of_an_existing_branch(project):
+    _item_branch_with_commit(project)
+    _wt(project).mkdir(parents=True)
+
+    result = prepare_item_worktree(project, ITEM)
+
+    assert result.created is True
+    assert (_wt(project) / "item.txt").exists()
+
+
 def test_a_directory_at_the_path_is_refused_naming_the_path_and_its_entry_count(project):
     _wt(project).mkdir(parents=True)
     (_wt(project) / "keep.txt").write_text("mine\n", encoding="utf-8")
