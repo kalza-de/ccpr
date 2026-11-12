@@ -91,9 +91,14 @@ the item would be picked again in the same state.
 4. Brief `senior-developer` with the item (id, title, body: description,
    acceptance criteria, `## Open Questions`, `## Acceptance Log`), the
    worktree path, the rule above (it runs no `ccpr` command), and: test
-   first, one commit per TDD cycle (Conventional Commits), stage by explicit
-   path (`git add <paths>`, never `git add -A` or `git add .`), `git status`
-   before every commit, never `.ccpr-state/` (except filing an out-of-scope finding in the
+   first, one commit per TDD cycle (Conventional Commits), every git command
+   in the worktree as `git -C <worktree> status`, `git -C <worktree> add <paths>`,
+   `git -C <worktree> commit`, `git -C <worktree> diff` or
+   `git -C <worktree> log`, never as `cd <worktree> && git status` (Claude Code
+   blocks a `cd` before a git command in a headless session, whatever the
+   rules), stage by explicit path (`git -C <worktree> add <paths>`, never
+   `git add -A` or `git add .`), `git -C <worktree> status` before every
+   commit, never `.ccpr-state/` (except filing an out-of-scope finding in the
    main checkout's `.ccpr-state/inbox/incoming/`, never the worktree's copy), build only this item's
    acceptance criteria and add no scope. It reports back, with any question,
    in its result.

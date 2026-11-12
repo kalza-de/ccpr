@@ -85,6 +85,33 @@ def test_build_md_no_longer_has_the_orchestrator_run_git_for_the_worktree_setup(
     assert "cd <worktree> && <commands.tests>" in text  # step 6 stays as it is
 
 
+# -- build.md step 4: the git form in the worktree ---------------------------
+
+
+def test_build_step_4_prescribes_git_c_worktree_for_the_five_git_commands():
+    assert (
+        "every git command in the worktree as `git -C <worktree> status`, `git -C <worktree> add <paths>`, "
+        "`git -C <worktree> commit`, `git -C <worktree> diff` or `git -C <worktree> log`" in _build_step(4)
+    )
+
+
+def test_build_step_4_forbids_cd_before_git_and_says_why():
+    assert (
+        "never as `cd <worktree> && git status` (Claude Code blocks a `cd` before a git command "
+        "in a headless session, whatever the rules)" in _build_step(4)
+    )
+
+
+def test_build_step_4_stages_by_explicit_path_and_checks_status_in_the_git_c_form():
+    step = _build_step(4)
+
+    assert (
+        "stage by explicit path (`git -C <worktree> add <paths>`, never `git add -A` or `git add .`), "
+        "`git -C <worktree> status` before every commit" in step
+    )
+    assert "`git add <paths>`" not in step
+
+
 # -- storage.md section D ---------------------------------------------------
 
 

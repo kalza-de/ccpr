@@ -144,3 +144,15 @@ def test_the_ccpr_command_and_cd_are_allowed():
 def test_the_worktree_git_forms_of_the_step_4_briefing_are_allowed(command):
     assert _allowed(command, sprintrun.allowed_tools("pytest -q")), command
 
+
+def test_every_rule_but_the_test_command_is_used_by_a_command_named_in_build_md():
+    """`ccpr` and `cd` are used by the `ccpr ...` spans and the `cd <worktree> && ...` span of
+    build.md; the test command is not in `_ALLOWED_COMMANDS` (it is appended from the config,
+    and `test_the_test_command_is_allowed_exactly_and_with_arguments_and_only_when_configured`
+    covers it), so it is not part of this check.
+    """
+    named = _build_md_commands()
+
+    for entry in sprintrun._ALLOWED_COMMANDS:
+        rules = (f"Bash({entry})", f"Bash({entry} *)")
+        assert any(_matches(rule, command) for rule in rules for command in named), entry
