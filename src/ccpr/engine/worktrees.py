@@ -1,12 +1,15 @@
-"""An item's worktree for the sprint build: created, or brought up to date, and
-given its environment by the project's `commands.setup`.
+"""The worktrees ccpr builds in: an item's (sprint build) and a run's.
 
 `prepare_item_worktree` is the whole of build.md's "prepare the worktree":
 the four cases (nothing yet, branch only, something else at the path, both)
-and the setup. `run_setup` runs the setup alone, for any worktree path.
+and the setup. `create_run_worktree` makes a run's worktree, always new, on
+`run/<run-id>`, and `remove_run_worktree` takes it away again. `run_setup` runs
+the setup alone, for any worktree path.
 Every git call names its directory with `-C`; nothing runs through a shell.
 """
 
+import dataclasses
+import os
 import re
 import shlex
 from dataclasses import asdict, dataclass, field
@@ -21,6 +24,8 @@ DEFAULT_SETUP_TIMEOUT_SECONDS = DEFAULT_COMMAND_TIMEOUT_SECONDS
 _SETUP_OUTPUT_LINES = 20
 _MAX_PATHS_SHOWN = 20
 _ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
+RUN_BRANCH_PREFIX = "run/"
+_START_AGAIN = "start the run again, which picks another run id"
 
 
 def worktrees_dir(project_root):
@@ -35,6 +40,14 @@ class WorktreeError(EngineError):
 
 class WorktreeSetupError(WorktreeError):
     """`commands.setup` failed or could not run; the worktree stays."""
+
+
+@dataclass(frozen=True)
+class RunWorktree:
+    worktree: str
+    branch: str
+    integration_branch: str
+    setup: dict | None = None  # None without `commands.setup`, else {"command", "status": "ok"}
 
 
 @dataclass(frozen=True)
@@ -60,16 +73,8 @@ def prepare_item_worktree(project_root, item_id, setup_command=None, setup_timeo
     Raises `WorktreeError` (refusals, before anything changed; a rebase conflict, after it was
     aborted), `WorktreeSetupError` (setup failed, worktree kept) or `ItemBranchCheckedOutError`.
     """
-    if not _ITEM_ID.match(item_id) or ".." in item_id or item_id.endswith((".lock", ".")):
-        raise WorktreeError(
-            f"invalid item id {item_id!r}: letters, digits, '.', '_' and '-' only, starting with a letter or digit"
-        )
-    integration = gitops.current_branch(project_root)
-    if integration is None:
-        raise WorktreeError(
-            f"the main checkout {project_root} is on a detached HEAD, not on a branch -- "
-            "check out the integration branch first"
-        )
+    _require_plain_name(item_id, "item id")
+    integration = _integration_branch(project_root)
     gitops.ensure_not_on_item_branch(project_root)
 
     branch = f"{gitops.ITEM_BRANCH_PREFIX}{item_id}"
@@ -107,6 +112,101 @@ def prepare_item_worktree(project_root, item_id, setup_command=None, setup_timeo
 
     setup = run_setup(path, setup_command, setup_timeout) if setup_command is not None else None
     return ItemWorktree(str(path), branch, integration, created, rebased, _item_commits(path, integration), setup)
+
+
+def create_run_worktree(project_root, run_id, setup_command=None, setup_timeout=DEFAULT_SETUP_TIMEOUT_SECONDS):
+    """Make `<project>.worktrees/<run_id>` a new worktree on a new branch `run/<run_id>`, started from
+    the branch checked out in the main checkout, and run `setup_command` in it.
+
+    A run's worktree is always new: anything at the path, a registration of it or an existing
+    `run/<run_id>` branch is refused, with nothing changed. A failing setup removes the worktree and
+    branch again before it raises `WorktreeSetupError`, which says so. Raises `WorktreeError` for the
+    refusals and for a removal that fails.
+    """
+    _require_plain_name(run_id, "run id")
+    integration = _integration_branch(project_root)
+    branch = f"{RUN_BRANCH_PREFIX}{run_id}"
+    path = worktrees_dir(project_root) / run_id
+    _refuse_anything_at(path, project_root)
+    if gitops.branch_exists(project_root, branch):
+        raise WorktreeError(f"branch {branch} already exists -- {_START_AGAIN}")
+
+    gitops.run(project_root, ["worktree", "add", "-b", branch, str(path), _head_ref(integration)])
+    created = RunWorktree(str(path), branch, integration)
+    if setup_command is None:
+        return created
+    try:
+        setup = run_setup(path, setup_command, setup_timeout)
+    except BaseException as exc:  # incl. an interrupt: the run was never written, so nothing may linger
+        outcome = _removal_outcome(project_root, created)
+        if isinstance(exc, WorktreeSetupError):
+            raise WorktreeSetupError(f"{exc}\n{outcome}") from exc
+        raise
+    return dataclasses.replace(created, setup=setup)
+
+
+def remove_run_worktree(project_root, created):
+    """Remove the worktree directory and the branch `create_run_worktree` made (`created` is its result).
+
+    Raises `WorktreeError` naming what is left and how a human removes it, if either could not go.
+    """
+    path, branch = created.worktree, created.branch
+    failures = []
+    for args in (["worktree", "remove", "--force", path], ["branch", "-D", branch]):
+        try:
+            gitops.run(project_root, args)
+        except gitops.GitError as exc:
+            failures.append(str(exc))
+    left = _what_is_left(project_root, path, branch)
+    if left:
+        raise WorktreeError(
+            f"the run's worktree could not be removed completely ({'; '.join(failures)}) -- still there: "
+            f"{', '.join(what for what, _ in left)}; remove it by hand: " + ", then ".join(how for _, how in left)
+        )
+
+
+def _removal_outcome(project_root, created):
+    try:
+        remove_run_worktree(project_root, created)
+    except WorktreeError as exc:
+        return str(exc)
+    return f"the worktree and branch were removed -- fix the setup, then {_START_AGAIN}"
+
+
+def _what_is_left(project_root, path, branch):
+    """[(what, how to remove it)] for the directory, git's registration and the branch of a run worktree."""
+    left = []
+    if os.path.lexists(path):
+        left.append((f"the directory {path}", f"delete the directory {path}"))
+    if Path(path).resolve() in _registered_worktrees(project_root):
+        left.append(("its registration as a git worktree", "run `git worktree prune`"))
+    if gitops.branch_exists(project_root, branch):
+        left.append((f"branch {branch}", f"run `git branch -D {branch}`"))
+    return left
+
+
+def _refuse_anything_at(path, project_root):
+    if os.path.lexists(path):
+        raise WorktreeError(f"{path} already exists -- {_START_AGAIN}")
+    if path.resolve() in _registered_worktrees(project_root):
+        raise WorktreeError(f"{path} is still registered as a git worktree -- {_START_AGAIN}")
+
+
+def _require_plain_name(name, what):
+    if not _ITEM_ID.match(name) or ".." in name or name.endswith((".lock", ".")):
+        raise WorktreeError(
+            f"invalid {what} {name!r}: letters, digits, '.', '_' and '-' only, starting with a letter or digit"
+        )
+
+
+def _integration_branch(project_root):
+    branch = gitops.current_branch(project_root)
+    if branch is None:
+        raise WorktreeError(
+            f"the main checkout {project_root} is on a detached HEAD, not on a branch -- "
+            "check out the integration branch first"
+        )
+    return branch
 
 
 def run_setup(worktree, command, timeout=DEFAULT_SETUP_TIMEOUT_SECONDS):
