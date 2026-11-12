@@ -10,7 +10,16 @@ import sys
 from pathlib import Path
 
 from _git_operation_helpers import add_conflicting_branches, start_stopped_operation
-from _cli_engine_test_helpers import DEFAULT_CONFIG, commit_all, git, make_project, run_ccpr
+from _cli_engine_test_helpers import (
+    DEFAULT_CONFIG,
+    ccpr_argv,
+    commit_all,
+    copy_src_root,
+    ccpr_env,
+    git,
+    make_project,
+    run_ccpr,
+)
 
 SETUP = f'{sys.executable} -c \'open("setup-ran", "w").write("ok")\''
 
@@ -296,3 +305,22 @@ def test_a_config_without_commands_still_gets_its_worktree_and_runs_no_setup(tmp
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines()[-1] == "  no commands.setup in ccpr.config.yml: nothing was run"
     assert _worktree(root).is_dir()
+
+
+def test_the_project_option_names_the_project_when_run_from_a_directory_outside_it(tmp_path):
+    project_root = _project(tmp_path)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+
+    result = subprocess.run(
+        ccpr_argv("sprint", "worktree", "IC-1", "--project", str(project_root)),
+        capture_output=True,
+        text=True,
+        cwd=str(elsewhere),
+        env=ccpr_env(copy_src_root(project_root)),
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert git(_worktree(project_root), "branch", "--show-current").strip() == "item/IC-1"
+    assert list(elsewhere.iterdir()) == []
+    assert not (elsewhere.parent / "elsewhere.worktrees").exists()
