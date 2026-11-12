@@ -316,7 +316,7 @@ def _command_root(project_root, run_state):
     """Where a command criterion runs: the run's worktree for a run in one, else the project.
     The configuration is read from the main checkout either way.
     """
-    if run_state.worktree:
+    if run_state is not None and run_state.worktree:
         return worktrees.run_worktree_path(project_root, run_state.run)
     return project_root
 

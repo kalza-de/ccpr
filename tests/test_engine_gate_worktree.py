@@ -409,6 +409,16 @@ def test_a_command_of_a_run_without_a_worktree_runs_in_the_main_checkout(project
     assert _printed_cwd(result) == project.resolve()
 
 
+def test_a_command_criterion_evaluated_without_a_run_state_runs_in_the_main_checkout(project):
+    from ccpr.engine import gate
+
+    criterion = CommandCriterion(type="command", run="where")
+
+    result = gate._evaluate_criterion("exit[0]", criterion, project, _config(where=PRINT_CWD), None, run_state=None)
+
+    assert _printed_cwd(result) == project.resolve()
+
+
 def test_a_command_of_a_worktree_run_is_an_error_when_the_worktree_is_gone(project):
     resolution, state = _start(project, exit=[CommandCriterion(type="command", run="where")])
     shutil.rmtree(_wt(project, state.run))
