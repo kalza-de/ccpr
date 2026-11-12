@@ -72,6 +72,13 @@ class ItemBranchCheckedOutError(GitError):
     """The checked-out branch is an item's branch (`item/<id>`): the engine would commit its state on it."""
 
 
+class RunBranchCheckedOutError(GitError):
+    """The checked-out branch is a run's branch (`run/<run-id>`): the engine would commit its state on it."""
+
+
+# The branch a run in a worktree is built on (`ccpr.engine.worktrees`).
+RUN_BRANCH_PREFIX = "run/"
+
 # The branch an item is built on; see `src/ccpr/data/phases/p5-sprint/build.md`.
 ITEM_BRANCH_PREFIX = "item/"
 
@@ -520,6 +527,23 @@ def ensure_not_on_item_branch(repo_root):
         raise ItemBranchCheckedOutError(
             f"the main checkout {repo_root} has branch {branch} checked out -- ccpr commits its state on the "
             "checked-out branch; switch it back to the integration branch first"
+        )
+
+
+def ensure_not_on_run_branch(repo_root):
+    """Refuse to write while `repo_root`, the main checkout, has a run branch
+    (`run/*`) checked out: a run in a worktree builds there, and the engine commits
+    its state on whatever branch the main checkout has. Only that branch pattern;
+    a detached HEAD or a non-repository is left alone.
+
+    Raises `RunBranchCheckedOutError`.
+    """
+    branch = current_branch(repo_root) or ""
+    if branch.startswith(RUN_BRANCH_PREFIX):
+        raise RunBranchCheckedOutError(
+            f"the main checkout {repo_root} has branch {branch} checked out -- a run builds in its own "
+            "worktree, and ccpr commits its state on the checked-out branch; "
+            "switch it back to the integration branch first"
         )
 
 

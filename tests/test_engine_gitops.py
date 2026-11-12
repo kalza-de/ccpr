@@ -119,6 +119,37 @@ def test_ensure_not_on_item_branch_refuses_even_when_a_tag_on_another_commit_has
         gitops.ensure_not_on_item_branch(repo)
 
 
+def test_ensure_not_on_run_branch_refuses_even_when_a_tag_on_another_commit_has_the_same_name(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "f.txt").write_text("x\n")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    _git(repo, "tag", "run/x")
+    _git(repo, "checkout", "-q", "-b", "run/x")
+    (repo / "g.txt").write_text("y\n")
+    _git(repo, "add", "g.txt")
+    _git(repo, "commit", "-q", "-m", "tip")
+
+    with pytest.raises(gitops.RunBranchCheckedOutError, match=r"branch run/x checked out"):
+        gitops.ensure_not_on_run_branch(repo)
+
+
+def test_ensure_not_on_run_branch_leaves_other_branches_a_detached_head_and_a_non_repository_alone(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "f.txt").write_text("x\n")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    for branch in ("sprint/x", "item/x", "running/x", "feature/run/x"):
+        _git(repo, "checkout", "-q", "-b", branch)
+        gitops.ensure_not_on_run_branch(repo)
+    _git(repo, "checkout", "-q", "--detach")
+    gitops.ensure_not_on_run_branch(repo)
+    gitops.ensure_not_on_run_branch(plain)
+
+
 def test_rev_parse_head_raises_git_error_when_not_a_repo(tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()

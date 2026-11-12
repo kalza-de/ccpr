@@ -24,7 +24,6 @@ DEFAULT_SETUP_TIMEOUT_SECONDS = DEFAULT_COMMAND_TIMEOUT_SECONDS
 _SETUP_OUTPUT_LINES = 20
 _MAX_PATHS_SHOWN = 20
 _ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
-RUN_BRANCH_PREFIX = "run/"
 _START_AGAIN = "start the run again, which picks another run id"
 
 
@@ -32,6 +31,11 @@ def worktrees_dir(project_root):
     """Where the worktrees live (see build.md): next to the project."""
     root = Path(project_root).resolve()
     return root.parent / f"{root.name}.worktrees"
+
+
+def run_worktree_path(project_root, run_id):
+    """The path of a run's worktree (`create_run_worktree`)."""
+    return worktrees_dir(project_root) / run_id
 
 
 class WorktreeError(EngineError):
@@ -125,8 +129,8 @@ def create_run_worktree(project_root, run_id, setup_command=None, setup_timeout=
     """
     _require_plain_name(run_id, "run id")
     integration = _integration_branch(project_root)
-    branch = f"{RUN_BRANCH_PREFIX}{run_id}"
-    path = worktrees_dir(project_root) / run_id
+    branch = f"{gitops.RUN_BRANCH_PREFIX}{run_id}"
+    path = run_worktree_path(project_root, run_id)
     _refuse_anything_at(path, project_root)
     if gitops.branch_exists(project_root, branch):
         raise WorktreeError(f"branch {branch} already exists -- {_START_AGAIN}")

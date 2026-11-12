@@ -115,7 +115,7 @@ def _project_flag(argv):
 def _refuse_while_git_is_busy(argv):
     """Raise before a writing command does anything (no file write, no tracker
     call) if git is in the middle of an operation, its index is locked, or an
-    item's branch (`item/*`) is checked out. A
+    item's or a run's branch (`item/*`, `run/*`) is checked out. A
     project root that cannot be determined is left to the command itself to
     report.
     """
@@ -129,6 +129,7 @@ def _refuse_while_git_is_busy(argv):
         return
     gitops.ensure_git_idle(project_root)
     gitops.ensure_not_on_item_branch(project_root)
+    gitops.ensure_not_on_run_branch(project_root)
 
 
 def build_parser():
