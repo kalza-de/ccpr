@@ -85,7 +85,9 @@ the item would be picked again in the same state.
    Exit `0`: the worktree is ready at the `worktree` field. When `rebased` is
    true, record the new hashes from `commits`: a rebase rewrites the hashes of
    the commits an earlier sprint recorded. Exit `1`: ask (step 8) with the
-   message the command printed and stop with this item.
+   message the command printed and stop with this item. A refusal that names
+   the main checkout (a detached HEAD, an `item/*` branch checked out there)
+   stops the whole step, not only this item.
 4. Brief `senior-developer` with the item (id, title, body: description,
    acceptance criteria, `## Open Questions`, `## Acceptance Log`), the
    worktree path, the rule above (it runs no `ccpr` command), and: test

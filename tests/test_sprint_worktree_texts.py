@@ -70,6 +70,13 @@ def test_build_step_3_exit_1_asks_with_the_message_and_stops_with_the_item():
     assert "Exit `1`: ask (step 8) with the message the command printed and stop with this item." in _build_step(3)
 
 
+def test_build_step_3_a_refusal_naming_the_main_checkout_stops_the_whole_step():
+    assert (
+        "A refusal that names the main checkout (a detached HEAD, an `item/*` branch checked out there) "
+        "stops the whole step, not only this item." in _build_step(3)
+    )
+
+
 def test_build_md_no_longer_has_the_orchestrator_run_git_for_the_worktree_setup():
     text = " ".join(BUILD_MD.read_text(encoding="utf-8").split())
 
@@ -306,3 +313,4 @@ def test_adr_records_the_rejected_options_and_the_reuse_for_run_worktrees():
 
     assert "Rejected: a fixed command per project type; the session running the setup through Bash." in section
     assert "The run worktrees of ADR 0013 use the same function." in section
+
