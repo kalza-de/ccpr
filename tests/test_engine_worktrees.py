@@ -139,6 +139,19 @@ def test_a_failing_worktree_listing_refuses_with_gits_error_and_creates_nothing(
 # -- case 3: something else is at the worktree path ------------------------
 
 
+def test_a_branch_line_before_any_worktree_line_is_not_taken_for_a_checkout(project, monkeypatch):
+    real = gitops.run_git
+
+    def listing(argv, **kwargs):
+        if "list" in argv:
+            return subprocess.CompletedProcess(argv, 0, b"branch refs/heads/item/IC-1\0worktree /nowhere\0", b"")
+        return real(argv, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_git", listing)
+
+    assert worktrees._registered_worktrees(project) == {Path("/nowhere").resolve(): None}
+
+
 def test_a_worktree_on_another_branch_at_the_path_is_refused_and_left_alone(project):
     git(project, "worktree", "add", "-q", "-b", "other", str(_wt(project)))
 
@@ -342,6 +355,25 @@ def test_dirty_paths_with_a_carriage_return_or_vertical_tab_are_listed_whole(pro
     assert listed == r"a\x0db.txt, c\x0bd.txt"
 
 
+def test_a_staged_copy_is_listed_by_its_new_path_without_the_origin_path_garbled_in(project):
+    prepare_item_worktree(project, ITEM)
+    base = "".join(f"line {i}\n" for i in range(20))
+    (_wt(project) / "base.txt").write_text(base, encoding="utf-8")
+    git(_wt(project), "add", "base.txt")
+    git(_wt(project), "commit", "-q", "-m", "feat: longer base")
+    git(_wt(project), "config", "status.renames", "copies")
+    (_wt(project) / "copy.txt").write_text(base, encoding="utf-8")
+    (_wt(project) / "base.txt").write_text(base + "more\n", encoding="utf-8")
+    git(_wt(project), "add", "-A")
+    assert git(_wt(project), "status", "--porcelain").splitlines()[1].startswith("C ")
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    listed = str(caught.value).split("uncommitted or untracked files: ", 1)[1]
+    assert listed == "base.txt, copy.txt"
+
+
 def test_an_untracked_file_counts_as_dirty(project):
     prepare_item_worktree(project, ITEM)
     (_wt(project) / "scratch.txt").write_text("x\n", encoding="utf-8")
@@ -413,7 +445,7 @@ def test_an_item_branch_checked_out_in_the_main_checkout_is_refused(project):
     assert not _wt(project).exists()
 
 
-@pytest.mark.parametrize("bad", ["", "../x", "a/b", ".hidden", "a b", "x..y", "-n", "x.lock", "x."])
+@pytest.mark.parametrize("bad", ["", "../x", "a/b", ".hidden", "a b", "x..y", "-n", "x.lock", "x.", "x\n"])
 def test_an_item_id_that_is_no_safe_path_and_branch_name_is_refused(project, bad):
     with pytest.raises(WorktreeError, match="invalid item id"):
         prepare_item_worktree(project, bad)
@@ -478,6 +510,15 @@ def test_a_failing_setup_keeps_the_worktree_and_names_command_status_and_output(
     message = str(caught.value)
     assert command in message and "exit status 7" in message and "boom line" in message
     assert gitops.current_branch(_wt(project)) == f"item/{ITEM}"
+
+
+def test_a_failing_setup_without_output_names_only_command_and_status(project):
+    command = f"{sys.executable} -c 'import sys; sys.exit(3)'"
+
+    with pytest.raises(WorktreeSetupError) as caught:
+        prepare_item_worktree(project, ITEM, setup_command=command)
+
+    assert str(caught.value) == f"setup `{command}` failed in {_wt(project)} with exit status 3"
 
 
 def test_only_the_last_lines_of_a_failing_setups_output_are_shown(project):

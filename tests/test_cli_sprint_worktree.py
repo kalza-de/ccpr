@@ -286,3 +286,13 @@ def test_a_project_without_a_config_file_still_gets_its_worktree_and_runs_no_set
     assert result.returncode == 0, result.stderr
     assert result.stdout.splitlines()[-1] == "  no commands.setup in ccpr.config.yml: nothing was run"
     assert _worktree(project_root).is_dir()
+
+
+def test_a_config_without_commands_still_gets_its_worktree_and_runs_no_setup(tmp_path):
+    root = make_project(tmp_path, config="version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n")
+
+    result = run_ccpr(root, "sprint", "worktree", "IC-1")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == "  no commands.setup in ccpr.config.yml: nothing was run"
+    assert _worktree(root).is_dir()
