@@ -312,5 +312,5 @@ def test_adr_records_the_rejected_options_and_the_reuse_for_run_worktrees():
     section = _section(ADR, ADDENDUM)
 
     assert "Rejected: a fixed command per project type; the session running the setup through Bash." in section
-    assert "The run worktrees of ADR 0013 use the same function." in section
+    assert "The run worktrees of ADR 0013 will use the same function." in section
 
