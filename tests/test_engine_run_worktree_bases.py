@@ -160,3 +160,23 @@ def test_a_transition_of_a_run_without_a_worktree_records_no_worktree_base(proje
 
     assert updated.worktree_iteration_content_base is None
     assert "worktree_iteration_content_base" not in _run_file_text(project, state.run)
+
+
+def test_a_worktree_whose_base_cannot_be_computed_is_removed_again_and_leaves_no_run(project, monkeypatch):
+    real = readonly.compute_content_base
+
+    def fail_in_the_worktree(root):
+        if root != project:
+            raise gitops.GitError("git write-tree failed")
+        return real(root)
+
+    monkeypatch.setattr(readonly, "compute_content_base", fail_in_the_worktree)
+    branches = git(project, "for-each-ref", "--format=%(refname)", "refs/heads").split()
+
+    with pytest.raises(gitops.GitError, match="write-tree"):
+        runs.start(_two_phases(), "change", project)
+
+    assert git(project, "for-each-ref", "--format=%(refname)", "refs/heads").split() == branches
+    assert not worktrees.worktrees_dir(project).exists() or list(worktrees.worktrees_dir(project).iterdir()) == []
+    assert not (project / ".ccpr-state" / "runs").exists() or list((project / ".ccpr-state" / "runs").iterdir()) == []
+    assert _pinned_refs(project) == []

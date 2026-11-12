@@ -42,7 +42,7 @@ from ..schema.regulatory import RegulatoryPack
 from ..schema.run import Decision, LastGate
 from ..schema.workitem import OPEN_STATES as _OPEN_WORKITEM_STATES
 from ..text_safety import sanitize_for_terminal
-from . import artifact_paths, flow, gitops, inbox, readonly, runs, workitems
+from . import artifact_paths, flow, gitops, inbox, readonly, runs, workitems, worktrees
 from .commandrun import DEFAULT_COMMAND_TIMEOUT_SECONDS, CommandNotRunError, run_command_line
 
 _MAX_ARTIFACT_READ_SIZE = 1024 * 1024  # 1 MiB
@@ -312,6 +312,15 @@ def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, ru
     return CriterionResult(criterion_id, "artifact", "pass", detail=f"{display_path}: all sections present")
 
 
+def _command_root(project_root, run_state):
+    """Where a command criterion runs: the run's worktree for a run in one, else the project.
+    The configuration is read from the main checkout either way.
+    """
+    if run_state.worktree:
+        return worktrees.run_worktree_path(project_root, run_state.run)
+    return project_root
+
+
 def _evaluate_command(criterion_id, criterion, project_root, config):
     commands = (config.commands or {}) if config is not None else {}
     command_str = commands.get(criterion.run)
@@ -348,7 +357,7 @@ def _evaluate_criterion(
     if isinstance(criterion, ArtifactCriterion):
         return _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=run_state)
     if isinstance(criterion, CommandCriterion):
-        return _evaluate_command(criterion_id, criterion, project_root, config)
+        return _evaluate_command(criterion_id, criterion, _command_root(project_root, run_state), config)
     if isinstance(criterion, WorkItemsCriterion):
         return _evaluate_workitems(criterion_id, criterion, run_state, workitems_provider, scope)
     if isinstance(criterion, InboxCriterion):
@@ -356,8 +365,9 @@ def _evaluate_criterion(
     if isinstance(criterion, SprintBranchCriterion):
         return _evaluate_sprint_branch(criterion_id, project_root, run_state)
     if isinstance(criterion, UnchangedCriterion):
-        return _evaluate_unchanged(
-            criterion_id, "unchanged", _unchanged_base(run_state, scope), criterion.paths, project_root
+        main_base, worktree_base = _unchanged_bases(run_state, scope)
+        return _evaluate_unchanged_in_trees(
+            run_state, criterion_id, "unchanged", main_base, worktree_base, criterion.paths, project_root
         )
     if isinstance(criterion, ReviewCriterion):
         if team is not None and not criterion.fresh and criterion.by in team:
@@ -403,22 +413,52 @@ _DEFAULT_UNCHANGED_ID = "unchanged"
 DEFAULT_UNCHANGED_PATHS = (".ccpr-local/", "ccpr.config.yml", ".claude/rules/**")
 
 
-def _unchanged_base(run_state, scope):
-    """What an `unchanged` check compares against: the content tree recorded
-    when the phase (or, for the DoD, the run) began, so an edit already in the
-    working tree then does not count. A run file written before the content
-    bases existed falls back to the commit base.
+def _unchanged_bases(run_state, scope):
+    """What an `unchanged` check compares against, as `(main checkout, worktree)`: the content tree
+    recorded when the phase (or, for the DoD, the run) began, so an edit already in the working tree
+    then does not count. A run file written before the content bases existed falls back to the
+    commit base for the main checkout; the worktree has no such fallback (`None`: no base).
     """
     if scope == "dod":
-        return run_state.run_content_base or run_state.run_base
-    return run_state.iteration_content_base or run_state.iteration_base
+        return run_state.run_content_base or run_state.run_base, run_state.worktree_run_content_base
+    return run_state.iteration_content_base or run_state.iteration_base, run_state.worktree_iteration_content_base
+
+
+_MAIN_CHECKOUT = "main checkout"
+_RUN_WORKTREE = "worktree"
+
+
+def _evaluate_unchanged_in_trees(
+    run_state, criterion_id, criterion_type, main_base, worktree_base, paths, project_root, excluding=()
+):
+    """`_evaluate_unchanged()` for the main checkout and, for a run in a worktree, the worktree as
+    well (each against its own base), as one result: `pass` when both pass, `error` when either
+    could not be compared, else `fail`. A run in a worktree names the tree in front of each
+    detail that is not a pass; a run without one gets the main checkout's result as it is.
+    """
+    in_main = _evaluate_unchanged(criterion_id, criterion_type, main_base, paths, project_root, excluding)
+    if not run_state.worktree:
+        return in_main
+    worktree_root = worktrees.run_worktree_path(project_root, run_state.run)
+    in_worktree = _evaluate_unchanged(criterion_id, criterion_type, worktree_base, paths, worktree_root, excluding)
+    not_passed = [
+        (tree, r) for tree, r in ((_MAIN_CHECKOUT, in_main), (_RUN_WORKTREE, in_worktree)) if r.status != "pass"
+    ]
+    if not not_passed:
+        return in_main
+    status = "error" if any(r.status == "error" for _tree, r in not_passed) else "fail"
+    detail = "; ".join(f"{tree}: {r.detail}" for tree, r in not_passed)
+    return CriterionResult(criterion_id, criterion_type, status, detail=detail)
 
 
 def _evaluate_default_unchanged(run_state, entry, project_root):
-    return _evaluate_unchanged(
+    main_base, worktree_base = _unchanged_bases(run_state, "phase")
+    return _evaluate_unchanged_in_trees(
+        run_state,
         _DEFAULT_UNCHANGED_ID,
         "unchanged",
-        _unchanged_base(run_state, "phase"),
+        main_base,
+        worktree_base,
         DEFAULT_UNCHANGED_PATHS,
         project_root,
         excluding=entry.manifest.may_change,
@@ -431,7 +471,15 @@ def _evaluate_read_only(run_state, project_root):
         return CriterionResult(
             "read-only", "read-only", "error", detail="no read-only baseline recorded for this phase"
         )
-    return _evaluate_unchanged("read-only", "read-only", baseline.tree, ["."], project_root)
+    return _evaluate_unchanged_in_trees(
+        run_state,
+        "read-only",
+        "read-only",
+        baseline.tree,
+        run_state.worktree_iteration_content_base,
+        ["."],
+        project_root,
+    )
 
 
 # ---------------------------------------------------------------------------
