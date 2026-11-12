@@ -317,6 +317,18 @@ def test_a_staged_rename_is_listed_by_its_new_path_without_the_origin_path_garbl
     assert listed == "renamed.txt"
 
 
+def test_dirty_paths_with_a_carriage_return_or_vertical_tab_are_listed_whole(project):
+    prepare_item_worktree(project, ITEM)
+    (_wt(project) / "a\rb.txt").write_text("x\n", encoding="utf-8")
+    (_wt(project) / "c\x0bd.txt").write_text("x\n", encoding="utf-8")
+
+    with pytest.raises(WorktreeError) as caught:
+        prepare_item_worktree(project, ITEM)
+
+    listed = str(caught.value).split("uncommitted or untracked files: ", 1)[1]
+    assert listed == r"a\x0db.txt, c\x0bd.txt"
+
+
 def test_an_untracked_file_counts_as_dirty(project):
     prepare_item_worktree(project, ITEM)
     (_wt(project) / "scratch.txt").write_text("x\n", encoding="utf-8")
@@ -474,12 +486,15 @@ def test_a_setup_that_times_out_keeps_the_worktree_and_names_the_command(project
     assert _wt(project).is_dir()
 
 
-@pytest.mark.parametrize("command", ["echo 'open", "", "   "])
-def test_an_unparsable_or_empty_setup_fails_naming_it(project, command):
-    with pytest.raises(WorktreeSetupError, match=r"could not run") as caught:
+@pytest.mark.parametrize(
+    ("command", "reason"),
+    [("echo 'open", "could not parse: No closing quotation"), ("", "empty command"), ("   ", "empty command")],
+)
+def test_an_unparsable_or_empty_setup_fails_naming_it(project, command, reason):
+    with pytest.raises(WorktreeSetupError) as caught:
         prepare_item_worktree(project, ITEM, setup_command=command)
 
-    assert repr(command)[1:-1] in str(caught.value) or command in str(caught.value)
+    assert str(caught.value) == f"setup `{command}` could not run in {_wt(project)}: {reason}"
     assert _wt(project).is_dir()
 
 
