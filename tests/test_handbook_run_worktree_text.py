@@ -127,3 +127,25 @@ def test_adr_0007_lists_the_worktree_flag_of_a_recipe():
     assert (
         "and an optional boolean `worktree` (default `false`) that has `ccpr runs start` give the run its own git worktree."
     ) in _flat(ADR_0007)
+
+
+def test_the_guard_list_says_a_run_in_a_worktree_leaves_the_main_checkout_on_its_branch():
+    # test_cli_runs_worktree.py::test_runs_start_builds_the_worktree_runs_the_setup_and_reports_its_path_as_json
+    # (the run is built on `run/<run id>` in the worktree); the guard itself is test_cli_run_branch_guard.py
+    assert (
+        "so run it in the main checkout; a run in a worktree builds in its own worktree and leaves the main "
+        "checkout on its branch."
+    ) in _section("### Writes, commits and the git guard", "### Who may run what")
+
+
+def test_status_lists_the_worktree_of_the_run_in_its_snapshot():
+    # test_cli_runs_worktree.py::test_status_names_the_worktree_of_a_run_in_a_worktree
+    assert (
+        "Snapshot of the run: id, recipe and version, phase and iteration, base commits, the run's worktree "
+        "(see below), effective team, status, next action,"
+    ) in _section("### `ccpr status`", "### `ccpr next`")
+
+
+def test_init_numbers_the_self_test_as_step_eight_after_the_settings_local_step():
+    # test_cli_init_worktrees_directory.py (the settings.local.json step runs before the self-test)
+    assert "8. Runs a self-test (agent copies, settings and hooks;" in _section("### `ccpr init`", "### `ccpr check`")
