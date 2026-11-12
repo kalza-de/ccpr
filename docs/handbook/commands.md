@@ -549,7 +549,9 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
 - A recipe with `worktree: true` (a boolean in its frontmatter, `false` when left out) gets its own git
   worktree: before it writes the run file, `ccpr runs start` creates `<project>.worktrees/<run id>` on a
   new branch `run/<run id>` from the branch checked out in the main checkout, and runs `commands.setup` of
-  `ccpr.config.yml` in it if there is one. A failing setup is reported with its exit status and the last
+  `ccpr.config.yml` in it if there is one. The run branch starts from the last commit of that branch
+  (`refs/heads/<branch>`), so uncommitted changes in the main checkout, and the run file itself, which is
+  committed afterwards, are not on `run/<run id>`. A failing setup is reported with its exit status and the last
   lines of its output. Anything already at that path, or an existing `run/<run id>` branch, is refused
   with exit `1` and nothing is changed; the message says to start the run again, which picks another run id.
   If the worktree, its setup or the run file fails, `runs start` exits `1` naming the cause, writes no

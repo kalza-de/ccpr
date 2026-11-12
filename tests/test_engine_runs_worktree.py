@@ -459,3 +459,14 @@ def test_a_failed_undo_reports_on_stderr_for_an_error_whose_message_cannot_take_
 
     assert caught.value.args == args_before
     assert "still there: the directory x" in capsys.readouterr().err
+
+
+def test_the_run_file_is_not_on_the_run_branch_which_stays_at_the_commit_before_the_start_commit(project):
+    before_start = _head(project)
+
+    state = runs.start(_resolution(), "change", project)
+
+    assert git(project, "rev-parse", f"refs/heads/run/{state.run}").strip() == before_start
+    assert _head(project) != before_start
+    assert not (_wt(project, state.run) / ".ccpr-state" / "runs" / f"{state.run}.md").exists()
+    assert (project / ".ccpr-state" / "runs" / f"{state.run}.md").is_file()

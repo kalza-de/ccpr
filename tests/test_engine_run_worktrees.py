@@ -379,3 +379,15 @@ def test_a_git_error_raised_by_the_setup_still_removes_the_worktree_and_branch(p
 
     _nothing_created(project, before)
     assert not _wt(project).exists()
+
+
+def test_uncommitted_changes_of_the_main_checkout_are_not_on_the_run_branch(project):
+    last_commit = git(project, "rev-parse", "refs/heads/" + gitops.current_branch(project)).strip()
+    (project / "base.txt").write_text("changed, not committed\n", encoding="utf-8")
+    (project / "untracked.txt").write_text("new\n", encoding="utf-8")
+
+    create_run_worktree(project, RUN)
+
+    assert git(project, "rev-parse", f"refs/heads/run/{RUN}").strip() == last_commit
+    assert (_wt(project) / "base.txt").read_text(encoding="utf-8") == "base\n"
+    assert not (_wt(project) / "untracked.txt").exists()

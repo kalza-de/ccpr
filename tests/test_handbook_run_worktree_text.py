@@ -157,3 +157,13 @@ def test_status_lists_the_worktree_of_the_run_in_its_snapshot():
 def test_init_numbers_the_self_test_as_step_eight_after_the_settings_local_step():
     # test_cli_init_worktrees_directory.py (the settings.local.json step runs before the self-test)
     assert "8. Runs a self-test (agent copies, settings and hooks;" in _section("### `ccpr init`", "### `ccpr check`")
+
+
+def test_runs_start_says_the_run_branch_starts_from_the_last_commit_without_uncommitted_changes_or_the_run_file():
+    # test_engine_run_worktrees.py::test_uncommitted_changes_of_the_main_checkout_are_not_on_the_run_branch;
+    # test_engine_runs_worktree.py::test_the_run_file_is_not_on_the_run_branch_which_stays_at_the_commit_before_the_start_commit
+    assert (
+        "The run branch starts from the last commit of that branch (`refs/heads/<branch>`), so uncommitted "
+        "changes in the main checkout, and the run file itself, which is committed afterwards, are not on "
+        "`run/<run id>`."
+    ) in _section("### `ccpr runs start`", "### `ccpr runs select`")
