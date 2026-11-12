@@ -147,6 +147,8 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
     messages.extend(
         f"gitignore: replaced the blanket ignore {line} by {projectfiles.TARGETED_IGNORE}" for line in replaced_ignores
     )
+    if projectfiles.ensure_targeted_ignore(project_root, lambda rel: gitops.is_ignored(project_root, rel)):
+        messages.append(f"gitignore: added {projectfiles.TARGETED_IGNORE}")
     try:
         union_merge_written = projectfiles.ensure_union_merge_attribute(project_root)
     except saferead.UnsafeFileReadError as exc:

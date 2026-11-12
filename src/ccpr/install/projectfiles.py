@@ -5,11 +5,12 @@
   re-include a path whose parent directory is excluded. The blanket line is
   replaced by the one targeted entry that stays ignored, `settings.local.json`;
   the agent copies are ignored one by one by the managed block of
-  `ccpr.install.agents`.
+  `ccpr.install.agents`. `settings.local.json` holds an absolute path, so it is
+  ignored by a line appended to `.gitignore` where no rule ignores it yet.
 - `.gitattributes`: agents append to `MEMORY.md` on parallel branches, so the
   file merges as a union of both sides.
 
-Both functions are idempotent and write only when the text changes.
+All three functions are idempotent and write only when the text changes.
 """
 
 from pathlib import Path
@@ -91,10 +92,29 @@ def ensure_union_merge_attribute(project_root):
     lines = split_keeping_endings(text)
     if any(line_content(line).strip(" \t") == UNION_MERGE_LINE for line in lines):
         return False
+    _append_line(path, text, lines, UNION_MERGE_LINE)
+    return True
+
+
+def ensure_targeted_ignore(project_root, is_ignored):
+    """Append `TARGETED_IGNORE` to `<project_root>/.gitignore` unless `is_ignored(TARGETED_IGNORE)` says
+    git already ignores that file by any rule. Returns True if the file was written.
+    """
+    if is_ignored(TARGETED_IGNORE):
+        return False
+    path = Path(project_root) / GITIGNORE_FILE
+    text = _read_text_or_empty(path)
+    _append_line(path, text, split_keeping_endings(text), TARGETED_IGNORE)
+    return True
+
+
+def _append_line(path, text, lines, new_line):
+    """Write `text` plus `new_line` to `path`. The appended line (and the separator, if the text does not end
+    in a newline) uses the ending of the last line that ends in `\\n` (`\\n` or `\\r\\n`), `\\n` if there is none.
+    """
     ending = next((_line_ending(line) for line in reversed(lines) if line.endswith("\n")), "\n")
     separator = "" if not text or text.endswith("\n") else ending
-    write_atomic(path, f"{text}{separator}{UNION_MERGE_LINE}{ending}")
-    return True
+    write_atomic(path, f"{text}{separator}{new_line}{ending}")
 
 
 def _read_text_or_empty(path):

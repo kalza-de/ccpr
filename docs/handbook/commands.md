@@ -190,7 +190,11 @@ configuration questions (that is the `project-setup` recipe). In order:
    `chore(ccpr): init state directories`.
 4. Replaces a blanket `.claude` line in `.gitignore` (`.claude`, `.claude/`,
    `.claude/*`, `.claude/**`, each also with a leading `/`) by
-   `.claude/settings.local.json` and reports each replaced line. Writes
+   `.claude/settings.local.json` and reports each replaced line. Unless git already ignores
+   `.claude/settings.local.json` (by `.gitignore`, `.git/info/exclude` or a global excludes file), it then
+   appends that line to `.gitignore` in the file's own line ending and reports
+   `gitignore: added .claude/settings.local.json`; where a rule already ignores the file it adds
+   nothing. This happens before step 7 writes an absolute path into that file. Writes
    `.claude/agent-memory/**/MEMORY.md merge=union` to `.gitattributes` unless
    the line is already there. The line gets the file's own line ending, and it
    counts as already there only as git reads it: spaces and tabs at either end
