@@ -248,10 +248,10 @@ BLOCKS = [
     ),
     (
         "docs/handbook/commands.md",
-        "```",
-        50,
+        "ccpr sprint worktree <id> [--project <dir>] [--run <run-id>] [--json]",
+        0,
         [
-            "``` ccpr sprint worktree <id> [--project <dir>] [--run <run-id>] [--json] ```",
+            "ccpr sprint worktree <id> [--project <dir>] [--run <run-id>] [--json]",
         ],
     ),
     (
