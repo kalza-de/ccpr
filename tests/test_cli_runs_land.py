@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import subprocess
 
 import pytest
 
@@ -349,3 +350,31 @@ def test_a_refused_landing_prints_nothing_on_stdout_in_json_mode_and_the_message
     assert result.returncode == 1
     assert result.stdout == ""
     assert "only a human changes" in result.stderr
+
+
+def test_land_is_refused_while_git_is_busy_in_the_main_checkout(tmp_path):
+    root, run_id = _started(tmp_path)
+    commit_file(_wt(root, run_id), "shared.txt", "run side\n")
+    git(root, "switch", "-q", "-c", "side")
+    commit_file(root, "shared.txt", "side\n")
+    git(root, "switch", "-q", "main")
+    commit_file(root, "shared.txt", "main\n")
+    assert subprocess.run(["git", "-C", str(root), "merge", "side"], capture_output=True).returncode != 0
+    head = _head(_wt(root, run_id))
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert "a merge is in progress" in result.stderr and f"in {root}" in result.stderr
+    assert _head(_wt(root, run_id)) == head
+
+
+def test_land_gives_the_same_reason_as_status_when_the_range_cannot_be_determined(tmp_path):
+    root, _run_id = _started(tmp_path)
+    git(root, "checkout", "-q", "--detach")
+
+    reason = json.loads(run_ccpr(root, "status", "--json").stdout)["review_range_error"]
+    result = land(root)
+
+    assert result.returncode == 1
+    assert result.stderr.strip() == f"ccpr runs: error: {reason}"

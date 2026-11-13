@@ -41,6 +41,25 @@ dod:
 # In a worktree, with a definition of done
 """
 
+OUTCOME_RECIPE = """\
+---
+id: with-outcome
+version: 1
+title: In a worktree, ending by an outcome
+summary: A recipe in a worktree whose triage phase can end the run.
+work_item:
+  mode: none
+worktree: true
+phases:
+  - use: triage
+    outcomes:
+      bug: continue
+      not_reproducible: "end:rejected"
+  - use: retro
+---
+# In a worktree, ending by an outcome
+"""
+
 SETUP_OK = f'{sys.executable} -c \'open("setup-ran", "w").write("ok")\''
 SETUP_FAILS = f"{sys.executable} -c 'import sys; print(\"setup-says-no\"); sys.exit(4)'"
 
@@ -51,6 +70,7 @@ def project(tmp_path, setup=SETUP_OK, tests="true"):
     root = make_project(tmp_path, config=config)
     recipes = ccpr_data_dir(root) / "recipes"
     (recipes / "with-dod.md").write_text(DOD_RECIPE, encoding="utf-8")
+    (recipes / "with-outcome.md").write_text(OUTCOME_RECIPE, encoding="utf-8")
     (recipes / "in-worktree.md").write_text(RECIPE.format(id="in-worktree", field="worktree: true\n"), encoding="utf-8")
     (recipes / "plain.md").write_text(RECIPE.format(id="plain", field=""), encoding="utf-8")
     return root
