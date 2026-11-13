@@ -3,18 +3,22 @@ id: review
 agent: code-reviewer
 model: opus
 constraints:
-  - "Review the whole range from iteration_base to HEAD, not just the latest commit or the latest step's diff."
+  - "Review the whole range the orchestrator names (see the manifest's \"Determining the range\"), not just the latest commit or the latest step's diff."
   - "You do not write files, by instruction: return the full report as your result. Do not attempt to write docs/reviews/ yourself."
 ---
 Orchestrator, before delegating this step:
 
 1. Run `ccpr status --json` for this run's `run`, `phase`, `iteration`
-   and `iteration_base`.
-2. Capture the project's current HEAD sha once (`git rev-parse HEAD`)
-   and produce `git diff <iteration_base>..<that HEAD>` (or the
+   and `iteration_base`. If it has `sprint_worktree`, the range is its
+   `review_range`: `base` and `head` are read from there; if `review_range` is
+   `null`, stop, do not brief `code-reviewer`, and tell the human the
+   `review_range_error` (the reason and the way out). Without `sprint_worktree`
+   the range is `iteration_base..HEAD`, so `base` is `iteration_base` and `head` is `HEAD`.
+2. Capture the sha of `head` once (`git rev-parse <head>`)
+   and produce `git diff <base>...<that sha>` (or the
    equivalent changed-file list for a very large diff).
 3. Also produce the commit messages of the range:
-   `git log --format='%h %B' <iteration_base>..<that HEAD>` (the reviewer
+   `git log --format='%h %B' <base>..<that sha>` (the reviewer
    has no shell). Say explicitly "no constitution file" if
    `.claude/rules/constitution.md` does not exist, otherwise hand over its
    `## Must` rules inline (the reviewer has no shell and must not guess).
@@ -40,15 +44,16 @@ gate; `Changes required` means it does.
 
 Orchestrator, once the report comes back:
 
-1. If HEAD moved since step 2 (a concurrent change landed), recompute
-   the diff against the new HEAD and re-run this step -- a report
-   reviewing a commit that's no longer HEAD stops satisfying the
+1. If `head` moved since step 2 (a concurrent change landed), recompute
+   the diff against the new `head` and re-run this step -- a report
+   reviewing a commit that's no longer `head` stops satisfying the
    phase's `fresh_head` exit criterion once files outside `.ccpr-state/`
    changed since.
 2. Write `docs/reviews/<run>-<phase>-<iteration>.md` (substituting the
    actual values from step 1) with YAML frontmatter:
-   - `base_commit`: the `iteration_base` from step 1
-   - `reviewed_head`: the full HEAD sha from step 2
+   - `base_commit`: the `iteration_base` from step 1 or, for a sprint in its worktree, the output of
+     `git merge-base <base> <head>`
+   - `reviewed_head`: the full sha of `head` from step 2
    - `verdict`: `passed` if the report's `### Verdict` line is
      `Approve` or `Approve with notes`, else `failed`
    followed by the agent's report verbatim (its `### Critical`,
@@ -61,10 +66,11 @@ Orchestrator, once the report comes back:
 This step produces the report; it does not judge it. The phase's
 the phase's verdict criterion (`review`, `fresh: true`) is a separate,
 later invocation of `code-reviewer` at gate time, briefed with its own
-`check` text -- verify the written report's `base_commit` field equals
-`iteration_base` and its verdict still holds, not a re-run of this step's
+`check` text -- verify the written report's `base_commit` field is the start of the
+range (`iteration_base`, or the fork point of the sprint branch from `base`) and its
+verdict still holds, not a re-run of this step's
 prompt. The same goes for the phase's constitution criterion: brief that
 fresh judge with the diff and the `git log` messages of
-`iteration_base..HEAD` (read fresh), and say explicitly "no constitution
+the range (`<base>..<head>`, read fresh), and say explicitly "no constitution
 file" or hand over the Must rules inline; it has no shell and must not guess
 which of the two is the case.

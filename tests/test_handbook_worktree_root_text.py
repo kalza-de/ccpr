@@ -43,12 +43,12 @@ def test_commands_handbook_says_a_bare_ccpr_or_project_worktree_acts_on_the_main
     )
 
 
-def test_commands_handbook_says_the_refusal_comes_only_from_an_item_branch_in_the_main_checkout():
+def test_commands_handbook_says_the_refusal_comes_only_from_an_item_run_or_sprint_branch_in_the_main_checkout():
     text = _flat(HANDBOOK / "commands.md")
 
     assert (
-        "and is refused only when the main checkout itself has an `item/<id>` or `run/<run id>` branch checked out."
-        in text
+        "and is refused only when the main checkout itself has an `item/<id>`, `run/<run id>` or `sprint/<name>` "
+        "branch checked out." in text
     )
     assert "only `--project <worktree>` hits the refusal" not in text
 

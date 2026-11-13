@@ -60,9 +60,12 @@ exit:
   - type: review
     by: code-reviewer
     check: >-
-      the report's base_commit field equals this run's iteration_base (the
-      review actually covers the whole promised range, not just the latest
-      commit), and its verdict holds: no unresolved Critical findings
+      the report's base_commit field is the start of the sprint's review
+      range (see "The sprint's review range" below: `git merge-base <base>
+      <head>` of the `review_range` of `ccpr status --json` for a sprint in its
+      worktree, else this run's iteration_base), so the review actually covers
+      the whole promised range, not just the latest commit, and its verdict
+      holds: no unresolved Critical findings
     fresh: true
   - type: review
     by: qa-tester
@@ -78,9 +81,9 @@ exit:
     by: code-reviewer
     check: >-
       no Must rule of .claude/rules/constitution.md is broken by the diff or
-      by a commit message of iteration_base..HEAD (a rule about commits is
-      otherwise unchecked); a project with no such file passes this
-      criterion
+      by a commit message of the sprint's review range (see "The sprint's
+      review range" below; a rule about commits is otherwise unchecked); a
+      project with no such file passes this criterion
     fresh: true
   - type: sprint-branch
 ---
@@ -92,7 +95,7 @@ single entry that runs once per sprint. When the gate passes, the engine
 opens a decision: `next-iteration` starts another sprint, `phase-complete`
 moves on, `discard-sprint` throws the sprint away. Only the human decides
 that. The first two also merge the sprint into the branch it started from;
-`discard-sprint` merges nothing (see "The sprint branch").
+`discard-sprint` merges nothing (see "The sprint worktree").
 
 It produces `docs/project/sprint.md` -- one per project, overwritten by
 each sprint; git keeps the history of earlier sprints. The retro
@@ -117,86 +120,90 @@ under the run's epic.
   questions in the tickets, sets the dependencies, and sets the items the
   human confirmed to `ready` (Definition of Ready: the human confirmed that
   nothing is undecided). Then, from a clean checkout, `ccpr sprint start`
-  (it creates and checks out the sprint branch, see "The sprint branch"),
+  (it creates the sprint worktree on the sprint branch, see "The sprint worktree"),
   `ccpr item set <id> --sprint <name>` for each confirmed item, and the
   resulting listing into `## Items`.
 - `build` (orchestrator, **`unattended: true`**) takes the pickable items
   one after the other (`ccpr sprint next-item`: in the sprint, `ready`,
   every dependency `done`). Per item: `senior-developer` builds it test-first
-  in a linked worktree on branch `item/<id>`, `code-reviewer` reviews
+  in a linked worktree on branch `item/<id>` that starts from the sprint branch,
+  `code-reviewer` reviews
   `<sprint branch>..item/<id>` (at most three rounds), the full tests run, the item is
   `resolved`, `qa-tester` judges it against its acceptance criteria, and an
-  accepted item is merged into the sprint branch (never into the base
+  accepted item is merged into the sprint branch in the sprint worktree (never into the base
   branch) and set `done` (`item accept`). Anything
   undecided becomes a question in the ticket (`item ask`) and the item goes
   back to `open`. The orchestrator records each item in `## Implementation`
   and `## Review`. The step ends when nothing is pickable. The flag
   `unattended` only says the step needs no human while it runs; the sprint
   runner refuses a step that does not declare it.
-- `close-stories` (orchestrator) first merges the base branch into the sprint
-  branch (a conflict goes to the human), then shows the human what is `done`, what is
+- `close-stories` (orchestrator) first lands the base branch in the sprint
+  branch with `ccpr runs land` (a conflict goes to the human), then shows the human what is `done`, what is
   parked (open with questions) and anything else; every item that is not
   `done` leaves the sprint (`--clear-sprint`, state kept) and goes back into
   the backlog.
 - `retro/reflect` and `holistic-review/review` are the shared steps
   of the `retro` and `holistic-review` phases: the reflection on this
-  sprint, then a whole-sprint review over `iteration_base..HEAD`. The
-  holistic review is last on purpose: it must see the final state, and the
-  retro's instinct commits (they touch files outside `.ccpr-state/`)
-  land before it.
+  sprint, then a whole-sprint review over the sprint's review range (see "The
+  sprint's review range"). The holistic review is last on purpose: it must see
+  the final state, and the retro's instinct commits (they touch files outside
+  `.ccpr-state/`) land before it.
 
-## The sprint branch
+## The sprint worktree
 
-`ccpr sprint start` creates `sprint/<sprint name>` (whitespace in the name
-becomes `-`) from the branch that is checked out and checks it out; the run
-records that branch as `sprint_base`. It refuses a dirty checkout, a detached
-HEAD, a git operation in progress and a checkout that is already on a
-`sprint/*` or `item/*` branch. Everything of the sprint (items, the sprint
-document, the engine's run and `files` provider commits) lands on the sprint
-branch; the base branch stays as it was. `close-stories` merges the base
-branch into the sprint branch, and the last exit criterion (`sprint-branch`)
-fails until the checkout is on the sprint branch with `sprint_base` merged in,
-so the gate covers `<base>..sprint/<n>`. The human's `ccpr decide`
-(`next-iteration` or `phase-complete`) then records the decision on the sprint
-branch, checks out the base branch and merges the sprint branch into it with
-`--no-ff`; the sprint branch is kept. `decide` refuses first, with nothing
-written, while the checkout is not on the sprint branch (on the base, another
-branch or a detached HEAD: check out `sprint/<n>` and decide again), is dirty,
-or the base is not merged into the sprint branch.
+`ccpr sprint start` creates the worktree `../<project-folder>.worktrees/<run id>` on a new branch
+`sprint/<sprint name>` (whitespace in the name becomes `-`), started from the branch that is checked out,
+runs `commands.setup` in it and records `sprint_worktree` in the run file, next to the branch it started from
+(`sprint_base`). The main checkout stays on the base branch. It refuses a dirty checkout, a detached HEAD, a git
+operation in progress, a checkout that is already on a `sprint/*` or `item/*` branch and a run that builds in a
+worktree of its own; if the worktree cannot be made or recorded after the sprint was created, it removes what it
+made and names the way out. Code lands on the sprint branch only: the item branches start from it and are
+merged into it in the sprint worktree. The engine's state (the run file, the items of the `files` provider, the
+sprint list), the sprint document, the retro and the holistic report are committed on the base branch in the
+main checkout.
 
-`discard-sprint` is the third option of that decision. It records the decision
-on the sprint branch, checks out the base branch and keeps `sprint/<n>`
-(deleting it is the human's step); the base branch gets no commit. It refuses
-on the same conditions as above, except that the base need not be merged into
-the sprint branch. Its output lists the sprint's items already `done` in the
-tracker. With the `youtrack` provider they stay `done` there and the human
-cleans them up; with the `files` provider the items live on the sprint branch
-and go with it, so the base branch shows their state from before the sprint,
-and the sprint's entry in `.ccpr-state/sprints.yml` stays on the base branch
-(`sprint start` committed it there before the branch existed).
+`close-stories` runs `ccpr runs land`, which merges the base branch into the sprint branch in the sprint
+worktree when the base changed in code since the sprint branch last had it. The last exit criterion
+(`sprint-branch`) fails until the sprint worktree is on the sprint branch with no merge in progress and nothing
+uncommitted, and the sprint branch has what the base branch changed in code. What the phase itself commits on the
+base branch does not count as a change of the base: the documents it declares as `outputs`, what it may change
+(`may_change`) and the agents' memory. Any other change on the base branch after `close-stories` fails the
+criterion again; the way out is `ccpr runs land` and a new holistic review.
 
-`abort` of a three-failure gate decision and `ccpr runs abandon` on the sprint
-branch close the run there as always, without touching the tracker yet, then
-check out the base branch and close the run there in one more commit.
-`sprint/<n>` is kept (deleting it is the human's step). Only then, on the base
-branch, the work item is set back to `open` once (an item that is
-`in-progress`): with the `files` provider the base branch gets the run close
-commit and the item commit, with `youtrack` nothing is committed for it. They
-refuse, writing nothing, on the same conditions as `discard-sprint` (a dirty
-checkout, a busy git, a missing base branch); the base need not be merged into
-the sprint branch. A copy of the run on the base branch that is already closed
-or missing is skipped, and the output says so; the work item is reset all the
-same. If the checkout or the second close fails after the first close, nothing
-is undone and the work item is not reset yet; the error names `git checkout
-<base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch, which
-also resets the work item, or `ccpr item set <id> --state open` when the copy
-there is already closed. If the copy of the run on the base branch does not load,
-the error says so and names `git checkout <base>`, `ccpr runs abandon <run>
---reason <why>` (which removes the broken copy) and then `ccpr item set <id>
---state open`. A tracker failure of that reset is raised last, after
-both closes, and names `ccpr item set <id> --state open`. `ccpr runs abandon`
-on the base branch while `sprint/<n>` still shows the run open closes the run
-there and names that branch, which can be deleted.
+The human's `ccpr decide` (`next-iteration` or `phase-complete`) merges `sprint/<n>` into the base branch with
+`--no-ff` from the main checkout, which stays on the base branch, records the decision there, then removes the
+sprint worktree without `--force` and deletes the merged branch (`git branch -d`). A failure after the merge never
+undoes it, and a worktree or branch that stays is named in the output. `decide` refuses first, with nothing
+written, while the main checkout is not on the base branch, is dirty or is in the middle of a git operation, or
+the sprint worktree is missing, has another branch checked out, has a merge in progress or has uncommitted
+changes. The next `ccpr sprint start` makes a new worktree at the same path.
+
+`discard-sprint` is the third option of that decision. It records the decision on the base branch, starts the
+iteration again (its steps and its gate go with the sprint), removes the sprint worktree without `--force`
+(one with uncommitted work stays and is named) and keeps `sprint/<n>` (deleting it is the human's step); nothing is
+merged. Its output lists the sprint's items already `done` in the tracker, which stay as they are: with the
+`files` provider they are committed on the base branch, with `youtrack` they are in the tracker.
+
+`abort` of a three-failure gate decision, an ending outcome and `ccpr runs abandon` close the run on the base
+branch as always and remove the sprint worktree the same way; `sprint/<n>` is kept.
+
+A run that started its sprint before the sprint moved into its own worktree (its run file has a `sprint` and no
+`sprint_worktree`) finishes the old way: its sprint branch stays checked out in the main checkout,
+`close-stories` merges the base branch with `git merge --no-ff <base>`, the `sprint-branch` criterion asks for
+that checkout to be on the sprint branch with `sprint_base` merged in, and `decide`, `abort` and
+`ccpr runs abandon` leave the sprint branch for the base branch as the handbook's "Ending a run" describes.
+A writing command is not refused on that checkout while such a run is open. The next sprint of that run
+starts in a worktree.
+
+## The sprint's review range
+
+For a sprint in its worktree (`ccpr status --json` has `sprint_worktree`) the review reads the `review_range`
+of `ccpr status --json`: the commits `<base>..<head>` and the diff `<base>...<head>`, with `base` the branch checked
+out in the main checkout and `head` the sprint branch `sprint/<n>`. What the base branch brought in, a base that
+`close-stories` landed in the sprint branch included, is not in it. `base_commit` of the report is the output of
+`git merge-base <base> <head>`, and `reviewed_head` is the full sha of `head`. For a sprint without
+`sprint_worktree` the range is `iteration_base..HEAD` as before. The report's `fresh_head` criterion compares
+`reviewed_head` with the tip of the sprint branch while the sprint worktree exists, with `HEAD` otherwise.
 
 ## Why these sections
 
@@ -212,27 +219,29 @@ listing, what was done, what went back to the backlog);
 ## Commit order
 
 The code is committed per item, in its worktree branch; `build` merges an
-accepted item into the sprint branch and commits the sprint document on it
-after each item. `ccpr step done` of `close-stories` commits the last of it, before the retro. The engine commits its state
+accepted item into the sprint branch in the sprint worktree and commits the sprint document on the base branch
+in the main checkout after each item. `ccpr step done` of `close-stories` commits the last of it on the base
+branch, before the retro. The engine commits its state
 (`.ccpr-state/`: the sprint list, the tracker state, the run file) itself,
 at every write; never commit it by hand.
-The retro's instincts and its report are committed before the holistic review
+The retro's instincts and its report are committed on the base branch before the holistic review
 too (the step commits each instinct on its own, `ccpr step done reflect` then
 commits the report).
 The holistic report is only valid while nothing but engine state
-(`.ccpr-state/`) and the report itself changed since its `reviewed_head`
-(`fresh_head`). So commit no other file after the holistic review. The
-report itself is committed by the gate pass, which commits the phase's
+(`.ccpr-state/`) and the report itself changed on the sprint branch since its `reviewed_head`
+(`fresh_head`, which compares with the sprint branch, so what the phase commits on the base branch does not make
+it stale). So commit no code on the sprint branch after the holistic review. The
+report itself is committed on the base branch by the gate pass, which commits the phase's
 declared documents after `fresh_head` was checked; that does not make it
 stale.
 
 ## If the holistic review says "changes required"
 
 The gate's `code-reviewer` criterion fails. Go back: `senior-developer`
-fixes the findings in follow-up commits (the staging rule of `build`: explicit
+fixes the findings in follow-up commits in the sprint worktree (the staging rule of `build`: explicit
 paths, never `.ccpr-state/`), the orchestrator updates `## Implementation`
-and `## Review` and commits them,
-then re-run `holistic-review/review` for a new report at the new `HEAD`
+and `## Review` and commits them on the base branch,
+then re-run `holistic-review/review` for a new report at the new tip of the sprint branch
 (the report file is overwritten) and retry the gate. Do NOT repeat
 `retro/reflect` in this loop: its commits would land after the
 holistic review and make that report stale.
@@ -271,7 +280,7 @@ label.
 The project's constitution (`.claude/rules/constitution.md`, written by the
 human) binds the whole iteration: the last judged criterion has a fresh
 `code-reviewer` check that no **Must** rule is broken, by the diff or by a
-commit message of `iteration_base..HEAD` (see "The constitution check" in
+commit message of the sprint's review range (see "The sprint's review range" above and "The constitution check" in
 `phases/holistic-review/manifest.md`). The judge has no shell, so at gate time
 the orchestrator briefs it with the diff, the `git log` messages of the range
 (read fresh) and the Must rules inline, or says explicitly "no constitution

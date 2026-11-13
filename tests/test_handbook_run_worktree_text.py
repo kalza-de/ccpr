@@ -115,18 +115,20 @@ def test_init_says_what_it_adds_to_settings_local_json():
     ) in _section("### `ccpr init`", "### `ccpr check`")
 
 
-def test_the_guard_list_names_the_run_branch_and_that_a_sprint_branch_is_not_refused():
-    # test_cli_run_branch_guard.py (refuses on a run branch naming it and the way out, commits nothing;
-    # a sprint branch, a branch only starting like run, and read-only commands are not refused)
+def test_the_guard_list_names_the_run_and_sprint_branches_and_the_old_layout_exception():
+    # test_cli_run_branch_guard.py (refuses on a run or sprint branch naming it and the way out, commits nothing;
+    # a branch only starting like run, and read-only commands are not refused) and test_cli_legacy_sprint.py
     text = _section("### Writes, commits and the git guard", "### Who may run what")
 
     assert (
-        "the branch of a work item (`item/<id>`) or of a run (`run/<run id>`) is checked out in the project root."
-        in text
+        "the branch of a work item (`item/<id>`), of a run (`run/<run id>`) or of a sprint (`sprint/<name>`) is "
+        "checked out in the project root." in text
     )
     assert (
         "The message names the branch and says to switch the main checkout back to the integration branch first. "
-        "A `sprint/<name>` branch is not refused."
+        "An open run that started its sprint before the sprint moved into its own worktree (its run file has a "
+        "sprint and no `sprint_worktree`) finishes the old way with its sprint branch checked out in the main "
+        "checkout, so that checkout is not refused while such a run is open."
     ) in text
 
 

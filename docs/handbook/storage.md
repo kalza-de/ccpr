@@ -101,10 +101,10 @@ If git ignores a path ccpr is about to commit under `.ccpr-state/`, also through
 
 | Path | Content | Written by |
 | --- | --- | --- |
-| `.ccpr-state/runs/<recipe>-<4 hex>.md` | One file per run. The frontmatter is the state (phase, iteration, steps done, decisions, last gate verdict, work item, sprint and `sprint_base` (the branch the sprint branch was created from), base commits, `ccpr_version`). The body is empty at start; the engine carries it over unchanged. | The engine only |
+| `.ccpr-state/runs/<recipe>-<4 hex>.md` | One file per run. The frontmatter is the state (phase, iteration, steps done, decisions, last gate verdict, work item, sprint, `sprint_base` (the branch the sprint branch was created from) and `sprint_worktree` (present only while the sprint lives in its worktree), base commits, `ccpr_version`). The body is empty at start; the engine carries it over unchanged. | The engine only |
 | `.ccpr-state/workitems/wi-<6 hex>.md` | One work item per file (frontmatter plus body). `files` provider only. | `ccpr item ...` |
 | `.ccpr-state/milestones.yml` | All milestones. The `released: true` key is written only for a released milestone; a missing key means not released. Once a milestone is released, a ccpr older than `milestone release` cannot read the file (`unknown field`). `files` provider only. | `ccpr milestone add`, `ccpr milestone release` |
-| `.ccpr-state/sprints.yml` | Known sprints (`<KEY> Sprint <N>`). `files` provider only. Committed on the branch that is checked out when `ccpr sprint start` runs (the base branch); the run file and everything after it go to `sprint/<sprint name>`. | `ccpr sprint start` |
+| `.ccpr-state/sprints.yml` | Known sprints (`<KEY> Sprint <N>`). `files` provider only. Committed on the base branch, which stays checked out in the main checkout during a sprint, like the run file and every other state commit. | `ccpr sprint start` |
 | `.ccpr-state/inbox/entries/<fingerprint>.md` | One validated, de-duplicated finding. The id is a 16-character hash. | `ccpr inbox ingest`, `ccpr inbox resolve` |
 | `.ccpr-state/inbox/rejected/<name>.md` and `<name>.md.reason` | A malformed finding and why it was rejected. Nothing is dropped silently. | `ccpr inbox ingest` |
 
@@ -236,9 +236,11 @@ file; besides that, `ccpr sprint run` creates the empty directory
 
 ## D. Item worktrees
 
+The sprint branch itself lives in the sprint worktree `<project folder>.worktrees/<run id>`, which `ccpr sprint start` creates next to the project (the same sibling directory) and `ccpr decide` removes after it merged the sprint branch into the base branch; the main checkout stays on the base branch.
+
 The sprint build works on each item in its own linked git worktree on branch
 `item/<id>`, at `../<project folder>.worktrees/<id>`: a sibling of the project
-folder, so nothing needs a `.gitignore` entry. `ccpr sprint worktree <id>` creates it, on a new branch `item/<id>` from the integration branch (during a sprint the sprint branch `sprint/<sprint name>`: dependent items see their predecessors' code), and runs `commands.setup` in it. git does not copy ignored files such as a `.venv` into a worktree, so `commands.setup` is what gives it its environment; see [`sprint worktree`](commands.md#ccpr-sprint-worktree). After a merge
+folder, so nothing needs a `.gitignore` entry. `ccpr sprint worktree <id>` creates it, on a new branch `item/<id>` from the sprint branch `sprint/<sprint name>` of the run (dependent items see their predecessors' code), and runs `commands.setup` in it. git does not copy ignored files such as a `.venv` into a worktree, so `commands.setup` is what gives it its environment; see [`sprint worktree`](commands.md#ccpr-sprint-worktree). After a merge into the sprint branch
 the main session removes the worktree and deletes the branch; branch and
 worktree of a parked item stay for the next sprint. Git keeps worktree
 metadata under `<git common dir>/worktrees/`.

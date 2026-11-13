@@ -122,7 +122,7 @@ leaves a run and a work item that disagree. The run is authoritative.
 
 | Situation | What you see | What to do |
 | --- | --- | --- |
-| **Kill during `sprint start`** | Up to three steps in this order: the sprint in `sprints.yml` (a commit with `files`), the branch `sprint/<name>` created and checked out, then the run file commit on it. A kill after the first leaves a sprint no run holds (and possibly a checked-out `sprint/<name>` branch without a recorded sprint); a kill before the first leaves `sprints.yml` modified. | Check out the branch you started from, delete a leftover `sprint/<name>` branch (`git branch -d`), and run `sprint start` again; it creates the next sprint, one number is skipped (harmless). A modified `sprints.yml` is committed by the next sprint write. Remove an unwanted sprint from `sprints.yml` by hand before the next start; with the tracker provider delete it in the tracker. |
+| **Kill during `sprint start`** | Up to three steps in this order: the sprint in `sprints.yml` (a commit with `files`), the worktree `<project>.worktrees/<run id>` on the new branch `sprint/<name>`, then the run file commit on the base branch. A kill after the first leaves a sprint no run holds; a kill after the second leaves the worktree and branch without a recorded sprint; a kill before the first leaves `sprints.yml` modified. | Remove a leftover worktree (`git worktree remove --force <path>`) and its `sprint/<name>` branch (`git branch -D`), and run `sprint start` again; it creates the next sprint, one number is skipped (harmless). A modified `sprints.yml` is committed by the next sprint write. Remove an unwanted sprint from `sprints.yml` by hand before the next start; with the tracker provider delete it in the tracker. |
 | **Kill during `inbox ingest`** | The entry is written before the incoming file is removed. `ccpr inbox` shows `N incoming, not yet ingested -- run ccpr inbox ingest`. | Run `ccpr inbox ingest` again. It converges to one entry per finding and commits what is uncommitted under `entries/` and `rejected/`. `occurrences` may be one too high. |
 | **Kill during `inbox resolve`** | Like any write; after a hard kill the entry file differs from `HEAD`. Entries have no tamper check. | `git status`; if the entry shows the new status, commit it, else repeat. A resolved entry is final. |
 
@@ -189,13 +189,25 @@ tried.
 `abort` is an option of a gate decision only. It opens after the third failed
 gate attempt in a row (`retry`, `pass-with-conditions`, `abort`). A
 `repeat: per-sprint` phase opens a different decision after its gate passes
-(`next-iteration`, `phase-complete`, and `discard-sprint` while the run has a sprint branch). Deciding it on the sprint branch merges the sprint into its base branch, or with `discard-sprint` throws it away (below). To end a run that cannot go on, was
+(`next-iteration`, `phase-complete`, and `discard-sprint` while the run has a sprint). Deciding it merges the sprint branch into the base branch, or with `discard-sprint` throws the sprint away (below). To end a run that cannot go on, was
 started with the wrong recipe, or has a broken file, use `runs abandon`.
 
 ### 3.2.1 The sprint's end: the merge in `decide`
 
-`ccpr decide <id> next-iteration|phase-complete` for a sprint that recorded its
-base (`sprint_base`) refuses first, writing nothing, if the checkout is not on
+`ccpr decide <id> next-iteration|phase-complete` for a sprint in its worktree
+(`sprint_worktree`) refuses first, writing nothing, if the main checkout is not on the base branch
+(`sprint_base`), is dirty or in the middle of a git operation, or the sprint worktree is missing, has another
+branch checked out, has a merge in progress or has uncommitted changes; each message ends with what deciding
+merges. Otherwise it merges `sprint/<name>` into the base branch with `--no-ff` from the main checkout, which
+stays on the base branch, records the decision there, then removes the sprint worktree without `--force` and deletes
+the merged branch with `git branch -d`. A merge that conflicts is aborted, nothing is recorded, and the error names
+`ccpr runs land` (it merges the base branch into the sprint branch in the sprint worktree) and deciding again. If
+recording the decision fails after the merge, the merge stays, the command exits `1` and deciding again goes on
+from it. A worktree or branch that could not be removed is named in the output, with the command that removes it
+by hand; the merge and the decision stay.
+
+For a sprint that recorded its base (`sprint_base`) but no `sprint_worktree` (its branch is checked out in the main
+checkout), `decide` refuses first, writing nothing, if the checkout is not on
 the sprint branch (on another branch or a detached HEAD; the message gives
 `git checkout sprint/<name>`, then decide again), is dirty (uncommitted agent memory under `.claude/agent-memory/` counts here, and the message names the files), git is busy, or the base branch is not merged into the
 sprint branch (`git merge --no-ff <base>`; `close-stories` does that, and the
@@ -215,7 +227,12 @@ decision stays recorded.
 ### 3.2.2 Discarding a sprint: `discard-sprint`
 
 `ccpr decide <id> discard-sprint` is the third option of the same decision and
-is offered only while the run has a sprint branch. It refuses on the same
+is offered only while the run has a sprint. For a sprint in its worktree it merges nothing: it records the
+decision on the base branch, starts the iteration again (the sprint's steps and its gate go with it) so you can
+start a new sprint, removes the sprint worktree without `--force` (one with uncommitted work stays and is named)
+and keeps `sprint/<name>`; deleting it is your step. With the `files` provider the finished items it lists are
+committed on the base branch and keep their state, so you reopen what should be built again; with
+`youtrack` they stay `done` in the tracker. For a sprint branch checked out in the main checkout it refuses on the same
 conditions as the merge above (wrong checkout, dirty checkout, busy git,
 missing base branch), writing nothing, except that the base branch need not be
 merged into the sprint branch: nothing is merged. Otherwise it records the
@@ -241,7 +258,13 @@ not appear in the list.
 
 ### 3.2.3 Abort and abandon on the sprint branch
 
-During a sprint the run file on `sprint/<name>` records the sprint and its base
+For a sprint in its worktree the run file on the base branch records the sprint, so `ccpr decide <id> abort` of
+a three-failure gate decision, an ending outcome and `ccpr runs abandon` close the run there as for any other
+run, and the sprint worktree is removed without `--force` like the worktree of a run (one with uncommitted work
+stays and is named); `sprint/<name>` is kept and deleting it is your step. What follows is the old layout, a
+sprint branch checked out in the main checkout.
+
+During such a sprint the run file on `sprint/<name>` records the sprint and its base
 branch; on the base branch it is still the copy from before the sprint, open
 and without a sprint. So a close on the sprint branch alone would leave the
 base branch showing the run open. `ccpr decide <id> abort` of a three-failure
@@ -294,7 +317,7 @@ If the close commit fails, the previous file is back and the run stays open, so
 removed (best effort) and the tracker is updated. A tracker error at this point
 leaves the run closed and prints the repair (section 2.4).
 
-On the sprint branch the close has two commits and then the item reset (3.2.3).
+For a sprint branch checked out in the main checkout (the old layout) the close has two commits on the sprint branch and the base branch, and then the item reset (3.2.3).
 If the checkout of the base branch or the second close fails after the first
 commit (or the process is killed between them), the run is closed on
 `sprint/<name>` and still open on the base branch, and the work item is not

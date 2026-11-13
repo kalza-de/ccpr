@@ -270,9 +270,10 @@ def test_commands_handbook_names_exact_path_rules_with_no_star_before_a_subcomma
 def test_commands_handbook_lists_the_rules_of_an_item_session():
     assert (
         "An item session gets `ccpr`, `git -C <worktree>` with `status`, `add`, `commit`, `diff` or `log`, "
-        "`git -C <project root>` with `status`, `diff`, `log`, `add`, `commit`, `merge`, `branch --merged`, "
-        "`branch --show-current`, `branch -d` or `worktree remove`, `cd` and the project's test command."
-        in _runner_paragraph()
+        "`git -C <sprint worktree>` with `status`, `diff`, `log`, `merge`, `branch --merged`, "
+        "`branch --show-current` or `branch -d`, `git -C <project root>` with `status`, `add`, `commit`, "
+        "`branch --show-current` or `worktree remove`, `cd` and the project's test command. "
+        "For a run without a sprint worktree the sprint worktree is the project root." in _runner_paragraph()
     )
 
 
@@ -351,8 +352,8 @@ def test_storage_says_the_command_creates_the_worktree_and_runs_the_setup():
     section = _section(HANDBOOK / "storage.md", "## D. Item worktrees")
 
     assert (
-        "`ccpr sprint worktree <id>` creates it, on a new branch `item/<id>` from the integration branch "
-        "(during a sprint the sprint branch `sprint/<sprint name>`: dependent items see their predecessors' code), "
+        "`ccpr sprint worktree <id>` creates it, on a new branch `item/<id>` from the sprint branch "
+        "`sprint/<sprint name>` of the run (dependent items see their predecessors' code), "
         "and runs `commands.setup` in it." in section
     )
     assert "git worktree add" not in section
@@ -374,7 +375,7 @@ def test_software_project_recipe_names_the_command_for_taking_an_item():
 
     assert (
         "`ccpr sprint worktree` creates the worktree fresh, or reuses the branch of a parked item and "
-        "rebases it onto the integration branch, and runs `commands.setup` in it. "
+        "rebases it onto the sprint branch, and runs `commands.setup` in it. "
         "A dirty or inconsistent worktree, a rebase conflict or a failing setup becomes a question." in text
     )
 
@@ -393,7 +394,9 @@ SECTION = "### `ccpr sprint worktree`"
 
 
 def test_commands_has_the_synopsis():
-    assert "ccpr sprint worktree <id> [--project <dir>] [--json]" in COMMANDS.read_text(encoding="utf-8")
+    assert "ccpr sprint worktree <id> [--project <dir>] [--run <run-id>] [--json]" in COMMANDS.read_text(
+        encoding="utf-8"
+    )
 
 
 def test_commands_says_what_the_command_does():
@@ -407,8 +410,11 @@ def test_commands_says_what_the_integration_branch_and_the_worktree_are():
     section = _section(COMMANDS, SECTION)
 
     assert (
-        "The integration branch is the branch checked out in the main checkout; the worktree is "
-        "`<project>.worktrees/<id>` next to the project, on branch `item/<id>`." in section
+        "The integration branch is the sprint branch `sprint/<name>` of the selected run (`--run`, else "
+        "auto-selected like every command that acts on a run) while its sprint lives in its worktree; "
+        "for a run without a sprint worktree (its sprint branch is checked out in the main checkout, or it has no "
+        "sprint) and for a project without an open run it is the branch checked out in the main checkout. "
+        "The worktree is `<project>.worktrees/<id>` next to the project, on branch `item/<id>`." in section
     )
 
 
@@ -534,7 +540,8 @@ def test_commands_lists_the_command_for_the_orchestrator_and_says_it_has_no_run_
         "| `gate`, `step done`, `outcome`, `runs start\\|bind\\|select\\|land`, `sprint start`, `sprint worktree`,"
         in text
     )
-    assert "`sprint worktree` takes no `--run`." in text
+    assert "`sprint worktree` takes no `--run`." not in text
+    assert "and `sprint start|worktree|next-item|run`. Everywhere else it is accepted and ignored" in text
 
 
 # -- ADR 0012 addendum ------------------------------------------------------

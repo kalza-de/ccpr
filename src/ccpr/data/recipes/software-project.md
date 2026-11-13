@@ -98,10 +98,13 @@ time.
    from the backlog (with the dependencies between items), start it with the
    human (questions answered, items set `ready`), build the ready items
    one by one without a human present (test-first in a worktree per item,
-   reviewed, judged by `qa-tester`, merged into the sprint's own branch,
-   set `done`; a question goes into the ticket), close the sprint with the
-   human, a retro, then a whole-sprint review. The human's decision after it
-   merges the sprint branch into the branch the sprint started from. The result is
+   reviewed, judged by `qa-tester`, merged into the sprint's own branch
+   in the sprint's own worktree, set `done`; a question goes into the ticket),
+   close the sprint with the human, a retro, then a whole-sprint review. The
+   main checkout stays on the branch the sprint started from; the human's decision after it
+   merges the sprint branch into that branch and removes the sprint worktree. A
+   run that started its sprint before the sprint moved into its own worktree finishes the
+   old way, with the sprint branch checked out in the main checkout. The result is
    `docs/project/sprint.md`, overwritten by each sprint. See
    `phases/p5-sprint/manifest.md`.
 9. **p6-qa** -- is it stable enough to ship? Test cases for the features,

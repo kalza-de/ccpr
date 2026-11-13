@@ -89,3 +89,27 @@ On 14.10.2026 it was decided that the worktrees stay.
   warm uv cache (30 MB) and imports the clone's code.
 - Rejected: a fixed command per project type; the session running the setup
   through Bash.
+
+## Addendum 13.11.2026: the sprint branch lives in the sprint's own worktree
+
+[ADR 0013](0013-one-worktree-per-run.md) decision 7 moved the sprint into a worktree; this addendum records
+what changed here. The decisions of this record about items stand.
+
+- `ccpr sprint start` creates `<project>.worktrees/<run id>` on a new branch `sprint/<name>` from the branch
+  checked out in the main checkout, runs `commands.setup` there and records `sprint_worktree` in the run file
+  (left out while false). The main checkout stays on its base branch (`sprint_base`) and the engine's state, the
+  sprint document and every document a step commits stay on it.
+- The "integration branch" of this record is `sprint/<name>` in the sprint worktree: `ccpr sprint worktree
+  <id>` takes `--run`, branches the item from the sprint branch of that run and rebases it onto it, and the build
+  merges an accepted item there with `git -C <sprint worktree> merge`.
+- The sprint's range is `main..sprint/<name>` (diff `main...sprint/<name>`), so a base that `close-stories` merged
+  in is not in it. `close-stories` lands the base branch with `ccpr runs land`; the `sprint-branch` criterion asks
+  for the landed sprint worktree and leaves out what the phase commits on the base itself.
+- `ccpr decide` merges the sprint branch into the base branch with `--no-ff` from the main checkout, records the
+  decision, removes the worktree without `--force` and deletes the branch; `discard-sprint`, an abort and `runs
+  abandon` remove the worktree and keep the branch.
+- A writing command refuses while the main checkout has a `sprint/*` branch checked out, except for an open run
+  that started its sprint there before this change, which finishes the old way (ADR 0013 decision 9). The sprint
+  branch checked out in the main checkout, described above, is history for every other run.
+- The unattended runner's own checks of the sprint worktree are not part of this addendum
+  (`ccpr sprint run` still checks the main checkout).

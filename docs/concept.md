@@ -178,7 +178,7 @@ Summary of [ADR 0009](adr/0009-installation-as-a-python-package.md).
 | Phase | A reusable block of a recipe with its own team, steps, expected documents and exit gate. It can repeat, for example once per sprint. |
 | Step | One task inside a phase, described in its own file. |
 | Team | The agents allowed to work in a phase. |
-| Exit criterion | A typed check at the end of a phase: a file, a command, a review, a human confirmation, a work-item state, an empty inbox, the sprint branch with its base merged in, or unchanged paths. |
+| Exit criterion | A typed check at the end of a phase: a file, a command, a review, a human confirmation, a work-item state, an empty inbox, the sprint branch landed in its worktree, or unchanged paths. |
 | Definition of done | The criteria at recipe level, checked when the last phase is through. |
 | Gate | The check that evaluates exit criteria and the definition of done. |
 | Run | One concrete pass through a recipe; it can last months. Its state is the run file's frontmatter, its commit history and the work items. |
@@ -233,34 +233,29 @@ worktree, with review, acceptance by the QA agent and a merge. Questions go
 to the ticket; the item goes back to `open` and waits for the sprint's end.
 It works with both providers.
 
-**Quarantine through a sprint branch.** `ccpr sprint start` creates and
-checks out `sprint/<n>` from the branch that is checked out (recorded as the
-run's `sprint_base`). Items merge into it after their own checks; dependent
-items start from there and see their predecessors' code. Only the whole sprint
-goes to the base branch, at the sprint's end: `close-stories` first merges the
-base branch into the sprint branch, an engine-checked criterion of the sprint
-gate (`sprint-branch`) fails until it is merged in, so the gate covers
-`<base>..sprint/<n>` (protected paths, tests, holistic review), and the
-human's `ccpr decide` is the approval: it merges the sprint branch into the
-base with `--no-ff` and checks the base out again. The runner is unchanged; it
-uses the checked-out branch as integration branch and records it as
-`start_branch` in its session marker, so a restart notices a session that
-switched branches.
+**Quarantine through a sprint branch.** `ccpr sprint start` creates `sprint/<n>` in a worktree of its own,
+`<project>.worktrees/<run id>`, from the branch that is checked out (recorded as the run's `sprint_base`); the
+main checkout stays on that base branch, where the engine commits its state. Items merge into the sprint branch in
+that worktree after their own checks; dependent items start from there and see their predecessors' code. Only the
+whole sprint goes to the base branch, at the sprint's end: `close-stories` first runs `ccpr runs land`, which
+merges the base branch into the sprint branch, an engine-checked criterion of the sprint gate (`sprint-branch`)
+fails until the sprint branch has what the base changed in code (what the phase itself commits on the base does
+not count), so the gate covers the sprint's review range `<base>..sprint/<n>` (protected paths, tests,
+holistic review), which a base merged in does not reach, and the human's `ccpr decide` is the approval: it merges
+the sprint branch into the base with `--no-ff` from the main checkout, then removes the sprint worktree and
+deletes the branch. A run that started its sprint before this layout keeps the sprint branch checked out in the
+main checkout and finishes the old way. The runner uses the checked-out branch of the main checkout as integration
+branch and records it as `start_branch` in its session marker, so a restart notices a session that switched
+branches; it does not check the sprint worktree itself yet.
 
 **Discarding a sprint.** The three outcomes of a sprint are merge, fix on the
 sprint branch and run the gate again, or discard. `ccpr decide <id>
-discard-sprint` records the decision on the sprint branch, checks out the base
-branch and keeps `sprint/<n>`; the base branch gets no commit, and deleting the
-sprint branch is the human's step. The tracker is not quarantined: the engine
+discard-sprint` records the decision on the base branch, starts the iteration again, removes the sprint worktree
+and keeps `sprint/<n>`; deleting the sprint branch is the human's step. The tracker is not quarantined: the engine
 lists the items already `done` there. With the `youtrack` provider they stay
-`done` and the human cleans up; with the `files` provider they live on the sprint
-branch and go with it, except the sprint's entry in `.ccpr-state/sprints.yml`,
-which `sprint start` committed on the base branch before the branch existed.
-`abort` of a three-failure decision and `ccpr runs abandon` on the sprint branch
-close the run there, check out the base branch and close it there in one more
-commit, then reset the work item once on the base branch (with the `files`
-provider the base branch gets the close commit and the item commit); the sprint
-branch is kept.
+`done` and the human cleans up; with the `files` provider they are committed on the base branch and keep their
+state. `abort` of a three-failure decision and `ccpr runs abandon` close the run on the base branch and remove the
+sprint worktree; the sprint branch is kept.
 
 Protection in the autopilot: the headless sessions' allow-list contains no
 `git push` and only the commands of the build step; `acceptEdits` with

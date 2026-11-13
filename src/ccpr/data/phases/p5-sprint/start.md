@@ -26,18 +26,20 @@ item any state but `open`.
    empties it). The engine refuses unknown ids and cycles. A dependency must
    be in this sprint or already `done`; otherwise the item waits for
    it the whole sprint and is not built.
-3. The checkout must be clean first, because `ccpr sprint start` creates and
-   checks out `sprint/<name>` from the branch that is checked out (the base
-   branch, recorded as `sprint_base`) and refuses a dirty checkout: commit
+3. The main checkout must be clean first, because `ccpr sprint start`
+   refuses a dirty checkout: commit
    what step 1 changed in the sprint document by explicit path
    (`git add docs/project/sprint.md`, then
    `git commit -m "docs: sprint proposal" -- docs/project/sprint.md`).
-   Then run `ccpr sprint start --json` and read the `sprint` field. It is
-   idempotent within an iteration: a re-run returns the sprint already
-   recorded and changes no branch. Use that exact name below. From here on
-   the checkout stays on the sprint branch until `ccpr decide` merges it
-   back or discards the sprint (`discard-sprint`, which checks out the base
-   branch and keeps the sprint branch).
+   Then run `ccpr sprint start --json` and read the `sprint` and `sprint_worktree` fields.
+   It creates the sprint and its worktree `../<project-folder>.worktrees/<run-id>` on a new branch
+   `sprint/<name>`, started from the branch that is checked out (the base branch,
+   recorded as `sprint_base`), and runs `commands.setup` in it; the main checkout stays on
+   the base branch. It is idempotent within an iteration: a re-run returns the sprint already
+   recorded and changes no branch and no worktree. Use that exact name below. The
+   sprint worktree stays until `ccpr decide` merges the sprint branch into the base
+   branch and removes it, or discards the sprint (`discard-sprint`, which removes the
+   worktree and keeps the sprint branch).
 4. For each confirmed item run `ccpr item set <id> --sprint "<name>"`.
    Re-entrant: skip items that already carry the sprint.
 5. Definition of Ready: for each confirmed item the human says that nothing
@@ -53,4 +55,4 @@ item any state but `open`.
    commit it by hand. `ccpr step done start` commits `docs/project/sprint.md`.
 7. Hand-off: tell the human they may now run ccpr sprint run in a terminal (it
    cannot be started from a Claude Code session; do not run it yourself), and that nobody should work
-   in this checkout while it runs.
+   in the main checkout or in the sprint worktree while it runs.
