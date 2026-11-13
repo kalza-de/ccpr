@@ -125,6 +125,14 @@ def test_land_with_a_conflict_leaves_the_merge_open_lists_the_files_and_exits_on
     assert "<<<<<<<" in (_wt(root, run_id) / "shared.txt").read_text(encoding="utf-8")
 
 
+def test_land_with_a_conflict_prints_no_json_on_stdout_without_the_json_flag(tmp_path):
+    root, _run_id = _conflict(tmp_path)
+
+    result = land(root)
+
+    assert (result.returncode, result.stdout) == (1, "")
+
+
 def test_land_with_a_conflict_prints_the_conflicting_files_as_json_too(tmp_path):
     root, run_id = _conflict(tmp_path)
 
@@ -378,3 +386,22 @@ def test_land_gives_the_same_reason_as_status_when_the_range_cannot_be_determine
 
     assert result.returncode == 1
     assert result.stderr.strip() == f"ccpr runs: error: {reason}"
+
+
+def test_land_prints_the_worktree_path_without_terminal_escapes(tmp_path, monkeypatch, capsys):
+    from ccpr import cli
+    from ccpr.engine import landing
+
+    from _cli_engine_test_helpers import use_copy_data
+
+    root, _run_id = _started(tmp_path)
+    use_copy_data(monkeypatch, root)
+    result = landing.Landing("r", "/w\x1b[31m/path", "run/r", "main", merged=False)
+    monkeypatch.setattr(landing, "land", lambda project_root, run_state: result)
+
+    code = cli.main(["runs", "land", "--project", str(root)])
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert out.splitlines()[0].startswith("worktree: /w")
+    assert "\x1b" not in out

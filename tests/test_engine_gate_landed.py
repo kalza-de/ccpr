@@ -254,3 +254,19 @@ def test_list_criteria_names_landed_for_the_dod_of_a_run_in_a_worktree_only(proj
     listed = gate.list_criteria(resolution, project, state.run, _config(tests="true"))
 
     assert [(c.id, c.type) for c in listed] == [("dod[0]", "command"), ("landed", "landed")]
+
+
+def test_landed_detail_is_free_of_terminal_escapes_whether_it_fails_or_errors(project, monkeypatch):
+    getter, _state = _landed_run(project)
+    monkeypatch.setattr("ccpr.engine.landing.not_landed_reason", lambda root, run: "not landed\x1b[31m")
+    failed = getter()
+
+    def git_fails(root, run):
+        raise gitops.GitError("git said\x1b[32m")
+
+    monkeypatch.setattr("ccpr.engine.landing.not_landed_reason", git_fails)
+    errored = getter()
+
+    assert (failed.status, errored.status) == ("fail", "error")
+    assert "not landed" in failed.detail and "git said" in errored.detail
+    assert "\x1b" not in failed.detail + errored.detail
