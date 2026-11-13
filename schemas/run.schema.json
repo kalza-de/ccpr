@@ -105,6 +105,9 @@
         }
       ]
     },
+    "sprint_worktree": {
+      "type": "boolean"
+    },
     "deferred_items": {
       "type": "array",
       "items": {

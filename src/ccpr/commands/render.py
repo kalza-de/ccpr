@@ -145,7 +145,8 @@ def open_sprint_branches_line(run_id, branches):
 
 def run_view(run_state, project_root):
     """The run as JSON: its fields, with `worktree` the path of the run's worktree, left out for a
-    run that does not build in one; the worktree's content bases are never shown."""
+    run that does not build in one, and `sprint_worktree` the path of the sprint's worktree, left out
+    while the sprint has none; the worktree's content bases are never shown."""
     view = dataclasses.asdict(run_state)
     del view["worktree_iteration_content_base"]
     del view["worktree_run_content_base"]
@@ -153,4 +154,8 @@ def run_view(run_state, project_root):
         view["worktree"] = str(worktrees.run_worktree_path(project_root, run_state.run))
     else:
         del view["worktree"]
+    if run_state.sprint_worktree:
+        view["sprint_worktree"] = str(worktrees.run_worktree_path(project_root, run_state.run))
+    else:
+        del view["sprint_worktree"]
     return view

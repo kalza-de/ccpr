@@ -160,15 +160,16 @@ _WORKTREE_BASE_FIELDS = ("worktree_iteration_content_base", "worktree_run_conten
 
 def _frontmatter_yaml_text(run_state):
     """The frontmatter of `run_state`; of `ccpr_version` and `ccpr_ref` only the one that is set,
-    and `worktree` and its content bases only for a run that builds in a worktree (older loaders reject
-    unknown fields).
+    and `worktree` and its content bases only for a run that builds in a worktree, and `sprint_worktree` only
+    while it is set (older loaders reject unknown fields).
     """
     data = dump_dataclass(run_state)
     for field in _EITHER_OF_THE_TWO_VERSION_FIELDS:
         if data[field] is None:
             del data[field]
-    if not data["worktree"]:
-        del data["worktree"]
+    for field in ("worktree", "sprint_worktree"):
+        if not data[field]:
+            del data[field]
     for field in _WORKTREE_BASE_FIELDS:
         if data[field] is None:
             del data[field]

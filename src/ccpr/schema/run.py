@@ -127,6 +127,11 @@ class RunState:
     # The branch that was checked out when `ccpr sprint start` created the sprint
     # branch `sprint/<sprint>`; reset together with `sprint`.
     sprint_base: str | None = None
+    # True while the sprint branch `sprint/<sprint>` lives in the run's own sprint worktree (the main checkout
+    # stays on the base branch); reset together with `sprint` and left out of the run file while False, since
+    # older loaders reject unknown fields. A run with `sprint_base` and without it keeps its sprint branch
+    # checked out in the main checkout.
+    sprint_worktree: bool = False
     # Work-item ids recorded by `pass-with-conditions` decisions: every id
     # linked with `--item`. The item's own tracker state is what "done" means; the
     # gate never re-checks them. See docs/adr/0002-work-items-and-conditional-gate-passes.md.

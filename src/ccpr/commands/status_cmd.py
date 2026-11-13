@@ -194,6 +194,8 @@ def _status_payload(ctx, run_id, selected_by, *, today=None):
         payload["review_range_warning"] = range_warning
     if run_state.worktree:
         payload["worktree"] = str(worktrees.run_worktree_path(ctx.project_root, run_state.run))
+    if run_state.sprint_worktree:
+        payload["sprint_worktree"] = str(worktrees.run_worktree_path(ctx.project_root, run_state.run))
     return payload, action
 
 
@@ -218,6 +220,8 @@ def run(argv, *, today=None):
         print(f"run base: {payload['run_base'] or '(none)'}")
         if "worktree" in payload:
             print(f"worktree: {sanitize_for_terminal(payload['worktree'])}")
+        if "sprint_worktree" in payload:
+            print(f"sprint worktree: {sanitize_for_terminal(payload['sprint_worktree'])}")
         if payload["review_range"] is None:
             print(f"review range: cannot be determined -- {sanitize_for_terminal(payload['review_range_error'])}")
         else:
