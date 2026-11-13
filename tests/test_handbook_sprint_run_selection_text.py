@@ -50,9 +50,16 @@ def test_open_runs_without_a_sprint_are_refused_with_exit_1_naming_them_and_unlo
     # ::test_open_runs_without_a_sprint_are_refused_naming_them_with_exit_1;
     # ::test_open_runs_without_a_sprint_and_a_run_file_that_does_not_load_name_the_file_too
     assert (
-        "With open runs but none with a sprint it refuses with exit `1`, naming the open runs and saying to run "
-        "`ccpr sprint start` first or to pass `--run <id>`; a run file that does not load is named in the same message."
+        "With several open runs but none with a sprint it refuses with exit `1`, naming the open runs and saying to "
+        "run `ccpr sprint start` first or to pass `--run <id>`; a run file that does not load is named in the same "
+        "message."
     ) in _selection_paragraph()
+
+
+def test_a_single_open_run_without_a_sprint_is_refused_as_before():
+    # ::test_a_single_open_run_without_a_sprint_gets_the_refusal_of_a_run_without_a_sprint;
+    # test_cli_engine_versions.py::test_a_run_affecting_command_is_refused_with_exit_4_before_anything_is_written
+    assert "With a single open run that has no sprint, that run is refused as before." in _selection_paragraph()
 
 
 def test_without_an_open_run_the_refusal_is_the_one_of_every_run_command():

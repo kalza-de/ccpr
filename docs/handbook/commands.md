@@ -1185,9 +1185,11 @@ Without `--run`, the runner takes the only open run that has a sprint, however
 many other runs are open. A session binding plays no role, and the runner
 writes no binding for the session it was started from. With several open runs
 that have a sprint it refuses with exit `2`, naming them, and you pass
-`--run <id>`. With open runs but none with a sprint it refuses with exit `1`,
-naming the open runs and saying to run `ccpr sprint start` first or to pass
-`--run <id>`; a run file that does not load is named in the same message. With
+`--run <id>`. With several open runs but none with a sprint it refuses with
+exit `1`, naming the open runs and saying to run `ccpr sprint start` first or
+to pass `--run <id>`; a run file that does not load is named in the same
+message. With a single open run that has no sprint, that run is refused as
+before. With
 no open run it refuses as every run command does: exit `3`, or exit `1` naming
 a run file that does not load. `--run` wins: the run it names is taken, and one
 without a sprint is refused as before.

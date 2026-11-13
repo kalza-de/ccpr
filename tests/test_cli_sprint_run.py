@@ -1195,6 +1195,17 @@ def test_open_runs_without_a_sprint_are_refused_naming_them_with_exit_1(tmp_path
     assert _calls(tmp_path) == []
 
 
+def test_a_single_open_run_without_a_sprint_gets_the_refusal_of_a_run_without_a_sprint(tmp_path):
+    project_root = _clean_project(tmp_path)
+    only = _start_run(project_root, "unattended-loop")
+
+    result = _select_run(project_root, tmp_path)
+
+    assert result.returncode == 1, result.stderr
+    assert f"run {only!r} has no sprint for this iteration -- run `ccpr sprint start` first" in result.stderr
+    assert _calls(tmp_path) == []
+
+
 def test_without_an_open_run_the_refusal_is_the_one_of_every_run_command(tmp_path):
     project_root = _clean_project(tmp_path)
 
@@ -1273,13 +1284,15 @@ def test_a_run_file_that_does_not_load_does_not_stop_the_only_run_with_a_sprint(
 
 def test_open_runs_without_a_sprint_and_a_run_file_that_does_not_load_name_the_file_too(tmp_path):
     project_root = _clean_project(tmp_path)
-    only = _start_run(project_root, "unattended-loop")
+    second, first = sorted(
+        [_start_run(project_root, "unattended-loop"), _start_run(project_root, "unattended-loop")], reverse=True
+    )
     (project_root / ".ccpr-state" / "runs" / "broken-1234.md").write_text("no front matter", encoding="utf-8")
 
     result = _select_run(project_root, tmp_path)
 
     assert result.returncode == 1, result.stderr
-    assert f"none of the open runs ({only}) has a sprint" in result.stderr
+    assert f"none of the open runs ({first}, {second}) has a sprint" in result.stderr
     assert "run file " in result.stderr and "broken-1234.md is invalid" in result.stderr
     assert _calls(tmp_path) == []
 
