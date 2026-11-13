@@ -2,7 +2,7 @@
 
 import pytest
 
-from ccpr.engine import landing, runs
+from ccpr.engine import gitops, landing, runs
 
 from _cli_engine_test_helpers import git
 from _run_worktree_test_helpers import commit_file, project, start, worktree_of
@@ -33,3 +33,54 @@ def test_a_protected_change_that_only_shows_after_the_merge_is_refused_and_the_m
     assert (
         git(worktree_of(root, run_id), "log", "-1", "--format=%s").strip() == f"Merge branch 'main' into run/{run_id}"
     )
+
+
+def _conflicting_run(tmp_path):
+    root, run_id, run_state = _started(tmp_path)
+    commit_file(worktree_of(root, run_id), "shared.txt", "run side\n")
+    commit_file(root, "shared.txt", "main side\n")  # moved after the landing, the race `landed` cannot see
+    return root, run_id, run_state
+
+
+def test_merging_the_run_branch_into_a_moved_integration_branch_that_conflicts_is_aborted_and_names_ccpr_runs_land(
+    tmp_path,
+):
+    root, run_id, run_state = _conflicting_run(tmp_path)
+    head = git(root, "rev-parse", "HEAD").strip()
+
+    with pytest.raises(landing.RunMergeError) as raised:
+        landing.merge_run_branch(root, run_state)
+
+    assert str(raised.value) == (
+        f"run {run_id} stays open: merging run/{run_id} into main failed: conflicts in shared.txt; nothing was merged "
+        "-- run `ccpr runs land` (it merges the integration branch into the run branch), then `ccpr gate` again"
+    )
+    assert git(root, "rev-parse", "HEAD").strip() == head
+    assert git(root, "status", "--porcelain").strip() == ""
+    assert not (root / ".git" / "MERGE_HEAD").exists()
+
+
+def test_a_merge_that_cannot_be_aborted_says_a_human_must_finish_or_abort_it(tmp_path, monkeypatch):
+    root, _run_id, run_state = _conflicting_run(tmp_path)
+    real = gitops.run_git
+
+    def abort_does_nothing(argv, **kwargs):
+        if argv[-2:] == ["merge", "--abort"]:
+            return real(["git", "--version"], **kwargs)
+        return real(argv, **kwargs)
+
+    monkeypatch.setattr(gitops, "run_git", abort_does_nothing)
+
+    with pytest.raises(landing.RunMergeError, match="the merge could not be aborted, a human must finish or abort it"):
+        landing.merge_run_branch(root, run_state)
+
+    assert (root / ".git" / "MERGE_HEAD").exists()
+    real(["git", "-C", str(root), "merge", "--abort"], check=True)
+
+
+def test_a_run_branch_that_is_already_in_the_integration_branch_has_nothing_to_merge(tmp_path):
+    root, run_id, run_state = _started(tmp_path)
+    head = git(root, "rev-parse", "HEAD").strip()
+
+    assert landing.merge_run_branch(root, run_state) == ("main", None)
+    assert git(root, "rev-parse", "HEAD").strip() == head

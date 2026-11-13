@@ -24,6 +24,7 @@ import json
 import sys
 
 from ..engine import gate as gate_mod
+from ..engine import landing
 from . import context, render
 
 _JUDGE_RE_STATUSES = ("pass", "fail")
@@ -176,3 +177,5 @@ def _print_report(report, as_json):
             print(f"run closed: {report.result} (handoff: {report.handoff})")
         else:
             print(f"run closed: {report.result}")
+        if report.worktree_close is not None:
+            print("\n".join(landing.closure_lines(report.worktree_close)))

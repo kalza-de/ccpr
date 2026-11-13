@@ -9,7 +9,7 @@ import argparse
 import json
 import sys
 
-from ..engine import gate as gate_mod, runs as runs_mod
+from ..engine import gate as gate_mod, landing, runs as runs_mod
 from ..text_safety import sanitize_for_terminal
 from . import context, render
 
@@ -60,6 +60,9 @@ def run(argv):
         "sprint_close": render.sprint_close_payload(outcome.sprint_close),
     }
 
+    if outcome.worktree_close is not None:
+        payload["worktree_close"] = outcome.worktree_close
+
     report = None
     if outcome.discarded is not None:
         report = discard_report(outcome.discarded, ctx.config.work_items.provider)
@@ -74,6 +77,8 @@ def run(argv):
         print(f"run {run_id} closed")
         if outcome.sprint_close is not None:
             print(render.sprint_close_line(outcome.sprint_close))
+        if outcome.worktree_close is not None:
+            print("\n".join(landing.closure_lines(outcome.worktree_close)))
     else:
         print(f"decision {args.decision_id!r} -> {args.option!r}; now at phase {phase!r}")
 

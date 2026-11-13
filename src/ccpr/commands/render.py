@@ -76,7 +76,10 @@ def run_summary_line(run_state):
 
 
 def gate_report_to_dict(report):
-    return dataclasses.asdict(report)
+    payload = dataclasses.asdict(report)
+    if payload["worktree_close"] is None:
+        del payload["worktree_close"]  # only a run in a worktree that closed has it
+    return payload
 
 
 def criterion_line(criterion):

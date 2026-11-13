@@ -147,6 +147,7 @@ class GateReport:
     closed: bool = False
     result: str | None = None  # the close result ("done", an end: reason, or "handoff"), iff closed
     handoff: str | None = None  # the recommended follow-up recipe, iff closed by a handoff: outcome
+    worktree_close: dict | None = None  # `landing.RunClosure` as data, iff a run in a worktree was closed
 
 
 @dataclass
@@ -161,6 +162,9 @@ class DecideOutcome:
     run_state: object  # ccpr.schema.run.RunState | None
     discarded: object = None  # ccpr.engine.flow.SprintDiscard, iff the option was `discard-sprint`
     sprint_close: object = None  # ccpr.engine.flow.SprintClose, iff `abort` closed the run on a sprint branch
+    worktree_close: dict | None = (
+        None  # `landing.RunClosure` as data, iff `pass-with-conditions` closed a run in a worktree
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1100,10 +1104,51 @@ def _record_failure(project_root, run_id, run_state, scope, attempt, last_gate):
         runs.update(project_root, run_id, "gate-fail", detail, last_gate=last_gate, gate_attempts=attempt)
 
 
-def _advance(resolution, project_root, run_id, scope, config, *, provider=None, last_gate=None):
-    """Act on a passed verdict; returns `(closed, result, handoff)`.
+def _close_dod(project_root, run_id, work_items_config, *, provider, last_gate):
+    """Close the run of a passed definition of done; returns the `landing.RunClosure` for a run in a
+    worktree, else `None`.
 
-    A passed DoD always closes (`result="done"`, `mirror="done"`). A passed phase
+    A run in a worktree is merged into the integration branch first (`landing.merge_run_branch`: a failure
+    leaves the run open and nothing recorded); then the run closes, then its worktree and branch go
+    (`landing.close_worktree`: a failure is named, never undone).
+    """
+    run_state = runs.load_run(project_root, run_id)
+    merged = landing.merge_run_branch(project_root, run_state) if run_state.worktree else None
+    mirror_failure = None
+    try:
+        runs.close(
+            project_root,
+            run_id,
+            result="done",
+            work_items_config=work_items_config,
+            mirror="done",
+            provider=provider,
+            last_gate=last_gate,
+        )
+    except runs.WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
+        if merged is None:
+            raise
+        mirror_failure = exc
+    except (EngineError, OSError) as exc:
+        if not (merged and merged[1]):
+            raise
+        raise landing.LandingError(
+            f"{exc} -- run {run_id} is merged into {merged[0]} ({merged[1]}) but not closed; the merge stays: "
+            "fix the cause, then run `ccpr gate` again"
+        ) from exc
+    closure = landing.close_worktree(project_root, run_state, *merged) if merged else None
+    if mirror_failure is not None:
+        raise runs.WorkItemMirrorError(
+            f"{mirror_failure}. Its branch and worktree: {'; '.join(closure.lines())}"
+        ) from mirror_failure
+    return closure
+
+
+def _advance(resolution, project_root, run_id, scope, config, *, provider=None, last_gate=None):
+    """Act on a passed verdict; returns `(closed, result, handoff, worktree_close)`.
+
+    A passed DoD always closes (`result="done"`, `mirror="done"`); see `_close_dod` for a run in a worktree,
+    whose `worktree_close` is what it did to the branch and worktree, `None` otherwise. A passed phase
     gate closes only if `flow.gate_passed()` returns `RunFinished`, else it
     advances the run. `config` supplies `work_items_config` for the mirror (see
     `runs.close()`).
@@ -1118,23 +1163,15 @@ def _advance(resolution, project_root, run_id, scope, config, *, provider=None, 
     work_items_config = config.work_items if config else None
 
     if scope == "dod":
-        runs.close(
-            project_root,
-            run_id,
-            result="done",
-            work_items_config=work_items_config,
-            mirror="done",
-            provider=provider,
-            last_gate=last_gate,
-        )
-        return True, "done", None
+        closure = _close_dod(project_root, run_id, work_items_config, provider=provider, last_gate=last_gate)
+        return True, "done", None, closure
 
     outcome = flow.gate_passed(
         resolution, project_root, run_id, work_items_config=work_items_config, last_gate=last_gate
     )
     if isinstance(outcome, flow.RunFinished):
-        return True, outcome.result, outcome.handoff
-    return False, None, None
+        return True, outcome.result, outcome.handoff, None
+    return False, None, None, None
 
 
 def record(evaluation, config, judgements=None):
@@ -1170,9 +1207,11 @@ def record(evaluation, config, judgements=None):
 
     last_gate = _last_gate(run_state, verdict, attempt, failed_ids)
 
-    closed, close_result, handoff = False, None, None
+    closed, close_result, handoff, worktree_close = False, None, None, None
     if verdict == "passed":
-        closed, close_result, handoff = _advance(resolution, project_root, run_id, scope, config, last_gate=last_gate)
+        closed, close_result, handoff, worktree_close = _advance(
+            resolution, project_root, run_id, scope, config, last_gate=last_gate
+        )
     else:
         _record_failure(project_root, run_id, run_state, scope, attempt, last_gate)
 
@@ -1183,6 +1222,7 @@ def record(evaluation, config, judgements=None):
         closed=closed,
         result=close_result,
         handoff=handoff,
+        worktree_close=worktree_close.to_dict() if worktree_close else None,
     )
 
 
@@ -1376,7 +1416,9 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
 
     _resolved, _run_state, scope, _entry = _scope(resolution, project_root, run_id)
     try:
-        _advance(resolution, project_root, run_id, scope, config, provider=provider)
+        _closed, _result, _handoff, closure = _advance(
+            resolution, project_root, run_id, scope, config, provider=provider
+        )
     except (EngineError, OSError) as exc:
         # The gate-decision commit above is in; see `PassWithConditionsRunNotClosedError`.
         raise PassWithConditionsRunNotClosedError(
@@ -1384,4 +1426,4 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
             f"linked), but closing the run failed: {exc} -- retry with an ordinary gate call once the "
             "problem is fixed (link the item(s) above with --item if a new gate decision opens in the meantime)"
         ) from exc
-    return DecideOutcome(run_state=None)
+    return DecideOutcome(run_state=None, worktree_close=closure.to_dict() if closure else None)

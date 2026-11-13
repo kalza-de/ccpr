@@ -22,14 +22,34 @@ work_item:
 # In a worktree
 """
 
+DOD_RECIPE = """\
+---
+id: with-dod
+version: 1
+title: In a worktree, with a definition of done
+summary: A recipe in a worktree whose definition of done runs the tests.
+work_item:
+  mode: optional
+worktree: true
+phases:
+  - use: retro
+dod:
+  - type: command
+    run: tests
+---
+# In a worktree, with a definition of done
+"""
+
 SETUP_OK = f'{sys.executable} -c \'open("setup-ran", "w").write("ok")\''
 SETUP_FAILS = f"{sys.executable} -c 'import sys; print(\"setup-says-no\"); sys.exit(4)'"
 
 
-def project(tmp_path, setup=SETUP_OK):
-    config = DEFAULT_CONFIG + (f"  setup: {json.dumps(setup)}\n" if setup else "")
+def project(tmp_path, setup=SETUP_OK, tests="true"):
+    config = DEFAULT_CONFIG.replace('tests: "true"', f"tests: {json.dumps(tests)}")
+    config += f"  setup: {json.dumps(setup)}\n" if setup else ""
     root = make_project(tmp_path, config=config)
     recipes = ccpr_data_dir(root) / "recipes"
+    (recipes / "with-dod.md").write_text(DOD_RECIPE, encoding="utf-8")
     (recipes / "in-worktree.md").write_text(RECIPE.format(id="in-worktree", field="worktree: true\n"), encoding="utf-8")
     (recipes / "plain.md").write_text(RECIPE.format(id="plain", field=""), encoding="utf-8")
     return root
@@ -54,7 +74,7 @@ def start(root, recipe="in-worktree"):
     return json.loads(result.stdout)
 
 
-def commit_file(tree, name, text, message="add " + "a file"):
+def commit_file(tree, name, text, message="add a file"):
     """Write `name` in `tree` (the main checkout or a worktree) and commit it there; returns the commit."""
     path = tree / name
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -81,3 +101,17 @@ def run_named(text, fragment, **placeholders):
     for name, value in placeholders.items():
         command = command.replace(f"<{name}>", value)
     return subprocess.run(shlex.split(command), capture_output=True, text=True)
+
+
+def reach_dod(root):
+    """Start `with-dod`, finish its one phase and return its run id; the definition of done is due then."""
+    run_id = start(root, "with-dod")["run"]
+    assert run_ccpr(root, "step", "done", "write-retro").returncode == 0
+    assert run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass").returncode == 0
+    return run_id
+
+
+def commits(root, revision="HEAD"):
+    """`[(subject, [parents])]` of `revision`, newest first."""
+    lines = git(root, "log", "--format=%s%x09%P", revision).splitlines()
+    return [(line.split("\t")[0], line.split("\t")[1].split()) for line in lines]

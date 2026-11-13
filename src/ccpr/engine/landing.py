@@ -75,19 +75,23 @@ class RunClosure:
         return asdict(self)
 
     def lines(self):
-        """One line per fact, safe to print."""
-        lines = []
-        if self.integration_branch is not None:
-            if self.merge_commit is None:
-                lines.append(f"nothing to merge: {self.branch} is already in {self.integration_branch}")
-            else:
-                lines.append(f"merged {self.branch} into {self.integration_branch} ({self.merge_commit})")
-        if self.worktree_removed:
-            lines.append(f"removed worktree {self.worktree}")
-        if self.branch_deleted:
-            lines.append(f"deleted branch {self.branch}")
-        lines.extend(f"left {item['what']} -- remove it by hand: {item['how']}" for item in self.left)
-        return [sanitize_for_terminal(line) for line in lines]
+        return closure_lines(self.to_dict())
+
+
+def closure_lines(closure):
+    """One line per fact of a `RunClosure.to_dict()`, safe to print."""
+    lines = []
+    if closure["integration_branch"] is not None:
+        if closure["merge_commit"] is None:
+            lines.append(f"nothing to merge: {closure['branch']} is already in {closure['integration_branch']}")
+        else:
+            lines.append(f"merged {closure['branch']} into {closure['integration_branch']} ({closure['merge_commit']})")
+    if closure["worktree_removed"]:
+        lines.append(f"removed worktree {closure['worktree']}")
+    if closure["branch_deleted"]:
+        lines.append(f"deleted branch {closure['branch']}")
+    lines.extend(f"left {item['what']} -- remove it by hand: {item['how']}" for item in closure["left"])
+    return [sanitize_for_terminal(line) for line in lines]
 
 
 def run_branch(run_state):
@@ -344,10 +348,7 @@ def remove_worktree(project_root, run_state):
     try:
         gitops.run(project_root, ["worktree", "remove", str(path)])
     except gitops.GitError:
-        if Path(path).is_dir():
-            how = f"look at what is in it, then `git worktree remove --force {_quoted(path)}`"
-        else:
-            how = "`git worktree prune`"
+        how = f"look at what is in it, then `git -C {_quoted(project_root)} worktree remove --force {_quoted(path)}`"
         return [{"what": f"the worktree {path}", "how": how}]
     return []
 
@@ -361,7 +362,8 @@ def delete_branch(project_root, run_state, merge_commit):
         gitops.run(project_root, ["branch", "-d", branch])
     except gitops.GitError:
         recorded = f" (its merge is {merge_commit})" if merge_commit else ""
-        return [{"what": f"branch {branch}", "how": f"`git branch -D {branch}`, once the worktree is gone{recorded}"}]
+        how = f"`git -C {_quoted(project_root)} branch -D {branch}`, once the worktree is gone{recorded}"
+        return [{"what": f"branch {branch}", "how": how}]
     return []
 
 
@@ -379,15 +381,4 @@ def close_worktree(project_root, run_state, integration, merge_commit):
         worktree_removed=not worktree_left,
         branch_deleted=not branch_left,
         left=[*worktree_left, *branch_left],
-    )
-
-
-def abandon_worktree(project_root, run_state):
-    """After a run is abandoned: remove its worktree without force; the branch always stays."""
-    left = remove_worktree(project_root, run_state)
-    return RunClosure(
-        branch=run_branch(run_state),
-        worktree=str(worktrees.run_worktree_path(project_root, run_state.run)),
-        worktree_removed=not left,
-        left=left,
     )
