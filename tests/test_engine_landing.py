@@ -1,5 +1,7 @@
 """Engine-level checks of `ccpr.engine.landing` that a real git fixture cannot reach through the CLI."""
 
+from pathlib import Path
+
 import pytest
 
 from ccpr.engine import gitops, landing, runs
@@ -119,3 +121,59 @@ def test_nothing_is_brought_in_for_a_run_without_a_worktree(tmp_path):
     plain = runs.load_run(root, start(root, "plain")["run"])
 
     assert landing.brought_in_integration(root, plain) is None
+
+
+def test_the_closure_lines_are_free_of_terminal_escapes(tmp_path):
+    closure = {
+        "branch": "run/x\x1b[31m",
+        "worktree": "/w\x1b[32m",
+        "integration_branch": "main\x1b[33m",
+        "merge_commit": None,
+        "worktree_removed": True,
+        "branch_deleted": True,
+        "left": [{"what": "branch\x1b[34m", "how": "do\x1b[35m"}],
+    }
+
+    lines = landing.closure_lines(closure)
+
+    assert len(lines) == 4
+    assert not any("\x1b" in line for line in lines)
+
+
+def test_a_protected_path_with_a_terminal_escape_is_listed_without_it(tmp_path):
+    _root, _run_id, run_state = _started(tmp_path)
+
+    reason = landing._protected_reason(tmp_path, run_state, [("a" * 40, ".claude/x\x1b[31m", False)])
+
+    assert ".claude/x" in reason
+    assert "\x1b" not in reason
+
+
+def _unmerged_branch_without_worktree(tmp_path):
+    root, run_id, run_state = _started(tmp_path)
+    commit_file(worktree_of(root, run_id), "own.txt", "own\n")
+    git(root, "worktree", "remove", "--force", str(worktree_of(root, run_id)))
+    return root, run_id, run_state
+
+
+def test_a_branch_with_commits_that_are_not_merged_is_left_and_named_not_deleted(tmp_path):
+    root, run_id, run_state = _unmerged_branch_without_worktree(tmp_path)
+
+    left = landing.delete_branch(root, run_state, "abc1234")
+
+    assert [item["what"] for item in left] == [f"branch run/{run_id}"]
+    assert f"run/{run_id}" in git(root, "branch", "--list", f"run/{run_id}")
+
+
+def test_a_branch_left_after_a_close_without_a_merge_commit_does_not_name_a_merge(tmp_path):
+    root, _run_id, run_state = _unmerged_branch_without_worktree(tmp_path)
+
+    left = landing.delete_branch(root, run_state, None)
+
+    assert "its merge" not in left[0]["how"]
+
+
+def test_the_delete_branch_command_quotes_a_project_path_with_a_space():
+    command = landing.delete_branch_command(Path("/a b/project"), "run/x")
+
+    assert command == "git -C '/a b/project' branch -D run/x"
