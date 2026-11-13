@@ -306,6 +306,20 @@ def _refuse_protected(project_root, path, run_state, run_range):
 # -- the `landed` criterion ---------------------------------------------------------------------------------------
 
 
+def worktree_not_ready_reason(project_root, run_state, then):
+    """Why the run's worktree cannot be merged from yet, or `None`: its directory is missing, it has another
+    branch checked out than the run's, a merge is in progress there, or it has uncommitted changes (agent memory
+    excepted). `then` ends the uncommitted-changes message: what to do once they are dealt with.
+    """
+    path = worktrees.run_worktree_path(project_root, run_state.run)
+    return (
+        _missing_worktree_reason(project_root, path, run_state)
+        or _wrong_checkout_reason(path, run_state)
+        or _merge_in_progress_reason(path)
+        or _uncommitted_reason(path, then)
+    )
+
+
 def not_landed_reason(project_root, run_state, ignore_paths=()):
     """Why the run is not landed, with the way out, or `None` when it is: it has no worktree (nothing to land)
     or it has a determinable range, its worktree directory with the run branch checked out, no merge in progress and no uncommitted
@@ -321,18 +335,9 @@ def not_landed_reason(project_root, run_state, ignore_paths=()):
     except LandingError as exc:
         return str(exc)
     integration = _integration(run_range)
-    missing = _missing_worktree_reason(project_root, path, run_state)
-    if missing:
-        return missing
-    wrong_checkout = _wrong_checkout_reason(path, run_state)
-    if wrong_checkout:
-        return wrong_checkout
-    in_progress = _merge_in_progress_reason(path)
-    if in_progress:
-        return in_progress
-    uncommitted = _uncommitted_reason(path, "run the gate again")
-    if uncommitted:
-        return uncommitted
+    not_ready = worktree_not_ready_reason(project_root, run_state, "run the gate again")
+    if not_ready:
+        return not_ready
     if _moved_in_code(project_root, run_range, ignore_paths):
         then = (
             "the holistic review again (`holistic-review/review`), then the gate again"

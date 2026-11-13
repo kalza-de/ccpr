@@ -1165,8 +1165,10 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
     symlink and not its file mode, and the index entry for that path goes back to
     `HEAD`, dropping anything the human had staged for it (`gitops`' failure path).
 
-    A run in a worktree then has its worktree removed without force (`landing.abandon_worktree`): one with
-    uncommitted work stays and is named; its branch always stays.
+    A run in a worktree, or with its sprint in one, then has its worktree removed without force
+    (`landing.abandon_worktree`): one with uncommitted work stays and is named; its branch always stays.
+    The sprint branches are searched for an open copy of the run only for a sprint checked out in the main
+    checkout: the copy on the branch of a sprint worktree is only the one from before the sprint.
 
     Raises `AbandonReasonRequiredError`, `RunNotFoundError` (also for a string
     that is no run id), `RunNotOpenError`, plus `close()`'s errors.
@@ -1206,9 +1208,9 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
         except WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
             raise landing.mirror_failure_after_cleanup(project_root, run_state, exc) from exc
         outcome = AbandonOutcome(closed=True, sprint_close=sprint_close)
-        if run_state.worktree:
+        if worktrees.run_checkout(project_root, run_state) is not None:
             outcome.worktree_close = landing.abandon_worktree(project_root, run_state)
-        if sprint_close is None:
+        if sprint_close is None and not run_state.sprint_worktree:
             try:
                 outcome.sprint_branches_open = sprint_branches_holding_open_run(project_root, run_id)
             except EngineError as error:

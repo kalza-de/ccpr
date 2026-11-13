@@ -405,6 +405,7 @@ def _fresh_phase_state(project_root, run_state, entry, iteration):
         iteration=iteration,
         sprint=None,
         sprint_base=None,
+        sprint_worktree=False,
         gate_attempts=0,
         steps_done=[],
         outcome=None,
@@ -814,10 +815,31 @@ def _merge_sprint_into_base(project_root, run_id, decision_id, branch, base, spr
         ) from exc
 
 
+def record_repeat_decision(resolution, project_root, run_id, decision, option):
+    """Record the human's choice on an open `repeat` decision in one `decision` commit and return the updated
+    `RunState`; the merge, if any, is the caller's (`gate.decide()` for a sprint in its worktree).
+    `discard-sprint` of a sprint in its worktree starts the same iteration again (`_fresh_phase_state`): the
+    sprint's steps and gate are thrown away with it.
+    """
+    resolved, _entry, run_state = _load_open(resolution, project_root, run_id)
+    return _record_repeat_decision(resolved, project_root, run_id, run_state, decision, option)
+
+
 def _record_repeat_decision(resolved, project_root, run_id, run_state, decision, option):
     decision_id = decision.id
     decided = dataclasses.replace(decision, state="decided", choice=option)
     new_decisions = [decided if d.id == decision_id else d for d in run_state.decisions]
+
+    if option == DISCARD_SPRINT and run_state.sprint_worktree:
+        entry = current_entry(resolved, run_state)
+        return runs.update(
+            project_root,
+            run_id,
+            "decision",
+            f"decision: {decision_id} -> {option}\niteration: {run_state.iteration}",
+            decisions=new_decisions,
+            **_fresh_phase_state(project_root, run_state, entry, run_state.iteration),
+        )
 
     if option == DISCARD_SPRINT:
         return runs.update(
@@ -849,6 +871,7 @@ def _record_repeat_decision(resolved, project_root, run_id, run_state, decision,
             gate_attempts=0,
             sprint=None,
             sprint_base=None,
+            sprint_worktree=False,
         )
 
     return runs.update(

@@ -1343,6 +1343,10 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
     if option not in decision.options:
         raise GateError(f"{option!r} is not one of decision {decision_id!r}'s options {decision.options}")
 
+    if decision.kind == "repeat" and run_state.sprint_worktree:
+        return _decide_repeat_in_sprint_worktree(
+            resolution, project_root, run_state, decision, option, _done_items_of_sprint(project_root, config)
+        )
     if decision.kind == "repeat" and option == flow.DISCARD_SPRINT:
         discarded = flow.discard_sprint(
             resolution, project_root, run_id, decision, _done_items_of_sprint(project_root, config)
@@ -1360,6 +1364,70 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
         items=items,
         config=config,
     )
+
+
+def _decide_repeat_in_sprint_worktree(resolution, project_root, run_state, decision, option, done_items_of):
+    """The human's choice on a `repeat` decision of a sprint built in its worktree.
+
+    `next-iteration` and `phase-complete`: everything that would make the merge unclean is refused first, with
+    nothing written (`flow.SprintMergeRefusedError`, or git's own busy-state error); then `sprint/<name>` is
+    merged into the base branch in the main checkout with a merge commit (`landing.merge_run_branch`: a failure
+    leaves the run as it was), the decision is recorded there, and the worktree is removed without force and the
+    merged branch deleted (`landing.close_worktree`). A failure after the merge never undoes it: recording the
+    decision raises `flow.SprintMergeIncompleteError`, deciding again goes on from there; a worktree or branch
+    that stays is named in the result.
+
+    `discard-sprint` merges nothing: it records the decision (the iteration starts again), removes the worktree
+    without force and keeps the branch (`landing.abandon_worktree`).
+    """
+    branch = worktrees.run_branch(run_state)
+    if option == flow.DISCARD_SPRINT:
+        done_items = done_items_of(run_state.sprint)
+        recorded = flow.record_repeat_decision(resolution, project_root, run_state.run, decision, option)
+        closure = landing.abandon_worktree(project_root, run_state)
+        discarded = flow.SprintDiscard(
+            run_state=recorded,
+            sprint=run_state.sprint,
+            branch=branch,
+            base=run_state.sprint_base,
+            done_items=done_items,
+        )
+        return DecideOutcome(run_state=recorded, discarded=discarded, worktree_close=closure)
+    _refuse_unclean_sprint_decision(project_root, run_state, branch)
+    integration, merge_commit = landing.merge_run_branch(project_root, run_state)
+    try:
+        recorded = flow.record_repeat_decision(resolution, project_root, run_state.run, decision, option)
+    except (EngineError, OSError) as exc:
+        merged = f"merged into {integration} ({merge_commit})" if merge_commit else f"already in {integration}"
+        raise flow.SprintMergeIncompleteError(
+            f"decision {decision.id} could not be recorded: {exc} -- {branch} is {merged} and the merge stays; "
+            "fix the cause, then decide again"
+        ) from exc
+    closure = landing.close_worktree(project_root, run_state, integration, merge_commit)
+    return DecideOutcome(run_state=recorded, worktree_close=closure.to_dict())
+
+
+def _refuse_unclean_sprint_decision(project_root, run_state, branch):
+    """`flow.SprintMergeRefusedError` (or git's busy-state error), nothing written, unless the main checkout is idle,
+    clean and on the branch the sprint started from, and the sprint worktree is ready to merge from.
+    """
+    base = run_state.sprint_base
+    consequence = f"deciding merges {branch} into {base!r}"
+    gitops.ensure_git_idle(project_root)
+    checked_out = gitops.current_branch(project_root)
+    if checked_out != base:
+        where = "detached HEAD" if checked_out is None else f"the main checkout is on {checked_out!r}"
+        raise flow.SprintMergeRefusedError(
+            f"{where}, not on {base!r}, the branch the sprint started from -- check it out (git checkout {base}), "
+            f"then decide again; {consequence}"
+        )
+    if gitops.has_uncommitted_changes(project_root):
+        raise flow.SprintMergeRefusedError(
+            f"the main checkout has uncommitted changes -- commit or stash them first, then decide again; {consequence}"
+        )
+    not_ready = landing.worktree_not_ready_reason(project_root, run_state, "decide again")
+    if not_ready:
+        raise flow.SprintMergeRefusedError(f"{not_ready}; {consequence}")
 
 
 def _unknown_decision_message(project_root, run_id, decision_id):
