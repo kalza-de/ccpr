@@ -80,6 +80,18 @@ def test_decide_with_a_merge_in_progress_in_the_sprint_worktree_names_how_to_fin
     assert run_ccpr(root, "decide", decision, "next-iteration").returncode == 0
 
 
+def test_decide_with_a_merge_in_progress_names_the_commit_that_finishes_it(tmp_path):
+    root, _run_id, wt, decision = _with_an_open_repeat_decision(tmp_path)
+    commit_file(root, "other.txt", "main moved\n")
+    subprocess.run(["git", "-C", str(wt), "merge", "--no-commit", "--no-ff", "main"], capture_output=True, text=True)
+
+    refused = run_ccpr(root, "decide", decision, "next-iteration")
+
+    assert refused.returncode == 1 and "a merge is in progress in" in refused.stderr
+    assert run_named(refused.stderr, "commit --no-edit").returncode == 0
+    assert run_ccpr(root, "decide", decision, "next-iteration").returncode == 0
+
+
 def test_decide_with_a_conflict_names_ccpr_runs_land_and_deciding_again_works_after_it(tmp_path):
     root, _run_id, wt, decision = _with_an_open_repeat_decision(tmp_path)
     commit_file(wt, "shared.txt", "sprint side\n")

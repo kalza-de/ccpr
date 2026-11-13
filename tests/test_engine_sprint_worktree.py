@@ -161,6 +161,19 @@ def test_anything_at_the_path_is_refused_and_left_as_it_was(project, kind):
     assert os.path.lexists(path)
 
 
+def test_a_path_registered_as_a_worktree_with_its_directory_missing_is_refused(project):
+    import shutil
+
+    git(project, "worktree", "add", "-q", "-b", "other", str(_wt(project)), "HEAD")
+    shutil.rmtree(_wt(project))
+    before = _branches(project)
+
+    with pytest.raises(WorktreeError, match=r"is still registered as a git worktree -- remove it, or move it away"):
+        worktrees.create_sprint_worktree(project, RUN, SPRINT)
+
+    assert _branches(project) == before
+
+
 def test_an_existing_sprint_branch_is_refused_and_left_as_it_was(project):
     git(project, "branch", BRANCH)
     tip = git(project, "rev-parse", BRANCH)
