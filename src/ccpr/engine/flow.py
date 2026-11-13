@@ -872,6 +872,7 @@ def _record_repeat_decision(resolved, project_root, run_id, run_state, decision,
             sprint=None,
             sprint_base=None,
             sprint_worktree=False,
+            worktree_iteration_content_base=None,
         )
 
     return runs.update(

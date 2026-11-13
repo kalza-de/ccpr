@@ -142,6 +142,7 @@ def test_phase_complete_of_the_last_phase_merges_and_clears_the_sprint_record(pr
 
     recorded = runs.load_run(project, run_id)
     assert (recorded.sprint, recorded.sprint_base, recorded.sprint_worktree) == (None, None, False)
+    assert recorded.worktree_iteration_content_base is None
     assert recorded.decisions[0].choice == "phase-complete"
     assert outcome.worktree_close["branch_deleted"] is True and (project / "built.txt").exists()
 
