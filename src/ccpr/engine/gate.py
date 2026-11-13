@@ -1199,16 +1199,15 @@ def _advance(resolution, project_root, run_id, scope, config, *, provider=None, 
         closure = _close_dod(project_root, run_id, work_items_config, provider=provider, last_gate=last_gate)
         return True, "done", None, closure.to_dict() if closure else None
 
-    outcome = flow.gate_passed(
-        resolution, project_root, run_id, work_items_config=work_items_config, last_gate=last_gate
-    )
-    if isinstance(outcome, flow.RunFinished):
-        return (
-            True,
-            outcome.result,
-            outcome.handoff,
-            _abandon_worktree_of(project_root, runs.load_run(project_root, run_id)),
+    run_state = runs.load_run(project_root, run_id)  # before the close: after it the checkout may lack the file
+    try:
+        outcome = flow.gate_passed(
+            resolution, project_root, run_id, work_items_config=work_items_config, last_gate=last_gate
         )
+    except runs.WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
+        raise landing.mirror_failure_after_cleanup(project_root, run_state, exc) from exc
+    if isinstance(outcome, flow.RunFinished):
+        return True, outcome.result, outcome.handoff, _abandon_worktree_of(project_root, run_state)
     return False, None, None, None
 
 
@@ -1388,14 +1387,17 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
         # health-checks the mirror provider first and restores the run file if
         # its commit fails, so a failed abort leaves the decision open. The
         # choice is recorded in the close commit.
-        sprint_close = flow.close_leaving_the_sprint_branch(
-            project_root,
-            run_state,
-            result="aborted",
-            work_items_config=config.work_items if config else None,
-            mirror="open",
-            detail=f"decision: {decision_id} -> abort",
-        )
+        try:
+            sprint_close = flow.close_leaving_the_sprint_branch(
+                project_root,
+                run_state,
+                result="aborted",
+                work_items_config=config.work_items if config else None,
+                mirror="open",
+                detail=f"decision: {decision_id} -> abort",
+            )
+        except runs.WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
+            raise landing.mirror_failure_after_cleanup(project_root, run_state, exc) from exc
         return DecideOutcome(
             run_state=None, sprint_close=sprint_close, worktree_close=_abandon_worktree_of(project_root, run_state)
         )

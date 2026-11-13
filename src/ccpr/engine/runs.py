@@ -1173,15 +1173,18 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
         # flow and landing import this module (landing through sprintrun), so they are imported here.
         from . import flow, landing
 
-        sprint_close = flow.close_leaving_the_sprint_branch(
-            project_root,
-            run_state,
-            result="abandoned",
-            work_items_config=work_items_config,
-            mirror="open",
-            detail=f"reason: {reason.strip()}",
-            event="abandon",
-        )
+        try:
+            sprint_close = flow.close_leaving_the_sprint_branch(
+                project_root,
+                run_state,
+                result="abandoned",
+                work_items_config=work_items_config,
+                mirror="open",
+                detail=f"reason: {reason.strip()}",
+                event="abandon",
+            )
+        except WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
+            raise landing.mirror_failure_after_cleanup(project_root, run_state, exc) from exc
         outcome = AbandonOutcome(closed=True, sprint_close=sprint_close)
         if run_state.worktree:
             outcome.worktree_close = landing.abandon_worktree(project_root, run_state)

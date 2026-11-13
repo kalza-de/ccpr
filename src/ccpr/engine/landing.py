@@ -16,7 +16,7 @@ from pathlib import Path
 
 from ..errors import EngineError
 from ..text_safety import sanitize_for_terminal
-from . import gitops, sprintrun, worktrees
+from . import gitops, runs, sprintrun, worktrees
 
 _STATE_DIR = ".ccpr-state"
 _SHORT_SHA = 7
@@ -431,6 +431,18 @@ def close_worktree(project_root, run_state, integration, merge_commit):
 def delete_branch_command(project_root, branch):
     """The command that deletes the run branch `branch` of an abandoned run, which `abandon_worktree` leaves."""
     return f"git -C {_quoted(project_root)} branch -D {branch}"
+
+
+def mirror_failure_after_cleanup(project_root, run_state, failure):
+    """`failure`, the `WorkItemMirrorError` of a close without a passed definition of done, once the cleanup
+    that close owes is done: the run is closed and only the tracker mirror failed, so a run in a worktree still
+    has its worktree removed (`abandon_worktree`) and the returned error names what was removed, left and kept.
+    A run without a worktree gets `failure` back unchanged.
+    """
+    if not run_state.worktree:
+        return failure
+    closure = closure_lines(abandon_worktree(project_root, run_state))
+    return runs.WorkItemMirrorError(f"{failure}. Its branch and worktree: {'; '.join(closure)}")
 
 
 def abandon_worktree(project_root, run_state):
