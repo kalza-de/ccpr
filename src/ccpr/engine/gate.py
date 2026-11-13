@@ -588,12 +588,14 @@ def _evaluate_sprint_branch(criterion_id, project_root, run_state, entry=None):
 
 def phase_paths_on_the_base_branch(entry, run_state):
     """The pathspecs a phase commits on the base branch itself while its sprint is built in a worktree: the
-    documents it declares as `outputs` (`{run}`, `{phase}` and `{iteration}` expanded) and what its manifest
-    `may_change`. A change there is not the base having moved in code (`landing.not_landed_reason`).
+    documents it declares as `outputs` (`{run}`, `{phase}` and `{iteration}` expanded), what its manifest
+    `may_change` and the agents' memory (`gitops.AGENT_MEMORY_DIR`, which a step commits there). A change there
+    is not the base having moved in code (`landing.not_landed_reason`).
     """
     if entry is None:
         return ()
-    return tuple(dict.fromkeys([*flow.phase_outputs(entry, run_state), *entry.manifest.may_change]))
+    declared = [*flow.phase_outputs(entry, run_state), *entry.manifest.may_change, gitops.AGENT_MEMORY_DIR]
+    return tuple(dict.fromkeys(declared))
 
 
 def _evaluate_landed_sprint(criterion_id, project_root, run_state, entry):

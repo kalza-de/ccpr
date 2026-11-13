@@ -258,6 +258,13 @@ def test_the_sprint_branch_criterion_ignores_what_the_phase_may_change_on_the_ba
     assert result().status == "pass"
 
 
+def test_the_sprint_branch_criterion_ignores_the_agent_memory_committed_on_the_base_branch(project):
+    _resolution_, _state, result = _sprint_branch(project)
+    _commit(project, ".claude/agent-memory/senior-developer/MEMORY.md")
+
+    assert result().status == "pass"
+
+
 def test_the_sprint_branch_criterion_still_fails_for_a_code_change_next_to_the_phases_own_paths(project):
     _resolution_, _state, result = _sprint_branch(project, outputs=["docs/project/sprint.md"])
     _commit(project, "docs/project/sprint.md")
