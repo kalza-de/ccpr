@@ -577,6 +577,11 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
   run file and no commit, and removes the worktree and branch it created itself, never one that was there
   before. The run file then has `worktree: true`, left out for any other run, and a run file without it runs
   as before. The command prints the line `worktree: <path>`, and `--json` has `worktree` with that path.
+- A recipe with `worktree: true` in a project without `commands.setup` starts all the same. The command then prints the
+  warning "the worktree <path> has no environment of its own: this project has no commands.setup -- if its tests need
+  one (e.g. a virtual environment), add commands.setup with `ccpr config write`" on stderr, and `--json` has the same
+  text in `warning` instead; the field is left out when there is no warning. A recipe without `worktree: true` and a
+  project with `commands.setup` get no warning.
 - A work item is validated first and nothing is written if that fails: it exists,
   is not `done` or `wont-do`, has a type the recipe allows, and is an epic if a
   gate criterion needs one. Criteria that need `--work-item` (unless
