@@ -678,8 +678,12 @@ git is busy in the main checkout.
   switch`), a merge already in progress in the worktree, uncommitted changes in the worktree (the agents' memory under
   `.claude/agent-memory/` does not count) and protected paths in the branch diff. Each message names the way out.
 - The branch diff may change nothing under `.ccpr-state/`, under `.claude/` apart from `.claude/agent-memory/`, under
-  `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit that is not an engine commit (`chore(ccpr): ...`) nor in
-  the resolution of a merge; the message lists each `<short sha> <path>`. The check runs again after the merge, and a
+  `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit (a subject `chore(ccpr): ...` is no excuse, because the
+  engine never commits on a run branch; a rename lists both its old and its new path) nor in the resolution of a merge;
+  the message lists each `<short sha> <path>`.
+- The deny rules that `ccpr init` writes name the paths of the main checkout, so they do not apply to the copies of
+  `ccpr.config.yml`, `.ccpr-state/`, `.claude/settings.json` and `.claude/settings.local.json` in a run's worktree; a
+  change to them there is refused at landing, by `ccpr runs land` and by the `landed` criterion. The check runs again after the merge, and a
   resolution that touches a protected path is refused with the merge commit left on the branch; the message names the
   `git reset --keep` that undoes it when the merge commit is the tip of the run branch.
 - A conflict leaves the merge open in the worktree and exits `1`. The message names the conflicting files and the way
@@ -829,7 +833,8 @@ tree its subject lives in:
 - If either comparison cannot be made, or the run has no base recorded for its worktree (it was started
   before the run recorded one), the result is an `error`, never a `pass`, and the detail names the tree.
 - `command` criteria (tests and lint, in the phase exits and in the definition of done) run in the worktree;
-  the command line is still read from `ccpr.config.yml` in the main checkout.
+  the command line is still read from `ccpr.config.yml` in the main checkout. `tests`, `lint` and `commands.setup` must
+  leave only git-ignored output in the worktree, or the definition of done fails `landed`.
 - `artifact` paths are looked up in the main checkout.
 - `landed` passes when the worktree has `run/<run id>` checked out and no uncommitted changes (the agents' memory under
   `.claude/agent-memory/` does not count), the integration branch has no change outside `.ccpr-state/` that the run

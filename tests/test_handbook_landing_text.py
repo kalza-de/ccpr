@@ -98,12 +98,27 @@ SECTIONS["land"] = (
         ),
         (
             "- The branch diff may change nothing under `.ccpr-state/`, under `.claude/` apart from `.claude/agent-memory/`, "
-            "under `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit that is not an engine commit "
-            "(`chore(ccpr): ...`) nor in the resolution of a merge; the message lists each `<short sha> <path>`.",
+            "under `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit (a subject `chore(ccpr): ...` is no "
+            "excuse, because the engine never commits on a run branch; a rename lists both its old and its new path) nor in "
+            "the resolution of a merge; the message lists each `<short sha> <path>`.",
             f"{LAND}::test_land_refuses_a_branch_that_changes_a_protected_path_naming_commit_and_path"
             f" + {LAND}::test_land_lets_a_change_under_the_agent_memory_pass"
             f" + {LAND}::test_land_lists_every_protected_commit_and_path"
+            f" + {LAND}::test_land_refuses_a_commit_with_an_engine_subject_on_the_run_branch"
+            f" + {LAND}::test_land_refuses_a_rename_out_of_a_protected_directory_naming_the_old_path"
+            f" + {LAND}::test_land_refuses_a_rename_into_a_protected_directory_naming_the_new_path"
             f" + {LAND}::test_a_conflict_resolution_that_touches_a_protected_path_is_refused_and_its_way_out_works",
+        ),
+        (
+            "- The deny rules that `ccpr init` writes name the paths of the main checkout, so they do not apply to the copies "
+            "of `ccpr.config.yml`, `.ccpr-state/`, `.claude/settings.json` and `.claude/settings.local.json` in a run's "
+            "worktree;",
+            None,  # the live check of Claude Code's deny rules is recorded in the work item IC-315; no test can run it
+        ),
+        (
+            "a change to them there is refused at landing, by `ccpr runs land` and by the `landed` criterion.",
+            f"{LAND}::test_land_refuses_a_branch_that_changes_a_protected_path_naming_commit_and_path"
+            f" + {GATE}::test_landed_fails_for_a_commit_with_an_engine_subject_on_the_run_branch",
         ),
         (
             "The check runs again after the merge, and a resolution that touches a protected path is refused with the merge "

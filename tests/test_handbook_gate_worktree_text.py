@@ -71,6 +71,16 @@ def test_the_section_says_commands_run_in_the_worktree_and_are_read_from_the_mai
     )
 
 
+def test_the_section_says_tests_lint_and_setup_must_leave_only_git_ignored_output_or_the_dod_fails_landed():
+    # test_cli_bugfix_worktree_run.py::test_output_of_the_tests_command_that_git_does_not_ignore_fails_the_dod_by_landed,
+    # ::test_output_of_the_tests_command_that_git_ignores_leaves_the_dod_passing (`lint` and `commands.setup` go
+    # through the same `landed` check of an uncommitted file; see test_engine_gate_landed.py)
+    _says(
+        "`tests`, `lint` and `commands.setup` must leave only git-ignored output in the worktree, or the definition of "
+        "done fails `landed`."
+    )
+
+
 def test_the_section_says_artifacts_are_looked_up_in_the_main_checkout():
     # test_engine_gate_worktree.py::test_an_artifact_is_looked_up_in_the_main_checkout
     _says("`artifact` paths are looked up in the main checkout.")
