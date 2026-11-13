@@ -115,6 +115,11 @@ WORKTREE_SENTENCE = (
     "state files (`.ccpr-state/`) are never written in the worktree."
 )
 
+WORKTREE_TESTS_SENTENCE = (
+    "Run the tests there in a subshell, `(cd <worktree> && <tests command>)`, so the session stays in the main "
+    "checkout; the tests command run in the main checkout tests the code without this run's changes."
+)
+
 STATUS_PARAGRAPH = (
     "`--json` has `review_range` with `base` and `head`, and the text has the line `review range: <base>..<head>`, "
     "right after the `worktree:` line when there is one, else after `run base:`. A review reads the commits "
@@ -168,6 +173,15 @@ def test_review_texts_no_longer_name_run_base_to_head_as_the_range_of_every_run(
 def test_build_steps_say_a_worktree_run_is_written_and_committed_in_its_worktree(path):
     # test_cli_runs_worktree.py::test_status_names_the_worktree_of_a_run_in_a_worktree (the `worktree` field)
     assert _flat(path).count(WORKTREE_SENTENCE) == 1
+
+
+@pytest.mark.parametrize("path", [IMPLEMENT, ADDRESS])
+def test_build_steps_say_the_tests_of_a_worktree_run_run_in_the_worktree_in_a_subshell(path):
+    # the subshell form keeps the session in the main checkout (live check of 13.11.2026 recorded in the work
+    # item: `cd <worktree> && ...` moved the session's working directory, `(cd <worktree> && ...)` did not);
+    # test_cli_bugfix_worktree_run.py::test_a_bugfix_run_reaches_its_dod_in_the_worktree_and_closes_with_a_merge_commit
+    # shows the DoD's tests run in the worktree, where the run's changes are
+    assert _flat(path).count(WORKTREE_SENTENCE + " " + WORKTREE_TESTS_SENTENCE) == 1
 
 
 def test_handbook_status_says_the_range_per_run_kind_and_when_it_fails():

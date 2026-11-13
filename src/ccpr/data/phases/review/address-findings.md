@@ -14,6 +14,9 @@ For a run in a worktree (`ccpr status --json` has a `worktree` field),
 write the code and the tests in that worktree and commit there with
 `git -C <worktree> ...`. The session stays in the main checkout, and the
 run's state files (`.ccpr-state/`) are never written in the worktree.
+Run the tests there in a subshell, `(cd <worktree> && <tests command>)`,
+so the session stays in the main checkout; the tests command run in the
+main checkout tests the code without this run's changes.
 
 1. If both `### Critical` and `### Important` read "No findings":
    state that explicitly and stop here. No commit needed -- this run's
