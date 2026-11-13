@@ -521,3 +521,40 @@ def test_a_failed_tracker_mirror_of_a_run_without_a_worktree_raises_the_mirror_e
     assert code == 1
     assert "tracker is down" in err
     assert "Its branch and worktree" not in err and "Traceback" not in err
+
+
+def test_the_way_out_of_a_merge_conflict_at_close_works_through_the_cli_from_the_message_text(
+    tmp_path, monkeypatch, capsys
+):
+    from ccpr import cli
+    from ccpr.engine import landing
+
+    from _cli_engine_test_helpers import use_copy_data
+    from _run_worktree_test_helpers import way_out_commands
+
+    root = _project(tmp_path, setup=None)
+    run_id = reach_dod(root)
+    commit_file(_wt(root, run_id), "shared.txt", "run side\n")
+    commit_file(root, "shared.txt", "main side\n")  # the race `landed` cannot see: moved after its check
+    use_copy_data(monkeypatch, root)
+    monkeypatch.setattr(landing, "not_landed_reason", lambda project_root, run_state: None)
+
+    code = cli.main(["gate", "--project", str(root)])
+
+    err = capsys.readouterr().err
+    assert code == 1 and "conflicts in shared.txt" in err
+    land_command, gate_command = [c for c in way_out_commands(err) if c.startswith("ccpr ")]
+    assert (land_command, gate_command) == ("ccpr runs land", "ccpr gate")
+    monkeypatch.undo()
+    conflicted = run_ccpr(root, *land_command.split()[1:])
+    assert conflicted.returncode == 1
+    (_wt(root, run_id) / "shared.txt").write_text("resolved\n", encoding="utf-8")
+    assert run_named(conflicted.stderr, " add ", files="shared.txt").returncode == 0
+    assert run_named(conflicted.stderr, "commit --no-edit").returncode == 0
+    assert run_ccpr(root, *land_command.split()[1:]).returncode == 0
+
+    closed = run_ccpr(root, *gate_command.split()[1:])
+
+    assert closed.returncode == 0, closed.stderr
+    assert (root / "shared.txt").read_text(encoding="utf-8") == "resolved\n"
+    assert "status: closed" in _status_of(root, run_id)

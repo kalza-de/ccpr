@@ -177,3 +177,23 @@ def test_the_delete_branch_command_quotes_a_project_path_with_a_space():
     command = landing.delete_branch_command(Path("/a b/project"), "run/x")
 
     assert command == "git -C '/a b/project' branch -D run/x"
+
+
+def test_the_way_out_of_a_merge_that_cannot_be_aborted_works_from_the_message_text(tmp_path, monkeypatch):
+    from _run_worktree_test_helpers import run_named
+
+    root, _run_id, run_state = _conflicting_run(tmp_path)
+    real = gitops.run_git
+    monkeypatch.setattr(
+        gitops,
+        "run_git",
+        lambda argv, **kwargs: real(["git", "--version"] if argv[-2:] == ["merge", "--abort"] else argv, **kwargs),
+    )
+    with pytest.raises(landing.RunMergeError) as raised:
+        landing.merge_run_branch(root, run_state)
+    monkeypatch.undo()
+    monkeypatch.chdir(root)
+
+    assert run_named(str(raised.value), "git merge --abort").returncode == 0
+
+    assert not (root / ".git" / "MERGE_HEAD").exists()

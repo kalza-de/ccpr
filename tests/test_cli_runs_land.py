@@ -405,3 +405,14 @@ def test_land_prints_the_worktree_path_without_terminal_escapes(tmp_path, monkey
     assert code == 0
     assert out.splitlines()[0].startswith("worktree: /w")
     assert "\x1b" not in out
+
+
+def test_the_way_to_give_up_a_conflict_works_through_the_cli_from_the_message_text(tmp_path):
+    root, run_id = _conflict(tmp_path)
+    message = land(root).stderr
+    worktree = _wt(root, run_id)
+
+    assert run_named(message, "merge --abort").returncode == 0
+
+    assert git(worktree, "status", "--porcelain").strip() == ""
+    assert not (worktree / "shared.txt").read_text(encoding="utf-8").startswith("<<<<<<<")
