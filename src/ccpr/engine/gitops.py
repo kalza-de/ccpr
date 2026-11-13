@@ -333,11 +333,21 @@ def merge_subjects(repo_root, base, head):
 
 def commit_paths_in_range(repo_root, base, head):
     """`[(sha, subject, [paths])]` for every non-merge commit in `base..head`
-    (the commits a merge brought in included), paths as git reports them.
+    (the commits a merge brought in included), paths as git reports them. Rename detection is off, so
+    a rename lists both its old and its new path.
     """
     out = run(
         repo_root,
-        ["-c", "core.quotepath=off", "log", "--no-merges", "--format=%x00%H%x1f%s", "--name-only", f"{base}..{head}"],
+        [
+            "-c",
+            "core.quotepath=off",
+            "log",
+            "--no-merges",
+            "--no-renames",
+            "--format=%x00%H%x1f%s",
+            "--name-only",
+            f"{base}..{head}",
+        ],
     )
     commits = []
     for chunk in out.split("\x00"):

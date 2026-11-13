@@ -418,3 +418,38 @@ def test_landed_checks_the_checked_out_branch_before_a_merge_in_progress(project
 
     assert "checked out, not run/" in outcome.detail
     assert "merge" not in outcome.detail.split(" -- ")[0]
+
+
+def test_landed_fails_for_a_rename_out_of_a_protected_directory_naming_the_old_path(project):
+    _commit(project, ".claude/rules/a.md", "kept\n", "a rule")
+    result, state = _landed_run(project)
+    tree = _wt(project, state.run)
+    (tree / "docs").mkdir()
+    git(tree, "mv", ".claude/rules/a.md", "docs/a.md")
+    git(tree, "commit", "-q", "-m", "move it out")
+    sha = git(tree, "rev-parse", "HEAD").strip()
+
+    assert f"{sha[:7]} .claude/rules/a.md" in result().detail
+
+
+def test_landed_fails_for_a_rename_into_a_protected_directory_naming_the_new_path(project):
+    _commit(project, "docs/a.md", "kept\n", "a doc")
+    result, state = _landed_run(project)
+    tree = _wt(project, state.run)
+    (tree / ".claude" / "rules").mkdir(parents=True)
+    git(tree, "mv", "docs/a.md", ".claude/rules/a.md")
+    git(tree, "commit", "-q", "-m", "move it in")
+    sha = git(tree, "rev-parse", "HEAD").strip()
+
+    assert f"{sha[:7]} .claude/rules/a.md" in result().detail
+
+
+def test_landed_fails_for_a_commit_with_an_engine_subject_on_the_run_branch(project):
+    result, state = _landed_run(project)
+    _commit(_wt(project, state.run), "ccpr.config.yml", "x\n", "chore(ccpr): x")
+    sha = git(_wt(project, state.run), "rev-parse", "HEAD").strip()
+
+    outcome = result()
+
+    assert outcome.status == "fail"
+    assert f"{sha[:7]} ccpr.config.yml" in outcome.detail

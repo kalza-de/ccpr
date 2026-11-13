@@ -453,3 +453,47 @@ def test_the_way_to_give_up_a_conflict_works_through_the_cli_from_the_message_te
 
     assert git(worktree, "status", "--porcelain").strip() == ""
     assert not (worktree / "shared.txt").read_text(encoding="utf-8").startswith("<<<<<<<")
+
+
+def _started_with_file(tmp_path, name):
+    """A project whose main checkout holds `name` (committed) before the run starts; returns `(root, run id)`."""
+    root = _project(tmp_path, setup=None)
+    commit_file(root, name, "kept\n", "add a file before the run")
+    return root, _start(root)["run"]
+
+
+def _move(tree, source, target, message="move it"):
+    (tree / target).parent.mkdir(parents=True, exist_ok=True)
+    git(tree, "mv", source, target)
+    git(tree, "commit", "-q", "-m", message)
+    return _head(tree)
+
+
+def test_land_refuses_a_rename_out_of_a_protected_directory_naming_the_old_path(tmp_path):
+    root, run_id = _started_with_file(tmp_path, ".claude/rules/a.md")
+    sha = _move(_wt(root, run_id), ".claude/rules/a.md", "docs/a.md")
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert f"{sha[:7]} .claude/rules/a.md" in result.stderr
+
+
+def test_land_refuses_a_rename_into_a_protected_directory_naming_the_new_path(tmp_path):
+    root, run_id = _started_with_file(tmp_path, "docs/a.md")
+    sha = _move(_wt(root, run_id), "docs/a.md", ".claude/rules/a.md")
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert f"{sha[:7]} .claude/rules/a.md" in result.stderr
+
+
+def test_land_refuses_a_commit_with_an_engine_subject_on_the_run_branch(tmp_path):
+    root, run_id = _started(tmp_path)
+    sha = commit_file(_wt(root, run_id), "ccpr.config.yml", "a\n", "chore(ccpr): x")
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert f"{sha[:7]} ccpr.config.yml" in result.stderr

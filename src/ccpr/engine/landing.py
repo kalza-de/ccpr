@@ -171,10 +171,12 @@ def _uncommitted_reason(path, then):
 
 def _protected_changes(project_root, run_range):
     """`[(sha, path, is_merge)]` of protected paths the run branch changes against the integration branch: by
-    a commit (`sprintrun.protected_path_changes`) or by the resolution of a merge in it (what a merge commit
+    a commit (`sprintrun.protected_path_changes`; the engine never commits on a run branch, so an engine
+    subject is no excuse) or by the resolution of a merge in it (what a merge commit
     differs from both its parents in), which the commit scan does not see.
     """
-    found = [(sha, path, False) for sha, path in sprintrun.protected_path_changes(project_root, *_bounds(run_range))]
+    commits = sprintrun.protected_path_changes(project_root, *_bounds(run_range), skip_engine_commits=False)
+    found = [(sha, path, False) for sha, path in commits]
     merges = gitops.run_nul(project_root, ["log", "-z", "--merges", "--format=%H", "..".join(_bounds(run_range))])
     for sha in merges:
         resolved = gitops.run_nul(project_root, ["diff-tree", "-r", "--cc", "--name-only", "-z", "--no-commit-id", sha])
