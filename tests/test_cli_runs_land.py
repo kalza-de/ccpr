@@ -310,6 +310,42 @@ def test_land_refuses_when_the_main_checkout_is_on_a_detached_head_and_the_way_o
     assert land(root).returncode == 0
 
 
+@pytest.mark.parametrize("checked_out", ["detached", "other-branch"])
+def test_land_refuses_a_worktree_that_does_not_have_the_run_branch_checked_out_and_the_way_out_works(
+    tmp_path, checked_out
+):
+    root, run_id = _started(tmp_path)
+    worktree = _wt(root, run_id)
+    commit_file(root, "other.txt", "other\n")
+    git(worktree, "switch", "-q", "--detach") if checked_out == "detached" else git(
+        worktree, "switch", "-q", "-c", "scratch"
+    )
+    before = _head(worktree)
+
+    refused = land(root)
+
+    assert refused.returncode == 1
+    expected = "a detached HEAD" if checked_out == "detached" else "the branch scratch"
+    assert f"the worktree {worktree} has {expected} checked out, not run/{run_id}" in refused.stderr
+    assert _head(worktree) == before
+    assert not (worktree / "other.txt").exists()
+    assert run_named(refused.stderr, "switch run/").returncode == 0
+    assert land(root).returncode == 0
+    assert (worktree / "other.txt").exists()
+
+
+def test_land_checks_the_checked_out_branch_before_it_looks_at_uncommitted_changes(tmp_path):
+    root, run_id = _started(tmp_path)
+    worktree = _wt(root, run_id)
+    git(worktree, "switch", "-q", "--detach")
+    (worktree / "scratch.txt").write_text("loose\n", encoding="utf-8")
+
+    refused = land(root)
+
+    assert "checked out, not run/" in refused.stderr
+    assert "uncommitted changes" not in refused.stderr
+
+
 def test_land_refuses_when_the_run_branch_is_gone(tmp_path):
     root, run_id = _started(tmp_path)
     git(root, "worktree", "remove", "--force", str(_wt(root, run_id)))

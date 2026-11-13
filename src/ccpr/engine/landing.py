@@ -132,6 +132,18 @@ def _missing_worktree_reason(project_root, path, run_state):
     )
 
 
+def _wrong_checkout_reason(path, run_state):
+    branch = run_branch(run_state)
+    checked_out = gitops.current_branch(path)
+    if checked_out == branch:
+        return None
+    what = "a detached HEAD" if checked_out is None else f"the branch {sanitize_for_terminal(checked_out)}"
+    return (
+        f"the worktree {path} has {what} checked out, not {branch} -- `git -C {_quoted(path)} switch {branch}` "
+        "checks it out, then run the command again"
+    )
+
+
 def _merge_in_progress(path):
     git_path = Path(gitops.run(path, ["rev-parse", "--git-path", "MERGE_HEAD"]))
     return (git_path if git_path.is_absolute() else Path(path) / git_path).exists()
@@ -221,13 +233,14 @@ def land(project_root, run_state):
     """Bring the integration branch into the run branch, in the run's worktree, when it has moved in code.
 
     Refuses (`LandingError`, nothing changed) a run without a worktree, an undeterminable range, a missing
-    worktree directory, a merge already in progress there, uncommitted changes there and protected paths in
+    worktree directory, a worktree without the run branch checked out, a merge already in progress there, uncommitted changes there and protected paths in
     the branch diff. A conflict leaves the merge open in the worktree (`LandingConflictError`); a resolution
     that touches a protected path is refused, and the merge commit stays.
     """
     path, run_range = _worktree_and_range(project_root, run_state)
     _refuse_first(
         lambda: _missing_worktree_reason(project_root, path, run_state),
+        lambda: _wrong_checkout_reason(path, run_state),
         lambda: _merge_in_progress_reason(path),
         lambda: _uncommitted_reason(path),
     )
@@ -285,8 +298,9 @@ def _refuse_protected(project_root, path, run_state, run_range):
 
 def not_landed_reason(project_root, run_state):
     """Why the run is not landed, with the way out, or `None` when it is: it has a worktree, a determinable
-    range, its worktree directory, the integration branch has no change outside `.ccpr-state/` that the run
-    branch lacks, no merge is in progress in the worktree and the branch diff holds no protected path.
+    range, its worktree directory with the run branch checked out, the integration branch has no change
+    outside `.ccpr-state/` that the run branch lacks, no merge is in progress in the worktree and the branch
+    diff holds no protected path.
     Raises on a git failure, which is no answer.
     """
     try:
@@ -297,6 +311,9 @@ def not_landed_reason(project_root, run_state):
     missing = _missing_worktree_reason(project_root, path, run_state)
     if missing:
         return missing
+    wrong_checkout = _wrong_checkout_reason(path, run_state)
+    if wrong_checkout:
+        return wrong_checkout
     in_progress = _merge_in_progress_reason(path)
     if in_progress:
         return in_progress

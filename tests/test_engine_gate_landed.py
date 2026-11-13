@@ -188,6 +188,36 @@ def test_landed_fails_while_a_merge_is_in_progress_in_the_worktree(project):
     assert "commit --no-edit" in outcome.detail
 
 
+@pytest.mark.parametrize("checked_out", ["detached", "other-branch"])
+def test_landed_fails_when_the_worktree_does_not_have_the_run_branch_checked_out_and_the_way_out_works(
+    project, checked_out
+):
+    result, state = _landed_run(project)
+    worktree = _wt(project, state.run)
+    git(worktree, "switch", "-q", "--detach") if checked_out == "detached" else git(
+        worktree, "switch", "-q", "-c", "scratch"
+    )
+
+    outcome = result()
+
+    assert outcome.status == "fail"
+    expected = "a detached HEAD" if checked_out == "detached" else "the branch scratch"
+    assert f"the worktree {worktree} has {expected} checked out, not run/{state.run}" in outcome.detail
+    assert run_named(outcome.detail, "switch run/").returncode == 0
+    assert result().status == "pass"
+
+
+def test_landed_checks_the_checked_out_branch_before_it_looks_at_the_integration_branch(project):
+    result, state = _landed_run(project)
+    _commit(project, "other.txt", "other\n")
+    git(_wt(project, state.run), "switch", "-q", "--detach")
+
+    outcome = result()
+
+    assert "checked out, not run/" in outcome.detail
+    assert "has changes the run branch" not in outcome.detail
+
+
 def test_landed_fails_for_a_run_without_a_worktree(project):
     resolution = _resolution(worktree=False, exit=[LandedCriterion(type="landed")])
     state = runs.start(resolution, "pb", project)
