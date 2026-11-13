@@ -91,6 +91,8 @@ def closure_lines(closure):
     if closure["branch_deleted"]:
         lines.append(f"deleted branch {closure['branch']}")
     lines.extend(f"left {item['what']} -- remove it by hand: {item['how']}" for item in closure["left"])
+    if closure.get("branch_kept"):
+        lines.append(f"kept branch {closure['branch']} -- delete it with `{closure['delete_branch']}`")
     return [sanitize_for_terminal(line) for line in lines]
 
 
@@ -425,11 +427,19 @@ def delete_branch_command(project_root, branch):
 
 
 def abandon_worktree(project_root, run_state):
-    """After a run is abandoned: remove its worktree without force; the branch always stays."""
+    """After a run is closed without a passed definition of done (abandoned, aborted, ended by an outcome):
+    remove its worktree without force; the branch always stays. Returns the `RunClosure` as data, with
+    `branch_kept` and `delete_branch`, the command that deletes the branch, which `closure_lines` prints.
+    """
     left = remove_worktree(project_root, run_state)
-    return RunClosure(
+    closure = RunClosure(
         branch=run_branch(run_state),
         worktree=str(worktrees.run_worktree_path(project_root, run_state.run)),
         worktree_removed=not left,
         left=left,
     )
+    return {
+        **closure.to_dict(),
+        "branch_kept": True,
+        "delete_branch": delete_branch_command(project_root, closure.branch),
+    }

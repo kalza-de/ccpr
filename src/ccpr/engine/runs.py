@@ -1105,7 +1105,7 @@ class AbandonOutcome:
     sprint_close: object = None  # flow.SprintClose, iff the run was closed on its sprint branch
     sprint_branches_open: list = dataclasses.field(default_factory=list)  # sprint branches still showing the run open
     sprint_branches_error: str | None = None  # why the sprint branches could not be checked
-    worktree_close: dict | None = None  # `landing.RunClosure` as data, iff the run was in a worktree
+    worktree_close: dict | None = None  # `landing.abandon_worktree()`'s result, iff the run was in a worktree
 
 
 _RAW_WORK_ITEM_RE = re.compile(r"^work_item:[ \t]*(.*)$", re.MULTILINE)
@@ -1184,7 +1184,7 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
         )
         outcome = AbandonOutcome(closed=True, sprint_close=sprint_close)
         if run_state.worktree:
-            outcome.worktree_close = landing.abandon_worktree(project_root, run_state).to_dict()
+            outcome.worktree_close = landing.abandon_worktree(project_root, run_state)
         if sprint_close is None:
             try:
                 outcome.sprint_branches_open = sprint_branches_holding_open_run(project_root, run_id)

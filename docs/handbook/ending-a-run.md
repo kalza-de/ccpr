@@ -180,8 +180,9 @@ tried.
   [commands](commands.md#closing-a-run-in-a-worktree).
 - `ccpr runs abandon` removes the worktree unless it holds uncommitted work and always keeps `run/<run id>`; the output
   names the branch and the command that deletes it.
-- `ccpr decide ... abort` and an ending outcome (`end:`, `handoff:`) close a run in a worktree without touching its
-  worktree or its branch: remove them by hand (`git worktree remove`, `git branch -D run/<run id>`).
+- `ccpr decide ... abort` and an ending outcome (`end:`, `handoff:`) close a run in a worktree like `ccpr runs
+  abandon`: the worktree is removed unless it holds uncommitted work, `run/<run id>` is kept and the output names the
+  command that deletes it.
 
 ### 3.2 When abort is offered
 

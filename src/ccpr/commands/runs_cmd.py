@@ -200,11 +200,11 @@ def _run_abandon(args):
     outcome = runs_mod.abandon(ctx.project_root, args.target, args.reason, work_items_config=work_items_config)
 
     if args.json:
-        print(json.dumps(_abandon_payload(ctx.project_root, args.target, outcome), indent=2))
+        print(json.dumps(_abandon_payload(args.target, outcome), indent=2))
     elif outcome.closed:
         print(f"abandoned {args.target}")
         if outcome.worktree_close is not None:
-            print("\n".join(_abandoned_worktree_lines(ctx.project_root, outcome.worktree_close)))
+            print("\n".join(landing.closure_lines(outcome.worktree_close)))
         if outcome.sprint_close is not None:
             print(render.sprint_close_line(outcome.sprint_close))
         if outcome.sprint_branches_open:
@@ -222,21 +222,11 @@ def _run_abandon(args):
     return context.EXIT_OK
 
 
-def _abandoned_worktree_lines(project_root, closure):
-    delete = landing.delete_branch_command(project_root, closure["branch"])
-    kept = f"kept branch {closure['branch']} -- delete it with `{delete}`"
-    return [*landing.closure_lines(closure), sanitize_for_terminal(kept)]
-
-
-def _abandon_payload(project_root, run_id, outcome):
+def _abandon_payload(run_id, outcome):
     payload = {"run": run_id, "closed": outcome.closed}
     if outcome.closed:
         if outcome.worktree_close is not None:
-            payload["worktree_close"] = {
-                **outcome.worktree_close,
-                "branch_kept": True,
-                "delete_branch": landing.delete_branch_command(project_root, outcome.worktree_close["branch"]),
-            }
+            payload["worktree_close"] = outcome.worktree_close
         payload["sprint_close"] = render.sprint_close_payload(outcome.sprint_close)
         payload["sprint_branches_open"] = outcome.sprint_branches_open
         if outcome.sprint_branches_error is not None:

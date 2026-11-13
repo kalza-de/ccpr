@@ -450,36 +450,6 @@ def test_ignored_files_in_the_worktree_do_not_keep_it_from_being_removed(tmp_pat
     assert not _wt(root, run_id).exists()
 
 
-def test_an_abort_decision_closes_a_run_in_a_worktree_without_touching_its_worktree_or_branch(tmp_path):
-    root = _project(tmp_path, setup=None, tests="false")
-    run_id = reach_dod(root)
-    for _ in range(3):
-        assert _gate(root).returncode == 1
-    [decision] = json.loads(run_ccpr(root, "status", "--json").stdout)["decisions_open"]
-
-    result = run_ccpr(root, "decide", decision, "abort", "--json")
-
-    assert result.returncode == 0, result.stderr
-    assert "worktree_close" not in json.loads(result.stdout)
-    assert "status: closed" in _status_of(root, run_id)
-    assert _wt(root, run_id).is_dir() and f"run/{run_id}" in branches(root)
-
-
-def test_an_ending_outcome_closes_a_run_in_a_worktree_without_touching_its_worktree_or_branch(tmp_path):
-    root = _project(tmp_path, setup=None)
-    run_id = json.loads(run_ccpr(root, "runs", "start", "with-outcome", "--json").stdout)["run"]
-    run_ccpr(root, "step", "done", "investigate")
-    run_ccpr(root, "outcome", "not_reproducible")
-
-    result = run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass", "--json")
-
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["result"] == "rejected"
-    assert "worktree_close" not in json.loads(result.stdout)
-    assert "status: closed" in _status_of(root, run_id)
-    assert _wt(root, run_id).is_dir() and f"run/{run_id}" in branches(root)
-
-
 PLAIN_DOD_RECIPE = """\
 ---
 id: plain-dod

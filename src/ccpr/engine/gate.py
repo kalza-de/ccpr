@@ -147,7 +147,9 @@ class GateReport:
     closed: bool = False
     result: str | None = None  # the close result ("done", an end: reason, or "handoff"), iff closed
     handoff: str | None = None  # the recommended follow-up recipe, iff closed by a handoff: outcome
-    worktree_close: dict | None = None  # `landing.RunClosure` as data, iff a run in a worktree was closed
+    worktree_close: dict | None = (
+        None  # what closing did to the worktree and branch, as data, iff a run in a worktree was closed
+    )
 
 
 @dataclass
@@ -163,7 +165,7 @@ class DecideOutcome:
     discarded: object = None  # ccpr.engine.flow.SprintDiscard, iff the option was `discard-sprint`
     sprint_close: object = None  # ccpr.engine.flow.SprintClose, iff `abort` closed the run on a sprint branch
     worktree_close: dict | None = (
-        None  # `landing.RunClosure` as data, iff `pass-with-conditions` closed a run in a worktree
+        None  # as `GateReport.worktree_close`, iff `abort` or `pass-with-conditions` closed it
     )
 
 
@@ -1163,13 +1165,22 @@ def _close_dod(project_root, run_id, work_items_config, *, provider, last_gate):
     return closure
 
 
+def _abandon_worktree_of(project_root, run_id):
+    """What `landing.abandon_worktree` did for the run just closed without a passed DoD, as data; `None` for a
+    run without a worktree.
+    """
+    run_state = runs.load_run(project_root, run_id)
+    return landing.abandon_worktree(project_root, run_state) if run_state.worktree else None
+
+
 def _advance(resolution, project_root, run_id, scope, config, *, provider=None, last_gate=None):
     """Act on a passed verdict; returns `(closed, result, handoff, worktree_close)`.
 
     A passed DoD always closes (`result="done"`, `mirror="done"`); see `_close_dod` for a run in a worktree,
-    whose `worktree_close` is what it did to the branch and worktree, `None` otherwise. A passed phase
+    whose `worktree_close` is what it did to the branch and worktree as data, `None` otherwise. A passed phase
     gate closes only if `flow.gate_passed()` returns `RunFinished`, else it
-    advances the run. `config` supplies `work_items_config` for the mirror (see
+    advances the run; an ending outcome closes a run in a worktree like an abandon
+    (`landing.abandon_worktree`). `config` supplies `work_items_config` for the mirror (see
     `runs.close()`).
 
     `last_gate`, if given, is recorded by the commit of the transition or close.
@@ -1183,13 +1194,13 @@ def _advance(resolution, project_root, run_id, scope, config, *, provider=None, 
 
     if scope == "dod":
         closure = _close_dod(project_root, run_id, work_items_config, provider=provider, last_gate=last_gate)
-        return True, "done", None, closure
+        return True, "done", None, closure.to_dict() if closure else None
 
     outcome = flow.gate_passed(
         resolution, project_root, run_id, work_items_config=work_items_config, last_gate=last_gate
     )
     if isinstance(outcome, flow.RunFinished):
-        return True, outcome.result, outcome.handoff, None
+        return True, outcome.result, outcome.handoff, _abandon_worktree_of(project_root, run_id)
     return False, None, None, None
 
 
@@ -1241,7 +1252,7 @@ def record(evaluation, config, judgements=None):
         closed=closed,
         result=close_result,
         handoff=handoff,
-        worktree_close=worktree_close.to_dict() if worktree_close else None,
+        worktree_close=worktree_close,
     )
 
 
@@ -1377,7 +1388,9 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
             mirror="open",
             detail=f"decision: {decision_id} -> abort",
         )
-        return DecideOutcome(run_state=None, sprint_close=sprint_close)
+        return DecideOutcome(
+            run_state=None, sprint_close=sprint_close, worktree_close=_abandon_worktree_of(project_root, run_id)
+        )
 
     decided = dataclasses.replace(decision, state="decided", choice=option)
     new_decisions = [decided if d.id == decision_id else d for d in run_state.decisions]
@@ -1445,4 +1458,4 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
             f"linked), but closing the run failed: {exc} -- retry with an ordinary gate call once the "
             "problem is fixed (link the item(s) above with --item if a new gate decision opens in the meantime)"
         ) from exc
-    return DecideOutcome(run_state=None, worktree_close=closure.to_dict() if closure else None)
+    return DecideOutcome(run_state=None, worktree_close=closure)

@@ -874,6 +874,13 @@ branch> (<commit>)` or `nothing to merge: ...`, `removed worktree <path>`, `dele
 `integration_branch`, `merge_commit` (`null` when nothing was merged), `worktree_removed`, `branch_deleted` and `left`
 (each with `what` and `how`). The key is left out for a run without a worktree.
 
+`ccpr decide <id> abort` and a passed phase gate with an ending outcome (`end:`, `handoff:`) close a run in a
+worktree like [`ccpr runs abandon`](#ccpr-runs-abandon): nothing is merged, the worktree is removed without
+`--force`, so one with uncommitted work stays and is named, and the branch `run/<run id>` stays. The plain output of
+`ccpr decide` and `ccpr gate` then ends with `removed worktree <path>` or `left <what> -- remove it by hand: <how>`,
+and `kept branch run/<run id> -- delete it with <command>`; `--json` has the same `worktree_close` with `branch_kept`
+(`true`) and `delete_branch`. A run without a worktree prints as before.
+
 #### The default `unchanged` check and `may_change`
 
 A phase with a non-empty effective team gets an `unchanged` criterion

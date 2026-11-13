@@ -18,6 +18,7 @@ ADR = DOCS / "adr" / "0013-one-worktree-per-run.md"
 LAND = "test_cli_runs_land.py"
 CLOSE = "test_cli_gate_close_worktree.py"
 ABANDON = "test_cli_runs_abandon_worktree.py"
+NOT_DONE = "test_cli_close_worktree_without_done.py"
 GATE = "test_engine_gate_landed.py"
 PHASE = "test_cli_landing_phase.py"
 MOVED = (
@@ -321,6 +322,31 @@ SECTIONS["closing"] = (
             "The key is left out for a run without a worktree.",
             f"{CLOSE}::test_the_json_of_a_gate_of_a_run_without_a_worktree_has_no_worktree_close_key",
         ),
+        (
+            "`ccpr decide <id> abort` and a passed phase gate with an ending outcome (`end:`, `handoff:`) close a run in a "
+            "worktree like [`ccpr runs abandon`](#ccpr-runs-abandon): nothing is merged, the worktree is removed without "
+            "`--force`, so one with uncommitted work stays and is named, and the branch `run/<run id>` stays.",
+            f"{NOT_DONE}::test_an_abort_decision_prints_what_was_removed_and_kept_and_the_way_out_works"
+            f" + {NOT_DONE}::test_an_end_outcome_leaves_a_worktree_with_uncommitted_work_and_names_the_way_to_remove_it"
+            f" + {NOT_DONE}::test_a_handoff_outcome_removes_the_worktree_keeps_the_branch_and_names_how_to_delete_it",
+        ),
+        (
+            "The plain output of `ccpr decide` and `ccpr gate` then ends with `removed worktree <path>` or `left <what> -- "
+            "remove it by hand: <how>`, and `kept branch run/<run id> -- delete it with <command>`;",
+            f"{NOT_DONE}::test_an_abort_decision_prints_what_was_removed_and_kept_and_the_way_out_works"
+            f" + {NOT_DONE}::test_an_end_outcome_prints_what_was_removed_and_kept_and_the_way_out_works"
+            f" + {NOT_DONE}::test_an_abort_decision_leaves_a_worktree_with_uncommitted_work_and_names_the_way_to_remove_it",
+        ),
+        (
+            "`--json` has the same `worktree_close` with `branch_kept` (`true`) and `delete_branch`.",
+            f"{NOT_DONE}::test_an_abort_decision_removes_the_worktree_keeps_the_branch_and_names_how_to_delete_it_as_json"
+            f" + {NOT_DONE}::test_an_end_outcome_removes_the_worktree_keeps_the_branch_and_names_how_to_delete_it_as_json",
+        ),
+        (
+            "A run without a worktree prints as before.",
+            f"{NOT_DONE}::test_an_abort_decision_of_a_run_without_a_worktree_prints_what_it_always_did"
+            f" + {NOT_DONE}::test_a_run_without_a_worktree_that_ends_by_an_outcome_prints_what_it_always_did",
+        ),
     ],
 )
 
@@ -352,10 +378,13 @@ SECTIONS["ending"] = (
             f" + {ABANDON}::test_a_worktree_with_uncommitted_work_stays_and_is_named_with_the_way_to_remove_it",
         ),
         (
-            "- `ccpr decide ... abort` and an ending outcome (`end:`, `handoff:`) close a run in a worktree without touching "
-            "its worktree or its branch: remove them by hand (`git worktree remove`, `git branch -D run/<run id>`).",
-            f"{CLOSE}::test_an_abort_decision_closes_a_run_in_a_worktree_without_touching_its_worktree_or_branch"
-            f" + {CLOSE}::test_an_ending_outcome_closes_a_run_in_a_worktree_without_touching_its_worktree_or_branch",
+            "- `ccpr decide ... abort` and an ending outcome (`end:`, `handoff:`) close a run in a worktree like `ccpr runs "
+            "abandon`: the worktree is removed unless it holds uncommitted work, `run/<run id>` is kept and the output names "
+            "the command that deletes it.",
+            f"{NOT_DONE}::test_an_abort_decision_prints_what_was_removed_and_kept_and_the_way_out_works"
+            f" + {NOT_DONE}::test_an_abort_decision_leaves_a_worktree_with_uncommitted_work_and_names_the_way_to_remove_it"
+            f" + {NOT_DONE}::test_an_end_outcome_prints_what_was_removed_and_kept_and_the_way_out_works"
+            f" + {NOT_DONE}::test_a_handoff_outcome_prints_what_was_removed_and_kept_in_plain_text",
         ),
     ],
 )

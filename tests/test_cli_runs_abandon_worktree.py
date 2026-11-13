@@ -100,8 +100,8 @@ def test_abandoning_a_run_without_a_worktree_prints_what_it_always_did(tmp_path)
     assert "worktree_close" not in as_json
 
 
-def test_the_kept_branch_line_is_free_of_terminal_escapes(tmp_path):
-    from ccpr.commands import runs_cmd
+def test_the_kept_branch_line_is_free_of_terminal_escapes():
+    from ccpr.engine import landing
 
     closure = {
         "branch": "run/x\x1b[31m",
@@ -111,9 +111,11 @@ def test_the_kept_branch_line_is_free_of_terminal_escapes(tmp_path):
         "worktree_removed": True,
         "branch_deleted": False,
         "left": [],
+        "branch_kept": True,
+        "delete_branch": "git -C /p branch -D run/x\x1b[31m",
     }
 
-    lines = runs_cmd._abandoned_worktree_lines(tmp_path, closure)
+    lines = landing.closure_lines(closure)
 
     assert lines[-1].startswith("kept branch run/x")
     assert not any("\x1b" in line for line in lines)

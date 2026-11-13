@@ -55,6 +55,7 @@ phases:
     outcomes:
       bug: continue
       not_reproducible: "end:rejected"
+      change_request: "handoff:plain"
   - use: retro
 ---
 # In a worktree, ending by an outcome
