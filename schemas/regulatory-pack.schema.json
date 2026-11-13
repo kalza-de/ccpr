@@ -61,6 +61,9 @@
             },
             {
               "$ref": "#/$defs/UnchangedCriterion"
+            },
+            {
+              "$ref": "#/$defs/LandedCriterion"
             }
           ],
           "description": "the criterion to evaluate for a matching phase"
@@ -293,6 +296,23 @@
         "paths"
       ],
       "description": "Checks that the given paths are unchanged since the phase started: no\nfile under them differs from the phase's base commit, and no new file\nappeared under them (see `ccpr.engine.gate`).\n\nEach path is a git pathspec relative to the project root (a directory, a\nfile or a glob such as `docs/**`); `.` is the whole project."
+    },
+    "LandedCriterion": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "landed"
+          ],
+          "description": "discriminator for the criteria union"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "description": "Checks that a run in a worktree is ready to merge into the integration branch: the integration branch\nhas no change outside `.ccpr-state/` that the run branch lacks, no merge is in progress in the worktree\nand the branch diff holds no protected path (see `ccpr.engine.landing`; `ccpr runs land` brings it about).\nFails, never passes, for a run without a worktree. Needs no work-item provider."
     }
   }
 }

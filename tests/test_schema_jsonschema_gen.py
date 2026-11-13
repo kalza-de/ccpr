@@ -83,6 +83,7 @@ def test_tagged_union_becomes_anyof_of_refs():
         "#/$defs/InboxCriterion",
         "#/$defs/SprintBranchCriterion",
         "#/$defs/UnchangedCriterion",
+        "#/$defs/LandedCriterion",
     }
 
 

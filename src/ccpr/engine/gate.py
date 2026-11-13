@@ -30,6 +30,7 @@ from ..schema.criteria import (
     ArtifactCriterion,
     CommandCriterion,
     InboxCriterion,
+    LandedCriterion,
     ManualCriterion,
     ReviewCriterion,
     SprintBranchCriterion,
@@ -42,7 +43,7 @@ from ..schema.regulatory import RegulatoryPack
 from ..schema.run import Decision, LastGate
 from ..schema.workitem import OPEN_STATES as _OPEN_WORKITEM_STATES
 from ..text_safety import sanitize_for_terminal
-from . import artifact_paths, flow, gitops, inbox, readonly, runs, workitems, worktrees
+from . import artifact_paths, flow, gitops, inbox, landing, readonly, runs, workitems, worktrees
 from .commandrun import DEFAULT_COMMAND_TIMEOUT_SECONDS, CommandNotRunError, run_command_line
 
 _MAX_ARTIFACT_READ_SIZE = 1024 * 1024  # 1 MiB
@@ -122,7 +123,7 @@ class CriterionResult:
     """The outcome of judging one criterion, machine-checked or not."""
 
     id: str  # stable within the phase/dod scope, e.g. "exit[2]", "dod[0]", "regulatory:gdpr[1]", "read-only"
-    type: str  # "artifact" | "command" | "review" | "manual" | "read-only" | "workitems" | "inbox" | "sprint-branch" | "unchanged"
+    type: str  # "artifact" | "command" | "review" | "manual" | "read-only" | "workitems" | "inbox" | "sprint-branch" | "unchanged" | "landed"
     status: str  # "pass" | "fail" | "error" | "pending"
     detail: str  # human-readable explanation (machine output, missing sections, a judge's note, ...)
     judge: str | None = None  # the agent (or None for "the human") expected to judge a pending criterion
@@ -378,6 +379,8 @@ def _evaluate_criterion(
         return _evaluate_inbox(criterion_id, project_root)
     if isinstance(criterion, SprintBranchCriterion):
         return _evaluate_sprint_branch(criterion_id, project_root, run_state)
+    if isinstance(criterion, LandedCriterion):
+        return _evaluate_landed(criterion_id, project_root, run_state)
     if isinstance(criterion, UnchangedCriterion):
         main_base, worktree_base = _unchanged_bases(run_state, scope)
         return _evaluate_unchanged_in_trees(
@@ -552,6 +555,25 @@ def _evaluate_sprint_branch(criterion_id, project_root, run_state):
         )
     return CriterionResult(
         criterion_id, "sprint-branch", "pass", detail=f"on {shown_branch}, base branch {shown_base!r} is merged in"
+    )
+
+
+def _evaluate_landed(criterion_id, project_root, run_state):
+    """Pass when the run is ready to merge into the integration branch (`landing.not_landed_reason`);
+    `fail` names what is not and the way out, `error` when git cannot tell.
+    """
+    try:
+        reason = landing.not_landed_reason(project_root, run_state)
+    except Exception as exc:  # any failure to tell must fail closed, never pass
+        detail = "cannot tell whether the run is landed: " + sanitize_for_terminal(str(exc))
+        return CriterionResult(criterion_id, "landed", "error", detail=detail)
+    if reason:
+        return CriterionResult(criterion_id, "landed", "fail", detail=sanitize_for_terminal(reason))
+    return CriterionResult(
+        criterion_id,
+        "landed",
+        "pass",
+        detail="the integration branch is brought in, no merge is in progress, no protected path is changed",
     )
 
 
@@ -912,12 +934,16 @@ def _scoped_criteria(resolution, resolved, scope, entry, config):
     return [(f"dod[{i}]", criterion, None) for i, criterion in enumerate(resolved.recipe.dod or [])]
 
 
-def _implicit_criterion_id(scope, entry):
-    """The id of the criterion a phase gate adds after its declared ones
-    (`read-only`, or the default `unchanged`), or `None`; its type is its id.
+_LANDED_ID = "landed"
+
+
+def _implicit_criterion_id(scope, entry, run_state):
+    """The id of the criterion a gate adds after its declared ones, or `None`; its type is its id: for a
+    phase gate `read-only` or the default `unchanged`, for the definition of done of a run in a worktree
+    `landed`.
     """
-    if scope != "phase":
-        return None
+    if scope == "dod":
+        return _LANDED_ID if run_state.worktree else None
     if entry.manifest.read_only:
         return _READ_ONLY_ID
     if entry.team:
@@ -944,8 +970,10 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
         )
         for criterion_id, criterion, team in scoped
     ]
-    implicit = _implicit_criterion_id(scope, entry)
-    if implicit == _READ_ONLY_ID:
+    implicit = _implicit_criterion_id(scope, entry, run_state)
+    if implicit == _LANDED_ID:
+        results.append(_evaluate_landed(_LANDED_ID, project_root, run_state))
+    elif implicit == _READ_ONLY_ID:
         results.append(_evaluate_read_only(run_state, project_root))
     elif implicit == _DEFAULT_UNCHANGED_ID:
         results.append(_evaluate_default_unchanged(run_state, entry, project_root))
@@ -1016,12 +1044,12 @@ def list_criteria(resolution, project_root, run_id, config):
     `CriterionRef`s; runs none of them and writes nothing. Raises what
     `evaluate()` raises for a gate that is not due.
     """
-    resolved, _run_state, scope, entry = _scope(resolution, project_root, run_id)
+    resolved, run_state, scope, entry = _scope(resolution, project_root, run_id)
     refs = [
         CriterionRef(criterion_id, criterion.type)
         for criterion_id, criterion, _ in _scoped_criteria(resolution, resolved, scope, entry, config)
     ]
-    implicit = _implicit_criterion_id(scope, entry)
+    implicit = _implicit_criterion_id(scope, entry, run_state)
     if implicit is not None:
         refs.append(CriterionRef(implicit, implicit))
     return refs

@@ -280,14 +280,14 @@ def not_landed_reason(project_root, run_state):
     missing = _missing_worktree_reason(project_root, path, run_state)
     if missing:
         return missing
+    in_progress = _merge_in_progress_reason(path)
+    if in_progress:
+        return in_progress
     if _moved_in_code(project_root, run_range):
         return (
             f"the integration branch {integration} has changes the run branch {run_branch(run_state)} lacks -- run "
             "`ccpr runs land`, then the gate again"
         )
-    in_progress = _merge_in_progress_reason(path)
-    if in_progress:
-        return in_progress
     return _protected_reason(path, run_state, _protected_changes(project_root, run_range))
 
 

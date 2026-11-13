@@ -1,0 +1,256 @@
+"""The `landed` gate criterion: a run in a worktree is ready to merge into the integration branch. Declared in a
+phase's exit it is evaluated there; in the definition of done of a run in a worktree it is implicit."""
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from ccpr.engine import flow, gate, gitops, runs, worktrees
+from ccpr.resolver import Resolution, ResolvedPhaseEntry, ResolvedRecipe, Source
+from ccpr.schema.criteria import CommandCriterion, LandedCriterion
+from ccpr.schema.config import ProjectConfig, WorkItemsConfig
+from ccpr.schema.phase import PhaseManifest
+from ccpr.schema.recipe import MilestonePolicy, PhaseEntry, Recipe, WorkItemPolicy
+
+from _engine_test_helpers import commit_all, evaluate_report, git, init_repo
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = init_repo(tmp_path / "project")
+    (root / "README.md").write_text("project\n")
+    (root / "ccpr.config.yml").write_text("version: 1\n")
+    commit_all(root, "initial project state")
+    return root
+
+
+def _wt(project, run_id):
+    return worktrees.run_worktree_path(project, run_id)
+
+
+def _resolution(*, worktree=True, exit=(), dod=None):
+    manifest = PhaseManifest(
+        id="land", title="Land", tags=[], team=[], inputs=[], outputs=[], steps=[], exit=list(exit)
+    )
+    source = Source("ccpr", "ccpr", Path("/dev/null"))
+    recipe = Recipe(
+        id="pb",
+        version=1,
+        title="Pb",
+        summary="test recipe",
+        work_item=WorkItemPolicy(mode="none"),
+        milestone=MilestonePolicy(mode="none"),
+        phases=[PhaseEntry(use="land")],
+        dod=dod,
+        worktree=worktree,
+    )
+    entry = ResolvedPhaseEntry(
+        use="land", manifest=manifest, steps=[], step_groups=[], team=[], gate_by=None, outcomes=None, repeat=None
+    )
+    resolved = ResolvedRecipe(recipe=recipe, source=source, path=Path("/dev/null"), phases=[entry])
+    return Resolution(sources=[source], recipes={"pb": resolved}, errors=[], warnings=[])
+
+
+def _config(**commands):
+    return ProjectConfig(
+        version=1, work_items=WorkItemsConfig(provider="files"), companion_level="phase", commands=commands
+    )
+
+
+def _landed_run(project, **kwargs):
+    """A run whose phase exit is `landed`; returns `(landed result getter, run state)`."""
+    resolution = _resolution(exit=[LandedCriterion(type="landed")], **kwargs)
+    state = runs.start(resolution, "pb", project)
+    return (lambda: _criterion(resolution, project, state.run, "exit[0]")), state
+
+
+def _criterion(resolution, project, run_id, criterion_id):
+    report = evaluate_report(resolution, project, run_id, None)
+    return next(c for c in report.criteria if c.id == criterion_id)
+
+
+def _commit(tree, name, text, message="change"):
+    (tree / name).parent.mkdir(parents=True, exist_ok=True)
+    (tree / name).write_text(text)
+    git(tree, "add", "--", name)
+    git(tree, "commit", "-q", "-m", message)
+
+
+def test_landed_passes_for_a_fresh_run_whose_integration_branch_moved_only_in_the_engine_state(project):
+    result, _state = _landed_run(project)
+
+    assert result().status == "pass"
+    assert git(project, "log", "-1", "--format=%s").startswith("chore(ccpr)")  # the start commit is not on the run
+
+
+def test_landed_passes_when_the_integration_branch_is_merged_in(project):
+    result, state = _landed_run(project)
+    _commit(project, "other.txt", "other\n")
+    git(_wt(project, state.run), "merge", "-q", "--no-ff", "-m", "land", "refs/heads/main")
+
+    assert result().status == "pass"
+
+
+def test_landed_fails_when_the_integration_branch_moved_in_code_and_names_ccpr_runs_land(project):
+    result, state = _landed_run(project)
+    _commit(project, "other.txt", "other\n")
+
+    outcome = result()
+
+    assert outcome.status == "fail"
+    assert outcome.detail == (
+        f"the integration branch main has changes the run branch run/{state.run} lacks -- run "
+        "`ccpr runs land`, then the gate again"
+    )
+
+
+def test_landed_counts_a_commit_that_changes_code_and_state_together_as_moved(project):
+    result, _state = _landed_run(project)
+    _commit(project, ".ccpr-state/x.yml", "x\n")
+    (project / "mixed.txt").write_text("mixed\n")
+    (project / ".ccpr-state" / "y.yml").write_text("y\n")
+    commit_all(project, "state and code")
+
+    assert result().status == "fail"
+
+
+def test_landed_fails_for_a_protected_path_in_the_branch_diff_naming_commit_and_path(project):
+    result, state = _landed_run(project)
+    _commit(_wt(project, state.run), ".ccpr-local/recipes/x.md", "x\n", "touch it")
+    sha = git(_wt(project, state.run), "rev-parse", "HEAD").strip()
+
+    outcome = result()
+
+    assert outcome.status == "fail"
+    assert f"{sha[:7]} .ccpr-local/recipes/x.md" in outcome.detail
+    assert "only a human changes" in outcome.detail
+
+
+def test_landed_fails_while_a_merge_is_in_progress_in_the_worktree(project):
+    result, state = _landed_run(project)
+    _commit(_wt(project, state.run), "shared.txt", "run side\n")
+    _commit(project, "shared.txt", "main side\n")
+    merge = gitops.run_git(
+        ["git", "-C", str(_wt(project, state.run)), "merge", "--no-ff", "refs/heads/main"], capture_output=True
+    )
+    assert merge.returncode != 0
+    git(_wt(project, state.run), "checkout", "--ours", "shared.txt")  # a half-done resolution; the merge stays open
+
+    outcome = result()
+
+    assert outcome.status == "fail"
+    assert "a merge is in progress in" in outcome.detail
+    assert "commit --no-edit" in outcome.detail
+
+
+def test_landed_fails_for_a_run_without_a_worktree(project):
+    resolution = _resolution(worktree=False, exit=[LandedCriterion(type="landed")])
+    state = runs.start(resolution, "pb", project)
+
+    outcome = _criterion(resolution, project, state.run, "exit[0]")
+
+    assert outcome.status == "fail"
+    assert f"run {state.run} has no worktree, so there is nothing to land" in outcome.detail
+
+
+def test_landed_fails_when_the_range_cannot_be_determined(project):
+    result, _state = _landed_run(project)
+    git(project, "checkout", "-q", "--detach")
+
+    outcome = result()
+
+    assert outcome.status == "fail"
+    assert "detached HEAD" in outcome.detail
+
+
+def test_landed_fails_when_the_run_branch_is_missing(project):
+    result, state = _landed_run(project)
+    shutil.rmtree(_wt(project, state.run))
+    git(project, "worktree", "prune")
+    git(project, "branch", "-D", f"run/{state.run}")
+
+    outcome = result()
+
+    assert outcome.status == "fail"
+    assert f"the branch run/{state.run} of run {state.run} does not exist" in outcome.detail
+
+
+def test_landed_fails_when_the_worktree_directory_is_missing(project):
+    result, state = _landed_run(project)
+    shutil.rmtree(_wt(project, state.run))
+
+    outcome = result()
+
+    assert outcome.status == "fail"
+    assert f"the worktree {_wt(project, state.run)} of run {state.run} is missing" in outcome.detail
+
+
+def test_landed_is_an_error_never_a_pass_when_git_fails(project, monkeypatch):
+    result, _state = _landed_run(project)
+    real = gitops.run
+
+    def fail_the_comparison(repo_root, args, **kwargs):
+        if args[:1] == ["merge-base"]:
+            raise gitops.GitError("git merge-base failed")
+        return real(repo_root, args, **kwargs)
+
+    monkeypatch.setattr(gitops, "run", fail_the_comparison)
+
+    outcome = result()
+
+    assert outcome.status == "error"
+    assert "cannot tell whether the run is landed: git merge-base failed" in outcome.detail
+
+
+# -- implicit in the definition of done of a run in a worktree ---------------------------------------------------
+
+
+def _dod_run(project, *, worktree=True, dod=None):
+    resolution = _resolution(worktree=worktree, dod=dod)
+    state = runs.start(resolution, "pb", project)
+    flow.gate_passed(resolution, project, state.run)
+    return resolution, state
+
+
+def test_the_dod_of_a_run_in_a_worktree_gets_landed_after_its_declared_criteria(project):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+
+    report = gate.evaluate(resolution, project, state.run, _config(tests="true")).report
+
+    assert [(c.id, c.type) for c in report.criteria] == [("dod[0]", "command"), ("landed", "landed")]
+    assert [c.status for c in report.criteria] == ["pass", "pass"]
+
+
+def test_the_dod_of_a_run_in_a_worktree_without_declared_criteria_has_landed_alone(project):
+    resolution, state = _dod_run(project)
+
+    report = gate.evaluate(resolution, project, state.run, None).report
+
+    assert [(c.id, c.status) for c in report.criteria] == [("landed", "pass")]
+
+
+def test_the_dod_of_a_run_without_a_worktree_has_no_landed_criterion(project):
+    resolution, state = _dod_run(project, worktree=False, dod=[CommandCriterion(type="command", run="tests")])
+
+    report = gate.evaluate(resolution, project, state.run, _config(tests="true")).report
+
+    assert [c.id for c in report.criteria] == ["dod[0]"]
+
+
+def test_the_dod_fails_when_the_integration_branch_moved_after_the_landing(project):
+    resolution, state = _dod_run(project)
+    _commit(project, "other.txt", "other\n")
+
+    report = gate.evaluate(resolution, project, state.run, None).report
+
+    assert report.verdict == "failed"
+    assert [c.id for c in report.criteria if c.status == "fail"] == ["landed"]
+
+
+def test_list_criteria_names_landed_for_the_dod_of_a_run_in_a_worktree_only(project, tmp_path):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+
+    listed = gate.list_criteria(resolution, project, state.run, _config(tests="true"))
+
+    assert [(c.id, c.type) for c in listed] == [("dod[0]", "command"), ("landed", "landed")]

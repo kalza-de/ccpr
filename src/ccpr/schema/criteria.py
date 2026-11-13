@@ -153,6 +153,17 @@ class UnchangedCriterion:
         return pathspec_problems("paths", self.paths)
 
 
+@dataclass
+class LandedCriterion:
+    """Checks that a run in a worktree is ready to merge into the integration branch: the integration branch
+    has no change outside `.ccpr-state/` that the run branch lacks, no merge is in progress in the worktree
+    and the branch diff holds no protected path (see `ccpr.engine.landing`; `ccpr runs land` brings it about).
+    Fails, never passes, for a run without a worktree. Needs no work-item provider.
+    """
+
+    type: Literal["landed"]  # discriminator for the criteria union
+
+
 def pathspec_problems(field_name, paths):
     """Error strings for every entry of `paths` that is not a plain pathspec
     inside the project (empty, absolute, containing `..`, or starting with the
@@ -175,6 +186,7 @@ Criterion = (
     | InboxCriterion
     | SprintBranchCriterion
     | UnchangedCriterion
+    | LandedCriterion
 )
 
 
