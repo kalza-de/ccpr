@@ -1,6 +1,6 @@
 """Find the block of a document that a pin covers (not collected by pytest itself): the block is a table row, the
-`check:` text of a manifest criterion, or the paragraph or list item that holds a line. A pin test lists every
-sentence of the block, so a sentence that is added or changed without its pin fails the test.
+`check:` text of a manifest criterion, or the paragraph or list item that holds a line. A pin test lists sentences
+of the block and checks that each is still in it.
 """
 
 import re

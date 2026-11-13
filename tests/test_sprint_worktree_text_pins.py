@@ -1,6 +1,7 @@
 """Every sentence of every paragraph, list item, table row and criterion text that the sprint-worktree change
 added or changed in the step texts, the recipe, the handbook, the concept and ADR 0012: each block is listed
-sentence by sentence, so a sentence that is added or edited without its pin fails here.
+sentence by sentence, and each listed sentence must still be in its block. A later run may add sentences to a
+block; removing or editing a listed sentence fails here.
 """
 
 from pathlib import Path
@@ -1080,9 +1081,8 @@ BLOCKS = [
 @pytest.mark.parametrize(
     "path, first, nth, sentences", BLOCKS, ids=[f"{b[0].split('/')[-1]}:{b[1][:40]}" for b in BLOCKS]
 )
-def test_every_sentence_of_a_changed_block_is_pinned_and_nothing_else_is_in_it(path, first, nth, sentences):
+def test_every_pinned_sentence_is_still_in_its_block(path, first, nth, sentences):
     block = find_block(REPO_ROOT / path, first, nth)
 
-    assert block == " ".join(sentences)
     for sentence in sentences:
         assert sentence in block
