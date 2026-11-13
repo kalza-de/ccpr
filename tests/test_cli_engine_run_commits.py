@@ -110,11 +110,9 @@ def test_an_engine_command_commits_exactly_the_run_file_and_leaves_the_run_store
 
     _run_json(project_root, _commands_with_decision(project_root, command))
 
-    # `sprint start` first commits the sprint list it creates; `decide` on the sprint branch
-    # records the decision there and then adds the merge commit on the base branch
-    if event == "decision":
-        _assert_one_engine_commit(project_root, before, event, other_commits=1, run_commit="HEAD^2")
-        return
+    # `sprint start` first commits the sprint list it creates; `decide` of a sprint in its worktree merges the
+    # sprint branch first (nothing to merge here: it has no commit of its own) and records the decision on the
+    # base branch in one commit
     _assert_one_engine_commit(project_root, before, event, other_commits=1 if event == "sprint" else 0)
 
 

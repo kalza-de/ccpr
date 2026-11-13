@@ -3,6 +3,7 @@ human about the kept branch, the finished items and the tracker.
 """
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 from _cli_engine_test_helpers import run_ccpr
@@ -26,29 +27,36 @@ def _p5_with_a_passed_gate(tmp_path):
     return project_root, decision_id
 
 
+def _sprint_branch_of(project_root):
+    return (
+        f"sprint/{json.loads(run_ccpr(project_root, 'sprint', 'list', '--json').stdout)[0]['name'].replace(' ', '-')}"
+    )
+
+
 def test_decide_discard_sprint_says_what_was_kept_and_which_items_are_done(tmp_path):
     project_root, decision_id = _p5_with_a_passed_gate(tmp_path)
-    sprint_branch = _git_out(project_root, "branch", "--show-current")
-    base_tip = _git_out(project_root, "rev-parse", "main")
+    sprint_branch = _sprint_branch_of(project_root)
+    sprint_worktree = Path(json.loads(run_ccpr(project_root, "status", "--json").stdout)["sprint_worktree"])
     item = _item_id(project_root)
 
     result = run_ccpr(project_root, "decide", decision_id, "discard-sprint")
 
     assert result.returncode == 0, result.stderr
     out = result.stdout
+    assert "its worktree was removed and 'main' got only the decision commit" in out
     assert f"{sprint_branch} was kept; deleting it is up to you" in out
     assert "1 item(s) of the sprint already done in the tracker:" in out and item in out
-    assert "with the files provider these items live on " + sprint_branch in out
-    assert ".ccpr-state/sprints.yml stays on 'main'" in out
+    assert "with the files provider these items are committed on 'main' and keep their state" in out
+    assert f"removed worktree {sprint_worktree}" in out and f"kept branch {sprint_branch}" in out
     assert "youtrack" not in out
     assert _git_out(project_root, "branch", "--show-current") == "main"
-    assert _git_out(project_root, "rev-parse", "main") == base_tip
+    assert not sprint_worktree.exists()
     assert _git_out(project_root, "branch", "--list", sprint_branch).strip() != ""
 
 
-def test_decide_discard_sprint_json_names_the_branch_the_items_and_the_provider(tmp_path):
+def test_decide_discard_sprint_json_names_the_branch_the_items_the_provider_and_the_worktree(tmp_path):
     project_root, decision_id = _p5_with_a_passed_gate(tmp_path)
-    sprint_branch = _git_out(project_root, "branch", "--show-current")
+    sprint_branch = _sprint_branch_of(project_root)
     item = _item_id(project_root)
 
     result = run_ccpr(project_root, "decide", decision_id, "discard-sprint", "--json")
@@ -57,11 +65,12 @@ def test_decide_discard_sprint_json_names_the_branch_the_items_and_the_provider(
     payload = json.loads(result.stdout)
     discarded = payload["discarded"]
     assert discarded["branch"] == sprint_branch and discarded["base"] == "main"
-    assert discarded["branch_kept"] is True
+    assert discarded["branch_kept"] is True and discarded["worktree"] is True
     assert discarded["provider"] == "files"
     assert [entry["id"] for entry in discarded["done_items"]] == [item]
-    assert any("sprints.yml" in note for note in discarded["notes"])
+    assert any("keep their state" in note for note in discarded["notes"])
     assert not any("stay done in the tracker" in note for note in discarded["notes"])
+    assert payload["worktree_close"]["worktree_removed"] is True and payload["worktree_close"]["branch_kept"] is True
     assert "sprint_close" in payload and payload["sprint_close"] is None
 
 
@@ -106,17 +115,14 @@ def test_decide_discard_sprint_does_not_print_control_characters_of_tracker_text
     assert "\x1b" not in "\n".join(lines)
 
 
-def test_decide_on_the_base_branch_names_the_sprint_branch_and_says_to_check_it_out(tmp_path):
+def test_the_decision_of_a_sprint_in_its_worktree_is_found_on_the_base_branch(tmp_path):
     project_root, decision_id = _p5_with_a_passed_gate(tmp_path)
-    sprint_branch = _git_out(project_root, "branch", "--show-current")
-    _git_out(project_root, "checkout", "-q", "main")
+    assert _git_out(project_root, "branch", "--show-current") == "main"
 
     result = run_ccpr(project_root, "decide", decision_id, "discard-sprint")
 
-    assert result.returncode == 1
-    assert f"unknown decision {decision_id!r}" in result.stderr
-    assert f"git checkout {sprint_branch}" in result.stderr
-    assert _git_out(project_root, "branch", "--show-current") == "main"
+    assert result.returncode == 0, result.stderr
+    assert "unknown decision" not in result.stderr
 
 
 def _worktree_discard(done_items=()):

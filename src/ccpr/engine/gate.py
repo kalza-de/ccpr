@@ -20,6 +20,7 @@ from ..errors import EngineError
 import dataclasses
 import posixpath
 import re
+import shlex
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -1420,8 +1421,8 @@ def _refuse_unclean_sprint_decision(project_root, run_state, branch):
     if checked_out != base:
         where = "detached HEAD" if checked_out is None else f"the main checkout is on {checked_out!r}"
         raise flow.SprintMergeRefusedError(
-            f"{where}, not on {base!r}, the branch the sprint started from -- check it out (git checkout {base}), "
-            f"then decide again; {consequence}"
+            f"{where}, not on {base!r}, the branch the sprint started from -- check it out with "
+            f"`git -C {shlex.quote(str(project_root))} checkout {base}`, then decide again; {consequence}"
         )
     if gitops.has_uncommitted_changes(project_root):
         raise flow.SprintMergeRefusedError(

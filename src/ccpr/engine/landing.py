@@ -381,11 +381,11 @@ def _merge_failure_message(project_root, run_state, integration, error):
     conflicts = worktrees.conflicting_paths(project_root)
     cause = f"conflicts in {worktrees.list_paths(conflicts)}" if conflicts else str(error)
     aborted = _abort_merge(project_root)
-    then = "decide again" if run_state.sprint_worktree else "`ccpr gate` again"
+    again = "decide again" if run_state.sprint_worktree else "`ccpr gate` again"
     way_out = (
-        f"run `ccpr runs land` (it merges the integration branch into the run branch), then {then}"
+        f"run `ccpr runs land` (it merges the integration branch into the run branch), then {again}"
         if conflicts
-        else f"fix the cause, then {then}"
+        else f"fix the cause, then {'' if run_state.sprint_worktree else 'run '}{again}"
     )
     return (
         f"run {run_state.run} stays open: merging {worktrees.run_branch(run_state)} into {integration} failed: "

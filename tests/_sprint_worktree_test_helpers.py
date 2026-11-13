@@ -17,6 +17,9 @@ def sprint_config(setup=None):
 def started_sprint(tmp_path, *, setup=None, recipe="sprint-loop"):
     """`(project root, run id, sprint worktree)` of a run of `recipe` whose sprint `APP Sprint 1` was started."""
     root = make_project(tmp_path, config=sprint_config(setup))
+    (root / ".gitignore").write_text(".ccpr-state/workitems.lock\n")  # what `ccpr init` does
+    git(root, "add", "--", ".gitignore")
+    git(root, "commit", "-q", "-m", "ignore the work item lock")
     run_id = json.loads(_ok(run_ccpr(root, "runs", "start", recipe, "--json")).stdout)["run"]
     started = json.loads(_ok(run_ccpr(root, "sprint", "start", "--json")).stdout)
     assert "sprint_worktree" in started

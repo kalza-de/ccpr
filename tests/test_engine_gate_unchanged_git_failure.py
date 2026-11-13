@@ -36,6 +36,8 @@ def test_read_only_check_with_an_unusable_baseline_gives_an_error_result(project
         phase="review",
         read_only_baseline=SimpleNamespace(phase="review", tree=UNKNOWN_BASE),
         worktree=False,
+        sprint_worktree=False,
+        sprint=None,
         worktree_iteration_content_base=None,
     )
 
@@ -46,7 +48,12 @@ def test_read_only_check_with_an_unusable_baseline_gives_an_error_result(project
 
 def test_default_check_with_an_unusable_base_gives_an_error_result(project):
     run_state = SimpleNamespace(
-        iteration_base=None, iteration_content_base=UNKNOWN_BASE, worktree=False, worktree_iteration_content_base=None
+        iteration_base=None,
+        iteration_content_base=UNKNOWN_BASE,
+        worktree=False,
+        sprint_worktree=False,
+        sprint=None,
+        worktree_iteration_content_base=None,
     )
     entry = SimpleNamespace(manifest=SimpleNamespace(may_change=()))
 

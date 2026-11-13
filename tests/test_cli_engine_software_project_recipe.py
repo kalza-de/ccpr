@@ -10,7 +10,9 @@ regression in the shipped files themselves fails these tests.
 from ccpr.paths import data_root
 import json
 import subprocess
+from pathlib import Path
 
+from _run_worktree_test_helpers import run_named
 from _cli_engine_test_helpers import (
     REPO_ROOT,
     SHIPPED_DATA_ROOT,
@@ -580,15 +582,23 @@ def _start_sprint_with_item(project_root, state="done"):
 
 
 def _write_holistic_report(project_root):
+    """The report of the holistic review: for a sprint in its worktree its range is the `review_range` of
+    `ccpr status` (`base_commit` the fork point, `reviewed_head` the sprint branch tip), else `iteration_base..HEAD`.
+    """
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    head = subprocess.run(
-        ["git", "rev-parse", "HEAD"], cwd=project_root, capture_output=True, text=True, check=True
-    ).stdout.strip()
+    if "sprint_worktree" in status:
+        head_ref, base = (
+            status["review_range"]["head"],
+            _git_out(project_root, "merge-base", status["review_range"]["base"], status["review_range"]["head"]),
+        )
+    else:
+        head_ref, base = "HEAD", status["iteration_base"]
+    head = _git_out(project_root, "rev-parse", head_ref)
     path = project_root / f"docs/reviews/{status['run']}-{status['phase']}-{status['iteration']}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     sections = "\n\n".join(f"### {s}\n\ncontent." for s in ("Critical", "Important", "Notes", "Verdict"))
     path.write_text(
-        f"---\nbase_commit: {status['iteration_base']}\nreviewed_head: {head}\nverdict: passed\n---\n{sections}\n",
+        f"---\nbase_commit: {base}\nreviewed_head: {head}\nverdict: passed\n---\n{sections}\n",
         encoding="utf-8",
     )
 
@@ -597,10 +607,20 @@ def _git_out(project_root, *args):
     return subprocess.run(["git", *args], cwd=project_root, capture_output=True, text=True, check=True).stdout.strip()
 
 
+def _build_something_in_the_sprint_worktree(project_root):
+    """What a merged item leaves: a commit on the sprint branch, in the sprint worktree."""
+    status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
+    worktree = Path(status["sprint_worktree"])
+    (worktree / "built-in-the-sprint.txt").write_text("built\n", encoding="utf-8")
+    _git_out(worktree, "add", "built-in-the-sprint.txt")
+    _git_out(worktree, "commit", "-q", "-m", "feat: built in the sprint")
+
+
 def _prepare_p5_gate(project_root, item_state="done"):
     _write_sprint(project_root)
     commit_all(project_root, "sprint proposal")  # `ccpr sprint start` needs a clean checkout
     _start_sprint_with_item(project_root, item_state)
+    _build_something_in_the_sprint_worktree(project_root)
     _steps_done(project_root, P5_STEPS)
     _write_retro(project_root)
     _write_holistic_report(project_root)
@@ -672,10 +692,10 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "--state done" not in close, "done comes from `ccpr item accept` during build"
     assert "depends_on" in plan and "Open Questions" in plan
     # the rules that keep the engine's commits on main and the worktree's state copy unused
-    assert "integration branch (the sprint branch `sprint/<name>` during a sprint)" in build
+    assert "stays on its base branch (`sprint_base` in `ccpr runs --json`, usually `main`)" in build
     assert "subagents never run `ccpr`" in build
     assert (
-        "git -C <project root> diff --name-only <integration-branch>...item/<id>" in build
+        "git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>" in build
         and "protected-path check" in build
     )
     assert "finds the project root through the git common directory" in build
@@ -683,7 +703,7 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "apart from `.claude/agent-memory/`" in build
     assert "stop the whole step" in build and "failed `ccpr` write" in build
     assert "separate rejection counter" in build and "is not reset by a rejection" in build
-    assert 'git -C <project root> merge --no-ff -m "' in build
+    assert 'git -C <sprint worktree> merge --no-ff -m "' in build
     assert "git -C <project root> worktree remove --force" in build
     assert "One item per session" in build and "no item was built" in build
     assert "item/<id>" in build
@@ -706,23 +726,25 @@ def test_the_implement_and_review_steps_are_gone_and_build_is_the_one_unattended
     assert unattended == ["p5-sprint/build.md"]
 
 
-def test_software_project_p5_decide_off_the_sprint_branch_is_refused_with_the_way_out(tmp_path):
+def test_software_project_p5_decide_off_the_base_branch_is_refused_with_the_way_out(tmp_path):
     project_root = _make_real_project(tmp_path)
     _walk_into_p5(project_root)
     _prepare_p5_gate(project_root)
     assert _judge_p5(project_root).returncode == 0
     decision_id = json.loads(run_ccpr(project_root, "status", "--json").stdout)["decisions_open"][0]
-    sprint_branch = _git_out(project_root, "branch", "--show-current")
+    assert _git_out(project_root, "branch", "--show-current") == "main"  # the sprint is in its worktree
     _git_out(project_root, "checkout", "-q", "--detach")
     head_before = _git_out(project_root, "rev-parse", "HEAD")
 
     result = run_ccpr(project_root, "decide", decision_id, "next-iteration")
 
     assert result.returncode == 1
-    assert "detached HEAD" in result.stderr
-    assert f"git checkout {sprint_branch}" in result.stderr
+    assert "detached HEAD, not on 'main', the branch the sprint started from" in result.stderr
+    assert f"check it out with `git -C {project_root} checkout main`, then decide again" in result.stderr
     assert _git_out(project_root, "rev-parse", "HEAD") == head_before
     assert _git_out(project_root, "status", "--porcelain") == ""
+    assert run_named(result.stderr, "checkout main").returncode == 0  # the way out, as printed
+    assert run_ccpr(project_root, "decide", decision_id, "next-iteration").returncode == 0
 
 
 def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_report(tmp_path):
@@ -732,11 +754,15 @@ def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_rep
     first = json.loads(run_ccpr(project_root, "sprint", "list", "--json").stdout)[0]["name"]
     assert _judge_p5(project_root).returncode == 0
     before = json.loads(run_ccpr(project_root, "status", "--json").stdout)
-    on_sprint_branch = _git_out(project_root, "branch", "--show-current")
-    assert on_sprint_branch.startswith("sprint/")
-    assert run_ccpr(project_root, "decide", before["decisions_open"][0], "next-iteration").returncode == 0
-    assert _git_out(project_root, "branch", "--show-current") != on_sprint_branch
-    assert len(_git_out(project_root, "rev-list", "--parents", "-n", "1", "HEAD").split()) == 3  # a merge commit
+    sprint_worktree = Path(before["sprint_worktree"])
+    assert _git_out(project_root, "branch", "--show-current") == "main"
+    assert sprint_worktree.is_dir() and _git_out(sprint_worktree, "branch", "--show-current").startswith("sprint/")
+    decided = run_ccpr(project_root, "decide", before["decisions_open"][0], "next-iteration")
+    assert decided.returncode == 0, decided.stderr
+    assert "removed worktree" in decided.stdout and "deleted branch sprint/" in decided.stdout
+    assert _git_out(project_root, "branch", "--show-current") == "main"
+    assert not sprint_worktree.exists()
+    assert _git_out(project_root, "log", "--merges", "-1", "--format=%s").startswith("Merge branch 'sprint/")
 
     second = run_ccpr(project_root, "sprint", "start", "--json")
 

@@ -40,9 +40,7 @@ def test_a_sprint_whose_base_moved_has_a_range_without_the_commit_the_landing_br
 
     commits = git(root, "log", "--format=%H", f"{review_range['base']}..{review_range['head']}").split()
     assert own in commits and moved not in commits
-    assert git(root, "diff", "--name-only", f"{review_range['base']}...{review_range['head']}").split() == [
-        "built.txt"
-    ]
+    assert git(root, "diff", "--name-only", f"{review_range['base']}...{review_range['head']}").split() == ["built.txt"]
 
 
 def test_ccpr_runs_land_prints_the_sprint_worktree_and_the_merge_in_plain_text(tmp_path):

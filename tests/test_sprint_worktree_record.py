@@ -99,3 +99,26 @@ def test_status_text_names_the_sprint_worktree_of_a_run_that_has_one(tmp_path):
     root, run_id, result = _status_of_a_run_with_the_record(tmp_path)
 
     assert f"sprint worktree: {worktrees.run_worktree_path(root, run_id)}" in result.stdout
+
+
+def test_runs_json_names_the_sprint_worktree_of_a_run_whose_sprint_is_in_one(tmp_path):
+    from _sprint_worktree_test_helpers import started_sprint
+    from _cli_engine_test_helpers import run_ccpr
+
+    root, run_id, wt = started_sprint(tmp_path)
+
+    [listed] = json.loads(run_ccpr(root, "runs", "--json").stdout)["open"]
+
+    assert listed["run"] == run_id and listed["sprint_worktree"] == str(wt.resolve())
+    assert "worktree" not in listed
+
+
+def test_runs_json_has_no_sprint_worktree_key_for_a_run_without_a_started_sprint(tmp_path):
+    from _cli_engine_test_helpers import make_project, run_ccpr
+
+    root = make_project(tmp_path)
+    run_ccpr(root, "runs", "start", "sprint-loop")
+
+    [listed] = json.loads(run_ccpr(root, "runs", "--json").stdout)["open"]
+
+    assert "sprint_worktree" not in listed

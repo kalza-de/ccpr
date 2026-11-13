@@ -265,7 +265,7 @@ SUBCOMMANDS = (
     ),
     context.Subcommand(
         "land",
-        "merge the integration branch into the run branch in the run's worktree when it moved in code (a run in a worktree)",
+        "merge the integration branch into the run branch (`run/<run id>`, or `sprint/<name>` of a sprint in its worktree) in the run's worktree when it moved in code",
         context.add_global_flags,
         _run_land,
     ),

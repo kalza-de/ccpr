@@ -417,8 +417,8 @@ def test_an_abort_closes_the_run_removes_the_sprint_worktree_and_keeps_the_branc
 @pytest.mark.parametrize(
     "prepare, fragment",
     [
-        (_detach, "check it out (git checkout main), then decide again"),
-        (_other_branch, "check it out (git checkout main), then decide again"),
+        (_detach, "`git -C {root} checkout main`, then decide again"),
+        (_other_branch, "`git -C {root} checkout main`, then decide again"),
         (_dirty_main, "commit or stash them first, then decide again"),
         (_dirty_worktree, "or discard them, then decide again"),
     ],
@@ -428,7 +428,7 @@ def test_the_refusal_names_the_way_out_and_it_works(project, prepare, fragment):
     resolution, run_id, decision_id = _sprint_run(project)
     prepare(project, run_id)
 
-    with pytest.raises(flow.SprintMergeRefusedError, match=re.escape(fragment)):
+    with pytest.raises(flow.SprintMergeRefusedError, match=re.escape(fragment.replace("{root}", str(project)))):
         _decide(resolution, project, run_id, decision_id, "next-iteration")
     (project / "README.md").write_text("project\n")  # the way out: the checkout is clean again ...
     if gitops.current_branch(project) != "main":
