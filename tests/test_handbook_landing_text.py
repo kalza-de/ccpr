@@ -104,9 +104,14 @@ SECTIONS["land"] = (
         ),
         (
             "The check runs again after the merge, and a resolution that touches a protected path is refused with the merge "
-            "commit left on the branch; the message names the `git reset --hard` that undoes it.",
+            "commit left on the branch; the message names the `git reset --keep` that undoes it when the merge commit is the "
+            "tip of the run branch.",
             "test_engine_landing.py::test_a_protected_change_that_only_shows_after_the_merge_is_refused_and_the_merge_stays"
-            f" + {LAND}::test_a_conflict_resolution_that_touches_a_protected_path_is_refused_and_its_way_out_works",
+            f" + {LAND}::test_a_conflict_resolution_that_touches_a_protected_path_is_refused_and_its_way_out_works"
+            " + test_engine_gate_landed.py::"
+            "test_landed_names_reset_keep_for_a_merge_that_touches_a_protected_path_and_the_way_out_clears_it"
+            " + test_engine_gate_landed.py::"
+            "test_the_reset_keep_way_out_refuses_and_keeps_an_uncommitted_change_to_a_file_it_would_touch",
         ),
         (
             "- A conflict leaves the merge open in the worktree and exits `1`. The message names the conflicting files and "

@@ -200,7 +200,7 @@ def test_land_lists_every_protected_commit_and_path(tmp_path):
     result = land(root)
 
     assert f"{second[:7]} .claude/rules/x.md, {first[:7]} ccpr.config.yml" in result.stderr  # newest first, as git logs
-    assert "reset --hard" not in result.stderr  # no merge commit among them
+    assert "reset --keep" not in result.stderr  # no merge commit among them
 
 
 def test_land_lets_a_change_under_the_agent_memory_pass(tmp_path):
@@ -242,8 +242,9 @@ def test_a_conflict_resolution_that_touches_a_protected_path_is_refused_and_its_
     assert refused.returncode == 1
     assert f"{merge[:7]} ccpr.config.yml" in refused.stderr
     assert "shared.txt" not in refused.stderr.split("only a human changes:")[1].split(" -- ")[0]
-    assert f"the merge commit {merge[:7]} is undone with" in refused.stderr
-    assert run_named(refused.stderr, "reset --hard").returncode == 0
+    assert f"if the merge commit {merge[:7]} is the tip of run/{run_id}, it is undone with" in refused.stderr
+    assert "reset --hard" not in refused.stderr
+    assert run_named(refused.stderr, "reset --keep").returncode == 0
     assert _head(worktree) == git(worktree, "rev-parse", f"{merge}^1").strip()
     assert "conflicts in shared.txt" in land(root).stderr  # the way out leads back to the conflict, resolved again
 

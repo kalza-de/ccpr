@@ -180,8 +180,8 @@ def _protected_reason(path, run_state, found):
     listing = ", ".join(f"{sha[:_SHORT_SHA]} {sanitize_for_terminal(changed)}" for sha, changed, _merge in found)
     merge = next((sha for sha, _changed, is_merge in found if is_merge), None)
     undo = (
-        f"; the merge commit {merge[:_SHORT_SHA]} is undone with `git -C {_quoted(path)} reset --hard {merge}^1`, "
-        "to resolve the conflict again without them"
+        f"; if the merge commit {merge[:_SHORT_SHA]} is the tip of {run_branch(run_state)}, it is undone with "
+        f"`git -C {_quoted(path)} reset --keep {merge}^1`, to resolve the conflict again without them"
         if merge
         else ""
     )

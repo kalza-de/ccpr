@@ -14,6 +14,7 @@ from ccpr.schema.phase import PhaseManifest
 from ccpr.schema.recipe import MilestonePolicy, PhaseEntry, Recipe, WorkItemPolicy
 
 from _engine_test_helpers import commit_all, evaluate_report, git, init_repo
+from _run_worktree_test_helpers import run_named
 
 
 @pytest.fixture
@@ -125,6 +126,49 @@ def test_landed_fails_for_a_protected_path_in_the_branch_diff_naming_commit_and_
     assert outcome.status == "fail"
     assert f"{sha[:7]} .ccpr-local/recipes/x.md" in outcome.detail
     assert "only a human changes" in outcome.detail
+
+
+def _merge_that_changes_the_config(project, run_id):
+    """Merge main into the run branch and change `ccpr.config.yml` in the merge commit; returns that commit."""
+    tree = _wt(project, run_id)
+    _commit(project, "other.txt", "other\n", "main moves")
+    git(tree, "merge", "-q", "--no-commit", "--no-ff", "main")
+    (tree / "ccpr.config.yml").write_text("version: 1\nextra: 1\n")
+    git(tree, "add", "ccpr.config.yml")
+    git(tree, "commit", "-q", "--no-edit")
+    return git(tree, "rev-parse", "HEAD").strip()
+
+
+def test_landed_names_reset_keep_for_a_merge_that_touches_a_protected_path_and_the_way_out_clears_it(project):
+    result, state = _landed_run(project)
+    merge = _merge_that_changes_the_config(project, state.run)
+
+    refused = result()
+
+    assert refused.status == "fail"
+    assert f"{merge[:7]} ccpr.config.yml" in refused.detail
+    assert (
+        f"; if the merge commit {merge[:7]} is the tip of run/{state.run}, it is undone with "
+        f"`git -C {_wt(project, state.run)} reset --keep {merge}^1`, to resolve the conflict again without them"
+    ) in refused.detail
+    assert "reset --hard" not in refused.detail
+    assert run_named(refused.detail, "reset --keep").returncode == 0
+    assert git(_wt(project, state.run), "rev-parse", "HEAD").strip() == git(project, "rev-parse", f"{merge}^1").strip()
+    assert "only a human changes" not in (result().detail or "")
+
+
+def test_the_reset_keep_way_out_refuses_and_keeps_an_uncommitted_change_to_a_file_it_would_touch(project):
+    result, state = _landed_run(project)
+    tree = _wt(project, state.run)
+    merge = _merge_that_changes_the_config(project, state.run)
+    detail = result().detail
+    (tree / "ccpr.config.yml").write_text("version: 1\nuncommitted: 1\n")
+
+    refused = run_named(detail, "reset --keep")
+
+    assert refused.returncode != 0
+    assert (tree / "ccpr.config.yml").read_text() == "version: 1\nuncommitted: 1\n"
+    assert git(tree, "rev-parse", "HEAD").strip() == merge
 
 
 def test_landed_fails_while_a_merge_is_in_progress_in_the_worktree(project):

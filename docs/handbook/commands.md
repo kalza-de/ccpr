@@ -676,7 +676,7 @@ git is busy in the main checkout.
   `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit that is not an engine commit (`chore(ccpr): ...`) nor in
   the resolution of a merge; the message lists each `<short sha> <path>`. The check runs again after the merge, and a
   resolution that touches a protected path is refused with the merge commit left on the branch; the message names the
-  `git reset --hard` that undoes it.
+  `git reset --keep` that undoes it when the merge commit is the tip of the run branch.
 - A conflict leaves the merge open in the worktree and exits `1`. The message names the conflicting files and the way
   out: resolve them there, `git -C <worktree> add <files>`, `git -C <worktree> commit --no-edit`, then run the command
   again, or give up with `git -C <worktree> merge --abort`. With `--json` the result is still printed, with `conflicts`
