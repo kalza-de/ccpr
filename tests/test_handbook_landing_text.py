@@ -69,6 +69,13 @@ SECTIONS["land"] = (
             MERGED,
         ),
         (
+            "- For a run whose sprint lives in its worktree the same happens with `sprint/<name>` in the sprint worktree: it "
+            "brings the base branch into the sprint branch, with the message `Merge branch '<base>' into sprint/<name>`, "
+            "and the output names that worktree. `close-stories` runs it for the sprint.",
+            "test_engine_sprint_landing.py::test_land_merges_the_base_branch_into_the_sprint_branch_in_the_sprint_worktree"
+            " + test_cli_sprint_worktree_range.py::test_ccpr_runs_land_prints_the_sprint_worktree_and_the_merge_in_plain_text",
+        ),
+        (
             "Otherwise it merges nothing, because the engine's own state commits on the integration branch need no merge.",
             f"{LAND}::test_land_does_not_merge_when_the_integration_branch_moved_only_in_the_engine_state",
         ),
