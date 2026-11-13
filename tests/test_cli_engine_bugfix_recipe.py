@@ -28,7 +28,7 @@ from _bugfix_recipe_test_helpers import (
     write_sections,
 )
 from _cli_engine_test_helpers import git, run_ccpr, run_step_done
-from _run_worktree_test_helpers import commit_file, worktree_of
+from _run_worktree_test_helpers import branches, commit_file, worktree_of
 
 from ccpr.paths import data_root
 from ccpr.resolver import resolve
@@ -137,6 +137,14 @@ def test_bugfix_recipe_retro_gate_fails_without_the_report(tmp_path):
     assert [c["type"] for c in failing] == ["artifact"]
 
 
+def _assert_closed_like_an_abandon(project_root, run_id, gate_report):
+    """The worktree is removed (it was clean), `run/<run id>` stays and its delete command is named."""
+    assert not worktree_of(project_root, run_id).exists()
+    assert f"run/{run_id}" in branches(project_root)
+    assert gate_report["worktree_close"]["branch_kept"] is True
+    assert gate_report["worktree_close"]["delete_branch"].endswith(f" branch -D run/{run_id}")
+
+
 def test_bugfix_recipe_change_request_outcome_ends_the_run(tmp_path):
     project_root = make_real_project(tmp_path)
 
@@ -160,6 +168,7 @@ def test_bugfix_recipe_change_request_outcome_ends_the_run(tmp_path):
     assert gate_report["closed"] is True
     assert gate_report["result"] == "change-request"
     assert gate_report["handoff"] is None
+    _assert_closed_like_an_abandon(project_root, run_id, gate_report)
 
     runs_list = run_ccpr(project_root, "runs", "--json")
     assert json.loads(runs_list.stdout)["open"] == []
@@ -185,6 +194,7 @@ def test_bugfix_recipe_not_reproducible_outcome_ends_the_run(tmp_path):
     assert gate_report["closed"] is True
     assert gate_report["result"] == "rejected"
     assert gate_report["handoff"] is None
+    _assert_closed_like_an_abandon(project_root, run_id, gate_report)
 
     runs_list = run_ccpr(project_root, "runs", "--json")
     assert json.loads(runs_list.stdout)["open"] == []

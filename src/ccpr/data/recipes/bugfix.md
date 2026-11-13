@@ -43,11 +43,14 @@ dod:
 # Bugfix recipe
 
 Fix a single, already-known bug outside a project's own planning flow
--- something found ad hoc, not a story already on a sprint. Four
+-- something found ad hoc, not a story already on a sprint. Five
 phases: `triage` reproduces and classifies it, `fix` builds a
 test-first regression test plus the minimal change, `review` gets it
-reviewed and any findings resolved, `retro` closes the run out
-(the shipped library phase -- see `phases/retro/manifest.md`).
+reviewed and any findings resolved, `retro` reflects on the run
+(the shipped library phase -- see `phases/retro/manifest.md`), and
+`landing` brings the integration branch into the run's branch before the
+definition of done (also a shipped library phase -- see
+`phases/landing/manifest.md`).
 
 ## Rules
 
@@ -61,9 +64,11 @@ reviewed and any findings resolved, `retro` closes the run out
   Anything broader -- a refactor, an unrelated cleanup, a second bug
   noticed along the way -- becomes its own work item, not part of this
   run. `fix`'s own exit criterion checks scope, not just correctness.
-- **The recipe ends with the reviewed fix, committed on the checked-out
-  branch.** No phase of this recipe creates a branch or merges one.
-  Deployment happens the project's usual way, outside this recipe --
+- **The recipe ends with the reviewed fix, merged into the integration
+  branch.** The run builds in its own git worktree on the branch
+  `run/<run id>` (`worktree: true`). The definition of done passing
+  merges that branch into the integration branch with a merge commit,
+  removes the worktree and deletes the branch. Deployment happens the project's usual way, outside this recipe --
   there is no deploy phase here.
 - **Prefer fixing a planned bug where it's already planned.** If the
   bug being reported is already a story or item in an open sprint of a
@@ -94,3 +99,19 @@ early `end:...` outcome (`change_request`/`not_reproducible` below) --
 (`end:change-request` / `end:rejected`) -- there is no path back to
 `triage` from later in the run: a passed gate moves the run only to
 the next phase in the recipe's own `phases` list.
+
+## The worktree
+
+The code and the tests of `fix` and `review` live in the run's
+worktree, `<project>.worktrees/<run id>`; the `tests` command of the
+`fix` exit and of the definition of done runs there. `tests`, `lint` and
+`commands.setup` must therefore leave only git-ignored output in the
+worktree: any other new file makes the definition of done's implicit
+`landed` criterion fail. A project without `commands.setup` gets a
+warning at `ccpr runs start`, because the worktree has no environment of
+its own.
+
+A run that ends at `triage` (`change_request`, `not_reproducible`) is
+closed like `ccpr runs abandon`: the worktree is removed unless it holds
+uncommitted work, and the branch `run/<run id>` stays, with its delete
+command named in the output.

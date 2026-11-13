@@ -14,8 +14,10 @@ from _bugfix_recipe_test_helpers import (
     reach_dod_due,
     reach_fix_phase,
     reach_retro_phase,
+    judge,
+    write_sections,
 )
-from _cli_engine_test_helpers import git, run_ccpr
+from _cli_engine_test_helpers import git, run_ccpr, run_step_done
 from _run_worktree_test_helpers import branches, commit_file, commits, worktree_of
 
 REGRESSION_TEST = "def test_the_bug_is_gone():\n    assert 1 + 1 == 2\n"
@@ -52,6 +54,7 @@ def test_a_bugfix_run_reaches_its_dod_in_the_worktree_and_closes_with_a_merge_co
     finish_landing_phase(root)
     own = git(tree, "rev-parse", "HEAD").strip()
     before = git(root, "rev-parse", "HEAD").strip()
+    assert set(log.read_text(encoding="utf-8").splitlines()) == {str(tree.resolve())}
     log.write_text("", encoding="utf-8")
 
     closed = run_ccpr(root, *DOD_ARGS)
@@ -109,3 +112,34 @@ def test_output_of_the_tests_command_that_git_ignores_leaves_the_dod_passing(tmp
     assert gate.returncode == 0, gate.stdout
     assert not worktree_of(root, run_id).exists()
     assert f"run/{run_id}" not in branches(root)
+
+
+def test_a_bugfix_run_ended_at_triage_with_uncommitted_work_in_the_worktree_leaves_the_worktree_and_names_it(tmp_path):
+    root = make_real_project(tmp_path)
+    run_id = _start(root)
+    tree = worktree_of(root, run_id)
+    (tree / "scratch.txt").write_text("not committed\n", encoding="utf-8")
+    write_sections(root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
+    assert run_step_done(root, "reproduce").returncode == 0
+    assert run_ccpr(root, "outcome", "not_reproducible").returncode == 0
+
+    gate = judge(root, "exit[1]")
+
+    assert gate.returncode == 0, gate.stdout
+    closed = json.loads(gate.stdout)["worktree_close"]
+    assert closed["worktree_removed"] is False and closed["left"]
+    assert tree.is_dir() and f"run/{run_id}" in branches(root)
+
+
+def test_runs_start_of_bugfix_in_a_project_without_commands_setup_warns_about_the_environment(tmp_path):
+    root = make_real_project(tmp_path)
+
+    started = run_ccpr(root, "runs", "start", "bugfix", "--json")
+
+    assert started.returncode == 0, started.stderr
+    run_id = json.loads(started.stdout)["run"]
+    assert json.loads(started.stdout)["warning"] == (
+        f"the worktree {worktree_of(root, run_id)} has no environment of its own: this project has no "
+        "commands.setup -- if its tests need one (e.g. a virtual environment), add commands.setup with "
+        "`ccpr config write`"
+    )
