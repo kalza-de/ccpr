@@ -81,11 +81,19 @@ def test_an_item_branch_checked_out_in_the_main_checkout_is_refused(repo):
         worktrees.review_range(repo, _state(worktree=True))
 
 
+def test_a_sprint_branch_checked_out_in_the_main_checkout_is_refused_for_a_run_in_its_own_worktree(repo):
+    git(repo, "checkout", "-q", "-b", "sprint/APP-Sprint-1")
+
+    with pytest.raises(gitops.SprintBranchCheckedOutError):
+        worktrees.review_range(repo, _state(worktree=True))
+
+
 @pytest.mark.parametrize(
     ("setup", "error"),
     [
         (["checkout", "-q", "--detach"], worktrees.WorktreeError),
         (["checkout", "-q", "run/r1"], gitops.RunBranchCheckedOutError),
+        (["checkout", "-q", "-b", "sprint/APP-Sprint-1"], gitops.SprintBranchCheckedOutError),
         (["checkout", "-q", "-b", "item/IC-1"], gitops.ItemBranchCheckedOutError),
     ],
 )
