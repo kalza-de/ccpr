@@ -223,6 +223,28 @@ def test_a_sprint_merge_that_conflicts_is_aborted_and_names_the_way_out_of_a_dec
     assert not (root / ".git" / "MERGE_HEAD").exists()
 
 
+def test_a_sprint_merge_that_fails_without_a_conflict_says_to_fix_the_cause_then_decide_again(tmp_path, monkeypatch):
+    root, run_id, wt, run_state = _sprint(tmp_path)
+    commit_file(wt, "sprint.txt", "built\n")
+    run_file_before = runs.load_run(root, run_id)
+
+    def failing_merge(*_args, **_kwargs):
+        raise gitops.GitError("merge exploded")
+
+    monkeypatch.setattr(gitops, "merge_no_ff", failing_merge)
+
+    with pytest.raises(landing.RunMergeError) as refusal:
+        landing.merge_run_branch(root, run_state)
+
+    message = str(refusal.value)
+    assert message == (
+        f"run {run_id} stays open: merging {SPRINT_BRANCH} into main failed: merge exploded; nothing was merged "
+        "-- fix the cause, then decide again"
+    )
+    assert "run decide again" not in message and "ccpr gate" not in message
+    assert runs.load_run(root, run_id) == run_file_before
+
+
 def test_closing_the_worktree_after_the_merge_removes_it_and_deletes_the_merged_sprint_branch(tmp_path):
     root, _run_id, wt, run_state = _sprint(tmp_path)
     commit_file(wt, "sprint.txt", "built\n")
