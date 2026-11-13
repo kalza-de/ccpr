@@ -261,7 +261,7 @@ def _declared_outputs(entry, run_state, step_id):
     return _expanded(declared, run_state)
 
 
-def _phase_outputs(entry, run_state):
+def phase_outputs(entry, run_state):
     """What the phase produces: its manifest's `outputs:` plus those of its
     steps (a phase document is often declared at only one of the two levels), expanded.
     """
@@ -307,7 +307,7 @@ def _commit_step_outputs(entry, project_root, run_state, step_id):
 
 
 def _present_phase_outputs(entry, project_root, run_state):
-    return [out for out in _phase_outputs(entry, run_state) if os.path.lexists(Path(project_root) / out)]
+    return [out for out in phase_outputs(entry, run_state) if os.path.lexists(Path(project_root) / out)]
 
 
 def phase_output_problems(entry, project_root, run_state):

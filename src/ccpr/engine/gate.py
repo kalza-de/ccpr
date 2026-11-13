@@ -231,19 +231,21 @@ def _stale_paths(project_root, reviewed_head, report_path, target="HEAD"):
 
 def _fresh_head_target(run_state):
     """`(ref, label)` of what a report's `reviewed_head` must be current against: the project's HEAD,
-    or for a run in a worktree the tip of its run branch, where the reviewed code lives.
+    or for a run in a worktree the tip of its branch (`worktrees.run_branch`: the run branch, or the sprint
+    branch while the sprint worktree exists), where the reviewed code lives.
     """
-    if run_state is not None and run_state.worktree:
-        branch = f"{gitops.RUN_BRANCH_PREFIX}{run_state.run}"
-        return f"refs/heads/{branch}", f"the run branch {branch}"
-    return "HEAD", "the project's HEAD"
+    branch = None if run_state is None else worktrees.run_branch(run_state)
+    if branch is None:
+        return "HEAD", "the project's HEAD"
+    kind = "run" if run_state.worktree else "sprint"
+    return f"refs/heads/{branch}", f"the {kind} branch {branch}"
 
 
 def _check_fresh_head(text, project_root, report_path, run_state=None):
     """`None` if `text`'s frontmatter has a `reviewed_head` that is still
     current, else the reason it isn't. `reviewed_head` must be a full sha
     (`_FULL_SHA_RE` rejects an abbreviated value). It is current if it equals
-    the target (`_fresh_head_target`: HEAD, or a worktree run's branch), or is
+    the target (`_fresh_head_target`: HEAD, or the branch of a run's worktree), or is
     an ancestor of it and every path changed since is under
     `.ccpr-state/` or is the report itself (`report_path`, repo-relative) --
     a failed gate attempt commits engine state, and the report may be
@@ -332,12 +334,11 @@ def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, ru
 
 
 def _command_root(project_root, run_state):
-    """Where a command criterion runs: the run's worktree for a run in one, else the project.
-    The configuration is read from the main checkout either way.
+    """Where a command criterion runs: the run's worktree (its own, or its sprint's) for a run in one, else the
+    project. The configuration is read from the main checkout either way.
     """
-    if run_state is not None and run_state.worktree:
-        return worktrees.run_worktree_path(project_root, run_state.run)
-    return project_root
+    checkout = None if run_state is None else worktrees.run_checkout(project_root, run_state)
+    return project_root if checkout is None else checkout.path
 
 
 def _evaluate_command(criterion_id, criterion, project_root, config):
@@ -372,6 +373,7 @@ def _evaluate_criterion(
     run_state=None,
     workitems_provider=None,
     scope=None,
+    entry=None,
 ):
     if isinstance(criterion, ArtifactCriterion):
         return _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=run_state)
@@ -382,7 +384,7 @@ def _evaluate_criterion(
     if isinstance(criterion, InboxCriterion):
         return _evaluate_inbox(criterion_id, project_root)
     if isinstance(criterion, SprintBranchCriterion):
-        return _evaluate_sprint_branch(criterion_id, project_root, run_state)
+        return _evaluate_sprint_branch(criterion_id, project_root, run_state, entry)
     if isinstance(criterion, LandedCriterion):
         return _evaluate_landed(criterion_id, project_root, run_state)
     if isinstance(criterion, UnchangedCriterion):
@@ -466,11 +468,11 @@ def _evaluate_unchanged_in_trees(
     detail that is not a pass; a run without one gets the main checkout's result as it is.
     """
     in_main = _evaluate_unchanged(criterion_id, criterion_type, main_base, paths, project_root, excluding)
-    if not run_state.worktree:
+    checkout = worktrees.run_checkout(project_root, run_state)
+    if checkout is None:
         return in_main
-    worktree_root = worktrees.run_worktree_path(project_root, run_state.run)
     in_worktree = _evaluate_unchanged(
-        criterion_id, criterion_type, worktree_base, paths, worktree_root, excluding, worktree_merged_from
+        criterion_id, criterion_type, worktree_base, paths, checkout.path, excluding, worktree_merged_from
     )
     not_passed = [
         (tree, r) for tree, r in ((_MAIN_CHECKOUT, in_main), (_RUN_WORKTREE, in_worktree)) if r.status != "pass"
@@ -488,7 +490,8 @@ def _evaluate_default_unchanged(run_state, entry, project_root):
     merge brings in, and a change of the run's own is refused by `landed`.
     """
     main_base, worktree_base = _unchanged_bases(run_state, "phase")
-    merged_from = landing.brought_in_integration(project_root, run_state) if run_state.worktree else None
+    in_a_worktree = worktrees.run_checkout(project_root, run_state) is not None
+    merged_from = landing.brought_in_integration(project_root, run_state) if in_a_worktree else None
     return _evaluate_unchanged_in_trees(
         run_state,
         _DEFAULT_UNCHANGED_ID,
@@ -541,10 +544,13 @@ def _evaluate_inbox(criterion_id, project_root):
     return CriterionResult(criterion_id, "inbox", "pass", detail="no open inbox entry, nothing waiting in incoming/")
 
 
-def _evaluate_sprint_branch(criterion_id, project_root, run_state):
-    """Pass when the checkout is on the run's sprint branch and the run's
-    `sprint_base` is an ancestor of `HEAD`; `fail` names which of the two is wrong
-    and the way out.
+def _evaluate_sprint_branch(criterion_id, project_root, run_state, entry=None):
+    """Pass when the run's sprint is ready to go: for a sprint in its worktree, the worktree is on the sprint
+    branch with no merge in progress and nothing uncommitted, and the base branch has no change outside
+    `.ccpr-state/` and the paths the phase commits on it itself (`_phase_paths_on_the_base_branch`) that the
+    sprint branch lacks; for a sprint branch checked out in the main checkout (a run started before the sprint
+    worktree), the checkout is on it and the run's `sprint_base` is an ancestor of `HEAD`. `fail` names what is
+    wrong and the way out.
     """
 
     def fail(detail):
@@ -552,6 +558,8 @@ def _evaluate_sprint_branch(criterion_id, project_root, run_state):
 
     if run_state.sprint is None:
         return fail("the run has no sprint for this iteration -- start one with `ccpr sprint start`")
+    if run_state.sprint_worktree:
+        return _evaluate_landed_sprint(criterion_id, project_root, run_state, entry)
     branch = gitops.sprint_branch(run_state.sprint)
     shown_branch = sanitize_for_terminal(branch)
     base = run_state.sprint_base
@@ -575,6 +583,41 @@ def _evaluate_sprint_branch(criterion_id, project_root, run_state):
         )
     return CriterionResult(
         criterion_id, "sprint-branch", "pass", detail=f"on {shown_branch}, base branch {shown_base!r} is merged in"
+    )
+
+
+def phase_paths_on_the_base_branch(entry, run_state):
+    """The pathspecs a phase commits on the base branch itself while its sprint is built in a worktree: the
+    documents it declares as `outputs` (`{run}`, `{phase}` and `{iteration}` expanded) and what its manifest
+    `may_change`. A change there is not the base having moved in code (`landing.not_landed_reason`).
+    """
+    if entry is None:
+        return ()
+    return tuple(dict.fromkeys([*flow.phase_outputs(entry, run_state), *entry.manifest.may_change]))
+
+
+def _evaluate_landed_sprint(criterion_id, project_root, run_state, entry):
+    """The `sprint-branch` result of a sprint in its worktree: `landing.not_landed_reason` with the phase's own
+    paths left out; `error` when git cannot tell.
+    """
+    try:
+        reason = landing.not_landed_reason(project_root, run_state, phase_paths_on_the_base_branch(entry, run_state))
+    except Exception as exc:  # any failure to tell must fail closed, never pass
+        detail = "cannot tell whether the sprint is landed: " + sanitize_for_terminal(str(exc))
+        return CriterionResult(criterion_id, "sprint-branch", "error", detail=detail)
+    if reason:
+        return CriterionResult(criterion_id, "sprint-branch", "fail", detail=sanitize_for_terminal(reason))
+    path = worktrees.run_worktree_path(project_root, run_state.run)
+    branch = worktrees.run_branch(run_state)
+    return CriterionResult(
+        criterion_id,
+        "sprint-branch",
+        "pass",
+        detail=(
+            f"the sprint worktree {sanitize_for_terminal(str(path))} is on {sanitize_for_terminal(branch)}, the base "
+            f"branch {sanitize_for_terminal(repr(run_state.sprint_base))} is brought in, no merge is in "
+            "progress, nothing is uncommitted"
+        ),
     )
 
 
@@ -990,6 +1033,7 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
             run_state=run_state,
             workitems_provider=workitems_provider,
             scope=scope,
+            entry=entry,
         )
         for criterion_id, criterion, team in scoped
     ]
@@ -1171,7 +1215,9 @@ def _abandon_worktree_of(project_root, run_state):
     run without a worktree. Takes the state read before the close: after an abort on a sprint branch the
     checkout no longer has the run file.
     """
-    return landing.abandon_worktree(project_root, run_state) if run_state.worktree else None
+    return (
+        landing.abandon_worktree(project_root, run_state) if worktrees.run_checkout(project_root, run_state) else None
+    )
 
 
 def _advance(resolution, project_root, run_id, scope, config, *, provider=None, last_gate=None):
