@@ -593,7 +593,7 @@ def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_p
             ["checkout", "-q", "-"],
             ["merge", "-q", "--no-ff", "-m", f"feat: A ({item})", f"item/{item}"],
         ):
-            git(project_root, *step)
+            git(sprintrun.item_worktree(project_root, run_id), *step)  # items are merged in the sprint worktree
         out_of_band.update_item(item, state="done")
         return 0
 
@@ -774,8 +774,13 @@ def test_the_marker_stays_when_the_runner_is_interrupted_because_its_checks_did_
 
 
 def _write_marker(project_root, run_id, pid, item, head_before=None, **extra):
-    """A marker in the shape of the previous version; `extra` adds fields of the newer one."""
+    """A marker in the shape of the previous version; `extra` adds fields of the newer one. A sprint in its
+    worktree gets that worktree's head as `sprint_head_before`, which its marker always has.
+    """
     head_before = head_before or _git_output(project_root, "rev-parse", "HEAD")
+    sprint_worktree = Path(sprintrun.item_worktree(project_root, run_id))
+    if sprint_worktree.is_dir():
+        extra = {"sprint_head_before": _git_output(sprint_worktree, "rev-parse", "HEAD"), **extra}
     marker = _marker_path(project_root, run_id)
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(
