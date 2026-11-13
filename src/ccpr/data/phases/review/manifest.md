@@ -51,8 +51,9 @@ for correctness, test quality and scope creep; `senior-developer`
 resolves whatever Critical
 or Important findings come back, then the phase's own gate re-checks
 the result. This is the recipe's only quality gate before
-`retro` closes the run out -- the recipe's `dod` (see
-`recipes/bugfix.md`) adds one more, independent check after that.
+the phases that follow it -- `retro`, and for a run in a worktree `landing` --
+the recipe's `dod` (see `recipes/bugfix.md`) adds one more, independent check
+after those.
 Findings are fixed here, in `address-findings`, or after a failed gate
 as described under "Why not `read_only`" below.
 

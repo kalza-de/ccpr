@@ -19,6 +19,7 @@ LAND = "test_cli_runs_land.py"
 CLOSE = "test_cli_gate_close_worktree.py"
 ABANDON = "test_cli_runs_abandon_worktree.py"
 NOT_DONE = "test_cli_close_worktree_without_done.py"
+MIRROR = "test_cli_close_worktree_mirror_failure.py"
 GATE = "test_engine_gate_landed.py"
 PHASE = "test_cli_landing_phase.py"
 MOVED = (
@@ -380,6 +381,12 @@ SECTIONS["closing"] = (
             "A run without a worktree prints as before.",
             f"{NOT_DONE}::test_an_abort_decision_of_a_run_without_a_worktree_prints_what_it_always_did"
             f" + {NOT_DONE}::test_a_run_without_a_worktree_that_ends_by_an_outcome_prints_what_it_always_did",
+        ),
+        (
+            "If the tracker update fails after such a close, the worktree is still cleaned up and the error says what was "
+            "done to the worktree and the branch.",
+            f"{MIRROR}::test_a_failed_tracker_mirror_still_removes_the_clean_worktree_and_names_the_kept_branch"
+            f" + {MIRROR}::test_a_failed_tracker_mirror_leaves_a_dirty_worktree_and_names_the_way_to_remove_it",
         ),
     ],
 )

@@ -3,8 +3,9 @@
 Fixes one known bug, test-first, outside a project's planning flow. A
 `debugger` reproduces and classifies it, a `senior-developer` writes a failing
 regression test and the smallest fix, a `code-reviewer` reviews the result,
-and a short retro closes the run. You hand over the bug and decide what to do
-when a gate keeps failing.
+a short retro follows, and a landing step brings the integration branch into
+the run's branch before the run closes. You hand over the bug and decide what
+to do when a gate keeps failing.
 
 Related pages: [commands](../commands.md) (syntax, who may run what),
 [ending a run](../ending-a-run.md) (abort, abandon, item reset),
@@ -18,8 +19,9 @@ Related pages: [commands](../commands.md) (syntax, who may run what),
 | `fix` | `senior-developer` | `debugger` | a regression test and the minimal fix, committed |
 | `review` | `code-reviewer`, then `senior-developer` | a fresh `code-reviewer` (twice) | `docs/reviews/<run>-review.md`, fix commits for the findings |
 | `retro` | the orchestrator | none (the report is checked by the engine) | `docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
+| `landing` | `senior-developer` | a fresh `code-reviewer` | the integration branch merged into the run's branch, in the worktree |
 
-After `retro`, the definition of done is checked once (see
+After `landing`, the definition of done is checked once (see
 [How it ends](#how-it-ends)). The orchestrator (your main Claude Code
 session) talks to you. It runs every command that moves the run (`step done`,
 `outcome`, `gate`) and records judgements; subagents may only read run state
@@ -67,10 +69,25 @@ The `fix` gate and the definition of done both run it. It runs without a shell
 entry is an error; once the judgements are recorded in that call it counts
 as a failed gate attempt.
 
-The run works on the branch that is checked out. There is no branch, worktree
-or merge step. Make sure you are on the branch you want the fix on. Every
-writing ccpr command is refused while an `item/*` branch is checked out
-([commands](../commands.md#writes-commits-and-the-git-guard)).
+The run builds in its own git worktree, `<project>.worktrees/<run id>`, on a
+new branch `run/<run id>` that starts from the branch checked out in the main
+checkout, the integration branch. Your session stays in the main checkout; the
+agents write, commit and test the fix in the worktree. Every writing ccpr
+command is refused while an `item/*` or `run/*` branch is checked out in the
+main checkout ([commands](../commands.md#writes-commits-and-the-git-guard)).
+
+If `ccpr.config.yml` sets `commands.setup`, `ccpr runs start` runs it in the new
+worktree. Without it the run starts all the same and warns that the worktree has
+no environment of its own, on stderr; with `--json` the warning is in the field
+`warning` instead, where the orchestrator must read it. `commands.tests`,
+`commands.lint` and `commands.setup` must leave only git-ignored output in the
+worktree: any other new file makes the definition of done fail at its `landed`
+check.
+
+After upgrading ccpr, run `ccpr init` once in an existing project: it grants the
+worktrees directory in `.claude/settings.local.json`. A run started before the
+upgrade has no worktree, runs on as before and passes `landing` with nothing to
+land.
 
 ## Triage
 
@@ -118,8 +135,10 @@ fix, and the fix is minimal and scoped to the named root cause.
 
 Two steps, then the gate.
 
-1. **Review.** The orchestrator hands `code-reviewer` the diff from the commit
-   at the start of the run to the current `HEAD`, plus the commit messages. The
+1. **Review.** The orchestrator hands `code-reviewer` the diff of the run's
+   review range, plus the commit messages. The range is the commits on
+   `run/<run id>` that the integration branch does not reach; `ccpr status`
+   prints it as `review range: <base>..<head>`. The
    reviewer checks, among other things, that the test really reproduces the
    bug and that nothing rides along that the fix did not need. The orchestrator
    writes the report to `docs/reviews/<run>-review.md` (sections `Critical`,
@@ -135,8 +154,8 @@ The gate checks three things:
 
 - the report has its four sections (checked by the engine);
 - a fresh `code-reviewer` (a new session that did not write the report)
-  confirms the report's `base_commit` is the run's start commit and that,
-  re-reviewing from there to the current `HEAD`, no Critical finding is
+  confirms the report's `base_commit` is the base of the review range and that,
+  re-reviewing that range up to its current head, no Critical finding is
   unresolved;
 - a fresh `code-reviewer` confirms no **Must** rule of
   `.claude/rules/constitution.md` is broken by the diff or by a commit message
@@ -159,6 +178,16 @@ The report is `docs/retros/<run>-retro-0.md` with the sections `What happened`,
 `Went well`, `Went wrong`, `Instincts` and `Proposals`. Nothing waits for your
 answer; you get a short list at the end and can revert any instinct commit.
 
+## Landing
+
+The `landing` phase merges the integration branch into `run/<run id>` inside the
+worktree (`ccpr runs land`), so the definition of done tests the combined result
+and the later merge of the run branch has no conflict. A fresh `code-reviewer`
+checks the merge commits. The phase passes when the worktree has `run/<run id>`
+checked out and no uncommitted changes, the integration branch has no change
+outside `.ccpr-state/` that the run branch lacks, and the branch diff holds no
+protected path. A run without a worktree passes with nothing to land.
+
 ## How it ends
 
 After the last gate, the definition of done is checked:
@@ -168,12 +197,15 @@ After the last gate, the definition of done is checked:
 | A regression test exists, was added before the fix and failed without it | a `debugger` |
 | `commands.tests` passes | the engine runs it |
 | No unresolved Critical finding in this run's review reports | a `code-reviewer` |
+| The run is landed (implicit, for a run in a worktree) | the engine checks it |
 
 Both pending checks are judged in one `ccpr gate --judge` call.
 
-When all pass, the run closes with the result `done` and the work item (if
-any) is set to `done`. The recipe has no deploy phase. Deploying, merging and
-pushing stay with you; ccpr never pushes.
+When all pass, the run merges `run/<run id>` into the integration branch with
+`git merge --no-ff` in the main checkout, closes with the result `done`,
+removes the worktree and deletes the branch. The work item (if any) is set to
+`done`. The recipe has no deploy phase. Deploying and pushing stay with you; ccpr never
+pushes.
 
 Other ways it ends:
 
@@ -182,6 +214,14 @@ Other ways it ends:
 | Triage outcome `change_request` or `not_reproducible` | `change-request` or `rejected` | back to `open` |
 | Three failed gate attempts in a row, then `abort` | `aborted` | back to `open` |
 | `ccpr runs abandon <run-id> --reason <text>` | `abandoned` | back to `open` |
+
+Abort, the endings `end:` and `handoff:` (the triage endings among them) and
+`ccpr runs abandon` merge nothing: they remove the worktree unless it holds
+uncommitted work, which then stays and is named in the output, and they keep the
+branch `run/<run id>`; the output names the command that deletes it,
+`git branch -D run/<run id>`. If the tracker update fails after such a close,
+the worktree is cleaned up all the same and the error says what was done to it
+and the branch.
 
 Which item states reset, and how to start again on the same item:
 [ending a run](../ending-a-run.md#34-ccpr-runs-abandon-and-the-item-reset).
@@ -193,7 +233,7 @@ The decision that opens after three failed gate attempts:
 | What | Where |
 | --- | --- |
 | Triage note | `docs/bugfix/<run>-triage.md` |
-| Regression test and fix | the fix commits on the current branch |
+| Regression test and fix | the merge commit of `run/<run id>` on the integration branch; after abort, abandon or a triage ending the kept branch `run/<run id>` |
 | Review report | `docs/reviews/<run>-review.md` |
 | Retro report and instincts | `docs/retros/<run>-retro-0.md`; instinct commits on agent memory or `.claude/rules/` |
 | Run state | `.ccpr-state/runs/bugfix-<4 hex>.md` with `status: closed`, plus the `chore(ccpr)` commits |
@@ -204,9 +244,9 @@ The decision that opens after three failed gate attempts:
 - **No test first, no pass.** The `debugger` is asked at the `fix` gate whether
   the test would fail without the fix. At the definition of done a
   `debugger` confirms the same point again, independently of the gate.
-- **The review covers everything since the start.** It reviews every commit
-  between the start of the run and `HEAD`, also ones you or someone else made
-  in the meantime. Keep unrelated commits off the branch during the run.
+- **The review covers the run branch.** It reviews every commit on
+  `run/<run id>`, also ones someone else made in the worktree. Commits that
+  land on the integration branch in the meantime are not in it.
 - **Missing `commands.tests`.** The `fix` gate and the definition of done fail
   with an error until it is configured.
 - **Wrong classification.** `change_request` and `not_reproducible` end the

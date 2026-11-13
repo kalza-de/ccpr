@@ -894,7 +894,8 @@ worktree like [`ccpr runs abandon`](#ccpr-runs-abandon): nothing is merged, the 
 `--force`, so one with uncommitted work stays and is named, and the branch `run/<run id>` stays. The plain output of
 `ccpr decide` and `ccpr gate` then ends with `removed worktree <path>` or `left <what> -- remove it by hand: <how>`,
 and `kept branch run/<run id> -- delete it with <command>`; `--json` has the same `worktree_close` with `branch_kept`
-(`true`) and `delete_branch`. A run without a worktree prints as before.
+(`true`) and `delete_branch`. A run without a worktree prints as before. If the tracker update fails after such a
+close, the worktree is still cleaned up and the error says what was done to the worktree and the branch.
 
 #### The default `unchanged` check and `may_change`
 
