@@ -578,6 +578,13 @@ def test_changed_paths_counts_a_path_that_differs_from_the_merged_from_tree_too(
     assert readonly.changed_paths(project, base, ["."], merged_from=other_tree) == ["merged-in.txt"]
 
 
+def test_changed_paths_leaves_out_a_path_that_equals_the_base_even_when_it_differs_from_the_merged_from_tree(project):
+    base = readonly.compute_content_base(project)
+    other_tree = _tree_of(project, {"README.md": "changed on the other branch\n"})
+
+    assert readonly.changed_paths(project, base, ["."], merged_from=other_tree) == []
+
+
 def test_changed_paths_without_merged_from_counts_every_difference_from_the_base(project):
     base = readonly.compute_content_base(project)
     (project / "merged-in.txt").write_text("from the other branch\n")
