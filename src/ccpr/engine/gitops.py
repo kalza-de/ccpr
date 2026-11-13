@@ -76,6 +76,10 @@ class RunBranchCheckedOutError(GitError):
     """The checked-out branch is a run's branch (`run/<run-id>`): the engine would commit its state on it."""
 
 
+class SprintBranchCheckedOutError(GitError):
+    """The checked-out branch is a sprint's branch (`sprint/<name>`): a sprint builds in its own worktree."""
+
+
 # The branch a run in a worktree is built on (`ccpr.engine.worktrees`).
 RUN_BRANCH_PREFIX = "run/"
 
@@ -295,16 +299,21 @@ def show_ref_content(repo_root, ref, path):
         return None
 
 
-def create_and_check_out_branch(repo_root, branch):
-    """Create `branch` at the current `HEAD` and check it out. Refuses a name
-    `git check-ref-format --branch` rejects and a branch that already exists;
-    nothing is changed in either case. Raises `GitError`.
-    """
+def ensure_valid_branch_name(repo_root, branch):
+    """Refuse a name `git check-ref-format --branch` rejects. Raises `GitError`."""
     valid = run_git(
         ["git", "-C", str(repo_root), "check-ref-format", "--branch", branch], capture_output=True, text=True
     )
     if valid.returncode != 0:
         raise GitError(f"{branch!r} is not a valid branch name")
+
+
+def create_and_check_out_branch(repo_root, branch):
+    """Create `branch` at the current `HEAD` and check it out. Refuses a name
+    `git check-ref-format --branch` rejects and a branch that already exists;
+    nothing is changed in either case. Raises `GitError`.
+    """
+    ensure_valid_branch_name(repo_root, branch)
     if branch_exists(repo_root, branch):
         raise GitError(f"the branch {branch!r} already exists")
     run(repo_root, ["checkout", "-q", "-b", branch])
@@ -562,6 +571,23 @@ def ensure_not_on_run_branch(repo_root):
     if branch.startswith(RUN_BRANCH_PREFIX):
         raise RunBranchCheckedOutError(
             f"the main checkout {repo_root} has branch {branch} checked out -- a run builds in its own "
+            "worktree, and ccpr commits its state on the checked-out branch; "
+            "switch it back to the integration branch first"
+        )
+
+
+def ensure_not_on_sprint_branch(repo_root):
+    """Refuse to write while `repo_root`, the main checkout, has a sprint branch
+    (`sprint/*`) checked out: a sprint builds in its own worktree, and the engine commits
+    its state on whatever branch the main checkout has. Only that branch pattern; a detached
+    HEAD or a non-repository is left alone.
+
+    Raises `SprintBranchCheckedOutError`.
+    """
+    branch = current_branch(repo_root) or ""
+    if branch.startswith(SPRINT_BRANCH_PREFIX):
+        raise SprintBranchCheckedOutError(
+            f"the main checkout {repo_root} has branch {branch} checked out -- a sprint builds in its own "
             "worktree, and ccpr commits its state on the checked-out branch; "
             "switch it back to the integration branch first"
         )

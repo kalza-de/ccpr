@@ -533,3 +533,42 @@ def test_show_ref_content_returns_none_instead_of_raising_when_git_fails(tmp_pat
 
     assert gitops.show_ref_content(repo, "HEAD", "note.md") == "hello\n"
     assert gitops.show_ref_content(repo, "refs/heads/nope", "note.md") is None
+
+
+def test_ensure_not_on_sprint_branch_refuses_even_when_a_tag_on_another_commit_has_the_same_name(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "f.txt").write_text("x\n")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    _git(repo, "tag", "sprint/x")
+    _git(repo, "checkout", "-q", "-b", "sprint/x")
+    (repo / "g.txt").write_text("y\n")
+    _git(repo, "add", "g.txt")
+    _git(repo, "commit", "-q", "-m", "tip")
+
+    with pytest.raises(gitops.SprintBranchCheckedOutError, match=r"branch sprint/x checked out"):
+        gitops.ensure_not_on_sprint_branch(repo)
+
+
+def test_ensure_not_on_sprint_branch_leaves_other_branches_a_detached_head_and_a_non_repository_alone(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    (repo / "f.txt").write_text("x\n")
+    _git(repo, "add", "f.txt")
+    _git(repo, "commit", "-q", "-m", "base")
+    plain = tmp_path / "plain"
+    plain.mkdir()
+
+    for branch in ("run/x", "item/x", "sprinting/x", "feature/sprint/x"):
+        _git(repo, "checkout", "-q", "-b", branch)
+        gitops.ensure_not_on_sprint_branch(repo)
+    _git(repo, "checkout", "-q", "--detach")
+    gitops.ensure_not_on_sprint_branch(repo)
+    gitops.ensure_not_on_sprint_branch(plain)
+
+
+def test_ensure_valid_branch_name_refuses_a_name_git_rejects_and_accepts_a_valid_one(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+
+    gitops.ensure_valid_branch_name(repo, "sprint/APP-Sprint-1")
+    with pytest.raises(gitops.GitError, match="not a valid branch name"):
+        gitops.ensure_valid_branch_name(repo, "sprint/A..B")

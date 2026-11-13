@@ -19,7 +19,7 @@ def repo(tmp_path):
 
 
 def _state(*, worktree, run_base="abc123"):
-    return SimpleNamespace(run="r1", run_base=run_base, worktree=worktree)
+    return SimpleNamespace(run="r1", run_base=run_base, worktree=worktree, sprint_worktree=False, sprint=None)
 
 
 def test_a_run_without_a_worktree_has_run_base_to_head(repo):

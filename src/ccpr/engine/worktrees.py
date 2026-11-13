@@ -25,6 +25,7 @@ _SETUP_OUTPUT_LINES = 20
 _MAX_PATHS_SHOWN = 20
 _ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _START_AGAIN = "start the run again, which picks another run id"
+_REMOVE_IT = "remove it, or move it away"
 
 
 def worktrees_dir(project_root):
@@ -39,6 +40,31 @@ def run_worktree_path(project_root, run_id):
 
 
 @dataclass(frozen=True)
+class RunCheckout:
+    """Where a run's code lives while it has a worktree: the `branch` checked out in `path`."""
+
+    branch: str
+    path: Path
+
+
+def run_branch(run_state):
+    """The branch a run's code lives on: `run/<run id>` for a run that builds in a worktree, `sprint/<sprint>`
+    for a run whose sprint lives in its sprint worktree, `None` for a run with neither.
+    """
+    if run_state.worktree:
+        return f"{gitops.RUN_BRANCH_PREFIX}{run_state.run}"
+    if run_state.sprint_worktree and run_state.sprint:
+        return gitops.sprint_branch(run_state.sprint)
+    return None
+
+
+def run_checkout(project_root, run_state):
+    """`RunCheckout` of a run (the branch of `run_branch` in the worktree path of `run_worktree_path`), or `None`."""
+    branch = run_branch(run_state)
+    return None if branch is None else RunCheckout(branch, run_worktree_path(project_root, run_state.run))
+
+
+@dataclass(frozen=True)
 class ReviewRange:
     """What a review of a run reads: the commits of `head` that `base` does not reach (`base..head`), the
     diff being `base...head`. Both are refs git resolves in the main checkout.
@@ -49,20 +75,23 @@ class ReviewRange:
 
 
 def review_range(project_root, run_state):
-    """The review range of a run: `run_base..HEAD` for a run without a worktree; for a run in one,
-    the commits of `run/<run id>` that the integration branch (the branch checked out in the main checkout)
-    does not reach, so what other runs land on it or a pull brings in is not the run's own.
+    """The review range of a run: `run_base..HEAD` for a run without a worktree; for a run in one (its own or its
+    sprint's), the commits of its branch (`run/<run id>`, `sprint/<sprint>`) that the integration branch (the
+    branch checked out in the main checkout) does not reach, so what other runs land on it or a pull brings in
+    is not the run's own.
 
-    Raises `WorktreeError` for a run in a worktree when the main checkout is on a detached HEAD or the run
-    branch is missing, and a git error when the main checkout has a `run/*` or `item/*` branch checked out
+    Raises `WorktreeError` for a run in a worktree when the main checkout is on a detached HEAD or the branch is
+    missing, and a git error when the main checkout has a `run/*`, `sprint/*` or `item/*` branch checked out
     (it is then not the integration branch).
     """
-    if not run_state.worktree:
+    checkout = run_checkout(project_root, run_state)
+    if checkout is None:
         return ReviewRange(run_state.run_base, "HEAD")
     gitops.ensure_not_on_run_branch(project_root)
+    gitops.ensure_not_on_sprint_branch(project_root)
     gitops.ensure_not_on_item_branch(project_root)
     integration = _integration_branch(project_root)
-    branch = f"{gitops.RUN_BRANCH_PREFIX}{run_state.run}"
+    branch = checkout.branch
     if not gitops.branch_exists(project_root, branch):
         raise RunBranchMissingError(
             f"the branch {branch} of run {run_state.run} does not exist, so its review range cannot be determined -- "
@@ -79,7 +108,12 @@ def review_range_or_reason(project_root, run_state):
         return review_range(project_root, run_state), None
     except RunBranchMissingError as exc:
         return None, str(exc)
-    except (WorktreeError, gitops.RunBranchCheckedOutError, gitops.ItemBranchCheckedOutError) as exc:
+    except (
+        WorktreeError,
+        gitops.RunBranchCheckedOutError,
+        gitops.SprintBranchCheckedOutError,
+        gitops.ItemBranchCheckedOutError,
+    ) as exc:
         return None, f"{exc} (for example `git switch main` in the main checkout)"
 
 
@@ -88,7 +122,7 @@ def review_range_warning(project_root, run_state, run_range):
     start commit (the main checkout is on some other branch, so the range also holds commits that are not the
     run's), else `None`: for a run without a worktree, without a run base, or without a determinable range.
     """
-    if run_range is None or not run_state.worktree or run_state.run_base is None:
+    if run_range is None or run_checkout(project_root, run_state) is None or run_state.run_base is None:
         return None
     if gitops.is_ancestor(project_root, run_state.run_base, run_range.base):
         return None
@@ -195,12 +229,32 @@ def create_run_worktree(project_root, run_id, setup_command=None, setup_timeout=
     refusals and for a removal that fails.
     """
     _require_plain_name(run_id, "run id")
-    integration = _integration_branch(project_root)
     branch = f"{gitops.RUN_BRANCH_PREFIX}{run_id}"
+    return _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, _START_AGAIN)
+
+
+def create_sprint_worktree(
+    project_root, run_id, sprint_name, setup_command=None, setup_timeout=DEFAULT_SETUP_TIMEOUT_SECONDS
+):
+    """Make `<project>.worktrees/<run_id>` a new worktree on a new branch `sprint/<sprint name>`
+    (`gitops.sprint_branch`), started from the branch checked out in the main checkout, and run `setup_command` in it.
+
+    Refuses, with nothing changed, anything at the path, a registration of it, an existing sprint branch and a name
+    git rejects as a branch (`gitops.GitError`). A failing setup or an interrupt removes the worktree and branch
+    again before it raises `WorktreeSetupError`, which says so.
+    """
+    _require_plain_name(run_id, "run id")
+    branch = gitops.sprint_branch(sprint_name)
+    gitops.ensure_valid_branch_name(project_root, branch)
+    return _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, _REMOVE_IT)
+
+
+def _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, way_out):
+    integration = _integration_branch(project_root)
     path = run_worktree_path(project_root, run_id)
-    _refuse_anything_at(path, project_root)
+    _refuse_anything_at(path, project_root, way_out)
     if gitops.branch_exists(project_root, branch):
-        raise WorktreeError(f"branch {branch} already exists -- {_START_AGAIN}")
+        raise WorktreeError(f"branch {branch} already exists -- {way_out}")
 
     created = RunWorktree(str(path), branch, integration)
     setup_started = False
@@ -213,7 +267,7 @@ def create_run_worktree(project_root, run_id, setup_command=None, setup_timeout=
     except BaseException as exc:  # incl. an interrupt: the run was never written, so nothing may linger
         if isinstance(exc, gitops.GitError) and not setup_started:
             raise  # git refused the add itself, so it made nothing of ours to remove
-        outcome = _removal_outcome(project_root, created)
+        outcome = _removal_outcome(project_root, created, way_out)
         if isinstance(exc, WorktreeSetupError):
             raise WorktreeSetupError(f"{exc}\n{outcome}") from exc
         raise
@@ -240,12 +294,12 @@ def remove_run_worktree(project_root, created):
         )
 
 
-def _removal_outcome(project_root, created):
+def _removal_outcome(project_root, created, way_out):
     try:
         remove_run_worktree(project_root, created)
     except WorktreeError as exc:
         return str(exc)
-    return f"the worktree and branch were removed -- fix the setup, then {_START_AGAIN}"
+    return f"the worktree and branch were removed -- fix the setup, then {way_out}"
 
 
 def _what_is_left(project_root, path, branch):
@@ -260,11 +314,11 @@ def _what_is_left(project_root, path, branch):
     return left
 
 
-def _refuse_anything_at(path, project_root):
+def _refuse_anything_at(path, project_root, way_out):
     if os.path.lexists(path):
-        raise WorktreeError(f"{path} already exists -- {_START_AGAIN}")
+        raise WorktreeError(f"{path} already exists -- {way_out}")
     if path.resolve() in _registered_worktrees(project_root):
-        raise WorktreeError(f"{path} is still registered as a git worktree -- {_START_AGAIN}")
+        raise WorktreeError(f"{path} is still registered as a git worktree -- {way_out}")
 
 
 def _require_plain_name(name, what):
