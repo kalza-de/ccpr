@@ -209,3 +209,15 @@ def test_status_prints_no_worktree_base_keys_or_lines(tmp_path):
 
     assert not [key for key in WORKTREE_BASE_KEYS if key in as_json.stdout or key in plain.stdout]
     assert "content_base" not in plain.stdout
+
+
+def test_runs_land_help_names_the_run_branch_and_the_sprint_branch_of_a_sprint_in_its_worktree(tmp_path):
+    root = _project(tmp_path)
+
+    helped = run_ccpr(root, "runs", "land", "--help")
+
+    assert helped.returncode == 0, helped.stderr
+    assert (
+        "merge the integration branch into the run branch (`run/<run id>`, or `sprint/<name>` of a sprint in its "
+        "worktree) in the run's worktree when it moved in code"
+    ) in " ".join(helped.stdout.split())
