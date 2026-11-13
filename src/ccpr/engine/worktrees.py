@@ -171,15 +171,28 @@ class ItemWorktree:
         return asdict(self)
 
 
-def prepare_item_worktree(project_root, item_id, setup_command=None, setup_timeout=DEFAULT_SETUP_TIMEOUT_SECONDS):
+def prepare_item_worktree(
+    project_root, item_id, setup_command=None, setup_timeout=DEFAULT_SETUP_TIMEOUT_SECONDS, integration_branch=None
+):
     """Make `<project>.worktrees/<item_id>` a clean worktree of branch `item/<item_id>`,
-    rebased onto the branch checked out in the main checkout, and run `setup_command` in it.
+    rebased onto `integration_branch` (the sprint branch of a sprint in its worktree) or, without it, onto
+    the branch checked out in the main checkout, and run `setup_command` in it.
 
-    Raises `WorktreeError` (refusals, before anything changed; a rebase conflict, after it was
-    aborted), `WorktreeSetupError` (setup failed, worktree kept) or `ItemBranchCheckedOutError`.
+    Raises `WorktreeError` (refusals, before anything changed, a missing `integration_branch` among them; a
+    rebase conflict, after it was aborted), `WorktreeSetupError` (setup failed, worktree kept) or
+    `ItemBranchCheckedOutError`.
     """
     _require_plain_name(item_id, "item id")
-    integration = _integration_branch(project_root)
+    if integration_branch is None:
+        integration = _integration_branch(project_root)
+    elif gitops.branch_exists(project_root, integration_branch):
+        integration = integration_branch
+    else:
+        raise WorktreeError(
+            f"the sprint branch {integration_branch} does not exist, so the branch of item {item_id} cannot start "
+            f"from it -- restore it with `git branch {integration_branch} <last commit of the sprint>` "
+            "(`git reflog` lists the commit)"
+        )
     gitops.ensure_not_on_item_branch(project_root)
 
     branch = f"{gitops.ITEM_BRANCH_PREFIX}{item_id}"

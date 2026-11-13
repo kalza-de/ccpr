@@ -117,3 +117,42 @@ def test_decide_on_the_base_branch_names_the_sprint_branch_and_says_to_check_it_
     assert f"unknown decision {decision_id!r}" in result.stderr
     assert f"git checkout {sprint_branch}" in result.stderr
     assert _git_out(project_root, "branch", "--show-current") == "main"
+
+
+def _worktree_discard(done_items=()):
+    return SimpleNamespace(
+        sprint="APP Sprint 1", branch="sprint/APP-Sprint-1", base="main", done_items=list(done_items)
+    )
+
+
+def test_the_discard_of_a_sprint_in_its_worktree_says_the_worktree_went_and_the_items_keep_their_state():
+    done = [SimpleNamespace(fields=SimpleNamespace(id="APP-7", title="finished"))]
+
+    report = decide_cmd.discard_report(_worktree_discard(done), "files", worktree=True)
+
+    text = "\n".join(decide_cmd.discard_lines(report))
+    assert "sprint APP Sprint 1 discarded: its worktree was removed and 'main' got only the decision commit" in text
+    assert "sprint/APP-Sprint-1 was kept; deleting it is up to you" in text
+    assert "with the files provider these items are committed on 'main' and keep their state" in text
+    assert "reopen what should be built again" in text
+    assert "APP-7" in text and "live on" not in text and "sprints.yml" not in text
+    assert report["worktree"] is True and report["provider"] == "files"
+
+
+def test_the_discard_of_a_sprint_in_its_worktree_with_the_youtrack_provider_keeps_the_tracker_note():
+    report = decide_cmd.discard_report(_worktree_discard(), "youtrack", worktree=True)
+
+    text = "\n".join(decide_cmd.discard_lines(report))
+    assert (
+        "with the youtrack provider these items stay done in the tracker; cleaning them up there is up to you" in text
+    )
+    assert "keep their state" not in text
+
+
+def test_the_discard_of_a_sprint_on_the_main_checkout_keeps_its_report_as_it_was():
+    report = decide_cmd.discard_report(_worktree_discard(), "files")
+
+    text = "\n".join(decide_cmd.discard_lines(report))
+    assert "'main' is checked out and got no new commit" in text
+    assert "these items live on sprint/APP-Sprint-1" in text
+    assert report["worktree"] is False

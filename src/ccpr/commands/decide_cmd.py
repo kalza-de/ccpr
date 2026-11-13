@@ -65,7 +65,9 @@ def run(argv):
 
     report = None
     if outcome.discarded is not None:
-        report = discard_report(outcome.discarded, ctx.config.work_items.provider)
+        report = discard_report(
+            outcome.discarded, ctx.config.work_items.provider, worktree=outcome.worktree_close is not None
+        )
         payload["discarded"] = report
 
     if args.json:
@@ -73,6 +75,8 @@ def run(argv):
     elif report is not None:
         print(f"decision {args.decision_id!r} -> {args.option!r}")
         print("\n".join(discard_lines(report)))
+        if outcome.worktree_close is not None:
+            print("\n".join(landing.closure_lines(outcome.worktree_close)))
     elif closed:
         print(f"run {run_id} closed")
         if outcome.sprint_close is not None:
@@ -81,6 +85,8 @@ def run(argv):
             print("\n".join(landing.closure_lines(outcome.worktree_close)))
     else:
         print(f"decision {args.decision_id!r} -> {args.option!r}; now at phase {phase!r}")
+        if outcome.worktree_close is not None:
+            print("\n".join(landing.closure_lines(outcome.worktree_close)))
 
     return context.EXIT_OK
 
@@ -98,10 +104,11 @@ def _closed_and_phase(project_root, run_id, run_state):
     return False, reloaded.phase
 
 
-def discard_report(discarded, provider):
+def discard_report(discarded, provider, worktree=False):
     """What a `discard-sprint` tells the human, as data: the kept branch, the
     sprint's items the tracker already reads as `done`, and what that means for
-    the configured `provider`.
+    the configured `provider`. `worktree` is true for a sprint that was built in its own worktree:
+    the engine's state, the items of the `files` provider included, was committed on the base branch all along.
     """
     base, branch = discarded.base, discarded.branch
     done_items = [{"id": item.fields.id, "title": item.fields.title} for item in discarded.done_items]
@@ -112,6 +119,11 @@ def discard_report(discarded, provider):
     if provider == "youtrack":
         tracker_notes = [
             "with the youtrack provider these items stay done in the tracker; cleaning them up there is up to you"
+        ]
+    elif worktree:
+        tracker_notes = [
+            f"with the files provider these items are committed on {base!r} and keep their state; "
+            "reopen what should be built again"
         ]
     else:
         tracker_notes = [
@@ -125,6 +137,7 @@ def discard_report(discarded, provider):
         "branch": branch,
         "base": base,
         "branch_kept": True,
+        "worktree": worktree,
         "provider": provider,
         "done_summary": done_summary,
         "done_items": done_items,
@@ -139,8 +152,15 @@ def discard_lines(report):
     """The human-facing text of `discard_report()`; tracker text is made safe for the terminal."""
     kept, *tracker_notes = report["notes"]
     items = [f"  {item['id']}  {item['title']}" for item in report["done_items"]]
+    if report["worktree"]:
+        headline = (
+            f"sprint {report['sprint']} discarded: its worktree was removed and {report['base']!r} "
+            "got only the decision commit"
+        )
+    else:
+        headline = f"sprint {report['sprint']} discarded: {report['base']!r} is checked out and got no new commit"
     lines = [
-        f"sprint {report['sprint']} discarded: {report['base']!r} is checked out and got no new commit",
+        headline,
         kept,
         report["done_summary"],
         *items,

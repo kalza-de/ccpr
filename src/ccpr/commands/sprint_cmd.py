@@ -114,18 +114,30 @@ def _run_next_item(args):
 
 def _configure_worktree(parser):
     parser.add_argument("id", metavar="<id>", help="the work item id; its branch is item/<id>")
-    parser.add_argument(
-        "--project",
-        metavar="<dir>",
-        help="start directory of the project root lookup (default: CLAUDE_PROJECT_DIR, else the working directory)",
-    )
-    parser.add_argument("--json", action="store_true", help="print machine-readable JSON instead of plain text")
+    context.add_global_flags(parser)
+
+
+def _sprint_branch_of_the_run(ctx, explicit_run_id):
+    """`sprint/<name>` of the selected run while its sprint lives in a worktree, else `None`: the branch of the
+    main checkout is then the integration branch (a sprint checked out there, or no open run at all).
+    """
+    try:
+        run_id = context.resolve_run_id_for_change(ctx, explicit_run_id)
+    except context.NothingToDoError:
+        return None
+    run_state = runs_mod.load_run(ctx.project_root, run_id)
+    return worktrees.run_branch(run_state) if run_state.sprint_worktree else None
 
 
 def _run_worktree(args):
     ctx = context.build_context(project=args.project)
     setup_command = (ctx.config.commands or {}).get("setup") if ctx.config is not None else None
-    result = worktrees.prepare_item_worktree(ctx.project_root, args.id, setup_command=setup_command)
+    result = worktrees.prepare_item_worktree(
+        ctx.project_root,
+        args.id,
+        setup_command=setup_command,
+        integration_branch=_sprint_branch_of_the_run(ctx, args.run),
+    )
     if args.json:
         print(json.dumps(result.to_dict(), indent=2))
         return context.EXIT_OK
