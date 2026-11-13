@@ -26,6 +26,7 @@ _MAX_PATHS_SHOWN = 20
 _ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 _START_AGAIN = "start the run again, which picks another run id"
 _REMOVE_IT = "remove it, or move it away"
+_SPRINT_START_AGAIN = "run `ccpr sprint start` again"
 
 
 def worktrees_dir(project_root):
@@ -243,7 +244,7 @@ def create_run_worktree(project_root, run_id, setup_command=None, setup_timeout=
     """
     _require_plain_name(run_id, "run id")
     branch = f"{gitops.RUN_BRANCH_PREFIX}{run_id}"
-    return _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, _START_AGAIN)
+    return _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, _START_AGAIN, _START_AGAIN)
 
 
 def create_sprint_worktree(
@@ -259,10 +260,12 @@ def create_sprint_worktree(
     _require_plain_name(run_id, "run id")
     branch = gitops.sprint_branch(sprint_name)
     gitops.ensure_valid_branch_name(project_root, branch)
-    return _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, _REMOVE_IT)
+    return _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, _REMOVE_IT, _SPRINT_START_AGAIN)
 
 
-def _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, way_out):
+def _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, way_out, after_setup_failure):
+    """`way_out` goes with a refusal (something is in the way), `after_setup_failure` with a failed setup, whose
+    worktree and branch are removed again."""
     integration = _integration_branch(project_root)
     path = run_worktree_path(project_root, run_id)
     _refuse_anything_at(path, project_root, way_out)
@@ -280,7 +283,7 @@ def _create_worktree(project_root, run_id, branch, setup_command, setup_timeout,
     except BaseException as exc:  # incl. an interrupt: the run was never written, so nothing may linger
         if isinstance(exc, gitops.GitError) and not setup_started:
             raise  # git refused the add itself, so it made nothing of ours to remove
-        outcome = _removal_outcome(project_root, created, way_out)
+        outcome = _removal_outcome(project_root, created, after_setup_failure)
         if isinstance(exc, WorktreeSetupError):
             raise WorktreeSetupError(f"{exc}\n{outcome}") from exc
         raise
@@ -307,12 +310,12 @@ def remove_run_worktree(project_root, created):
         )
 
 
-def _removal_outcome(project_root, created, way_out):
+def _removal_outcome(project_root, created, after_setup_failure):
     try:
         remove_run_worktree(project_root, created)
     except WorktreeError as exc:
         return str(exc)
-    return f"the worktree and branch were removed -- fix the setup, then {way_out}"
+    return f"the worktree and branch were removed -- fix the setup, then {after_setup_failure}"
 
 
 def _what_is_left(project_root, path, branch):

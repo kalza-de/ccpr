@@ -212,7 +212,9 @@ def test_a_failing_setup_removes_the_sprint_worktree_and_branch_and_says_so(proj
 
     message = str(caught.value)
     assert "exit status 3" in message and "boom" in message
-    assert "the worktree and branch were removed -- fix the setup" in message
-    assert "start the run again" not in message
+    assert message.endswith(
+        "\nthe worktree and branch were removed -- fix the setup, then run `ccpr sprint start` again"
+    )
+    assert "start the run again" not in message and "remove it" not in message
     assert _branches(project) == before
     assert not _wt(project).exists()

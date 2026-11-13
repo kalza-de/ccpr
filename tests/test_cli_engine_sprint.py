@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project, run_ccpr, use_copy_data
+from _cli_engine_test_helpers import DEFAULT_CONFIG, commit_all, make_project, run_ccpr, use_copy_data
 
 KEYED_CONFIG = DEFAULT_CONFIG + "project:\n  type: cli\n  git_host: unknown\n  key: APP\n"
 
@@ -78,6 +78,26 @@ def test_sprint_start_with_a_failing_setup_exits_1_naming_the_cause_and_leaves_n
     assert result.returncode == 1
     assert "exit status 4" in result.stderr and "Traceback" not in result.stderr
     assert not (project_root.parent / "project.worktrees" / run_id).exists()
+
+
+def test_sprint_start_after_a_failing_setup_names_starting_again_not_removing_what_is_gone(tmp_path):
+    setup = f"{sys.executable} -c 'import sys; sys.exit(4)'"
+    project_root, run_id = _start_sprint_run(tmp_path, config=_keyed_config_with_setup(setup))
+
+    failed = run_ccpr(project_root, "sprint", "start")
+
+    assert (
+        "the worktree and branch were removed -- fix the setup, then run `ccpr sprint start` again -- "
+        "the run has no sprint yet" in failed.stderr
+    )
+    assert "remove it, or move it away" not in failed.stderr
+    # the command named in the message works once the setup is fixed
+    (project_root / "ccpr.config.yml").write_text(_keyed_config_with_setup("true"), encoding="utf-8")
+    commit_all(project_root, "fix the setup")
+    again = run_ccpr(project_root, "sprint", "start", "--json")
+    assert again.returncode == 0, again.stderr
+    assert json.loads(again.stdout)["sprint"] == "APP Sprint 2"
+    assert (project_root.parent / "project.worktrees" / run_id).is_dir()
 
 
 def test_sprint_start_prints_the_worktree_path_in_plain_text(tmp_path):
