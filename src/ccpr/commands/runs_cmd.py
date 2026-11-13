@@ -14,7 +14,7 @@ import sys
 
 from ..engine import runs as runs_mod
 from ..engine import session as session_mod
-from ..engine import workitems, worktrees
+from ..engine import landing, workitems, worktrees
 from ..sessionid import UnsafeSessionId
 from ..text_safety import sanitize_for_terminal
 from . import context, render
@@ -164,6 +164,30 @@ def _run_select(args):
     return context.EXIT_OK
 
 
+def _run_land(args):
+    ctx = context.build_context(project=args.project)
+    run_id = context.resolve_run_id_for_change(ctx, args.run)
+    run_state = runs_mod.load_run(ctx.project_root, run_id)
+    if run_state.status != "open":
+        raise runs_mod.RunNotOpenError(f"run {run_id!r} is {run_state.status!r}, not open")
+    try:
+        result = landing.land(ctx.project_root, run_state)
+    except landing.LandingConflictError as exc:
+        if args.json:
+            print(json.dumps(exc.landing.to_dict(), indent=2))
+        raise
+
+    if args.json:
+        print(json.dumps(result.to_dict(), indent=2))
+    else:
+        print(f"worktree: {sanitize_for_terminal(result.worktree)}")
+        if result.merged:
+            print(f"merged {result.integration_branch} into {result.branch}: {result.merge_commit}")
+        else:
+            print(f"nothing to merge: {result.integration_branch} has no change that {result.branch} lacks")
+    return context.EXIT_OK
+
+
 def _configure_abandon(parser):
     context.add_global_flags(parser)
     parser.add_argument("target", metavar="<run>", help="the run id")
@@ -213,6 +237,12 @@ SUBCOMMANDS = (
     context.Subcommand("select", "bind this session to an open run", _configure_select, _run_select),
     context.Subcommand(
         "bind", "bind the work item of a run started with `work_item.mode: later`", _configure_bind, _run_bind
+    ),
+    context.Subcommand(
+        "land",
+        "merge the integration branch into the run branch in the run's worktree when it moved in code (a run in a worktree)",
+        context.add_global_flags,
+        _run_land,
     ),
     context.Subcommand(
         "abandon",

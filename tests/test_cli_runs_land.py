@@ -1,0 +1,340 @@
+"""`ccpr runs land`: prepare the landing of a run in a worktree through the real CLI."""
+
+import json
+import shutil
+
+import pytest
+
+from _cli_engine_test_helpers import git, run_ccpr
+from _run_worktree_test_helpers import commit_file, land, project as _project, run_named, start as _start
+from _run_worktree_test_helpers import worktree_of as _wt
+
+
+def _started(tmp_path):
+    root = _project(tmp_path, setup=None)
+    return root, _start(root)["run"]
+
+
+def _head(tree):
+    return git(tree, "rev-parse", "HEAD").strip()
+
+
+def test_land_with_an_unmoved_integration_branch_merges_nothing(tmp_path):
+    root, run_id = _started(tmp_path)
+    tip = commit_file(_wt(root, run_id), "feature.txt", "feature\n")
+
+    result = land(root, "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["run"] == run_id
+    assert payload["worktree"] == str(_wt(root, run_id))
+    assert payload["branch"] == f"run/{run_id}"
+    assert payload["integration_branch"] == "main"
+    assert payload["merged"] is False
+    assert payload["merge_commit"] is None
+    assert payload["conflicts"] == []
+    assert payload["protected"] == []
+    assert _head(_wt(root, run_id)) == tip
+
+
+def test_land_does_not_merge_when_the_integration_branch_moved_only_in_the_engine_state(tmp_path):
+    root, run_id = _started(tmp_path)
+    assert git(root, "log", "--format=%s", "-1").startswith(
+        "chore(ccpr)"
+    )  # the start commit is on main, not on the run
+    tip = commit_file(_wt(root, run_id), "feature.txt", "feature\n")
+
+    result = land(root, "--json")
+
+    assert json.loads(result.stdout)["merged"] is False
+    assert _head(_wt(root, run_id)) == tip
+
+
+def test_land_merges_a_moved_integration_branch_with_a_merge_commit_in_the_worktree(tmp_path):
+    root, run_id = _started(tmp_path)
+    own = commit_file(_wt(root, run_id), "feature.txt", "feature\n")
+    moved = commit_file(root, "other.txt", "other\n")
+
+    result = land(root, "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    merge = _head(_wt(root, run_id))
+    assert (payload["merged"], payload["merge_commit"], payload["conflicts"]) == (True, merge, [])
+    assert git(_wt(root, run_id), "rev-parse", "HEAD^1", "HEAD^2").split() == [
+        own,
+        git(root, "rev-parse", "HEAD").strip(),
+    ]
+    assert git(_wt(root, run_id), "log", "-1", "--format=%s").strip() == f"Merge branch 'main' into run/{run_id}"
+    assert (_wt(root, run_id) / "other.txt").read_text(encoding="utf-8") == "other\n"
+    assert git(root, "branch", "--show-current").strip() == "main"
+    assert moved in git(_wt(root, run_id), "log", "--format=%H").split()
+
+
+def test_land_a_second_time_has_nothing_left_to_merge(tmp_path):
+    root, run_id = _started(tmp_path)
+    commit_file(root, "other.txt", "other\n")
+    land(root)
+    merge = _head(_wt(root, run_id))
+
+    again = json.loads(land(root, "--json").stdout)
+
+    assert (again["merged"], again["merge_commit"]) == (False, None)
+    assert _head(_wt(root, run_id)) == merge
+
+
+def test_land_prints_one_line_per_fact(tmp_path):
+    root, run_id = _started(tmp_path)
+
+    unmoved = land(root)
+    commit_file(root, "other.txt", "other\n")
+    merged = land(root)
+
+    assert unmoved.stdout.splitlines() == [
+        f"worktree: {_wt(root, run_id)}",
+        "nothing to merge: main has no change that run/" + run_id + " lacks",
+    ]
+    assert merged.stdout.splitlines() == [
+        f"worktree: {_wt(root, run_id)}",
+        f"merged main into run/{run_id}: {_head(_wt(root, run_id))}",
+    ]
+
+
+def _conflict(tmp_path):
+    root, run_id = _started(tmp_path)
+    commit_file(_wt(root, run_id), "shared.txt", "run side\n")
+    commit_file(root, "shared.txt", "main side\n")
+    return root, run_id
+
+
+def test_land_with_a_conflict_leaves_the_merge_open_lists_the_files_and_exits_one(tmp_path):
+    root, run_id = _conflict(tmp_path)
+    tip = _head(_wt(root, run_id))
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert "conflicts in shared.txt" in result.stderr
+    assert f"merge is left open in {_wt(root, run_id)}" in result.stderr
+    assert _head(_wt(root, run_id)) == tip
+    assert (
+        git(_wt(root, run_id), "rev-parse", "--verify", "MERGE_HEAD").strip() == git(root, "rev-parse", "HEAD").strip()
+    )
+    assert "<<<<<<<" in (_wt(root, run_id) / "shared.txt").read_text(encoding="utf-8")
+
+
+def test_land_with_a_conflict_prints_the_conflicting_files_as_json_too(tmp_path):
+    root, run_id = _conflict(tmp_path)
+
+    result = land(root, "--json")
+
+    assert result.returncode == 1
+    payload = json.loads(result.stdout)
+    assert (payload["merged"], payload["merge_commit"], payload["conflicts"]) == (False, None, ["shared.txt"])
+    assert payload["run"] == run_id and payload["integration_branch"] == "main"
+    assert "conflicts in shared.txt" in result.stderr
+
+
+def test_the_way_out_of_a_conflict_works_through_the_cli_until_land_exits_zero(tmp_path):
+    root, run_id = _conflict(tmp_path)
+    message = land(root).stderr
+    worktree = _wt(root, run_id)
+
+    (worktree / "shared.txt").write_text("resolved\n", encoding="utf-8")
+    assert run_named(message, " add ", files="shared.txt").returncode == 0
+    assert run_named(message, "commit --no-edit").returncode == 0
+    again = land(root, "--json")
+
+    assert again.returncode == 0, again.stderr
+    assert json.loads(again.stdout)["merged"] is False
+    assert git(worktree, "log", "-1", "--format=%s").strip() == f"Merge branch 'main' into run/{run_id}"
+    assert (worktree / "shared.txt").read_text(encoding="utf-8") == "resolved\n"
+
+
+def test_land_while_a_merge_is_in_progress_names_how_to_finish_or_give_it_up(tmp_path):
+    root, run_id = _conflict(tmp_path)
+    land(root)
+    worktree = _wt(root, run_id)
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert f"a merge is in progress in {worktree}" in result.stderr
+    assert "after resolving it finish it with" in result.stderr
+    assert run_named(result.stderr, "merge --abort").returncode == 0  # the way to give it up
+    assert git(worktree, "status", "--porcelain").strip() == ""
+    assert land(root).returncode == 1  # and landing again meets the same conflict
+
+
+@pytest.mark.parametrize(
+    "path", ["ccpr.config.yml", ".claude/rules/mine.md", ".ccpr-local/phases/x.md", ".ccpr-state/x.yml"]
+)
+def test_land_refuses_a_branch_that_changes_a_protected_path_naming_commit_and_path(tmp_path, path):
+    root, run_id = _started(tmp_path)
+    sha = commit_file(_wt(root, run_id), path, "changed\n", "touch a protected path")
+    tip = _head(_wt(root, run_id))
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert f"{sha[:7]} {path}" in result.stderr
+    assert "only a human changes" in result.stderr
+    assert _head(_wt(root, run_id)) == tip
+
+
+def test_land_lists_every_protected_commit_and_path(tmp_path):
+    root, run_id = _started(tmp_path)
+    first = commit_file(_wt(root, run_id), "ccpr.config.yml", "a\n")
+    second = commit_file(_wt(root, run_id), ".claude/rules/x.md", "b\n")
+
+    result = land(root)
+
+    assert f"{second[:7]} .claude/rules/x.md, {first[:7]} ccpr.config.yml" in result.stderr  # newest first, as git logs
+    assert "reset --hard" not in result.stderr  # no merge commit among them
+
+
+def test_land_lets_a_change_under_the_agent_memory_pass(tmp_path):
+    root, run_id = _started(tmp_path)
+    commit_file(_wt(root, run_id), ".claude/agent-memory/senior-developer/MEMORY.md", "note\n")
+
+    result = land(root, "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["protected"] == []
+
+
+def test_land_refuses_a_protected_path_before_it_merges_anything(tmp_path):
+    root, run_id = _started(tmp_path)
+    commit_file(_wt(root, run_id), "ccpr.config.yml", "a\n")
+    commit_file(root, "other.txt", "other\n")
+    tip = _head(_wt(root, run_id))
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert _head(_wt(root, run_id)) == tip
+
+
+def test_a_conflict_resolution_that_touches_a_protected_path_is_refused_and_its_way_out_works(tmp_path):
+    root, run_id = _conflict(tmp_path)
+    worktree = _wt(root, run_id)
+    land(root)
+    (worktree / "shared.txt").write_text("resolved\n", encoding="utf-8")
+    (worktree / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\nextra: 1\n", encoding="utf-8"
+    )
+    git(worktree, "add", "shared.txt", "ccpr.config.yml")
+    git(worktree, "commit", "-q", "--no-edit")
+    merge = _head(worktree)
+
+    refused = land(root)
+
+    assert refused.returncode == 1
+    assert f"{merge[:7]} ccpr.config.yml" in refused.stderr
+    assert "shared.txt" not in refused.stderr.split("only a human changes:")[1].split(" -- ")[0]
+    assert f"the merge commit {merge[:7]} is undone with" in refused.stderr
+    assert run_named(refused.stderr, "reset --hard").returncode == 0
+    assert _head(worktree) == git(worktree, "rev-parse", f"{merge}^1").strip()
+    assert "conflicts in shared.txt" in land(root).stderr  # the way out leads back to the conflict, resolved again
+
+
+def test_land_refuses_a_dirty_worktree_and_committing_is_the_way_out(tmp_path):
+    root, run_id = _started(tmp_path)
+    worktree = _wt(root, run_id)
+    commit_file(root, "other.txt", "other\n")
+    (worktree / "scratch.txt").write_text("loose\n", encoding="utf-8")
+
+    refused = land(root)
+
+    assert refused.returncode == 1
+    assert f"the worktree {worktree} has uncommitted changes: scratch.txt" in refused.stderr
+    assert not (worktree / "other.txt").exists()
+    assert run_named(refused.stderr, "add <paths>", paths="scratch.txt").returncode == 0
+    assert run_named(refused.stderr, "commit -m", message="scratch").returncode == 0
+    assert land(root).returncode == 0
+
+
+def test_land_ignores_the_agent_memory_in_the_worktree_when_it_asks_about_uncommitted_changes(tmp_path):
+    root, run_id = _started(tmp_path)
+    memory = _wt(root, run_id) / ".claude" / "agent-memory" / "senior-developer"
+    memory.mkdir(parents=True)
+    (memory / "MEMORY.md").write_text("note\n", encoding="utf-8")
+
+    assert land(root).returncode == 0
+
+
+def test_land_of_a_run_without_a_worktree_refuses_and_says_so(tmp_path):
+    root = _project(tmp_path, setup=None)
+    run_id = _start(root, "plain")["run"]
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert f"run {run_id} has no worktree, so there is nothing to land" in result.stderr
+
+
+def test_land_names_the_way_out_when_the_worktree_directory_is_missing_and_it_works(tmp_path):
+    root, run_id = _started(tmp_path)
+    worktree = _wt(root, run_id)
+    shutil.rmtree(worktree)
+
+    refused = land(root)
+
+    assert refused.returncode == 1
+    assert f"the worktree {worktree} of run {run_id} is missing" in refused.stderr
+    assert run_named(refused.stderr, "worktree prune").returncode == 0
+    assert run_named(refused.stderr, "worktree add").returncode == 0
+    assert land(root).returncode == 0
+
+
+def test_land_refuses_when_the_main_checkout_is_on_a_detached_head_and_the_way_out_works(tmp_path):
+    root, _run_id = _started(tmp_path)
+    git(root, "checkout", "-q", "--detach")
+
+    refused = land(root)
+
+    assert refused.returncode == 1
+    assert "detached HEAD" in refused.stderr
+    git(root, "switch", "-q", "main")
+    assert land(root).returncode == 0
+
+
+def test_land_refuses_when_the_run_branch_is_gone(tmp_path):
+    root, run_id = _started(tmp_path)
+    git(root, "worktree", "remove", "--force", str(_wt(root, run_id)))
+    git(root, "branch", "-D", f"run/{run_id}")
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert f"the branch run/{run_id} of run {run_id} does not exist" in result.stderr
+
+
+def test_land_refuses_a_closed_run(tmp_path):
+    root, run_id = _started(tmp_path)
+    assert run_ccpr(root, "runs", "abandon", run_id, "--reason", "done with it").returncode == 0
+
+    result = land(root, "--run", run_id)
+
+    assert result.returncode == 1
+    assert "not open" in result.stderr
+
+
+def _hook(root, name, script):
+    path = root / ".git" / "hooks" / name
+    path.write_text("#!/bin/sh\n" + script, encoding="utf-8")
+    path.chmod(0o755)
+
+
+def test_a_merge_that_fails_without_a_conflict_is_refused_with_git_s_reason_and_leaves_nothing(tmp_path):
+    root, run_id = _started(tmp_path)
+    commit_file(root, "other.txt", "other\n")
+    _hook(root, "pre-merge-commit", "echo 'no merges today' >&2\nexit 1\n")
+    tip = _head(_wt(root, run_id))
+
+    result = land(root)
+
+    assert result.returncode == 1
+    assert f"merging main into run/{run_id} failed in {_wt(root, run_id)}" in result.stderr
+    assert _head(_wt(root, run_id)) == tip

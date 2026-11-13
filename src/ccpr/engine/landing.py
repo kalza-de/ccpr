@@ -1,0 +1,393 @@
+"""Landing a run that builds in a worktree: bring the integration branch into the run branch
+(`land`), say whether that is done (`not_landed_reason`, behind the `landed` gate criterion),
+merge the run branch into the integration branch when the run closes (`merge_run_branch`) and
+take the worktree away again (`remove_worktree`, `delete_branch`).
+
+The integration branch is the branch checked out in the main checkout (`worktrees.review_range`).
+It counts as brought in when it has no change outside `.ccpr-state/` that the run branch lacks: the
+engine commits its own state on the integration branch all the time, and that must not demand a merge.
+Every git call names its directory with `-C`; nothing runs through a shell.
+"""
+
+import dataclasses
+import shlex
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from ..errors import EngineError
+from ..text_safety import sanitize_for_terminal
+from . import gitops, sprintrun, worktrees
+
+_STATE_DIR = ".ccpr-state"
+_SHORT_SHA = 7
+
+
+class LandingError(EngineError):
+    """The landing was refused or failed; the message names the cause and the way out."""
+
+
+class LandingConflictError(LandingError):
+    """Merging the integration branch into the run branch conflicts; the merge is left open in the
+    worktree. `landing` is the (unmerged) `Landing` with the conflicting paths.
+    """
+
+    def __init__(self, message, landing):
+        super().__init__(message)
+        self.landing = landing
+
+
+class RunMergeError(LandingError):
+    """Merging the run branch into the integration branch failed; the run stays open."""
+
+
+@dataclass(frozen=True)
+class Landing:
+    """What `land` found or did: `merged` is whether it made a merge commit (`merge_commit`) in the worktree."""
+
+    run: str
+    worktree: str
+    branch: str
+    integration_branch: str
+    merged: bool
+    merge_commit: str | None = None
+    conflicts: list = field(default_factory=list)
+    protected: list = field(default_factory=list)  # [{"sha", "path"}]; refused, so only ever empty in a result
+
+    def to_dict(self):
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class RunClosure:
+    """What closing or abandoning a run in a worktree did to its branch and worktree. `left` holds what
+    could not be removed, each `{"what", "how"}`, `how` being the way to remove it by hand.
+    """
+
+    branch: str
+    worktree: str
+    integration_branch: str | None = None  # set when the run branch was merged into it
+    merge_commit: str | None = None  # None: nothing needed merging
+    worktree_removed: bool = False
+    branch_deleted: bool = False
+    left: list = field(default_factory=list)
+
+    def to_dict(self):
+        return asdict(self)
+
+    def lines(self):
+        """One line per fact, safe to print."""
+        lines = []
+        if self.integration_branch is not None:
+            if self.merge_commit is None:
+                lines.append(f"nothing to merge: {self.branch} is already in {self.integration_branch}")
+            else:
+                lines.append(f"merged {self.branch} into {self.integration_branch} ({self.merge_commit})")
+        if self.worktree_removed:
+            lines.append(f"removed worktree {self.worktree}")
+        if self.branch_deleted:
+            lines.append(f"deleted branch {self.branch}")
+        lines.extend(f"left {item['what']} -- remove it by hand: {item['how']}" for item in self.left)
+        return [sanitize_for_terminal(line) for line in lines]
+
+
+def run_branch(run_state):
+    return f"{gitops.RUN_BRANCH_PREFIX}{run_state.run}"
+
+
+# -- what the landing needs to hold -------------------------------------------------------------------------------
+
+
+def _worktree_and_range(project_root, run_state):
+    """`(worktree path, ReviewRange)`; `LandingError` for a run without a worktree or an undeterminable range."""
+    if not run_state.worktree:
+        raise LandingError(
+            f"run {run_state.run} has no worktree, so there is nothing to land -- only a run whose recipe sets "
+            "`worktree: true` is landed"
+        )
+    run_range, reason = worktrees.review_range_or_reason(project_root, run_state)
+    if run_range is None:
+        raise LandingError(reason)
+    return worktrees.run_worktree_path(project_root, run_state.run), run_range
+
+
+def _integration(run_range):
+    return run_range.base.removeprefix("refs/heads/")
+
+
+def _quoted(path):
+    return shlex.quote(str(path))
+
+
+def _missing_worktree_reason(project_root, path, run_state):
+    if Path(path).is_dir():
+        return None
+    root = _quoted(project_root)
+    return (
+        f"the worktree {path} of run {run_state.run} is missing -- `git -C {root} worktree prune` forgets it, then "
+        f"`git -C {root} worktree add {_quoted(path)} {run_branch(run_state)}` restores it"
+    )
+
+
+def _merge_in_progress(path):
+    git_path = Path(gitops.run(path, ["rev-parse", "--git-path", "MERGE_HEAD"]))
+    return (git_path if git_path.is_absolute() else Path(path) / git_path).exists()
+
+
+def _merge_in_progress_reason(path):
+    if not _merge_in_progress(path):
+        return None
+    quoted = _quoted(path)
+    return (
+        f"a merge is in progress in {path} -- after resolving it finish it with `git -C {quoted} commit --no-edit`, "
+        f"or give it up with `git -C {quoted} merge --abort`"
+    )
+
+
+def _uncommitted_reason(path):
+    if not gitops.has_uncommitted_changes(path):
+        return None
+    quoted = _quoted(path)
+    return (
+        f"the worktree {path} has uncommitted changes: {worktrees.listing(worktrees.dirty_paths(path))} -- commit them "
+        f"(`git -C {quoted} add <paths>`, `git -C {quoted} commit -m <message>`) or discard them, then run `ccpr runs land` again"
+    )
+
+
+def _protected_changes(project_root, run_range):
+    """`[(sha, path, is_merge)]` of protected paths the run branch changes against the integration branch: by
+    a commit (`sprintrun.protected_path_changes`) or by the resolution of a merge in it (what a merge commit
+    differs from both its parents in), which the commit scan does not see.
+    """
+    found = [(sha, path, False) for sha, path in sprintrun.protected_path_changes(project_root, *_bounds(run_range))]
+    merges = gitops.run_nul(project_root, ["log", "-z", "--merges", "--format=%H", "..".join(_bounds(run_range))])
+    for sha in merges:
+        resolved = gitops.run_nul(project_root, ["diff-tree", "-r", "--cc", "--name-only", "-z", "--no-commit-id", sha])
+        found.extend((sha, path, True) for path in resolved if sprintrun.is_protected_path(path))
+    return found
+
+
+def _bounds(run_range):
+    return run_range.base, run_range.head
+
+
+def _protected_reason(path, run_state, found):
+    if not found:
+        return None
+    listing = ", ".join(f"{sha[:_SHORT_SHA]} {sanitize_for_terminal(changed)}" for sha, changed, _merge in found)
+    merge = next((sha for sha, _changed, is_merge in found if is_merge), None)
+    undo = (
+        f"; the merge commit {merge[:_SHORT_SHA]} is undone with `git -C {_quoted(path)} reset --hard {merge}^1`, "
+        "to resolve the conflict again without them"
+        if merge
+        else ""
+    )
+    return (
+        f"the branch {run_branch(run_state)} changes protected paths, which only a human changes: {listing} -- take "
+        f"these changes out of the branch (a human rewrites its commits in {path}) or land them outside the run, "
+        f"then run `ccpr runs land` again{undo}"
+    )
+
+
+def _moved_in_code(project_root, run_range):
+    """Whether the integration branch has a change outside `.ccpr-state/` that the run branch lacks."""
+    fork = gitops.run(project_root, ["merge-base", run_range.base, run_range.head])
+    changed = gitops.run(
+        project_root, ["diff", "--name-only", fork, run_range.base, "--", ".", f":(exclude){_STATE_DIR}"]
+    )
+    return bool(changed)
+
+
+# -- ccpr runs land -----------------------------------------------------------------------------------------------
+
+
+def land(project_root, run_state):
+    """Bring the integration branch into the run branch, in the run's worktree, when it has moved in code.
+
+    Refuses (`LandingError`, nothing changed) a run without a worktree, an undeterminable range, a missing
+    worktree directory, a merge already in progress there, uncommitted changes there and protected paths in
+    the branch diff. A conflict leaves the merge open in the worktree (`LandingConflictError`); a resolution
+    that touches a protected path is refused, and the merge commit stays.
+    """
+    path, run_range = _worktree_and_range(project_root, run_state)
+    _refuse_first(
+        lambda: _missing_worktree_reason(project_root, path, run_state),
+        lambda: _merge_in_progress_reason(path),
+        lambda: _uncommitted_reason(path),
+    )
+    _refuse_protected(project_root, path, run_state, run_range)
+
+    landing = Landing(run_state.run, str(path), run_branch(run_state), _integration(run_range), merged=False)
+    if not _moved_in_code(project_root, run_range):
+        return landing
+    _merge_integration(path, run_state, run_range, landing)
+    _refuse_protected(project_root, path, run_state, run_range)
+    return dataclasses.replace(landing, merged=True, merge_commit=gitops.run(path, ["rev-parse", "HEAD"]))
+
+
+def _merge_integration(path, run_state, run_range, landing):
+    """`git merge --no-ff` of the integration branch in the worktree; `LandingConflictError` leaves it open."""
+    integration = landing.integration_branch
+    message = f"Merge branch '{integration}' into {run_branch(run_state)}"
+    merge = gitops.run_git(
+        ["git", "-C", str(path), "merge", "--no-ff", "-m", message, run_range.base], capture_output=True, text=True
+    )
+    if merge.returncode == 0:
+        return
+    conflicts = worktrees.conflicting_paths(path)
+    if not conflicts:
+        raise LandingError(
+            f"merging {integration} into {run_branch(run_state)} failed in {path}: "
+            f"{gitops.first_stderr_line(merge.stderr.strip())}"
+        )
+    quoted = _quoted(path)
+    raise LandingConflictError(
+        f"merging {integration} into {run_branch(run_state)} conflicts in {worktrees.listing(conflicts)} -- the "
+        f"merge is left open in {path}: resolve the files there, then `git -C {quoted} add <files>` and "
+        f"`git -C {quoted} commit --no-edit`, and run `ccpr runs land` again (`git -C {quoted} merge --abort` "
+        "gives it up)",
+        dataclasses.replace(landing, conflicts=conflicts),
+    )
+
+
+def _refuse_first(*checks):
+    """Run each check, a callable returning a reason or `None`, until one refuses."""
+    for check in checks:
+        reason = check()
+        if reason:
+            raise LandingError(reason)
+
+
+def _refuse_protected(project_root, path, run_state, run_range):
+    reason = _protected_reason(path, run_state, _protected_changes(project_root, run_range))
+    if reason:
+        raise LandingError(reason)
+
+
+# -- the `landed` criterion ---------------------------------------------------------------------------------------
+
+
+def not_landed_reason(project_root, run_state):
+    """Why the run is not landed, with the way out, or `None` when it is: it has a worktree, a determinable
+    range, its worktree directory, the integration branch has no change outside `.ccpr-state/` that the run
+    branch lacks, no merge is in progress in the worktree and the branch diff holds no protected path.
+    Raises on a git failure, which is no answer.
+    """
+    try:
+        path, run_range = _worktree_and_range(project_root, run_state)
+    except LandingError as exc:
+        return str(exc)
+    integration = _integration(run_range)
+    missing = _missing_worktree_reason(project_root, path, run_state)
+    if missing:
+        return missing
+    if _moved_in_code(project_root, run_range):
+        return (
+            f"the integration branch {integration} has changes the run branch {run_branch(run_state)} lacks -- run "
+            "`ccpr runs land`, then the gate again"
+        )
+    in_progress = _merge_in_progress_reason(path)
+    if in_progress:
+        return in_progress
+    return _protected_reason(path, run_state, _protected_changes(project_root, run_range))
+
+
+# -- close: merge into the integration branch, then clean up -------------------------------------------------------
+
+
+def merge_run_branch(project_root, run_state):
+    """Merge `run/<run id>` into the integration branch in the main checkout with a merge commit; returns
+    `(integration branch, merge commit)`, the commit `None` when the branch is already in it. On a failure a
+    merge in progress is aborted and `RunMergeError` says what and how to go on; the run stays open.
+    """
+    run_range = worktrees.review_range(project_root, run_state)
+    integration = _integration(run_range)
+    if gitops.is_ancestor(project_root, run_range.head, run_range.base):
+        return integration, None
+    lines = [f"Merge branch '{run_branch(run_state)}' into {integration}", "", f"run: {run_state.run}"]
+    if run_state.work_item is not None:
+        lines.append(f"work-item: {run_state.work_item}")
+    try:
+        gitops.merge_no_ff(project_root, run_branch(run_state), "\n".join(lines))
+    except gitops.GitError as exc:
+        raise RunMergeError(_merge_failure_message(project_root, run_state, integration, exc)) from exc
+    return integration, gitops.rev_parse_head(project_root)
+
+
+def _merge_failure_message(project_root, run_state, integration, error):
+    conflicts = worktrees.conflicting_paths(project_root)
+    cause = f"conflicts in {worktrees.listing(conflicts)}" if conflicts else str(error)
+    aborted = _abort_merge(project_root)
+    way_out = (
+        "run `ccpr runs land` (it merges the integration branch into the run branch), then `ccpr gate` again"
+        if conflicts
+        else "fix the cause, then run `ccpr gate` again"
+    )
+    return (
+        f"run {run_state.run} stays open: merging {run_branch(run_state)} into {integration} failed: {cause}; "
+        f"{aborted} -- {way_out}"
+    )
+
+
+def _abort_merge(project_root):
+    """What became of a merge that failed in the main checkout, as a clause for the message."""
+    gitops.run_git(["git", "-C", str(project_root), "merge", "--abort"], capture_output=True, text=True)
+    if _merge_in_progress(project_root):
+        return "the merge could not be aborted, a human must finish or abort it with `git merge --abort`"
+    return "nothing was merged"
+
+
+def remove_worktree(project_root, run_state):
+    """Remove the run's worktree with `git worktree remove`, without force, so one with uncommitted or
+    untracked files stays. Returns `[{"what", "how"}]` for what is left, empty when it is gone.
+    """
+    path = worktrees.run_worktree_path(project_root, run_state.run)
+    try:
+        gitops.run(project_root, ["worktree", "remove", str(path)])
+    except gitops.GitError:
+        if Path(path).is_dir():
+            how = f"look at what is in it, then `git worktree remove --force {_quoted(path)}`"
+        else:
+            how = "`git worktree prune`"
+        return [{"what": f"the worktree {path}", "how": how}]
+    return []
+
+
+def delete_branch(project_root, run_state, merge_commit):
+    """`git branch -d` of the run branch, which deletes only a merged one. Returns `[{"what", "how"}]` for
+    what is left, empty when the branch is gone.
+    """
+    branch = run_branch(run_state)
+    try:
+        gitops.run(project_root, ["branch", "-d", branch])
+    except gitops.GitError:
+        recorded = f" (its merge is {merge_commit})" if merge_commit else ""
+        return [{"what": f"branch {branch}", "how": f"`git branch -D {branch}`, once the worktree is gone{recorded}"}]
+    return []
+
+
+def close_worktree(project_root, run_state, integration, merge_commit):
+    """After the run is closed: remove its worktree, then delete its branch; each failure is named in the
+    result and never undoes the merge.
+    """
+    worktree_left = remove_worktree(project_root, run_state)
+    branch_left = delete_branch(project_root, run_state, merge_commit)
+    return RunClosure(
+        branch=run_branch(run_state),
+        worktree=str(worktrees.run_worktree_path(project_root, run_state.run)),
+        integration_branch=integration,
+        merge_commit=merge_commit,
+        worktree_removed=not worktree_left,
+        branch_deleted=not branch_left,
+        left=[*worktree_left, *branch_left],
+    )
+
+
+def abandon_worktree(project_root, run_state):
+    """After a run is abandoned: remove its worktree without force; the branch always stays."""
+    left = remove_worktree(project_root, run_state)
+    return RunClosure(
+        branch=run_branch(run_state),
+        worktree=str(worktrees.run_worktree_path(project_root, run_state.run)),
+        worktree_removed=not left,
+        left=left,
+    )

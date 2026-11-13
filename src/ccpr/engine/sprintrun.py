@@ -105,6 +105,13 @@ _PROTECTED_FILES = ("ccpr.config.yml",)
 _ENGINE_COMMIT_PREFIX = "chore(ccpr):"
 
 
+def is_protected_path(path):
+    """Whether only a human changes `path` (see `protected_path_changes`)."""
+    return (path in _PROTECTED_FILES or path.startswith(_PROTECTED_PREFIXES)) and not path.startswith(
+        f"{gitops.AGENT_MEMORY_DIR}/"
+    )
+
+
 def protected_path_changes(project_root, base, head="HEAD"):
     """`[(sha, path)]` of protected paths (`.ccpr-state/`, `.claude/`, `.ccpr-local/`,
     `ccpr.config.yml`; not the agents' memory under
@@ -115,12 +122,7 @@ def protected_path_changes(project_root, base, head="HEAD"):
     for sha, subject, paths in gitops.commit_paths_in_range(project_root, base, head):
         if subject.startswith(_ENGINE_COMMIT_PREFIX):
             continue
-        found.extend(
-            (sha, path)
-            for path in paths
-            if (path in _PROTECTED_FILES or path.startswith(_PROTECTED_PREFIXES))
-            and not path.startswith(f"{gitops.AGENT_MEMORY_DIR}/")
-        )
+        found.extend((sha, path) for path in paths if is_protected_path(path))
     return found
 
 

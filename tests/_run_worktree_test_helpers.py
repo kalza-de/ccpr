@@ -1,6 +1,9 @@
 """Shared setup for the CLI tests of a recipe with `worktree: true` (not collected by pytest itself)."""
 
 import json
+import re
+import shlex
+import subprocess
 import sys
 
 from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_data_dir, git, make_project, run_ccpr
@@ -49,3 +52,32 @@ def start(root, recipe="in-worktree"):
     result = run_ccpr(root, "runs", "start", recipe, "--json")
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
+
+
+def commit_file(tree, name, text, message="add " + "a file"):
+    """Write `name` in `tree` (the main checkout or a worktree) and commit it there; returns the commit."""
+    path = tree / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    git(tree, "add", "--", name)
+    git(tree, "commit", "-q", "-m", message)
+    return git(tree, "rev-parse", "HEAD").strip()
+
+
+def land(root, *args):
+    return run_ccpr(root, "runs", "land", *args)
+
+
+def way_out_commands(text):
+    """The commands a message puts in backticks, in order."""
+    return re.findall(r"`([^`]+)`", text)
+
+
+def run_named(text, fragment, **placeholders):
+    """Run the first command in backticks in `text` (a message) that contains `fragment`, after replacing each
+    `<name>` of `placeholders`, as written; returns the finished process.
+    """
+    command = next(c for c in way_out_commands(text) if fragment in c)
+    for name, value in placeholders.items():
+        command = command.replace(f"<{name}>", value)
+    return subprocess.run(shlex.split(command), capture_output=True, text=True)

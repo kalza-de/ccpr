@@ -176,9 +176,9 @@ def prepare_item_worktree(project_root, item_id, setup_command=None, setup_timeo
                 "a human must look (`git worktree prune` forgets it)"
             )
         created = False
-        dirty = _dirty_paths(path)
+        dirty = dirty_paths(path)
         if dirty:
-            raise WorktreeError(f"the worktree {path} has uncommitted or untracked files: {_listing(dirty)}")
+            raise WorktreeError(f"the worktree {path} has uncommitted or untracked files: {listing(dirty)}")
         rebased = _rebase(path, branch, integration)
 
     setup = run_setup(path, setup_command, setup_timeout) if setup_command is not None else None
@@ -357,7 +357,7 @@ def _refuse_branch_elsewhere(branch, registered, item_id):
             )
 
 
-def _dirty_paths(worktree):
+def dirty_paths(worktree):
     listing = gitops.run_nul(worktree, ["status", "--porcelain", "-z"])
     paths = []
     entries = iter(listing)
@@ -368,7 +368,7 @@ def _dirty_paths(worktree):
     return paths
 
 
-def _listing(paths):
+def listing(paths):
     shown = [sanitize_for_terminal(p) for p in paths[:_MAX_PATHS_SHOWN]]
     more = len(paths) - len(shown)
     return ", ".join(shown) + (f" (and {more} more)" if more else "")
@@ -383,10 +383,10 @@ def _rebase(worktree, branch, integration):
         ["git", "-C", str(worktree), "rebase", _head_ref(integration)], capture_output=True, text=True
     )
     if result.returncode != 0:
-        conflicting = _conflicting_paths(worktree)
+        conflicting = conflicting_paths(worktree)
         aborted = _abort_rebase(worktree, before)
         reason = (
-            f"conflicts in {_listing(conflicting)}"
+            f"conflicts in {listing(conflicting)}"
             if conflicting
             else f"failed: {gitops.first_stderr_line(result.stderr.strip())}"
         )
@@ -400,7 +400,7 @@ def _rebase(worktree, branch, integration):
     return gitops.run(worktree, ["rev-parse", "HEAD"]) != before
 
 
-def _conflicting_paths(worktree):
+def conflicting_paths(worktree):
     try:
         return gitops.run_nul(worktree, ["diff", "--name-only", "--diff-filter=U", "-z"])
     except gitops.GitError:
