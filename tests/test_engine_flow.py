@@ -20,6 +20,7 @@ from ccpr.install.layout import STATE_GITIGNORE
 from ccpr.resolver import resolve
 from ccpr.schema.run import Decision
 
+from _legacy_sprint import start_legacy_sprint
 from _engine_test_helpers import (
     FILES_WORK_ITEMS_CONFIG,
     commit_all,
@@ -1185,7 +1186,7 @@ def _sprint_run_with_a_started_sprint(project, ccpr_root, phase_ids=("sprint",))
         repeats={"sprint": "per-sprint"},
     )
     state = runs.start(resolution, "software-project", project)
-    runs.start_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
+    start_legacy_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -1791,7 +1792,7 @@ def test_the_sprint_checks_fail_with_no_sprint_after_the_next_iteration_began(pr
     state = runs.start(
         resolution, "software-project", project, work_item=epic_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
-    runs.start_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
+    start_legacy_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id

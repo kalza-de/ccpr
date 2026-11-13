@@ -780,19 +780,27 @@ def bind_work_item(resolution, project_root, run_id, work_item, *, work_items_co
     return run_state
 
 
-def start_sprint(resolution, project_root, run_id, *, work_items_config=None, project_key=None):
+def start_sprint(resolution, project_root, run_id, *, work_items_config=None, project_key=None, setup_command=None):
     """Create the next sprint of the project and record it in the open run
-    `run_id` for its current iteration, committed as `sprint`.
+    `run_id` for its current iteration, committed as `sprint` on the branch the main
+    checkout stays on.
+
+    The sprint's branch `sprint/<name>` is made in a new worktree `<project>.worktrees/<run id>`
+    (`worktrees.create_sprint_worktree`, which runs `setup_command` in it), started from the branch
+    checked out in the main checkout (recorded as `sprint_base`); the run records `sprint_worktree` and
+    the worktree's content base.
 
     Only a run whose current phase entry has `repeat: per-sprint` may do this.
     An iteration has at most one sprint: when it already has one, that run
     state is returned and nothing is created, even after the gate passed or
-    while a decision is open. Creating a new sprint is refused in those two cases.
+    while a decision is open. Creating a new sprint is refused in those two cases, and for a
+    run that builds in a worktree of its own (the sprint's worktree would be at its path).
     The sprint is reset when a new iteration or phase begins
     (`ccpr.engine.flow`).
 
     Raises `RunNotFoundError`, `RunNotOpenError`, `RecipeNotFoundError`,
-    `SprintNotAllowedError`, `WorkItemConfigMissingError`,
+    `SprintNotAllowedError`, `SprintNotRecordedError` (the sprint exists but its worktree could not be made or
+    recorded; what was made is removed again), `WorkItemConfigMissingError`,
     `WorkItemUnavailableError` and `RunFileError`.
     """
     project_root = Path(project_root)
@@ -821,6 +829,11 @@ def start_sprint(resolution, project_root, run_id, *, work_items_config=None, pr
             )
         if any(d.state == "open" for d in run_state.decisions):
             raise SprintNotAllowedError(f"run {run_id!r} has an open decision -- resolve it before starting a sprint")
+        if run_state.worktree:
+            raise SprintNotAllowedError(
+                f"run {run_id!r} builds in a worktree of its own, where the sprint's worktree would have to be -- "
+                "a run in a worktree has no sprints"
+            )
         base = _require_checkout_for_sprint_branch(project_root)
         provider = _work_items_provider(project_root, work_items_config, project_key=project_key)
         sprint = provider.create_next_sprint()
@@ -830,17 +843,27 @@ def start_sprint(resolution, project_root, run_id, *, work_items_config=None, pr
             f"{sprint.name!r} from the sprint list first if it should not stay"
         )
         try:
-            gitops.create_and_check_out_branch(project_root, branch)
+            created = worktrees.create_sprint_worktree(project_root, run_id, sprint.name, setup_command)
         except EngineError as exc:
             raise SprintNotRecordedError(
-                f"sprint {sprint.name!r} was created, but its branch {branch!r} could not be created: {exc} -- {way_out}"
+                f"sprint {sprint.name!r} was created, but its worktree on branch {branch!r} could not be made: "
+                f"{exc} -- {way_out}"
             ) from exc
         try:
+            worktree_base = readonly.compute_content_base(created.worktree)
+            readonly.pin(project_root, run_id, worktree_base)
             run_state = update(
-                project_root, run_id, "sprint", f"sprint: {sprint.name}", sprint=sprint.name, sprint_base=base
+                project_root,
+                run_id,
+                "sprint",
+                f"sprint: {sprint.name}",
+                sprint=sprint.name,
+                sprint_base=base,
+                sprint_worktree=True,
+                worktree_iteration_content_base=worktree_base,
             )
         except (EngineError, OSError) as exc:
-            leftover = _leave_unused_branch(project_root, base, branch)
+            leftover = _remove_unused_sprint_worktree(project_root, created)
             raise SprintNotRecordedError(
                 f"sprint {sprint.name!r} was created, but recording it in run {run_id!r} failed: {exc} -- "
                 f"{leftover}; {way_out}"
@@ -865,17 +888,13 @@ def _require_checkout_for_sprint_branch(project_root):
     return base
 
 
-def _leave_unused_branch(project_root, base, branch):
-    """Back to `base` and drop the still empty `branch`; says what state the checkout is in."""
+def _remove_unused_sprint_worktree(project_root, created):
+    """Remove the still unrecorded sprint worktree and its branch; says what became of them."""
     try:
-        gitops.run(project_root, ["checkout", "-q", base])
-        gitops.run(project_root, ["branch", "-q", "-d", branch])
-    except EngineError:
-        return (
-            f"branch {branch!r} is still there (the checkout may still be on it); return with "
-            f"`git checkout {base}` and remove it with `git branch -d {branch}`"
-        )
-    return f"branch {branch!r} was removed again and {base!r} is checked out"
+        worktrees.remove_run_worktree(project_root, created)
+    except worktrees.WorktreeError as exc:
+        return str(exc)
+    return f"its worktree and branch were removed again ({created.branch})"
 
 
 def update(project_root, run_id, event, detail=None, **changes):

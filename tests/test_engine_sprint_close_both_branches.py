@@ -14,6 +14,7 @@ from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.errors import EngineError
 from ccpr.schema.run import Decision
 
+from _legacy_sprint import start_legacy_sprint
 from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution, make_work_item
 from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_argv, launch_kwargs
 from test_engine_flow import _ignore_state_locks
@@ -131,7 +132,9 @@ def _sprint_run(project, *, start_sprint=True):
         resolution, "software-project", project, work_item=item, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
     if start_sprint:
-        runs.start_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
+        start_legacy_sprint(
+            resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP"
+        )
     gate_decision = Decision(
         id="decision-gate", question="retry?", options=["retry", "abort"], state="open", kind="phase-gate"
     )

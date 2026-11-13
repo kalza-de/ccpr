@@ -46,11 +46,15 @@ def _run_start(args):
         run_id,
         work_items_config=work_items_config,
         project_key=_project_key(ctx),
+        setup_command=(ctx.config.commands or {}).get("setup") if ctx.config is not None else None,
     )
     if args.json:
         print(json.dumps(render.run_view(run_state, ctx.project_root), indent=2))
     else:
         print(f"{sanitize_for_terminal(run_state.sprint)} (run {run_state.run}, iteration {run_state.iteration})")
+        if run_state.sprint_worktree:
+            path = worktrees.run_worktree_path(ctx.project_root, run_state.run)
+            print(f"worktree: {sanitize_for_terminal(str(path))}")
     return context.EXIT_OK
 
 

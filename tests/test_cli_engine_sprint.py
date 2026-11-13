@@ -4,6 +4,8 @@ per-sprint iteration is created and recorded by `start`, `list` is read-only.
 
 import json
 import subprocess
+import sys
+from pathlib import Path
 
 from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project, run_ccpr, use_copy_data
 
@@ -30,20 +32,61 @@ def test_sprint_start_creates_the_first_sprint_and_records_it_in_the_run(tmp_pat
     assert listed[0]["sprint"] == "project Sprint 1"
 
 
-def test_sprint_start_checks_out_the_sprint_branch_and_records_the_base_branch(tmp_path):
-    project_root, _run_id = _start_sprint_run(tmp_path, config=KEYED_CONFIG)
-    base = subprocess.run(
-        ["git", "-C", str(project_root), "branch", "--show-current"], capture_output=True, text=True
+def _keyed_config_with_setup(setup):
+    commands = f'commands:\n  tests: "true"\n  setup: {json.dumps(setup)}\n'
+    return KEYED_CONFIG.replace('commands:\n  tests: "true"\n', commands)
+
+
+def _branch_of(path):
+    return subprocess.run(
+        ["git", "-C", str(path), "branch", "--show-current"], capture_output=True, text=True
     ).stdout.strip()
+
+
+def test_sprint_start_makes_the_sprint_worktree_and_records_the_base_branch(tmp_path):
+    project_root, run_id = _start_sprint_run(tmp_path, config=KEYED_CONFIG)
+    base = _branch_of(project_root)
 
     result = run_ccpr(project_root, "sprint", "start", "--json")
 
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["sprint_base"] == base
-    current = subprocess.run(
-        ["git", "-C", str(project_root), "branch", "--show-current"], capture_output=True, text=True
-    ).stdout.strip()
-    assert current == "sprint/APP-Sprint-1"
+    payload = json.loads(result.stdout)
+    assert payload["sprint_base"] == base
+    worktree = project_root.parent / "project.worktrees" / run_id
+    assert Path(payload["sprint_worktree"]).resolve() == worktree.resolve()
+    assert _branch_of(worktree) == "sprint/APP-Sprint-1"
+    assert _branch_of(project_root) == base
+
+
+def test_sprint_start_runs_commands_setup_in_the_sprint_worktree(tmp_path):
+    setup = f'{sys.executable} -c \'open("setup-ran", "w").write("ok")\''
+    project_root, run_id = _start_sprint_run(tmp_path, config=_keyed_config_with_setup(setup))
+
+    result = run_ccpr(project_root, "sprint", "start")
+
+    assert result.returncode == 0, result.stderr
+    assert (project_root.parent / "project.worktrees" / run_id / "setup-ran").read_text() == "ok"
+    assert not (project_root / "setup-ran").exists()
+
+
+def test_sprint_start_with_a_failing_setup_exits_1_naming_the_cause_and_leaves_no_worktree(tmp_path):
+    setup = f"{sys.executable} -c 'import sys; sys.exit(4)'"
+    project_root, run_id = _start_sprint_run(tmp_path, config=_keyed_config_with_setup(setup))
+
+    result = run_ccpr(project_root, "sprint", "start")
+
+    assert result.returncode == 1
+    assert "exit status 4" in result.stderr and "Traceback" not in result.stderr
+    assert not (project_root.parent / "project.worktrees" / run_id).exists()
+
+
+def test_sprint_start_prints_the_worktree_path_in_plain_text(tmp_path):
+    project_root, run_id = _start_sprint_run(tmp_path, config=KEYED_CONFIG)
+
+    result = run_ccpr(project_root, "sprint", "start")
+
+    expected = (project_root.parent / "project.worktrees" / run_id).resolve()
+    assert f"worktree: {expected}" in result.stdout
 
 
 def test_sprint_start_names_the_sprint_after_the_configured_project_key(tmp_path):

@@ -10,12 +10,13 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 
 import pytest
 
 import yaml
 from ccpr import versioning
-from ccpr.engine import gitops, readonly, runs, workitems
+from ccpr.engine import gitops, readonly, runs, workitems, worktrees
 from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
 from ccpr.errors import EngineError
 from ccpr.schema.config import WorkItemsConfig
@@ -2010,57 +2011,103 @@ def test_start_sprint_is_refused_while_a_decision_is_open(project, ccpr_root):
     assert workitems.FilesWorkItemProvider(project).list_sprints() == []
 
 
-# -- start_sprint: the sprint branch ------------------------------------------------
+# -- start_sprint: the sprint worktree ----------------------------------------------
 
 
 def _run_file_on(project, branch, run_id):
     return git(project, "show", f"{branch}:.ccpr-state/runs/{run_id}.md")
 
 
-def test_start_sprint_creates_and_checks_out_the_sprint_branch_and_records_its_base(project, ccpr_root):
+def _sprint_worktree(project, run_id):
+    return worktrees.run_worktree_path(project, run_id)
+
+
+def test_start_sprint_creates_the_sprint_worktree_and_leaves_the_main_checkout_on_its_branch(project, ccpr_root):
     resolution, state = _start_sprint_run(project, ccpr_root)
     base = gitops.current_branch(project)
 
     started = _start_sprint(resolution, project, state.run, project_key="APP")
 
-    assert gitops.current_branch(project) == "sprint/APP-Sprint-1"
-    assert started.sprint_base == base
-    assert runs.load_run(project, state.run).sprint_base == base
+    path = _sprint_worktree(project, state.run)
+    assert gitops.current_branch(project) == base
+    assert gitops.current_branch(path) == "sprint/APP-Sprint-1"
+    assert started.sprint_worktree is True and started.sprint_base == base
+    recorded = runs.load_run(project, state.run)
+    assert recorded.sprint_worktree is True and recorded.sprint_base == base
 
 
-def test_start_sprint_commits_the_run_file_on_the_sprint_branch_and_not_on_the_base(project, ccpr_root):
+def test_start_sprint_commits_the_run_file_on_the_base_branch_and_not_on_the_sprint_branch(project, ccpr_root):
     resolution, state = _start_sprint_run(project, ccpr_root)
     base = gitops.current_branch(project)
+    head = gitops.rev_parse_head(project)
 
     _start_sprint(resolution, project, state.run, project_key="APP")
 
-    assert (
-        git(project, "log", "-1", "--format=%s", "sprint/APP-Sprint-1", "--").strip()
-        == f"chore(ccpr): {state.run} sprint"
-    )
-    assert "sprint: APP Sprint 1" in _run_file_on(project, "sprint/APP-Sprint-1", state.run)
-    assert "sprint: APP Sprint 1" not in _run_file_on(project, base, state.run)
-    assert "sprint_base: null" in _run_file_on(project, base, state.run)
+    assert git(project, "log", "-1", "--format=%s", base, "--").strip() == f"chore(ccpr): {state.run} sprint"
+    assert "sprint: APP Sprint 1" in _run_file_on(project, base, state.run)
+    assert "sprint_worktree: true" in _run_file_on(project, base, state.run)
+    assert git(project, "rev-parse", "sprint/APP-Sprint-1").strip() == git(project, "rev-parse", f"{base}~1").strip()
+    assert gitops.is_ancestor(project, head, "sprint/APP-Sprint-1")
+    assert "sprint: APP Sprint 1" not in _run_file_on(project, "sprint/APP-Sprint-1", state.run)
 
 
-def test_start_sprint_starts_the_branch_at_the_head_it_was_called_on(project, ccpr_root):
+def test_start_sprint_starts_the_branch_at_the_head_it_was_called_on_plus_the_sprint_list(project, ccpr_root):
     resolution, state = _start_sprint_run(project, ccpr_root)
     head = gitops.rev_parse_head(project)
 
     _start_sprint(resolution, project, state.run, project_key="APP")
 
     assert gitops.is_ancestor(project, head, "sprint/APP-Sprint-1")
-    first_on_the_branch = git(
-        project, "rev-list", "--parents", "--reverse", f"{head}..sprint/APP-Sprint-1"
-    ).splitlines()[0]
-    assert first_on_the_branch.split()[1:] == [head]
+    assert git(_sprint_worktree(project, state.run), "rev-parse", "HEAD") == git(
+        project, "rev-parse", "sprint/APP-Sprint-1"
+    )
+    assert git(project, "rev-list", "--count", f"{head}..sprint/APP-Sprint-1").strip() == "1"  # the sprint list
 
 
-def test_start_sprint_that_cannot_record_the_sprint_returns_to_the_base_and_removes_the_branch(
+def test_start_sprint_runs_the_setup_in_the_worktree_and_records_its_content_base(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    marker = f'{sys.executable} -c \'open("setup-ran", "w").write("ok")\''
+
+    started = _start_sprint(resolution, project, state.run, project_key="APP", setup_command=marker)
+
+    path = _sprint_worktree(project, state.run)
+    assert (path / "setup-ran").read_text() == "ok"
+    assert not (project / "setup-ran").exists()
+    assert started.worktree_iteration_content_base == readonly.compute_content_base(path)
+    assert runs.load_run(project, state.run).worktree_iteration_content_base == started.worktree_iteration_content_base
+    assert started.worktree_run_content_base is None
+
+
+def test_start_sprint_pins_the_content_base_of_the_worktree_so_garbage_collection_keeps_it(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    marker = f'{sys.executable} -c \'open("setup-made.txt", "w").write("ok")\''  # the worktree differs from the main checkout
+
+    started = _start_sprint(resolution, project, state.run, project_key="APP", setup_command=marker)
+
+    pinned = git(project, "for-each-ref", "--format=%(refname)", "refs/ccpr/baselines/").splitlines()
+    assert f"refs/ccpr/baselines/{state.run}/{started.worktree_iteration_content_base}" in pinned
+
+
+def test_start_sprint_with_a_failing_setup_removes_the_worktree_and_branch_and_names_the_way_out(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    failing = f"{sys.executable} -c 'import sys; sys.exit(3)'"
+    base = gitops.current_branch(project)
+
+    with pytest.raises(runs.SprintNotRecordedError, match="exit status 3") as caught:
+        _start_sprint(resolution, project, state.run, project_key="APP", setup_command=failing)
+
+    assert "'APP Sprint 1' was created" in str(caught.value)
+    assert "remove 'APP Sprint 1' from the sprint list" in str(caught.value)
+    assert gitops.current_branch(project) == base
+    assert not gitops.branch_exists(project, "sprint/APP-Sprint-1")
+    assert not _sprint_worktree(project, state.run).exists()
+    assert runs.load_run(project, state.run).sprint is None
+
+
+def test_start_sprint_that_cannot_record_the_sprint_removes_the_worktree_and_the_branch(
     project, ccpr_root, monkeypatch
 ):
     resolution, state = _start_sprint_run(project, ccpr_root)
-    base = gitops.current_branch(project)
 
     def _fail(*_args, **_kwargs):
         raise EngineError("disk full")
@@ -2069,12 +2116,38 @@ def test_start_sprint_that_cannot_record_the_sprint_returns_to_the_base_and_remo
     with pytest.raises(runs.SprintNotRecordedError, match="disk full") as caught:
         _start_sprint(resolution, project, state.run, project_key="APP")
 
-    assert "remove 'APP Sprint 1' from the sprint list" in str(caught.value)
-    assert gitops.current_branch(project) == base
+    message = str(caught.value)
+    assert "remove 'APP Sprint 1' from the sprint list" in message
+    assert "its worktree and branch were removed again" in message
     assert not gitops.branch_exists(project, "sprint/APP-Sprint-1")
+    assert not _sprint_worktree(project, state.run).exists()
+    assert git(project, "worktree", "list", "--porcelain").count("worktree ") == 1
 
 
-def test_start_sprint_with_the_youtrack_provider_creates_the_branch_and_records_its_base(
+def test_start_sprint_that_cannot_record_or_remove_names_what_is_left_and_how_to_remove_it(
+    project, ccpr_root, monkeypatch
+):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+
+    def _fail(*_args, **_kwargs):
+        raise EngineError("disk full")
+
+    def _fail_removing(_project_root, _created):
+        raise worktrees.WorktreeError("the sprint worktree could not be removed completely: stuck")
+
+    monkeypatch.setattr(runs, "update", _fail)
+    monkeypatch.setattr(worktrees, "remove_run_worktree", _fail_removing)
+    with pytest.raises(runs.SprintNotRecordedError, match="disk full") as caught:
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    message = str(caught.value)
+    assert "the sprint worktree could not be removed completely: stuck" in message
+    assert "was removed again" not in message
+    assert "remove 'APP Sprint 1' from the sprint list" in message
+    assert gitops.branch_exists(project, "sprint/APP-Sprint-1")
+
+
+def test_start_sprint_with_the_youtrack_provider_creates_the_worktree_and_records_its_base(
     project, ccpr_root, monkeypatch
 ):
     from test_engine_workitems_youtrack import _FakeYouTrack, make_config
@@ -2093,35 +2166,8 @@ def test_start_sprint_with_the_youtrack_provider_creates_the_branch_and_records_
 
     assert started.sprint == "TESTPROJ Sprint 1"
     assert [v["name"] for v in tracker.bundle_values["Sprints"]] == ["TESTPROJ Sprint 1"]
-    assert gitops.current_branch(project) == "sprint/TESTPROJ-Sprint-1"
+    assert gitops.current_branch(_sprint_worktree(project, state.run)) == "sprint/TESTPROJ-Sprint-1"
     assert runs.load_run(project, state.run).sprint_base == base
-
-
-def test_start_sprint_that_cannot_return_to_the_base_names_the_branch_and_the_way_out(project, ccpr_root, monkeypatch):
-    resolution, state = _start_sprint_run(project, ccpr_root)
-    base = gitops.current_branch(project)
-    real_run = gitops.run
-
-    def _fail_recording(*_args, **_kwargs):
-        raise EngineError("disk full")
-
-    def _fail_returning_to_the_base(repo_root, args, **kwargs):
-        if args == ["checkout", "-q", base]:
-            raise gitops.GitError("git checkout failed: simulated")
-        return real_run(repo_root, args, **kwargs)
-
-    monkeypatch.setattr(runs, "update", _fail_recording)
-    monkeypatch.setattr(gitops, "run", _fail_returning_to_the_base)
-    with pytest.raises(runs.SprintNotRecordedError, match="disk full") as caught:
-        _start_sprint(resolution, project, state.run, project_key="APP")
-
-    message = str(caught.value)
-    assert "branch 'sprint/APP-Sprint-1' is still there" in message
-    assert f"`git checkout {base}`" in message
-    assert "`git branch -d sprint/APP-Sprint-1`" in message
-    assert "was removed again" not in message
-    assert gitops.current_branch(project) == "sprint/APP-Sprint-1"
-    assert gitops.branch_exists(project, "sprint/APP-Sprint-1")
 
 
 def _detach(project):
@@ -2173,6 +2219,7 @@ def test_start_sprint_refuses_an_unsuitable_checkout_before_anything_is_created(
     assert workitems.FilesWorkItemProvider(project).list_sprints() == []
     assert gitops.rev_parse_head(project) == head and gitops.current_branch(project) == branch
     assert not gitops.branch_exists(project, "sprint/APP-Sprint-1")
+    assert not _sprint_worktree(project, state.run).exists()
     assert runs.load_run(project, state.run).sprint is None
 
 
@@ -2187,6 +2234,7 @@ def test_start_sprint_with_an_invalid_branch_name_records_nothing_and_names_the_
     assert "'A..B Sprint 1' was created" in message and "sprint/A..B-Sprint-1" in message
     assert "remove 'A..B Sprint 1' from the sprint list" in message
     assert gitops.current_branch(project) == branch
+    assert not _sprint_worktree(project, state.run).exists()
     assert runs.load_run(project, state.run).sprint is None
 
 
@@ -2200,10 +2248,37 @@ def test_start_sprint_with_an_existing_branch_records_nothing_and_names_the_way_
 
     assert "remove 'APP Sprint 1' from the sprint list" in str(caught.value)
     assert gitops.current_branch(project) == branch
+    assert not _sprint_worktree(project, state.run).exists()
     assert runs.load_run(project, state.run).sprint is None
 
 
-def test_a_recorded_sprint_is_handed_back_without_touching_branches(project, ccpr_root):
+def test_start_sprint_with_something_at_the_worktree_path_records_nothing_and_leaves_it_alone(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+    path = _sprint_worktree(project, state.run)
+    path.mkdir(parents=True)
+    (path / "mine.txt").write_text("keep\n")
+
+    with pytest.raises(runs.SprintNotRecordedError, match="already exists") as caught:
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert str(path) in str(caught.value)
+    assert (path / "mine.txt").read_text() == "keep\n"
+    assert not gitops.branch_exists(project, "sprint/APP-Sprint-1")
+    assert runs.load_run(project, state.run).sprint is None
+
+
+def test_start_sprint_is_refused_for_a_run_that_builds_in_a_worktree_of_its_own(project, ccpr_root):
+    resolution, state = _start_sprint_run(project, ccpr_root, worktree=True)
+
+    with pytest.raises(runs.SprintNotAllowedError, match="worktree of its own"):
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert workitems.FilesWorkItemProvider(project).list_sprints() == []
+    assert not gitops.branch_exists(project, "sprint/APP-Sprint-1")
+    assert runs.load_run(project, state.run).sprint is None
+
+
+def test_a_recorded_sprint_is_handed_back_without_touching_branches_or_the_worktree(project, ccpr_root):
     resolution, state = _start_sprint_run(project, ccpr_root)
     _start_sprint(resolution, project, state.run, project_key="APP")
     _dirty(project)
@@ -2211,7 +2286,7 @@ def test_a_recorded_sprint_is_handed_back_without_touching_branches(project, ccp
     again = _start_sprint(resolution, project, state.run, project_key="APP")
 
     assert again.sprint == "APP Sprint 1"
-    assert gitops.current_branch(project) == "sprint/APP-Sprint-1"
+    assert gitops.current_branch(_sprint_worktree(project, state.run)) == "sprint/APP-Sprint-1"
     assert git(project, "branch", "--list", "sprint/*", "--format=%(refname:short)").split() == ["sprint/APP-Sprint-1"]
 
 
