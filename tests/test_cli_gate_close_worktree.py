@@ -4,7 +4,7 @@ worktree, delete the branch; and what a failure at each step leaves."""
 import json
 import shlex
 
-from _cli_engine_test_helpers import git, run_ccpr
+from _cli_engine_test_helpers import ccpr_data_dir, git, run_ccpr
 from _run_worktree_test_helpers import branches, commit_file, commits, land, project as _project, reach_dod
 from _run_worktree_test_helpers import run_named, worktree_of as _wt
 
@@ -415,3 +415,109 @@ def test_an_ending_outcome_closes_a_run_in_a_worktree_without_touching_its_workt
     assert "worktree_close" not in json.loads(result.stdout)
     assert "status: closed" in _status_of(root, run_id)
     assert _wt(root, run_id).is_dir() and f"run/{run_id}" in branches(root)
+
+
+PLAIN_DOD_RECIPE = """\
+---
+id: plain-dod
+version: 1
+title: Without a worktree, with a definition of done
+summary: A recipe without a worktree whose definition of done runs the tests.
+work_item:
+  mode: optional
+phases:
+  - use: retro
+dod:
+  - type: command
+    run: tests
+---
+# Without a worktree, with a definition of done
+"""
+
+
+def _plain_at_dod(tmp_path):
+    """A run without a worktree at its definition of done."""
+    root = _project(tmp_path, setup=None)
+    (ccpr_data_dir(root) / "recipes" / "plain-dod.md").write_text(PLAIN_DOD_RECIPE, encoding="utf-8")
+    item = json.loads(
+        run_ccpr(root, "item", "add", "--title", "build it", "--type", "task", "--priority", "medium", "--json").stdout
+    )["fields"]["id"]
+    out = run_ccpr(root, "runs", "start", "plain-dod", "--work-item", item, "--json")
+    run_id = json.loads(out.stdout)["run"]
+    assert run_ccpr(root, "step", "done", "write-retro").returncode == 0
+    assert run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass").returncode == 0
+    return root, run_id
+
+
+def test_a_close_that_fails_for_a_run_without_a_worktree_raises_its_own_error_unwrapped(tmp_path):
+    root, run_id = _plain_at_dod(tmp_path)
+    _hook(root, "pre-commit", 'echo "commit blocked" >&2\nexit 1\n')
+
+    failed = run_ccpr(root, "gate")
+
+    assert failed.returncode == 1
+    assert "commit blocked" in failed.stderr
+    assert "merged into" not in failed.stderr and "Traceback" not in failed.stderr
+    assert "status: open" in _status_of(root, run_id)
+
+
+def test_a_close_that_fails_for_a_run_with_nothing_to_merge_raises_its_own_error_unwrapped(tmp_path):
+    root = _project(tmp_path, setup=None)
+    run_id = reach_dod(root)
+    _hook(root, "pre-commit", 'echo "commit blocked" >&2\nexit 1\n')
+
+    failed = run_ccpr(root, "gate")
+
+    assert failed.returncode == 1
+    assert "commit blocked" in failed.stderr
+    assert "merged into" not in failed.stderr and "but not closed" not in failed.stderr
+    assert "status: open" in _status_of(root, run_id)
+
+
+def test_an_os_error_while_closing_after_the_merge_keeps_the_merge_and_names_how_to_go_on(
+    tmp_path, monkeypatch, capsys
+):
+    from ccpr import cli
+    from ccpr.engine import runs as runs_mod
+
+    from _cli_engine_test_helpers import use_copy_data
+
+    root, run_id, _own = _ready(tmp_path)
+    use_copy_data(monkeypatch, root)
+
+    def disk_full(*args, **kwargs):
+        raise OSError("disk is full")
+
+    monkeypatch.setattr(runs_mod, "close", disk_full)
+
+    code = cli.main(["gate", "--project", str(root)])
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "disk is full -- run " + run_id + " is merged into main (" in err
+    assert ") but not closed; the merge stays: fix the cause, then run `ccpr gate` again" in err
+    assert commits(root)[0][0] == f"Merge branch 'run/{run_id}' into main"
+
+
+def test_a_failed_tracker_mirror_of_a_run_without_a_worktree_raises_the_mirror_error_alone(
+    tmp_path, monkeypatch, capsys
+):
+    from ccpr import cli
+    from ccpr.engine import runs as runs_mod
+
+    from _cli_engine_test_helpers import use_copy_data
+
+    root, _run_id = _plain_at_dod(tmp_path)
+    use_copy_data(monkeypatch, root)
+
+    def tracker_is_down(provider, run_state, mirror):
+        raise runs_mod.WorkItemMirrorError("tracker is down")
+
+    monkeypatch.setattr(runs_mod, "_mirror_close", tracker_is_down)
+
+    code = cli.main(["gate", "--project", str(root)])
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert "tracker is down" in err
+    assert "Its branch and worktree" not in err and "Traceback" not in err
