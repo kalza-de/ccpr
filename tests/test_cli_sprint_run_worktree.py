@@ -131,6 +131,18 @@ def _write_marker(project_root, run_id, item, **fields):
     return marker
 
 
+def _wait_for_call_record(tmp_path):
+    """The runner writes the marker right after spawning the session; the fake `claude` records its call a moment
+    later. Wait for that complete line, or a SIGTERM may kill the fake before it recorded anything.
+    """
+    log = tmp_path / "claude-calls.jsonl"
+    for _ in range(100):
+        if log.exists() and log.read_text(encoding="utf-8").endswith("\n"):
+            return
+        time.sleep(0.1)
+    pytest.fail("the fake claude never recorded its call in claude-calls.jsonl")
+
+
 def _marker_while_a_session_runs(project_root, run_id, tmp_path, scenario):
     process = subprocess.Popen(
         ccpr_argv("sprint", "run"),
@@ -148,6 +160,7 @@ def _marker_while_a_session_runs(project_root, run_id, tmp_path, scenario):
             time.sleep(0.1)
         else:
             pytest.fail("session.json never appeared")
+        _wait_for_call_record(tmp_path)
         return json.loads(marker.read_text(encoding="utf-8"))
     finally:
         process.send_signal(signal.SIGTERM)
