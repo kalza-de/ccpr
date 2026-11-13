@@ -56,7 +56,7 @@ def reach_fix_phase(project_root, run_id):
     assert run_ccpr(project_root, "outcome", "bug").returncode == 0
 
     gate = judge(project_root, "exit[1]")
-    assert gate.returncode == 0
+    assert gate.returncode == 0, gate.stdout
     assert json.loads(gate.stdout)["verdict"] == "passed"
     assert current_phase(project_root) == "fix"
 
@@ -71,7 +71,7 @@ def reach_retro_phase(project_root, run_id):
     assert run_step_done(project_root, "implement").returncode == 0
 
     gate = judge(project_root, "exit[1]")
-    assert gate.returncode == 0
+    assert gate.returncode == 0, gate.stdout
     assert json.loads(gate.stdout)["verdict"] == "passed"
     assert current_phase(project_root) == "review"
 
@@ -84,15 +84,15 @@ def reach_retro_phase(project_root, run_id):
     assert run_step_done(project_root, "address-findings").returncode == 0
 
     gate = judge(project_root, "exit[1]", "exit[2]")
-    assert gate.returncode == 0
+    assert gate.returncode == 0, gate.stdout
     assert json.loads(gate.stdout)["verdict"] == "passed"
     assert current_phase(project_root) == "retro"
 
 
-def reach_dod_due(project_root, run_id, instinct_commit=None):
-    """Walk `retro` to the recipe's definition of done becoming due."""
-    reach_retro_phase(project_root, run_id)
-
+def finish_retro_phase(project_root, run_id, instinct_commit=None):
+    """Walk `retro` (the run is on it, see `reach_retro_phase()`) to the start of `landing`.
+    `instinct_commit` is the path of a file committed in the main checkout during the retro.
+    """
     # -- retro: the shipped library phase, one machine-checked report. --
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
     assert status["phase"] == "retro"
@@ -112,8 +112,27 @@ def reach_dod_due(project_root, run_id, instinct_commit=None):
     assert run_step_done(project_root, "reflect").returncode == 0
 
     gate = run_ccpr(project_root, "gate", "--non-interactive", "--json")
-    assert gate.returncode == 0
+    assert gate.returncode == 0, gate.stdout
+    assert json.loads(gate.stdout)["verdict"] == "passed"
+    assert current_phase(project_root) == "landing"
+
+
+def finish_landing_phase(project_root):
+    """Walk `landing` to the recipe's definition of done becoming due: the integration branch is merged into
+    the run branch and one review judges the merge.
+    """
+    assert run_ccpr(project_root, "runs", "land").returncode == 0
+    assert run_step_done(project_root, "land").returncode == 0
+    gate = judge(project_root, "exit[1]")
+    assert gate.returncode == 0, gate.stdout
     assert json.loads(gate.stdout)["verdict"] == "passed"
 
     status = run_ccpr(project_root, "status", "--json")
     assert json.loads(status.stdout)["next_action"]["type"] == "dod_due"
+
+
+def reach_dod_due(project_root, run_id, instinct_commit=None):
+    """Walk `retro` and `landing` to the recipe's definition of done becoming due."""
+    reach_retro_phase(project_root, run_id)
+    finish_retro_phase(project_root, run_id, instinct_commit)
+    finish_landing_phase(project_root)

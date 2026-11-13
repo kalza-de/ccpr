@@ -3,6 +3,7 @@ id: bugfix
 version: 1
 title: Bug fixing
 summary: Fix a single bug outside a project flow, test-first.
+worktree: true
 work_item:
   mode: optional
   types:
@@ -23,6 +24,7 @@ phases:
       - code-reviewer
       - senior-developer
   - use: retro
+  - use: landing
 dod:
   - type: review
     by: debugger
