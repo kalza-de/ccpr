@@ -201,6 +201,19 @@ def _moved_in_code(project_root, run_range):
     return bool(changed)
 
 
+def brought_in_integration(project_root, run_state):
+    """The full ref of the integration branch when the run branch has all its changes outside `.ccpr-state/`,
+    which is what a landing merge leaves, else `None`; also `None` when that cannot be told (the strict
+    reading then applies). The `unchanged` check of the worktree does not count a path that has this content
+    as changed.
+    """
+    try:
+        _path, run_range = _worktree_and_range(project_root, run_state)
+        return None if _moved_in_code(project_root, run_range) else run_range.base
+    except EngineError:
+        return None
+
+
 # -- ccpr runs land -----------------------------------------------------------------------------------------------
 
 

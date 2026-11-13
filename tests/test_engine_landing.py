@@ -84,3 +84,38 @@ def test_a_run_branch_that_is_already_in_the_integration_branch_has_nothing_to_m
 
     assert landing.merge_run_branch(root, run_state) == ("main", None)
     assert git(root, "rev-parse", "HEAD").strip() == head
+
+
+def test_the_integration_branch_is_brought_in_when_it_moved_only_in_the_engine_state(tmp_path):
+    root, _run_id, run_state = _started(tmp_path)
+
+    assert landing.brought_in_integration(root, run_state) == "refs/heads/main"
+
+
+def test_the_integration_branch_is_not_brought_in_while_it_has_a_code_change_the_run_branch_lacks(tmp_path):
+    root, _run_id, run_state = _started(tmp_path)
+    commit_file(root, "other.txt", "other\n")
+
+    assert landing.brought_in_integration(root, run_state) is None
+
+
+def test_the_integration_branch_is_brought_in_after_the_landing_merge(tmp_path):
+    root, _run_id, run_state = _started(tmp_path)
+    commit_file(root, "other.txt", "other\n")
+    landing.land(root, run_state)
+
+    assert landing.brought_in_integration(root, run_state) == "refs/heads/main"
+
+
+def test_nothing_is_brought_in_when_the_range_cannot_be_determined(tmp_path):
+    root, _run_id, run_state = _started(tmp_path)
+    git(root, "checkout", "-q", "--detach")
+
+    assert landing.brought_in_integration(root, run_state) is None
+
+
+def test_nothing_is_brought_in_for_a_run_without_a_worktree(tmp_path):
+    root, _run_id, run_state = _started(tmp_path)
+    plain = runs.load_run(root, start(root, "plain")["run"])
+
+    assert landing.brought_in_integration(root, plain) is None

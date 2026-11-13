@@ -405,17 +405,17 @@ def _evaluate_criterion(
 _MAX_CHANGED_PATHS_SHOWN = 10
 
 
-def _evaluate_unchanged(criterion_id, criterion_type, base, paths, project_root, excluding=()):
+def _evaluate_unchanged(criterion_id, criterion_type, base, paths, project_root, excluding=(), merged_from=None):
     """Pass when nothing under `paths` differs from `base`, a commit or tree
-    hash; `fail` names the changed paths; `error` when there is no base or
-    git cannot do the comparison.
+    hash, other than what equals `merged_from` (see `readonly.changed_paths`); `fail` names the changed
+    paths; `error` when there is no base or git cannot do the comparison.
     """
     if not base:
         return CriterionResult(
             criterion_id, criterion_type, "error", detail="no base recorded for this phase to compare against"
         )
     try:
-        changed = readonly.changed_paths(project_root, base, paths, excluding=excluding)
+        changed = readonly.changed_paths(project_root, base, paths, excluding=excluding, merged_from=merged_from)
     except Exception as exc:  # any failure to compute the paths must fail closed, never pass
         detail = "cannot compare against the phase's base: " + sanitize_for_terminal(str(exc))
         return CriterionResult(criterion_id, criterion_type, "error", detail=detail)
@@ -450,7 +450,15 @@ _RUN_WORKTREE = "worktree"
 
 
 def _evaluate_unchanged_in_trees(
-    run_state, criterion_id, criterion_type, main_base, worktree_base, paths, project_root, excluding=()
+    run_state,
+    criterion_id,
+    criterion_type,
+    main_base,
+    worktree_base,
+    paths,
+    project_root,
+    excluding=(),
+    worktree_merged_from=None,
 ):
     """`_evaluate_unchanged()` for the main checkout and, for a run in a worktree, the worktree as
     well (each against its own base), as one result: `pass` when both pass, `error` when either
@@ -461,7 +469,9 @@ def _evaluate_unchanged_in_trees(
     if not run_state.worktree:
         return in_main
     worktree_root = worktrees.run_worktree_path(project_root, run_state.run)
-    in_worktree = _evaluate_unchanged(criterion_id, criterion_type, worktree_base, paths, worktree_root, excluding)
+    in_worktree = _evaluate_unchanged(
+        criterion_id, criterion_type, worktree_base, paths, worktree_root, excluding, worktree_merged_from
+    )
     not_passed = [
         (tree, r) for tree, r in ((_MAIN_CHECKOUT, in_main), (_RUN_WORKTREE, in_worktree)) if r.status != "pass"
     ]
@@ -473,7 +483,12 @@ def _evaluate_unchanged_in_trees(
 
 
 def _evaluate_default_unchanged(run_state, entry, project_root):
+    """The default `unchanged` check. In the worktree a protected path whose content is the integration branch's
+    is not a change once the run branch has all the integration branch's changes: that is what the landing
+    merge brings in, and a change of the run's own is refused by `landed`.
+    """
     main_base, worktree_base = _unchanged_bases(run_state, "phase")
+    merged_from = landing.brought_in_integration(project_root, run_state) if run_state.worktree else None
     return _evaluate_unchanged_in_trees(
         run_state,
         _DEFAULT_UNCHANGED_ID,
@@ -483,6 +498,7 @@ def _evaluate_default_unchanged(run_state, entry, project_root):
         DEFAULT_UNCHANGED_PATHS,
         project_root,
         excluding=entry.manifest.may_change,
+        worktree_merged_from=merged_from,
     )
 
 

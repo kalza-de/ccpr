@@ -557,3 +557,39 @@ def test_a_symlink_at_the_name_of_a_tracked_ignored_file_is_still_staged(project
     (project / "keep.log").symlink_to("target-two")
 
     assert readonly.changed_paths(project, base, ["."]) == ["keep.log"]
+
+
+def test_changed_paths_leaves_out_a_path_whose_content_is_the_merged_from_tree_s(project):
+    base = readonly.compute_content_base(project)
+    (project / "merged-in.txt").write_text("from the other branch\n")
+    (project / "edited.txt").write_text("edited here\n")
+    other_tree = _tree_of(project, {"merged-in.txt": "from the other branch\n"})
+
+    changed = readonly.changed_paths(project, base, ["."], merged_from=other_tree)
+
+    assert changed == ["edited.txt"]
+
+
+def test_changed_paths_counts_a_path_that_differs_from_the_merged_from_tree_too(project):
+    base = readonly.compute_content_base(project)
+    (project / "merged-in.txt").write_text("edited after the merge\n")
+    other_tree = _tree_of(project, {"merged-in.txt": "from the other branch\n"})
+
+    assert readonly.changed_paths(project, base, ["."], merged_from=other_tree) == ["merged-in.txt"]
+
+
+def test_changed_paths_without_merged_from_counts_every_difference_from_the_base(project):
+    base = readonly.compute_content_base(project)
+    (project / "merged-in.txt").write_text("from the other branch\n")
+
+    assert readonly.changed_paths(project, base, ["."]) == ["merged-in.txt"]
+
+
+def _tree_of(project, files):
+    """A tree holding the project's committed files plus `files`, made in a throwaway index."""
+    env = {"GIT_INDEX_FILE": str(project / ".git" / "throwaway-index")}
+    gitops.run(project, ["read-tree", "HEAD"], env=env)
+    for name, text in files.items():
+        blob = gitops.run(project, ["hash-object", "-w", "--stdin"], input=text)
+        gitops.run(project, ["update-index", "--add", "--cacheinfo", f"100644,{blob},{name}"], env=env)
+    return gitops.run(project, ["write-tree"], env=env)

@@ -148,23 +148,32 @@ def _content_tree_hash(project_root, paths=(".",)):
         temp_index.with_name(temp_index.name + ".lock").unlink(missing_ok=True)
 
 
-def changed_paths(project_root, base, paths, *, excluding=()):
+def changed_paths(project_root, base, paths, *, excluding=(), merged_from=None):
     """The sorted paths under the pathspecs `paths` whose content in the working
     tree differs from `base` (a commit or tree hash): modified, deleted, and
     new untracked files, whether or not committed since. The excluded
     directories never count, even under `"."`; `excluding` adds pathspecs that
     never count either.
 
+    With `merged_from` (a commit or tree hash) a path counts only if it differs from
+    `merged_from` as well: what a merge brought in from there is not a change.
+
     Compares against the same content tree `compute_baseline()` records, so
     ignored files stay invisible.
     """
     working_tree = _content_tree_hash(project_root, paths)
     exclusions = [":(exclude)" + d for d in (*_EXCLUDED_DIRS, *excluding)]
-    output = gitops.run_nul(
-        project_root,
-        ["diff-tree", "-r", "-z", "--name-only", "--no-renames", base, working_tree, "--", *paths, *exclusions],
-    )
-    return sorted(output)
+
+    def differing_from(tree):
+        return gitops.run_nul(
+            project_root,
+            ["diff-tree", "-r", "-z", "--name-only", "--no-renames", tree, working_tree, "--", *paths, *exclusions],
+        )
+
+    changed = set(differing_from(base))
+    if merged_from is not None:
+        changed &= set(differing_from(merged_from))
+    return sorted(changed)
 
 
 # A tree from `write-tree` is a loose, unreachable object that `git gc --prune`
