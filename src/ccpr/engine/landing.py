@@ -382,3 +382,19 @@ def close_worktree(project_root, run_state, integration, merge_commit):
         branch_deleted=not branch_left,
         left=[*worktree_left, *branch_left],
     )
+
+
+def delete_branch_command(project_root, branch):
+    """The command that deletes the run branch `branch` of an abandoned run, which `abandon_worktree` leaves."""
+    return f"git -C {_quoted(project_root)} branch -D {branch}"
+
+
+def abandon_worktree(project_root, run_state):
+    """After a run is abandoned: remove its worktree without force; the branch always stays."""
+    left = remove_worktree(project_root, run_state)
+    return RunClosure(
+        branch=run_branch(run_state),
+        worktree=str(worktrees.run_worktree_path(project_root, run_state.run)),
+        worktree_removed=not left,
+        left=left,
+    )
