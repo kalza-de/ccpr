@@ -184,7 +184,7 @@ iteration again (its steps and its gate go with the sprint), removes the sprint 
 merged. Its output lists the sprint's items already `done` in the tracker, which stay as they are: with the
 `files` provider they are committed on the base branch, with `youtrack` they are in the tracker.
 
-`abort` of a three-failure gate decision, an ending outcome and `ccpr runs abandon` close the run on the base
+`abort` of a three-failure gate decision and `ccpr runs abandon` close the run on the base
 branch as always and remove the sprint worktree the same way; `sprint/<n>` is kept.
 
 A run that started its sprint before the sprint moved into its own worktree (its run file has a `sprint` and no

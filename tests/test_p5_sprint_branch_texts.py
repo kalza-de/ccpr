@@ -201,9 +201,10 @@ def test_manifest_says_abort_and_abandon_close_the_run_on_the_base_branch_and_re
     ending = _prose_paragraph("manifest", "`abort` of a three-failure gate decision")
 
     assert (
-        "`abort` of a three-failure gate decision, an ending outcome and `ccpr runs abandon` close the run on the "
+        "`abort` of a three-failure gate decision and `ccpr runs abandon` close the run on the "
         "base branch as always and remove the sprint worktree the same way; `sprint/<n>` is kept." in ending
     )
+    assert "ending outcome" not in ending  # a P5 gate opens a repeat decision and never ends the run
 
 
 def test_manifest_says_a_sprint_started_before_the_worktree_finishes_the_old_way():

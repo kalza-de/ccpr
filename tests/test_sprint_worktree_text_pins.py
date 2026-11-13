@@ -369,7 +369,7 @@ BLOCKS = [
         "For a sprint in its worktree the run file on the base branch records the sprint, so `ccpr decide <id> abort` of",
         0,
         [
-            "For a sprint in its worktree the run file on the base branch records the sprint, so `ccpr decide <id> abort` of a three-failure gate decision, an ending outcome and `ccpr runs abandon` close the run there as for any other run, and the sprint worktree is removed without `--force` like the worktree of a run (one with uncommitted work stays and is named);",
+            "For a sprint in its worktree the run file on the base branch records the sprint, so `ccpr decide <id> abort` of a three-failure gate decision and `ccpr runs abandon` close the run there as for any other run, and the sprint worktree is removed without `--force` like the worktree of a run (one with uncommitted work stays and is named);",
             "`sprint/<name>` is kept and deleting it is your step.",
             "What follows is the old layout, a sprint branch checked out in the main checkout.",
         ],
@@ -977,10 +977,10 @@ BLOCKS = [
     ),
     (
         "src/ccpr/data/phases/p5-sprint/manifest.md",
-        "`abort` of a three-failure gate decision, an ending outcome and `ccpr runs abandon` close the run on the base",
+        "`abort` of a three-failure gate decision and `ccpr runs abandon` close the run on the base",
         0,
         [
-            "`abort` of a three-failure gate decision, an ending outcome and `ccpr runs abandon` close the run on the base branch as always and remove the sprint worktree the same way;",
+            "`abort` of a three-failure gate decision and `ccpr runs abandon` close the run on the base branch as always and remove the sprint worktree the same way;",
             "`sprint/<n>` is kept.",
         ],
     ),

@@ -259,7 +259,7 @@ not appear in the list.
 ### 3.2.3 Abort and abandon on the sprint branch
 
 For a sprint in its worktree the run file on the base branch records the sprint, so `ccpr decide <id> abort` of
-a three-failure gate decision, an ending outcome and `ccpr runs abandon` close the run there as for any other
+a three-failure gate decision and `ccpr runs abandon` close the run there as for any other
 run, and the sprint worktree is removed without `--force` like the worktree of a run (one with uncommitted work
 stays and is named); `sprint/<name>` is kept and deleting it is your step. What follows is the old layout, a
 sprint branch checked out in the main checkout.
