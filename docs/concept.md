@@ -244,9 +244,11 @@ not count), so the gate covers the sprint's review range `<base>..sprint/<n>` (p
 holistic review), which a base merged in does not reach, and the human's `ccpr decide` is the approval: it merges
 the sprint branch into the base with `--no-ff` from the main checkout, then removes the sprint worktree and
 deletes the branch. A run that started its sprint before this layout keeps the sprint branch checked out in the
-main checkout and finishes the old way. The runner uses the checked-out branch of the main checkout as integration
-branch and records it as `start_branch` in its session marker, so a restart notices a session that switched
-branches; it does not check the sprint worktree itself yet.
+main checkout and finishes the old way. For a sprint in its worktree the runner checks the main checkout (clean, on the base branch) and the sprint
+worktree (clean, on `sprint/<n>`), looks for the merge of a finished item in the sprint worktree, and starts its
+sessions in the main checkout, where they reach the sprint worktree with `git -C`. For a sprint checked out in the
+main checkout the runner checks only the main checkout and looks for the merge there. It records the branch it
+started on as `start_branch` in its session marker, so a restart notices a session that switched branches.
 
 **Discarding a sprint.** The three outcomes of a sprint are merge, fix on the
 sprint branch and run the gate again, or discard. `ccpr decide <id>

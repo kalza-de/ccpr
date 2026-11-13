@@ -114,6 +114,15 @@ decisions behind that.
    no git operation in progress) instead of the main checkout, starts its
    headless sessions there and merges the items there. This changes [ADR 0012](0012-sprint-item-worktrees.md),
    which gets an addendum when this is built.
+
+   > **Note 13.11.2026 (IC-316):** the runner's headless sessions start in the
+   > main checkout (the project root), not in the sprint worktree as this
+   > decision says. They reach the sprint branch with `git -C <sprint worktree>`
+   > under allow rules that name that exact path. A session whose working
+   > directory is a worktree is unchecked (decision 8), and the worktree has no
+   > `.claude/settings.local.json`. The runner checks both checkouts, not the
+   > sprint worktree instead of the main checkout: the main checkout clean and on
+   > `sprint_base`, the sprint worktree clean and on `sprint/<name>`.
 8. **The permitted directory was checked first (11.11.2026, Claude Code
    2.1.322).** With `permissions.additionalDirectories` naming the worktree
    directory in `.claude/settings.local.json`, subagents write (Write, Edit)

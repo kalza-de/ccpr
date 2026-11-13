@@ -1189,13 +1189,20 @@ step), a sprint is recorded, the tracker can write `open`, `in-progress`,
 `resolved` must be non-terminal), the main checkout is on a branch, clean
 (changes under `.claude/agent-memory/` do not count) with no git operation and no
 `item/*` branch, and the installed ccpr can continue the run. The branch it finds
-checked out is the branch the runner started on; for a sprint in its worktree that is the base branch, and the
-runner does not check the sprint worktree itself yet. It also refuses
+checked out is the branch the runner started on. For a sprint in its worktree that branch must be the run's base
+branch (`sprint_base`), else it refuses with `the main checkout is on '<branch>', not on the sprint's base branch
+'<base>'`, and a run of that layout that records no `sprint_base` is refused too. The sprint worktree is checked as
+well: it must exist, be on its sprint branch `sprint/<name>` (not on another branch, not on a detached HEAD), be
+clean (changes under `.claude/agent-memory/` do not count) and have no git operation in progress; each refusal
+names the sprint worktree and its path. For a sprint checked out in the main checkout only the main checkout is
+checked. Both checkouts are checked again before each item and after every session, the closing session included. It also refuses
 while a session marker (`session.json` under the runner's local directory)
 names a process group that is still alive, naming the pid and the item. If the
 marker's session is gone (the earlier runner was killed), it first re-runs the
 checks that follow a session over `head_before..HEAD` and removes the marker
-when they are clean, else it refuses with the reason and keeps the marker. The
+when they are clean, else it refuses with the reason and keeps the marker. For a sprint in its worktree the marker also holds `sprint_head_before`, the
+sprint worktree's head before the session, and the same checks run on the sprint worktree over
+`<sprint_head_before>..HEAD`; a marker of that layout without `sprint_head_before` is refused, naming the marker. The
 checkout must be on the marker's `start_branch` (a marker written by an older
 version has none, and the current branch is taken instead); on another branch it
 refuses with `the main checkout is on '<current>', the runner started on
@@ -1227,6 +1234,9 @@ into the rules unescaped, so a path with glob characters, a comma or a parenthes
 leave a rule not matching and the session parked. The prompt names the exact
 project root (and, in an item session, the exact worktree) and says every git
 command runs as `git -C <that path> ...`.
+For a sprint in its worktree the item prompt also names the sprint worktree as the place the item is merged into the
+sprint branch, and an item counts as merged when its merge commit is in that sprint branch; a merge in the main
+checkout does not count.
 A session may also read, and only read, the directories the recipe steps come
 from when they lie outside the project (the ccpr data directory,
 `recipe_sources` entries) and, for a directory reached through a symlink, the

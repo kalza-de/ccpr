@@ -111,5 +111,5 @@ what changed here. The decisions of this record about items stand.
 - A writing command refuses while the main checkout has a `sprint/*` branch checked out, except for an open run
   that started its sprint there before this change, which finishes the old way (ADR 0013 decision 9). The sprint
   branch checked out in the main checkout, described above, is history for every other run.
-- The unattended runner's own checks of the sprint worktree are not part of this addendum
-  (`ccpr sprint run` still checks the main checkout).
+- The unattended runner checks both the main checkout and the sprint worktree, and its sessions start in the main
+  checkout and reach the sprint worktree with `git -C`: the note on decision 7 of ADR 0013 has the reasons.

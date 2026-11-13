@@ -67,14 +67,6 @@ BLOCKS = [
         ],
     ),
     (
-        "docs/adr/0012-sprint-item-worktrees.md",
-        "The unattended runner's own checks of the sprint worktree are not part of this addendum",
-        0,
-        [
-            "The unattended runner's own checks of the sprint worktree are not part of this addendum (`ccpr sprint run` still checks the main checkout).",
-        ],
-    ),
-    (
         "docs/concept.md",
         "| Exit criterion | A typed check at the end of a phase: a file, a command, a review, a human confirmation, a work-item state, an empty inbox, the sprint branch landed in its worktree, or unchanged paths. |",
         0,
@@ -91,7 +83,6 @@ BLOCKS = [
             "Items merge into the sprint branch in that worktree after their own checks; dependent items start from there and see their predecessors' code.",
             "Only the whole sprint goes to the base branch, at the sprint's end: `close-stories` first runs `ccpr runs land`, which merges the base branch into the sprint branch, an engine-checked criterion of the sprint gate (`sprint-branch`) fails until the sprint branch has what the base changed in code (what the phase itself commits on the base does not count), so the gate covers the sprint's review range `<base>..sprint/<n>` (protected paths, tests, holistic review), which a base merged in does not reach, and the human's `ccpr decide` is the approval: it merges the sprint branch into the base with `--no-ff` from the main checkout, then removes the sprint worktree and deletes the branch.",
             "A run that started its sprint before this layout keeps the sprint branch checked out in the main checkout and finishes the old way.",
-            "The runner uses the checked-out branch of the main checkout as integration branch and records it as `start_branch` in its session marker, so a restart notices a session that switched branches; it does not check the sprint worktree itself yet.",
         ],
     ),
     (
@@ -274,7 +265,6 @@ BLOCKS = [
         [
             "It refuses before starting anything unless a `claude` binary is found, a config exists (else exit `2`), the run is open at a step that declares `unattended: true` (in the shipped recipes, only the software-project build step), a sprint is recorded, the tracker can write `open`, `in-progress`, `resolved` and `done` (for `youtrack`, `state_map` needs an entry for each;",
             "`resolved` must be non-terminal), the main checkout is on a branch, clean (changes under `.claude/agent-memory/` do not count) with no git operation and no `item/*` branch, and the installed ccpr can continue the run.",
-            "The branch it finds checked out is the branch the runner started on; for a sprint in its worktree that is the base branch, and the runner does not check the sprint worktree itself yet.",
             "It also refuses while a session marker (`session.json` under the runner's local directory) names a process group that is still alive, naming the pid and the item.",
             "If the marker's session is gone (the earlier runner was killed), it first re-runs the checks that follow a session over `head_before..HEAD` and removes the marker when they are clean, else it refuses with the reason and keeps the marker.",
             "The checkout must be on the marker's `start_branch` (a marker written by an older version has none, and the current branch is taken instead); on another branch it refuses with `the main checkout is on '<current>', the runner started on '<start_branch>'`.",
@@ -1076,6 +1066,263 @@ BLOCKS = [
             "See `phases/p5-sprint/manifest.md`.",
         ],
     ),
+    # ---- IC-316 ----
+    (
+        "docs/adr/0013-one-worktree-per-run.md",
+        "> **Note 13.11.2026 (IC-316):** the runner's headless sessions start in the",
+        0,
+        [
+            "**Note 13.11.2026 (IC-316):** the runner's headless sessions start in the main checkout (the project root), not in the sprint worktree as this decision says.",
+            "They reach the sprint branch with `git -C <sprint worktree>` under allow rules that name that exact path.",
+            "A session whose working directory is a worktree is unchecked (decision 8), and the worktree has no `.claude/settings.local.json`.",
+            "The runner checks both checkouts, not the sprint worktree instead of the main checkout: the main checkout clean and on `sprint_base`, the sprint worktree clean and on `sprint/<name>`.",
+        ],
+    ),
+    (
+        "docs/adr/0012-sprint-item-worktrees.md",
+        "The unattended runner checks both the main checkout and the sprint worktree, and its sessions start in the main",
+        0,
+        [
+            "The unattended runner checks both the main checkout and the sprint worktree, and its sessions start in the main checkout and reach the sprint worktree with `git -C`: the note on decision 7 of ADR 0013 has the reasons.",
+        ],
+    ),
+    (
+        "docs/concept.md",
+        "**Quarantine through a sprint branch.** `ccpr sprint start` creates `sprint/<n>` in a worktree of its own,",
+        0,
+        [
+            "For a sprint in its worktree the runner checks the main checkout (clean, on the base branch) and the sprint worktree (clean, on `sprint/<n>`), looks for the merge of a finished item in the sprint worktree, and starts its sessions in the main checkout, where they reach the sprint worktree with `git -C`.",
+            "For a sprint checked out in the main checkout the runner checks only the main checkout and looks for the merge there.",
+            "It records the branch it started on as `start_branch` in its session marker, so a restart notices a session that switched branches.",
+        ],
+    ),
+    (
+        "docs/handbook/commands.md",
+        "It refuses before starting anything unless a `claude` binary is found, a config",
+        0,
+        [
+            "The branch it finds checked out is the branch the runner started on.",
+            "For a sprint in its worktree that branch must be the run's base branch (`sprint_base`), else it refuses with `the main checkout is on '<branch>', not on the sprint's base branch '<base>'`, and a run of that layout that records no `sprint_base` is refused too.",
+            "The sprint worktree is checked as well: it must exist, be on its sprint branch `sprint/<name>` (not on another branch, not on a detached HEAD), be clean (changes under `.claude/agent-memory/` do not count) and have no git operation in progress; each refusal names the sprint worktree and its path.",
+            "For a sprint checked out in the main checkout only the main checkout is checked.",
+            "Both checkouts are checked again before each item and after every session, the closing session included.",
+            "For a sprint in its worktree the marker also holds `sprint_head_before`, the sprint worktree's head before the session, and the same checks run on the sprint worktree over `<sprint_head_before>..HEAD`; a marker of that layout without `sprint_head_before` is refused, naming the marker.",
+        ],
+    ),
+    (
+        "docs/handbook/commands.md",
+        "Each session is a headless `claude -p` run in the project root with",
+        0,
+        [
+            "For a sprint in its worktree the item prompt also names the sprint worktree as the place the item is merged into the sprint branch, and an item counts as merged when its merge commit is in that sprint branch; a merge in the main checkout does not count.",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "`ccpr sprint run` runs one headless `claude` session per item, one after the",
+        0,
+        [
+            "For a sprint in its own worktree it also holds `sprint_head_before`, the head of the sprint worktree before the session.",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| **Hard kill of the runner** (SIGKILL, power loss) | No summary, and `session.json` stays (a SIGKILL in the instant between the session's start and the marker write leaves no marker). The session is in its own process group and may keep running. | Restart the runner. If the marker's process group is still alive it refuses (`a session of this run is still running (pid <pid>, item <id>)`); wait for the session or stop it. After a reboot or power loss the recorded group may belong to an unrelated process: check `ps` for the pid, and if no session of this run runs, the marker is stale and may be removed by hand. If the session is gone, the runner first runs the checks that follow a session over `<head_before>..HEAD` (clean checkout on the branch it starts on, no protected paths changed by a non-engine commit, and for an item marker: `done` only with its merge). For a sprint in its own worktree it runs them on the sprint worktree too, over `<sprint_head_before>..HEAD`, and the merge of a `done` item must be in the sprint branch. Clean: it says `a previous session ended uncleanly; re-checked <head_before>..HEAD: clean` (for a sprint in its own worktree with ` (sprint worktree <sprint_head_before>..HEAD)` added), removes the marker and carries on. Otherwise it refuses with the reason (4.2) and the marker stays. The marker records the branch the runner started on (`start_branch`: the sprint branch for a sprint checked out in the main checkout, the base branch for a sprint in its own worktree), and the restart requires the checkout to be on it: a session that switched branches before the kill makes the runner refuse with `the main checkout is on '<current>', the runner started on '<start_branch>'`. A marker written by an older version has no `start_branch`; for it the branch checked out at the restart counts as before. A marker of a sprint in its own worktree without `sprint_head_before` makes the runner refuse, naming the marker (4.2). |",
+        0,
+        [
+            "For a sprint in its own worktree it runs them on the sprint worktree too, over `<sprint_head_before>..HEAD`, and the merge of a `done` item must be in the sprint branch.",
+            "(for a sprint in its own worktree with ` (sprint worktree <sprint_head_before>..HEAD)` added)",
+            "(`start_branch`: the sprint branch for a sprint checked out in the main checkout, the base branch for a sprint in its own worktree)",
+            "A marker of a sprint in its own worktree without `sprint_head_before` makes the runner refuse, naming the marker (4.2).",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. | The note tells whether the work landed. |",
+        0,
+        [
+            "For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree.",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| the sprint worktree <path> has uncommitted changes | A sprint in its own worktree: a session left the sprint worktree dirty (`.claude/agent-memory/` does not count) | Commit or stash there; read the log named |",
+        0,
+        [
+            "| the sprint worktree <path> has uncommitted changes | A sprint in its own worktree: a session left the sprint worktree dirty (`.claude/agent-memory/` does not count) | Commit or stash there; read the log named |",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| the sprint worktree <path> is on '<branch>', not on the sprint branch '<sprint branch>' (or: is on a detached HEAD) | A session switched branches in the sprint worktree | Check out the sprint branch there |",
+        0,
+        [
+            "| the sprint worktree <path> is on '<branch>', not on the sprint branch '<sprint branch>' (or: is on a detached HEAD) | A session switched branches in the sprint worktree | Check out the sprint branch there |",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| the sprint worktree <path>: (the git operation, for example a merge is in progress) | A session left git busy in the sprint worktree | Finish or abort it there (2.2) |",
+        0,
+        [
+            "| the sprint worktree <path>: (the git operation, for example a merge is in progress) | A session left git busy in the sprint worktree | Finish or abort it there (2.2) |",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| the sprint worktree <path> does not exist -- a human must restore it | The sprint worktree is gone, at the start or after a session | Restore the sprint worktree on the sprint branch by hand, then start again |",
+        0,
+        [
+            "| the sprint worktree <path> does not exist -- a human must restore it | The sprint worktree is gone, at the start or after a session | Restore the sprint worktree on the sprint branch by hand, then start again |",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| the main checkout is on '<branch>', not on the sprint's base branch '<base>' | A start for a sprint in its own worktree found the main checkout on another branch than the run's `sprint_base`. Nothing was started. | Check out the base branch |",
+        0,
+        [
+            "| the main checkout is on '<branch>', not on the sprint's base branch '<base>' | A start for a sprint in its own worktree found the main checkout on another branch than the run's `sprint_base`. Nothing was started. | Check out the base branch |",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| run '<run>' has its sprint in a worktree but records no sprint_base | The run file of a sprint in its own worktree lacks `sprint_base`. Nothing was started. | Look at the run file; a human decides |",
+        0,
+        [
+            "| run '<run>' has its sprint in a worktree but records no sprint_base | The run file of a sprint in its own worktree lacks `sprint_base`. Nothing was started. | Look at the run file; a human decides |",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| a session changed protected paths in the sprint worktree (<paths>); a human must look | The same for a commit on the sprint branch, where no commit counts as the engine's own because the engine commits only on the main checkout's branch | `git -C <sprint worktree> log -- <path>`, decide. Only a human changes these. |",
+        0,
+        [
+            "| a session changed protected paths in the sprint worktree (<paths>); a human must look | The same for a commit on the sprint branch, where no commit counts as the engine's own because the engine commits only on the main checkout's branch | `git -C <sprint worktree> log -- <path>`, decide. Only a human changes these. |",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| a previous session ended uncleanly and its marker <path> has no sprint_head_before | A start for a sprint in its own worktree found a marker without `sprint_head_before`. Nothing was started; the marker stays. | Look at the sprint worktree, then remove the marker by hand and start again |",
+        0,
+        [
+            "| a previous session ended uncleanly and its marker <path> has no sprint_head_before | A start for a sprint in its own worktree found a marker without `sprint_head_before`. Nothing was started; the marker stays. | Look at the sprint worktree, then remove the marker by hand and start again |",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| <id> is done but item/<id> is not merged into '<branch>' | Set `done` without a merge commit naming `(<id>)` in the sprint (for a sprint in its own worktree: in the sprint branch of the sprint worktree, a merge in the main checkout does not count) | Check it; `close-stories` can reopen it with `item set <id> --state open` |",
+        0,
+        [
+            "| <id> is done but item/<id> is not merged into '<branch>' | Set `done` without a merge commit naming `(<id>)` in the sprint (for a sprint in its own worktree: in the sprint branch of the sprint worktree, a merge in the main checkout does not count) |",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| the session marker <path> is unreadable or malformed | `session.json` is not the JSON object the runner writes (`start_branch` or `sprint_head_before`, if present, must be a non-empty string) | Look at the file; remove it only if no session of the run is running |",
+        0,
+        [
+            "`session.json` is not the JSON object the runner writes (`start_branch` or `sprint_head_before`, if present, must be a non-empty string)",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "Before starting anything the runner refuses (exit `1`) if: no `claude` binary",
+        0,
+        [
+            "For a sprint in its own worktree it also refuses if the main checkout is not on `sprint_base` or the sprint worktree is missing, dirty, busy or not on the sprint branch.",
+        ],
+    ),
+    (
+        "docs/handbook/storage.md",
+        "| `<git common dir>/ccpr/runner/<run id>/session.json` | The headless session of `ccpr sprint run` that is running (or ended without its checks): `pid` and `pgid` of the session leader, `item` (`final` for the closing session), `head_before`, `start_branch` (the branch the runner started on; a marker of an older version has none) and, for a sprint in its own worktree, `sprint_head_before` (the sprint worktree's head before the session; left out otherwise). | `ccpr sprint run`: written before a session starts, removed after the checks that follow it ran. An interrupted or killed runner leaves it; the next start re-checks it or refuses ([ending a run](ending-a-run.md)). |",
+        0,
+        [
+            "and, for a sprint in its own worktree, `sprint_head_before` (the sprint worktree's head before the session; left out otherwise).",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "`ccpr sprint run` runs one headless `claude` session per item, one after the",
+        0,
+        [
+            "`ccpr sprint run` runs one headless `claude` session per item, one after the other.",
+            "A human starts it in a terminal, never a Claude Code session.",
+            "The runner keeps no state between calls except one marker while a session runs.",
+            "It leaves the item states in the tracker, the branches `item/<id>` and worktrees `../<project>.worktrees/<id>`, the sprint document, and one log per session under `<git common dir>/ccpr/runner/<run id>/` (local, never committed).",
+            "Before each session (items and the closing session) the runner writes `session.json` next to the logs: the session's process group (`pid`, `pgid`), the `item` (`final` for the closing session), the `head_before` it started from and the `start_branch` the runner started on.",
+            "The runner removes it once the checks after that session ran (4.2), also when they stop the run.",
+            "A run that ends by an interrupt or a kill leaves it, because those checks did not run.",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| **Hard kill of the runner** (SIGKILL, power loss) | No summary, and `session.json` stays (a SIGKILL in the instant between the session's start and the marker write leaves no marker). The session is in its own process group and may keep running. | Restart the runner. If the marker's process group is still alive it refuses (`a session of this run is still running (pid <pid>, item <id>)`); wait for the session or stop it. After a reboot or power loss the recorded group may belong to an unrelated process: check `ps` for the pid, and if no session of this run runs, the marker is stale and may be removed by hand. If the session is gone, the runner first runs the checks that follow a session over `<head_before>..HEAD` (clean checkout on the branch it starts on, no protected paths changed by a non-engine commit, and for an item marker: `done` only with its merge). For a sprint in its own worktree it runs them on the sprint worktree too, over `<sprint_head_before>..HEAD`, and the merge of a `done` item must be in the sprint branch. Clean: it says `a previous session ended uncleanly; re-checked <head_before>..HEAD: clean` (for a sprint in its own worktree with ` (sprint worktree <sprint_head_before>..HEAD)` added), removes the marker and carries on. Otherwise it refuses with the reason (4.2) and the marker stays. The marker records the branch the runner started on (`start_branch`: the sprint branch for a sprint checked out in the main checkout, the base branch for a sprint in its own worktree), and the restart requires the checkout to be on it: a session that switched branches before the kill makes the runner refuse with `the main checkout is on '<current>', the runner started on '<start_branch>'`. A marker written by an older version has no `start_branch`; for it the branch checked out at the restart counts as before. A marker of a sprint in its own worktree without `sprint_head_before` makes the runner refuse, naming the marker (4.2). |",
+        0,
+        [
+            "**Hard kill of the runner** (SIGKILL, power loss)",
+            "No summary, and `session.json` stays (a SIGKILL in the instant between the session's start and the marker write leaves no marker).",
+            "The session is in its own process group and may keep running.",
+            "Restart the runner.",
+            "If the marker's process group is still alive it refuses (`a session of this run is still running (pid <pid>, item <id>)`); wait for the session or stop it.",
+            "After a reboot or power loss the recorded group may belong to an unrelated process: check `ps` for the pid, and if no session of this run runs, the marker is stale and may be removed by hand.",
+            "If the session is gone, the runner first runs the checks that follow a session over `<head_before>..HEAD` (clean checkout on the branch it starts on, no protected paths changed by a non-engine commit, and for an item marker:",
+            "`done` only with its merge).",
+            "Clean: it says `a previous session ended uncleanly; re-checked <head_before>..HEAD: clean` (for a sprint in its own worktree with ` (sprint worktree <sprint_head_before>..HEAD)` added), removes the marker and carries on.",
+            "Otherwise it refuses with the reason (4.2) and the marker stays.",
+            "The marker records the branch the runner started on (`start_branch`: the sprint branch for a sprint checked out in the main checkout, the base branch for a sprint in its own worktree), and the restart requires the checkout to be on it: a session that switched branches before the kill makes the runner refuse with `the main checkout is on '<current>', the runner started on '<start_branch>'`.",
+            "A marker written by an older version has no `start_branch`; for it the branch checked out at the restart counts as before.",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. | The note tells whether the work landed. |",
+        0,
+        [
+            "**A session crashes or ends without a result**",
+            "The same park text, with exit code, item state and a branch note:",
+            "`merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`.",
+            "The note tells whether the work landed.",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| the session marker <path> is unreadable or malformed | `session.json` is not the JSON object the runner writes (`start_branch` or `sprint_head_before`, if present, must be a non-empty string) | Look at the file; remove it only if no session of the run is running |",
+        0,
+        [
+            "the session marker <path> is unreadable or malformed",
+            "Look at the file; remove it only if no session of the run is running",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| <id> is done but item/<id> is not merged into '<branch>' | Set `done` without a merge commit naming `(<id>)` in the sprint (for a sprint in its own worktree: in the sprint branch of the sprint worktree, a merge in the main checkout does not count) | Check it; `close-stories` can reopen it with `item set <id> --state open` |",
+        0,
+        [
+            "Check it; `close-stories` can reopen it with `item set <id> --state open`",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "Before starting anything the runner refuses (exit `1`) if: no `claude` binary",
+        0,
+        [
+            "Before starting anything the runner refuses (exit `1`) if: no `claude` binary is found (`CCPR_CLAUDE_BIN`, then `PATH`); the run is not open or not at a step that declares `unattended: true`; no sprint is recorded; the tracker cannot write `open`, `in-progress`, `resolved` and `done` (with `youtrack`: missing `state_map` entries, each named); or the checkout is not clean on a branch, git is busy, or an `item/*` branch is checked out.",
+            "A run the installed ccpr cannot continue gives exit 4.",
+            "A non-positive `--timeout` or a missing `ccpr.config.yml` is a usage error (exit 2).",
+        ],
+    ),
+    (
+        "docs/handbook/storage.md",
+        "| `<git common dir>/ccpr/runner/<run id>/session.json` | The headless session of `ccpr sprint run` that is running (or ended without its checks): `pid` and `pgid` of the session leader, `item` (`final` for the closing session), `head_before`, `start_branch` (the branch the runner started on; a marker of an older version has none) and, for a sprint in its own worktree, `sprint_head_before` (the sprint worktree's head before the session; left out otherwise). | `ccpr sprint run`: written before a session starts, removed after the checks that follow it ran. An interrupted or killed runner leaves it; the next start re-checks it or refuses ([ending a run](ending-a-run.md)). |",
+        0,
+        [
+            "`<git common dir>/ccpr/runner/<run id>/session.json`",
+            "The headless session of `ccpr sprint run` that is running (or ended without its checks):",
+            "`pid` and `pgid` of the session leader, `item` (`final` for the closing session), `head_before`, `start_branch` (the branch the runner started on; a marker of an older version has none) and, for a sprint in its own worktree, `sprint_head_before` (the sprint worktree's head before the session; left out otherwise).",
+            "`ccpr sprint run`: written before a session starts, removed after the checks that follow it ran.",
+            "An interrupted or killed runner leaves it; the next start re-checks it or refuses ([ending a run](ending-a-run.md)).",
+        ],
+    ),
 ]
 
 
@@ -1083,7 +1330,7 @@ BLOCKS = [
     "path, first, nth, sentences", BLOCKS, ids=[f"{b[0].split('/')[-1]}:{b[1][:40]}" for b in BLOCKS]
 )
 def test_every_pinned_sentence_is_still_in_its_block(path, first, nth, sentences):
-    block = find_block(REPO_ROOT / path, first, nth)
+    block = find_block(REPO_ROOT / path, first, nth).replace(" > ", " ")  # a quoted note wraps with `>`
 
     for sentence in sentences:
         assert sentence in block
