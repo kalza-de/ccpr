@@ -159,13 +159,13 @@ def _merge_in_progress_reason(path):
     )
 
 
-def _uncommitted_reason(path):
+def _uncommitted_reason(path, then):
     if not gitops.has_uncommitted_changes(path):
         return None
     quoted = _quoted(path)
     return (
         f"the worktree {path} has uncommitted changes: {worktrees.list_paths(worktrees.dirty_paths(path))} -- commit them "
-        f"(`git -C {quoted} add <paths>`, `git -C {quoted} commit -m <message>`) or discard them, then run `ccpr runs land` again"
+        f"(`git -C {quoted} add <paths>`, `git -C {quoted} commit -m <message>`) or discard them, then {then}"
     )
 
 
@@ -242,7 +242,7 @@ def land(project_root, run_state):
         lambda: _missing_worktree_reason(project_root, path, run_state),
         lambda: _wrong_checkout_reason(path, run_state),
         lambda: _merge_in_progress_reason(path),
-        lambda: _uncommitted_reason(path),
+        lambda: _uncommitted_reason(path, "run `ccpr runs land` again"),
     )
     _refuse_protected(project_root, path, run_state, run_range)
 
@@ -298,9 +298,9 @@ def _refuse_protected(project_root, path, run_state, run_range):
 
 def not_landed_reason(project_root, run_state):
     """Why the run is not landed, with the way out, or `None` when it is: it has a worktree, a determinable
-    range, its worktree directory with the run branch checked out, the integration branch has no change
-    outside `.ccpr-state/` that the run branch lacks, no merge is in progress in the worktree and the branch
-    diff holds no protected path.
+    range, its worktree directory with the run branch checked out, no merge in progress and no uncommitted
+    changes there (agent memory excepted), the integration branch has no change outside `.ccpr-state/` that
+    the run branch lacks and the branch diff holds no protected path.
     Raises on a git failure, which is no answer.
     """
     try:
@@ -317,6 +317,9 @@ def not_landed_reason(project_root, run_state):
     in_progress = _merge_in_progress_reason(path)
     if in_progress:
         return in_progress
+    uncommitted = _uncommitted_reason(path, "run the gate again")
+    if uncommitted:
+        return uncommitted
     if _moved_in_code(project_root, run_range):
         return (
             f"the integration branch {integration} has changes the run branch {run_branch(run_state)} lacks -- run "

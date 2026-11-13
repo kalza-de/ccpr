@@ -218,6 +218,52 @@ def test_landed_checks_the_checked_out_branch_before_it_looks_at_the_integration
     assert "has changes the run branch" not in outcome.detail
 
 
+def test_landed_fails_on_uncommitted_changes_in_the_worktree_naming_the_paths_and_committing_is_the_way_out(project):
+    result, state = _landed_run(project)
+    worktree = _wt(project, state.run)
+    (worktree / "scratch.txt").write_text("loose\n")
+
+    outcome = result()
+
+    assert outcome.status == "fail"
+    assert f"the worktree {worktree} has uncommitted changes: scratch.txt -- commit them" in outcome.detail
+    assert "then run the gate again" in outcome.detail
+    assert "ccpr runs land" not in outcome.detail
+    assert run_named(outcome.detail, "add <paths>", paths="scratch.txt").returncode == 0
+    assert run_named(outcome.detail, "commit -m", message="scratch").returncode == 0
+    assert result().status == "pass"
+
+
+def test_landed_names_an_uncommitted_path_without_terminal_escapes(project):
+    result, state = _landed_run(project)
+    (_wt(project, state.run) / "bad\x1b[31mname.txt").write_text("loose\n")
+
+    outcome = result()
+
+    assert "\x1b" not in outcome.detail
+    assert "bad" in outcome.detail
+
+
+def test_landed_ignores_a_change_under_the_agent_memory_in_the_worktree(project):
+    result, state = _landed_run(project)
+    memory = _wt(project, state.run) / ".claude" / "agent-memory" / "senior-developer"
+    memory.mkdir(parents=True)
+    (memory / "MEMORY.md").write_text("note\n")
+
+    assert result().status == "pass"
+
+
+def test_landed_looks_at_uncommitted_changes_before_the_integration_branch(project):
+    result, state = _landed_run(project)
+    _commit(project, "other.txt", "other\n")
+    (_wt(project, state.run) / "scratch.txt").write_text("loose\n")
+
+    outcome = result()
+
+    assert "has uncommitted changes: scratch.txt" in outcome.detail
+    assert "has changes the run branch" not in outcome.detail
+
+
 def test_landed_fails_for_a_run_without_a_worktree(project):
     resolution = _resolution(worktree=False, exit=[LandedCriterion(type="landed")])
     state = runs.start(resolution, "pb", project)

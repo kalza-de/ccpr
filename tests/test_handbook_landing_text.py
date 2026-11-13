@@ -73,13 +73,15 @@ SECTIONS["land"] = (
         (
             "- It refuses with exit `1` and changes nothing: a run without a worktree, a closed run, a review range that "
             "cannot be determined (the message is the `review_range_error` of [`ccpr status`](#ccpr-status), with its way "
-            "out), a worktree directory that is missing, a merge already in progress in the worktree, uncommitted changes in "
+            "out), a worktree directory that is missing, a worktree that does not have `run/<run id>` checked out (the message "
+            "names `git switch`), a merge already in progress in the worktree, uncommitted changes in "
             "the worktree (the agents' memory under `.claude/agent-memory/` does not count) and protected paths in the "
             "branch diff.",
             f"{LAND}::test_land_of_a_run_without_a_worktree_refuses_and_says_so"
             f" + {LAND}::test_land_refuses_a_closed_run"
             f" + {LAND}::test_land_gives_the_same_reason_as_status_when_the_range_cannot_be_determined"
             f" + {LAND}::test_land_names_the_way_out_when_the_worktree_directory_is_missing_and_it_works"
+            f" + {LAND}::test_land_refuses_a_worktree_that_does_not_have_the_run_branch_checked_out_and_the_way_out_works"
             f" + {LAND}::test_land_while_a_merge_is_in_progress_names_how_to_finish_or_give_it_up"
             f" + {LAND}::test_land_refuses_a_dirty_worktree_and_committing_is_the_way_out"
             f" + {LAND}::test_land_ignores_the_agent_memory_in_the_worktree_when_it_asks_about_uncommitted_changes"
@@ -182,10 +184,14 @@ SECTIONS["gate"] = (
     "- `fresh_head` compares the report",
     [
         (
-            "- `landed` passes when the integration branch has no change outside `.ccpr-state/` that the run branch lacks, no "
-            "merge is in progress in the worktree and the branch diff holds no protected path, the checks of "
-            "[`ccpr runs land`](#ccpr-runs-land).",
+            "- `landed` passes when the worktree has `run/<run id>` checked out and no uncommitted changes (the agents' memory "
+            "under `.claude/agent-memory/` does not count), the integration branch has no change outside `.ccpr-state/` that "
+            "the run branch lacks, no merge is in progress in the worktree and the branch diff holds no protected path, the "
+            "checks of [`ccpr runs land`](#ccpr-runs-land).",
             f"{GATE}::test_landed_passes_for_a_fresh_run_whose_integration_branch_moved_only_in_the_engine_state"
+            f" + {GATE}::test_landed_fails_when_the_worktree_does_not_have_the_run_branch_checked_out_and_the_way_out_works"
+            f" + {GATE}::test_landed_fails_on_uncommitted_changes_in_the_worktree_naming_the_paths_and_committing_is_the_way_out"
+            f" + {GATE}::test_landed_ignores_a_change_under_the_agent_memory_in_the_worktree"
             f" + {GATE}::test_landed_fails_while_a_merge_is_in_progress_in_the_worktree"
             f" + {GATE}::test_landed_fails_for_a_protected_path_in_the_branch_diff_naming_commit_and_path",
         ),

@@ -669,9 +669,9 @@ git is busy in the main checkout.
   no merge.
 - It refuses with exit `1` and changes nothing: a run without a worktree, a closed run, a review range that cannot be
   determined (the message is the `review_range_error` of [`ccpr status`](#ccpr-status), with its way out), a worktree
-  directory that is missing, a merge already in progress in the worktree, uncommitted changes in the worktree (the
-  agents' memory under `.claude/agent-memory/` does not count) and protected paths in the branch diff. Each message
-  names the way out.
+  directory that is missing, a worktree that does not have `run/<run id>` checked out (the message names `git
+  switch`), a merge already in progress in the worktree, uncommitted changes in the worktree (the agents' memory under
+  `.claude/agent-memory/` does not count) and protected paths in the branch diff. Each message names the way out.
 - The branch diff may change nothing under `.ccpr-state/`, under `.claude/` apart from `.claude/agent-memory/`, under
   `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit that is not an engine commit (`chore(ccpr): ...`) nor in
   the resolution of a merge; the message lists each `<short sha> <path>`. The check runs again after the merge, and a
@@ -826,8 +826,9 @@ tree its subject lives in:
 - `command` criteria (tests and lint, in the phase exits and in the definition of done) run in the worktree;
   the command line is still read from `ccpr.config.yml` in the main checkout.
 - `artifact` paths are looked up in the main checkout.
-- `landed` passes when the integration branch has no change outside `.ccpr-state/` that the run branch lacks, no merge
-  is in progress in the worktree and the branch diff holds no protected path, the checks of
+- `landed` passes when the worktree has `run/<run id>` checked out and no uncommitted changes (the agents' memory under
+  `.claude/agent-memory/` does not count), the integration branch has no change outside `.ccpr-state/` that the run
+  branch lacks, no merge is in progress in the worktree and the branch diff holds no protected path, the checks of
   [`ccpr runs land`](#ccpr-runs-land). Otherwise it fails with the cause and the way out; for a moved integration
   branch the detail says to run `ccpr runs land`, then the gate again. If git cannot tell, the result is an `error`.
   It fails for a run without a worktree. The shipped `landing` phase lists it as an exit criterion, and the definition
