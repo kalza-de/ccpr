@@ -173,9 +173,19 @@ def test_a_merge_that_fails_leaves_the_run_open_with_no_close_commit_and_the_gat
     assert (root / "shared.txt").read_text(encoding="utf-8") == "run side\n"
 
 
+AGENT_MEMORY_FILE = ".claude/agent-memory/senior-developer/MEMORY.md"
+
+
+def _leave_agent_memory(worktree):
+    """The one kind of uncommitted file the `landed` criterion lets through, and `git worktree remove` keeps."""
+    path = worktree / AGENT_MEMORY_FILE
+    path.parent.mkdir(parents=True)
+    path.write_text("loose\n", encoding="utf-8")
+
+
 def test_a_worktree_with_uncommitted_files_stays_and_is_named_while_the_merge_and_the_close_stand(tmp_path):
     root, run_id, own = _ready(tmp_path)
-    (_wt(root, run_id) / "scratch.txt").write_text("loose\n", encoding="utf-8")
+    _leave_agent_memory(_wt(root, run_id))
 
     result = _gate(root)
 
@@ -185,13 +195,13 @@ def test_a_worktree_with_uncommitted_files_stays_and_is_named_while_the_merge_an
     closed = json.loads(result.stdout)["worktree_close"]
     assert (closed["worktree_removed"], closed["branch_deleted"]) == (False, False)
     assert [item["what"] for item in closed["left"]] == [f"the worktree {_wt(root, run_id)}", f"branch run/{run_id}"]
-    assert (_wt(root, run_id) / "scratch.txt").read_text(encoding="utf-8") == "loose\n"
+    assert (_wt(root, run_id) / AGENT_MEMORY_FILE).read_text(encoding="utf-8") == "loose\n"
     assert f"run/{run_id}" in branches(root)
 
 
 def test_the_way_out_of_a_left_worktree_works_through_the_cli_from_the_output_text(tmp_path):
     root, run_id, _own = _ready(tmp_path)
-    (_wt(root, run_id) / "scratch.txt").write_text("loose\n", encoding="utf-8")
+    _leave_agent_memory(_wt(root, run_id))
     plain = run_ccpr(root, "gate").stdout
     assert f"left the worktree {_wt(root, run_id)} -- remove it by hand: look at what is in it" in plain
     assert (
