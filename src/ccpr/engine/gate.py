@@ -1165,11 +1165,11 @@ def _close_dod(project_root, run_id, work_items_config, *, provider, last_gate):
     return closure
 
 
-def _abandon_worktree_of(project_root, run_id):
-    """What `landing.abandon_worktree` did for the run just closed without a passed DoD, as data; `None` for a
-    run without a worktree.
+def _abandon_worktree_of(project_root, run_state):
+    """What `landing.abandon_worktree` did for a run just closed without a passed DoD, as data; `None` for a
+    run without a worktree. Takes the state read before the close: after an abort on a sprint branch the
+    checkout no longer has the run file.
     """
-    run_state = runs.load_run(project_root, run_id)
     return landing.abandon_worktree(project_root, run_state) if run_state.worktree else None
 
 
@@ -1200,7 +1200,12 @@ def _advance(resolution, project_root, run_id, scope, config, *, provider=None, 
         resolution, project_root, run_id, work_items_config=work_items_config, last_gate=last_gate
     )
     if isinstance(outcome, flow.RunFinished):
-        return True, outcome.result, outcome.handoff, _abandon_worktree_of(project_root, run_id)
+        return (
+            True,
+            outcome.result,
+            outcome.handoff,
+            _abandon_worktree_of(project_root, runs.load_run(project_root, run_id)),
+        )
     return False, None, None, None
 
 
@@ -1389,7 +1394,7 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
             detail=f"decision: {decision_id} -> abort",
         )
         return DecideOutcome(
-            run_state=None, sprint_close=sprint_close, worktree_close=_abandon_worktree_of(project_root, run_id)
+            run_state=None, sprint_close=sprint_close, worktree_close=_abandon_worktree_of(project_root, run_state)
         )
 
     decided = dataclasses.replace(decision, state="decided", choice=option)
