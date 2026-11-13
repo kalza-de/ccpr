@@ -868,6 +868,9 @@ def start_sprint(resolution, project_root, run_id, *, work_items_config=None, pr
                 f"sprint {sprint.name!r} was created, but recording it in run {run_id!r} failed: {exc} -- "
                 f"{leftover}; {way_out}"
             ) from exc
+        except BaseException:  # an interrupt: the unused worktree and branch go, the interrupt goes on
+            _remove_unused_sprint_worktree(project_root, created)
+            raise
     return run_state
 
 

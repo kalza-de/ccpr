@@ -2124,6 +2124,29 @@ def test_start_sprint_that_cannot_record_the_sprint_removes_the_worktree_and_the
     assert git(project, "worktree", "list", "--porcelain").count("worktree ") == 1
 
 
+@pytest.mark.parametrize(
+    "owner, name",
+    [(readonly, "compute_content_base"), (readonly, "pin"), (runs, "update")],
+    ids=["content-base", "pin", "run-file-update"],
+)
+def test_start_sprint_interrupted_after_the_worktree_was_made_removes_it_and_lets_the_interrupt_through(
+    project, ccpr_root, monkeypatch, owner, name
+):
+    resolution, state = _start_sprint_run(project, ccpr_root)
+
+    def _interrupt(*_args, **_kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(owner, name, _interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        _start_sprint(resolution, project, state.run, project_key="APP")
+
+    assert not gitops.branch_exists(project, "sprint/APP-Sprint-1")
+    assert not _sprint_worktree(project, state.run).exists()
+    assert git(project, "worktree", "list", "--porcelain").count("worktree ") == 1
+    assert runs.load_run(project, state.run).sprint is None
+
+
 def test_start_sprint_that_cannot_record_or_remove_names_what_is_left_and_how_to_remove_it(
     project, ccpr_root, monkeypatch
 ):
