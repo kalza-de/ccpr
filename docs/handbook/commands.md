@@ -54,7 +54,7 @@ help (exit `0`), an unknown command exits `2`, `ccpr --version` prints
 | --- | --- |
 | `0` | OK. |
 | `1` | Engine or validation error (also a run file that does not load, when no run is open), a recorded `failed` gate verdict, an unexpected error (one line; `CCPR_DEBUG=1` adds the traceback). |
-| `2` | Usage error: bad flags, no project root, several open runs and no `--run`, a partial or misdirected `gate --judge`, `runs select` without `CCPR_SESSION_ID`. |
+| `2` | Usage error: bad flags, no project root, several open runs and no `--run` (for `sprint run`: several open runs that have a sprint), a partial or misdirected `gate --judge`, `runs select` without `CCPR_SESSION_ID`. |
 | `3` | Nothing to do: no open run, `check` found no files, `sprint next-item` with nothing pickable. |
 | `4` | The installed ccpr cannot go on: it is older than the project's or the run's `ccpr_version`, or the run's recipe or phase is gone (below). |
 | `130` | `sprint run` only: interrupted. |
@@ -1180,6 +1180,17 @@ The sprint runner: one fresh headless session per pickable item, one after the
 other, then a closing session when nothing is pickable. **Human only, in a
 terminal**, never from a Claude Code session. No `--json`. `--timeout`
 (default `10800` seconds, must be positive) kills a session that runs longer.
+
+Without `--run`, the runner takes the only open run that has a sprint, however
+many other runs are open. A session binding plays no role, and the runner
+writes no binding for the session it was started from. With several open runs
+that have a sprint it refuses with exit `2`, naming them, and you pass
+`--run <id>`. With open runs but none with a sprint it refuses with exit `1`,
+naming the open runs and saying to run `ccpr sprint start` first or to pass
+`--run <id>`; a run file that does not load is named in the same message. With
+no open run it refuses as every run command does: exit `3`, or exit `1` naming
+a run file that does not load. `--run` wins: the run it names is taken, and one
+without a sprint is refused as before.
 
 It refuses before starting anything unless a `claude` binary is found, a config
 exists (else exit `2`), the run is open at a step that declares

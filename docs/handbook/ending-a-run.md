@@ -475,6 +475,7 @@ error (exit 2).
 | is in progress (merge, rebase, ...) | Finish or abort the git operation |
 | unresolved conflicts in | Resolve and `git add` |
 | multiple open runs | `ccpr runs select <id>` or `--run <id>` |
+| several open runs have a sprint | `--run <id>` (`ccpr sprint run` only) |
 | could not be committed ... run ccpr inbox ingest again | Run `ccpr inbox ingest` again |
 | the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |
 | was created, but marking work item / was updated, but marking work item | The repair in the message |
