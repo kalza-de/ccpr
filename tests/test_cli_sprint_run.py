@@ -20,6 +20,7 @@ from _cli_engine_test_helpers import (
     ccpr_data_dir,
     ccpr_env,
     copy_src_root,
+    fake_installed_ccpr,
     git,
     make_project,
     run_ccpr,
@@ -1103,3 +1104,195 @@ def test_each_session_may_read_the_step_document_when_the_data_root_is_reached_t
     prompt = _calls(tmp_path)[0]["argv"][-1]
     assert f"{tmp_path}/ccpr/src/ccpr/data/" in prompt  # the prompt keeps the link path
     _assert_each_session_may_read_its_step_document(tmp_path)
+
+
+# -- which run `ccpr sprint run` takes when several are open ----------------
+
+
+def _unbound_env(tmp_path, scenario, session_id=None):
+    """`_env()` without an inherited `CCPR_SESSION_ID`; `session_id` sets one."""
+    env = _env(tmp_path, scenario)
+    env.pop("CCPR_SESSION_ID", None)
+    if session_id is not None:
+        env["CCPR_SESSION_ID"] = session_id
+    return env
+
+
+def _start_run(project_root, recipe):
+    started = run_ccpr(project_root, "runs", "start", recipe, "--json", env=_unbound_env(project_root.parent, {}))
+    assert started.returncode == 0, started.stderr
+    return json.loads(started.stdout)["run"]
+
+
+def _start_sprint_run(project_root):
+    run_id = _start_run(project_root, "unattended-loop")
+    started = run_ccpr(project_root, "sprint", "start", "--run", run_id, env=_unbound_env(project_root.parent, {}))
+    assert started.returncode == 0, started.stderr
+    return run_id
+
+
+def _sessions_dir(project_root):
+    return project_root / ".git" / "ccpr" / "sessions"
+
+
+def _sprint_run_among_others(tmp_path):
+    """The sprint run, a run of a recipe without sprints, and one item (in the
+    sprint of the first run) that the fake claude builds.
+    """
+    project_root = _clean_project(tmp_path)
+    sprint_run = _start_sprint_run(project_root)
+    sprintless_run = _start_run(project_root, "unattended-loop")
+    return project_root, sprint_run, sprintless_run, _item(project_root, "A")
+
+
+def _select_run(project_root, tmp_path, *args, session_id=None, scenario=None):
+    env = _unbound_env(tmp_path, scenario or {}, session_id)
+    return run_ccpr(project_root, "sprint", "run", *args, env=env)
+
+
+def _build_scenario(item):
+    return {item: [["resolve"], ["merge"], ["accept"]]}
+
+
+def test_the_only_open_run_with_a_sprint_is_run_although_other_runs_are_open(tmp_path):
+    project_root, sprint_run, _sprintless_run, item = _sprint_run_among_others(tmp_path)
+
+    result = _select_run(project_root, tmp_path, scenario=_build_scenario(item))
+
+    assert f"{item}: done" in result.stdout
+    assert (project_root / ".git" / "ccpr" / "runner" / sprint_run).is_dir()
+
+
+def test_two_open_runs_with_a_sprint_are_refused_naming_both_and_nothing_is_started(tmp_path):
+    project_root = _clean_project(tmp_path)
+    second, first = sorted([_start_sprint_run(project_root), _start_sprint_run(project_root)], reverse=True)
+    _start_run(project_root, "unattended-loop")
+    head = git(project_root, "rev-parse", "HEAD")
+
+    result = _select_run(project_root, tmp_path)
+
+    assert result.returncode == 2, result.stderr
+    assert result.stderr == (
+        f"ccpr sprint: error: several open runs have a sprint ({first}, {second}) -- pass --run <id> to pick one\n"
+    )
+    assert _calls(tmp_path) == []
+    assert git(project_root, "rev-parse", "HEAD") == head and git(project_root, "status", "--porcelain") == ""
+
+
+def test_open_runs_without_a_sprint_are_refused_naming_them_with_exit_1(tmp_path):
+    project_root = _clean_project(tmp_path)
+    second, first = sorted(
+        [_start_run(project_root, "unattended-loop"), _start_run(project_root, "bugfix")], reverse=True
+    )
+
+    result = _select_run(project_root, tmp_path)
+
+    assert result.returncode == 1, result.stderr
+    assert result.stderr == (
+        f"ccpr sprint: error: none of the open runs ({first}, {second}) has a sprint for this iteration -- "
+        "run `ccpr sprint start` first, or pass --run <id>\n"
+    )
+    assert _calls(tmp_path) == []
+
+
+def test_without_an_open_run_the_refusal_is_the_one_of_every_run_command(tmp_path):
+    project_root = _clean_project(tmp_path)
+
+    result = _select_run(project_root, tmp_path)
+
+    assert result.returncode == 3, result.stderr
+    assert "no open run -- start one with `runs start <recipe>`" in result.stderr
+    assert _calls(tmp_path) == []
+
+
+def test_without_an_open_run_a_run_file_that_does_not_load_is_named_with_exit_1(tmp_path):
+    project_root = _clean_project(tmp_path)
+    (project_root / ".ccpr-state" / "runs").mkdir(parents=True)
+    (project_root / ".ccpr-state" / "runs" / "broken-1234.md").write_text("no front matter", encoding="utf-8")
+
+    result = _select_run(project_root, tmp_path)
+
+    assert result.returncode == 1, result.stderr
+    assert "broken-1234.md is invalid" in result.stderr
+    assert _calls(tmp_path) == []
+
+
+def test_run_flag_naming_the_run_without_a_sprint_wins_over_the_run_that_has_one(tmp_path):
+    project_root, _sprint_run, sprintless_run, _item_id = _sprint_run_among_others(tmp_path)
+
+    result = _select_run(project_root, tmp_path, "--run", sprintless_run)
+
+    assert result.returncode == 1, result.stderr
+    assert f"run {sprintless_run!r} has no sprint for this iteration -- run `ccpr sprint start` first" in result.stderr
+    assert _calls(tmp_path) == []
+
+
+def test_run_flag_picks_one_of_two_runs_with_a_sprint(tmp_path):
+    project_root = _clean_project(tmp_path)
+    first = _start_sprint_run(project_root)
+    item = _item(project_root, "A")
+    _start_sprint_run(project_root)
+
+    result = _select_run(project_root, tmp_path, "--run", first, scenario=_build_scenario(item))
+
+    assert f"{item}: done" in result.stdout
+    assert (project_root / ".git" / "ccpr" / "runner" / first).is_dir()
+
+
+def test_a_session_bound_to_the_run_without_a_sprint_does_not_steer_the_choice_and_stays_bound(tmp_path):
+    project_root, sprint_run, sprintless_run, item = _sprint_run_among_others(tmp_path)
+    binding = _sessions_dir(project_root) / "human-session"
+    binding.parent.mkdir(parents=True, exist_ok=True)
+    binding.write_text(sprintless_run, encoding="utf-8")
+
+    _select_run(project_root, tmp_path, session_id="human-session", scenario=_build_scenario(item))
+
+    assert (project_root / ".git" / "ccpr" / "runner" / sprint_run).is_dir()
+    assert binding.read_text(encoding="utf-8").strip() == sprintless_run
+
+
+def test_an_unbound_session_gets_no_binding_from_the_runner(tmp_path):
+    project_root, _sprint_run, _sprintless_run, item = _sprint_run_among_others(tmp_path)
+
+    _select_run(project_root, tmp_path, session_id="human-session", scenario=_build_scenario(item))
+
+    assert _calls(tmp_path)
+    assert not (_sessions_dir(project_root) / "human-session").exists()
+
+
+def test_a_run_file_that_does_not_load_does_not_stop_the_only_run_with_a_sprint(tmp_path):
+    project_root, sprint_run, _sprintless_run, item = _sprint_run_among_others(tmp_path)
+    (project_root / ".ccpr-state" / "runs" / "broken-1234.md").write_text("no front matter", encoding="utf-8")
+    git(project_root, "add", ".ccpr-state/runs/broken-1234.md")
+    git(project_root, "commit", "-q", "-m", "broken run file")
+
+    _select_run(project_root, tmp_path, scenario=_build_scenario(item))
+
+    assert (project_root / ".git" / "ccpr" / "runner" / sprint_run).is_dir()
+
+
+def test_open_runs_without_a_sprint_and_a_run_file_that_does_not_load_name_the_file_too(tmp_path):
+    project_root = _clean_project(tmp_path)
+    only = _start_run(project_root, "unattended-loop")
+    (project_root / ".ccpr-state" / "runs" / "broken-1234.md").write_text("no front matter", encoding="utf-8")
+
+    result = _select_run(project_root, tmp_path)
+
+    assert result.returncode == 1, result.stderr
+    assert f"none of the open runs ({only}) has a sprint" in result.stderr
+    assert "run file " in result.stderr and "broken-1234.md is invalid" in result.stderr
+    assert _calls(tmp_path) == []
+
+
+def test_the_chosen_run_is_refused_with_exit_4_when_the_installed_ccpr_is_older_than_the_run(tmp_path):
+    project_root = _clean_project(tmp_path)
+    fake_installed_ccpr(project_root, "0.4.0")
+    sprint_run = _start_sprint_run(project_root)
+    _start_run(project_root, "unattended-loop")
+    fake_installed_ccpr(project_root, "0.3.9")
+
+    result = _select_run(project_root, tmp_path)
+
+    assert result.returncode == 4, result.stderr
+    assert f"run {sprint_run} needs ccpr >= 0.4.0, installed is 0.3.9" in result.stderr
+    assert _calls(tmp_path) == []

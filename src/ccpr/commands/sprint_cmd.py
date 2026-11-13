@@ -208,12 +208,41 @@ def _print_run_summary(result):
         print("the step is done")
 
 
+def _choose_sprint_run(ctx, explicit_run_id):
+    """The run `ccpr sprint run` takes: `--run`, else the only open run that has a sprint.
+
+    A session binding plays no role and none is written. Several such runs are a usage
+    error. Without any, open runs are refused like a run without a sprint (exit 1); without
+    an open run the refusal is the one of every run command.
+    """
+    if explicit_run_id:
+        return explicit_run_id
+    found = runs_mod.list_open(ctx.project_root)
+    if not found.runs:
+        return context.resolve_run_id(ctx, None)
+    with_sprint = sorted(run_state.run for run_state in found.runs if run_state.sprint is not None)
+    if len(with_sprint) == 1:
+        return with_sprint[0]
+    if with_sprint:
+        raise context.UsageError(
+            f"several open runs have a sprint ({', '.join(with_sprint)}) -- pass --run <id> to pick one"
+        )
+    message = (
+        f"none of the open runs ({', '.join(sorted(run_state.run for run_state in found.runs))}) has a sprint "
+        "for this iteration -- run `ccpr sprint start` first, or pass --run <id>"
+    )
+    if found.issues:
+        message += f" | {context.unloadable_run_files_message(found.issues)}"
+    raise sprintrun.RunnerRefusedError(message)
+
+
 def _run_run(args):
     if args.timeout <= 0:
         raise context.UsageError("--timeout must be positive")
     ctx = context.build_context(project=args.project)
     context.require_config(ctx)
-    run_id = context.resolve_run_id_for_change(ctx, args.run)
+    run_id = _choose_sprint_run(ctx, args.run)
+    runs_mod.refuse_when_run_cannot_continue(ctx.resolution, ctx.project_root, run_id)
     claude_bin = sprintrun.find_claude()
     with _terminate_like_ctrl_c():
         result = sprintrun.run_sprint(

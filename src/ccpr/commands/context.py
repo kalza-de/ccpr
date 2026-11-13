@@ -187,14 +187,14 @@ def resolve_run(ctx, explicit_run_id):
         return run_id, "sole-open"
     if not open_runs:
         if result.issues:
-            raise runs_mod.RunFileError(_unloadable_run_files_message(result.issues))
+            raise runs_mod.RunFileError(unloadable_run_files_message(result.issues))
         raise NothingToDoError("no open run -- start one with `runs start <recipe>`")
 
     ids = ", ".join(sorted(r.run for r in open_runs))
     raise UsageError(f"multiple open runs ({ids}) -- pass --run <id> to disambiguate")
 
 
-def _unloadable_run_files_message(issues):
+def unloadable_run_files_message(issues):
     """One line naming each run file that does not load, with its load errors and,
     worded like the error for a bound run, how to give that run up.
     """
