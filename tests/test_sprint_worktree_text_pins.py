@@ -791,6 +791,7 @@ BLOCKS = [
         [
             "Prepare the worktree for `<worktree>` = `../<project-folder>.worktrees/<id>` with `ccpr sprint worktree <id> --json`.",
             "It creates the worktree on branch `item/<id>` starting from the sprint branch, or brings an existing one up to date (a rebase onto the sprint branch), and runs `commands.setup` of `ccpr.config.yml` in it.",
+            "With several open runs and no bound session, `ccpr sprint worktree` needs `--run <run id>` and exits `2` without it.",
             "Exit `0`: the worktree is ready at the `worktree` field.",
             "When `rebased` is true, record the new hashes from `commits`: a rebase rewrites the hashes of the commits an earlier sprint recorded.",
             "Exit `1`: ask (step 8) with the message the command printed and stop with this item.",

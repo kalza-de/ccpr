@@ -57,6 +57,13 @@ def test_build_step_3_says_what_the_command_does():
     ) in _build_step(3)
 
 
+def test_build_step_3_names_run_for_several_open_runs():
+    assert (
+        "With several open runs and no bound session, `ccpr sprint worktree` needs `--run <run id>` and exits `2` "
+        "without it."
+    ) in _build_step(3)
+
+
 def test_build_step_3_exit_0_means_ready_and_rebased_hashes_are_recorded():
     step = _build_step(3)
 
