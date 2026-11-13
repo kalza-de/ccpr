@@ -45,8 +45,8 @@ def test_bugfix_rule_says_the_reviewed_fix_is_committed_on_the_checked_out_branc
 def test_no_phase_of_the_bugfix_recipe_repeats_per_sprint_which_is_what_creates_and_merges_branches(tmp_path):
     resolved = resolve(data_root(), project_root=tmp_path).recipe("bugfix")
 
-    assert [entry.use for entry in resolved.phases] == ["triage", "fix", "review", "retro"]
-    assert [entry.repeat for entry in resolved.phases] == [None, None, None, None]
+    assert [entry.use for entry in resolved.phases] == ["triage", "fix", "review", "retro", "landing"]
+    assert [entry.repeat for entry in resolved.phases] == [None, None, None, None, None]
 
 
 def test_bugfix_names_the_command_that_enforces_the_work_item_type_not_a_module():

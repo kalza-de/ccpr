@@ -359,7 +359,7 @@ def test_resolver_resolves_the_real_bugfix_recipe_from_the_repo_root():
     assert resolution.errors == []
     recipe = resolution.recipe("bugfix")
     assert recipe is not None
-    assert [entry.use for entry in recipe.phases] == ["triage", "fix", "review", "retro"]
+    assert [entry.use for entry in recipe.phases] == ["triage", "fix", "review", "retro", "landing"]
 
 
 OLD_LOCAL_DIR = ".ccpr-local/playbooks"

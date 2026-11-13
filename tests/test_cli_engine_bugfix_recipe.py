@@ -21,12 +21,14 @@ from _bugfix_recipe_test_helpers import (
     current_phase,
     judge,
     make_real_project,
+    finish_retro_phase,
     reach_dod_due,
     reach_fix_phase,
     reach_retro_phase,
     write_sections,
 )
 from _cli_engine_test_helpers import git, run_ccpr, run_step_done
+from _run_worktree_test_helpers import commit_file, worktree_of
 
 from ccpr.paths import data_root
 from ccpr.resolver import resolve
@@ -97,6 +99,7 @@ def test_bugfix_recipe_each_passed_gate_moves_the_run_to_exactly_the_next_phase_
 
     reach_fix_phase(project_root, run_state["run"])
     reach_retro_phase(project_root, run_state["run"])
+    finish_retro_phase(project_root, run_state["run"])
 
     assert phases_seen == recipe_phases
 
@@ -226,7 +229,9 @@ def test_bugfix_recipe_dod_command_criterion_failing_blocks_the_dod(tmp_path):
     reach_fix_phase(project_root, run_id)
     reach_dod_due(project_root, run_id)
 
-    (project_root / _DOD_FAIL_MARKER).write_text("", encoding="utf-8")
+    # The DoD's command criteria run in the run's worktree, so the marker goes there (committed, so the
+    # worktree stays clean).
+    commit_file(worktree_of(project_root, run_id), _DOD_FAIL_MARKER, "", "make the tests fail")
 
     gate = run_ccpr(
         project_root, "gate", "--judge", "dod[0]=pass", "--judge", "dod[2]=pass", "--non-interactive", "--json"

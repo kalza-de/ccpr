@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _engine_test_helpers import init_repo  # noqa: E402
+from _engine_test_helpers import git, init_repo  # noqa: E402
 
 import pytest  # noqa: E402
 
@@ -127,6 +127,7 @@ def test_team_guard_over_a_packaged_recipe_keeps_the_phase_team_when_config_turn
     tmp_path, config_text, expected_error
 ):
     project = init_repo(tmp_path / "project")
+    git(project, "commit", "-q", "--allow-empty", "-m", "initial")  # the bugfix run builds in a worktree off a commit
     config = ProjectConfig(
         version=1,
         work_items=WorkItemsConfig(provider="files"),

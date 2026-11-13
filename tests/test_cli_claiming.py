@@ -9,12 +9,13 @@ from ccpr.commands import runs_cmd, workitem_cmd
 from ccpr.engine import workitems
 
 from _claiming_test_helpers import AssigneeProvider
-from _cli_engine_test_helpers import make_project
+from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project
 
 
 @pytest.fixture
 def project(tmp_path):
-    return make_project(tmp_path)
+    # `bugfix` builds in a worktree; `commands.setup` keeps `runs start` from warning about its environment
+    return make_project(tmp_path, config=DEFAULT_CONFIG + '  setup: "true"\n')
 
 
 @pytest.fixture
