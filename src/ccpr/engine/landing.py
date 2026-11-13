@@ -441,8 +441,12 @@ def mirror_failure_after_cleanup(project_root, run_state, failure):
     """
     if not run_state.worktree:
         return failure
-    closure = closure_lines(abandon_worktree(project_root, run_state))
-    return runs.WorkItemMirrorError(f"{failure}. Its branch and worktree: {'; '.join(closure)}")
+    told = str(failure).rstrip(".")
+    try:
+        closure = closure_lines(abandon_worktree(project_root, run_state))
+    except Exception as exc:  # the mirror error and "the run is closed" must not be lost behind a cleanup error
+        return runs.WorkItemMirrorError(f"{told}. Cleaning up its worktree failed too: {exc}")
+    return runs.WorkItemMirrorError(f"{told}. Its branch and worktree: {'; '.join(closure)}")
 
 
 def abandon_worktree(project_root, run_state):

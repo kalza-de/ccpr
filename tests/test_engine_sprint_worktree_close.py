@@ -108,3 +108,23 @@ def test_an_ending_outcome_on_the_sprint_branch_cleans_up_from_the_state_read_be
     assert not path.exists() and gitops.branch_exists(project, f"run/{run_id}")
     assert gitops.current_branch(project) != SPRINT_BRANCH
     assert git(project, "worktree", "list", "--porcelain").count("worktree ") == 1
+
+
+def test_an_abort_on_the_sprint_branch_whose_tracker_mirror_fails_still_removes_the_worktree(project, monkeypatch):
+    resolution, run_id = _worktree_run_on_its_sprint_branch(project)
+    _base_branch_without_the_run_file(project, run_id)
+    path = worktrees.run_worktree_path(project, run_id)
+
+    def tracker_is_down(provider, run_state, mirror):
+        raise runs.WorkItemMirrorError("tracker is down")
+
+    monkeypatch.setattr(runs, "_mirror_close", tracker_is_down)
+
+    with pytest.raises(runs.WorkItemMirrorError) as raised:
+        gate.decide(resolution, project, run_id, "decision-gate", "abort", config=CONFIG)
+
+    told = str(raised.value)
+    assert told.startswith("tracker is down. The run is closed on ")  # the sprint close's own text stays first
+    assert ".. " not in told
+    assert f". Its branch and worktree: removed worktree {path}; kept branch run/{run_id}" in told
+    assert not path.exists() and gitops.branch_exists(project, f"run/{run_id}")

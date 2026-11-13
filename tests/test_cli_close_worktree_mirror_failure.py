@@ -122,3 +122,21 @@ def test_a_failed_tracker_mirror_of_a_run_without_a_worktree_raises_the_mirror_e
     assert code == 1
     assert "tracker is down" in err and "Its branch and worktree" not in err
     assert _closed(root, run_id)
+
+
+def test_a_cleanup_that_raises_after_a_failed_tracker_mirror_keeps_the_mirror_error_and_says_the_run_is_closed(
+    tmp_path, monkeypatch, capsys
+):
+    from ccpr.engine import landing
+
+    root, run_id, argv = _abandoning(tmp_path)
+
+    def cleanup_breaks(_project_root, _run_state):
+        raise RuntimeError("cleanup broke")
+
+    monkeypatch.setattr(landing, "abandon_worktree", cleanup_breaks)
+    code, err = _with_a_failing_tracker(monkeypatch, root, argv, capsys)
+
+    assert code == 1
+    assert "tracker is down. Cleaning up its worktree failed too: cleanup broke" in err
+    assert _closed(root, run_id)
