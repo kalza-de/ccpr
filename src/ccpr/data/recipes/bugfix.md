@@ -68,8 +68,8 @@ definition of done (also a shipped library phase -- see
   branch.** The run builds in its own git worktree on the branch
   `run/<run id>` (`worktree: true`). The definition of done passing
   merges that branch into the integration branch with a merge commit,
-  removes the worktree and deletes the branch. Deployment happens the project's usual way, outside this recipe --
-  there is no deploy phase here.
+  removes the worktree and deletes the branch. Deployment happens the
+  project's usual way, outside this recipe -- there is no deploy phase here.
 - **Prefer fixing a planned bug where it's already planned.** If the
   bug being reported is already a story or item in an open sprint of a
   project run, say so before starting this recipe and prefer fixing

@@ -147,9 +147,7 @@ class GateReport:
     closed: bool = False
     result: str | None = None  # the close result ("done", an end: reason, or "handoff"), iff closed
     handoff: str | None = None  # the recommended follow-up recipe, iff closed by a handoff: outcome
-    worktree_close: dict | None = (
-        None  # what closing did to the worktree and branch, as data, iff a run in a worktree was closed
-    )
+    worktree_close: dict | None = None  # what closing did to the worktree and branch, iff a worktree run was closed
 
 
 @dataclass
