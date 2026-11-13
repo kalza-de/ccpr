@@ -1284,6 +1284,17 @@ def _scan_runs(project_root):
     return RunQueryResult(runs=loaded, issues=issues)
 
 
+def sprint_checked_out_for_an_open_run(project_root):
+    """Whether an open run started its sprint in the main checkout (the old layout: a sprint without the
+    `sprint_worktree` record) and its sprint branch is the branch checked out there: the run finishes the old way.
+    """
+    branch = gitops.current_branch(project_root)
+    return any(
+        run.sprint and not run.sprint_worktree and gitops.sprint_branch(run.sprint) == branch
+        for run in list_open(project_root).runs
+    )
+
+
 def list_open(project_root):
     """Every run with `status: open`; run files that do not load come back as issues."""
     result = _scan_runs(project_root)
