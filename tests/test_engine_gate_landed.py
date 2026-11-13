@@ -264,14 +264,14 @@ def test_landed_looks_at_uncommitted_changes_before_the_integration_branch(proje
     assert "has changes the run branch" not in outcome.detail
 
 
-def test_landed_fails_for_a_run_without_a_worktree(project):
+def test_landed_passes_for_a_run_without_a_worktree_and_says_there_is_nothing_to_land(project):
     resolution = _resolution(worktree=False, exit=[LandedCriterion(type="landed")])
     state = runs.start(resolution, "pb", project)
 
     outcome = _criterion(resolution, project, state.run, "exit[0]")
 
-    assert outcome.status == "fail"
-    assert f"run {state.run} has no worktree, so there is nothing to land" in outcome.detail
+    assert outcome.status == "pass"
+    assert outcome.detail == f"run {state.run} has no worktree, so there is nothing to land"
 
 
 def test_landed_fails_when_the_range_cannot_be_determined(project):

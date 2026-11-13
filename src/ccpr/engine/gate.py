@@ -582,8 +582,11 @@ def _evaluate_sprint_branch(criterion_id, project_root, run_state):
 
 def _evaluate_landed(criterion_id, project_root, run_state):
     """Pass when the run is ready to merge into the integration branch (`landing.not_landed_reason`);
-    `fail` names what is not and the way out, `error` when git cannot tell.
+    `fail` names what is not and the way out, `error` when git cannot tell. A run without a worktree has
+    nothing to land and passes.
     """
+    if not run_state.worktree:
+        return CriterionResult(criterion_id, "landed", "pass", detail=landing.nothing_to_land_reason(run_state))
     try:
         reason = landing.not_landed_reason(project_root, run_state)
     except Exception as exc:  # any failure to tell must fail closed, never pass

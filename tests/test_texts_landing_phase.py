@@ -40,8 +40,10 @@ PHASE_TESTS = "test_cli_landing_phase.py"
 
 MANIFEST_PINS = [
     (
-        "For a run that builds in a worktree.",
-        f"{PHASE_TESTS}::test_the_landing_phase_without_a_conflict_passes_its_gate_with_a_review_verdict",
+        "For a run that builds in a worktree; a run without one passes this phase with nothing to land.",
+        f"{PHASE_TESTS}::test_the_landing_phase_without_a_conflict_passes_its_gate_with_a_review_verdict"
+        " + test_cli_bugfix_run_without_worktree.py::"
+        "test_a_bugfix_run_started_without_a_worktree_passes_the_landing_phase_and_closes_without_a_merge",
     ),
     (
         "Before the definition of done, the integration branch is merged into the run branch inside the worktree, so the "
@@ -100,6 +102,14 @@ STEP_PINS = [
         "`merge_commit` names it.",
         f"{RUNS_LAND}::test_land_with_an_unmoved_integration_branch_merges_nothing"
         f" + {RUNS_LAND}::test_land_merges_a_moved_integration_branch_with_a_merge_commit_in_the_worktree",
+    ),
+    (
+        "A run without a worktree (one started before its recipe set `worktree: true`) has nothing to land: the command "
+        "exits `0` with `merged` false and `worktree` null, `exit[0]` passes, and in 4 there is no worktree, so tell the "
+        "judge that there are no merge commits.",
+        f"{RUNS_LAND}::test_land_of_a_run_without_a_worktree_reports_merged_false_in_json"
+        " + test_cli_bugfix_run_without_worktree.py::"
+        "test_a_bugfix_run_started_without_a_worktree_passes_the_landing_phase_and_closes_without_a_merge",
     ),
     (
         "2. Exit `1` and an output that lists `conflicts`: the merge is left open in the worktree.",

@@ -274,14 +274,33 @@ def test_land_ignores_the_agent_memory_in_the_worktree_when_it_asks_about_uncomm
     assert land(root).returncode == 0
 
 
-def test_land_of_a_run_without_a_worktree_refuses_and_says_so(tmp_path):
+def test_land_of_a_run_without_a_worktree_succeeds_changes_nothing_and_says_there_is_nothing_to_land(tmp_path):
     root = _project(tmp_path, setup=None)
     run_id = _start(root, "plain")["run"]
+    head = _head(root)
 
     result = land(root)
 
-    assert result.returncode == 1
-    assert f"run {run_id} has no worktree, so there is nothing to land" in result.stderr
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == f"nothing to land: run {run_id} has no worktree\n"
+    assert _head(root) == head
+    assert git(root, "status", "--porcelain").strip() == ""
+    assert "run/" not in git(root, "branch", "--list", "run/*")
+
+
+def test_land_of_a_run_without_a_worktree_reports_merged_false_in_json(tmp_path):
+    root = _project(tmp_path, setup=None)
+    run_id = _start(root, "plain")["run"]
+
+    result = land(root, "--json")
+
+    assert result.returncode == 0, result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["run"] == run_id
+    assert payload["merged"] is False
+    assert payload["merge_commit"] is None
+    assert payload["worktree"] is None
+    assert payload["conflicts"] == [] and payload["protected"] == []
 
 
 def test_land_names_the_way_out_when_the_worktree_directory_is_missing_and_it_works(tmp_path):

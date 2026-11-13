@@ -21,7 +21,8 @@ exit:
 ---
 # Landing phase
 
-For a run that builds in a worktree. Before the definition of done, the
+For a run that builds in a worktree; a run without one passes this phase with
+nothing to land. Before the definition of done, the
 integration branch is merged into the run branch inside the worktree, so the
 definition of done tests the combined result and the merge of the run branch
 into the integration branch when the run closes has no conflict. The

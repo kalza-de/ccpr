@@ -672,11 +672,14 @@ git is busy in the main checkout.
   --no-ff` of the integration branch in the worktree, with the message `Merge branch '<integration branch>' into
   run/<run id>`. Otherwise it merges nothing, because the engine's own state commits on the integration branch need
   no merge.
-- It refuses with exit `1` and changes nothing: a run without a worktree, a closed run, a review range that cannot be
+- It refuses with exit `1` and changes nothing: a closed run, a review range that cannot be
   determined (the message is the `review_range_error` of [`ccpr status`](#ccpr-status), with its way out), a worktree
   directory that is missing, a worktree that does not have `run/<run id>` checked out (the message names `git
   switch`), a merge already in progress in the worktree, uncommitted changes in the worktree (the agents' memory under
   `.claude/agent-memory/` does not count) and protected paths in the branch diff. Each message names the way out.
+- A run without a worktree, such as one started before its recipe set `worktree: true`, has nothing to land: the
+  command exits `0`, changes nothing and prints `nothing to land: run <run id> has no worktree`; `--json` prints
+  `merged` false, with `worktree`, `branch` and `integration_branch` set to `null`.
 - The branch diff may change nothing under `.ccpr-state/`, under `.claude/` apart from `.claude/agent-memory/`, under
   `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit (a subject `chore(ccpr): ...` is no excuse, because the
   engine never commits on a run branch; a rename lists both its old and its new path) nor in the resolution of a merge;
@@ -841,7 +844,8 @@ tree its subject lives in:
   branch lacks, no merge is in progress in the worktree and the branch diff holds no protected path, the checks of
   [`ccpr runs land`](#ccpr-runs-land). Otherwise it fails with the cause and the way out; for a moved integration
   branch the detail says to run `ccpr runs land`, then the gate again. If git cannot tell, the result is an `error`.
-  It fails for a run without a worktree. The shipped `landing` phase lists it as an exit criterion, and the definition
+  It passes for a run without a worktree, with the detail `run <run id> has no worktree, so there is nothing to land`.
+  The shipped `landing` phase lists it as an exit criterion, and the definition
   of done of every run in a worktree gets it implicitly, with the id `landed` after its declared criteria. The
   definition of done of a run without a worktree is unchanged.
 - In the worktree the default `unchanged` check of a phase does not count a protected path as changed when the run

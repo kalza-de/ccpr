@@ -45,9 +45,9 @@ class Landing:
     """What `land` found or did: `merged` is whether it made a merge commit (`merge_commit`) in the worktree."""
 
     run: str
-    worktree: str
-    branch: str
-    integration_branch: str
+    worktree: str | None  # `None` (with `branch` and `integration_branch`) for a run without a worktree
+    branch: str | None
+    integration_branch: str | None
     merged: bool
     merge_commit: str | None = None
     conflicts: list = field(default_factory=list)
@@ -103,13 +103,15 @@ def run_branch(run_state):
 # -- what the landing needs to hold -------------------------------------------------------------------------------
 
 
+def nothing_to_land_reason(run_state):
+    """Why a run without a worktree has nothing to land, e.g. one started before its recipe set `worktree: true`."""
+    return f"run {run_state.run} has no worktree, so there is nothing to land"
+
+
 def _worktree_and_range(project_root, run_state):
     """`(worktree path, ReviewRange)`; `LandingError` for a run without a worktree or an undeterminable range."""
     if not run_state.worktree:
-        raise LandingError(
-            f"run {run_state.run} has no worktree, so there is nothing to land -- only a run whose recipe sets "
-            "`worktree: true` is landed"
-        )
+        raise LandingError(nothing_to_land_reason(run_state))
     run_range, reason = worktrees.review_range_or_reason(project_root, run_state)
     if run_range is None:
         raise LandingError(reason)
@@ -236,11 +238,14 @@ def brought_in_integration(project_root, run_state):
 def land(project_root, run_state):
     """Bring the integration branch into the run branch, in the run's worktree, when it has moved in code.
 
-    Refuses (`LandingError`, nothing changed) a run without a worktree, an undeterminable range, a missing
-    worktree directory, a worktree without the run branch checked out, a merge already in progress there, uncommitted changes there and protected paths in
-    the branch diff. A conflict leaves the merge open in the worktree (`LandingConflictError`); a resolution
+    A run without a worktree has nothing to land: the result has `merged` false and nothing else set, and nothing
+    is changed. Refuses (`LandingError`, nothing changed) an undeterminable range, a missing worktree directory,
+    a worktree without the run branch checked out, a merge already in progress there, uncommitted changes there
+    and protected paths in the branch diff. A conflict leaves the merge open in the worktree (`LandingConflictError`); a resolution
     that touches a protected path is refused, and the merge commit stays.
     """
+    if not run_state.worktree:
+        return Landing(run_state.run, None, None, None, merged=False)
     path, run_range = _worktree_and_range(project_root, run_state)
     _refuse_first(
         lambda: _missing_worktree_reason(project_root, path, run_state),
@@ -301,12 +306,14 @@ def _refuse_protected(project_root, path, run_state, run_range):
 
 
 def not_landed_reason(project_root, run_state):
-    """Why the run is not landed, with the way out, or `None` when it is: it has a worktree, a determinable
-    range, its worktree directory with the run branch checked out, no merge in progress and no uncommitted
+    """Why the run is not landed, with the way out, or `None` when it is: it has no worktree (nothing to land)
+    or it has a determinable range, its worktree directory with the run branch checked out, no merge in progress and no uncommitted
     changes there (agent memory excepted), the integration branch has no change outside `.ccpr-state/` that
     the run branch lacks and the branch diff holds no protected path.
     Raises on a git failure, which is no answer.
     """
+    if not run_state.worktree:
+        return None
     try:
         path, run_range = _worktree_and_range(project_root, run_state)
     except LandingError as exc:

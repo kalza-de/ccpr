@@ -198,6 +198,8 @@ def _run_land(args):
 
     if args.json:
         print(json.dumps(result.to_dict(), indent=2))
+    elif result.worktree is None:
+        print(f"nothing to land: run {result.run} has no worktree")
     else:
         print(f"worktree: {sanitize_for_terminal(result.worktree)}")
         if result.merged:
