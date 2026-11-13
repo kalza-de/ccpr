@@ -28,9 +28,13 @@ _NEGATIVE_EXAMPLES = {
     "git ...",
     "git -C <project root> ...",
     "git -C <worktree> ...",
+    "git -C <sprint worktree> ...",
+    "git -C <sprint worktree>",
+    "git -C <project root>",
 }
 PROJECT = "/work/proj"
 WORKTREE = "/work/proj.worktrees/IC-1"
+SPRINT_WORKTREE = "/work/proj.worktrees/software-project-1"
 _ITEM = {"project_root": PROJECT, "worktree": WORKTREE}
 
 
@@ -47,7 +51,7 @@ def _allowed(command, rules):
 
 
 def _item_rules(test_command="pytest -q"):
-    return sprintrun.allowed_tools(PROJECT, WORKTREE, test_command)
+    return sprintrun.allowed_tools(PROJECT, WORKTREE, test_command, SPRINT_WORKTREE)
 
 
 def _closing_rules():
@@ -57,7 +61,7 @@ def _closing_rules():
 def _build_md_commands():
     """Every command of build.md that a session runs: the `git ...` and `ccpr ...` spans, and the
     commands after `&&` in a `cd <worktree> && ...` span; `<project root>` and `<worktree>` are
-    filled with the test's paths, other placeholders with `x`.
+    filled with the test's paths (`<sprint worktree>` is a worktree of its own), other placeholders with `x`.
     """
     commands = []
     for span in _CODE_SPAN.findall(BUILD_MD.read_text(encoding="utf-8")):
@@ -65,6 +69,7 @@ def _build_md_commands():
             continue
         for part in span.split(" && "):
             part = part.strip().replace("<project root>", PROJECT).replace("<worktree>", WORKTREE)
+            part = part.replace("<sprint worktree>", SPRINT_WORKTREE)
             part = _PLACEHOLDER.sub("x", part)
             if part.startswith(("git ", "cd ", "ccpr ")):
                 commands.append(part)
@@ -75,8 +80,10 @@ def test_build_md_still_names_the_git_commands_the_rules_are_derived_from():
     commands = _build_md_commands()
 
     assert len(commands) >= 15
-    assert any(c.startswith(f"git -C {PROJECT} merge --no-ff") for c in commands)
+    assert any(c.startswith(f"git -C {SPRINT_WORKTREE} merge --no-ff") for c in commands)
+    assert any(c.startswith(f"git -C {SPRINT_WORKTREE} branch -d") for c in commands)
     assert any(c.startswith(f"git -C {PROJECT} worktree remove") for c in commands)
+    assert not any(c.startswith(f"git -C {PROJECT} merge") for c in commands)
     assert not any(
         c.startswith(("git worktree add", "git rebase")) for c in commands
     )  # `ccpr sprint worktree` does these
@@ -100,6 +107,25 @@ def test_no_git_command_of_build_md_is_bare(command):
         "git merge item/x",
         "git branch -d item/x",
         "git worktree remove --force x",
+        f"git -C {PROJECT} merge item/x",
+        f"git -C {PROJECT} merge --abort",
+        f"git -C {PROJECT} branch --merged",
+        f"git -C {PROJECT} branch -d item/x",
+        f"git -C {SPRINT_WORKTREE} push",
+        f"git -C {SPRINT_WORKTREE} push status item/X:refs/heads/y",
+        f"git -C {SPRINT_WORKTREE} reset --hard",
+        f"git -C {SPRINT_WORKTREE} clean -fd",
+        f"git -C {SPRINT_WORKTREE} config user.name x",
+        f"git -C {SPRINT_WORKTREE} branch -D item/x",
+        f"git -C {SPRINT_WORKTREE} worktree prune",
+        f"git -C {SPRINT_WORKTREE} worktree remove x",
+        f"git -C {SPRINT_WORKTREE} rebase main",
+        f"git -C {SPRINT_WORKTREE} checkout main",
+        f"git -C {SPRINT_WORKTREE} -c core.pager=cat status",
+        f"git -C {SPRINT_WORKTREE}/.. status",
+        f"git -C {SPRINT_WORKTREE}x status",
+        f"git -C {SPRINT_WORKTREE} add x",
+        f"git -C {SPRINT_WORKTREE} commit -m x",
         f"git -C {WORKTREE} push",
         f"git -C {WORKTREE} push origin main",
         f"git -C {WORKTREE} reset --hard",
@@ -163,15 +189,19 @@ def test_the_ccpr_command_and_cd_are_allowed_in_an_item_session():
 
 _ITEM_PROJECT_SUBCOMMANDS = (
     "status",
-    "diff",
-    "log",
     "add",
     "commit",
+    "branch --show-current",
+    "worktree remove",
+)
+_SPRINT_WORKTREE_SUBCOMMANDS = (
+    "status",
+    "diff",
+    "log",
     "merge",
     "branch --merged",
     "branch --show-current",
     "branch -d",
-    "worktree remove",
 )
 _WORKTREE_SUBCOMMANDS = ("status", "add", "commit", "diff", "log")
 _CLOSING_PROJECT_SUBCOMMANDS = ("status", "log", "diff")
@@ -185,10 +215,49 @@ def _expected_git_rules(path, subcommands):
     return [rule for sub in subcommands for rule in (f"Bash(git -C {path} {sub})", f"Bash(git -C {path} {sub} *)")]
 
 
-def test_an_item_session_gets_the_worktree_and_project_root_git_rules_bare_and_with_arguments():
+def test_an_item_session_gets_the_item_sprint_and_project_root_git_rules_bare_and_with_arguments():
     assert _git_rules(_item_rules()) == _expected_git_rules(WORKTREE, _WORKTREE_SUBCOMMANDS) + _expected_git_rules(
-        PROJECT, _ITEM_PROJECT_SUBCOMMANDS
+        SPRINT_WORKTREE, _SPRINT_WORKTREE_SUBCOMMANDS
+    ) + _expected_git_rules(PROJECT, _ITEM_PROJECT_SUBCOMMANDS)
+
+
+def test_an_item_session_may_merge_in_the_sprint_worktree_but_not_in_the_project_root():
+    rules = _item_rules()
+
+    for command in (
+        f'git -C {SPRINT_WORKTREE} merge --no-ff -m "feat: x (IC-1)" item/IC-1',
+        f"git -C {SPRINT_WORKTREE} merge --abort",
+        f"git -C {SPRINT_WORKTREE} branch -d item/IC-1",
+        f"git -C {SPRINT_WORKTREE} branch --merged",
+    ):
+        assert _allowed(command, rules), command
+    for command in (f"git -C {PROJECT} merge item/IC-1", f"git -C {PROJECT} branch -d item/IC-1"):
+        assert not _allowed(command, rules), command
+
+
+def test_a_session_of_a_run_without_a_sprint_worktree_gets_the_sprint_rules_on_the_project_root():
+    rules = sprintrun.allowed_tools(PROJECT, WORKTREE, "pytest -q")
+
+    for command in (
+        f"git -C {PROJECT} merge --no-ff -m x item/IC-1",
+        f"git -C {PROJECT} merge --abort",
+        f"git -C {PROJECT} branch --merged",
+        f"git -C {PROJECT} branch -d item/IC-1",
+        f"git -C {PROJECT} worktree remove --force {WORKTREE}",
+    ):
+        assert _allowed(command, rules), command
+    assert sorted(_git_rules(rules)) == sorted(
+        _expected_git_rules(WORKTREE, _WORKTREE_SUBCOMMANDS)
+        + _expected_git_rules(PROJECT, [*_SPRINT_WORKTREE_SUBCOMMANDS, "add", "commit", "worktree remove"])
     )
+    assert len(rules) == len(set(rules))
+
+
+def test_the_closing_session_gets_no_sprint_worktree_rule_even_when_one_is_named():
+    rules = sprintrun.allowed_tools(PROJECT, None, "pytest -q", SPRINT_WORKTREE)
+
+    assert _git_rules(rules) == _expected_git_rules(PROJECT, _CLOSING_PROJECT_SUBCOMMANDS)
+    assert not any(SPRINT_WORKTREE in rule for rule in rules)
 
 
 def test_the_closing_session_gets_read_only_git_on_the_project_root_and_no_worktree_rule():
@@ -235,7 +304,7 @@ def test_no_git_rule_has_a_star_before_the_subcommand(rules):
     for rule in git_rules:
         match = _GIT_RULE.fullmatch(rule)
         assert match, rule  # `git -C <absolute path> <subcommand>`, a `*` only as the trailing argument wildcard
-        assert match.group(1) in (PROJECT, WORKTREE), rule
+        assert match.group(1) in (PROJECT, WORKTREE, SPRINT_WORKTREE), rule
 
 
 def test_a_symlinked_project_gets_the_rules_for_the_path_as_given_and_for_its_realpath(tmp_path):
@@ -245,19 +314,24 @@ def test_a_symlinked_project_gets_the_rules_for_the_path_as_given_and_for_its_re
     link.symlink_to(real)
     project = str(link / "proj")
     worktree = str(link / "proj.worktrees" / "IC-1")
+    sprint_worktree = str(link / "proj.worktrees" / "software-project-1")
     real_project = os.path.realpath(project)
     real_worktree = os.path.realpath(worktree)
-    assert real_project != project and real_worktree != worktree
+    real_sprint_worktree = os.path.realpath(sprint_worktree)
+    assert real_project != project and real_worktree != worktree and real_sprint_worktree != sprint_worktree
 
-    rules = sprintrun.allowed_tools(project, worktree)
+    rules = sprintrun.allowed_tools(project, worktree, None, sprint_worktree)
 
-    for path in (project, real_project, worktree, real_worktree):
+    for path in (project, real_project, worktree, real_worktree, sprint_worktree, real_sprint_worktree):
         assert _allowed(f"git -C {path} status", rules), path
-    assert _allowed(f"git -C {real_project} merge item/x", rules)
-    assert not _allowed(f"git -C {real_project} -c x=y status", rules)
+    assert _allowed(f"git -C {real_sprint_worktree} merge item/x", rules)
+    assert not _allowed(f"git -C {real_sprint_worktree} -c x=y status", rules)
+    assert not _allowed(f"git -C {real_project} merge item/x", rules)
     assert _git_rules(rules) == (
         _expected_git_rules(worktree, _WORKTREE_SUBCOMMANDS)
         + _expected_git_rules(real_worktree, _WORKTREE_SUBCOMMANDS)
+        + _expected_git_rules(sprint_worktree, _SPRINT_WORKTREE_SUBCOMMANDS)
+        + _expected_git_rules(real_sprint_worktree, _SPRINT_WORKTREE_SUBCOMMANDS)
         + _expected_git_rules(project, _ITEM_PROJECT_SUBCOMMANDS)
         + _expected_git_rules(real_project, _ITEM_PROJECT_SUBCOMMANDS)
     )
@@ -266,12 +340,15 @@ def test_a_symlinked_project_gets_the_rules_for_the_path_as_given_and_for_its_re
 def test_a_project_that_is_its_own_realpath_gets_each_rule_once(tmp_path):
     project = str(tmp_path.resolve() / "proj")
     worktree = str(tmp_path.resolve() / "proj.worktrees" / "IC-1")
+    sprint_worktree = str(tmp_path.resolve() / "proj.worktrees" / "software-project-1")
 
-    rules = sprintrun.allowed_tools(project, worktree)
+    rules = sprintrun.allowed_tools(project, worktree, None, sprint_worktree)
 
     assert len(rules) == len(set(rules))
-    assert _git_rules(rules) == _expected_git_rules(worktree, _WORKTREE_SUBCOMMANDS) + _expected_git_rules(
-        project, _ITEM_PROJECT_SUBCOMMANDS
+    assert _git_rules(rules) == (
+        _expected_git_rules(worktree, _WORKTREE_SUBCOMMANDS)
+        + _expected_git_rules(sprint_worktree, _SPRINT_WORKTREE_SUBCOMMANDS)
+        + _expected_git_rules(project, _ITEM_PROJECT_SUBCOMMANDS)
     )
 
 
@@ -318,16 +395,18 @@ _QUOTED_GIT_RULE = re.compile(r"""Bash\(git -C (?:"[^"*]+"|'[^'*]+') ([a-z][a-z 
 def test_a_path_with_a_space_also_gets_its_git_rules_in_double_and_single_quotes():
     project = "/my work/proj"
     worktree = "/my work/proj.worktrees/IC-1"
+    sprint_worktree = "/my work/proj.worktrees/software-project-1"
 
-    rules = sprintrun.allowed_tools(project, worktree)
+    rules = sprintrun.allowed_tools(project, worktree, None, sprint_worktree)
 
-    for path in (project, worktree):
+    for path in (project, worktree, sprint_worktree):
         assert f"Bash(git -C {path} status)" in rules
         for quote in ('"', "'"):
             assert f"Bash(git -C {quote}{path}{quote} status)" in rules
             assert f"Bash(git -C {quote}{path}{quote} status *)" in rules
     assert _allowed(f'git -C "{project}" status --short', rules)
-    assert _allowed(f"git -C '{project}' merge item/x", rules)
+    assert _allowed(f"git -C '{sprint_worktree}' merge item/x", rules)
+    assert _allowed(f'git -C "{sprint_worktree}" branch -d item/x', rules)
     assert _allowed(f'git -C "{worktree}" commit -m x', rules)
     assert not _allowed(f'git -C "{project}" push', rules)
     assert not _allowed(f'git -C "{project}" -c x=y status', rules)
@@ -364,7 +443,14 @@ def test_every_symlink_form_of_a_path_with_a_space_gets_its_quoted_rules(tmp_pat
         assert _allowed(f"git -C '{path}' status", rules), path
 
 
-@pytest.mark.parametrize("rules", [sprintrun.allowed_tools("/my work/proj", "/my work/proj.worktrees/IC-1")])
+@pytest.mark.parametrize(
+    "rules",
+    [
+        sprintrun.allowed_tools(
+            "/my work/proj", "/my work/proj.worktrees/IC-1", None, "/my work/proj.worktrees/software-project-1"
+        )
+    ],
+)
 def test_no_quoted_git_rule_has_a_star_before_the_subcommand(rules):
     quoted = [rule for rule in _git_rules(rules) if '"' in rule or "'" in rule]
 

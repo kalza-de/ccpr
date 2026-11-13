@@ -51,11 +51,33 @@ def test_start_commits_the_sprint_document_before_the_sprint_branch_is_created()
     assert "the checkout stays on the sprint branch until `ccpr decide` merges it back" in started
 
 
-def test_build_merges_into_the_sprint_branch_not_into_the_base_branch():
+def test_build_merges_into_the_sprint_branch_in_the_sprint_worktree_not_into_the_base_branch():
     text = " ".join(_text("build").split())
 
-    assert "integration branch (the sprint branch `sprint/<name>` during a sprint)" in text
-    assert "never into the base branch" in text
+    assert (
+        "So the **main checkout stays on its base branch (`sprint_base` in `ccpr runs --json`, usually `main`), "
+        "and every `ccpr` command is run there, by you, the orchestrator**." in text
+    )
+    assert (
+        "The sprint branch `sprint/<name>` lives in the sprint worktree, `../<project-folder>.worktrees/<run-id>` "
+        "(`ccpr status --json` names it as `sprint_worktree`)." in text
+    )
+    assert (
+        "`item/<id>`, which starts from the sprint branch, and is merged into the sprint branch in the sprint "
+        "worktree, never into the base branch: the base branch receives the whole sprint only when `ccpr decide` "
+        "merges it." in text
+    )
+    assert "The sprint document `docs/project/sprint.md` and every state commit stay on the base branch." in text
+
+
+def test_build_reads_a_sprint_started_before_the_sprint_worktree_as_its_sprint_worktree_being_the_main_checkout():
+    text = " ".join(_text("build").split())
+
+    assert (
+        "A sprint that was started before the sprint moved into its own worktree has no `sprint_worktree` in "
+        "`ccpr status --json`: its sprint branch is checked out in the main checkout, and `<sprint worktree>` "
+        "below is the main checkout too, so every `git -C <sprint worktree>` is `git -C <project root>`." in text
+    )
 
 
 def _prose_paragraph(name, marker):

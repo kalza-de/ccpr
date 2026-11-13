@@ -9,8 +9,8 @@ outputs:
   - docs/project/sprint.md
 ---
 Build the items of the sprint, one after the other, until none is pickable.
-If a human is working with you, tell them first: from here the checkout is
-the build's; they should not work in it meanwhile.
+If a human is working with you, tell them first: from here the sprint
+worktree is the build's; they should not work in it meanwhile.
 Performed by the orchestrator (the main session): it takes an item, has the
 roles build, review and judge it, and moves the item through its states. A
 decision nobody recorded, a denied command, anything unclear: ask in the
@@ -26,14 +26,24 @@ session that sees that exit `3` runs `ccpr step done build`.
 ## The one rule that holds everything together
 
 The engine commits its own state (the run file, the item files of the `files`
-provider) on whatever branch is checked out. So the **main checkout stays on
-its integration branch (the sprint branch `sprint/<name>` during a sprint),
-and every `ccpr` command is run there, by you, the orchestrator**. Code is built in a linked worktree on its
-own branch, `item/<id>`, and merged into the sprint branch, never into the
-base branch (`sprint_base`): the base branch receives the whole sprint
-only when `ccpr decide` merges it. The worktree holds a copy of `.ccpr-state/` that is
-stale and must never be used; nobody stages or commits anything under
-`.ccpr-state/`, `.claude/`, `.ccpr-local/` or `ccpr.config.yml`.
+provider) on whatever branch the main checkout has. So the **main checkout
+stays on its base branch (`sprint_base` in `ccpr runs --json`, usually `main`),
+and every `ccpr` command is run there, by you, the orchestrator**. The sprint
+branch `sprint/<name>` lives in the sprint worktree,
+`../<project-folder>.worktrees/<run-id>` (`ccpr status --json` names it as
+`sprint_worktree`). Code is built in a linked worktree on its own branch,
+`item/<id>`, which starts from the sprint branch, and is merged into the sprint
+branch in the sprint worktree, never into the base branch: the base branch
+receives the whole sprint only when `ccpr decide` merges it. The sprint
+document `docs/project/sprint.md` and every state commit stay on the base
+branch. The item worktree holds a copy of `.ccpr-state/` that is stale and must
+never be used; nobody stages or commits anything under `.ccpr-state/`,
+`.claude/`, `.ccpr-local/` or `ccpr.config.yml`.
+
+A sprint that was started before the sprint moved into its own worktree has no
+`sprint_worktree` in `ccpr status --json`: its sprint branch is checked out in
+the main checkout, and `<sprint worktree>` below is the main checkout too, so
+every `git -C <sprint worktree>` is `git -C <project root>`.
 
 ccpr finds the project root through the git common directory, so a bare
 `ccpr` typed inside a worktree acts on the main checkout, and so does
@@ -48,32 +58,38 @@ The worktree goes outside the project tree, next to it:
 `../<project-folder>.worktrees/<id>` (nothing needs a `.gitignore` entry).
 
 **Every git command names its directory.** The sprint runner's prompt names
-two absolute paths, `<project root>` (the main checkout) and `<worktree>` (the
-item's worktree), and the runner allows git only in the form
-`git -C <project root> ...` and `git -C <worktree> ...`. So every git command
-in the main checkout runs as `git -C <project root> ...`, every one in the
-worktree as `git -C <worktree> ...`, and none as a bare `git ...`: a bare command
-follows the session's working directory, which step 6's `cd` moves into the
-worktree. Without the runner, `<project root>` is the path of the main checkout.
+the absolute paths `<project root>` (the main checkout), `<sprint worktree>`
+and `<worktree>` (the item's worktree), and the runner allows git only in the
+form `git -C <project root> ...`, `git -C <sprint worktree> ...` and
+`git -C <worktree> ...`. So every git command in the main checkout runs as
+`git -C <project root> ...`, every one in the sprint worktree as
+`git -C <sprint worktree> ...`, every one in the item's worktree as
+`git -C <worktree> ...`, and none as a bare `git ...`: a bare command follows
+the session's working directory, which step 6's `cd` moves into the worktree.
+Without the runner, `<project root>` is the path of the main checkout.
 
 ## Before each item
 
-1. The main checkout must be on its integration branch, clean, with no git
-   operation in progress: `git -C <project root> branch --show-current` names a branch (note
-   its name as the integration branch; do not assume `main`), and
-   `git -C <project root> status` shows no changes (apart from `.claude/agent-memory/`, which the
-   agents write during every session; `close-stories` commits it) and no merge,
-   rebase, cherry-pick or revert in progress. If any of that is not so, stop the whole step and report it
-   to the human. Never repair it yourself.
+1. The main checkout must be on its base branch, clean, with no git
+   operation in progress: `git -C <project root> branch --show-current` names the base
+   branch (`sprint_base`), and `git -C <project root> status` shows no changes (apart from
+   `.claude/agent-memory/`, which the agents write during every session;
+   `close-stories` commits it) and no merge, rebase, cherry-pick or revert in progress.
+   The sprint worktree must be clean on the sprint branch, with no git operation in
+   progress either: `git -C <sprint worktree> branch --show-current` names
+   `sprint/<name>` (note it as the sprint branch) and `git -C <sprint worktree> status`
+   shows no changes and no merge, rebase, cherry-pick or revert in progress. If any of
+   that is not so, stop the whole step and report it to the human. Never repair it
+   yourself.
 2. Leftovers of a session that died (only without an item id: with one, exactly
    that item wins and the sprint runner itself parks an item whose session
    ended without a result): run `ccpr item list --sprint "<name>"`.
    Any item of the sprint in `in-progress` or `resolved` that this session
    did not start is such a leftover. Never resume it and never accept it:
-   `ccpr item ask <id> "previous session ended in state <state>; branch item/<id> is <merged into the integration branch | not merged>; needs a human"`
-   (`git -C <project root> branch --merged` also lists a fresh branch with no
+   `ccpr item ask <id> "previous session ended in state <state>; branch item/<id> is <merged into the sprint branch | not merged>; needs a human"`
+   (`git -C <sprint worktree> branch --merged` also lists a fresh branch with no
    commits of its own; a branch counts as merged only if
-   `git -C <project root> log --merges --grep "(<id>)" --oneline` finds its merge commit). The item
+   `git -C <sprint worktree> log --merges --grep "(<id>)" --oneline` finds its merge commit). The item
    goes back to `open`, parked; `close-stories` names it for the human.
 
 ## For each item
@@ -89,14 +105,14 @@ the item would be picked again in the same state.
 2. Take the item: `ccpr item set <id> --state in-progress`.
 3. Prepare the worktree for `<worktree>` = `../<project-folder>.worktrees/<id>`
    with `ccpr sprint worktree <id> --json`. It creates the worktree on branch
-   `item/<id>`, or brings an existing one up to date (a rebase onto the
-   integration branch), and runs `commands.setup` of `ccpr.config.yml` in it.
+   `item/<id>` starting from the sprint branch, or brings an existing one up to date (a rebase onto the
+   sprint branch), and runs `commands.setup` of `ccpr.config.yml` in it.
    Exit `0`: the worktree is ready at the `worktree` field. When `rebased` is
    true, record the new hashes from `commits`: a rebase rewrites the hashes of
    the commits an earlier sprint recorded. Exit `1`: ask (step 8) with the
    message the command printed and stop with this item. A refusal that names
    the main checkout (a detached HEAD, an `item/*` branch checked out there)
-   stops the whole step, not only this item.
+   or the sprint branch stops the whole step, not only this item.
 4. Brief `senior-developer` with the item (id, title, body: description,
    acceptance criteria, `## Open Questions`, `## Acceptance Log`), the
    worktree path, the rule above (it runs no `ccpr` command), and: test
@@ -112,8 +128,8 @@ the item would be picked again in the same state.
    acceptance criteria and add no scope. It reports back, with any question, in its result.
 5. Review loop. Keep one review-round counter per item, at most 3 rounds.
    Brief `code-reviewer` with the output of
-   `git -C <project root> diff <integration-branch>...item/<id>` and the commit list
-   `git -C <project root> log <integration-branch>..item/<id>` (it has no shell). Have
+   `git -C <sprint worktree> diff <sprint-branch>...item/<id>` and the commit list
+   `git -C <sprint worktree> log <sprint-branch>..item/<id>` (it has no shell). Have
    `senior-developer` fix every Critical and Important finding with tests and
    commits of their own, then review again (the next round). A fix for red
    tests belongs to the current round. Brief every fix (a review round, red
@@ -128,21 +144,21 @@ the item would be picked again in the same state.
 7. Acceptance. Brief `qa-tester` (no shell) with the acceptance criteria, the
    diff, the test names and the last full test result, and ask for a verdict
    per criterion.
-   - Accepted: first the protected-path check: `git -C <project root> diff --name-only <integration-branch>...item/<id>`
+   - Accepted: first the protected-path check: `git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>`
      must list nothing under `.ccpr-state/`, `.claude/` or `.ccpr-local/`
      (`.claude/agent-memory/` is no protected path: the agents write it), and
      not `ccpr.config.yml`. If it
      does, do not merge: ask (step 8) and stop with this item; a human decides.
      Phrase the question as "the branch touches protected paths; see
-     `git -C <project root> diff --name-only <integration-branch>...item/<id>`". Then, in the main checkout run
-     `git -C <project root> merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>`
+     `git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>`". Then, in the sprint worktree run
+     `git -C <sprint worktree> merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>`
      (a merge commit with a message, so no editor opens; do not assume
-     fast-forward). On a conflict run `git -C <project root> merge --abort`, ask "merge
+     fast-forward). On a conflict run `git -C <sprint worktree> merge --abort`, ask "merge
      conflict ..." naming the files (step 8) and stop with this item. After a
      clean merge run `ccpr item accept <id>`; if that command fails, stop the
      whole step and report it (the branch is merged but the item is still
      `resolved`: `close-stories` names it). Then `git -C <project root> worktree remove --force <worktree>`
-     (build output may be left in it) and `git -C <project root> branch -d item/<id>`.
+     (build output may be left in it) and `git -C <sprint worktree> branch -d item/<id>`.
    - Not accepted: `ccpr item reject <id> "<reason>"` (back to
      `in-progress`, the reason goes to `## Acceptance Log`), have
      `senior-developer` fix, review again (step 5), run the tests (step 6),
@@ -164,7 +180,7 @@ the item would be picked again in the same state.
    criterion, and the result of the last full test run (or "not run"). In
    `## Review` add: the review rounds and their findings, the `qa-tester`
    verdict and any rejections (or "not reached"). Create a section the first
-   time it is needed. Then commit `docs/project/sprint.md` on the integration
+   time it is needed. Then commit `docs/project/sprint.md` on the base
    branch by explicit path (`git -C <project root> add docs/project/sprint.md`, then
    `git -C <project root> commit -m "docs: sprint record for <id>" -- docs/project/sprint.md`).
    The sprint list and the tracker state files are committed by the engine

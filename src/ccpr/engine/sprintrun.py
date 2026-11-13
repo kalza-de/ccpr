@@ -179,18 +179,19 @@ def unattended_step(resolution, project_root, run_id):
 # status ...`. A bare `git ...` follows the session's working directory, which `cd <worktree> && <tests>`
 # moves, so no bare git rule exists.
 _WORKTREE_GIT = ("status", "add", "commit", "diff", "log")
-_PROJECT_GIT = (
+# The sprint worktree (`sprint/<name>`) takes what merges an item into the sprint and cleans up after it.
+_SPRINT_WORKTREE_GIT = (
     "status",
     "diff",
     "log",
-    "add",
-    "commit",
     "merge",
     "branch --merged",
     "branch --show-current",
     "branch -d",
-    "worktree remove",
 )
+# The main checkout stays on the base branch: the sprint document is committed there and an item's worktree
+# is removed from there.
+_PROJECT_GIT = ("status", "add", "commit", "branch --show-current", "worktree remove")
 _CLOSING_PROJECT_GIT = ("status", "log", "diff")
 
 
@@ -229,7 +230,7 @@ def _git_rules(path, subcommands):
     ]
 
 
-def allowed_tools(project_root, worktree=None, test_command=None):
+def allowed_tools(project_root, worktree=None, test_command=None, sprint_worktree=None):
     """The `--allowedTools` rules of a runner session, and nothing the session
     could not do without: a headless `claude -p` cannot ask, so a Bash command no
     rule allows is denied (and becomes a question in the ticket). Scoped to the
@@ -237,10 +238,12 @@ def allowed_tools(project_root, worktree=None, test_command=None):
     allowed bare and with arguments.
 
     An item session (`worktree` given) gets `ccpr`, `git -C <worktree>` for
-    `status`, `add`, `commit`, `diff` and `log`, `git -C <project root>` for the
-    main checkout steps of build.md, `cd` and the test command (run as
-    `cd <worktree> && <commands.tests>`). The closing session (no `worktree`)
-    gets `ccpr` and `git -C <project root> status|log|diff` only.
+    `status`, `add`, `commit`, `diff` and `log`, `git -C <sprint worktree>` for the merge of an item into the
+    sprint branch and what follows (`merge`, `branch --merged|--show-current|-d`, `status`, `diff`, `log`),
+    `git -C <project root>` for the rest of the main checkout steps of build.md, `cd` and the test command (run as
+    `cd <worktree> && <commands.tests>`). A run without a sprint worktree (its sprint branch is checked out in
+    the main checkout) has `sprint_worktree` left out, which is the project root. The closing session (no
+    `worktree`) gets `ccpr` and `git -C <project root> status|log|diff` only.
 
     Each path gets a rule as given and, when it differs, for its realpath (a path
     may be reached through a symlink, as `/tmp` on macOS). A path the shell would quote (one with a space, for
@@ -254,11 +257,14 @@ def allowed_tools(project_root, worktree=None, test_command=None):
     rules = ["Bash(ccpr)", "Bash(ccpr *)"]
     if worktree is None:
         return rules + _git_rules(project_root, _CLOSING_PROJECT_GIT)
-    rules += _git_rules(worktree, _WORKTREE_GIT) + _git_rules(project_root, _PROJECT_GIT)
+    rules += _git_rules(worktree, _WORKTREE_GIT)
+    rules += _git_rules(sprint_worktree or project_root, _SPRINT_WORKTREE_GIT)
+    rules += _git_rules(project_root, _PROJECT_GIT)
     commands = ["cd"]
     if test_command and test_command.strip():
         commands.append(test_command.strip())
-    return rules + [rule for command in commands for rule in (f"Bash({command})", f"Bash({command} *)")]
+    rules += [rule for command in commands for rule in (f"Bash({command})", f"Bash({command} *)")]
+    return list(dict.fromkeys(rules))
 
 
 def source_read_rules(resolution, project_root):
@@ -572,6 +578,7 @@ def run_sprint(
     if unchecked is not None:
         recheck_unclean_end(project_root, unchecked, marker_path, start_branch, sprint, provider, say)
     common = gitops.common_dir(project_root)
+    sprint_worktree = str(worktrees_dir(project_root) / run_id) if run_state.sprint_worktree else None
     logs = _log_dir(project_root, run_id)
     logs.mkdir(parents=True, exist_ok=True)
     worktrees = worktrees_dir(project_root)
@@ -593,7 +600,7 @@ def run_sprint(
             "--permission-mode",
             "acceptEdits",
             "--allowedTools",
-            *allowed_tools(project_root, worktree, test_command),
+            *allowed_tools(project_root, worktree, test_command, sprint_worktree),
             *source_read_rules(resolution, project_root),
             "--add-dir",
             str(worktrees),

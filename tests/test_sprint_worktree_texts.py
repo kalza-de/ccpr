@@ -52,8 +52,8 @@ def test_build_step_3_prepares_the_worktree_with_one_ccpr_command():
 
 def test_build_step_3_says_what_the_command_does():
     assert (
-        "It creates the worktree on branch `item/<id>`, or brings an existing one up to date "
-        "(a rebase onto the integration branch), and runs `commands.setup` of `ccpr.config.yml` in it."
+        "It creates the worktree on branch `item/<id>` starting from the sprint branch, or brings an existing one "
+        "up to date (a rebase onto the sprint branch), and runs `commands.setup` of `ccpr.config.yml` in it."
     ) in _build_step(3)
 
 
@@ -74,7 +74,7 @@ def test_build_step_3_exit_1_asks_with_the_message_and_stops_with_the_item():
 def test_build_step_3_a_refusal_naming_the_main_checkout_stops_the_whole_step():
     assert (
         "A refusal that names the main checkout (a detached HEAD, an `item/*` branch checked out there) "
-        "stops the whole step, not only this item." in _build_step(3)
+        "or the sprint branch stops the whole step, not only this item." in _build_step(3)
     )
 
 
@@ -135,21 +135,23 @@ def _before_step(number):
     return next(part for part in parts if part.startswith(f"{number}. "))
 
 
-def test_build_md_says_the_prompt_names_both_paths_and_every_git_command_names_its_directory():
+def test_build_md_says_the_prompt_names_the_three_paths_and_every_git_command_names_its_directory():
     text = _flat(BUILD_MD)
 
     assert (
-        "**Every git command names its directory.** The sprint runner's prompt names two absolute paths, "
-        "`<project root>` (the main checkout) and `<worktree>` (the item's worktree), and the runner allows git "
-        "only in the form `git -C <project root> ...` and `git -C <worktree> ...`." in text
+        "**Every git command names its directory.** The sprint runner's prompt names the absolute paths "
+        "`<project root>` (the main checkout), `<sprint worktree>` and `<worktree>` (the item's worktree), and the "
+        "runner allows git only in the form `git -C <project root> ...`, `git -C <sprint worktree> ...` and "
+        "`git -C <worktree> ...`." in text
     )
 
 
-def test_build_md_says_main_checkout_git_is_project_root_worktree_git_is_worktree_and_none_is_bare():
+def test_build_md_says_each_tree_has_its_own_git_form_and_none_is_bare():
     assert (
-        "So every git command in the main checkout runs as `git -C <project root> ...`, every one in the "
-        "worktree as `git -C <worktree> ...`, and none as a bare `git ...`: a bare command follows the "
-        "session's working directory, which step 6's `cd` moves into the worktree." in _flat(BUILD_MD)
+        "So every git command in the main checkout runs as `git -C <project root> ...`, every one in the sprint "
+        "worktree as `git -C <sprint worktree> ...`, every one in the item's worktree as `git -C <worktree> ...`, "
+        "and none as a bare `git ...`: a bare command follows the session's working directory, which step 6's "
+        "`cd` moves into the worktree." in _flat(BUILD_MD)
     )
 
 
@@ -157,63 +159,79 @@ def test_build_md_says_what_the_project_root_is_without_the_runner():
     assert "Without the runner, `<project root>` is the path of the main checkout." in _flat(BUILD_MD)
 
 
-def test_build_before_step_1_checks_the_main_checkout_with_git_c_project_root():
+def test_build_before_step_1_checks_the_main_checkout_and_the_sprint_worktree_with_their_own_git_forms():
     step = _before_step(1)
 
-    assert "`git -C <project root> branch --show-current` names a branch" in step
-    assert "`git -C <project root> status` shows no changes" in step
-
-
-def test_build_before_step_2_checks_a_leftover_branch_with_git_c_project_root():
     assert (
-        "(`git -C <project root> branch --merged` also lists a fresh branch with no commits of its own; "
-        'a branch counts as merged only if `git -C <project root> log --merges --grep "(<id>)" --oneline` '
-        "finds its merge commit)." in _before_step(2)
+        "The main checkout must be on its base branch, clean, with no git operation in progress: "
+        "`git -C <project root> branch --show-current` names the base branch (`sprint_base`), and "
+        "`git -C <project root> status` shows no changes" in step
     )
-
-
-def test_build_step_5_hands_the_reviewer_the_diff_and_log_of_the_project_root():
     assert (
-        "Brief `code-reviewer` with the output of `git -C <project root> diff <integration-branch>...item/<id>` "
-        "and the commit list `git -C <project root> log <integration-branch>..item/<id>` (it has no shell)."
+        "The sprint worktree must be clean on the sprint branch, with no git operation in progress either: "
+        "`git -C <sprint worktree> branch --show-current` names `sprint/<name>` (note it as the sprint branch) and "
+        "`git -C <sprint worktree> status` shows no changes and no merge, rebase, cherry-pick or revert in "
+        "progress." in step
+    )
+    assert "If any of that is not so, stop the whole step and report it to the human. Never repair it yourself." in step
+
+
+def test_build_before_step_2_checks_a_leftover_branch_in_the_sprint_worktree():
+    step = _before_step(2)
+
+    assert (
+        "(`git -C <sprint worktree> branch --merged` also lists a fresh branch with no commits of its own; "
+        'a branch counts as merged only if `git -C <sprint worktree> log --merges --grep "(<id>)" --oneline` '
+        "finds its merge commit)." in step
+    )
+    assert "branch item/<id> is <merged into the sprint branch | not merged>; needs a human" in step
+
+
+def test_build_step_5_hands_the_reviewer_the_diff_and_log_against_the_sprint_branch():
+    assert (
+        "Brief `code-reviewer` with the output of `git -C <sprint worktree> diff <sprint-branch>...item/<id>` "
+        "and the commit list `git -C <sprint worktree> log <sprint-branch>..item/<id>` (it has no shell)."
         in _build_step(5)
     )
 
 
-def test_build_step_7_runs_the_protected_path_check_in_the_project_root():
+def test_build_step_7_runs_the_protected_path_check_against_the_sprint_branch():
     step = _build_step(7)
 
     assert (
         "first the protected-path check: "
-        "`git -C <project root> diff --name-only <integration-branch>...item/<id>` must list nothing under" in step
+        "`git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>` must list nothing under" in step
     )
     assert (
         'Phrase the question as "the branch touches protected paths; see '
-        '`git -C <project root> diff --name-only <integration-branch>...item/<id>`".' in step
+        '`git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>`".' in step
     )
 
 
-def test_build_step_7_merges_in_the_project_root_and_aborts_a_conflict_there():
+def test_build_step_7_merges_in_the_sprint_worktree_and_aborts_a_conflict_there():
     step = _build_step(7)
 
     assert (
-        "Then, in the main checkout run "
-        '`git -C <project root> merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>`' in step
+        "Then, in the sprint worktree run "
+        '`git -C <sprint worktree> merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>`' in step
     )
-    assert "On a conflict run `git -C <project root> merge --abort`, ask" in step
+    assert "On a conflict run `git -C <sprint worktree> merge --abort`, ask" in step
 
 
-def test_build_step_7_removes_the_worktree_and_deletes_the_branch_from_the_project_root():
+def test_build_step_7_removes_the_item_worktree_from_the_project_root_and_deletes_the_branch_in_the_sprint_worktree():
     assert (
         "Then `git -C <project root> worktree remove --force <worktree>` (build output may be left in it) "
-        "and `git -C <project root> branch -d item/<id>`." in _build_step(7)
+        "and `git -C <sprint worktree> branch -d item/<id>`." in _build_step(7)
     )
 
 
-def test_build_step_9_commits_the_sprint_document_with_git_c_project_root():
+def test_build_step_9_commits_the_sprint_document_on_the_base_branch_with_git_c_project_root():
+    step = _build_step(9)
+
+    assert "Then commit `docs/project/sprint.md` on the base branch by explicit path" in step
     assert (
         "(`git -C <project root> add docs/project/sprint.md`, then "
-        '`git -C <project root> commit -m "docs: sprint record for <id>" -- docs/project/sprint.md`)' in _build_step(9)
+        '`git -C <project root> commit -m "docs: sprint record for <id>" -- docs/project/sprint.md`)' in step
     )
 
 
