@@ -512,7 +512,10 @@ def test_commands_says_where_it_writes():
 def test_commands_lists_the_command_for_the_orchestrator_and_says_it_has_no_run_flag():
     text = _flat(COMMANDS)
 
-    assert "| `gate`, `step done`, `outcome`, `runs start\\|bind\\|select`, `sprint start`, `sprint worktree`," in text
+    assert (
+        "| `gate`, `step done`, `outcome`, `runs start\\|bind\\|select\\|land`, `sprint start`, `sprint worktree`,"
+        in text
+    )
     assert "`sprint worktree` takes no `--run`." in text
 
 
