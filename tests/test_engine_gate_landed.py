@@ -390,3 +390,31 @@ def test_landed_detail_is_free_of_terminal_escapes_whether_it_fails_or_errors(pr
     assert (failed.status, errored.status) == ("fail", "error")
     assert "not landed" in failed.detail and "git said" in errored.detail
     assert "\x1b" not in failed.detail + errored.detail
+
+
+def test_landed_lists_no_agent_memory_path_among_the_uncommitted_ones(project):
+    result, state = _landed_run(project)
+    worktree = _wt(project, state.run)
+    memory = worktree / ".claude" / "agent-memory" / "senior-developer"
+    memory.mkdir(parents=True)
+    (memory / "MEMORY.md").write_text("note\n")
+    (worktree / "scratch.txt").write_text("loose\n")
+
+    outcome = result()
+
+    assert f"the worktree {worktree} has uncommitted changes: scratch.txt -- commit them" in outcome.detail
+    assert "agent-memory" not in outcome.detail
+
+
+def test_landed_checks_the_checked_out_branch_before_a_merge_in_progress(project):
+    result, state = _landed_run(project)
+    worktree = _wt(project, state.run)
+    git(worktree, "switch", "-q", "--detach")
+    merge_head = Path(git(worktree, "rev-parse", "--git-path", "MERGE_HEAD").strip())
+    merge_head = merge_head if merge_head.is_absolute() else worktree / merge_head
+    merge_head.write_text(git(worktree, "rev-parse", "HEAD"))
+
+    outcome = result()
+
+    assert "checked out, not run/" in outcome.detail
+    assert "merge" not in outcome.detail.split(" -- ")[0]

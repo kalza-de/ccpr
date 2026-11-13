@@ -164,7 +164,7 @@ def _uncommitted_reason(path, then):
         return None
     quoted = _quoted(path)
     return (
-        f"the worktree {path} has uncommitted changes: {worktrees.list_paths(worktrees.dirty_paths(path))} -- commit them "
+        f"the worktree {path} has uncommitted changes: {worktrees.list_paths(worktrees.dirty_paths(path, exclude=gitops.AGENT_MEMORY_DIR))} -- commit them "
         f"(`git -C {quoted} add <paths>`, `git -C {quoted} commit -m <message>`) or discard them, then {then}"
     )
 

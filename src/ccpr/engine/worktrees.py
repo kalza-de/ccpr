@@ -357,8 +357,10 @@ def _refuse_branch_elsewhere(branch, registered, item_id):
             )
 
 
-def dirty_paths(worktree):
-    listing = gitops.run_nul(worktree, ["status", "--porcelain", "-z"])
+def dirty_paths(worktree, exclude=None):
+    """The paths `git status` shows as changed in `worktree`, leaving out the directory `exclude` if given."""
+    pathspec = ["--", ".", f":(exclude){exclude}"] if exclude else []
+    listing = gitops.run_nul(worktree, ["status", "--porcelain", "-z", *pathspec])
     paths = []
     entries = iter(listing)
     for entry in entries:
