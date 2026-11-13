@@ -1124,11 +1124,14 @@ def _close_dod(project_root, run_id, work_items_config, *, provider, last_gate):
     """Close the run of a passed definition of done; returns the `landing.RunClosure` for a run in a
     worktree, else `None`.
 
-    A run in a worktree is merged into the integration branch first (`landing.merge_run_branch`: a failure
+    The tracker provider is resolved and health-checked first, so an unusable tracker leaves everything as it
+    is. A run in a worktree is then merged into the integration branch (`landing.merge_run_branch`: a failure
     leaves the run open and nothing recorded); then the run closes, then its worktree and branch go
     (`landing.close_worktree`: a failure is named, never undone).
     """
     run_state = runs.load_run(project_root, run_id)
+    if provider is None:  # resolved and health-checked before the merge, as `_decide_gate` does before its writes
+        provider = runs.mirror_provider(project_root, run_state, "done", work_items_config)
     merged = landing.merge_run_branch(project_root, run_state) if run_state.worktree else None
     mirror_failure = None
     try:

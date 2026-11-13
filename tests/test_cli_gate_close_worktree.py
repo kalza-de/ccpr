@@ -173,6 +173,30 @@ def test_a_merge_that_fails_leaves_the_run_open_with_no_close_commit_and_the_gat
     assert (root / "shared.txt").read_text(encoding="utf-8") == "run side\n"
 
 
+def test_an_unusable_tracker_is_found_before_the_merge_so_nothing_is_merged_and_the_run_stays_open(tmp_path):
+    root = _project(tmp_path, setup=None)
+    item = json.loads(
+        run_ccpr(root, "item", "add", "--title", "build it", "--type", "task", "--priority", "medium", "--json").stdout
+    )["fields"]["id"]
+    run_id = json.loads(run_ccpr(root, "runs", "start", "with-dod", "--work-item", item, "--json").stdout)["run"]
+    run_ccpr(root, "step", "done", "write-retro")
+    run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass")
+    commit_file(_wt(root, run_id), "feature.txt", "feature\n")
+    item_file = next((root / ".ccpr-state" / "workitems").glob(f"{item}*"))
+    item_file.write_text("---\n: [not a valid item\n---\n", encoding="utf-8")
+    head = git(root, "rev-parse", "HEAD").strip()
+    state_before = _status_of(root, run_id)
+
+    failed = run_ccpr(root, "gate")
+
+    assert failed.returncode == 1
+    assert "the work-item tracker is not reachable/usable" in failed.stderr
+    assert git(root, "rev-parse", "HEAD").strip() == head  # no merge commit, no close commit, no gate-fail
+    assert git(root, "log", "--merges", "--format=%H").strip() == ""
+    assert _status_of(root, run_id) == state_before
+    assert _wt(root, run_id).is_dir() and f"run/{run_id}" in branches(root)
+
+
 AGENT_MEMORY_FILE = ".claude/agent-memory/senior-developer/MEMORY.md"
 
 
