@@ -308,17 +308,6 @@ def ensure_valid_branch_name(repo_root, branch):
         raise GitError(f"{branch!r} is not a valid branch name")
 
 
-def create_and_check_out_branch(repo_root, branch):
-    """Create `branch` at the current `HEAD` and check it out. Refuses a name
-    `git check-ref-format --branch` rejects and a branch that already exists;
-    nothing is changed in either case. Raises `GitError`.
-    """
-    ensure_valid_branch_name(repo_root, branch)
-    if branch_exists(repo_root, branch):
-        raise GitError(f"the branch {branch!r} already exists")
-    run(repo_root, ["checkout", "-q", "-b", branch])
-
-
 def check_out(repo_root, branch):
     """Check out the existing local branch `branch`. Raises `GitError`."""
     run(repo_root, ["checkout", "-q", branch])
