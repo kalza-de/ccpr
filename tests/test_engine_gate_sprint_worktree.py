@@ -215,7 +215,7 @@ def test_the_sprint_branch_criterion_passes_for_a_landed_sprint_in_its_worktree(
 
     assert outcome.status == "pass"
     assert outcome.detail == (
-        f"the sprint worktree {_wt(project, state.run)} is on {BRANCH}, the base branch 'main' is brought in, "
+        f"the sprint worktree {_wt(project, state.run)} is on {BRANCH}, it has everything the base branch 'main' changed in code, "
         "no merge is in progress, nothing is uncommitted"
     )
 

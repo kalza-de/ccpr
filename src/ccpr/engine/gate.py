@@ -617,9 +617,9 @@ def _evaluate_landed_sprint(criterion_id, project_root, run_state, entry):
         "sprint-branch",
         "pass",
         detail=(
-            f"the sprint worktree {sanitize_for_terminal(str(path))} is on {sanitize_for_terminal(branch)}, the base "
-            f"branch {sanitize_for_terminal(repr(run_state.sprint_base))} is brought in, no merge is in "
-            "progress, nothing is uncommitted"
+            f"the sprint worktree {sanitize_for_terminal(str(path))} is on {sanitize_for_terminal(branch)}, it has "
+            f"everything the base branch {sanitize_for_terminal(repr(run_state.sprint_base))} changed in code, no "
+            "merge is in progress, nothing is uncommitted"
         ),
     )
 
