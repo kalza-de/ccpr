@@ -26,12 +26,26 @@ An action is a list of steps:
   ["memory-commit"]    commit an agent memory file
   ["dirty-settings"]   leave an uncommitted .claude/settings.json
   ["spawn-orphan", pidfile]  start a grandchild that ignores SIGTERM and write its pid
+When the prompt names a sprint worktree ("The sprint worktree is <path>, the place where ..."), the steps that
+merge or branch ("merge", "merge-delete", "empty-branch", "tagged-unmerged-branch") act there, as the step
+file tells a session; the checkout steps ("checkout-*", "dirty*", "protected-commit", "memory*") act in the
+working directory, the main checkout. This one merges in the working directory even with a sprint worktree named:
+  ["merge-in-main-checkout"]   like "merge", but in the main checkout
+These act in the sprint worktree:
+  ["sprint-dirty"]             leave an uncommitted file
+  ["sprint-memory"]            write an agent memory file (an uncommitted change under .claude/agent-memory/)
+  ["sprint-checkout-other"]    leave the sprint worktree on a branch "other"
+  ["sprint-protected-commit"]  commit a change to ccpr.config.yml with a non-engine subject
+  ["sprint-engine-commit"]     commit a change under .ccpr-state/ with a `chore(ccpr):` subject
+  ["sprint-merge-in-progress"] leave a merge in progress (MERGE_HEAD)
+  ["sprint-vanish"]            remove the sprint worktree directory
 It records every call (argv and cwd) in $FAKE_CLAUDE_LOG, one JSON line per call.
 """
 
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -69,22 +83,40 @@ def ccpr_run(*args):
         sys.exit(result.returncode)
 
 
-def git(*args):
-    result = subprocess.run(["git", *args], capture_output=True, text=True)
+sprint_worktree_match = re.search(r"The sprint worktree is (.+?), the place where", prompt)
+sprint_worktree = sprint_worktree_match.group(1) if sprint_worktree_match else None
+integration = sprint_worktree or "."  # where an item is merged into the sprint branch
+# The closing prompt names no sprint worktree; the sprint-* steps find it as the runner's worktrees directory
+# (--add-dir) plus the run id, where `ccpr sprint start` puts it.
+run_match = re.search(r"Sprint run (\S+),", prompt)
+if sprint_worktree is None and run_match and "--add-dir" in argv:
+    sprint_worktree = os.path.join(argv[argv.index("--add-dir") + 1], run_match.group(1))
+
+
+def git(*args, repo="."):
+    result = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
     if result.returncode != 0:
         sys.stderr.write(result.stderr)
         sys.exit(result.returncode)
     return result.stdout.strip()
 
 
-def merge(delete):
-    start = git("rev-parse", "--abbrev-ref", "HEAD")
-    git("checkout", "-q", "-b", f"item/{key}")
-    git("commit", "-q", "--allow-empty", "-m", "feat: work")
-    git("checkout", "-q", start)
-    git("merge", "-q", "--no-ff", "-m", f"feat: {key} title ({key})", f"item/{key}")
+def merge(delete, integration=integration):
+    start = git("rev-parse", "--abbrev-ref", "HEAD", repo=integration)
+    git("checkout", "-q", "-b", f"item/{key}", repo=integration)
+    git("commit", "-q", "--allow-empty", "-m", "feat: work", repo=integration)
+    git("checkout", "-q", start, repo=integration)
+    git("merge", "-q", "--no-ff", "-m", f"feat: {key} title ({key})", f"item/{key}", repo=integration)
     if delete:
-        git("branch", "-q", "-d", f"item/{key}")
+        git("branch", "-q", "-d", f"item/{key}", repo=integration)
+
+
+def commit_file(repo, path, subject):
+    os.makedirs(os.path.dirname(os.path.join(repo, path)) or repo, exist_ok=True)
+    with open(os.path.join(repo, path), "a") as handle:
+        handle.write("# sneaky\n")
+    git("add", path, repo=repo)
+    git("commit", "-q", "-m", subject, repo=repo)
 
 
 for step in scenario.get(key, []):
@@ -102,6 +134,8 @@ for step in scenario.get(key, []):
         merge(False)
     elif name == "merge-delete":
         merge(True)
+    elif name == "merge-in-main-checkout":
+        merge(False, integration=".")
     elif name == "set-done":
         ccpr_run("item", "set", key, "--state", "done")
     elif name == "wont-do":
@@ -120,13 +154,13 @@ for step in scenario.get(key, []):
         git("add", "ccpr.config.yml")
         git("commit", "-q", "-m", "feat: sneaky")
     elif name == "empty-branch":
-        git("branch", f"item/{key}")
+        git("branch", f"item/{key}", repo=integration)
     elif name == "tagged-unmerged-branch":
-        start = git("rev-parse", "--abbrev-ref", "HEAD")
-        git("tag", f"item/{key}")
-        git("checkout", "-q", "-b", f"item/{key}")
-        git("commit", "-q", "--allow-empty", "-m", "feat: work")
-        git("checkout", "-q", start)
+        start = git("rev-parse", "--abbrev-ref", "HEAD", repo=integration)
+        git("tag", f"item/{key}", repo=integration)
+        git("checkout", "-q", "-b", f"item/{key}", repo=integration)
+        git("commit", "-q", "--allow-empty", "-m", "feat: work", repo=integration)
+        git("checkout", "-q", start, repo=integration)
     elif name in ("memory", "memory-commit"):
         os.makedirs(".claude/agent-memory/dev", exist_ok=True)
         with open(".claude/agent-memory/dev/MEMORY.md", "a") as memory:
@@ -144,6 +178,24 @@ for step in scenario.get(key, []):
         )
         subprocess.Popen([sys.executable, "-c", code])
         time.sleep(0.5)
+    elif name == "sprint-dirty":
+        open(os.path.join(sprint_worktree, "stray.txt"), "w").write("x")
+    elif name == "sprint-memory":
+        os.makedirs(os.path.join(sprint_worktree, ".claude/agent-memory/dev"), exist_ok=True)
+        open(os.path.join(sprint_worktree, ".claude/agent-memory/dev/MEMORY.md"), "a").write("learned something\n")
+    elif name == "sprint-checkout-other":
+        git("checkout", "-q", "-b", "other", repo=sprint_worktree)
+    elif name == "sprint-protected-commit":
+        commit_file(sprint_worktree, "ccpr.config.yml", "feat: sneaky")
+    elif name == "sprint-engine-commit":
+        commit_file(sprint_worktree, ".ccpr-state/sneaky.txt", "chore(ccpr): looks like the engine")
+    elif name == "sprint-merge-in-progress":
+        merge_head = git("rev-parse", "--git-path", "MERGE_HEAD", repo=sprint_worktree)
+        open(os.path.join(sprint_worktree, merge_head), "w").write(
+            git("rev-parse", "HEAD", repo=sprint_worktree) + "\n"
+        )
+    elif name == "sprint-vanish":
+        shutil.rmtree(sprint_worktree)
     elif name == "sleep":
         time.sleep(step[1])
     elif name == "exit":
