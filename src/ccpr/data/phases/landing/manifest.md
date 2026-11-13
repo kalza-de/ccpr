@@ -14,9 +14,9 @@ exit:
   - type: review
     by: code-reviewer
     check: >-
-      the merge commits this phase made on the run branch, the ones that merge
-      the integration branch into it, resolve their conflicts correctly and add
-      nothing else; a landing without a conflict passes
+      the merge commits that the run branch has and the integration branch
+      lacks resolve their conflicts correctly and add nothing else; a landing
+      without a conflict passes
     fresh: true
 ---
 # Landing phase

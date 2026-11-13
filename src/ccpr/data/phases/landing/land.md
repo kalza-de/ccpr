@@ -22,11 +22,12 @@ checkout.
    cause and the way out; tell the human and do not work around it. A protected
    path in the branch diff is the human's to decide.
 4. Collect the evidence for the `code-reviewer` judge, which has no shell. List
-   the merge commits on the run branch with
+   the merge commits that the run branch has and the integration branch lacks
+   with
    `git -C <worktree> log --merges --format=%H refs/heads/<integration branch>..HEAD`;
    for each hand over its message and `git -C <worktree> show --remerge-diff <sha>`.
-   An empty `--remerge-diff` means the merge resolved no conflict. If the phase
-   made no merge commit, say so; a landing without a conflict passes.
+   An empty `--remerge-diff` means the merge resolved no conflict. If the list is
+   empty, say so; a landing without a conflict passes.
 5. Run `ccpr step done land`, then `ccpr gate` with the judge's verdict as
    `--judge exit[1]=pass` or `--judge exit[1]=fail:<note>`. If `exit[0]` fails
    because the integration branch moved again, run `ccpr runs land --json` again

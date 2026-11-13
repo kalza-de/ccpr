@@ -124,18 +124,20 @@ STEP_PINS = [
         f"{RUNS_LAND}::test_land_refuses_a_branch_that_changes_a_protected_path_naming_commit_and_path",
     ),
     (
-        "4. Collect the evidence for the `code-reviewer` judge, which has no shell. List the merge commits on the run "
-        "branch with `git -C <worktree> log --merges --format=%H refs/heads/<integration branch>..HEAD`; for each hand "
+        "4. Collect the evidence for the `code-reviewer` judge, which has no shell. List the merge commits that the run "
+        "branch has and the integration branch lacks with `git -C <worktree> log --merges --format=%H refs/heads/<integration branch>..HEAD`; for each hand "
         "over its message and `git -C <worktree> show --remerge-diff <sha>`.",
-        "test_texts_landing_phase.py::test_the_evidence_commands_of_the_step_show_the_merge_commit_and_its_resolution",
+        "test_texts_landing_phase.py::test_the_evidence_commands_of_the_step_show_the_merge_commit_and_its_resolution"
+        " + test_texts_landing_phase.py::"
+        "test_the_evidence_list_holds_every_merge_commit_of_the_run_branch_that_the_integration_branch_lacks",
     ),
     (
         "An empty `--remerge-diff` means the merge resolved no conflict.",
         "test_texts_landing_phase.py::test_the_evidence_commands_of_the_step_show_the_merge_commit_and_its_resolution",
     ),
     (
-        "If the phase made no merge commit, say so; a landing without a conflict passes.",
-        f"{RUNS_LAND}::test_land_with_an_unmoved_integration_branch_merges_nothing"
+        "If the list is empty, say so; a landing without a conflict passes.",
+        "test_texts_landing_phase.py::test_the_evidence_list_is_empty_when_the_landing_made_no_merge_commit"
         f" + {PHASE_TESTS}::test_the_landing_phase_without_a_conflict_passes_its_gate_with_a_review_verdict",
     ),
     (
@@ -224,8 +226,8 @@ def test_the_manifest_has_senior_developer_on_the_team_and_a_fresh_code_reviewer
     assert landed == {"type": "landed"}
     assert review["type"] == "review" and review["by"] == "code-reviewer" and review["fresh"] is True
     assert " ".join(review["check"].split()) == (
-        "the merge commits this phase made on the run branch, the ones that merge the integration branch into it, "
-        "resolve their conflicts correctly and add nothing else; a landing without a conflict passes"
+        "the merge commits that the run branch has and the integration branch lacks resolve their conflicts correctly "
+        "and add nothing else; a landing without a conflict passes"
     )
 
 
@@ -282,3 +284,30 @@ def test_an_empty_remerge_diff_means_the_merge_resolved_no_conflict(tmp_path):
     shown = _run(show.replace("<sha>", merge))
 
     assert "diff --git" not in shown and "+++" not in shown
+
+
+def test_the_evidence_list_is_empty_when_the_landing_made_no_merge_commit(tmp_path):
+    root = landing_project(tmp_path)
+    run_id = reach_landing(root)
+    worktree = worktree_of(root, run_id)
+    commit_file(worktree, "feature.txt", "feature\n")
+    assert land(root).returncode == 0
+    log, _show = _evidence_commands(worktree)
+
+    assert _run(log.replace("<integration branch>", "main")).split() == []
+
+
+def test_the_evidence_list_holds_every_merge_commit_of_the_run_branch_that_the_integration_branch_lacks(tmp_path):
+    root = landing_project(tmp_path)
+    run_id = reach_landing(root)
+    worktree = worktree_of(root, run_id)
+    commit_file(worktree, "feature.txt", "feature\n")
+    commit_file(root, "first.txt", "first\n")
+    assert land(root).returncode == 0
+    earlier = git(worktree, "rev-parse", "HEAD").strip()
+    commit_file(root, "second.txt", "second\n")
+    assert land(root).returncode == 0  # a second landing round
+    latest = git(worktree, "rev-parse", "HEAD").strip()
+    log, _show = _evidence_commands(worktree)
+
+    assert _run(log.replace("<integration branch>", "main")).split() == [latest, earlier]
