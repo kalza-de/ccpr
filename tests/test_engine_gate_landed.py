@@ -444,6 +444,22 @@ def test_landed_fails_for_a_rename_into_a_protected_directory_naming_the_new_pat
     assert f"{sha[:7]} .claude/rules/a.md" in result().detail
 
 
+def test_landed_fails_for_a_change_under_the_runs_directory_of_the_state_and_ignores_an_ignored_settings_local_file(
+    project,
+):
+    result, state = _landed_run(project)
+    tree = _wt(project, state.run)
+    _commit(tree, ".gitignore", ".claude/settings.local.json\n", "ignore the local settings")
+    (tree / ".claude").mkdir(exist_ok=True)
+    (tree / ".claude" / "settings.local.json").write_text("{}\n")
+    assert result().status == "pass"  # the ignored file is not part of the check
+
+    _commit(tree, ".ccpr-state/runs/bugfix-0000.md", "x\n", "touch the run state")
+    sha = git(tree, "rev-parse", "HEAD").strip()
+
+    assert f"{sha[:7]} .ccpr-state/runs/bugfix-0000.md" in result().detail
+
+
 def test_landed_fails_for_a_commit_with_an_engine_subject_on_the_run_branch(project):
     result, state = _landed_run(project)
     _commit(_wt(project, state.run), "ccpr.config.yml", "x\n", "chore(ccpr): x")

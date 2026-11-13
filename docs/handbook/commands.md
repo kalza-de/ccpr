@@ -687,8 +687,9 @@ git is busy in the main checkout.
   protected path is refused with the merge commit left on the branch; the message names the `git reset --keep` that
   undoes it when the merge commit is the tip of the run branch.
 - The deny rules that `ccpr init` writes name the paths of the main checkout, so they do not apply to the copies of
-  `ccpr.config.yml`, `.ccpr-state/`, `.claude/settings.json` and `.claude/settings.local.json` in a run's worktree; a
-  change to them there is refused at landing, by `ccpr runs land` and by the `landed` criterion.
+  `ccpr.config.yml`, `.ccpr-state/runs/`, `.claude/settings.json` and `.claude/settings.local.json` in a run's
+  worktree; a change to the tracked ones there is refused at landing, by `ccpr runs land` and by the `landed`
+  criterion. `.claude/settings.local.json` is not tracked (`ccpr init` git-ignores it), so it is not part of that check.
 - A conflict leaves the merge open in the worktree and exits `1`. The message names the conflicting files and the way
   out: resolve them there, `git -C <worktree> add <files>`, `git -C <worktree> commit --no-edit`, then run the command
   again, or give up with `git -C <worktree> merge --abort`. With `--json` the result is still printed, with `conflicts`

@@ -177,7 +177,15 @@ def test_land_while_a_merge_is_in_progress_names_how_to_finish_or_give_it_up(tmp
 
 
 @pytest.mark.parametrize(
-    "path", ["ccpr.config.yml", ".claude/rules/mine.md", ".ccpr-local/phases/x.md", ".ccpr-state/x.yml"]
+    "path",
+    [
+        "ccpr.config.yml",
+        ".claude/rules/mine.md",
+        ".claude/settings.json",
+        ".ccpr-local/phases/x.md",
+        ".ccpr-state/x.yml",
+        ".ccpr-state/runs/bugfix-0000.md",
+    ],
 )
 def test_land_refuses_a_branch_that_changes_a_protected_path_naming_commit_and_path(tmp_path, path):
     root, run_id = _started(tmp_path)
@@ -190,6 +198,19 @@ def test_land_refuses_a_branch_that_changes_a_protected_path_naming_commit_and_p
     assert f"{sha[:7]} {path}" in result.stderr
     assert "only a human changes" in result.stderr
     assert _head(_wt(root, run_id)) == tip
+
+
+def test_land_does_not_see_a_git_ignored_settings_local_file_in_the_worktree(tmp_path):
+    root, run_id = _started(tmp_path)
+    tree = _wt(root, run_id)
+    commit_file(tree, ".gitignore", ".claude/settings.local.json\n", "ignore the local settings")
+    (tree / ".claude").mkdir(exist_ok=True)
+    (tree / ".claude" / "settings.local.json").write_text("{}\n", encoding="utf-8")
+
+    result = land(root)
+
+    assert result.returncode == 0, result.stderr
+    assert git(tree, "status", "--porcelain").strip() == ""
 
 
 def test_land_lists_every_protected_commit_and_path(tmp_path):

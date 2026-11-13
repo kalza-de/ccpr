@@ -119,14 +119,22 @@ SECTIONS["land"] = (
         ),
         (
             "- The deny rules that `ccpr init` writes name the paths of the main checkout, so they do not apply to the copies "
-            "of `ccpr.config.yml`, `.ccpr-state/`, `.claude/settings.json` and `.claude/settings.local.json` in a run's "
+            "of `ccpr.config.yml`, `.ccpr-state/runs/`, `.claude/settings.json` and `.claude/settings.local.json` in a run's "
             "worktree;",
             None,  # the live check of Claude Code's deny rules is recorded in the work item IC-315; no test can run it
         ),
         (
-            "a change to them there is refused at landing, by `ccpr runs land` and by the `landed` criterion.",
+            "a change to the tracked ones there is refused at landing, by `ccpr runs land` and by the `landed` criterion.",
             f"{LAND}::test_land_refuses_a_branch_that_changes_a_protected_path_naming_commit_and_path"
-            f" + {GATE}::test_landed_fails_for_a_commit_with_an_engine_subject_on_the_run_branch",
+            f" + {GATE}::test_landed_fails_for_a_commit_with_an_engine_subject_on_the_run_branch"
+            f" + {GATE}::test_landed_fails_for_a_change_under_the_runs_directory_of_the_state_and_ignores_an_ignored_settings_local_file",
+        ),
+        (
+            "`.claude/settings.local.json` is not tracked (`ccpr init` git-ignores it), so it is not part of that check.",
+            f"{LAND}::test_land_does_not_see_a_git_ignored_settings_local_file_in_the_worktree"
+            f" + {GATE}::test_landed_fails_for_a_change_under_the_runs_directory_of_the_state_and_ignores_an_ignored_settings_local_file"
+            " + test_cli_init_tracked_settings_local.py::"
+            "test_an_untracked_settings_local_file_still_gets_the_path_and_the_ignore_line",
         ),
         (
             "The check runs again after the merge, and a resolution that touches a protected path is refused with the merge "
