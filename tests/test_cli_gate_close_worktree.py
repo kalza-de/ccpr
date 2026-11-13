@@ -2,6 +2,7 @@
 worktree, delete the branch; and what a failure at each step leaves."""
 
 import json
+import re
 import shlex
 
 from _cli_engine_test_helpers import ccpr_data_dir, git, run_ccpr
@@ -337,6 +338,34 @@ def test_pass_with_conditions_whose_merge_fails_keeps_the_run_open_and_says_how_
     assert "status: open" in _status_of(root, run_id)
     assert _wt(root, run_id).is_dir() and f"run/{run_id}" in branches(root)
     assert git(root, "log", "--format=%s", f"{head}..HEAD").splitlines() == [f"chore(ccpr): {run_id} gate-decision"]
+
+
+def test_the_way_out_of_a_pass_with_conditions_whose_merge_failed_works_through_the_cli_from_the_message_text(
+    tmp_path,
+):
+    root = _project(tmp_path, setup=None, tests="false")
+    run_id = reach_dod(root)
+    decision, item = _failing_dod_until_a_decision(root, run_id)
+    (root / "feature.txt").write_text("in the way\n", encoding="utf-8")  # untracked, and the run adds it
+    failed = run_ccpr(root, "decide", decision, "pass-with-conditions", "--item", item)
+    assert failed.returncode == 1
+    assert f"(work item(s) ['{item}'] linked)" in failed.stderr
+    assert "retry with an ordinary gate call once the problem is fixed" in failed.stderr
+    assert "link the item(s) above with --item if a new gate decision opens in the meantime" in failed.stderr
+
+    (root / "feature.txt").unlink()  # fix the cause
+    retried = run_ccpr(root, "gate", "--json")  # the ordinary gate call; the waived criterion still fails
+    assert retried.returncode == 1
+    [new_decision] = json.loads(run_ccpr(root, "status", "--json").stdout)["decisions_open"]
+    assert new_decision != decision
+    linked = re.search(r"work item\(s\) \['([^']+)'\]", failed.stderr).group(1)  # "the item(s) above"
+    closed = run_ccpr(root, "decide", new_decision, "pass-with-conditions", "--item", linked)
+
+    assert closed.returncode == 0, closed.stderr
+    assert "status: closed" in _status_of(root, run_id)
+    assert commits(root)[1][0] == f"Merge branch 'run/{run_id}' into main"
+    assert (root / "feature.txt").read_text(encoding="utf-8") == "feature\n"
+    assert not _wt(root, run_id).exists() and f"run/{run_id}" not in branches(root)
 
 
 def _hook(root, name, script):
