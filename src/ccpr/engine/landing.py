@@ -152,7 +152,7 @@ def _uncommitted_reason(path):
         return None
     quoted = _quoted(path)
     return (
-        f"the worktree {path} has uncommitted changes: {worktrees.listing(worktrees.dirty_paths(path))} -- commit them "
+        f"the worktree {path} has uncommitted changes: {worktrees.list_paths(worktrees.dirty_paths(path))} -- commit them "
         f"(`git -C {quoted} add <paths>`, `git -C {quoted} commit -m <message>`) or discard them, then run `ccpr runs land` again"
     )
 
@@ -258,7 +258,7 @@ def _merge_integration(path, run_state, run_range, landing):
         )
     quoted = _quoted(path)
     raise LandingConflictError(
-        f"merging {integration} into {run_branch(run_state)} conflicts in {worktrees.listing(conflicts)} -- the "
+        f"merging {integration} into {run_branch(run_state)} conflicts in {worktrees.list_paths(conflicts)} -- the "
         f"merge is left open in {path}: resolve the files there, then `git -C {quoted} add <files>` and "
         f"`git -C {quoted} commit --no-edit`, and run `ccpr runs land` again (`git -C {quoted} merge --abort` "
         "gives it up)",
@@ -332,7 +332,7 @@ def merge_run_branch(project_root, run_state):
 
 def _merge_failure_message(project_root, run_state, integration, error):
     conflicts = worktrees.conflicting_paths(project_root)
-    cause = f"conflicts in {worktrees.listing(conflicts)}" if conflicts else str(error)
+    cause = f"conflicts in {worktrees.list_paths(conflicts)}" if conflicts else str(error)
     aborted = _abort_merge(project_root)
     way_out = (
         "run `ccpr runs land` (it merges the integration branch into the run branch), then `ccpr gate` again"

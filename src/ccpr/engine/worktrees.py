@@ -178,7 +178,7 @@ def prepare_item_worktree(project_root, item_id, setup_command=None, setup_timeo
         created = False
         dirty = dirty_paths(path)
         if dirty:
-            raise WorktreeError(f"the worktree {path} has uncommitted or untracked files: {listing(dirty)}")
+            raise WorktreeError(f"the worktree {path} has uncommitted or untracked files: {list_paths(dirty)}")
         rebased = _rebase(path, branch, integration)
 
     setup = run_setup(path, setup_command, setup_timeout) if setup_command is not None else None
@@ -368,7 +368,7 @@ def dirty_paths(worktree):
     return paths
 
 
-def listing(paths):
+def list_paths(paths):
     shown = [sanitize_for_terminal(p) for p in paths[:_MAX_PATHS_SHOWN]]
     more = len(paths) - len(shown)
     return ", ".join(shown) + (f" (and {more} more)" if more else "")
@@ -386,7 +386,7 @@ def _rebase(worktree, branch, integration):
         conflicting = conflicting_paths(worktree)
         aborted = _abort_rebase(worktree, before)
         reason = (
-            f"conflicts in {listing(conflicting)}"
+            f"conflicts in {list_paths(conflicting)}"
             if conflicting
             else f"failed: {gitops.first_stderr_line(result.stderr.strip())}"
         )
