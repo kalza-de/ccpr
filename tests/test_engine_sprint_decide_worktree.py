@@ -454,8 +454,13 @@ def test_a_decision_that_cannot_be_recorded_for_a_sprint_already_in_the_base_bra
     assert f"{BRANCH} is already in main and the merge stays" in str(caught.value)
 
 
-def test_discard_sprint_in_the_middle_of_a_git_operation_is_refused_by_git_busy_state(project):
+def test_discard_sprint_in_the_middle_of_a_git_operation_is_refused_by_git_busy_state(project, monkeypatch):
     resolution, run_id, decision_id = _sprint_run(project)
+
+    def recorded_anyway(*_args, **_kwargs):
+        raise AssertionError("the decision must be refused before anything is recorded")
+
+    monkeypatch.setattr(flow, "record_repeat_decision", recorded_anyway)
     _commit(project, "side.txt", "main\n")
     side = gitops.current_branch(project)
     git(project, "checkout", "-q", "-b", "other", "HEAD~1")
@@ -470,6 +475,53 @@ def test_discard_sprint_in_the_middle_of_a_git_operation_is_refused_by_git_busy_
 
     assert [d.state for d in runs.load_run(project, run_id).decisions] == ["open"]
     assert _wt(project, run_id).is_dir()
+
+
+@pytest.mark.parametrize(
+    "prepare, where",
+    [(_detach, "detached HEAD"), (_other_branch, "the main checkout is on 'elsewhere'")],
+    ids=["detached", "other-branch"],
+)
+def test_discard_sprint_off_the_base_branch_is_refused_with_nothing_written(project, prepare, where):
+    resolution, run_id, decision_id = _sprint_run(project)
+    prepare(project, run_id)
+    head, branch = git(project, "rev-parse", "HEAD").strip(), gitops.current_branch(project)
+    run_file = project / ".ccpr-state" / "runs" / f"{run_id}.md"
+    run_file_before = run_file.read_text()
+
+    with pytest.raises(flow.SprintMergeRefusedError) as refusal:
+        _decide(resolution, project, run_id, decision_id, "discard-sprint")
+
+    assert str(refusal.value) == (
+        f"{where}, not on 'main', the branch the sprint started from -- check it out with "
+        f"`git -C {project} checkout main`, then decide again; deciding records the decision on 'main'"
+    )
+    assert git(project, "rev-parse", "HEAD").strip() == head and gitops.current_branch(project) == branch
+    assert run_file.read_text() == run_file_before
+    assert [d.state for d in runs.load_run(project, run_id).decisions] == ["open"]
+    assert _wt(project, run_id).is_dir() and gitops.branch_exists(project, BRANCH)
+
+
+def test_discard_sprint_off_the_base_branch_adds_no_commit_to_either_branch(project):
+    resolution, run_id, decision_id = _sprint_run(project)
+    _other_branch(project, run_id)
+    counts = {name: git(project, "rev-list", "--count", name).strip() for name in ("main", "elsewhere", BRANCH)}
+
+    with pytest.raises(flow.SprintMergeRefusedError):
+        _decide(resolution, project, run_id, decision_id, "discard-sprint")
+
+    assert counts == {name: git(project, "rev-list", "--count", name).strip() for name in counts}
+
+
+@pytest.mark.parametrize("dirty", [_dirty_worktree, _dirty_main], ids=["dirty-worktree", "dirty-main"])
+def test_discard_sprint_still_works_with_uncommitted_work_in_either_checkout(project, dirty):
+    resolution, run_id, decision_id = _sprint_run(project)
+    dirty(project, run_id)
+
+    outcome = _decide(resolution, project, run_id, decision_id, "discard-sprint")
+
+    assert outcome.discarded is not None and outcome.run_state.sprint is None
+    assert gitops.branch_exists(project, BRANCH)
 
 
 # -- ccpr runs abandon during a sprint -----------------------------------------------------------------------------------

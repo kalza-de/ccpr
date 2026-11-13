@@ -32,6 +32,24 @@ def test_decide_on_a_detached_head_names_the_checkout_that_makes_it_work(tmp_pat
     assert run_ccpr(root, "decide", decision, "next-iteration").returncode == 0
 
 
+def test_discard_sprint_on_another_branch_is_refused_and_the_way_out_named_makes_it_work(tmp_path):
+    root, run_id, wt, decision = _with_an_open_repeat_decision(tmp_path)
+    git(root, "checkout", "-q", "-b", "feature/x")
+    run_file = root / ".ccpr-state" / "runs" / f"{run_id}.md"
+    run_file_before = run_file.read_text()
+
+    refused = run_ccpr(root, "decide", decision, "discard-sprint")
+
+    assert refused.returncode == 1
+    assert (
+        f"the main checkout is on 'feature/x', not on 'main', the branch the sprint started from -- check it out "
+        f"with `git -C {root} checkout main`, then decide again; deciding records the decision on 'main'"
+    ) in refused.stderr
+    assert run_file.read_text() == run_file_before and wt.is_dir()
+    assert run_named(refused.stderr, "checkout main").returncode == 0
+    assert run_ccpr(root, "decide", decision, "discard-sprint").returncode == 0
+
+
 def test_decide_with_a_sprint_worktree_on_another_branch_names_the_switch_that_makes_it_work(tmp_path):
     root, _run_id, wt, decision = _with_an_open_repeat_decision(tmp_path)
     git(wt, "switch", "-q", "-c", "elsewhere")

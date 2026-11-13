@@ -1380,11 +1380,16 @@ def _decide_repeat_in_sprint_worktree(resolution, project_root, run_state, decis
     decision raises `flow.SprintMergeIncompleteError`, deciding again goes on from there; a worktree or branch
     that stays is named in the result.
 
-    `discard-sprint` merges nothing: it records the decision (the iteration starts again), removes the worktree
-    without force and keeps the branch (`landing.abandon_worktree`).
+    `discard-sprint` merges nothing: with git idle and the main checkout on the base branch (else
+    `flow.SprintMergeRefusedError` or git's busy-state error, nothing written; uncommitted work in either checkout
+    does not matter) it records the decision on the base branch (the iteration starts again), removes the
+    worktree without force and keeps the branch (`landing.abandon_worktree`).
     """
     branch = worktrees.run_branch(run_state)
     if option == flow.DISCARD_SPRINT:
+        _refuse_main_checkout_off_the_base(
+            project_root, run_state.sprint_base, f"deciding records the decision on {run_state.sprint_base!r}"
+        )
         done_items = done_items_of(run_state.sprint)
         recorded = flow.record_repeat_decision(resolution, project_root, run_state.run, decision, option)
         closure = landing.abandon_worktree(project_root, run_state)
@@ -1410,12 +1415,10 @@ def _decide_repeat_in_sprint_worktree(resolution, project_root, run_state, decis
     return DecideOutcome(run_state=recorded, worktree_close=closure.to_dict())
 
 
-def _refuse_unclean_sprint_decision(project_root, run_state, branch):
-    """`flow.SprintMergeRefusedError` (or git's busy-state error), nothing written, unless the main checkout is idle,
-    clean and on the branch the sprint started from, and the sprint worktree is ready to merge from.
+def _refuse_main_checkout_off_the_base(project_root, base, consequence):
+    """`flow.SprintMergeRefusedError` (or git's busy-state error), nothing written, unless git is idle and the
+    main checkout is on the branch the sprint started from.
     """
-    base = run_state.sprint_base
-    consequence = f"deciding merges {branch} into {base!r}"
     gitops.ensure_git_idle(project_root)
     checked_out = gitops.current_branch(project_root)
     if checked_out != base:
@@ -1424,6 +1427,15 @@ def _refuse_unclean_sprint_decision(project_root, run_state, branch):
             f"{where}, not on {base!r}, the branch the sprint started from -- check it out with "
             f"`git -C {shlex.quote(str(project_root))} checkout {base}`, then decide again; {consequence}"
         )
+
+
+def _refuse_unclean_sprint_decision(project_root, run_state, branch):
+    """`flow.SprintMergeRefusedError` (or git's busy-state error), nothing written, unless the main checkout is idle,
+    clean and on the branch the sprint started from, and the sprint worktree is ready to merge from.
+    """
+    base = run_state.sprint_base
+    consequence = f"deciding merges {branch} into {base!r}"
+    _refuse_main_checkout_off_the_base(project_root, base, consequence)
     if gitops.has_uncommitted_changes(project_root):
         raise flow.SprintMergeRefusedError(
             f"the main checkout has uncommitted changes -- commit or stash them first, then decide again; {consequence}"
