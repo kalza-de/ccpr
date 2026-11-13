@@ -96,3 +96,42 @@ def test_the_legacy_run_proceeds_through_the_gate_and_decide_and_closes_on_the_b
     assert (root / "built-in-the-sprint.md").exists()
     assert len(git(root, "log", "-1", "--format=%P", "main").split()) == 2  # the --no-ff merge
     assert run_id in run_ccpr(root, "runs").stdout
+
+
+def test_discarding_a_legacy_sprint_reports_the_old_layout_and_closes_no_worktree(tmp_path):
+    root, _run_id = _legacy_run(tmp_path)
+    (root / "built-in-the-sprint.md").write_text("built\n")
+    git(root, "add", "--", "built-in-the-sprint.md")
+    git(root, "commit", "-q", "-m", "build in the sprint")
+    assert run_ccpr(root, "step", "done", "implement").returncode == 0
+    assert run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass", "--non-interactive", "--json").returncode == 0
+    decision = json.loads(run_ccpr(root, "status", "--json").stdout)["decisions_open"][0]
+
+    decided = run_ccpr(root, "decide", decision, "discard-sprint", "--json")
+
+    assert decided.returncode == 0, decided.stderr
+    payload = json.loads(decided.stdout)
+    assert payload["discarded"]["worktree"] is False
+    assert payload["discarded"]["branch"] == SPRINT_BRANCH
+    assert "worktree_close" not in payload
+    assert any(
+        note.startswith(f"with the files provider these items live on {SPRINT_BRANCH}")
+        for note in payload["discarded"]["notes"]
+    )
+
+
+def test_discarding_a_legacy_sprint_prints_the_checked_out_headline_and_no_worktree_lines(tmp_path):
+    root, _run_id = _legacy_run(tmp_path)
+    (root / "built-in-the-sprint.md").write_text("built\n")
+    git(root, "add", "--", "built-in-the-sprint.md")
+    git(root, "commit", "-q", "-m", "build in the sprint")
+    assert run_ccpr(root, "step", "done", "implement").returncode == 0
+    assert run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass", "--non-interactive", "--json").returncode == 0
+    decision = json.loads(run_ccpr(root, "status", "--json").stdout)["decisions_open"][0]
+
+    decided = run_ccpr(root, "decide", decision, "discard-sprint")
+
+    assert decided.returncode == 0, decided.stderr
+    assert "discarded: 'main' is checked out and got no new commit" in decided.stdout
+    assert "its worktree was removed" not in decided.stdout
+    assert "removed worktree" not in decided.stdout and "kept branch" not in decided.stdout
