@@ -338,3 +338,14 @@ def test_a_merge_that_fails_without_a_conflict_is_refused_with_git_s_reason_and_
     assert result.returncode == 1
     assert f"merging main into run/{run_id} failed in {_wt(root, run_id)}" in result.stderr
     assert _head(_wt(root, run_id)) == tip
+
+
+def test_a_refused_landing_prints_nothing_on_stdout_in_json_mode_and_the_message_on_stderr(tmp_path):
+    root, run_id = _started(tmp_path)
+    commit_file(_wt(root, run_id), "ccpr.config.yml", "a\n")
+
+    result = land(root, "--json")
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "only a human changes" in result.stderr

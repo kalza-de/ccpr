@@ -3,10 +3,11 @@
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 
-from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_data_dir, git, make_project, run_ccpr
+from _cli_engine_test_helpers import SHIPPED_DATA_ROOT, DEFAULT_CONFIG, ccpr_data_dir, git, make_project, run_ccpr
 
 RECIPE = """\
 ---
@@ -115,3 +116,76 @@ def commits(root, revision="HEAD"):
     """`[(subject, [parents])]` of `revision`, newest first."""
     lines = git(root, "log", "--format=%s%x09%P", revision).splitlines()
     return [(line.split("\t")[0], line.split("\t")[1].split()) for line in lines]
+
+
+LANDING_RECIPE = """\
+---
+id: with-landing
+version: 1
+title: In a worktree, with the landing phase
+summary: A recipe in a worktree that lands before its definition of done.
+work_item:
+  mode: none
+worktree: true
+phases:
+  - use: prep
+  - use: landing
+dod:
+  - type: command
+    run: tests
+---
+# In a worktree, with the landing phase
+"""
+
+
+PREP_MANIFEST = """\
+---
+id: prep
+title: Prep
+tags: []
+team: []
+inputs: []
+outputs: []
+steps:
+  - prepare
+exit:
+  - type: manual
+    check: "prepared"
+---
+# Prep
+
+A phase without a team, so nothing checks the main checkout while it runs.
+"""
+
+PREP_STEP = """\
+---
+id: prepare
+agent: orchestrator
+---
+Prepare.
+"""
+
+
+def landing_project(tmp_path, **kwargs):
+    """`project()` plus the shipped `landing` phase and the agents it names, and the recipe `with-landing`."""
+    root = project(tmp_path, setup=None, **kwargs)
+    data = ccpr_data_dir(root)
+    shutil.copytree(SHIPPED_DATA_ROOT / "phases" / "landing", data / "phases" / "landing")
+    for agent in ("senior-developer", "code-reviewer"):
+        shutil.copy(SHIPPED_DATA_ROOT / "agents" / f"{agent}.md", data / "agents" / f"{agent}.md")
+    (data / "recipes" / "with-landing.md").write_text(LANDING_RECIPE, encoding="utf-8")
+    (data / "phases" / "prep").mkdir()
+    (data / "phases" / "prep" / "manifest.md").write_text(PREP_MANIFEST, encoding="utf-8")
+    (data / "phases" / "prep" / "prepare.md").write_text(PREP_STEP, encoding="utf-8")
+    return root
+
+
+def reach_landing(root, while_preparing=lambda run_id: None):
+    """Start `with-landing` and finish its first phase, a phase without a team (`while_preparing(run_id)` runs
+    in it, so it may change the main checkout); the `landing` phase is current. Returns the run id.
+    """
+    run_id = start(root, "with-landing")["run"]
+    while_preparing(run_id)
+    assert run_ccpr(root, "step", "done", "prepare").returncode == 0
+    assert run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass").returncode == 0
+    return run_id
