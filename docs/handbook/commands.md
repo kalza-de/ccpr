@@ -130,7 +130,7 @@ request in the agent and step texts, not enforced:
 | Commands | Who | How |
 | --- | --- | --- |
 | `decide`, `runs abandon`, `gate-manual`, `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
-| `gate`, `step done`, `outcome`, `runs start\|bind\|select`, `sprint start`, `sprint worktree`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
+| `gate`, `step done`, `outcome`, `runs start\|bind\|select\|land`, `sprint start`, `sprint worktree`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
 | `item add`, `item set`, `milestone add`, `milestone release` | main session or a human terminal | request |
 | `item ask` | every role | request |
@@ -652,6 +652,40 @@ the run with [`runs abandon`](#ccpr-runs-abandon). A change to a project recipe
 under `.ccpr-local/` is not a version change (`recipe_version` is recorded,
 never compared).
 
+### `ccpr runs land`
+
+```
+ccpr runs land [--project <dir>] [--run <run-id>] [--json]
+```
+
+Prepares the landing of a run that builds in a worktree (see [`ccpr runs start`](#ccpr-runs-start)): it brings the
+integration branch, the branch checked out in the main checkout, into the run branch `run/<run id>` inside the
+worktree. It writes only into the worktree and the git directory. Like every writing command it is refused while
+git is busy in the main checkout.
+
+- When the integration branch has a change outside `.ccpr-state/` that the run branch lacks, it runs `git merge
+  --no-ff` of the integration branch in the worktree, with the message `Merge branch '<integration branch>' into
+  run/<run id>`. Otherwise it merges nothing, because the engine's own state commits on the integration branch need
+  no merge.
+- It refuses with exit `1` and changes nothing: a run without a worktree, a closed run, a review range that cannot be
+  determined (the message is the `review_range_error` of [`ccpr status`](#ccpr-status), with its way out), a worktree
+  directory that is missing, a merge already in progress in the worktree, uncommitted changes in the worktree (the
+  agents' memory under `.claude/agent-memory/` does not count) and protected paths in the branch diff. Each message
+  names the way out.
+- The branch diff may change nothing under `.ccpr-state/`, under `.claude/` apart from `.claude/agent-memory/`, under
+  `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit that is not an engine commit (`chore(ccpr): ...`) nor in
+  the resolution of a merge; the message lists each `<short sha> <path>`. The check runs again after the merge, and a
+  resolution that touches a protected path is refused with the merge commit left on the branch; the message names the
+  `git reset --hard` that undoes it.
+- A conflict leaves the merge open in the worktree and exits `1`. The message names the conflicting files and the way
+  out: resolve them there, `git -C <worktree> add <files>`, `git -C <worktree> commit --no-edit`, then run the command
+  again, or give up with `git -C <worktree> merge --abort`. With `--json` the result is still printed, with `conflicts`
+  filled and `merged` false.
+- The plain output is the line `worktree: <path>`, then `merged <integration branch> into <run branch>: <commit>` or
+  `nothing to merge: <integration branch> has no change that <run branch> lacks`. `--json` prints `run`, `worktree`,
+  `branch`, `integration_branch`, `merged`, `merge_commit` (`null` when nothing was merged), `conflicts` and `protected`
+  (always empty in a result, because a protected path is refused). A refusal prints nothing on stdout.
+
 ### `ccpr runs abandon`
 
 ```
@@ -682,6 +716,13 @@ removal if not) and the tracker is not touched. An already closed run is
 refused. In the first case, a run with a work item needs a configured,
 reachable tracker. What each outcome
 leaves behind: [ending a run](ending-a-run.md).
+
+A run that builds in a worktree has its worktree removed after the close, with `git worktree remove` and no
+`--force`: a worktree with uncommitted or untracked files stays, and the output names it with the command that removes
+it by hand. The branch `run/<run id>` always stays, so built work is not lost, and the output names it with the command
+`git branch -D run/<run id>` that deletes it. Nothing is merged. `--json` has `worktree_close` with the fields
+described under [closing a run in a worktree](#closing-a-run-in-a-worktree), plus `branch_kept` (`true`) and
+`delete_branch` (the command). A run without a worktree prints as before.
 
 ### `ccpr step done`
 
@@ -717,7 +758,7 @@ ccpr gate [--run <run-id>] [--json]
 
 Evaluates the due gate: the phase's exit criteria or, after the last phase, the
 definition of done. Machine-checkable criteria (artifacts, `command`,
-`workitems`, `inbox`, `sprint-branch`, `unchanged`, `read-only`) run once; `review` and `manual` criteria are
+`workitems`, `inbox`, `sprint-branch`, `unchanged`, `read-only`, `landed`) run once; `review` and `manual` criteria are
 `pending`, each with its judge.
 
 | Flag | Meaning |
@@ -785,6 +826,17 @@ tree its subject lives in:
 - `command` criteria (tests and lint, in the phase exits and in the definition of done) run in the worktree;
   the command line is still read from `ccpr.config.yml` in the main checkout.
 - `artifact` paths are looked up in the main checkout.
+- `landed` passes when the integration branch has no change outside `.ccpr-state/` that the run branch lacks, no merge
+  is in progress in the worktree and the branch diff holds no protected path, the checks of
+  [`ccpr runs land`](#ccpr-runs-land). Otherwise it fails with the cause and the way out; for a moved integration
+  branch the detail says to run `ccpr runs land`, then the gate again. If git cannot tell, the result is an `error`.
+  It fails for a run without a worktree. The shipped `landing` phase lists it as an exit criterion, and the definition
+  of done of every run in a worktree gets it implicitly, with the id `landed` after its declared criteria. The
+  definition of done of a run without a worktree is unchanged.
+- In the worktree the default `unchanged` check of a phase does not count a protected path as changed when the run
+  branch has all the integration branch's changes outside `.ccpr-state/` and the path has the content of the
+  integration branch, which is what the landing merge brings in. A path that differs from its base and from the
+  integration branch fails, and the main checkout is checked as before.
 - `fresh_head` compares the report's `reviewed_head` with the tip of `run/<run id>`, not with the `HEAD` of the main
   checkout; a run branch that does not exist fails the criterion, naming the branch.
 - A run without a worktree is judged as before.
@@ -794,6 +846,32 @@ tree its subject lives in:
   `worktree_iteration_content_base` and `worktree_run_content_base`, left out for any other run.
 - Neither base is shown in the `--json` output of `ccpr runs`, `ccpr runs start`, `ccpr runs bind` and
   `ccpr sprint start`, nor by `ccpr status`.
+
+#### Closing a run in a worktree
+
+A passed definition of done, and `ccpr decide <id> pass-with-conditions` on it, close a run in a worktree in this
+order:
+
+1. `git merge --no-ff` of `run/<run id>` into the integration branch in the main checkout, with the message `Merge
+   branch 'run/<run id>' into <integration branch>` and the body lines `run: <run id>` and, for a run with a work
+   item, `work-item: <id>`. A branch that is already in the integration branch is not merged. If the merge fails it is
+   aborted, the run stays open with no close commit, nothing is recorded and the command exits `1` naming the cause and
+   the way out: fix it and run `ccpr gate` again, after `ccpr runs land` if the merge conflicted.
+2. The close commit.
+3. `git worktree remove` of the worktree, without `--force`.
+4. `git branch -d run/<run id>`, which deletes only a merged branch.
+
+A worktree with uncommitted or untracked files (ignored files do not count) stays, and so does a branch that `-d`
+refuses. The output names each with the command that removes it by hand. A failure after step 1 never undoes the merge.
+A close commit that fails after the merge leaves the run open with the merge in place; the message says so, and the
+next `ccpr gate` closes the run without merging again. A failing tracker update after the close does not keep step 3
+and 4 from running; its error then also says what was done to the branch and the worktree.
+
+The plain output of `ccpr gate` and `ccpr decide` has one line per fact: `merged run/<run id> into <integration
+branch> (<commit>)` or `nothing to merge: ...`, `removed worktree <path>`, `deleted branch run/<run id>` and
+`left <what> -- remove it by hand: <how>`. `--json` has `worktree_close` with `branch`, `worktree`,
+`integration_branch`, `merge_commit` (`null` when nothing was merged), `worktree_removed`, `branch_deleted` and `left`
+(each with `what` and `how`). The key is left out for a run without a worktree.
 
 #### The default `unchanged` check and `may_change`
 

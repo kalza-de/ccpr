@@ -83,6 +83,14 @@ decisions behind that.
    - `git merge --no-ff run/<run-id>` into `main` is then free of conflicts.
      The worktree is removed and the branch deleted, then the run closes.
 
+   > **Note 13.11.2026 (IC-314):** the order when the definition of done
+   > passes is the merge of `run/<run-id>` into `main`, then the close commit,
+   > then `git worktree remove` without `--force`, then `git branch -d`. A
+   > failure after the merge never undoes it. A run in a worktree also needs
+   > the criterion `landed`, which fails while `main` has a change outside
+   > `.ccpr-state` that the run branch lacks, so a landing that happened before
+   > `main` moved again is done again.
+
    Merging first and testing on `main` was rejected: a red result leaves `main`
    red until the merge is reverted.
 

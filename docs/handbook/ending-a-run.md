@@ -156,10 +156,10 @@ tried.
 
 | Way | Trigger | Recorded result | Work item |
 | --- | --- | --- | --- |
-| Definition of done passes | `ccpr gate` on the last phase; also `decide <id> pass-with-conditions` on that gate | `done` | `done` |
+| Definition of done passes | `ccpr gate` on the last phase; also `decide <id> pass-with-conditions` on that gate (a run in a worktree is merged first, 3.1.1) | `done` | `done` |
 | Phase passes with an ending outcome | `ccpr outcome <name>` (the recipe maps it to `end:<reason>` or `handoff:<recipe>`), then the phase gate passes | `<reason>`, or `handoff` with `handoff: <recipe>` | `end:` back to `open`; `handoff:` unchanged |
 | Abort | `ccpr decide <decision-id> abort` (on the sprint branch also closes the run on the base branch, 3.2.3) | `aborted` | back to `open` |
-| Abandon | `ccpr runs abandon <run-id> --reason <text>` (on the sprint branch also closes the run on the base branch, 3.2.3) | `abandoned`; a run file that does not load is deleted instead (3.4) | back to `open` (not for a deleted file) |
+| Abandon | `ccpr runs abandon <run-id> --reason <text>` (on the sprint branch also closes the run on the base branch, 3.2.3; a run in a worktree loses its worktree and keeps its branch, 3.1.1) | `abandoned`; a run file that does not load is deleted instead (3.4) | back to `open` (not for a deleted file) |
 
 - Result and handoff are recorded in the close commit body (`recipe:`,
   `result:`, `handoff:`, `work-item:`, `mirror:`), not in the run file, which
@@ -171,6 +171,17 @@ tried.
   item stays `in-progress`. Start the follow-up with
   `ccpr runs start <recipe> --work-item <id>`. No shipped recipe uses
   handoff; this applies to a project's own recipes.
+
+### 3.1.1 A run in a worktree
+
+- A passed definition of done merges `run/<run id>` into the integration branch before the close commit, then removes
+  the worktree and deletes the branch. A merge that fails leaves the run open and the merge aborted. A worktree or
+  branch that cannot be removed stays and is named; the merge is never undone. Details and the output:
+  [commands](commands.md#closing-a-run-in-a-worktree).
+- `ccpr runs abandon` removes the worktree unless it holds uncommitted work and always keeps `run/<run id>`; the output
+  names the branch and the command that deletes it.
+- `ccpr decide ... abort` and an ending outcome (`end:`, `handoff:`) close a run in a worktree without touching its
+  worktree or its branch: remove them by hand (`git worktree remove`, `git branch -D run/<run id>`).
 
 ### 3.2 When abort is offered
 
