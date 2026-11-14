@@ -5,6 +5,7 @@ branches: on `sprint/<n>` as always, then on the base branch, which is checked o
 import os
 import re
 import subprocess
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -94,9 +95,13 @@ class NonCommittingProvider:
         self._state = state
         self._fail = fail
         self.calls = []
+        self.body_writes = []
 
     def get_item(self, item_id):
-        return SimpleNamespace(fields=SimpleNamespace(state=self._state))
+        return SimpleNamespace(fields=SimpleNamespace(state=self._state), body="")
+
+    def update_item(self, item_id, **fields):
+        self.body_writes.append((item_id, fields["body"], gitops.current_branch(self._project)))
 
     def set_state(self, item_id, state):
         self.calls.append((item_id, state, gitops.current_branch(self._project)))
@@ -161,14 +166,14 @@ def _run_file_commit_message(project, branch, run_id):
 
 
 def _assert_closed_on_both_branches(project, run_id, item, base, providers, base_tip_before, result):
-    """With the files provider: the run close and the item state are the base branch's two new commits."""
+    """With the files provider: the run close, the item state and the item note are the base branch's three new commits."""
     assert gitops.current_branch(project) == base
     assert gitops.branch_exists(project, SPRINT_BRANCH)
     for branch in (base, SPRINT_BRANCH):
         shown = _run_file_on(project, branch, run_id)
         assert "status: closed" in shown
     assert runs.load_run(project, run_id).status == "closed"
-    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "2"
+    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "3"
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
     base_message = _run_file_commit_message(project, base, run_id)
     sprint_message = _run_file_commit_message(project, SPRINT_BRANCH, run_id)
@@ -187,6 +192,8 @@ def _closes_on_both_branches_and_mirrors_once_on_the_base(project, non_committin
     close(resolution, project, run_id)
 
     assert provider.calls == [(item, "open", base)]
+    assert [(i, branch) for i, _body, branch in provider.body_writes] == [(item, base)]
+    assert provider.body_writes[0][1] == f"- {date.today().isoformat()}: Run {run_id} ended: {result}.\n"
     assert gitops.current_branch(project) == base
     assert gitops.branch_exists(project, SPRINT_BRANCH)
     for branch in (base, SPRINT_BRANCH):
@@ -229,9 +236,11 @@ def test_with_the_files_provider_the_item_is_open_on_the_base_after_abort_and_ab
 
     assert gitops.current_branch(project) == base
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
-    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "2"
+    assert git(project, "rev-list", "--count", f"{base_tip_before}..{base}").strip() == "3"
     assert git(project, "diff", "--name-only", f"{base}~1..{base}").split() == [f".ccpr-state/workitems/{item}.md"]
-    assert git(project, "diff", "--name-only", f"{base}~2..{base}~1").split() == [run_file]
+    assert git(project, "diff", "--name-only", f"{base}~2..{base}~1").split() == [f".ccpr-state/workitems/{item}.md"]
+    assert git(project, "diff", "--name-only", f"{base}~3..{base}~2").split() == [run_file]
+    assert f"Run {run_id} ended: {result}." in FilesWorkItemProvider(project).get_item(item).body
     assert git(project, "rev-list", "--count", f"{sprint_tip_before}..{SPRINT_BRANCH}").strip() == "1"
     assert git(project, "diff", "--name-only", f"{sprint_tip_before}..{SPRINT_BRANCH}").split() == [run_file]
 
@@ -391,7 +400,7 @@ def _closes_on_both_branches_after_the_way_out(project, tracker, refused):
     _assert_closed_on_both_branches(
         project, refused.run_id, refused.item, refused.base, tracker, refused.base_tip, "abandoned"
     )
-    assert git(project, "rev-parse", f"{refused.base}~2").strip() == refused.base_tip
+    assert git(project, "rev-parse", f"{refused.base}~3").strip() == refused.base_tip
 
 
 def _squash_and_switch_back_and_forth(project, base, base_tip, run_id):
@@ -836,7 +845,7 @@ def test_a_sprint_without_a_recorded_base_closes_as_before(project, ccpr_root, t
 
     assert outcome.sprint_close is None
     assert gitops.current_branch(project) == SPRINT_BRANCH
-    assert git(project, "rev-list", "--count", f"{tip_before}..HEAD").strip() == "2"
+    assert git(project, "rev-list", "--count", f"{tip_before}..HEAD").strip() == "3"
     assert f"result: {result}" in _run_file_commit_message(project, "HEAD", run_id)
     assert _mirror_lines(_run_file_commit_message(project, "HEAD", run_id)) == ["mirror: open"]
     assert [call for provider in tracker for call in provider.set_states] == [(item, "open")]

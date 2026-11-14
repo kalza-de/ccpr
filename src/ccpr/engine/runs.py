@@ -15,6 +15,7 @@ import contextlib
 import dataclasses
 import re
 import secrets
+import shlex
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,7 +36,7 @@ from ..schema.workitem import TERMINAL_STATES as _CLOSED_WORK_ITEM_STATES
 from ..schema.workitem import UNSTARTED_STATES as _UNSTARTED_WORK_ITEM_STATES
 from .. import atomic
 from .. import versioning
-from . import bindings, gitops, inbox, integrity, readonly, workitems, worktrees
+from . import bindings, gitops, inbox, integrity, itemflow, readonly, workitems, worktrees
 
 RUNS_SUBDIR = Path(".ccpr-state") / "runs"
 _RUNS_STATE_PART = "runs"  # the `parts` argument to ccpr_paths.verify_state_dir()
@@ -992,6 +993,20 @@ def refuse_when_run_cannot_continue(resolution, project_root, run_id):
         raise CcprMismatchError(reason)
 
 
+def ended_note(run_id, result):
+    """The close note of a run that ended without a passed gate."""
+    return f"Run {run_id} ended: {result}."
+
+
+def close_note_for(run_id, result, mirror, close_note):
+    """The note a close writes into its work item: `close_note` as given, else for `mirror="open"`
+    the `ended_note()`, else none.
+    """
+    if close_note is None and mirror == "open":
+        return ended_note(run_id, result)
+    return close_note
+
+
 def _mirror_close(provider, run_state, mirror):
     """Mirror a just-closed run into its work item, one way, as `mirror` requests.
 
@@ -1009,6 +1024,35 @@ def _mirror_close(provider, run_state, mirror):
             provider.set_state(work_item, "open")
     except (workitems.WorkItemError, gitops.GitError) as exc:  # GitError: the files provider's item commit
         raise _mirror_failure(run_state, mirror, exc) from exc
+
+
+def _write_close_note(provider, run_state, note, tick_acceptance):
+    """After `_mirror_close()`: the work item body gets `note` as `itemflow.with_note()` places it, in one
+    write; with `tick_acceptance` the open acceptance boxes are ticked in that same write. No `note`
+    writes nothing.
+
+    Raises `WorkItemMirrorError` on tracker failure or a failed commit of the item body.
+    """
+    if note is None:
+        return
+    work_item = run_state.work_item
+    try:
+        body = provider.get_item(work_item).body
+        if tick_acceptance:
+            body = itemflow.with_ticked_boxes(body)
+        provider.update_item(work_item, body=itemflow.with_note(body, note))
+    except (workitems.WorkItemError, gitops.GitError) as exc:
+        raise _note_failure(run_state, note, tick_acceptance, exc) from exc
+
+
+def _note_failure(run_state, note, tick_acceptance, failure):
+    work_item = run_state.work_item
+    ticking = "; tick the acceptance boxes in its body by hand" if tick_acceptance else ""
+    return WorkItemMirrorError(
+        f"run {run_state.run!r} closed, but writing the close note into work item {work_item!r} failed: "
+        f"{failure} -- fix the cause, then run `ccpr item note {work_item} {shlex.quote(note)}` "
+        f"from the main session or a human terminal{ticking}"
+    )
 
 
 def _mirror_failure(run_state, mirror, failure):
@@ -1035,13 +1079,14 @@ def mirror_provider(project_root, run_state, mirror, work_items_config):
     return _work_items_provider(project_root, work_items_config)
 
 
-def mirror_closed_run(provider, run_state, mirror):
+def mirror_closed_run(provider, run_state, mirror, note=None, tick_acceptance=False):
     """The tracker mirror of a run closed earlier without one (see `_mirror_close()`); a
     `None` provider mirrors nothing.
     """
     if provider is None:
         return
     _mirror_close(provider, run_state, mirror)
+    _write_close_note(provider, run_state, note, tick_acceptance)
 
 
 def close(
@@ -1057,6 +1102,8 @@ def close(
     last_gate=None,
     event="close",
     record_mirror=None,
+    close_note=None,
+    tick_acceptance=False,
 ):
     """Close a run: one `update()` to `status: closed` (event `close`); the file
     stays as history. The commit body records recipe, result, `handoff` (nothing
@@ -1081,6 +1128,11 @@ def close(
     `record_mirror` (`"done"` | `"open"` | `None`) writes the `mirror:` line into the
     commit body without mirroring anything: for a close whose mirror a later step makes.
     `mirror`, if given, wins.
+
+    `close_note` is the text written into the work item body after the state mirror (see
+    `_mirror_close()`); with `mirror="open"` and none given it is the `ended_note()`.
+    `tick_acceptance` also ticks the open acceptance boxes in that write. Without a `mirror`
+    the body is never touched.
     """
     run_state, _body = _read(project_root, run_id)
     if run_state.status != "open":
@@ -1113,7 +1165,9 @@ def close(
     # Gate on `needs_mirror`, not `provider is not None`: a caller may pass a
     # provider it resolved for other reasons (pass-with-conditions work items).
     if needs_mirror:
+        note = close_note_for(run_id, result, mirror, close_note)
         _mirror_close(provider, run_state, mirror)
+        _write_close_note(provider, run_state, note, tick_acceptance)
 
 
 @dataclass

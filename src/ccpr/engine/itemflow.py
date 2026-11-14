@@ -13,6 +13,7 @@ written back in two steps: two questions asked in the same instant on the same
 item can lose one (the sprint runner works one item at a time).
 """
 
+import re
 from datetime import date
 
 from ..schema.workitem import TERMINAL_STATES
@@ -31,6 +32,7 @@ MAX_TEXT_LENGTH = 2000
 # rejection reason must not read as one.
 ACCEPTANCE_HEADING = "## Acceptance Log"
 NOTES_HEADING = "## Notes"
+_OPEN_BOX_RE = re.compile(r"^([ \t]*[-*] )\[ \]", re.MULTILINE)
 _MANAGED_HEADINGS = (QUESTIONS_HEADING, ANSWERED_HEADING, ACCEPTANCE_HEADING)
 
 
@@ -105,6 +107,20 @@ def _ends_in_managed_section(body):
     return last in _MANAGED_HEADINGS
 
 
+def with_note(body, text, *, today=None):
+    """`body` with the dated note appended as `note()` places it."""
+    entry = _entry(text, "the note", today)
+    old = body.rstrip("\n")
+    if old and _ends_in_managed_section(old):
+        return f"{old}\n\n{NOTES_HEADING}\n\n{entry}\n"
+    return f"{old}\n\n{entry}\n" if old else f"{entry}\n"
+
+
+def with_ticked_boxes(body):
+    """`body` with every line that starts (after blanks) with `- [ ]` or `* [ ]` ticked; nothing else changes."""
+    return _OPEN_BOX_RE.sub(r"\1[x]", body)
+
+
 def note(provider, item_id, text, *, today=None):
     """Append a dated note at the very end of the body, in any state.
 
@@ -115,14 +131,8 @@ def note(provider, item_id, text, *, today=None):
     `## Notes` heading: the old body, a blank line, `## Notes`, a blank line,
     the entry and a final newline.
     """
-    entry = _entry(text, "the note", today)
     item = provider.get_item(item_id)
-    old = item.body.rstrip("\n")
-    if old and _ends_in_managed_section(old):
-        body = f"{old}\n\n{NOTES_HEADING}\n\n{entry}\n"
-    else:
-        body = f"{old}\n\n{entry}\n" if old else f"{entry}\n"
-    return provider.update_item(item_id, body=body)
+    return provider.update_item(item_id, body=with_note(item.body, text, today=today))
 
 
 def resolve(provider, item_id):

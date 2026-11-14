@@ -696,7 +696,8 @@ def close_leaving_the_sprint_branch(project_root, run_state, **close_kwargs):
             f"checked out now: {now!r}. {_incomplete_way_out(run_state, base, exc)} Nothing was undone."
         ) from exc
     try:
-        runs.mirror_closed_run(provider, run_state, mirror)
+        note = runs.close_note_for(run_id, close_kwargs["result"], mirror, close_kwargs.get("close_note"))
+        runs.mirror_closed_run(provider, run_state, mirror, note, close_kwargs.get("tick_acceptance", False))
     except runs.WorkItemMirrorError as exc:
         raise runs.WorkItemMirrorError(
             f"{exc}. The run is closed on {branch} and {base!r}, and {base!r} is checked out now."

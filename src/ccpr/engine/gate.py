@@ -1170,7 +1170,16 @@ def _record_failure(project_root, run_id, run_state, scope, attempt, last_gate):
         runs.update(project_root, run_id, "gate-fail", detail, last_gate=last_gate, gate_attempts=attempt)
 
 
-def _close_dod(project_root, run_id, work_items_config, *, provider, last_gate):
+def _dod_close_note(project_root, run_id, conditions):
+    """The note a DoD close writes into the work item: how the run closed, and for a pass the review report if it exists."""
+    if conditions:
+        return f"Closed by run {run_id}: pass-with-conditions; items {', '.join(conditions)}."
+    report = f"docs/reviews/{run_id}-review.md"
+    clause = f"; review report {report}" if (project_root / report).is_file() else ""
+    return f"Closed by run {run_id}: definition of done passed{clause}."
+
+
+def _close_dod(project_root, run_id, work_items_config, *, provider, last_gate, conditions=None):
     """Close the run of a passed definition of done; returns the `landing.RunClosure` for a run in a
     worktree, else `None`.
 
@@ -1178,6 +1187,8 @@ def _close_dod(project_root, run_id, work_items_config, *, provider, last_gate):
     is. A run in a worktree is then merged into the integration branch (`landing.merge_run_branch`: a failure
     leaves the run open and nothing recorded); then the run closes, then its worktree and branch go
     (`landing.close_worktree`: a failure is named, never undone).
+
+    The item body gets the close note; a pass without `conditions` also ticks its acceptance boxes.
     """
     run_state = runs.load_run(project_root, run_id)
     if provider is None:  # resolved and health-checked before the merge, as `_decide_gate` does before its writes
@@ -1193,6 +1204,8 @@ def _close_dod(project_root, run_id, work_items_config, *, provider, last_gate):
             mirror="done",
             provider=provider,
             last_gate=last_gate,
+            close_note=_dod_close_note(project_root, run_id, conditions),
+            tick_acceptance=not conditions,
         )
     except runs.WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
         if merged is None:
@@ -1223,7 +1236,7 @@ def _abandon_worktree_of(project_root, run_state):
     )
 
 
-def _advance(resolution, project_root, run_id, scope, config, *, provider=None, last_gate=None):
+def _advance(resolution, project_root, run_id, scope, config, *, provider=None, last_gate=None, conditions=None):
     """Act on a passed verdict; returns `(closed, result, handoff, worktree_close)`.
 
     A passed DoD always closes (`result="done"`, `mirror="done"`); see `_close_dod` for a run in a worktree,
@@ -1239,11 +1252,16 @@ def _advance(resolution, project_root, run_id, scope, config, *, provider=None, 
     already resolved and health-checked it). Ignored for phase scope, where
     `flow.gate_passed()` resolves its own and can't reach an ending outcome from
     `pass-with-conditions` anyway.
+
+    `conditions`, the linked item ids of a `pass-with-conditions`, make a DoD close note them and tick no
+    box; ignored for phase scope.
     """
     work_items_config = config.work_items if config else None
 
     if scope == "dod":
-        closure = _close_dod(project_root, run_id, work_items_config, provider=provider, last_gate=last_gate)
+        closure = _close_dod(
+            project_root, run_id, work_items_config, provider=provider, last_gate=last_gate, conditions=conditions
+        )
         return True, "done", None, closure.to_dict() if closure else None
 
     run_state = runs.load_run(project_root, run_id)  # before the close: after it the checkout may lack the file
@@ -1586,7 +1604,7 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
     _resolved, _run_state, scope, _entry = _scope(resolution, project_root, run_id)
     try:
         _closed, _result, _handoff, closure = _advance(
-            resolution, project_root, run_id, scope, config, provider=provider
+            resolution, project_root, run_id, scope, config, provider=provider, conditions=items
         )
     except (EngineError, OSError) as exc:
         # The gate-decision commit above is in; see `PassWithConditionsRunNotClosedError`.
