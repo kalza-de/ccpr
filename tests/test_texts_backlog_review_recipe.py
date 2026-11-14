@@ -360,23 +360,43 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, "so unlike in `collect` no new start is needed."),
     (CLOSE_CLEAR, "This fresh listing is the source of the item text, of the state `resolved` check"),
     (CLOSE_CLEAR, "and of the state each item has before this run closes it."),
-    (CLOSE_CLEAR, "Record each item's state from it in `verdicts.md` as its previous state."),
-    (CLOSE_CLEAR, "A previous state already recorded in `verdicts.md` in this run is not overwritten"),
-    (CLOSE_CLEAR, "when step 2 runs again."),
-    (CLOSE_CLEAR, "A kept item that is missing from the fresh listing has no state there:"),
-    (CLOSE_CLEAR, "record its previous state in `verdicts.md` as `unknown`."),
-    (CLOSE_CLEAR, "An item proposed for closing that is missing from the fresh listing is collected,"),
+    (CLOSE_CLEAR, "Then take each item by the rows of this table that fit."),
+    (CLOSE_CLEAR, "Rows 1 to 3 are about the previous state, rows 4 to 6 about the action,"),
+    (CLOSE_CLEAR, "and an item can fit one row of each."),
     (
         CLOSE_CLEAR,
-        "recorded as collected in `verdicts.md` with the reason that it is missing from the fresh listing, and not closed.",
+        "A recorded action is a close, `no write, already <state>` or a collection, not the previous state and not a verdict.",
     ),
-    (CLOSE_CLEAR, "An item proposed for closing that a person closed during the run,"),
-    (CLOSE_CLEAR, "so that the fresh listing shows it as `done` or `wont-do`,"),
-    (CLOSE_CLEAR, "gets no write and is no longer proposed."),
-    (CLOSE_CLEAR, "Record in `verdicts.md` the action `no write, already <state>` for it."),
-    (CLOSE_CLEAR, "The item is not collected."),
+    (
+        CLOSE_CLEAR,
+        "| Row | What `verdicts.md` already records for the item in this run | What the fresh listing shows | What this step does and records |",
+    ),
+    (
+        CLOSE_CLEAR,
+        "| 1 | A previous state | Any | Nothing is overwritten: the previous state stays when step 2 runs again. |",
+    ),
+    (
+        CLOSE_CLEAR,
+        "| 2 | No previous state | The item, with its state | Record that state in `verdicts.md` as its previous state. |",
+    ),
+    (
+        CLOSE_CLEAR,
+        "| 3 | No previous state | A kept item that is missing from the fresh listing and so has no state there | Record its previous state in `verdicts.md` as `unknown`. |",
+    ),
+    (
+        CLOSE_CLEAR,
+        "| 4 | An action | Any | Nothing is overwritten: the action stays when step 2 runs again, also in a new session that finds `verdicts.md`. |",
+    ),
+    (
+        CLOSE_CLEAR,
+        "| 5 | No action | An item proposed for closing that is missing from the fresh listing | Collect it, recorded as collected in `verdicts.md` with the reason that it is missing from the fresh listing, and do not close it. |",
+    ),
+    (
+        CLOSE_CLEAR,
+        "| 6 | No action | An item proposed for closing that a person closed during the run, so that the fresh listing shows it as `done` or `wont-do` | Write nothing and propose it no longer. Record in `verdicts.md` the action `no write, already <state>` for it. The item is not collected. |",
+    ),
     (CLOSE_CLEAR, "3. Take the items still proposed for closing."),
-    (CLOSE_CLEAR, "For each, check the conditions of 'What is clear' in this phase's manifest"),
+    (CLOSE_CLEAR, "For each remaining item, check the conditions of 'What is clear' in this phase's manifest"),
     (CLOSE_CLEAR, "the open decision and the waiting note in the item text"),
     (CLOSE_CLEAR, "(read from the fresh listing of step 2, not from the item files of `collect`),"),
     (CLOSE_CLEAR, "the open runs in `ccpr runs --json`, and the state `resolved` in the fresh listing."),
@@ -674,55 +694,95 @@ def test_close_clear_collects_an_epic_whose_children_cannot_be_listed_in_step_5(
     assert "with the reason that its children could not be listed." in step_5
 
 
-def test_close_clear_does_not_overwrite_a_recorded_previous_state_in_step_2():
+def _resume_row(number):
+    """The four cells of one row of the resume table in step 2 of `close-clear`."""
     step_2 = _step(CLOSE_CLEAR, 2)
+    start = step_2.index(f"| {number} | ") + len(f"| {number} | ")
+    following = step_2.find(f"| {number + 1} | ", start)
+    end = following if following != -1 else len(step_2)
+    return step_2[start:end].rstrip(" |").split(" | ")
 
-    assert (
-        "A previous state already recorded in `verdicts.md` in this run is not overwritten when step 2 runs again."
-        in step_2
-    )
 
-
-def test_close_clear_step_2_does_not_overwrite_a_recorded_action_when_it_runs_again():
+def test_close_clear_step_2_has_a_resume_table_with_six_rows_in_order():
     step_2 = _step(CLOSE_CLEAR, 2)
+    positions = [step_2.index(f"| {number} | ") for number in range(1, 7)]
 
-    assert "An action already recorded in `verdicts.md` in this run" in step_2
-    assert "(a close, `no write, already <state>` or a collection)" not in step_2
-    assert "is not overwritten when step 2 runs again, also not in a new session that finds `verdicts.md`." in step_2
+    assert positions == sorted(positions)
+    assert "| 7 | " not in step_2
+    assert all(len(_resume_row(number)) == 3 for number in range(1, 7))
 
 
-def test_close_clear_step_2_names_what_counts_as_a_recorded_action():
+def test_close_clear_step_2_does_not_overwrite_a_recorded_previous_state_in_row_1():
+    recorded, listing, does = _resume_row(1)
+
+    assert (recorded, listing) == ("A previous state", "Any")
+    assert does == "Nothing is overwritten: the previous state stays when step 2 runs again."
+
+
+def test_close_clear_step_2_records_the_state_of_the_fresh_listing_as_previous_state_in_row_2():
+    recorded, listing, does = _resume_row(2)
+
+    assert (recorded, listing) == ("No previous state", "The item, with its state")
+    assert does == "Record that state in `verdicts.md` as its previous state."
+
+
+def test_close_clear_step_2_records_unknown_for_a_kept_item_missing_from_the_listing_in_row_3():
+    recorded, listing, does = _resume_row(3)
+
+    assert recorded == "No previous state"
+    assert listing.startswith("A kept item that is missing from the fresh listing")
+    assert does == "Record its previous state in `verdicts.md` as `unknown`."
+
+
+def test_close_clear_step_2_does_not_overwrite_a_recorded_action_when_it_runs_again_in_row_4():
+    recorded, listing, does = _resume_row(4)
+
+    assert (recorded, listing) == ("An action", "Any")
+    assert "the action stays when step 2 runs again, also in a new session that finds `verdicts.md`." in does
+
+
+def test_close_clear_step_2_names_what_counts_as_a_recorded_action_before_the_table():
     step_2 = _step(CLOSE_CLEAR, 2)
     definition = "A recorded action is a close, `no write, already <state>` or a collection, not the previous state and not a verdict."
-    not_overwritten = "is not overwritten when step 2 runs again, also not in a new session"
 
-    assert definition in step_2
-    assert step_2.index(not_overwritten) < step_2.index(definition)
-    assert step_2.index(definition) < step_2.index("The next rule applies only to an item with no action recorded")
+    assert step_2.index(definition) < step_2.index("| Row | ")
 
 
-def test_close_clear_step_2_applies_the_person_closed_rule_only_to_an_item_without_a_recorded_action():
-    step_2 = _step(CLOSE_CLEAR, 2)
-    rule = "The next rule applies only to an item with no action recorded in `verdicts.md` in this run."
-    person_closed = "An item proposed for closing that a person closed during the run,"
+def test_close_clear_step_2_applies_the_missing_and_person_closed_rows_only_to_an_item_without_a_recorded_action():
+    assert _resume_row(5)[0] == "No action"
+    assert _resume_row(6)[0] == "No action"
 
-    assert rule in step_2
-    assert step_2.index(rule) < step_2.index(person_closed)
-    assert step_2.index(rule) > step_2.index("is not overwritten when step 2 runs again, also")
+
+def test_close_clear_step_2_collects_a_proposed_item_missing_from_the_listing_in_row_5():
+    _, listing, does = _resume_row(5)
+
+    assert listing == "An item proposed for closing that is missing from the fresh listing"
+    assert does.startswith("Collect it, recorded as collected in `verdicts.md` with the reason that it is missing")
+    assert does.endswith("and do not close it.")
+
+
+def test_close_clear_step_2_writes_nothing_for_an_item_a_person_closed_in_row_6():
+    _, listing, does = _resume_row(6)
+
+    assert "a person closed during the run" in listing
+    assert "shows it as `done` or `wont-do`" in listing
+    assert does.startswith("Write nothing and propose it no longer.")
+    assert "the action `no write, already <state>`" in does
+    assert does.endswith("The item is not collected.")
 
 
 def test_close_clear_step_3_does_not_take_an_item_with_a_recorded_action_again():
     step_3 = _step(CLOSE_CLEAR, 3)
 
     assert (
-        "An item that already has an action recorded in `verdicts.md` in this run is not taken again in steps 3 to 5,"
-        in step_3
+        "An item that already has an action recorded in `verdicts.md` in this run (row 4 of the table in step 2) "
+        "is not taken again in steps 3 to 5, so no second collected record is written for it."
+    ) in step_3
+    assert (
+        "A close that failed in step 6 is not tried again here; the walk-through takes the item to the human." in step_3
     )
-    assert "so no second collected record is written for it" in step_3
-    assert "and a close that failed in step 6 is not tried again here;" in step_3
-    assert "the walk-through takes the item to the human. For each," in step_3
     assert "not retried" not in step_3
-    assert step_3.index("is not taken again") < step_3.index("For each, check the conditions")
+    assert step_3.index("is not taken again") < step_3.index("For each remaining item, check the conditions")
 
 
 def test_collect_names_the_all_items_file_in_step_4_and_the_evidence_goes_into_the_item_file_in_step_5():
