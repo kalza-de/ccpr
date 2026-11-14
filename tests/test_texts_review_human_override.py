@@ -41,6 +41,16 @@ REVIEW_CLAIMS = [
     # the exit[1] judge gets the whole report
     "The fresh `code-reviewer` that judges `exit[1]` is handed the whole review report, `### Human decisions` "
     "included, and told so.",
+    # a Critical found only by the exit[1] judge after the report
+    "A Critical finding that only the fresh `code-reviewer` that judges `exit[1]` finds, after the review report was "
+    "written, is treated like a Critical finding in the report: the orchestrator offers it to the human with the "
+    'same question, "fix it" and "leave it unfixed".',
+    "A Critical finding of this kind that breaks a Must rule of the constitution is never offered and is always fixed.",
+    'On "leave it unfixed" the orchestrator asks for the reason and appends it verbatim under `### Human decisions` '
+    "in `docs/reviews/<run>-review.md`, naming the finding.",
+    "Otherwise the `senior-developer` fixes it test-first in follow-up commits outside any step.",
+    "Either way `ccpr gate` then runs again with fresh judges, who are handed the whole report, `### Human "
+    "decisions` included.",
 ]
 
 ADDRESS_CLAIMS = [
@@ -68,6 +78,10 @@ MANIFEST_CLAIMS = [
     "change. The orchestrator hands the fresh judge the whole report, that section included, and says so. A "
     "Critical finding without such a record that the diff still shows is unresolved. A Critical finding that breaks a Must rule of the constitution is never overruled: it stays "
     "unresolved for `exit[1]` and `exit[2]` while the diff shows it, whatever the report records.",
+    "The orchestrator then offers a Critical finding that does not break a Must rule of the constitution to the "
+    "human for overruling, as `review.md` says; otherwise it has `senior-developer` fix the finding test-first in "
+    "follow-up commits outside any step. The report is not rewritten, except that an overrule is appended under "
+    "`### Human decisions`, and `ccpr gate` runs again with fresh judges.",
 ]
 
 HANDBOOK_CLAIMS = [
@@ -78,6 +92,7 @@ HANDBOOK_CLAIMS = [
     "Critical finding is fixed as before, and a Critical finding recorded as overruled counts as resolved for "
     "the gate's check. A Critical finding that breaks a Must rule of the constitution is not offered for overruling and is "
     "always fixed.",
+    "This also applies to a Critical finding that only the review gate's fresh judge finds.",
 ]
 
 

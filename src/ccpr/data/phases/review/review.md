@@ -84,6 +84,18 @@ Orchestrator, once the report comes back:
 The fresh `code-reviewer` that judges `exit[1]` is handed the whole review
 report, `### Human decisions` included, and told so.
 
+A Critical finding that only the fresh `code-reviewer` that judges `exit[1]`
+finds, after the review report was written, is treated like a Critical
+finding in the report: the orchestrator offers it to the human with the same
+question, "fix it" and "leave it unfixed". A Critical finding of this kind
+that breaks a Must rule of the constitution is never offered and is always
+fixed. On "leave it unfixed" the orchestrator asks for the reason and appends
+it verbatim under `### Human decisions` in `docs/reviews/<run>-review.md`,
+naming the finding. Otherwise the `senior-developer` fixes it test-first in
+follow-up commits outside any step. Either way `ccpr gate` then runs again
+with fresh judges, who are handed the whole report, `### Human decisions`
+included.
+
 The phase's constitution criterion (exit[2]) is judged later by a fresh
 `code-reviewer` with no shell: at gate time, brief it with the diff and the
 `git log` messages of the review range (read fresh from `ccpr status --json`,

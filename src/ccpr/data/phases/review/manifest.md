@@ -158,10 +158,12 @@ call, not a self-report the step gets to make unchallenged.
 `address-findings` runs once, before the first gate attempt. If a fresh
 judge then finds an unresolved Critical finding (`exit[1]`) or a broken Must
 rule (`exit[2]`), the gate fails and only counts the attempt; `step done`
-refuses the step again because it is already done. The orchestrator then has
-`senior-developer` fix the finding test-first in follow-up commits outside any
-step, the report is not rewritten, and `ccpr gate` runs again with fresh
-judges. The third failed attempt in a row opens a decision.
+refuses the step again because it is already done. The orchestrator then offers a
+Critical finding that does not break a Must rule of the constitution to the
+human for overruling, as `review.md` says; otherwise it has `senior-developer`
+fix the finding test-first in follow-up commits outside any step. The report
+is not rewritten, except that an overrule is appended under
+`### Human decisions`, and `ccpr gate` runs again with fresh judges. The third failed attempt in a row opens a decision.
 
 ## Judge: `exit[1]` needs `fresh: true`
 
