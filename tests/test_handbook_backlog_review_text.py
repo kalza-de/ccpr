@@ -65,7 +65,7 @@ PAGE_CLAIMS = [
     "A second verdict without evidence for a claim counts as `DECISION`.",
     "A differing verdict means the item is collected. | Nothing |",  # 26e-a-differing-verdict-means-the-item-is-collected
     "| `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |",  # 27-close-clear-closes-the-clear-items-those
-    "| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. | Decide each item |",
+    "| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. Besides closing or leaving an item, you can leave it open and have a note appended. It then offers the remaining points of each `PARTLY` item as a note. | Decide each item |",
     "In the walk-through, an epic is shown with the current states of its children.",
     "If the listing of its children fails, you see its message and are asked to repair it, and the orchestrator runs the listing again after the repair.",
     "The question on that epic comes only after the listing succeeds.",
@@ -78,7 +78,7 @@ PAGE_CLAIMS = [
     "The orchestrator therefore writes the item bodies and the git evidence and records the returned verdicts, all in a directory outside the project.",  # 32-the-orchestrator-therefore-writes-the-it
     "| `DONE` | Fully implemented; every acceptance criterion has evidence | Close as `done` if clear |",  # 33-done-fully-implemented-every-acceptance
     "| `SUPERSEDED` | Premise gone or decision overtaken; the replacing item, ADR or commit is named | Close as `wont-do` if clear |",  # 34-superseded-premise-gone-or-decision-over
-    "| `PARTLY` | Part is done; names which points remain | No state or text write, in the report |",  # 35-partly-part-is-done-names-which-points-r
+    "| `PARTLY` | Part is done; names which points remain | No state or text write, in the report; a note on your answer |",  # 35-partly-part-is-done-names-which-points-r
     "| `CURRENT` | Still fully valid | No state or text write, in the report |",  # 36-current-still-fully-valid-no-write-repor
     "| `DECISION` | Code cannot settle it; names the decision a human must take | Collected for the end |",  # 37-decision-code-cannot-settle-it-names-the
     "A verdict without evidence for a claim counts as `DECISION`.",  # 38-a-verdict-without-evidence-for-a-claim-c
@@ -109,7 +109,12 @@ PAGE_CLAIMS = [
     "The rule for an item that a person closed during the run applies only to an item with no recorded action.",
     "Every other item with a closing or a `DECISION` verdict is collected and you decide it.",  # 48-every-other-item-with-a-closing-or-a-dec
     "An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write",  # 49-an-item-with-the-verdict-partly-or-curre
-    "its state and text stay unchanged",  # 50-its-state-and-text-stay-unchanged
+    "its state and text stay unchanged",
+    "The one exception is a note appended with `ccpr item note`, written only on your answer in `walk-through`:",
+    "the orchestrator words it from what the review found, shows you the exact text and writes it only when you confirm that text.",
+    'The walk-through offers it as a fourth choice for a collected item, "leave it open and append a note", and for the remaining points of a `PARTLY` item;',
+    "without your answer nothing is written.",
+    "The existing text of the item stays in front of the note.",  # 50-its-state-and-text-stay-unchanged
     "and it appears in the report.",  # 51-it-appears-in-the-report
     "Its epic or milestone changes only on your answer in `assign`, and a change stands in its own section of the report.",
     "`assign` runs after the walk-through, so items closed there are not asked about.",
@@ -151,6 +156,8 @@ PAGE_CLAIMS = [
     "- The closed items, each in its new state.",  # 61-the-closed-items-each-in-its-new-state
     "- The report `docs/reviews/<run>-backlog.md`",  # 62-the-report-docs-reviews-run-backlog-md
     "one row per item with the verdict, the evidence, the previous state and the action.",
+    "A row `left open, note appended` marks a note the walk-through wrote;",
+    "undo it by editing the item body and removing the appended entry, the last dated line, for example with `ccpr item set <id> --body-file <file>`.",
     "Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`,",
     "and undo one with `ccpr item set <id> --state <old state>`.",
     "An item that was not checked a second time",

@@ -44,7 +44,7 @@ The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.
 | `check` | One `code-reviewer` per batch, in parallel, gives each item a verdict with evidence and states what it read. | Nothing |
 | `confirm` | The items proposed for closing are split into batches, and one fresh `code-reviewer` per batch, in parallel, checks them a second time, without seeing the first verdict. None of them took part in `check`. A second verdict without evidence for a claim counts as `DECISION`. A differing verdict means the item is collected. | Nothing |
 | `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |
-| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. | Decide each item |
+| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. Besides closing or leaving an item, you can leave it open and have a note appended. It then offers the remaining points of each `PARTLY` item as a note. | Decide each item |
 | `assign` | Finds the open items without an epic, under a closed epic, without a milestone and in a released milestone, and asks you one question per case, and per group for an epic case. It writes an epic or a milestone only on your answer. | Decide each case |
 | `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |
 | `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |
@@ -65,7 +65,7 @@ The `code-reviewer` has no shell and writes no file, by instruction. The orchest
 |---|---|---|
 | `DONE` | Fully implemented; every acceptance criterion has evidence | Close as `done` if clear |
 | `SUPERSEDED` | Premise gone or decision overtaken; the replacing item, ADR or commit is named | Close as `wont-do` if clear |
-| `PARTLY` | Part is done; names which points remain | No state or text write, in the report |
+| `PARTLY` | Part is done; names which points remain | No state or text write, in the report; a note on your answer |
 | `CURRENT` | Still fully valid | No state or text write, in the report |
 | `DECISION` | Code cannot settle it; names the decision a human must take | Collected for the end |
 
@@ -90,7 +90,7 @@ An action that `verdicts.md` already records in this run is not overwritten when
 
 An epic whose children cannot be listed when the epics are closed is collected, not closed, and `verdicts.md` records that its children could not be listed.
 
-Every other item with a closing or a `DECISION` verdict is collected and you decide it. An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write: its state and text stay unchanged, and it appears in the report. Its epic or milestone changes only on your answer in `assign`, and a change stands in its own section of the report.
+Every other item with a closing or a `DECISION` verdict is collected and you decide it. An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write: its state and text stay unchanged, and it appears in the report. The one exception is a note appended with `ccpr item note`, written only on your answer in `walk-through`: the orchestrator words it from what the review found, shows you the exact text and writes it only when you confirm that text. The walk-through offers it as a fourth choice for a collected item, "leave it open and append a note", and for the remaining points of a `PARTLY` item; without your answer nothing is written. The existing text of the item stays in front of the note. Its epic or milestone changes only on your answer in `assign`, and a change stands in its own section of the report.
 
 ### Epics and milestones
 
@@ -120,7 +120,7 @@ If either listing fails, the orchestrator tells you its message and writes nothi
 ## What it leaves behind
 
 - The closed items, each in its new state.
-- The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`. An item that was not checked a second time has `none` in place of the second verdict.
+- The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`. A row `left open, note appended` marks a note the walk-through wrote; undo it by editing the item body and removing the appended entry, the last dated line, for example with `ccpr item set <id> --body-file <file>`. An item that was not checked a second time has `none` in place of the second verdict.
 - The four sections of the report for the epic and milestone cases: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`. Each has one row per item with its previous value and the action, `set to <value>, was <previous>`, `left unchanged` or `not offered`. An empty case says `none`. The previous value of a `left unchanged` row is the value the item had when `assign` listed it. A case that was not offered still has one row per item, with the action `not offered`, next to the sentence that says why, and the previous value of such a row is the value the item had when `assign` listed it. `left unchanged` is only for an answer that left the items unchanged. Undo a `set to` row with `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`, and with `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.
 - The retro report under `docs/retros/`.
 

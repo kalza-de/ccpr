@@ -134,7 +134,7 @@ request in the agent and step texts, not enforced:
 | `decide`, `runs abandon`, `gate-manual`, `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
 | `gate`, `step done`, `outcome`, `runs start\|bind\|select\|land`, `sprint start`, `sprint worktree`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
-| `item add`, `item set`, `milestone add`, `milestone release` | main session or a human terminal | request |
+| `item add`, `item set`, `item note`, `milestone add`, `milestone release` | main session or a human terminal | request |
 | `item ask` | every role | request |
 | `item resolve` | `senior-developer` and the main session | request |
 | `item accept`, `item reject` | main session | request |

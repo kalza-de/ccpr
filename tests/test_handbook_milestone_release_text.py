@@ -88,7 +88,7 @@ def test_commands_handbook_classifies_milestone_release_with_milestone_add():
     text = (DOCS / "handbook" / "commands.md").read_text(encoding="utf-8")
 
     assert (
-        "| `item add`, `item set`, `milestone add`, `milestone release` | main session or a human terminal | request |"
+        "| `item add`, `item set`, `item note`, `milestone add`, `milestone release` | main session or a human terminal | request |"
     ) in text
 
 
