@@ -24,6 +24,7 @@ from _cli_engine_test_helpers import (
     git,
     make_project,
     run_ccpr,
+    use_copy_data,
 )
 from ccpr.commands import context
 from ccpr.engine import itemflow, sprintrun, workitems
@@ -1547,3 +1548,30 @@ def test_an_unreadable_or_unknown_claude_json_gives_a_notice_not_a_crash(tmp_pat
     assert "Traceback" not in result.stderr and "not trusted" not in result.stderr
     assert len(_calls(tmp_path)) == 2
     assert not file.exists() or file.read_text(encoding="utf-8") == (claude_json or "")
+
+
+def test_the_trust_warning_is_on_stderr_before_the_first_session_is_run(tmp_path, monkeypatch, capsys):
+    import argparse
+
+    from ccpr.commands import sprint_cmd
+
+    project_root, _scenario = _one_item_run(tmp_path)
+    use_copy_data(monkeypatch, project_root)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".claude.json").write_text(_trust(os.path.abspath(project_root), False), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("CCPR_CLAUDE_BIN", str(_fake_claude_bin(tmp_path)))
+    stderr_when_the_runner_starts = []
+
+    def record_stderr_and_stop(*_args, **_kwargs):
+        stderr_when_the_runner_starts.append(capsys.readouterr().err)
+        raise RuntimeError("stop before any session")
+
+    monkeypatch.setattr(sprintrun, "run_sprint", record_stderr_and_stop)
+
+    with pytest.raises(RuntimeError, match="stop before any session"):
+        sprint_cmd._run_run(argparse.Namespace(project=str(project_root), run=None, timeout=60))
+
+    assert len(stderr_when_the_runner_starts) == 1
+    assert "has not trusted" in stderr_when_the_runner_starts[0]
