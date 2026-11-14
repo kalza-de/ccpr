@@ -757,7 +757,7 @@ BLOCKS = [
         [
             "The main checkout must be on its base branch, clean, with no git operation in progress: `git -C <project root> branch --show-current` names the base branch (`sprint_base`), and `git -C <project root> status` shows no changes (apart from `.claude/agent-memory/`, which the agents write during every session;",
             "`close-stories` commits it) and no merge, rebase, cherry-pick or revert in progress.",
-            "The sprint worktree must be clean on the sprint branch, with no git operation in progress either: `git -C <sprint worktree> branch --show-current` names `sprint/<name>` (note it as the sprint branch) and `git -C <sprint worktree> status` shows no changes and no merge, rebase, cherry-pick or revert in progress.",
+            "The sprint worktree must be clean on the sprint branch, with no git operation in progress either: `git -C <sprint worktree> branch --show-current` names `sprint/<name>` (note it as the sprint branch) and `git -C <sprint worktree> status` shows no changes (apart from `.claude/agent-memory/`, which the agents write during every session) and no merge, rebase, cherry-pick or revert in progress.",
             "If any of that is not so, stop the whole step and report it to the human.",
             "Never repair it yourself.",
         ],

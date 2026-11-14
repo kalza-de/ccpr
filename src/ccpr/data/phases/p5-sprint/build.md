@@ -78,7 +78,8 @@ Without the runner, `<project root>` is the path of the main checkout.
    The sprint worktree must be clean on the sprint branch, with no git operation in
    progress either: `git -C <sprint worktree> branch --show-current` names
    `sprint/<name>` (note it as the sprint branch) and `git -C <sprint worktree> status`
-   shows no changes and no merge, rebase, cherry-pick or revert in progress. If any of
+   shows no changes (apart from `.claude/agent-memory/`, which the agents write during
+   every session) and no merge, rebase, cherry-pick or revert in progress. If any of
    that is not so, stop the whole step and report it to the human. Never repair it
    yourself.
 2. Leftovers of a session that died (only without an item id: with one, exactly
