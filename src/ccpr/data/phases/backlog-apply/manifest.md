@@ -35,7 +35,7 @@ Which items count as waiting for a person is judged from the item text. A doubtf
 
 ## What is collected
 
-Every other item with a closing or a `DECISION` verdict is collected for the end and decided by the human. An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write: its state and text stay unchanged, and it appears in the report. Its epic or milestone changes only on the human's answer in `assign`.
+Every other item with a closing or a `DECISION` verdict is collected for the end and decided by the human. An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write: its state and text stay unchanged, and it appears in the report. The one exception is a note appended with `ccpr item note`, written only on the human's answer in `walk-through`: the walk-through offers it for the remaining points of a `PARTLY` item and as a fourth choice for a collected item. The existing text of the item stays in front of the note. Its epic or milestone changes only on the human's answer in `assign`.
 
 ## Epics and milestones
 

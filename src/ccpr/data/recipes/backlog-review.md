@@ -27,7 +27,7 @@ Start it by hand when the backlog may have gone stale: `ccpr runs start backlog-
 - **No inbox entry is resolved in this run.** Inbox triage does that.
 - **Clear means two checkers agree.** A second, independent `code-reviewer` checks every item proposed for closing. Only on agreement is the item closed without asking.
 - **Everything unclear is collected for the end.** The human decides each collected item; the run never decides for them.
-- **Partly done and current items get no state or text write.** Their state and text stay unchanged, so it stays clear what is to do. They appear in the report.
+- **Partly done and current items get no state or text write.** Their state and text stay unchanged, so it stays clear what is to do. They appear in the report. The one exception is a note: the walk-through offers to append the remaining points of a `PARTLY` item as a note, and a collected item can be left open with a note, each written with `ccpr item note` only on the human's answer.
 - **An epic or a milestone is written only on the human's answer.** The step `assign` offers them after the walk-through, a verdict never leads to such a write, and the automatic close writes the state only.
 - **No work item for the run itself.** `work_item.mode: none`: the items it closes are its output, not its subject.
 

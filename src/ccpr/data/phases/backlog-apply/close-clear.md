@@ -3,7 +3,7 @@ id: close-clear
 agent: orchestrator
 constraints:
   - "Close an item only when every condition of 'What is clear' in this phase's manifest holds."
-  - "Write nothing for an item with the verdict `PARTLY` or `CURRENT`."
+  - "Write nothing for an item with the verdict `PARTLY` or `CURRENT`; a note on a `PARTLY` item is offered only in `walk-through`."
   - "Write the state only; never an epic or a milestone."
   - "Resolve no inbox entry in this run."
 ---
