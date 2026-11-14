@@ -378,6 +378,24 @@ before anything is written. A run without a work item records none.
   the reset ran. Neither the reset nor `item set --state open` clears the
   assignee; the new run assigns the item to the person who starts it.
 
+### 3.6 What a close writes into the work item body
+
+After the item's state is set, a close writes into the body of the bound work item; a run without a work item
+writes nothing, and neither does a `handoff:` outcome.
+
+- A definition of done that passes (`ccpr gate`) ticks every open acceptance box: a line whose first non-blank characters
+  are `- [ ]` or `* [ ]` becomes `- [x]` or `* [x]`, and no other character of the body changes.
+- It then appends the close note as `ccpr item note` does (`- <today>: <text>`, under a new `## Notes` heading when the
+  last heading is a managed section): `Closed by run <run id>: definition of done passed; review report
+  docs/reviews/<run id>-review.md.` The review report clause is left out when that file does not exist in the project.
+- `decide ... pass-with-conditions` on the definition of done sets the item `done` but ticks no box; its note reads
+  `Closed by run <run id>: pass-with-conditions; items <ids>.`
+- Abort, abandon and an `end:` outcome tick no box and append `Run <run id> ended: <result>.`, whether or not the item was
+  `in-progress`. Only a passed definition of done ticks boxes.
+- If writing the body fails, the run is closed anyway and the error says `closed, but writing the close note into work item`
+  and names `ccpr item note <id> '<note>'` to run from the main session or a human terminal; when boxes were due, it
+  also says to tick the acceptance boxes by hand. With the `files` provider the state and the body are two commits.
+
 ## 4. The sprint runner: interruption and stops
 
 `ccpr sprint run` runs one headless `claude` session per item, one after the
@@ -489,6 +507,7 @@ error (exit 2).
 | was created, but marking work item / was updated, but marking work item | The repair in the message |
 | closed, but updating work item | Fix the tracker, then `ccpr item set <id> --state done` or `open` |
 | closed, but the commit of work item | Fix the cause the message names (e.g. a pre-commit hook), then `ccpr item set <id> --state done` or `open` |
+| closed, but writing the close note into work item | Fix the cause, then `ccpr item note <id> '<note>'` as the message says (3.6) |
 | is closed on sprint/..., but checking out / closing the run on ... failed | `git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch; with an unloadable base copy also `ccpr item set <id> --state open` (3.3) |
 | the base branch ... no longer exists -- recreate it | Run the `git branch <base> <commit>` it names, then repeat the command (3.2.3) |
 | run ... needs ccpr >= ..., installed is ... | Install the newer tag, or abandon and `runs start --at-phase` |

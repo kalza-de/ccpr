@@ -148,6 +148,15 @@ def test_an_abort_style_close_appends_an_ended_note_and_ticks_nothing(project, t
     assert tracker[1].get_item(item_id).fields.state == "open"
 
 
+def test_the_ended_note_is_written_although_the_item_is_not_in_progress(project, tracker):
+    state, item_id = _start_with_item(project, tracker)
+    tracker[1].set_state(item_id, "open")
+
+    runs.close(project, state.run, "aborted", work_items_config=tracker[0], mirror="open")
+
+    assert _body(tracker, item_id) == BODY + f"\n- {TODAY}: Run {state.run} ended: aborted.\n"
+
+
 def test_a_close_without_a_mirror_request_leaves_the_body_alone(project, tracker):
     state, item_id = _start_with_item(project, tracker)
 
