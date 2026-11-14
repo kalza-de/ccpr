@@ -81,6 +81,10 @@
         }
       ],
       "description": "PEP 440 ccpr version the project expects; set by `ccpr config pin-version`"
+    },
+    "backlog_review": {
+      "$ref": "#/$defs/BacklogReviewConfig",
+      "description": "backlog-review recipe settings"
     }
   },
   "additionalProperties": false,
@@ -266,6 +270,16 @@
         "git_host"
       ],
       "description": "Facts about the project `ccpr.setup.detect` can't derive on its\nown and that don't change at runtime -- gathered once by the\nproject-setup recipe's `ask` step, not re-detected on every run."
+    },
+    "BacklogReviewConfig": {
+      "type": "object",
+      "properties": {
+        "ask_without_milestone": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Settings of the `backlog-review` recipe. Left out of a written config\nwhile every key has its default."
     }
   }
 }

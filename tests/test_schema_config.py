@@ -842,3 +842,45 @@ def test_an_unparseable_ccpr_version_is_rejected_naming_the_value():
 
     assert instance is None
     assert any("ccpr_version" in i.reason and "'banane'" in i.reason for i in issues)
+
+
+def _backlog_review_config(backlog_review):
+    data = {"version": 1, "work_items": {"provider": "files"}, "companion_level": "phase"}
+    if backlog_review is not None:
+        data["backlog_review"] = backlog_review
+    return load_dataclass(data, ProjectConfig)
+
+
+def test_backlog_review_asks_without_milestone_when_the_section_is_unset():
+    config, issues = _backlog_review_config(None)
+
+    assert issues == []
+    assert config.backlog_review.ask_without_milestone is True
+
+
+def test_backlog_review_asks_without_milestone_when_the_key_is_unset():
+    config, issues = _backlog_review_config({})
+
+    assert issues == []
+    assert config.backlog_review.ask_without_milestone is True
+
+
+def test_backlog_review_loads_ask_without_milestone_false_and_true():
+    for value in (False, True):
+        config, issues = _backlog_review_config({"ask_without_milestone": value})
+
+        assert issues == []
+        assert config.backlog_review.ask_without_milestone is value
+
+
+def test_backlog_review_rejects_a_non_bool_ask_without_milestone():
+    for value in ("false", 0, None):
+        _, issues = _backlog_review_config({"ask_without_milestone": value})
+
+        assert [issue.field_path for issue in issues] == ["backlog_review.ask_without_milestone"], value
+
+
+def test_backlog_review_rejects_an_unknown_key():
+    _, issues = _backlog_review_config({"ask_without_milestones": False})
+
+    assert [issue.field_path for issue in issues] == ["backlog_review.ask_without_milestones"]

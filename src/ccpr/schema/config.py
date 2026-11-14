@@ -2,7 +2,7 @@
 
 import ipaddress
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
@@ -269,6 +269,16 @@ class ProjectMeta:
 
 
 @dataclass
+class BacklogReviewConfig:
+    """Settings of the `backlog-review` recipe. Left out of a written config
+    while every key has its default.
+    """
+
+    # Whether `assign` asks about open items without a milestone; `false` switches that case off.
+    ask_without_milestone: bool = True
+
+
+@dataclass
 class ProjectConfig:
     """Top-level `ccpr.config.yml` document."""
 
@@ -282,6 +292,7 @@ class ProjectConfig:
     recipe_sources: list[str] | None = None  # extra locations to load recipes from
     project: ProjectMeta | None = None  # project type/git host, gathered by project-setup
     ccpr_version: str | None = None  # PEP 440 ccpr version the project expects; set by `ccpr config pin-version`
+    backlog_review: BacklogReviewConfig = field(default_factory=BacklogReviewConfig)  # backlog-review recipe settings
 
     _removed_fields = _RENAMED_RECIPE_CONFIG_KEYS
 

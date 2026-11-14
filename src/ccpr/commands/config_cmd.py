@@ -54,7 +54,7 @@ from ..atomic import write_atomic
 from ..paths import data_root
 from ..resolver import load_config
 from ..schema.check import CONFIG_FILENAME
-from ..schema.config import DEFAULT_MILESTONE_FIELD, ProjectConfig, ProjectMeta, SetupAnswers
+from ..schema.config import DEFAULT_MILESTONE_FIELD, BacklogReviewConfig, ProjectConfig, ProjectMeta, SetupAnswers
 from ..schema.document import (
     DocumentReadError,
     YamlParseError,
@@ -722,6 +722,8 @@ def render_config_yaml(config):
     # Older loaders reject a key they do not know, so the default stays out.
     if youtrack is not None and youtrack.get("milestone_field") == DEFAULT_MILESTONE_FIELD:
         del youtrack["milestone_field"]
+    if data.get("backlog_review") == dataclasses.asdict(BacklogReviewConfig()):
+        del data["backlog_review"]
     return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
 
 

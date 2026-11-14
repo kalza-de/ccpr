@@ -2534,6 +2534,31 @@ def test_render_config_yaml_keeps_a_custom_milestone_field():
     assert "milestone_field: Releases" in text
 
 
+def _config_with_backlog_review(backlog_review):
+    from ccpr.schema.config import ProjectConfig
+    from ccpr.schema.loader import load_dataclass
+
+    data = {"version": 1, "work_items": {"provider": "files"}, "companion_level": "phase"}
+    if backlog_review is not None:
+        data["backlog_review"] = backlog_review
+    config, issues = load_dataclass(data, ProjectConfig)
+    assert issues == []
+    return config
+
+
+def test_render_config_yaml_leaves_backlog_review_out_while_it_has_its_default():
+    for backlog_review in (None, {}, {"ask_without_milestone": True}):
+        text = config_cmd.render_config_yaml(_config_with_backlog_review(backlog_review))
+
+        assert "backlog_review" not in text, backlog_review
+
+
+def test_render_config_yaml_writes_backlog_review_when_ask_without_milestone_is_false():
+    text = config_cmd.render_config_yaml(_config_with_backlog_review({"ask_without_milestone": False}))
+
+    assert "backlog_review:\n  ask_without_milestone: false\n" in text
+
+
 # ---------------------------------------- detect: problems of an existing config
 
 
