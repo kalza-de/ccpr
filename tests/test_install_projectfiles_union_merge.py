@@ -28,6 +28,11 @@ LINE = UNION_MERGE_LINE
             id="leading-formfeed",
         ),
         pytest.param(
+            b"\x0b" + LINE.encode() + b"\n",
+            b"\x0b" + LINE.encode() + b"\n" + LINE.encode() + b"\n",
+            id="leading-vertical-tab",
+        ),
+        pytest.param(
             LINE.encode() + b"\xc2\xa0\n", LINE.encode() + b"\xc2\xa0\n" + LINE.encode() + b"\n", id="trailing-nbsp"
         ),
         pytest.param(
