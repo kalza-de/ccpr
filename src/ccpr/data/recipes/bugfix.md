@@ -38,7 +38,13 @@ dod:
     run: tests
   - type: review
     by: code-reviewer
-    check: "No unresolved Critical findings remain in this run's review report(s)"
+    check: >-
+      No unresolved Critical findings remain in this run's review
+      report(s). A Critical finding that the report's `### Human
+      decisions` section records as left unfixed on the human's explicit
+      answer, with the reason verbatim, counts as resolved. A Critical
+      finding that breaks a Must rule of the constitution is never
+      resolved that way.
 ---
 # Bugfix recipe
 

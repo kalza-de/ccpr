@@ -6,6 +6,7 @@ Each sentence is pinned by presence only (flattened whitespace, exactly once).
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 PHASE = ROOT / "src" / "ccpr" / "data" / "phases" / "review"
@@ -13,6 +14,7 @@ REVIEW = PHASE / "review.md"
 ADDRESS = PHASE / "address-findings.md"
 MANIFEST = PHASE / "manifest.md"
 HANDBOOK = ROOT / "docs" / "handbook" / "recipes" / "bugfix.md"
+BUGFIX_RECIPE = ROOT / "src" / "ccpr" / "data" / "recipes" / "bugfix.md"
 
 
 def _flat(path):
@@ -101,3 +103,25 @@ def test_handbook_says(claim):
 
 def test_the_old_silent_disagreement_wording_no_longer_lets_a_critical_be_skipped():
     assert "Disagree with a finding? Say so and explain why instead of silently skipping it." not in _flat(ADDRESS)
+
+
+def _bugfix_dod_critical_check():
+    front = BUGFIX_RECIPE.read_text(encoding="utf-8").split("---")[1]
+    checks = [c["check"] for c in yaml.safe_load(front)["dod"] if c.get("by") == "code-reviewer"]
+    assert len(checks) == 1
+    return " ".join(checks[0].split())
+
+
+DOD_CLAIMS = [
+    # a recorded human decision counts as resolved
+    "A Critical finding that the report's `### Human decisions` section records as left unfixed",
+    # only on the explicit answer, reason verbatim
+    "on the human's explicit answer, with the reason verbatim, counts as resolved.",
+    # a Must break is never resolved that way
+    "A Critical finding that breaks a Must rule of the constitution is never resolved that way.",
+]
+
+
+@pytest.mark.parametrize("claim", DOD_CLAIMS)
+def test_bugfix_dod_check_says(claim):
+    assert claim in _bugfix_dod_critical_check()

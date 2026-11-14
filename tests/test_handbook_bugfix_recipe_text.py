@@ -218,7 +218,8 @@ SECTIONS["ends"] = (
         (
             "| Check | Judged by | | --- | --- | | A regression test exists, was added before the fix and failed without it | "
             "a `debugger` | | `commands.tests` passes | the engine runs it | | No unresolved Critical finding in this "
-            "run's review reports | a `code-reviewer` |",
+            "run's review reports; one recorded under `### Human decisions` as left unfixed on the human's explicit answer "
+            "counts as resolved, unless it breaks a Must rule | a `code-reviewer` |",
             None,
         ),
         (
