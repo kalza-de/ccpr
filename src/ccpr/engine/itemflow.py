@@ -20,6 +20,7 @@ from .workitems import WorkItemValidationError
 from ..schema.sections import (  # noqa: F401 -- re-exported: the section helpers live in `schema.sections`
     ANSWERED_HEADING,
     QUESTIONS_HEADING,
+    heading_lines,
     section_bounds,
     section_entries,
 )
@@ -29,6 +30,8 @@ MAX_TEXT_LENGTH = 2000
 # Not `## Acceptance`: item bodies use that for the acceptance criteria, and a
 # rejection reason must not read as one.
 ACCEPTANCE_HEADING = "## Acceptance Log"
+NOTES_HEADING = "## Notes"
+_MANAGED_HEADINGS = (QUESTIONS_HEADING, ANSWERED_HEADING, ACCEPTANCE_HEADING)
 
 
 def _clean_text(text, what):
@@ -93,16 +96,32 @@ def ask(provider, item_id, text, *, today=None):
     return provider.update_item(item_id, body=_append_to_section(item.body, QUESTIONS_HEADING, entry), state="open")
 
 
+def _ends_in_managed_section(body):
+    """True if the last heading outside a fence is one whose section ccpr reads."""
+    last = None
+    for _, line in heading_lines(body.split("\n")):
+        if line.startswith(("# ", "## ")):
+            last = line.rstrip()
+    return last in _MANAGED_HEADINGS
+
+
 def note(provider, item_id, text, *, today=None):
     """Append a dated note at the very end of the body, in any state.
 
     The old body stays in front unchanged except that its trailing newlines
-    become exactly one; no field changes.
+    become exactly one; no field changes. If the body's last heading is
+    `## Open Questions`, `## Answered Questions` or `## Acceptance Log`, the
+    note would become an entry of that section, so it goes under a new
+    `## Notes` heading: the old body, a blank line, `## Notes`, a blank line,
+    the entry and a final newline.
     """
     entry = _entry(text, "the note", today)
     item = provider.get_item(item_id)
     old = item.body.rstrip("\n")
-    body = f"{old}\n\n{entry}\n" if old else f"{entry}\n"
+    if old and _ends_in_managed_section(old):
+        body = f"{old}\n\n{NOTES_HEADING}\n\n{entry}\n"
+    else:
+        body = f"{old}\n\n{entry}\n" if old else f"{entry}\n"
     return provider.update_item(item_id, body=body)
 
 

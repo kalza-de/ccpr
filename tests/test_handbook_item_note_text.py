@@ -21,6 +21,9 @@ PINNED = (
     "in any state (also `done` and `wont-do`).",  # test_note_works_on_a_done_item_and_an_item_in_no_sprint
     "The old text stays in front of it, except that its trailing newlines become exactly one;",
     "no field, state or section changes.",  # test_note_changes_no_field
+    "If the last heading of the text is `## Open Questions`, `## Answered Questions` or `## Acceptance Log`,",
+    # test_note_after_a_managed_last_section_starts_a_notes_section
+    "the note goes under a new `## Notes` heading, so it does not become an entry of that section.",
     "The note is folded to one line, non-empty, at most 2000 characters; otherwise nothing is written.",
     "Prints the updated item.",  # test_item_note_prints_the_item_without_json
 )

@@ -1497,7 +1497,9 @@ ccpr item note [--json] <id> "<note>"
 Appends `- <today>: <note>` to the very end of the item's text, after one blank
 line, in any state (also `done` and `wont-do`). The old text stays in front of
 it, except that its trailing newlines become exactly one; no field, state or
-section changes. The note is folded to one line, non-empty, at most 2000
+section changes. If the last heading of the text is `## Open Questions`,
+`## Answered Questions` or `## Acceptance Log`, the note goes under a new
+`## Notes` heading, so it does not become an entry of that section. The note is folded to one line, non-empty, at most 2000
 characters; otherwise nothing is written. Prints the updated item.
 
 ### `ccpr milestone`

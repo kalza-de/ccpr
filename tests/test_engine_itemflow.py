@@ -8,6 +8,7 @@ from ccpr.engine import itemflow
 from ccpr.engine.workitems import WorkItemValidationError
 from ccpr.engine.workitems.provider import WorkItemNotFoundError
 from ccpr.engine.workitems.files import FilesWorkItemProvider
+from ccpr.schema.sections import section_entries
 
 TODAY = "2026-10-04"
 
@@ -292,3 +293,51 @@ def test_note_folds_the_text_to_one_line(provider):
 def test_note_on_an_unknown_item_raises_the_not_found_error(provider):
     with pytest.raises(WorkItemNotFoundError, match="no work item"):
         itemflow.note(provider, "wi-000000", "Hi.", today=TODAY)
+
+
+@pytest.mark.parametrize(
+    "heading", [itemflow.QUESTIONS_HEADING, itemflow.ANSWERED_HEADING, itemflow.ACCEPTANCE_HEADING]
+)
+def test_note_after_a_managed_last_section_starts_a_notes_section(provider, heading):
+    old_body = f"Build it.\n\n{heading}\n\n- 2026-10-01: Earlier.\n"
+    item_id = _item(provider, body=old_body)
+
+    result = itemflow.note(provider, item_id, "Found X.", today=TODAY)
+
+    assert result.body == f"{old_body}\n## Notes\n\n- 2026-10-04: Found X.\n"
+    assert len(section_entries(result.body, heading)) == 1
+
+
+def test_note_after_an_empty_open_questions_section_leaves_the_item_settable_ready(provider):
+    item_id = _item(provider, state="open", body="Build it.\n\n## Open Questions\n")
+
+    itemflow.note(provider, item_id, "Found X.", today=TODAY)
+
+    assert provider.set_state(item_id, "ready").fields.state == "ready"
+
+
+def test_note_after_another_last_section_adds_no_heading(provider):
+    old_body = "A.\n\n## Open Questions\n\n- 2026-10-01: Q.\n\n## Acceptance\n\n- ok\n"
+    item_id = _item(provider, body=old_body)
+
+    result = itemflow.note(provider, item_id, "Found X.", today=TODAY)
+
+    assert result.body == old_body + "\n- 2026-10-04: Found X.\n"
+
+
+def test_note_after_a_notes_section_only_appends_the_entry(provider):
+    old_body = "A.\n\n## Open Questions\n\n- 2026-10-01: Q.\n\n## Notes\n\n- 2026-10-02: Old.\n"
+    item_id = _item(provider, body=old_body)
+
+    result = itemflow.note(provider, item_id, "Found X.", today=TODAY)
+
+    assert result.body == old_body + "\n- 2026-10-04: Found X.\n"
+
+
+def test_note_ignores_a_managed_heading_inside_a_fence_at_the_end(provider):
+    old_body = "A.\n\n```\n## Open Questions\n```\n"
+    item_id = _item(provider, body=old_body)
+
+    result = itemflow.note(provider, item_id, "Found X.", today=TODAY)
+
+    assert result.body == old_body + "\n- 2026-10-04: Found X.\n"
