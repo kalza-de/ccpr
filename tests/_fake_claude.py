@@ -10,6 +10,8 @@ An action is a list of steps:
   ["ask", "text"]  run `ccpr item ask <id> text`
   ["step-done"]    run `ccpr step done build`
   ["sleep", secs]  sleep
+  ["say", text]    print text to stdout
+  ["say-err", text]  print text to stderr
   ["exit", code]   exit with code
   ["merge"]            create branch item/<id> with one empty commit and merge it (--no-ff, "(<id>)" in the subject)
   ["merge-delete"]     like "merge", then delete the branch
@@ -196,6 +198,10 @@ for step in scenario.get(key, []):
         )
     elif name == "sprint-vanish":
         shutil.rmtree(sprint_worktree)
+    elif name == "say":
+        print(step[1])
+    elif name == "say-err":
+        print(step[1], file=sys.stderr)
     elif name == "sleep":
         time.sleep(step[1])
     elif name == "exit":

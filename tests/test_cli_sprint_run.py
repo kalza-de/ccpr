@@ -246,6 +246,67 @@ def test_a_session_without_a_result_is_parked_by_the_runner_with_its_log(tmp_pat
     assert f"log: ccpr/runner/{run_id}/" in body and str(tmp_path) not in body, "no local path into a shared tracker"
 
 
+def _parked_body(project_root, tmp_path, item, steps):
+    result = _run(project_root, tmp_path, {item: steps, "final": [["step-done"]]})
+    assert result.returncode == 0, result.stdout + result.stderr
+    body = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
+    return body, result.stdout
+
+
+def test_a_session_that_ended_with_a_message_and_no_result_is_parked_with_its_last_output(tmp_path):
+    project_root, run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    body, stdout = _parked_body(
+        project_root,
+        tmp_path,
+        item,
+        [["say-err", "Warning: risky rule"], ["say", "could not read\nthe step file\n\n  needs a Read permission"]],
+    )
+
+    last = 'last output: "Warning: risky rule could not read the step file needs a Read permission"'
+    assert f"does not exist; {last}; log: ccpr/runner/{run_id}/" in body
+    assert f"parked {item}: session ended without result (exit 0, state ready); " in stdout and last in stdout
+
+
+def test_a_session_without_output_is_parked_without_a_last_output_part(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    body, stdout = _parked_body(project_root, tmp_path, item, [["say", "  \n "]])
+
+    assert "last output" not in body and "last output" not in stdout
+    assert f"branch item/{item} does not exist; log: " in body
+
+
+def test_only_the_last_300_characters_of_a_long_final_message_are_kept(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    message = "HEAD-" + "x" * 400 + "-TAIL"
+
+    body, _stdout = _parked_body(project_root, tmp_path, item, [["say", message]])
+
+    assert f'last output: "…{message[-300:]}"; log: ' in body
+    assert "HEAD-" not in body
+
+
+def test_a_control_sequence_in_the_session_output_does_not_reach_the_ticket_or_terminal_raw(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    body, stdout = _parked_body(project_root, tmp_path, item, [["say", "done \x1b[31mred\x1b[0m \x07"]])
+
+    assert "\x1b" not in body and "\x07" not in body and "\x1b" not in stdout and "\x07" not in stdout
+    assert 'last output: "done \\x1b[31mred\\x1b[0m \\x07"' in body
+
+
+def test_an_unreadable_session_log_adds_no_last_output_and_invalid_bytes_are_replaced(tmp_path):
+    assert sprintrun._last_output_note(tmp_path / "missing.log") == ""
+    log = tmp_path / "s.log"
+    log.write_bytes(b"bad \xff byte")
+    assert sprintrun._last_output_note(log) == '; last output: "bad \ufffd byte"'
+
+
 def test_a_session_that_outlives_the_timeout_is_killed_and_the_item_parked(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")

@@ -37,6 +37,7 @@ from ..atomic import write_atomic
 from ..errors import EngineError
 from ..saferead import UnsafeFileReadError, read_text
 from ..schema.workitem import TERMINAL_STATES
+from ..text_safety import sanitize_for_terminal
 from . import flow, gitops, itemflow, runs, session, sprintitems, stepdocs
 from .worktrees import run_branch, run_worktree_path, worktrees_dir
 
@@ -527,6 +528,26 @@ def _first_line(entry):
     return entry.split("\n", 1)[0]
 
 
+LAST_OUTPUT_CHARS = 300
+
+
+def _last_output_note(log_path):
+    """`; last output: "<text>"` for the park text: the end of the session log (its final message), whitespace
+    collapsed, made safe for a terminal and cut to the last `LAST_OUTPUT_CHARS` characters. Empty when the log
+    is empty or unreadable.
+    """
+    try:
+        raw = log_path.read_bytes()
+    except OSError:
+        return ""
+    text = sanitize_for_terminal(" ".join(raw.decode("utf-8", errors="replace").split()))
+    if not text:
+        return ""
+    if len(text) > LAST_OUTPUT_CHARS:
+        text = "…" + text[-LAST_OUTPUT_CHARS:]
+    return f'; last output: "{text}"'
+
+
 def _branch_note(project_root, item_id, start_branch):
     """Whether the item's branch landed in `start_branch` (the sprint branch for a sprint in its own worktree,
     where `project_root` is the sprint worktree: `item/<id>` is a shared ref, but the merge is looked up in the
@@ -806,7 +827,8 @@ def run_sprint(
             else:
                 reason = (
                     f"session ended without result (exit {code}, state {state}); "
-                    f"{_branch_note(integration, item_id, merge_branch)}; log: {log_path.relative_to(common)}"
+                    f"{_branch_note(integration, item_id, merge_branch)}{_last_output_note(log_path)}; "
+                    f"log: {log_path.relative_to(common)}"
                 )
                 try:
                     itemflow.ask(provider, item_id, reason)
