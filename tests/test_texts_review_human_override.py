@@ -36,6 +36,9 @@ REVIEW_CLAIMS = [
     "Record the human's reason verbatim in two places: append it to `docs/reviews/<run>-review.md` after the "
     "reviewer's report, under a `### Human decisions` heading that names the finding, so the review gate's judges "
     "see it, and put the finding and the reason in the briefing of `address-findings`.",
+    # the exit[1] judge gets the whole report
+    "The fresh `code-reviewer` that judges `exit[1]` is handed the whole review report, `### Human decisions` "
+    "included, and told so.",
 ]
 
 ADDRESS_CLAIMS = [

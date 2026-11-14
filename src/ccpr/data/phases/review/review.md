@@ -81,6 +81,9 @@ Orchestrator, once the report comes back:
    judges see it, and put the finding and the reason in the briefing of
    `address-findings`.
 
+The fresh `code-reviewer` that judges `exit[1]` is handed the whole review
+report, `### Human decisions` included, and told so.
+
 The phase's constitution criterion (exit[2]) is judged later by a fresh
 `code-reviewer` with no shell: at gate time, brief it with the diff and the
 `git log` messages of the review range (read fresh from `ccpr status --json`,
