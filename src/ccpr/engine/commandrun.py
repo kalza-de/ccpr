@@ -35,7 +35,12 @@ def run_command_line(command_str, cwd, timeout):
     if not argv:
         raise CommandNotRunError("empty command")
     try:
-        result = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, timeout=timeout, shell=False)
+        result = subprocess.run(argv, cwd=str(cwd), capture_output=True, timeout=timeout, shell=False)
     except (OSError, subprocess.SubprocessError) as exc:
         raise CommandNotRunError(str(exc)) from exc
-    return CommandOutcome(result.returncode, (result.stdout + result.stderr)[-OUTPUT_TAIL_CHARS:])
+    output = _decode(result.stdout) + _decode(result.stderr)
+    return CommandOutcome(result.returncode, output[-OUTPUT_TAIL_CHARS:])
+
+
+def _decode(data):
+    return data.decode("utf-8", errors="backslashreplace")

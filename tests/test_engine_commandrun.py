@@ -43,6 +43,24 @@ def test_the_output_tail_is_stdout_followed_by_stderr(tmp_path):
     assert outcome.output_tail == "out\nerr\n"
 
 
+def test_non_utf8_output_is_shown_as_backslash_escapes_and_keeps_the_exit_status(tmp_path):
+    code = "import sys; sys.stdout.buffer.write(b'ok \\xff\\n'); sys.stderr.buffer.write(b'\\xfe'); sys.exit(3)"
+
+    outcome = run_command_line(f'{sys.executable} -c "{code}"', tmp_path, 60)
+
+    assert outcome.returncode == 3
+    assert "ok \\xff" in outcome.output_tail
+    assert "\\xfe" in outcome.output_tail
+
+
+def test_valid_utf8_output_stays_decoded(tmp_path):
+    code = "import sys; sys.stdout.buffer.write('\\u00e4\\n'.encode())"
+
+    outcome = run_command_line(f'{sys.executable} -c "{code}"', tmp_path, 60)
+
+    assert outcome.output_tail == "\u00e4\n"
+
+
 @pytest.mark.parametrize(
     ("command", "reason"),
     [("echo 'open", "could not parse"), ("   ", "empty command"), ("/nonexistent/program", "No such file")],

@@ -679,6 +679,16 @@ def test_a_failing_setup_keeps_the_worktree_and_names_command_status_and_output(
     assert gitops.current_branch(_wt(project)) == f"item/{ITEM}"
 
 
+def test_a_failing_setup_with_non_utf8_output_names_status_and_the_escaped_output(project):
+    command = f"{sys.executable} -c 'import sys; sys.stdout.buffer.write(b\"bad \\xff\\n\"); sys.exit(7)'"
+
+    with pytest.raises(WorktreeSetupError) as caught:
+        prepare_item_worktree(project, ITEM, setup_command=command)
+
+    message = str(caught.value)
+    assert "exit status 7" in message and "bad \\xff" in message
+
+
 def test_a_failing_setup_without_output_names_only_command_and_status(project):
     command = f"{sys.executable} -c 'import sys; sys.exit(3)'"
 

@@ -5,6 +5,8 @@ exit criteria or the recipe's definition of done).
 import json
 import sys
 
+import pytest
+
 from ccpr.commands import context, gate_cmd, runs_cmd, steps_cmd
 from ccpr.engine import gitops, runs as runs_mod
 
@@ -286,6 +288,36 @@ def test_a_command_criterion_runs_exactly_once_per_gate_invocation(tmp_path):
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["verdict"] == "passed"
     assert counter.read_text(encoding="utf-8").splitlines() == ["run"]
+
+
+@pytest.mark.parametrize(("exit_status", "verdict"), [(0, "passed"), (1, "failed")])
+def test_a_command_criterion_with_non_utf8_output_gets_a_verdict_from_its_exit_status(tmp_path, exit_status, verdict):
+    script = tmp_path / "bad_output.py"
+    script.write_text(
+        f"import sys\nsys.stdout.buffer.write(b'bad \\xff\\n')\nsys.exit({exit_status})\n", encoding="utf-8"
+    )
+    config = (
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n"
+        f'commands:\n  badout: "{sys.executable} {script}"\n'
+    )
+    project_root = make_project(tmp_path, config=config)
+    manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            '  - type: manual\n    check: "the outcome is clear"', "  - type: command\n    run: badout"
+        ),
+        encoding="utf-8",
+    )
+    _start_and_reach_triage_gate(project_root)
+
+    result = run_ccpr(project_root, "gate", "--json")
+
+    assert "unexpected" not in result.stderr
+    report = json.loads(result.stdout)
+    assert report["verdict"] == verdict
+    if exit_status:
+        [criterion] = [c for c in report["criteria"] if c["id"] != "unchanged"]
+        assert "bad \\xff" in criterion["detail"]
 
 
 def _add_pathless_artifact_criterion_to_triage(project_root):
