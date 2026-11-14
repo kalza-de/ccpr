@@ -1,0 +1,174 @@
+"""`ccpr inbox note <id> <text>`: a dated note appended to an open entry's body."""
+
+import json
+import re
+from datetime import date
+
+from _cli_engine_test_helpers import git, make_project, run_ccpr
+
+_ENTRY = """\
+---
+timestamp: "2026-01-01T00:00:00+00:00"
+source:
+  agent: dev
+kind: bug
+severity: low
+location: some/file.py:10
+summary: a small finding outside the assignment
+---
+Details go here.
+"""
+TODAY = date.today().isoformat()
+
+
+def _ingest_one_entry(project_root, content=_ENTRY):
+    incoming = project_root / ".ccpr-state" / "inbox" / "incoming" / "finding-1.md"
+    incoming.parent.mkdir(parents=True, exist_ok=True)
+    incoming.write_text(content, encoding="utf-8")
+    run_ccpr(project_root, "inbox", "ingest")
+    [entry] = json.loads(run_ccpr(project_root, "inbox", "--json").stdout)["entries"]
+    return entry["fingerprint"]
+
+
+def _entry_path(project_root, entry_id):
+    return project_root / ".ccpr-state" / "inbox" / "entries" / f"{entry_id}.md"
+
+
+def test_a_note_is_appended_under_a_notes_heading_and_the_rest_stays_byte_for_byte(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+    before = _entry_path(project_root, entry_id).read_text(encoding="utf-8")
+
+    result = run_ccpr(project_root, "inbox", "note", entry_id, "location is\n  really  other/file.py")
+
+    assert result.returncode == 0, result.stderr
+    after = _entry_path(project_root, entry_id).read_text(encoding="utf-8")
+    assert after == before + f"\n## Notes\n\n- {TODAY}: location is really other/file.py\n"
+
+
+def test_a_second_note_goes_under_the_same_heading(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+
+    run_ccpr(project_root, "inbox", "note", entry_id, "first")
+    run_ccpr(project_root, "inbox", "note", entry_id, "second")
+
+    after = _entry_path(project_root, entry_id).read_text(encoding="utf-8")
+    assert after.endswith(f"Details go here.\n\n## Notes\n\n- {TODAY}: first\n- {TODAY}: second\n")
+    assert after.count("## Notes") == 1
+
+
+def test_a_crlf_entry_keeps_its_frontmatter_and_body_bytes(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+    path = _entry_path(project_root, entry_id)
+    crlf = path.read_bytes().replace(b"\n", b"\r\n")
+    path.write_bytes(crlf)
+
+    result = run_ccpr(project_root, "inbox", "note", entry_id, "hello")
+
+    assert result.returncode == 0, result.stderr
+    assert path.read_bytes() == crlf + f"\r\n## Notes\r\n\r\n- {TODAY}: hello\r\n".encode()
+
+
+def test_the_note_is_committed_by_the_engine_and_changes_no_state(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+    listed = run_ccpr(project_root, "inbox", "--all", "--json").stdout
+    before = json.loads(listed)["entries"][0]
+
+    result = run_ccpr(project_root, "inbox", "note", entry_id, "a note")
+
+    assert result.returncode == 0, result.stderr
+    assert git(project_root, "log", "-1", "--format=%s").strip() == f"chore(ccpr): inbox {entry_id} note"
+    assert git(project_root, "status", "--porcelain").strip() == ""
+    after = json.loads(run_ccpr(project_root, "inbox", "--all", "--json").stdout)["entries"][0]
+    assert {k: v for k, v in after.items() if k != "notes"} == {k: v for k, v in before.items() if k != "notes"}
+    check = run_ccpr(project_root, "check", f".ccpr-state/inbox/entries/{entry_id}.md")
+    assert check.returncode == 0, check.stdout + check.stderr
+
+
+def test_a_new_finding_with_the_same_kind_location_and_summary_is_still_a_duplicate(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+    run_ccpr(project_root, "inbox", "note", entry_id, "a note")
+
+    entry_id_again = _ingest_one_entry(project_root)
+
+    assert entry_id_again == entry_id
+    text = _entry_path(project_root, entry_id).read_text(encoding="utf-8")
+    assert "occurrences: 2" in text
+    assert text.endswith(f"## Notes\n\n- {TODAY}: a note\n")
+
+
+def test_a_note_on_an_unknown_id_is_refused_naming_the_listing_and_writes_nothing(tmp_path):
+    project_root = make_project(tmp_path)
+    _ingest_one_entry(project_root)
+    head = git(project_root, "rev-parse", "HEAD")
+
+    result = run_ccpr(project_root, "inbox", "note", "0" * 16, "text")
+
+    assert result.returncode == 1
+    assert "no inbox entry" in result.stderr
+    assert "`ccpr inbox`" in result.stderr
+    assert git(project_root, "rev-parse", "HEAD") == head
+
+
+def test_a_note_on_a_resolved_entry_is_refused_naming_a_new_entry_and_writes_nothing(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+    run_ccpr(project_root, "inbox", "resolve", entry_id, "--ref", "IC-1")
+    before = _entry_path(project_root, entry_id).read_bytes()
+    head = git(project_root, "rev-parse", "HEAD")
+
+    result = run_ccpr(project_root, "inbox", "note", entry_id, "text")
+
+    assert result.returncode == 1
+    assert "resolved entries are final" in result.stderr
+    assert "incoming/" in result.stderr
+    assert _entry_path(project_root, entry_id).read_bytes() == before
+    assert git(project_root, "rev-parse", "HEAD") == head
+
+
+def test_an_empty_note_is_a_usage_error_and_an_over_long_one_an_engine_error(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+    before = _entry_path(project_root, entry_id).read_bytes()
+
+    empty = run_ccpr(project_root, "inbox", "note", entry_id, "  \n ")
+    too_long = run_ccpr(project_root, "inbox", "note", entry_id, "x" * 2001)
+
+    assert empty.returncode == 2
+    assert too_long.returncode == 1
+    assert "2001 characters" in too_long.stderr
+    assert _entry_path(project_root, entry_id).read_bytes() == before
+
+
+def test_the_listing_shows_the_notes_plain_and_in_json_and_an_entry_without_notes_is_unchanged(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+    plain_before = run_ccpr(project_root, "inbox").stdout
+    json_before = json.loads(run_ccpr(project_root, "inbox", "--json").stdout)
+    assert "notes" not in json_before["entries"][0]
+
+    run_ccpr(project_root, "inbox", "note", entry_id, "first")
+    run_ccpr(project_root, "inbox", "note", entry_id, "second")
+
+    plain = run_ccpr(project_root, "inbox").stdout
+    assert plain.startswith(plain_before.rstrip("\n") + "\n")
+    assert re.search(rf"^    - {TODAY}: first\n    - {TODAY}: second\n$", plain, re.MULTILINE)
+    notes = json.loads(run_ccpr(project_root, "inbox", "--json").stdout)["entries"][0]["notes"]
+    assert notes == [f"- {TODAY}: first", f"- {TODAY}: second"]
+
+
+def test_an_entry_with_no_body_and_no_final_newline_gets_its_heading_on_a_line_of_its_own(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+    path = _entry_path(project_root, entry_id)
+    frontmatter_only = path.read_text(encoding="utf-8").split("Details go here.")[0].rstrip("\n")
+    path.write_text(frontmatter_only, encoding="utf-8")
+
+    result = run_ccpr(project_root, "inbox", "note", entry_id, "hello")
+
+    assert result.returncode == 0, result.stderr
+    assert path.read_text(encoding="utf-8") == f"{frontmatter_only}\n## Notes\n\n- {TODAY}: hello\n"

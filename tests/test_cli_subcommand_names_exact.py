@@ -9,7 +9,7 @@ from ccpr import cli
 
 GROUPS = {
     "config": ["detect", "write", "show", "propose-mappings", "pin-version", "permission-mode"],
-    "inbox": ["ingest", "mark-seen", "resolve"],
+    "inbox": ["ingest", "mark-seen", "note", "resolve"],
     "runs": ["start", "select", "bind", "abandon"],
     "sprint": ["start", "list", "run", "next-item"],
     "item": ["add", "show", "list", "set", "ask", "note", "resolve", "accept", "reject"],

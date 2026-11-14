@@ -248,6 +248,7 @@ def test_the_last_of_repeated_project_flags_is_the_one_checked_like_argparse_doe
         (["milestone", "add"], False),
         (["inbox", "mark-seen"], True),
         (["inbox", "ingest"], False),
+        (["inbox", "note", "x", "text"], False),
         (["config", "detect"], True),
         (["config", "propose-mappings"], True),
         (["init"], False),

@@ -32,7 +32,7 @@ into place (`os.link`), so an entry path never holds a partial file; racing
 Commits: `ingest()` commits everything uncommitted under `entries/` and
 `rejected/` in one commit, leftovers of an earlier failed commit included, plus
 the tracked `incoming/` files it removed (`incoming/` itself holds agent-written,
-git-ignored files, see `install.layout`); `set_status()` commits its entry. `mark_seen()` is local (git common
+git-ignored files, see `install.layout`); `set_status()` and `add_note()` commit their entry. `mark_seen()` is local (git common
 dir) and never committed.
 """
 
@@ -40,6 +40,7 @@ from ..errors import EngineError
 import dataclasses
 import hashlib
 import os
+import re
 import stat
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -54,7 +55,7 @@ from ..schema.inbox import ENTRY_ID_RE, FINGERPRINT_LENGTH, SUMMARY_MAX_LENGTH, 
 from ..schema.loader import dump_dataclass
 from .. import atomic
 from ..text_safety import sanitize_for_terminal
-from . import gitops
+from . import gitops, itemflow
 
 INBOX_SUBDIR = Path(".ccpr-state") / "inbox"
 INCOMING_SUBDIR = INBOX_SUBDIR / "incoming"
@@ -683,3 +684,75 @@ def set_status(project_root, entry_id, status, *, reference=None, reason=None):
         lambda: gitops.commit_changes(project_root, [relative], f"chore(ccpr): inbox {entry_id} {status}"),
     )
     return updated
+
+
+_LINE_END_RE = re.compile(r"\r\n|\r|\n")
+
+
+def entry_notes(project_root, entry_id):
+    """The note lines (`- <date>: <text>`) under the `## Notes` heading of the
+    body of entry `entry_id`, in order; empty if there are none or the entry
+    does not load.
+    """
+    result = document.load_inbox_entry_document(_entry_path(project_root, entry_id))
+    if not result.ok:
+        return []
+    return itemflow.section_entries(result.body or "", itemflow.NOTES_HEADING)
+
+
+def add_note(project_root, entry_id, text, *, today=None):
+    """Append a dated note to the open entry `entry_id` and commit it.
+
+    The note goes under a `## Notes` heading at the end of the body (created
+    by the first note). The frontmatter and the earlier body stay byte for
+    byte: nothing is re-rendered, so the fingerprint, validity and status do
+    not change. Raises `EntryNotFoundError` for an unknown id and
+    `InboxEntryError` for a resolved or invalid entry; the note text is
+    checked like `ccpr item note` (`WorkItemValidationError`). Nothing is
+    written on a refusal.
+    """
+    try:
+        ccpr_paths.verify_state_dir(project_root, "inbox", "entries")
+    except ccpr_paths.UnsafeStatePathError as exc:
+        raise InboxEntryError(str(exc)) from exc
+
+    path = _entry_path(project_root, entry_id)
+    if not path.is_file():
+        raise EntryNotFoundError(f"no inbox entry {entry_id!r} -- list the open ids with `ccpr inbox`")
+
+    result = document.load_markdown_document(path, InboxEntry, no_follow_symlink=True)
+    if not result.ok:
+        details = "; ".join(issue.format() for issue in result.issues)
+        raise InboxEntryError(f"entry {entry_id!r} is invalid on disk: {details}")
+    if result.document.status != "open":
+        raise InboxEntryError(
+            f"entry {entry_id!r} is already {result.document.status}; resolved entries are final -- "
+            "file a new entry in `.ccpr-state/inbox/incoming/` instead"
+        )
+
+    note = itemflow._entry(text, "the note", today)
+    raw = saferead.read_text(path)
+    body_start = _body_offset(raw, result.body or "")
+    head, body = raw[:body_start], raw[body_start:]
+    if head and not _LINE_END_RE.search(head[-1]):
+        head += "\n"  # a closing fence with no line end after it
+    updated = head + itemflow._append_to_section(body, itemflow.NOTES_HEADING, note)
+
+    relative = path.relative_to(project_root).as_posix()
+    atomic.write_atomic_then(
+        path,
+        updated,
+        lambda: gitops.commit_changes(project_root, [relative], f"chore(ccpr): inbox {entry_id} note"),
+    )
+
+
+def _body_offset(raw, body):
+    """Where in `raw` (any line endings) the loaded `body` starts. A loaded body
+    has its line endings normalised to `\\n`, so count its lines from the end.
+    """
+    if not body:
+        return len(raw)
+    body_line_ends = len(_LINE_END_RE.findall(body.replace("\r", "")))
+    ends = list(_LINE_END_RE.finditer(raw))
+    head_ends = len(ends) - body_line_ends
+    return ends[head_ends - 1].end() if head_ends > 0 else 0

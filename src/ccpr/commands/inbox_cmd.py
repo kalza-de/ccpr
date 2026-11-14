@@ -1,7 +1,7 @@
-"""`ccpr inbox` (read-only), `ccpr inbox ingest`, `ccpr inbox mark-seen` and
-`ccpr inbox resolve` -- the drop zone for findings an agent makes outside its
-own assignment (see `ccpr.engine.inbox`). Only `ingest`, `mark-seen` and
-`resolve` write. The inbox is
+"""`ccpr inbox` (read-only), `ccpr inbox ingest`, `ccpr inbox mark-seen`,
+`ccpr inbox note` and `ccpr inbox resolve` -- the drop zone for findings an agent
+makes outside its own assignment (see `ccpr.engine.inbox`). Only `ingest`,
+`mark-seen`, `note` and `resolve` write. The inbox is
 project-wide, so no run selection is needed.
 """
 
@@ -40,8 +40,16 @@ def _run_show(args):
     status_filter = None if args.all else "open"
     entries = inbox_mod.list_entries(ctx.project_root, status=status_filter)
 
+    notes = {e.fingerprint: inbox_mod.entry_notes(ctx.project_root, e.fingerprint) for e in entries}
+
     if args.json:
-        print(json.dumps({"counts": counts, "entries": [dataclasses.asdict(e) for e in entries]}, indent=2))
+        payload = []
+        for entry in entries:
+            item = dataclasses.asdict(entry)
+            if notes[entry.fingerprint]:
+                item["notes"] = notes[entry.fingerprint]
+            payload.append(item)
+        print(json.dumps({"counts": counts, "entries": payload}, indent=2))
     else:
         print(f"inbox: open={counts['open']} high={counts['high']} new={counts['new']}")
         if warning := inbox_mod.unreadable_notice(counts):
@@ -53,6 +61,34 @@ def _run_show(args):
         for entry in entries:
             line = f"  [{entry.severity}] {entry.kind} {entry.location}: {entry.summary} ({entry.status})"
             print(sanitize_for_terminal(line))
+            for note in notes[entry.fingerprint]:
+                print(sanitize_for_terminal(f"    {note}"))
+
+    return context.EXIT_OK
+
+
+def _configure_note(parser):
+    context.add_global_flags(parser)
+    parser.add_argument("entry_id", help="the entry id, as listed by `ccpr inbox --json` (`fingerprint`)")
+    parser.add_argument("text", help="the note, folded to one line")
+
+
+def _run_note(args):
+    if not args.text.strip():
+        raise context.UsageError("the note must not be empty")
+
+    ctx = context.build_context(project=args.project)
+
+    inbox_mod.add_note(ctx.project_root, args.entry_id, args.text)
+
+    if args.json:
+        print(
+            json.dumps(
+                {"entry": args.entry_id, "notes": inbox_mod.entry_notes(ctx.project_root, args.entry_id)}, indent=2
+            )
+        )
+    else:
+        print(sanitize_for_terminal(f"inbox: {args.entry_id} note added"))
 
     return context.EXIT_OK
 
@@ -143,6 +179,12 @@ SUBCOMMANDS = (
         "record that the inbox was looked at (a local marker, not committed)",
         context.add_global_flags,
         _run_mark_seen,
+    ),
+    context.Subcommand(
+        "note",
+        "append a dated note to an open entry; the engine commits it",
+        _configure_note,
+        _run_note,
     ),
     context.Subcommand(
         "resolve",
