@@ -108,8 +108,8 @@ TEXT_CLAIMS = [
     (CHECK_MANIFEST, "- `check` (`code-reviewer`) returns one verdict with evidence per item."),
     (CHECK_MANIFEST, "One reviewer takes one batch, and the reviewers run in parallel."),
     (CHECK_MANIFEST, "The orchestrator compares the verdicts with the kept items:"),
-    (CHECK_MANIFEST, "an item without a verdict gets one re-check,"),
-    (CHECK_MANIFEST, "and if that gives none it is recorded as `DECISION`."),
+    (CHECK_MANIFEST, "an item without a verdict, or with a verdict without evidence for a claim, gets one re-check,"),
+    (CHECK_MANIFEST, "and if that again gives no verdict or no evidence it is recorded as `DECISION`."),
     (
         CHECK_MANIFEST,
         "- `confirm` (`code-reviewer`) checks every item proposed for closing a second time, without seeing the first verdict.",
@@ -119,9 +119,9 @@ TEXT_CLAIMS = [
     (CHECK_MANIFEST, "The orchestrator compares the second verdicts with the items sent to confirm:"),
     (
         CHECK_MANIFEST,
-        "an item without a second verdict gets one re-check by a new reviewer that took part in neither `check` nor the first `confirm` round,",
+        "an item without a second verdict, or with a second verdict without evidence for a claim, gets one re-check by a new reviewer that took part in neither `check` nor the first `confirm` round,",
     ),
-    (CHECK_MANIFEST, "and if that gives none the second verdict is recorded as `DECISION`."),
+    (CHECK_MANIFEST, "and if that again gives no verdict or no evidence the second verdict is recorded as `DECISION`."),
     (CHECK_MANIFEST, "`code-reviewer` has no shell and writes no file, by instruction."),
     (CHECK_MANIFEST, "The orchestrator therefore writes the item bodies and the git evidence"),
     (CHECK_MANIFEST, "records the returned verdicts in a file outside the project."),
@@ -149,6 +149,11 @@ TEXT_CLAIMS = [
     (
         CHECK_MANIFEST,
         "Only if the re-check also gives no evidenced verdict is it recorded as `DECISION`, with the reason `no evidence after a re-check`.",
+    ),
+    (CHECK_MANIFEST, "An item gets at most one re-check, whatever its cause."),
+    (
+        CHECK_MANIFEST,
+        "The re-check reviewer gets the same briefing and constraints as the first round, for that item only, and is not shown the first verdict.",
     ),
     (COLLECT, "Collect the items to check."),
     (COLLECT, "Performed by the orchestrator directly."),
@@ -223,6 +228,8 @@ TEXT_CLAIMS = [
     (CHECK, "4. For `PARTLY`, name the points that remain."),
     (CHECK, "5. For `DECISION`, name the decision a human must take."),
     (CHECK, "6. If the code cannot settle a claim, the verdict is `DECISION`."),
+    (CHECK, "`DECISION` means a human must decide;"),
+    (CHECK, "a verdict without evidence is not `DECISION` by itself, it gets the re-check of the orchestrator."),
     (CHECK, "7. Report an open decision or a note in the item text that it waits for a person, whatever the verdict."),
     (CHECK, "Also give each the path of `all-items.md`."),
     (CHECK, "8. For the state of an item that the item file names in `depends_on` or in its text,"),
@@ -250,6 +257,15 @@ TEXT_CLAIMS = [
     (
         CHECK,
         "If that gives no evidenced verdict either, record the item as `DECISION` with the reason `no evidence after a re-check`.",
+    ),
+    (CHECK, "An item gets at most one re-check, whatever its cause, a missing verdict or a verdict without evidence."),
+    (
+        CHECK,
+        "A re-check that again returns no verdict or no evidence makes the item `DECISION`, and there is never a second re-check.",
+    ),
+    (
+        CHECK,
+        "The re-check reviewer is a new `code-reviewer` with the same briefing and constraints as the first round, for that item only, and is not shown the first verdict, so that its answer is independent.",
     ),
     (CHECK, "4. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself."),
     (CHECK, "5. An item recorded as `DECISION` is collected for the end;"),
@@ -301,6 +317,18 @@ TEXT_CLAIMS = [
     (
         CONFIRM,
         "If that gives no evidenced verdict either, record the second verdict as `DECISION` with the reason `no evidence after a re-check`.",
+    ),
+    (
+        CONFIRM,
+        "An item gets at most one re-check, whatever its cause, a missing second verdict or a second verdict without evidence.",
+    ),
+    (
+        CONFIRM,
+        "A re-check that again returns no verdict or no evidence makes the second verdict `DECISION`, and there is never a second re-check.",
+    ),
+    (
+        CONFIRM,
+        "The re-check reviewer is a new `code-reviewer` with the same briefing and constraints as the first `confirm` round, for that item only, and is not shown the first verdict, so that its answer is independent.",
     ),
     (CONFIRM, "4. If both verdicts are the same closing verdict, the item is proposed for closing."),
     (CONFIRM, "5. If the verdicts differ in any way, the item is collected for the end."),
