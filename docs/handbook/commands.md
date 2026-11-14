@@ -1252,8 +1252,9 @@ A session may also read, and only read, the directories the recipe steps come
 from when they lie outside the project (the ccpr data directory,
 `recipe_sources` entries) and, for a directory reached through a symlink, the
 link path as well as its target.
-The runner puts the bin directory of its own install first on `PATH` for its sessions, so hooks and agents use that
-install. When no `ccpr` sits there, it warns before the first session and goes on.
+The session hooks run the `ccpr` that is first on `PATH`; the runner leaves `PATH` unchanged. When that is not the
+runner's own install (none on `PATH`, none beside the interpreter, or a different one), it warns before the first
+session and goes on; start `ccpr sprint run` from the install that is first on `PATH`.
 The runner changes project state in one way only: when
 a session ends without a result it parks the item with the same engine call as
 `ccpr item ask` (question under `## Open Questions`, item back to `open`). It

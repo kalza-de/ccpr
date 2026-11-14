@@ -13,15 +13,25 @@ def _session_paragraph():
     return " ".join(text[text.index(ANCHOR) :].split("\n\n")[0].split())
 
 
-def test_the_runner_puts_the_bin_directory_of_its_own_install_first_on_path_for_its_sessions():
-    assert "puts the bin directory of its own install first on `PATH` for its sessions" in _session_paragraph()
+def test_the_session_hooks_run_the_ccpr_that_is_first_on_path():
+    assert "The session hooks run the `ccpr` that is first on `PATH`" in _session_paragraph()
 
 
-def test_hooks_and_agents_of_a_session_use_the_runners_ccpr_install():
-    assert "so hooks and agents use that install" in _session_paragraph()
+def test_the_runner_leaves_path_unchanged():
+    assert "the runner leaves `PATH` unchanged" in _session_paragraph()
 
 
-def test_the_runner_warns_before_the_first_session_when_no_ccpr_sits_in_that_directory_and_goes_on():
-    paragraph = _session_paragraph()
-    assert "When no `ccpr` sits there, it warns before the first session" in paragraph
-    assert "and goes on." in paragraph
+def test_the_runner_warns_when_the_ccpr_on_path_is_not_its_own_install():
+    assert "When that is not the runner's own install" in _session_paragraph()
+
+
+def test_the_warning_covers_no_ccpr_on_path_none_beside_the_interpreter_and_a_different_one():
+    assert "(none on `PATH`, none beside the interpreter, or a different one)" in _session_paragraph()
+
+
+def test_the_warning_comes_before_the_first_session_and_the_runner_goes_on():
+    assert "it warns before the first session and goes on;" in _session_paragraph()
+
+
+def test_the_way_out_is_to_start_the_runner_from_the_install_first_on_path():
+    assert "start `ccpr sprint run` from the install that is first on `PATH`." in _session_paragraph()
