@@ -1,0 +1,86 @@
+"""A human may overrule a Critical review finding: the orchestrator asks, the answer is recorded verbatim in the
+briefing and in the review report, and `address-findings` leaves a Critical unfixed only on that recorded answer.
+Each sentence is pinned by presence only (flattened whitespace, exactly once).
+"""
+
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+PHASE = ROOT / "src" / "ccpr" / "data" / "phases" / "review"
+REVIEW = PHASE / "review.md"
+ADDRESS = PHASE / "address-findings.md"
+MANIFEST = PHASE / "manifest.md"
+HANDBOOK = ROOT / "docs" / "handbook" / "recipes" / "bugfix.md"
+
+
+def _flat(path):
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+REVIEW_CLAIMS = [
+    # the question: only for a Critical, names the finding by location and summary, fixed choices
+    "3. If the report's `### Critical` section lists a finding, ask the human, once per Critical finding, whether it "
+    "is left unfixed. The question names the finding by its location and summary and offers the choices "
+    '"fix it" and "leave it unfixed".',
+    # without the answer a Critical is fixed as before
+    "Only the human's explicit answer to leave it unfixed overrules a Critical finding; with no question asked, no "
+    "answer, or the answer to fix it, the finding is fixed in `address-findings` as before.",
+    # where the reason is recorded
+    "Record the human's reason verbatim in two places: append it to `docs/reviews/<run>-review.md` after the "
+    "reviewer's report, under a `### Human decisions` heading that names the finding, so the review gate's judges "
+    "see it, and put the finding and the reason in the briefing of `address-findings`.",
+]
+
+ADDRESS_CLAIMS = [
+    "A Critical finding is left unfixed only when the briefing of this step carries the human's recorded answer to "
+    "leave that finding unfixed, with the reason verbatim.",
+    "Your own disagreement with a Critical finding does not leave it unfixed.",
+    "b. A Critical finding is left unfixed only if the briefing of this step carries the human's recorded answer to "
+    'leave that very finding unfixed, with the reason verbatim. Then put the finding, the words "left unfixed on the '
+    "human's decision\" and the reason verbatim into this step's result (there is no commit for it) and go on to "
+    "the next finding. Without that answer for it in the briefing, the Critical is fixed like any other finding "
+    "below.",
+]
+
+MANIFEST_CLAIMS = [
+    "## A Critical finding the human overruled",
+    "A Critical finding that the report's `### Human decisions` section records as left unfixed on the human's "
+    "explicit answer, with the reason verbatim, counts as resolved for `exit[1]`; the criterion text does not "
+    "change. The orchestrator hands the fresh judge the whole report, that section included, and says so. A "
+    "Critical finding without such a record that the diff still shows is unresolved.",
+]
+
+HANDBOOK_CLAIMS = [
+    "A human may overrule a Critical finding. The orchestrator asks, naming the finding by its location and "
+    "summary, whether it is left unfixed. Only the human's explicit answer to leave it unfixed skips it; the "
+    "reason is recorded verbatim in the briefing of the `senior-developer` and in the report under "
+    "`### Human decisions`, and the `senior-developer` states it in the step result. Without that answer the "
+    "Critical finding is fixed as before, and a Critical finding recorded as overruled counts as resolved for "
+    "the gate's check.",
+]
+
+
+@pytest.mark.parametrize("claim", REVIEW_CLAIMS)
+def test_review_step_says(claim):
+    assert _flat(REVIEW).count(claim) == 1
+
+
+@pytest.mark.parametrize("claim", ADDRESS_CLAIMS)
+def test_address_findings_says(claim):
+    assert _flat(ADDRESS).count(claim) == 1
+
+
+@pytest.mark.parametrize("claim", MANIFEST_CLAIMS)
+def test_review_manifest_says(claim):
+    assert _flat(MANIFEST).count(claim) == 1
+
+
+@pytest.mark.parametrize("claim", HANDBOOK_CLAIMS)
+def test_handbook_says(claim):
+    assert _flat(HANDBOOK).count(claim) == 1
+
+
+def test_the_old_silent_disagreement_wording_no_longer_lets_a_critical_be_skipped():
+    assert "Disagree with a finding? Say so and explain why instead of silently skipping it." not in _flat(ADDRESS)

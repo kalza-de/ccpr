@@ -121,6 +121,15 @@ it has no shell, so the orchestrator hands over the commit messages
 (`git log`) next to the diff. No constitution file: the criterion passes
 (plain text in the `check`, criteria have no conditional form).
 
+## A Critical finding the human overruled
+
+A Critical finding that the report's `### Human decisions` section records as
+left unfixed on the human's explicit answer, with the reason verbatim, counts
+as resolved for `exit[1]`; the criterion text does not change. The
+orchestrator hands the fresh judge the whole report, that section included,
+and says so. A Critical finding without such a record that the diff still
+shows is unresolved.
+
 ## Why not `read_only`, and why a second step instead of a gate retry
 
 An earlier design considered keeping this phase `read_only: true`

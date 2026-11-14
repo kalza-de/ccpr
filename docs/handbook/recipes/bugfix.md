@@ -150,6 +150,15 @@ Two steps, then the gate.
 
 The step order does not depend on the verdict; the gate decides.
 
+A human may overrule a Critical finding. The orchestrator asks, naming the
+finding by its location and summary, whether it is left unfixed. Only the
+human's explicit answer to leave it unfixed skips it; the reason is recorded
+verbatim in the briefing of the `senior-developer` and in the report under
+`### Human decisions`, and the `senior-developer` states it in the step
+result. Without that answer the Critical finding is fixed as before, and a
+Critical finding recorded as overruled counts as resolved for the gate's
+check.
+
 The gate checks three things:
 
 - the report has its four sections (checked by the engine);

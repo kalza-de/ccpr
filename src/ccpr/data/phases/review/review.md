@@ -66,6 +66,17 @@ Orchestrator, once the report comes back:
 2. File any `Out-of-scope findings` the report lists under
    `.ccpr-state/inbox/incoming/` yourself -- `code-reviewer` never
    writes there directly.
+3. If the report's `### Critical` section lists a finding, ask the human,
+   once per Critical finding, whether it is left unfixed. The question names
+   the finding by its location and summary and offers the choices "fix it"
+   and "leave it unfixed". Only the human's explicit answer to leave it
+   unfixed overrules a Critical finding; with no question asked, no answer,
+   or the answer to fix it, the finding is fixed in `address-findings` as
+   before. Record the human's reason verbatim in two places: append it to
+   `docs/reviews/<run>-review.md` after the reviewer's report, under a
+   `### Human decisions` heading that names the finding, so the review gate's
+   judges see it, and put the finding and the reason in the briefing of
+   `address-findings`.
 
 The phase's constitution criterion (exit[2]) is judged later by a fresh
 `code-reviewer` with no shell: at gate time, brief it with the diff and the
