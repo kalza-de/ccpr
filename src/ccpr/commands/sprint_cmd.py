@@ -219,7 +219,9 @@ def _choose_sprint_run(ctx, explicit_run_id):
         return explicit_run_id
     found = runs_mod.list_open(ctx.project_root)
     if not found.runs:
-        return context.resolve_run_id(ctx, None)
+        if found.issues:
+            raise runs_mod.RunFileError(context.unloadable_run_files_message(found.issues))
+        raise context.NothingToDoError("no open run -- start one with `runs start <recipe>`")
     with_sprint = sorted(run_state.run for run_state in found.runs if run_state.sprint is not None)
     if len(with_sprint) == 1:
         return with_sprint[0]

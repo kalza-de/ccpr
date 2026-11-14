@@ -1217,6 +1217,23 @@ def test_without_an_open_run_a_run_file_that_does_not_load_is_named_with_exit_1(
     assert _calls(tmp_path) == []
 
 
+def test_without_an_open_run_a_session_binding_is_not_read(tmp_path):
+    project_root = _clean_project(tmp_path)
+    (project_root / ".ccpr-state" / "runs").mkdir(parents=True)
+    (project_root / ".ccpr-state" / "runs" / "broken-1234.md").write_text("no front matter", encoding="utf-8")
+    binding = _sessions_dir(project_root) / "human-session"
+    binding.parent.mkdir(parents=True, exist_ok=True)
+    binding.write_bytes(b"\xff\xfe not a run id")
+
+    result = _select_run(project_root, tmp_path, session_id="human-session")
+
+    assert result.returncode == 1, result.stderr
+    assert result.stderr.startswith("ccpr sprint: error: run file ")
+    assert "broken-1234.md is invalid" in result.stderr
+    assert binding.read_bytes() == b"\xff\xfe not a run id"
+    assert _calls(tmp_path) == []
+
+
 def test_run_flag_naming_the_run_without_a_sprint_wins_over_the_run_that_has_one(tmp_path):
     project_root, _sprint_run, sprintless_run, _item_id = _sprint_run_among_others(tmp_path)
 
