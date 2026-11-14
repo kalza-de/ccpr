@@ -737,6 +737,7 @@ def add_note(project_root, entry_id, text, *, today=None):
     if head and not _LINE_END_RE.search(head[-1]):
         head += "\n"  # a closing fence with no line end after it
     updated = head + itemflow._append_to_section(body, itemflow.NOTES_HEADING, note)
+    _require_note_would_show(entry_id, updated, note)
 
     relative = path.relative_to(project_root).as_posix()
     atomic.write_atomic_then(
@@ -744,6 +745,26 @@ def add_note(project_root, entry_id, text, *, today=None):
         updated,
         lambda: gitops.commit_changes(project_root, [relative], f"chore(ccpr): inbox {entry_id} note"),
     )
+
+
+def _require_note_would_show(entry_id, updated, note):
+    """Refuse, before anything is written, a note that makes the entry fail to
+    load or that the readers would not show (e.g. hidden by an unclosed code
+    fence in the body).
+    """
+    normalised = updated.replace("\r\n", "\n").replace("\r", "\n")  # as the file readers do
+    loaded = document.load_markdown_text(normalised, InboxEntry, file=f"{entry_id}.md")
+    if not loaded.ok:
+        raise InboxEntryError(
+            f"the note contains an invisible or control character, or would make entry {entry_id!r} invalid: "
+            + "; ".join(issue.format() for issue in loaded.issues)
+        )
+    shown = itemflow.section_entries(loaded.body or "", itemflow.NOTES_HEADING)
+    if not shown or shown[-1] != note:
+        raise InboxEntryError(
+            f"the entry body of {entry_id!r} has an unclosed code fence; the note would not be shown -- "
+            "repair the entry with the human"
+        )
 
 
 def _body_offset(raw, body):

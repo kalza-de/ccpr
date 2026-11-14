@@ -172,3 +172,39 @@ def test_an_entry_with_no_body_and_no_final_newline_gets_its_heading_on_a_line_o
 
     assert result.returncode == 0, result.stderr
     assert path.read_text(encoding="utf-8") == f"{frontmatter_only}\n## Notes\n\n- {TODAY}: hello\n"
+
+
+def _assert_note_refused_and_nothing_written(project_root, entry_id, note, expected_text):
+    path = _entry_path(project_root, entry_id)
+    bytes_before = path.read_bytes()
+    head_before = git(project_root, "rev-parse", "HEAD").strip()
+
+    result = run_ccpr(project_root, "inbox", "note", entry_id, note)
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert expected_text in result.stderr
+    assert path.read_bytes() == bytes_before
+    assert git(project_root, "rev-parse", "HEAD").strip() == head_before
+
+
+def test_a_note_with_a_zero_width_space_is_refused_and_nothing_is_written(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+
+    _assert_note_refused_and_nothing_written(project_root, entry_id, "hidden​word", "invisible or control character")
+
+
+def test_a_note_with_an_escape_character_is_refused_and_nothing_is_written(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root)
+
+    _assert_note_refused_and_nothing_written(
+        project_root, entry_id, "colour \x1b[31mred", "invisible or control character"
+    )
+
+
+def test_a_note_on_an_entry_with_an_unclosed_code_fence_is_refused_and_nothing_is_written(tmp_path):
+    project_root = make_project(tmp_path)
+    entry_id = _ingest_one_entry(project_root, _ENTRY + "```\nunfinished code\n")
+
+    _assert_note_refused_and_nothing_written(project_root, entry_id, "a note", "unclosed code fence")
