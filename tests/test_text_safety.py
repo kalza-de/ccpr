@@ -112,3 +112,19 @@ def test_both_sanitizers_remove_these_fixed_code_points(char):
 
     assert char not in sanitize_for_terminal(f"a{char}b")
     assert context._sanitize(f"a{char}b") == "ab"
+
+
+@pytest.mark.parametrize("multiline", [False, True])
+def test_a_surrogateescape_byte_is_shown_as_its_hex_escape(multiline):
+    result = sanitize_for_terminal("a\udcffb", multiline=multiline)
+
+    assert result == "a\\xffb"
+    result.encode("utf-8")
+
+
+@pytest.mark.parametrize("multiline", [False, True])
+def test_any_other_lone_surrogate_is_shown_as_a_unicode_escape(multiline):
+    result = sanitize_for_terminal("\ud800x\udc7f", multiline=multiline)
+
+    assert result == "\\ud800x\\udc7f"
+    result.encode("utf-8")
