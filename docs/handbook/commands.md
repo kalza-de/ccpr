@@ -1488,6 +1488,18 @@ orchestrator runs all four.
   on the same item at the same instant can lose one.
 - Commit (`files`): `chore(ccpr): item <id> set` for all four.
 
+### `ccpr item note`
+
+```
+ccpr item note [--json] <id> "<note>"
+```
+
+Appends `- <today>: <note>` to the very end of the item's text, after one blank
+line, in any state (also `done` and `wont-do`). The old text stays in front of
+it, except that its trailing newlines become exactly one; no field, state or
+section changes. The note is folded to one line, non-empty, at most 2000
+characters; otherwise nothing is written. Prints the updated item.
+
 ### `ccpr milestone`
 
 ```

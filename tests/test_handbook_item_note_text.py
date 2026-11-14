@@ -1,0 +1,38 @@
+"""Pins the `ccpr item note` section of docs/handbook/commands.md. The behaviour
+behind each claim is tested in test_engine_itemflow.py (test_note_*) and
+test_commands_workitem_cmd.py (test_item_note_*).
+"""
+
+from pathlib import Path
+
+COMMANDS = Path(__file__).resolve().parent.parent / "docs" / "handbook" / "commands.md"
+
+
+def _section():
+    text = COMMANDS.read_text(encoding="utf-8")
+    start = text.index("### `ccpr item note`\n")
+    end = text.index("### `ccpr milestone`\n")
+    return " ".join(text[start:end].split())
+
+
+PINNED = (
+    'ccpr item note [--json] <id> "<note>"',  # test_item_note_appends_the_note_and_keeps_the_state
+    "Appends `- <today>: <note>` to the very end of the item's text, after one blank line,",
+    "in any state (also `done` and `wont-do`).",  # test_note_works_on_a_done_item_and_an_item_in_no_sprint
+    "The old text stays in front of it, except that its trailing newlines become exactly one;",
+    "no field, state or section changes.",  # test_note_changes_no_field
+    "The note is folded to one line, non-empty, at most 2000 characters; otherwise nothing is written.",
+    "Prints the updated item.",  # test_item_note_prints_the_item_without_json
+)
+
+
+def test_the_item_note_section_holds_every_pinned_sentence():
+    section = _section()
+    for sentence in PINNED:
+        assert sentence in section, sentence
+
+
+def test_the_item_note_limit_is_the_engine_limit():
+    from ccpr.engine import itemflow
+
+    assert itemflow.MAX_TEXT_LENGTH == 2000
