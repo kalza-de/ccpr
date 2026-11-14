@@ -36,4 +36,4 @@ Gives every work item that is not `done` or `wont-do` a verdict against the curr
 | `CURRENT` | Still fully valid | No state or text write, in the report |
 | `DECISION` | Code cannot settle it; names the decision a human must take | Collected for the end |
 
-A verdict without evidence for a claim counts as `DECISION`.
+A verdict without evidence for a claim gets one re-check by a new `code-reviewer` that took no part in that item before. Only if the re-check also gives no evidenced verdict is it recorded as `DECISION`, with the reason `no evidence after a re-check`.
