@@ -212,9 +212,8 @@ def _choose_sprint_run(ctx, explicit_run_id):
     """The run `ccpr sprint run` takes: `--run`, else the only open run that has a sprint.
 
     A session binding plays no role and none is written. Several such runs are a usage
-    error. Without any, a lone open run is taken (its refusal is today's), several are
-    refused naming them (exit 1); without an open run the refusal is the one of every run
-    command.
+    error. Without any, open runs are refused like a run without a sprint (exit 1); without
+    an open run the refusal is the one of every run command.
     """
     if explicit_run_id:
         return explicit_run_id
@@ -228,8 +227,6 @@ def _choose_sprint_run(ctx, explicit_run_id):
         raise context.UsageError(
             f"several open runs have a sprint ({', '.join(with_sprint)}) -- pass --run <id> to pick one"
         )
-    if len(found.runs) == 1:
-        return found.runs[0].run
     message = (
         f"none of the open runs ({', '.join(sorted(run_state.run for run_state in found.runs))}) has a sprint "
         "for this iteration -- run `ccpr sprint start` first, or pass --run <id>"
