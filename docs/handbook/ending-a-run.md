@@ -384,7 +384,8 @@ After the item's state is set, a close writes into the body of the bound work it
 writes nothing, and neither does a `handoff:` outcome.
 
 - A definition of done that passes (`ccpr gate`) ticks every open acceptance box: a line whose first non-blank characters
-  are `- [ ]` or `* [ ]` becomes `- [x]` or `* [x]`, and no other character of the body changes.
+  are `- [ ]` or `* [ ]` becomes `- [x]` or `* [x]`, and no other character of the body changes. The match is line based, so it ticks such lines in every section and
+  inside code fences.
 - It then appends the close note as `ccpr item note` does (`- <today>: <text>`, under a new `## Notes` heading when the
   last heading is a managed section): `Closed by run <run id>: definition of done passed; review report
   docs/reviews/<run id>-review.md.` The review report clause is left out when that file does not exist in the project.
@@ -395,6 +396,15 @@ writes nothing, and neither does a `handoff:` outcome.
 - If writing the body fails, the run is closed anyway and the error says `closed, but writing the close note into work item`
   and names `ccpr item note <id> '<note>'` to run from the main session or a human terminal; when boxes were due, it
   also says to tick the acceptance boxes by hand. With the `files` provider the state and the body are two commits.
+- If setting the item's state fails, the run is closed as well and the error says `closed, but updating work item`
+  (`closed, but the commit of work item` when the files provider's commit failed). It names, in this order,
+  `ccpr item set <id> --state <state>`, then `ccpr item note <id> '<note>'` with the exact close note this close would
+  have written, and, only after a passed definition of done, that the acceptance boxes are to be ticked by hand: no
+  command ticks them, so edit the body and run `ccpr item set <id> --body-file <file>`. A `pass-with-conditions` whose
+  state mirror fails says the same and offers no gate retry, because the run is closed.
+- A close of a `files` provider item whose file has a dangling reference (an unknown `parent`, `milestone`, `sprint` or
+  `depends_on`) is refused before any write with `the work-item tracker is not reachable/usable: ...`; the run stays
+  open until the item file is repaired.
 
 ## 4. The sprint runner: interruption and stops
 
@@ -505,8 +515,9 @@ error (exit 2).
 | could not be committed ... run ccpr inbox ingest again | Run `ccpr inbox ingest` again |
 | the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |
 | was created, but marking work item / was updated, but marking work item | The repair in the message |
-| closed, but updating work item | Fix the tracker, then `ccpr item set <id> --state done` or `open` |
-| closed, but the commit of work item | Fix the cause the message names (e.g. a pre-commit hook), then `ccpr item set <id> --state done` or `open` |
+| closed, but updating work item | Fix the tracker, then run what the message names in order: `ccpr item set <id> --state done` or `open`, then `ccpr item note <id> '<note>'`; after a passed definition of done also tick the acceptance boxes by hand (3.6) |
+| closed, but the commit of work item | Fix the cause the message names (e.g. a pre-commit hook), then the same way out: `ccpr item set <id> --state done` or `open`, then `ccpr item note <id> '<note>'` (3.6) |
+| the work-item tracker is not reachable/usable | The run is still open: repair the item file (a dangling reference), then repeat the command (3.6) |
 | closed, but writing the close note into work item | Fix the cause, then `ccpr item note <id> '<note>'` as the message says (3.6) |
 | is closed on sprint/..., but checking out / closing the run on ... failed | `git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch; with an unloadable base copy also `ccpr item set <id> --state open` (3.3) |
 | the base branch ... no longer exists -- recreate it | Run the `git branch <base> <commit>` it names, then repeat the command (3.2.3) |

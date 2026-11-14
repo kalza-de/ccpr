@@ -45,7 +45,41 @@ PINNED = (
     # test_a_failed_body_write_without_ticking_does_not_mention_boxes
     "With the `files` provider the state and the body are two commits.",
     # test_with_the_files_provider_the_item_is_open_on_the_base_after_abort_and_abandon
+    "The match is line based, so it ticks such lines in every section and inside code fences.",
+    # test_a_passed_dod_ticks_the_boxes_and_notes_the_run_without_a_review_report
+    "If setting the item's state fails, the run is closed as well and the error says `closed, but updating work item`",
+    "(`closed, but the commit of work item` when the files provider's commit failed).",
+    # test_a_failed_item_commit_says_the_commit_failed_and_names_the_item_set_way_out
+    "It names, in this order, `ccpr item set <id> --state <state>`,",
+    "then `ccpr item note <id> '<note>'` with the exact close note this close would have written,",
+    # test_a_passed_dod_whose_mirror_fails_names_state_note_and_ticking, test_an_abort_whose_mirror_fails_names_state_and_note_but_no_ticking
+    "and, only after a passed definition of done, that the acceptance boxes are to be ticked by hand:",
+    "no command ticks them, so edit the body and run `ccpr item set <id> --body-file <file>`.",
+    # test_a_passed_dod_whose_mirror_fails_names_state_note_and_ticking (ticking), test_an_abort_whose_mirror_fails_names_state_and_note_but_no_ticking (none)
+    "A `pass-with-conditions` whose state mirror fails says the same and offers no gate retry, because the run is closed.",
+    # test_pass_with_conditions_whose_mirror_fails_says_the_run_is_closed_and_offers_no_gate_retry
+    "A close of a `files` provider item whose file has a dangling reference (an unknown `parent`, `milestone`, `sprint` or",
+    "`depends_on`) is refused before any write with `the work-item tracker is not reachable/usable: ...`;",
+    "the run stays open until the item file is repaired.",
+    # test_an_abandon_of_an_item_with_a_dangling_reference_is_refused_before_any_write_and_the_run_stays_open
 )
+
+
+def test_the_error_table_row_for_a_failed_state_mirror_names_the_whole_way_out():
+    text = " ".join(PAGE.read_text(encoding="utf-8").split())
+    assert (
+        "| closed, but updating work item | Fix the tracker, then run what the message names in order: "
+        "`ccpr item set <id> --state done` or `open`, then `ccpr item note <id> '<note>'`; "
+        "after a passed definition of done also tick the acceptance boxes by hand (3.6) |"
+    ) in text
+    assert (
+        "| closed, but the commit of work item | Fix the cause the message names (e.g. a pre-commit hook), then the "
+        "same way out: `ccpr item set <id> --state done` or `open`, then `ccpr item note <id> '<note>'` (3.6) |"
+    ) in text
+    assert (
+        "| the work-item tracker is not reachable/usable | The run is still open: repair the item file "
+        "(a dangling reference), then repeat the command (3.6) |"
+    ) in text
 
 
 def test_the_close_note_section_holds_every_pinned_sentence():

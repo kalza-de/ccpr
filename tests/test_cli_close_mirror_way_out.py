@@ -110,3 +110,21 @@ def test_the_item_note_command_of_the_message_runs_through_the_cli_and_lands_the
     assert result.returncode == 0, result.stderr
     body = run_ccpr(root, "item", "show", item, "--json").stdout
     assert f"Closed by run {run_id}: definition of done passed." in json.loads(body)["body"]
+
+
+def test_an_abandon_of_an_item_with_a_dangling_reference_is_refused_before_any_write_and_the_run_stays_open(
+    tmp_path, capsys, monkeypatch
+):
+    root = _project(tmp_path, setup=None)
+    item = _item(root)
+    run_id = json.loads(run_ccpr(root, "runs", "start", "with-dod", "--work-item", item, "--json").stdout)["run"]
+    [item_file] = (root / ".ccpr-state" / "workitems").glob(f"{item}*")
+    text = item_file.read_text(encoding="utf-8")
+    item_file.write_text(text.replace("\n---\n", "\nparent: wi-missing\n---\n", 1), encoding="utf-8")
+    use_copy_data(monkeypatch, root)
+
+    code = cli.main(["runs", "abandon", run_id, "--reason", "x", "--project", str(root)])
+
+    assert code == 1
+    assert "the work-item tracker is not reachable/usable: " in capsys.readouterr().err
+    assert not _closed(root, run_id)
