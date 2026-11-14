@@ -191,7 +191,9 @@ def test_a_note_with_a_zero_width_space_is_refused_and_nothing_is_written(tmp_pa
     project_root = make_project(tmp_path)
     entry_id = _ingest_one_entry(project_root)
 
-    _assert_note_refused_and_nothing_written(project_root, entry_id, "hidden​word", "invisible or control character")
+    _assert_note_refused_and_nothing_written(
+        project_root, entry_id, "hidden" + chr(0x200B) + "word", "invisible or control character"
+    )
 
 
 def test_a_note_with_an_escape_character_is_refused_and_nothing_is_written(tmp_path):
