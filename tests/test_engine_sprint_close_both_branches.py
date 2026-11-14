@@ -711,6 +711,7 @@ def test_a_tracker_failure_after_the_base_close_is_raised_last_with_its_way_out(
         _abandon(resolution, project, run_id)
 
     assert f"ccpr item set {item} --state open" in str(caught.value)
+    assert f"ccpr item note {item} 'Run {run_id} ended: abandoned.'" in str(caught.value)
     assert "tracker down" in str(caught.value)
     assert str(caught.value).endswith(
         f". The run is closed on {SPRINT_BRANCH} and {base!r}, and {base!r} is checked out now."
