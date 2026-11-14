@@ -60,6 +60,7 @@ with open(os.environ["FAKE_CLAUDE_LOG"], "a", encoding="utf-8") as log:
             {
                 "argv": argv,
                 "cwd": os.getcwd(),
+                "path": os.environ.get("PATH", ""),
                 "stdin": sys.stdin.read(),
             }
         )

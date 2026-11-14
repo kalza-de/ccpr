@@ -271,6 +271,17 @@ def _warn_when_project_is_untrusted(project_root):
     )
 
 
+def _warn_when_no_ccpr_beside_the_runner():
+    """The sessions get the runner's bin directory first on PATH only when it holds a `ccpr`."""
+    if sprintrun.runner_bin_dir_has_ccpr():
+        return
+    context.print_warning(
+        "ccpr sprint run",
+        "no ccpr beside this interpreter, so the session hooks may run another ccpr install than the runner; "
+        "run `ccpr sprint run` from the install that is first on PATH",
+    )
+
+
 def _run_run(args):
     if args.timeout <= 0:
         raise context.UsageError("--timeout must be positive")
@@ -280,6 +291,7 @@ def _run_run(args):
     runs_mod.refuse_when_run_cannot_continue(ctx.resolution, ctx.project_root, run_id)
     claude_bin = sprintrun.find_claude()
     _warn_when_project_is_untrusted(ctx.project_root)
+    _warn_when_no_ccpr_beside_the_runner()
     with _terminate_like_ctrl_c():
         result = sprintrun.run_sprint(
             ctx.resolution,

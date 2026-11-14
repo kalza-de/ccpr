@@ -1575,3 +1575,95 @@ def test_the_trust_warning_is_on_stderr_before_the_first_session_is_run(tmp_path
 
     assert len(stderr_when_the_runner_starts) == 1
     assert "has not trusted" in stderr_when_the_runner_starts[0]
+
+
+def _bin_dir_with_ccpr(tmp_path):
+    """A fake install's bin directory holding a `ccpr` file."""
+    bin_dir = tmp_path / "runner-install" / "bin"
+    bin_dir.mkdir(parents=True)
+    (bin_dir / "ccpr").write_text("#!/bin/sh\n", encoding="utf-8")
+    return bin_dir
+
+
+def test_the_session_env_puts_the_runners_bin_dir_with_a_ccpr_first_on_path(tmp_path, monkeypatch):
+    bin_dir = _bin_dir_with_ccpr(tmp_path)
+    monkeypatch.setattr(sys, "executable", str(bin_dir / "python"))
+
+    env = sprintrun.session_env({"PATH": "/usr/bin:/bin", "OTHER": "1"})
+
+    assert env == {"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "OTHER": "1"}
+
+
+def test_the_session_env_with_no_path_is_just_the_bin_dir(tmp_path, monkeypatch):
+    bin_dir = _bin_dir_with_ccpr(tmp_path)
+    monkeypatch.setattr(sys, "executable", str(bin_dir / "python"))
+
+    assert sprintrun.session_env({"OTHER": "1"}) == {"PATH": str(bin_dir), "OTHER": "1"}
+
+
+def test_the_session_env_is_unchanged_when_no_ccpr_sits_beside_the_interpreter(tmp_path, monkeypatch):
+    (tmp_path / "bin").mkdir()
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "bin" / "python"))
+
+    assert sprintrun.session_env({"PATH": "/usr/bin"}) is None
+
+
+def _run_in_process(project_root, tmp_path, monkeypatch, scenario, runner_bin_dir):
+    """`sprint run` in this process with `runner_bin_dir` as the runner's interpreter directory;
+    the fake claude is built first, as it runs under the real interpreter."""
+    import argparse
+
+    from ccpr.commands import sprint_cmd
+
+    use_copy_data(monkeypatch, project_root)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".claude.json").write_text(_trust(os.path.abspath(project_root), True), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+    for name, value in _env(tmp_path, scenario).items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(sys, "executable", str(runner_bin_dir / "python"))
+    return sprint_cmd._run_run(argparse.Namespace(project=str(project_root), run=None, timeout=60))
+
+
+def test_every_session_starts_with_the_runners_bin_dir_first_on_path(tmp_path, monkeypatch):
+    project_root, scenario = _one_item_run(tmp_path)
+    bin_dir = _bin_dir_with_ccpr(tmp_path)
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+
+    _run_in_process(project_root, tmp_path, monkeypatch, scenario, bin_dir)
+
+    calls = _calls(tmp_path)
+    assert len(calls) == 2
+    assert [call["path"].split(os.pathsep)[0] for call in calls] == [str(bin_dir)] * 2
+
+
+def test_a_missing_ccpr_beside_the_runner_is_warned_once_before_the_first_session_and_the_sessions_run(
+    tmp_path, monkeypatch, capsys
+):
+    project_root, scenario = _one_item_run(tmp_path)
+    bare_bin = tmp_path / "bare-bin"
+    bare_bin.mkdir()
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    stderr_at_first_session = []
+    real_run_session = sprintrun.run_session
+
+    def record_stderr_then_run(*args, **kwargs):
+        stderr_at_first_session.append(capsys.readouterr().err)
+        return real_run_session(*args, **kwargs)
+
+    real_run_sprint = sprintrun.run_sprint
+    monkeypatch.setattr(
+        sprintrun,
+        "run_sprint",
+        lambda *args, **kwargs: real_run_sprint(*args, **kwargs, run_session=record_stderr_then_run),
+    )
+
+    _run_in_process(project_root, tmp_path, monkeypatch, scenario, bare_bin)
+
+    warning = stderr_at_first_session[0]
+    assert "warning:" in warning and "may run another ccpr install" in warning
+    assert "ccpr sprint run" in warning and "first on PATH" in warning
+    assert "may run another ccpr install" not in "".join(stderr_at_first_session[1:]) + capsys.readouterr().err
+    calls = _calls(tmp_path)
+    assert len(calls) == 2 and all(call["path"] == "/usr/bin:/bin" for call in calls)
