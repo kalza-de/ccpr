@@ -409,6 +409,14 @@ link path as well as its target. That read access was verified live with
 Claude Code 2.1.322 for the installed ccpr data directory, directly and
 through a symlink.
 
+Before the first session the runner reads `~/.claude.json` (never writes it).
+If Claude Code has not trusted the project, the sessions ignore the project's
+allow rules in `.claude/settings.json`, and the runner prints a warning naming
+the project root and goes on; start Claude Code once interactively in the
+project and accept the trust dialog. If the file cannot be read or has an
+unknown format, the runner prints a notice that the trust could not be checked
+and goes on.
+
 ### 4.1 Situations
 
 | Situation | What you see | What to do |
