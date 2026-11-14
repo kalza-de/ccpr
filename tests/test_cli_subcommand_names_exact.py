@@ -12,7 +12,7 @@ GROUPS = {
     "inbox": ["ingest", "mark-seen", "resolve"],
     "runs": ["start", "select", "bind", "abandon"],
     "sprint": ["start", "list", "run", "next-item"],
-    "item": ["add", "show", "list", "set", "ask", "resolve", "accept", "reject"],
+    "item": ["add", "show", "list", "set", "ask", "note", "resolve", "accept", "reject"],
     "milestone": ["add", "list", "release"],
 }
 

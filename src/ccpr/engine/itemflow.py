@@ -93,6 +93,19 @@ def ask(provider, item_id, text, *, today=None):
     return provider.update_item(item_id, body=_append_to_section(item.body, QUESTIONS_HEADING, entry), state="open")
 
 
+def note(provider, item_id, text, *, today=None):
+    """Append a dated note at the very end of the body, in any state.
+
+    The old body stays in front unchanged except that its trailing newlines
+    become exactly one; no field changes.
+    """
+    entry = _entry(text, "the note", today)
+    item = provider.get_item(item_id)
+    old = item.body.rstrip("\n")
+    body = f"{old}\n\n{entry}\n" if old else f"{entry}\n"
+    return provider.update_item(item_id, body=body)
+
+
 def resolve(provider, item_id):
     """`in-progress` -> `resolved`: built, reviewed, waiting for acceptance."""
     _require_state(provider, item_id, "in-progress", "resolve")

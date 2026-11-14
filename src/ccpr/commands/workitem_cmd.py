@@ -451,6 +451,19 @@ def _run_item_ask(args):
     return _print_result(args, itemflow.ask(provider, args.item_id, args.text))
 
 
+def _configure_item_note(parser):
+    context.add_global_flags(parser)
+    parser.add_argument("item_id", metavar="<id>")
+    parser.add_argument(
+        "text", metavar="<note>", help=f"at most {itemflow.MAX_TEXT_LENGTH} characters, kept as one line"
+    )
+
+
+def _run_item_note(args):
+    ctx, provider = _setup(args)
+    return _print_result(args, itemflow.note(provider, args.item_id, args.text))
+
+
 def _configure_item_resolve(parser):
     context.add_global_flags(parser)
     parser.add_argument("item_id", metavar="<id>")
@@ -486,6 +499,9 @@ ITEM_SUBCOMMANDS = (
     context.Subcommand("set", "change fields of a work item", _configure_item_set, _run_item_set),
     context.Subcommand(
         "ask", "record a question on a sprint item and put it back to open", _configure_item_ask, _run_item_ask
+    ),
+    context.Subcommand(
+        "note", "append a dated note at the end of a work item's text", _configure_item_note, _run_item_note
     ),
     context.Subcommand(
         "resolve",

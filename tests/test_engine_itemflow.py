@@ -6,6 +6,7 @@ import pytest
 
 from ccpr.engine import itemflow
 from ccpr.engine.workitems import WorkItemValidationError
+from ccpr.engine.workitems.provider import WorkItemNotFoundError
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 
 TODAY = "2026-10-04"
@@ -227,3 +228,67 @@ def test_reject_does_not_write_into_the_acceptance_criteria_section(provider):
     result = itemflow.reject(provider, item_id, "It does not.", today=TODAY)
 
     assert result.body == body + "\n## Acceptance Log\n\n- 2026-10-04: It does not.\n"
+
+
+# -- note ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("old_body", "expected"),
+    [
+        ("Build it.", "Build it.\n\n- 2026-10-04: Found X.\n"),
+        ("Build it.\n", "Build it.\n\n- 2026-10-04: Found X.\n"),
+        ("Build it.\n\n\n\n", "Build it.\n\n- 2026-10-04: Found X.\n"),
+        ("", "- 2026-10-04: Found X.\n"),
+        ("A.\n\n## Acceptance\n\n- ok\n", "A.\n\n## Acceptance\n\n- ok\n\n- 2026-10-04: Found X.\n"),
+    ],
+)
+def test_note_appends_one_blank_line_and_a_dated_entry_after_the_old_body(provider, old_body, expected):
+    item_id = _item(provider, body=old_body)
+
+    result = itemflow.note(provider, item_id, "Found X.", today=TODAY)
+
+    assert result.body == expected
+    assert result.body.startswith(old_body.rstrip("\n"))
+    assert provider.get_item(item_id).body == expected
+
+
+def test_note_changes_no_field(provider):
+    item_id = _item(provider, state="in-progress")
+    before = provider.get_item(item_id).fields
+
+    after = itemflow.note(provider, item_id, "Found X.", today=TODAY).fields
+
+    assert after == before
+
+
+def test_note_works_on_a_done_item_and_an_item_in_no_sprint(provider):
+    item_id = _item(provider, state="done", sprint=False)
+
+    result = itemflow.note(provider, item_id, "Late finding.", today=TODAY)
+
+    assert result.fields.state == "done"
+    assert result.body.endswith("\n\n- 2026-10-04: Late finding.\n")
+
+
+@pytest.mark.parametrize("text", ["", "   \n ", "x" * (itemflow.MAX_TEXT_LENGTH + 1)])
+def test_note_refuses_invalid_text_and_writes_nothing(provider, text):
+    item_id = _item(provider, body="Build it.\n")
+
+    with pytest.raises(WorkItemValidationError):
+        itemflow.note(provider, item_id, text, today=TODAY)
+
+    assert provider.get_item(item_id).body == "Build it.\n"
+
+
+def test_note_folds_the_text_to_one_line(provider):
+    item_id = _item(provider)
+
+    result = itemflow.note(provider, item_id, "a\n## Heading\nb", today=TODAY)
+
+    assert result.body.endswith("\n\n- 2026-10-04: a ## Heading b\n")
+
+
+def test_note_on_an_unknown_item_raises_the_not_found_error(provider):
+    with pytest.raises(WorkItemNotFoundError, match="no work item"):
+        itemflow.note(provider, "wi-000000", "Hi.", today=TODAY)

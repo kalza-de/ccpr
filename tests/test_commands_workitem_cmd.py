@@ -903,6 +903,38 @@ def test_item_ask_with_an_empty_question_is_an_engine_error(project, capsys):
     assert run_item(project, "ask", item_id, "  ") == 1
 
 
+def test_item_note_appends_the_note_and_keeps_the_state(project, capsys):
+    item_id = _sprint_item(project, capsys, "done")
+
+    assert run_item(project, "note", item_id, "Points 1 and 4 superseded.", "--json") == 0
+
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["fields"]["state"] == "done"
+    assert payload["body"].startswith("B.\n\n- ")
+    assert payload["body"].endswith(": Points 1 and 4 superseded.\n")
+
+
+def test_item_note_prints_the_item_without_json(project, capsys):
+    item_id = _sprint_item(project, capsys, "open")
+
+    assert run_item(project, "note", item_id, "Remaining: point 2.") == 0
+    assert "Remaining: point 2." in capsys.readouterr().out
+
+
+def test_item_note_with_an_empty_text_is_an_engine_error_and_writes_nothing(project, capsys):
+    from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+    item_id = _sprint_item(project, capsys, "open")
+
+    assert run_item(project, "note", item_id, "  ") == 1
+    assert FilesWorkItemProvider(project).get_item(item_id).body == "B.\n"
+
+
+def test_item_note_on_an_unknown_item_is_an_engine_error(project, capsys):
+    assert run_item(project, "note", "wi-000000", "Hi.") == 1
+    assert "no work item" in capsys.readouterr().err
+
+
 def test_item_resolve_accept_and_reject_walk_the_acceptance_path(project, capsys):
     item_id = _sprint_item(project, capsys, "in-progress")
 
