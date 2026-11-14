@@ -128,7 +128,9 @@ left unfixed on the human's explicit answer, with the reason verbatim, counts
 as resolved for `exit[1]`; the criterion text does not change. The
 orchestrator hands the fresh judge the whole report, that section included,
 and says so. A Critical finding without such a record that the diff still
-shows is unresolved.
+shows is unresolved. A Critical finding that breaks a Must rule of the
+constitution is never overruled: it stays unresolved for `exit[1]` and
+`exit[2]` while the diff shows it, whatever the report records.
 
 ## Why not `read_only`, and why a second step instead of a gate retry
 

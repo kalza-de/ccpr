@@ -27,6 +27,9 @@ REVIEW_CLAIMS = [
     # without the answer a Critical is fixed as before
     "Only the human's explicit answer to leave it unfixed overrules a Critical finding; with no question asked, no "
     "answer, or the answer to fix it, the finding is fixed in `address-findings` as before.",
+    # a Must break is never offered for overruling
+    "A Critical finding that breaks a Must rule of the constitution is never offered for overruling and is always "
+    "fixed; the question is asked only for the other Critical findings.",
     # the reason is asked for before it is recorded
     'When the human answers "leave it unfixed", ask for the reason (free text) before recording it.',
     # where the reason is recorded
@@ -41,6 +44,7 @@ ADDRESS_CLAIMS = [
     "Your own disagreement with a Critical finding does not leave it unfixed.",
     "Disagree with an Important finding? Say so and explain why instead of silently skipping it.",
     "State each such finding and the reason in the step result.",
+    "A Critical finding that breaks a Must rule of the constitution is always fixed, whatever the briefing carries.",
     "An Important finding that fails it is not fixed: put one sentence saying why into this step's result (there is "
     "no commit for it) and go on to the next finding. A Critical finding is never left unfixed through this filter, "
     "only through the human's recorded answer in b.",
@@ -48,7 +52,8 @@ ADDRESS_CLAIMS = [
     'leave that very finding unfixed, with the reason verbatim. Then put the finding, the words "left unfixed on the '
     "human's decision\" and the reason verbatim into this step's result (there is no commit for it) and go on to "
     "the next finding. Without that answer for it in the briefing, the Critical is fixed like any other finding "
-    "below.",
+    "below. A Critical finding that breaks a Must rule of the constitution is always fixed, even if the briefing "
+    "carries an answer to leave it unfixed.",
 ]
 
 MANIFEST_CLAIMS = [
@@ -56,7 +61,8 @@ MANIFEST_CLAIMS = [
     "A Critical finding that the report's `### Human decisions` section records as left unfixed on the human's "
     "explicit answer, with the reason verbatim, counts as resolved for `exit[1]`; the criterion text does not "
     "change. The orchestrator hands the fresh judge the whole report, that section included, and says so. A "
-    "Critical finding without such a record that the diff still shows is unresolved.",
+    "Critical finding without such a record that the diff still shows is unresolved. A Critical finding that breaks a Must rule of the constitution is never overruled: it stays "
+    "unresolved for `exit[1]` and `exit[2]` while the diff shows it, whatever the report records.",
 ]
 
 HANDBOOK_CLAIMS = [
@@ -65,7 +71,8 @@ HANDBOOK_CLAIMS = [
     "reason is recorded verbatim in the briefing of the `senior-developer` and in the report under "
     "`### Human decisions`, and the `senior-developer` states it in the step result. Without that answer the "
     "Critical finding is fixed as before, and a Critical finding recorded as overruled counts as resolved for "
-    "the gate's check.",
+    "the gate's check. A Critical finding that breaks a Must rule of the constitution is not offered for overruling and is "
+    "always fixed.",
 ]
 
 

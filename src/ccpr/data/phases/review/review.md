@@ -69,7 +69,9 @@ Orchestrator, once the report comes back:
 3. If the report's `### Critical` section lists a finding, ask the human,
    once per Critical finding, whether it is left unfixed. The question names
    the finding by its location and summary and offers the choices "fix it"
-   and "leave it unfixed". Only the human's explicit answer to leave it
+   and "leave it unfixed". A Critical finding that breaks a Must rule of the
+   constitution is never offered for overruling and is always fixed; the
+   question is asked only for the other Critical findings. Only the human's explicit answer to leave it
    unfixed overrules a Critical finding; with no question asked, no answer,
    or the answer to fix it, the finding is fixed in `address-findings` as
    before. When the human answers "leave it unfixed", ask for the reason (free

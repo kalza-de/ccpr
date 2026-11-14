@@ -157,7 +157,8 @@ verbatim in the briefing of the `senior-developer` and in the report under
 `### Human decisions`, and the `senior-developer` states it in the step
 result. Without that answer the Critical finding is fixed as before, and a
 Critical finding recorded as overruled counts as resolved for the gate's
-check.
+check. A Critical finding that breaks a Must rule of the constitution is not
+offered for overruling and is always fixed.
 
 The gate checks three things:
 
