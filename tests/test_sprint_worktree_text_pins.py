@@ -1138,7 +1138,7 @@ BLOCKS = [
     ),
     (
         "docs/handbook/ending-a-run.md",
-        "| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. | The note tells whether the work landed. |",
+        '| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. After the branch note comes `last output: "<text>"`: the last 300 characters of the session log (its final message), whitespace collapsed to single spaces and control characters shown as `\\xHH`, with `…` in front when it was cut; a log that is empty or cannot be read adds no `last output` part. | The note tells whether the work landed. |',
         0,
         [
             "For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree.",
@@ -1275,7 +1275,7 @@ BLOCKS = [
     ),
     (
         "docs/handbook/ending-a-run.md",
-        "| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. | The note tells whether the work landed. |",
+        '| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. After the branch note comes `last output: "<text>"`: the last 300 characters of the session log (its final message), whitespace collapsed to single spaces and control characters shown as `\\xHH`, with `…` in front when it was cut; a log that is empty or cannot be read adds no `last output` part. | The note tells whether the work landed. |',
         0,
         [
             "**A session crashes or ends without a result**",
