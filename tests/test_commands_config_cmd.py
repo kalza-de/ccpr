@@ -2559,6 +2559,39 @@ def test_render_config_yaml_writes_backlog_review_when_ask_without_milestone_is_
     assert "backlog_review:\n  ask_without_milestone: false\n" in text
 
 
+BACKLOG_REVIEW_OFF = "backlog_review:\n  ask_without_milestone: false\n"
+
+
+def test_write_carries_over_backlog_review_false_and_writes_nothing_for_the_default(capsys, project, tmp_path):
+    config_path = project / "ccpr.config.yml"
+    config_path.write_text(MINIMAL_CONFIG + BACKLOG_REVIEW_OFF, encoding="utf-8")
+
+    code, _, err = _write_with(capsys, project, tmp_path, MINIMAL_ANSWERS)
+
+    assert code == 0, err
+    assert BACKLOG_REVIEW_OFF in config_path.read_text(encoding="utf-8")
+
+    config_path.write_text(MINIMAL_CONFIG + "backlog_review:\n  ask_without_milestone: true\n", encoding="utf-8")
+
+    code, _, err = _write_with(capsys, project, tmp_path, MINIMAL_ANSWERS)
+
+    assert code == 0, err
+    assert "backlog_review" not in config_path.read_text(encoding="utf-8")
+
+
+def test_detect_json_accepts_backlog_review_false_and_lists_a_non_bool_value_as_an_issue(capsys, project):
+    config_path = project / "ccpr.config.yml"
+    config_path.write_text(MINIMAL_CONFIG + BACKLOG_REVIEW_OFF, encoding="utf-8")
+
+    assert "config_issues" not in _detect_json(capsys, project)
+
+    config_path.write_text(MINIMAL_CONFIG + "backlog_review:\n  ask_without_milestone: 'no'\n", encoding="utf-8")
+
+    issues = _detect_json(capsys, project)["config_issues"]
+    assert len(issues) == 1
+    assert "backlog_review.ask_without_milestone" in issues[0]
+
+
 # ---------------------------------------- detect: problems of an existing config
 
 
