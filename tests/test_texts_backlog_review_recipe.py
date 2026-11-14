@@ -455,6 +455,7 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, "Show each with the points that remain from its evidence and offer to append them as a note."),
     (WALK_THROUGH, "Word, show and write the note as in step 3, only on the human's answer."),
     (WALK_THROUGH, "Without an answer nothing is written and nothing is recorded."),
+    (WALK_THROUGH, "A note write that fails is reported and recorded as a failure, as in step 4."),
     (WALK_THROUGH, "Write a note only after the human confirmed its exact text."),
     (WALK_THROUGH, "3. Carry out the answer with `ccpr item set <id> --state done` or `--state wont-do`."),
     (WALK_THROUGH, "Leaving it unchanged writes nothing."),
