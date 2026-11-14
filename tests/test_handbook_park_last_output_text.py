@@ -14,6 +14,9 @@ PINS = {
     "the last 300 characters of the session log (its final message)": [
         "test_only_the_last_300_characters_of_a_long_final_message_are_kept"
     ],
+    "with the worktrees directory, the project root and the home directory replaced by `<worktrees>`, `<project>` and `~`": [
+        "test_absolute_paths_in_the_session_output_are_replaced_in_the_ticket_and_the_summary"
+    ],
     "whitespace collapsed to single spaces": [
         "test_a_session_that_ended_with_a_message_and_no_result_is_parked_with_its_last_output"
     ],

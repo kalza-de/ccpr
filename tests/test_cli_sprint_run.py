@@ -290,6 +290,28 @@ def test_only_the_last_300_characters_of_a_long_final_message_are_kept(tmp_path)
     assert "HEAD-" not in body
 
 
+def test_absolute_paths_in_the_session_output_are_replaced_in_the_ticket_and_the_summary(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    home = tmp_path / "home"
+    home.mkdir()
+    worktree_file = f"{sprintrun.item_worktree(project_root, item)}/src/a.py"
+    message = f"edited {worktree_file} and {project_root}/README.md and {home}/notes/b.txt"
+    env = _env(tmp_path, {item: [["say", message]], "final": [["step-done"]]})
+    env["HOME"] = str(home)
+
+    result = run_ccpr(project_root, "sprint", "run", env=env)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    body = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
+    shown = 'last output: "edited <worktrees>/' + item + '/src/a.py and <project>/README.md and ~/notes/b.txt"'
+    assert shown in body and shown in result.stdout
+    summary = next(line for line in result.stdout.splitlines() if line.startswith(f"{item}: parked"))
+    for text in (body, summary):
+        for absolute in (str(tmp_path), os.path.realpath(tmp_path)):
+            assert absolute not in text
+
+
 def test_a_control_sequence_in_the_session_output_does_not_reach_the_ticket_or_terminal_raw(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")
@@ -301,10 +323,10 @@ def test_a_control_sequence_in_the_session_output_does_not_reach_the_ticket_or_t
 
 
 def test_an_unreadable_session_log_adds_no_last_output_and_invalid_bytes_are_replaced(tmp_path):
-    assert sprintrun._last_output_note(tmp_path / "missing.log") == ""
+    assert sprintrun._last_output_note(tmp_path / "missing.log", tmp_path) == ""
     log = tmp_path / "s.log"
     log.write_bytes(b"bad \xff byte")
-    assert sprintrun._last_output_note(log) == '; last output: "bad \ufffd byte"'
+    assert sprintrun._last_output_note(log, tmp_path) == '; last output: "bad \ufffd byte"'
 
 
 def test_a_session_that_outlives_the_timeout_is_killed_and_the_item_parked(tmp_path):

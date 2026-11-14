@@ -32,6 +32,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 
 from ..atomic import write_atomic
 from ..errors import EngineError
@@ -531,16 +532,34 @@ def _first_line(entry):
 LAST_OUTPUT_CHARS = 300
 
 
-def _last_output_note(log_path):
-    """`; last output: "<text>"` for the park text: the end of the session log (its final message), whitespace
-    collapsed, made safe for a terminal and cut to the last `LAST_OUTPUT_CHARS` characters. Empty when the log
-    is empty or unreadable.
+def _local_path_replacements(project_root):
+    """(absolute path, placeholder) pairs, longest location first, each in its plain and its resolved form."""
+    places = [
+        (worktrees_dir(project_root), "<worktrees>"),
+        (Path(project_root), "<project>"),
+        (Path.home(), "~"),
+    ]
+    pairs = []
+    for place, placeholder in places:
+        for form in dict.fromkeys((str(place), os.path.realpath(place))):
+            pairs.append((form, placeholder))
+    return pairs
+
+
+def _last_output_note(log_path, project_root):
+    """`; last output: "<text>"` for the park text: the end of the session log (its final message) with the
+    worktrees directory, the project root and the home directory replaced by `<worktrees>`, `<project>` and
+    `~`, whitespace collapsed, made safe for a terminal and cut to the last `LAST_OUTPUT_CHARS` characters.
+    Empty when the log is empty or unreadable.
     """
     try:
         raw = log_path.read_bytes()
     except OSError:
         return ""
-    text = sanitize_for_terminal(" ".join(raw.decode("utf-8", errors="replace").split()))
+    text = raw.decode("utf-8", errors="replace")
+    for path, placeholder in _local_path_replacements(project_root):
+        text = text.replace(path, placeholder)
+    text = sanitize_for_terminal(" ".join(text.split()))
     if not text:
         return ""
     if len(text) > LAST_OUTPUT_CHARS:
@@ -827,7 +846,7 @@ def run_sprint(
             else:
                 reason = (
                     f"session ended without result (exit {code}, state {state}); "
-                    f"{_branch_note(integration, item_id, merge_branch)}{_last_output_note(log_path)}; "
+                    f"{_branch_note(integration, item_id, merge_branch)}{_last_output_note(log_path, project_root)}; "
                     f"log: {log_path.relative_to(common)}"
                 )
                 try:
