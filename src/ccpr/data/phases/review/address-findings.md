@@ -26,9 +26,11 @@ main checkout tests the code without this run's changes.
    in order:
    a. If the project's constitution (`.claude/rules/constitution.md`) has a
       filter rule for findings about what an agent could do, judge the
-      finding against it first. One that fails it is not fixed: put one
-      sentence saying why into this step's result (there is no commit for
-      it) and go on to the next finding.
+      finding against it first. An Important finding that fails it is not
+      fixed: put one sentence saying why into this step's result (there is
+      no commit for it) and go on to the next finding. A Critical finding is
+      never left unfixed through this filter, only through the human's
+      recorded answer in b.
    b. A Critical finding is left unfixed only if the briefing of this step
       carries the human's recorded answer to leave that very finding
       unfixed, with the reason verbatim. Then put the finding, the words

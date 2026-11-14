@@ -27,6 +27,8 @@ REVIEW_CLAIMS = [
     # without the answer a Critical is fixed as before
     "Only the human's explicit answer to leave it unfixed overrules a Critical finding; with no question asked, no "
     "answer, or the answer to fix it, the finding is fixed in `address-findings` as before.",
+    # the reason is asked for before it is recorded
+    'When the human answers "leave it unfixed", ask for the reason (free text) before recording it.',
     # where the reason is recorded
     "Record the human's reason verbatim in two places: append it to `docs/reviews/<run>-review.md` after the "
     "reviewer's report, under a `### Human decisions` heading that names the finding, so the review gate's judges "
@@ -37,6 +39,11 @@ ADDRESS_CLAIMS = [
     "A Critical finding is left unfixed only when the briefing of this step carries the human's recorded answer to "
     "leave that finding unfixed, with the reason verbatim.",
     "Your own disagreement with a Critical finding does not leave it unfixed.",
+    "Disagree with an Important finding? Say so and explain why instead of silently skipping it.",
+    "State each such finding and the reason in the step result.",
+    "An Important finding that fails it is not fixed: put one sentence saying why into this step's result (there is "
+    "no commit for it) and go on to the next finding. A Critical finding is never left unfixed through this filter, "
+    "only through the human's recorded answer in b.",
     "b. A Critical finding is left unfixed only if the briefing of this step carries the human's recorded answer to "
     'leave that very finding unfixed, with the reason verbatim. Then put the finding, the words "left unfixed on the '
     "human's decision\" and the reason verbatim into this step's result (there is no commit for it) and go on to "

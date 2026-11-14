@@ -72,7 +72,8 @@ Orchestrator, once the report comes back:
    and "leave it unfixed". Only the human's explicit answer to leave it
    unfixed overrules a Critical finding; with no question asked, no answer,
    or the answer to fix it, the finding is fixed in `address-findings` as
-   before. Record the human's reason verbatim in two places: append it to
+   before. When the human answers "leave it unfixed", ask for the reason (free
+   text) before recording it. Record the human's reason verbatim in two places: append it to
    `docs/reviews/<run>-review.md` after the reviewer's report, under a
    `### Human decisions` heading that names the finding, so the review gate's
    judges see it, and put the finding and the reason in the briefing of
