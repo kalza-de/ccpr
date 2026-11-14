@@ -1271,6 +1271,26 @@ def test_a_run_file_that_does_not_load_does_not_stop_the_only_run_with_a_sprint(
     assert (project_root / ".git" / "ccpr" / "runner" / sprint_run).is_dir()
 
 
+def test_a_lone_open_run_without_a_sprint_recorded_under_a_newer_ccpr_gets_the_no_sprint_refusal_and_nothing_is_written(
+    tmp_path,
+):
+    project_root = _clean_project(tmp_path)
+    fake_installed_ccpr(project_root, "0.4.1")
+    only = _start_run(project_root, "unattended-loop")
+    fake_installed_ccpr(project_root, "0.4.0")
+    head = git(project_root, "rev-parse", "HEAD")
+
+    result = _select_run(project_root, tmp_path)
+
+    assert result.returncode == 1, result.stderr
+    assert result.stderr == (
+        f"ccpr sprint: error: none of the open runs ({only}) has a sprint for this iteration -- "
+        "run `ccpr sprint start` first, or pass --run <id>\n"
+    )
+    assert _calls(tmp_path) == []
+    assert git(project_root, "rev-parse", "HEAD") == head and git(project_root, "status", "--porcelain") == ""
+
+
 def test_open_runs_without_a_sprint_and_a_run_file_that_does_not_load_name_the_file_too(tmp_path):
     project_root = _clean_project(tmp_path)
     only = _start_run(project_root, "unattended-loop")

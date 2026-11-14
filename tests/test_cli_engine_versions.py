@@ -49,7 +49,6 @@ REFUSED_FOR_AN_OLDER_ENGINE = [
     ["decide", "gate-1", "retry"],
     ["runs", "bind", "EPIC-1"],
     ["sprint", "start"],
-    ["sprint", "run"],
 ]
 
 _SOURCE_URL_OR_INSTALL_COMMAND = re.compile(r"://|git\+|\b(pip|pipx|uv|install)\b")
@@ -220,6 +219,27 @@ def test_a_run_affecting_command_is_refused_with_exit_4_before_anything_is_writt
     ) in result.stderr
     assert "pin-version" not in result.stderr
     _assert_names_no_source_url_or_install_command(result.stderr)
+    assert git(project_root, "rev-parse", "HEAD") == head
+    assert git(project_root, "status", "--porcelain") == status_before
+
+
+def test_sprint_run_is_refused_with_exit_4_for_the_run_with_a_sprint_it_would_act_on(tmp_path):
+    project_root = make_project(tmp_path)
+    fake_installed_ccpr(project_root, "0.4.1")
+    started = json.loads(run_ccpr(project_root, "runs", "start", "unattended-loop", "--json", env=ENV).stdout)
+    sprint_started = run_ccpr(project_root, "sprint", "start", "--run", started["run"], env=ENV)
+    assert sprint_started.returncode == 0, sprint_started.stderr
+    fake_installed_ccpr(project_root, "0.4.0")
+    head = git(project_root, "rev-parse", "HEAD")
+    status_before = git(project_root, "status", "--porcelain")
+
+    result = run_ccpr(project_root, "sprint", "run", env=ENV)
+
+    assert result.returncode == 4, result.stderr
+    assert (
+        f"run {started['run']} needs ccpr >= 0.4.1, installed is 0.4.0; "
+        f"a human ends it with `ccpr runs abandon {started['run']} --reason <why>`"
+    ) in result.stderr
     assert git(project_root, "rev-parse", "HEAD") == head
     assert git(project_root, "status", "--porcelain") == status_before
 
