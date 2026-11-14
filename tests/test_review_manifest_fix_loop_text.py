@@ -49,11 +49,15 @@ def test_loop_says_failed_gate_only_counts_and_step_done_refuses() -> None:
     assert "`step done` refuses the step again" in loop
 
 
-def test_loop_says_fix_is_outside_any_step_and_report_not_rewritten() -> None:
+def test_loop_offers_overrule_first_else_fix_outside_any_step_and_report_not_rewritten() -> None:
     loop = _loop()
-    assert "The orchestrator then has `senior-developer` fix the finding" in loop
+    assert (
+        "The orchestrator then offers a Critical finding that does not break a Must rule "
+        "of the constitution to the human for overruling" in loop
+    )
+    assert "otherwise it has `senior-developer` fix the finding" in loop
     assert "test-first in follow-up commits outside any step" in loop
-    assert "report is not rewritten" in loop
+    assert "The report is not rewritten, except that an overrule is appended under `### Human decisions`" in loop
 
 
 def test_loop_says_gate_runs_again_and_third_failure_in_a_row_opens_decision() -> None:
