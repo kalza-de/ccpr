@@ -5,6 +5,9 @@ Each claim names the behaviour test that backs it:
 - default `true`, key and section unset:
   test_schema_config.py::test_backlog_review_asks_without_milestone_when_the_section_is_unset
   test_schema_config.py::test_backlog_review_asks_without_milestone_when_the_key_is_unset
+- "In a released milestone" is still checked with the switch off: the `assign` text row
+  "The cases **In a released milestone**, **Without an epic** and **Under a closed epic** are checked as before."
+  in test_texts_backlog_review_recipe.py::test_backlog_review_text_claim
 - non-boolean value and another key make the config invalid:
   test_schema_config.py::test_backlog_review_rejects_a_non_bool_ask_without_milestone
   test_schema_config.py::test_backlog_review_rejects_an_unknown_key

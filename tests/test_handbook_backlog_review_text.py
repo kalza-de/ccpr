@@ -144,6 +144,8 @@ PAGE_CLAIMS = [
     "and the report says `not checked` for all four cases.",
     "The orchestrator then goes on to the `report` step.",
     "`assign` records each item with its current value of the field, and an empty value as `none`.",
+    "With `backlog_review.ask_without_milestone` set to `false`, `assign` does not look for the case without a milestone and asks nothing about it.",
+    "In that case the section `## Without a milestone` of the report is one sentence and has no item rows.",
     "1. The `backlog-check` gate has only the `read-only` check",  # 52-1-the-backlog-check-gate-has-only-the-re
     "it fails if the working tree changed during the phase.",  # 53-it-fails-if-the-working-tree-changed-dur
     "2. The `backlog-apply` gate has two criteria",  # 54-2-the-backlog-apply-gate-has-two-criteri

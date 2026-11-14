@@ -109,6 +109,8 @@ You get one question per case, with one overall list for the case. For a milesto
 
 The orchestrator proposes and you decide: no epic or milestone is written without your answer. A chosen value is written with `ccpr item set <id> --parent <id>` or `ccpr item set <id> --milestone "<name>"`. A write that fails is reported and not retried, and the orchestrator goes on with the next item. For a case that has items but was not offered, the report says why, because no open epic or no unreleased milestone was on offer. Leaving items unchanged writes nothing, so the question comes again in the next run.
 
+With `backlog_review.ask_without_milestone` set to `false`, `assign` does not look for the case without a milestone and asks nothing about it. In that case the section `## Without a milestone` of the report is one sentence and has no item rows.
+
 If either listing fails, the orchestrator tells you its message and writes nothing in this step, and the report says `not checked` for all four cases. The orchestrator then goes on to the `report` step.
 
 ## How it ends

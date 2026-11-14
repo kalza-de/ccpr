@@ -512,6 +512,16 @@ TEXT_CLAIMS = [
     (ASSIGN, "- **Without a milestone**: the type is not `epic` and `milestone` is empty."),
     (ASSIGN, "- **In a released milestone**: `milestone` is a name with `released: true`; epics count."),
     (ASSIGN, "A name that is missing from the milestone list is not this case."),
+    (ASSIGN, "Read `backlog_review.ask_without_milestone` from `ccpr.config.yml`; an absent key counts as `true`."),
+    (ASSIGN, "When it is `false`, the case **Without a milestone** is not looked for and nothing is asked about it;"),
+    (
+        ASSIGN,
+        "record in `verdicts.md` for that case `switched off: backlog_review.ask_without_milestone is false`.",
+    ),
+    (
+        ASSIGN,
+        "The cases **In a released milestone**, **Without an epic** and **Under a closed epic** are checked as before.",
+    ),
     (
         ASSIGN,
         "3. What is on offer: the open epics, which are the items of type `epic` whose state is not `done` or `wont-do`, and the unreleased milestones.",
@@ -603,6 +613,14 @@ TEXT_CLAIMS = [
     (REPORT, "The action is `set to <value>, was <previous>`, `left unchanged`, `not offered`, or the failed write."),
     (REPORT, "- A case without items says `none`."),
     (REPORT, "A case whose check did not run says `not checked`."),
+    (
+        REPORT,
+        "- A case that `verdicts.md` records as `switched off: backlog_review.ask_without_milestone is false` has no item rows;",
+    ),
+    (
+        REPORT,
+        "its section is one sentence that says the case is switched off by `backlog_review.ask_without_milestone`.",
+    ),
     (
         REPORT,
         '- Name the undo for `set to` rows only: `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`,',
