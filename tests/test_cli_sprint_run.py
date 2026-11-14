@@ -1277,6 +1277,17 @@ def test_an_unbound_session_gets_no_binding_from_the_runner(tmp_path):
     assert not (_sessions_dir(project_root) / "human-session").exists()
 
 
+def test_the_only_open_run_is_used_by_an_unbound_session_without_binding_it(tmp_path):
+    project_root = _clean_project(tmp_path)
+    sprint_run = _start_sprint_run(project_root)
+    item = _item(project_root, "A")
+
+    _select_run(project_root, tmp_path, session_id="human-session", scenario=_build_scenario(item))
+
+    assert (project_root / ".git" / "ccpr" / "runner" / sprint_run).is_dir()
+    assert not (_sessions_dir(project_root) / "human-session").exists()
+
+
 def test_a_run_file_that_does_not_load_does_not_stop_the_only_run_with_a_sprint(tmp_path):
     project_root, sprint_run, _sprintless_run, item = _sprint_run_among_others(tmp_path)
     (project_root / ".ccpr-state" / "runs" / "broken-1234.md").write_text("no front matter", encoding="utf-8")
