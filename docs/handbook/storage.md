@@ -166,6 +166,15 @@ else you staged stays staged):
 | Item build output | Code and tests for one item on branch `item/<id>` | `senior-developer`, in the item worktree | The developer on the item branch. The main session merges with `git merge --no-ff -m "<type>: <title> (<id>)"`. |
 | `.ccpr-state/inbox/incoming/<name>.md` | A finding an agent files | An agent whose instructions let it write files creates a new `*.md` here (asked to create only, not to overwrite). An agent whose instructions say not to write files (a reviewer) reports it and the main session files it. | Not versioned. `ccpr inbox ingest` moves it into `entries/` or `rejected/`. |
 
+`ccpr.config.yml` takes one optional section for the `backlog-review` recipe,
+`backlog_review`, with one key, `ask_without_milestone` (a boolean, default
+`true`). Set to `false`, it switches off the "Without a milestone" question of
+the `assign` step, while "In a released milestone" is still checked. A
+non-boolean value or another key under `backlog_review` makes the config
+invalid. `ccpr config write` leaves the section out while the key has its
+default and writes `backlog_review:` with `ask_without_milestone: false`
+otherwise, because older ccpr versions reject a key they do not know.
+
 `.ccpr-state/inbox/incoming/` has its own `.gitignore`, so filed findings stay
 untracked and do not make the checkout look dirty. File findings in the main
 checkout, never in an item worktree: a copy there is lost when the
