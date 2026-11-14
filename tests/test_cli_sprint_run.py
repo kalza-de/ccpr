@@ -1464,3 +1464,86 @@ def test_the_chosen_run_is_refused_with_exit_4_when_the_installed_ccpr_is_older_
     assert result.returncode == 4, result.stderr
     assert f"run {sprint_run} needs ccpr >= 0.4.0, installed is 0.3.9" in result.stderr
     assert _calls(tmp_path) == []
+
+
+def _run_with_claude_json(project_root, tmp_path, scenario, claude_json):
+    """`sprint run` with `HOME` a tmp dir; `claude_json` is the text of its `.claude.json` or None for none."""
+    home = tmp_path / "home"
+    home.mkdir()
+    if claude_json is not None:
+        (home / ".claude.json").write_text(claude_json, encoding="utf-8")
+    env = _env(tmp_path, scenario)
+    env["HOME"] = str(home)
+    return run_ccpr(project_root, "sprint", "run", env=env), home / ".claude.json"
+
+
+def _trust(path, accepted):
+    return json.dumps({"projects": {str(path): {"hasTrustDialogAccepted": accepted}}})
+
+
+def _one_item_run(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+    return project_root, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]}
+
+
+def test_a_trusted_project_gets_no_trust_message(tmp_path):
+    project_root, scenario = _one_item_run(tmp_path)
+
+    result, _file = _run_with_claude_json(project_root, tmp_path, scenario, _trust(os.path.abspath(project_root), True))
+
+    assert result.returncode == 0, result.stderr
+    assert "trust" not in result.stderr and len(_calls(tmp_path)) == 2
+
+
+def test_a_project_trusted_under_its_realpath_gets_no_trust_message(tmp_path, monkeypatch, capsys):
+    """The CLI hands over a resolved project root, so the realpath form is reached through the function."""
+    from ccpr.commands import sprint_cmd
+
+    project = tmp_path / "project"
+    project.mkdir()
+    link = tmp_path / "link-to-project"
+    link.symlink_to(project)
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / ".claude.json").write_text(_trust(os.path.realpath(link), True), encoding="utf-8")
+    monkeypatch.setenv("HOME", str(home))
+
+    sprint_cmd._warn_when_project_is_untrusted(link)
+
+    assert capsys.readouterr().err == ""
+
+
+def test_an_untrusted_project_is_named_with_the_way_out_and_the_session_still_starts(tmp_path):
+    project_root, scenario = _one_item_run(tmp_path)
+
+    result, _file = _run_with_claude_json(
+        project_root, tmp_path, scenario, _trust(os.path.abspath(project_root), False)
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "warning:" in result.stderr and os.path.abspath(project_root) in result.stderr
+    assert "not trusted" in result.stderr and ".claude/settings.json" in result.stderr
+    assert "interactively" in result.stderr and "trust dialog" in result.stderr
+    assert len(_calls(tmp_path)) == 2
+
+
+def test_a_project_missing_from_claude_json_counts_as_untrusted(tmp_path):
+    project_root, scenario = _one_item_run(tmp_path)
+
+    result, _file = _run_with_claude_json(project_root, tmp_path, scenario, json.dumps({"projects": {}}))
+
+    assert "not trusted" in result.stderr and len(_calls(tmp_path)) == 2
+
+
+@pytest.mark.parametrize("claude_json", [None, "{not json", "[1, 2]", json.dumps({"other": 1})])
+def test_an_unreadable_or_unknown_claude_json_gives_a_notice_not_a_crash(tmp_path, claude_json):
+    project_root, scenario = _one_item_run(tmp_path)
+
+    result, file = _run_with_claude_json(project_root, tmp_path, scenario, claude_json)
+
+    assert result.returncode == 0, result.stderr
+    assert "could not check whether Claude Code trusts this project" in result.stderr and str(file) in result.stderr
+    assert "Traceback" not in result.stderr and "not trusted" not in result.stderr
+    assert len(_calls(tmp_path)) == 2
+    assert not file.exists() or file.read_text(encoding="utf-8") == (claude_json or "")

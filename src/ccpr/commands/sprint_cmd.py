@@ -11,11 +11,14 @@ is the sprint runner (`ccpr.engine.sprintrun`): human-started, long-running.
 import contextlib
 import dataclasses
 import json
+import os
 import signal
 import sys
+from pathlib import Path
 
 from ..engine import runs as runs_mod
 from ..engine import sprintitems, sprintrun, workitems, worktrees
+from .. import saferead
 from ..errors import EngineError
 from ..text_safety import sanitize_for_terminal
 from . import context, render
@@ -238,6 +241,36 @@ def _choose_sprint_run(ctx, explicit_run_id):
     raise sprintrun.RunnerRefusedError(message)
 
 
+_CLAUDE_JSON_MAX_SIZE = 64 * 1024 * 1024
+
+
+def _warn_when_project_is_untrusted(project_root):
+    """Name an untrusted project before the first session; `~/.claude.json` is only read.
+
+    Claude Code ignores a project's allow rules until its trust dialog was accepted, which
+    it records as `projects.<path>.hasTrustDialogAccepted`. A file that cannot be read or
+    has another shape gives a notice, never a failure: the runner goes on either way.
+    """
+    path = Path.home() / ".claude.json"
+    try:
+        projects = json.loads(saferead.read_text(path, _CLAUDE_JSON_MAX_SIZE)).get("projects")
+    except (saferead.UnsafeFileReadError, ValueError, AttributeError):
+        projects = None
+    if not isinstance(projects, dict):
+        context.print_notice("ccpr sprint run", f"could not check whether Claude Code trusts this project: {path}")
+        return
+    root = os.path.abspath(project_root)
+    for key in (root, os.path.realpath(root)):
+        entry = projects.get(key)
+        if isinstance(entry, dict) and entry.get("hasTrustDialogAccepted") is True:
+            return
+    context.print_warning(
+        "ccpr sprint run",
+        f"Claude Code has not trusted {root}, so the sessions ignore the project's allow rules "
+        "(.claude/settings.json); start Claude Code once interactively in the project and accept the trust dialog",
+    )
+
+
 def _run_run(args):
     if args.timeout <= 0:
         raise context.UsageError("--timeout must be positive")
@@ -246,6 +279,7 @@ def _run_run(args):
     run_id = _choose_sprint_run(ctx, args.run)
     runs_mod.refuse_when_run_cannot_continue(ctx.resolution, ctx.project_root, run_id)
     claude_bin = sprintrun.find_claude()
+    _warn_when_project_is_untrusted(ctx.project_root)
     with _terminate_like_ctrl_c():
         result = sprintrun.run_sprint(
             ctx.resolution,
