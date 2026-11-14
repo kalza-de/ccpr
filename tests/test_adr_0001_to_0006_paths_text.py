@@ -30,3 +30,4 @@ def test_every_source_path_the_adrs_name_exists():
 def test_removed_files_are_marked_removed_since():
     assert "`scripts/ccpr/hooks/state.py`, removed since)" in _flat(ADR_DIR / "0001-write-protection-layers.md")
     assert "`scripts/ccpr/hooks/mcp.py`, removed since)" in _flat(ADR_DIR / "0005-team-mcp-guards-and-context-hooks.md")
+    assert "`scripts/ccpr/paths.py`, removed since)" in _flat(ADR_DIR / "0006-installation-model.md")

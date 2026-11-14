@@ -19,7 +19,7 @@ may do on its own.
 **ccpr lives in the project, as a git submodule at `.ccpr/`.**
 
 - The project root is the parent of a directory named exactly `.ccpr`
-  (`detect_project_root()` in `src/ccpr/paths.py`). With any other
+  (`detect_project_root()` in `scripts/ccpr/paths.py`, removed since). With any other
   layout the commands that act on a project need `--project <dir>`.
 - The version is pinned by the submodule pointer in the project repo. A run
   file also records `ccpr_ref`, the checkout's `HEAD` when the run started;
