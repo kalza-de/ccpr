@@ -245,7 +245,7 @@ _CLAUDE_JSON_MAX_SIZE = 64 * 1024 * 1024
 
 
 def _warn_when_project_is_untrusted(project_root):
-    """Name an untrusted project before the first session; `~/.claude.json` is only read.
+    """Name an untrusted project before the first session; Claude Code's user config file (`.claude.json` in the home directory) is only read.
 
     Claude Code ignores a project's allow rules until its trust dialog was accepted, which
     it records as `projects.<path>.hasTrustDialogAccepted`. A file that cannot be read or
