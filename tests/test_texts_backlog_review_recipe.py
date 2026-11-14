@@ -312,7 +312,7 @@ TEXT_CLAIMS = [
     (CONFIRM, "Begin your result with what you read: the files, commits and item files you opened."),
     (
         CONFIRM,
-        "Decide every item yourself from the item file and the code; a verdict without evidence for a claim counts as `DECISION`.",
+        "Decide every item yourself from the item file and the code; give evidence for every claim, and where you have none, say so in the verdict instead of turning the claim into `DECISION`.",
     ),
     (
         APPLY_MANIFEST,

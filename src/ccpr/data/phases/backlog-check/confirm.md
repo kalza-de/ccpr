@@ -5,7 +5,7 @@ model: opus
 constraints:
   - "You do not write files, by instruction: return the verdicts as your result."
   - "Begin your result with what you read: the files, commits and item files you opened."
-  - "Decide every item yourself from the item file and the code; a verdict without evidence for a claim counts as `DECISION`."
+  - "Decide every item yourself from the item file and the code; give evidence for every claim, and where you have none, say so in the verdict instead of turning the claim into `DECISION`."
 ---
 Orchestrator, before delegating this step:
 
