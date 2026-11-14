@@ -1124,8 +1124,8 @@ def _start_run(project_root, recipe):
     return json.loads(started.stdout)["run"]
 
 
-def _start_sprint_run(project_root):
-    run_id = _start_run(project_root, "unattended-loop")
+def _start_sprint_run(project_root, recipe="unattended-loop"):
+    run_id = _start_run(project_root, recipe)
     started = run_ccpr(project_root, "sprint", "start", "--run", run_id, env=_unbound_env(project_root.parent, {}))
     assert started.returncode == 0, started.stderr
     return run_id
@@ -1307,6 +1307,22 @@ def test_a_closed_run_that_kept_its_sprint_is_not_a_candidate_beside_the_open_ru
 
     assert (project_root / ".git" / "ccpr" / "runner" / open_run).is_dir()
     assert not (project_root / ".git" / "ccpr" / "runner" / abandoned).exists()
+
+
+def test_the_only_run_with_a_sprint_is_selected_and_refused_when_its_step_is_not_unattended(tmp_path):
+    project_root = _clean_project(tmp_path)
+    sprint_run = _start_sprint_run(project_root, recipe="sprint-loop")
+    _start_run(project_root, "unattended-loop")
+    head = git(project_root, "rev-parse", "HEAD")
+
+    result = _select_run(project_root, tmp_path)
+
+    assert result.returncode == 1, result.stderr
+    assert "unattended" in result.stderr and "implement" in result.stderr
+    assert "none of the open runs" not in result.stderr
+    assert _calls(tmp_path) == []
+    assert not (project_root / ".git" / "ccpr" / "runner" / sprint_run).exists()
+    assert git(project_root, "rev-parse", "HEAD") == head and git(project_root, "status", "--porcelain") == ""
 
 
 def test_a_run_file_that_does_not_load_does_not_stop_the_only_run_with_a_sprint(tmp_path):
