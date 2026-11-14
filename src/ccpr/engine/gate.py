@@ -1606,6 +1606,8 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
         _closed, _result, _handoff, closure = _advance(
             resolution, project_root, run_id, scope, config, provider=provider, conditions=items
         )
+    except runs.WorkItemMirrorError:  # the run is closed; only the tracker mirror failed
+        raise
     except (EngineError, OSError) as exc:
         # The gate-decision commit above is in; see `PassWithConditionsRunNotClosedError`.
         raise PassWithConditionsRunNotClosedError(

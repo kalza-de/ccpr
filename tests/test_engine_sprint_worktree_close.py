@@ -116,7 +116,7 @@ def test_an_abort_on_the_sprint_branch_whose_tracker_mirror_fails_still_removes_
     _base_branch_without_the_run_file(project, run_id)
     path = worktrees.run_worktree_path(project, run_id)
 
-    def tracker_is_down(provider, run_state, mirror):
+    def tracker_is_down(provider, run_state, mirror, *_way_out):
         raise runs.WorkItemMirrorError("tracker is down")
 
     monkeypatch.setattr(runs, "_mirror_close", tracker_is_down)

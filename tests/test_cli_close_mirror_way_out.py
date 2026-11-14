@@ -1,0 +1,112 @@
+"""A run that closes while the tracker's state mirror fails: the run is closed, and the message names the whole
+way out (state, close note, and for a passed definition of done the acceptance boxes), not a gate retry.
+"""
+
+import json
+import shlex
+
+
+from ccpr import cli
+from ccpr.engine.workitems import WorkItemError
+from ccpr.engine.workitems.files import FilesWorkItemProvider
+
+from _cli_engine_test_helpers import run_ccpr, use_copy_data
+from _run_worktree_test_helpers import project as _project
+
+TICKING = (
+    "; then tick the acceptance boxes in its body by hand (no command ticks them: edit the body and run "
+    "`ccpr item set {item} --body-file <file>`)"
+)
+
+
+def _item(root):
+    added = run_ccpr(root, "item", "add", "--title", "build it", "--type", "task", "--priority", "medium", "--json")
+    return json.loads(added.stdout)["fields"]["id"]
+
+
+def _at_dod(tmp_path, tests):
+    root = _project(tmp_path, setup=None, tests=tests)
+    item = _item(root)
+    run_id = json.loads(run_ccpr(root, "runs", "start", "with-dod", "--work-item", item, "--json").stdout)["run"]
+    assert run_ccpr(root, "step", "done", "write-retro").returncode == 0
+    assert run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass").returncode == 0
+    return root, run_id, item
+
+
+def _closed(root, run_id):
+    return "status: closed" in (root / ".ccpr-state" / "runs" / f"{run_id}.md").read_text(encoding="utf-8")
+
+
+def _with_a_failing_tracker(monkeypatch, root, argv, capsys):
+    use_copy_data(monkeypatch, root)
+
+    def tracker_down(self, item_id, state):
+        raise WorkItemError("tracker down")
+
+    monkeypatch.setattr(FilesWorkItemProvider, "set_state", tracker_down)
+    code = cli.main([*argv, "--project", str(root)])
+    return code, capsys.readouterr().err
+
+
+def _way_out(item, state, note):
+    return f"`ccpr item set {item} --state {state}`, then `ccpr item note {item} {shlex.quote(note)}` from the main"
+
+
+def test_a_passed_dod_whose_mirror_fails_names_state_note_and_ticking(tmp_path, monkeypatch, capsys):
+    root, run_id, item = _at_dod(tmp_path, "true")
+
+    code, err = _with_a_failing_tracker(monkeypatch, root, ["gate"], capsys)
+
+    assert code == 1
+    note = f"Closed by run {run_id}: definition of done passed."
+    assert _way_out(item, "done", note) in err
+    assert TICKING.format(item=item) in err
+    assert _closed(root, run_id)
+
+
+def test_an_abort_whose_mirror_fails_names_state_and_note_but_no_ticking(tmp_path, monkeypatch, capsys):
+    root, run_id, item = _at_dod(tmp_path, "false")
+    for _ in range(3):
+        assert run_ccpr(root, "gate", "--non-interactive").returncode == 1
+    [decision] = json.loads(run_ccpr(root, "status", "--json").stdout)["decisions_open"]
+
+    code, err = _with_a_failing_tracker(monkeypatch, root, ["decide", decision, "abort"], capsys)
+
+    assert code == 1
+    assert f"`ccpr item set {item} --state open`, then `ccpr item note {item} 'Run {run_id} ended: " in err
+    assert "tick" not in err and "--body-file" not in err
+    assert _closed(root, run_id)
+
+
+def test_pass_with_conditions_whose_mirror_fails_says_the_run_is_closed_and_offers_no_gate_retry(
+    tmp_path, monkeypatch, capsys
+):
+    root, run_id, item = _at_dod(tmp_path, "false")
+    for _ in range(3):
+        assert run_ccpr(root, "gate", "--non-interactive").returncode == 1
+    follow_up = _item(root)
+    [decision] = json.loads(run_ccpr(root, "status", "--json").stdout)["decisions_open"]
+
+    code, err = _with_a_failing_tracker(
+        monkeypatch, root, ["decide", decision, "pass-with-conditions", "--item", follow_up], capsys
+    )
+
+    assert code == 1
+    assert f"run {run_id!r} closed, but updating work item {item!r} to 'done' failed" in err
+    assert "retry with an ordinary gate call" not in err and "closing the run failed" not in err
+    note = f"Closed by run {run_id}: pass-with-conditions; items {follow_up}."
+    assert _way_out(item, "done", note) in err
+    assert "tick" not in err
+    assert _closed(root, run_id)
+
+
+def test_the_item_note_command_of_the_message_runs_through_the_cli_and_lands_the_note(tmp_path, monkeypatch, capsys):
+    root, run_id, item = _at_dod(tmp_path, "true")
+    _code, err = _with_a_failing_tracker(monkeypatch, root, ["gate"], capsys)
+    command = err.split(", then ")[2].split("`")[1]  # the `ccpr item note ...` of the message
+
+    result = run_ccpr(root, *shlex.split(command)[1:])
+
+    assert result.returncode == 0, result.stderr
+    body = run_ccpr(root, "item", "show", item, "--json").stdout
+    assert f"Closed by run {run_id}: definition of done passed." in json.loads(body)["body"]

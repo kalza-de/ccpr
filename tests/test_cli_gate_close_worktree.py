@@ -418,7 +418,7 @@ def test_a_failed_tracker_mirror_still_cleans_up_the_worktree_and_names_what_was
     commit_file(_wt(root, run_id), "feature.txt", "feature\n")
     use_copy_data(monkeypatch, root)
 
-    def tracker_is_down(provider, run_state, mirror):
+    def tracker_is_down(provider, run_state, mirror, *_way_out):
         raise runs_mod.WorkItemMirrorError("tracker is down")
 
     monkeypatch.setattr(runs_mod, "_mirror_close", tracker_is_down)
@@ -543,7 +543,7 @@ def test_a_failed_tracker_mirror_of_a_run_without_a_worktree_raises_the_mirror_e
     root, _run_id = _plain_at_dod(tmp_path)
     use_copy_data(monkeypatch, root)
 
-    def tracker_is_down(provider, run_state, mirror):
+    def tracker_is_down(provider, run_state, mirror, *_way_out):
         raise runs_mod.WorkItemMirrorError("tracker is down")
 
     monkeypatch.setattr(runs_mod, "_mirror_close", tracker_is_down)

@@ -63,7 +63,7 @@ PATHS = {"abort": _aborting, "end-outcome": _ending, "abandon": _abandoning}
 def _with_a_failing_tracker(monkeypatch, root, argv, capsys):
     use_copy_data(monkeypatch, root)
 
-    def tracker_is_down(provider, run_state, mirror):
+    def tracker_is_down(provider, run_state, mirror, *_way_out):
         raise runs_mod.WorkItemMirrorError("tracker is down")
 
     monkeypatch.setattr(runs_mod, "_mirror_close", tracker_is_down)

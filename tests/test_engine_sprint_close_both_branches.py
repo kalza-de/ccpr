@@ -732,7 +732,8 @@ def test_a_tracker_failure_off_the_sprint_branch_says_nothing_about_two_branches
 
     assert str(caught.value) == (
         f"run '{run_id}' closed, but updating work item '{item}' to 'open' failed: tracker down -- fix the "
-        f"tracker, then run `ccpr item set {item} --state open` from the main session or a human terminal"
+        f"tracker, then run `ccpr item set {item} --state open`, then `ccpr item note {item} "
+        f"'Run {run_id} ended: abandoned.'` from the main session or a human terminal"
     )
 
 

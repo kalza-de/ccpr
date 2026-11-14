@@ -1007,12 +1007,15 @@ def close_note_for(run_id, result, mirror, close_note):
     return close_note
 
 
-def _mirror_close(provider, run_state, mirror):
+def _mirror_close(provider, run_state, mirror, note=None, tick_acceptance=False):
     """Mirror a just-closed run into its work item, one way, as `mirror` requests.
 
     `"done"` sets the item `done` (passed DoD) and leaves the assignee. `"open"`
     (abort, `end:<reason>`) resets an `in-progress` item to `open`, whoever is
     assigned and whatever other runs reference it; the assignee stays.
+
+    `note` and `tick_acceptance` are what the close writes into the body afterwards; they only
+    shape the way out the error names, since a failed state mirror skips that write.
 
     Raises `WorkItemMirrorError` on tracker failure or a failed commit of the item state.
     """
@@ -1023,7 +1026,7 @@ def _mirror_close(provider, run_state, mirror):
         elif mirror == "open" and provider.get_item(work_item).fields.state == "in-progress":
             provider.set_state(work_item, "open")
     except (workitems.WorkItemError, gitops.GitError) as exc:  # GitError: the files provider's item commit
-        raise _mirror_failure(run_state, mirror, exc) from exc
+        raise _mirror_failure(run_state, mirror, exc, note, tick_acceptance) from exc
 
 
 def _write_close_note(provider, run_state, note, tick_acceptance):
@@ -1055,7 +1058,7 @@ def _note_failure(run_state, note, tick_acceptance, failure):
     )
 
 
-def _mirror_failure(run_state, mirror, failure):
+def _mirror_failure(run_state, mirror, failure, note=None, tick_acceptance=False):
     work_item = run_state.work_item
     if isinstance(failure, gitops.GitError):
         what = f"the commit of work item {work_item!r} failed"
@@ -1063,9 +1066,18 @@ def _mirror_failure(run_state, mirror, failure):
     else:
         what = f"updating work item {work_item!r} to {mirror!r} failed"
         cause = "fix the tracker"
+    way_out = f"`ccpr item set {work_item} --state {mirror}`"
+    if note is not None:
+        way_out += f", then `ccpr item note {work_item} {shlex.quote(note)}`"
+    ticking = (
+        f"; then tick the acceptance boxes in its body by hand (no command ticks them: edit the body and run "
+        f"`ccpr item set {work_item} --body-file <file>`)"
+        if tick_acceptance
+        else ""
+    )
     return WorkItemMirrorError(
         f"run {run_state.run!r} closed, but {what}: {failure} -- {cause}, then run "
-        f"`ccpr item set {work_item} --state {mirror}` from the main session or a human terminal"
+        f"{way_out} from the main session or a human terminal{ticking}"
     )
 
 
@@ -1085,7 +1097,7 @@ def mirror_closed_run(provider, run_state, mirror, note=None, tick_acceptance=Fa
     """
     if provider is None:
         return
-    _mirror_close(provider, run_state, mirror)
+    _mirror_close(provider, run_state, mirror, note, tick_acceptance)
     _write_close_note(provider, run_state, note, tick_acceptance)
 
 
@@ -1166,7 +1178,7 @@ def close(
     # provider it resolved for other reasons (pass-with-conditions work items).
     if needs_mirror:
         note = close_note_for(run_id, result, mirror, close_note)
-        _mirror_close(provider, run_state, mirror)
+        _mirror_close(provider, run_state, mirror, note, tick_acceptance)
         _write_close_note(provider, run_state, note, tick_acceptance)
 
 
