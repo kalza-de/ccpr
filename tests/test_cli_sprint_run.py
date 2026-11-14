@@ -1288,6 +1288,27 @@ def test_the_only_open_run_is_used_by_an_unbound_session_without_binding_it(tmp_
     assert not (_sessions_dir(project_root) / "human-session").exists()
 
 
+def _has_a_sprint(run_file):
+    text = run_file.read_text(encoding="utf-8")
+    return "\nsprint:" in text and "\nsprint: null" not in text
+
+
+def test_a_closed_run_that_kept_its_sprint_is_not_a_candidate_beside_the_open_run_with_a_sprint(tmp_path):
+    project_root = _clean_project(tmp_path)
+    abandoned = _start_sprint_run(project_root)
+    open_run = _start_sprint_run(project_root)
+    abandoned_file = project_root / ".ccpr-state" / "runs" / f"{abandoned}.md"
+    assert _has_a_sprint(abandoned_file)
+    ended = run_ccpr(project_root, "runs", "abandon", abandoned, "--reason", "test")
+    assert ended.returncode == 0, ended.stderr
+    assert "status: closed" in abandoned_file.read_text(encoding="utf-8") and _has_a_sprint(abandoned_file)
+
+    _select_run(project_root, tmp_path)
+
+    assert (project_root / ".git" / "ccpr" / "runner" / open_run).is_dir()
+    assert not (project_root / ".git" / "ccpr" / "runner" / abandoned).exists()
+
+
 def test_a_run_file_that_does_not_load_does_not_stop_the_only_run_with_a_sprint(tmp_path):
     project_root, sprint_run, _sprintless_run, item = _sprint_run_among_others(tmp_path)
     (project_root / ".ccpr-state" / "runs" / "broken-1234.md").write_text("no front matter", encoding="utf-8")
