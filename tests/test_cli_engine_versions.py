@@ -240,6 +240,8 @@ def test_sprint_run_is_refused_with_exit_4_for_the_run_with_a_sprint_it_would_ac
         f"run {started['run']} needs ccpr >= 0.4.1, installed is 0.4.0; "
         f"a human ends it with `ccpr runs abandon {started['run']} --reason <why>`"
     ) in result.stderr
+    assert "pin-version" not in result.stderr
+    _assert_names_no_source_url_or_install_command(result.stderr)
     assert git(project_root, "rev-parse", "HEAD") == head
     assert git(project_root, "status", "--porcelain") == status_before
 
