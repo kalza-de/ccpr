@@ -28,7 +28,6 @@ import shlex
 import shutil
 import signal
 import subprocess
-import sys
 import time
 import uuid
 from dataclasses import dataclass, field
@@ -612,24 +611,6 @@ def _final_prompt(run_id, info, project_root):
     )
 
 
-def runner_bin_dir_has_ccpr():
-    """Whether a `ccpr` sits beside the interpreter that runs this runner."""
-    return (Path(sys.executable).parent / "ccpr").is_file()
-
-
-def session_env(environ=None):
-    """The environment for a session: the runner's own bin directory first on PATH, so hooks and agents
-    run the same ccpr install as the runner. `None` (inherit) when no `ccpr` sits beside the interpreter.
-    """
-    if not runner_bin_dir_has_ccpr():
-        return None
-    env = dict(os.environ if environ is None else environ)
-    bin_dir = str(Path(sys.executable).parent)
-    old_path = env.get("PATH")
-    env["PATH"] = bin_dir + os.pathsep + old_path if old_path else bin_dir
-    return env
-
-
 def run_session(argv, cwd, log_path, timeout, on_start=None):
     """Run one session to its end; returns its exit code, or `"timeout"` after
     killing it (its whole process group). Output goes to `log_path`, stdin is
@@ -640,7 +621,6 @@ def run_session(argv, cwd, log_path, timeout, on_start=None):
         process = subprocess.Popen(
             argv,
             cwd=cwd,
-            env=session_env(),
             stdin=subprocess.DEVNULL,
             stdout=log,
             stderr=subprocess.STDOUT,

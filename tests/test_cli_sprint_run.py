@@ -1577,35 +1577,13 @@ def test_the_trust_warning_is_on_stderr_before_the_first_session_is_run(tmp_path
     assert "has not trusted" in stderr_when_the_runner_starts[0]
 
 
-def _bin_dir_with_ccpr(tmp_path):
+def _bin_dir_with_ccpr(tmp_path, name="runner-install"):
     """A fake install's bin directory holding a `ccpr` file."""
-    bin_dir = tmp_path / "runner-install" / "bin"
+    bin_dir = tmp_path / name / "bin"
     bin_dir.mkdir(parents=True)
     (bin_dir / "ccpr").write_text("#!/bin/sh\n", encoding="utf-8")
+    (bin_dir / "ccpr").chmod(0o755)
     return bin_dir
-
-
-def test_the_session_env_puts_the_runners_bin_dir_with_a_ccpr_first_on_path(tmp_path, monkeypatch):
-    bin_dir = _bin_dir_with_ccpr(tmp_path)
-    monkeypatch.setattr(sys, "executable", str(bin_dir / "python"))
-
-    env = sprintrun.session_env({"PATH": "/usr/bin:/bin", "OTHER": "1"})
-
-    assert env == {"PATH": f"{bin_dir}{os.pathsep}/usr/bin:/bin", "OTHER": "1"}
-
-
-def test_the_session_env_with_no_path_is_just_the_bin_dir(tmp_path, monkeypatch):
-    bin_dir = _bin_dir_with_ccpr(tmp_path)
-    monkeypatch.setattr(sys, "executable", str(bin_dir / "python"))
-
-    assert sprintrun.session_env({"OTHER": "1"}) == {"PATH": str(bin_dir), "OTHER": "1"}
-
-
-def test_the_session_env_is_unchanged_when_no_ccpr_sits_beside_the_interpreter(tmp_path, monkeypatch):
-    (tmp_path / "bin").mkdir()
-    monkeypatch.setattr(sys, "executable", str(tmp_path / "bin" / "python"))
-
-    assert sprintrun.session_env({"PATH": "/usr/bin"}) is None
 
 
 def _run_in_process(project_root, tmp_path, monkeypatch, scenario, runner_bin_dir):
@@ -1626,44 +1604,78 @@ def _run_in_process(project_root, tmp_path, monkeypatch, scenario, runner_bin_di
     return sprint_cmd._run_run(argparse.Namespace(project=str(project_root), run=None, timeout=60))
 
 
-def test_every_session_starts_with_the_runners_bin_dir_first_on_path(tmp_path, monkeypatch):
+def _stderr_at_each_session_start(tmp_path, monkeypatch, capsys, path, runner_bin_dir):
+    """Run one sprint with PATH `path` and the runner's interpreter in `runner_bin_dir`; returns what stderr
+    held when each session started, then what it held after the run."""
     project_root, scenario = _one_item_run(tmp_path)
-    bin_dir = _bin_dir_with_ccpr(tmp_path)
-    monkeypatch.setenv("PATH", "/usr/bin:/bin")
-
-    _run_in_process(project_root, tmp_path, monkeypatch, scenario, bin_dir)
-
-    calls = _calls(tmp_path)
-    assert len(calls) == 2
-    assert [call["path"].split(os.pathsep)[0] for call in calls] == [str(bin_dir)] * 2
-
-
-def test_a_missing_ccpr_beside_the_runner_is_warned_once_before_the_first_session_and_the_sessions_run(
-    tmp_path, monkeypatch, capsys
-):
-    project_root, scenario = _one_item_run(tmp_path)
-    bare_bin = tmp_path / "bare-bin"
-    bare_bin.mkdir()
-    monkeypatch.setenv("PATH", "/usr/bin:/bin")
-    stderr_at_first_session = []
+    monkeypatch.setenv("PATH", path)
+    seen = []
+    real_run_sprint = sprintrun.run_sprint
     real_run_session = sprintrun.run_session
 
     def record_stderr_then_run(*args, **kwargs):
-        stderr_at_first_session.append(capsys.readouterr().err)
+        seen.append(capsys.readouterr().err)
         return real_run_session(*args, **kwargs)
 
-    real_run_sprint = sprintrun.run_sprint
     monkeypatch.setattr(
         sprintrun,
         "run_sprint",
         lambda *args, **kwargs: real_run_sprint(*args, **kwargs, run_session=record_stderr_then_run),
     )
+    _run_in_process(project_root, tmp_path, monkeypatch, scenario, runner_bin_dir)
+    seen.append(capsys.readouterr().err)
+    return seen
 
-    _run_in_process(project_root, tmp_path, monkeypatch, scenario, bare_bin)
 
-    warning = stderr_at_first_session[0]
-    assert "warning:" in warning and "may run another ccpr install" in warning
-    assert "ccpr sprint run" in warning and "first on PATH" in warning
-    assert "may run another ccpr install" not in "".join(stderr_at_first_session[1:]) + capsys.readouterr().err
+def test_no_install_warning_when_the_ccpr_on_path_is_a_symlink_to_the_runners_ccpr(tmp_path, monkeypatch, capsys):
+    bin_dir = _bin_dir_with_ccpr(tmp_path)
+    link_dir = tmp_path / "local-bin"
+    link_dir.mkdir()
+    (link_dir / "ccpr").symlink_to(bin_dir / "ccpr")
+
+    seen = _stderr_at_each_session_start(tmp_path, monkeypatch, capsys, f"{link_dir}:/usr/bin:/bin", bin_dir)
+
+    assert "first on PATH" not in "".join(seen)
+    assert len(_calls(tmp_path)) == 2
+
+
+def test_a_different_ccpr_on_path_is_warned_once_before_the_first_session_and_the_sessions_run_with_path_unchanged(
+    tmp_path, monkeypatch, capsys
+):
+    bin_dir = _bin_dir_with_ccpr(tmp_path)
+    other_dir = _bin_dir_with_ccpr(tmp_path, "other-install")
+    path = f"{other_dir}:/usr/bin:/bin"
+
+    seen = _stderr_at_each_session_start(tmp_path, monkeypatch, capsys, path, bin_dir)
+
+    warning = seen[0]
+    assert "warning:" in warning and "ccpr sprint run" in warning
+    assert str(bin_dir / "ccpr") in warning and str(other_dir / "ccpr") in warning
+    assert "session hooks run the `ccpr` on PATH" in warning
+    assert "start `ccpr sprint run` from the install that is first on PATH" in warning
+    assert "first on PATH" not in "".join(seen[1:])
     calls = _calls(tmp_path)
-    assert len(calls) == 2 and all(call["path"] == "/usr/bin:/bin" for call in calls)
+    assert len(calls) == 2 and all(call["path"] == path for call in calls)
+
+
+def test_no_ccpr_on_path_is_warned_before_the_first_session(tmp_path, monkeypatch, capsys):
+    bin_dir = _bin_dir_with_ccpr(tmp_path)
+
+    seen = _stderr_at_each_session_start(tmp_path, monkeypatch, capsys, "/usr/bin:/bin", bin_dir)
+
+    assert "no ccpr on PATH" in seen[0] and str(bin_dir / "ccpr") in seen[0]
+    assert "start `ccpr sprint run` from the install that is first on PATH" in seen[0]
+    assert len(_calls(tmp_path)) == 2
+
+
+def test_no_ccpr_beside_the_runner_is_warned_before_the_first_session(tmp_path, monkeypatch, capsys):
+    bare_bin = tmp_path / "bare-bin"
+    bare_bin.mkdir()
+    path_dir = _bin_dir_with_ccpr(tmp_path, "path-install")
+
+    seen = _stderr_at_each_session_start(tmp_path, monkeypatch, capsys, f"{path_dir}:/usr/bin:/bin", bare_bin)
+
+    assert "no ccpr beside the interpreter" in seen[0] and str(bare_bin / "ccpr") in seen[0]
+    assert str(path_dir / "ccpr") in seen[0]
+    assert "start `ccpr sprint run` from the install that is first on PATH" in seen[0]
+    assert len(_calls(tmp_path)) == 2

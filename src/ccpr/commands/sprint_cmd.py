@@ -12,6 +12,7 @@ import contextlib
 import dataclasses
 import json
 import os
+import shutil
 import signal
 import sys
 from pathlib import Path
@@ -271,15 +272,30 @@ def _warn_when_project_is_untrusted(project_root):
     )
 
 
-def _warn_when_no_ccpr_beside_the_runner():
-    """The sessions get the runner's bin directory first on PATH only when it holds a `ccpr`."""
-    if sprintrun.runner_bin_dir_has_ccpr():
-        return
-    context.print_warning(
-        "ccpr sprint run",
-        "no ccpr beside this interpreter, so the session hooks may run another ccpr install than the runner; "
-        "run `ccpr sprint run` from the install that is first on PATH",
+def _ccpr_install_warning(own_ccpr, path_ccpr):
+    """The warning text when the `ccpr` on PATH is not the runner's own install, else `None`."""
+    way_out = "start `ccpr sprint run` from the install that is first on PATH"
+    if path_ccpr is None:
+        return (
+            f"no ccpr on PATH (the runner's own is {own_ccpr}), but the session hooks run the `ccpr` on PATH; {way_out}"
+        )
+    if not own_ccpr.exists():
+        return (
+            f"no ccpr beside the interpreter ({own_ccpr}), and the session hooks run the `ccpr` on PATH "
+            f"({path_ccpr}); {way_out}"
+        )
+    if os.path.realpath(own_ccpr) == os.path.realpath(path_ccpr):
+        return None
+    return (
+        f"the runner's own ccpr ({own_ccpr}) is not the ccpr on PATH ({path_ccpr}), and the session hooks run "
+        f"the `ccpr` on PATH; {way_out}"
     )
+
+
+def _warn_when_ccpr_on_path_is_not_the_runners_install():
+    message = _ccpr_install_warning(Path(sys.executable).parent / "ccpr", shutil.which("ccpr"))
+    if message is not None:
+        context.print_warning("ccpr sprint run", message)
 
 
 def _run_run(args):
@@ -291,7 +307,7 @@ def _run_run(args):
     runs_mod.refuse_when_run_cannot_continue(ctx.resolution, ctx.project_root, run_id)
     claude_bin = sprintrun.find_claude()
     _warn_when_project_is_untrusted(ctx.project_root)
-    _warn_when_no_ccpr_beside_the_runner()
+    _warn_when_ccpr_on_path_is_not_the_runners_install()
     with _terminate_like_ctrl_c():
         result = sprintrun.run_sprint(
             ctx.resolution,
