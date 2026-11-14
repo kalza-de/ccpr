@@ -132,7 +132,7 @@ request in the agent and step texts, not enforced:
 | Commands | Who | How |
 | --- | --- | --- |
 | `decide`, `runs abandon`, `gate-manual`, `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
-| `gate`, `step done`, `outcome`, `runs start\|bind\|select\|land`, `sprint start`, `sprint worktree`, `inbox ingest\|mark-seen\|resolve` | the orchestrator in the main session | request: subagents only read |
+| `gate`, `step done`, `outcome`, `runs start\|bind\|select\|land`, `sprint start`, `sprint worktree`, `inbox ingest\|mark-seen\|note\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
 | `item add`, `item set`, `item note`, `milestone add`, `milestone release` | main session or a human terminal | request |
 | `item ask` | every role | request |
@@ -1285,6 +1285,9 @@ Lists findings and prints `inbox: open=N high=N new=N` (plus a line when files
 wait or are stuck in `incoming/`). `--all` includes resolved entries. `--json`: `counts`,
 `entries`. Read-only.
 
+An entry with notes is listed with them (see [`ccpr inbox note`](#ccpr-inbox-note)): one indented line per note under the
+entry, and a `notes` list in `--json`. An entry without notes prints as before.
+
 An inbox directory that cannot be read (`entries/` or `incoming/` is a symlink or a file, or lacks read or
 search permission, even when it can still be listed; so is a symlinked `inbox/`) is named on a line after the counts:
 `inbox: cannot read <paths> -- repair it; the counts above may be too low`. The exit code stays `0`, and
@@ -1343,6 +1346,22 @@ ccpr inbox mark-seen [--json]
 ```
 
 Resets the "new" counter via a local marker. Not committed.
+
+### `ccpr inbox note`
+
+```
+ccpr inbox note <entry-id> <text>
+```
+
+Appends a dated note to an open entry, for a correction such as a wrong location. `<entry-id>` is the entry's
+`fingerprint` from `ccpr inbox --json`. The note is `- <date>: <text>`, folded to one line, at most 2000 characters,
+under a `## Notes` heading at the end of the body (created by the first note; later notes go under it). The frontmatter
+and the earlier body stay byte for byte, so the fingerprint, the validity and the status do not change.
+Commits `chore(ccpr): inbox <id> note`.
+
+An empty text is a usage error (exit `2`). An unknown id is refused (exit `1`), naming `ccpr inbox` to list the open ids.
+A resolved entry is refused (exit `1`) because resolved entries are final; file a new entry in `incoming/` instead.
+Nothing is written when it refuses.
 
 ### `ccpr inbox resolve`
 

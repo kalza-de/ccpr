@@ -6,6 +6,7 @@ The human decides per entry. Performed by the orchestrator; never decide
 for the human.
 
 1. Show the proposal entry by entry: id, summary, proposed target, reason.
+   An entry with notes is shown with them, as `ccpr inbox` prints them under the entry.
    For a work item the proposal also shows its epic and its milestone, or `none`.
    An entry that failed the project's constitution filter rule for findings
    about what an agent could do is shown with the proposed target rejected
