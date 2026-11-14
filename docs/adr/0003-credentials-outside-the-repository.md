@@ -22,7 +22,7 @@ ccpr otherwise installs nothing into the user's home directory.
   never a token source and never a host. A `token_env`/`token_file` or a
   `base_url` there is rejected by the schema loader (no compatibility shim).
 - Tokens live in a user-local credentials file
-  (`scripts/ccpr/credentials.py`): `~/.config/ccpr/credentials.yml`,
+  (`src/ccpr/credentials.py`): `~/.config/ccpr/credentials.yml`,
   `%APPDATA%\ccpr\credentials.yml` on Windows, or the directory named by
   `CCPR_CONFIG_DIR` (for tests and containers).
 - Entries are keyed by an instance name (below), and each carries the
@@ -82,11 +82,11 @@ one file outside the repo is the point.
   entry sets `allow_insecure_http: true`. That field is never valid in
   the versioned config, which could otherwise grant itself the
   exemption. Loopback needs no opt-in; https ignores it.
-- `classify_plain_http_host()` (`scripts/ccpr/schema/config.py`) is the
+- `classify_plain_http_host()` (`src/ccpr/schema/config.py`) is the
   single classifier. The schema check and `resolve_token()` both call it,
   so they cannot drift. `resolve_token()` is deny-by-default: any scheme
   it does not know, including none or protocol-relative, is refused.
-- `base_url_shape_problem()` (`scripts/ccpr/schema/config.py`) is the one
+- `base_url_shape_problem()` (`src/ccpr/schema/config.py`) is the one
   check, used by the schema, by `normalize_base_url()` and by `resolve_token()`,
   that refuses a `base_url` the URL parsers read differently from the
   connecting client: userinfo, a query or fragment, a backslash,

@@ -19,7 +19,7 @@ tracker with its own state.
 `resolved`, `done`, `wont-do`; `ready` can be built without a human and
 `resolved` is built and waiting for acceptance, so both still count as
 open work) live behind a tracker-agnostic interface,
-`WorkItemProvider` (`scripts/ccpr/engine/workitems/provider.py`). No
+`WorkItemProvider` (`src/ccpr/engine/workitems/provider.py`). No
 method or exception names a tracker-specific concept. The provider is
 selected by `work_items.provider` in `ccpr.config.yml`:
 
@@ -52,7 +52,7 @@ is a project-wide version. A **sprint** is a project-wide named batch; a run
 records the sprint of its current iteration.
 
 **Run-to-item coupling.** A recipe declares in its `work_item` block how a
-run ties to the tracker (`scripts/ccpr/schema/recipe.py`):
+run ties to the tracker (`src/ccpr/schema/recipe.py`):
 
 - `mode`: `required` (a start without an item is refused), `optional`,
   `later` (the item may be bound after the start) or `none` (a start with an
@@ -93,7 +93,7 @@ to `done`, and none can close one to get a gate through. The item state in the
 tracker is the only record of "done"; ccpr reads it on every call and keeps no
 copy, so a change made in the tracker is not drift. The overdue flag is
 computed from the milestone target and the open items on each call
-(`scripts/ccpr/commands/workitem_view.py`, used by `status` and `roadmap`),
+(`src/ccpr/commands/workitem_view.py`, used by `status` and `roadmap`),
 never stored.
 
 **Dependencies.** An item may carry `depends_on`, a list of ids of items
@@ -166,11 +166,11 @@ very thing that hides the person).
 - A generic "any REST API" adapter: every tracker has its own semantics
   (custom fields, labels, workflows). Instead a small provider interface with
   two implementations, `files` and `youtrack`
-  (`scripts/ccpr/engine/workitems/__init__.py` selects between them); a new
+  (`src/ccpr/engine/workitems/__init__.py` selects between them); a new
   tracker is a new provider.
 - Queuing a gate evaluation while the tracker is offline: an unreachable
   tracker yields no verdict and no counted attempt, and the gate is run again
-  once it is back (`scripts/ccpr/engine/gate.py`,
+  once it is back (`src/ccpr/engine/gate.py`,
   `WorkItemsUnavailableError`).
 
 ## Consequences

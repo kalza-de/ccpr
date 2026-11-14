@@ -19,7 +19,7 @@ injecting context must never block a prompt.
 `ccpr init` registers four hooks (`hooks/registry.yml`): the team guard and three context hooks. Guard
 mechanics are in ADR 0001.
 
-**Team guard** (`hooks/team_guard.py`, logic `scripts/ccpr/hooks/team.py`).
+**Team guard** (`hooks/team_guard.py`, logic `src/ccpr/hooks/team.py`).
 `PreToolUse` on `Agent`/`Task`. A subagent starts only if it is in the
 core pack, the run's effective team, or its judges (the phase's `gate_by`
 and review-criterion reviewers; DoD judges once the DoD is due). Core
@@ -31,7 +31,7 @@ session id) fails closed. Agents load only from ccpr's own `agents/`.
 `SendMessage` is denied via `.claude/settings.json`, so a subagent cannot
 be continued outside this check. *Superseded by [ADR 0010](0010-wall-check-request.md): the state guard that denied a subagent any write to that file is gone; an `Edit(.claude/settings.json)` deny rule protects it now.*
 
-**MCP tool guard** *(superseded: removed, see the note at the top)* (`hooks/mcp_guard.py`, logic `scripts/ccpr/hooks/mcp.py`).
+**MCP tool guard** *(superseded: removed, see the note at the top)* (`hooks/mcp_guard.py`, logic `scripts/ccpr/hooks/mcp.py`, removed since).
 `PreToolUse` on `mcp__.*`. A phase manifest's optional `mcp_tools` is a
 list of globs over `mcp__<server>__<tool>`, matched case-sensitively; a
 recipe phase entry can override it. Undeclared: unrestricted. Declared,

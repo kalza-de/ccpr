@@ -146,7 +146,7 @@ names its judge; the orchestrator launches that reviewer agent and records the
 verdict with `ccpr gate --judge <id>=pass|fail[:note]`. The engine starts no
 `claude` process for this. The only code that does is the sprint runner
 (below) and `ccpr start`, which opens an interactive session for the human
-(`scripts/ccpr/engine/sprintrun.py`, `scripts/ccpr/commands/start_cmd.py`).
+(`src/ccpr/engine/sprintrun.py`, `src/ccpr/commands/start_cmd.py`).
 
 `evaluate()` returns an `Evaluation`; `record(evaluation, config,
 judgements)` records from that same evaluation, so the criteria run once

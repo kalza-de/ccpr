@@ -23,7 +23,7 @@ ccpr has, and two facts about them shape the design:
 
 Three layers, each independent of the others.
 
-**1. Hook harness fails closed** (`scripts/ccpr/hooks/harness.py`).
+**1. Hook harness fails closed** (`src/ccpr/hooks/harness.py`).
 A guard is a pure `decide(payload) -> Decision`. `run_guard()` owns
 everything untrusted and maps every failure to exit 2: bad or oversized
 stdin, an exception (including `SystemExit`/`KeyboardInterrupt`), a
@@ -37,7 +37,7 @@ including a failed delivery of the ask, still exits 2.
 *Superseded: the `ask` outcome is gone from the harness; a guard only allows (exit 0) or blocks (exit 2). Human-only actions rest on Claude Code `ask` rules ([ADR 0010](0010-wall-check-request.md)).*
 
 **2. State guard at the tool-call layer**
-(`hooks/state_guard.py`, logic in `scripts/ccpr/hooks/state.py`).
+(`hooks/state_guard.py`, logic in `scripts/ccpr/hooks/state.py`, removed since).
 
 > **Superseded by [ADR 0010](0010-wall-check-request.md).** The state guard, its path zones, the Bash text rules, the human-only `ask` hook and the unattended mode (`CCPR_UNATTENDED`) are removed. Their replacements: deny rules for run files and settings files, the `unchanged` gate criterion, `ask` rules for the human-only actions, and requests. The text below is kept as history.
 
@@ -249,7 +249,7 @@ Trade-off: **reading protected state through Bash is denied too**
 `ccpr status`; the denial message says so.
 
 **3. Run-file tamper check in the engine**
-(`scripts/ccpr/engine/integrity.py`).
+(`src/ccpr/engine/integrity.py`).
 
 > **Superseded by [ADR 0011](0011-less-engine-machinery.md).** A run file that differs from `HEAD` is a warning, not a stop: there is no `RunTamperedError` and no doubt logic. The text below is kept as history.
 
@@ -344,7 +344,7 @@ Stated plainly, so nobody reads more into these layers than they give:
   another command (`git commit -m "fix ccpr gate output"`) is a known false
   positive: a subagent is denied, the main session asked. Recognised
   invocations are `ccpr`, `.ccpr/bin/ccpr`, `python -m ccpr.cli` and
-  `.../scripts/ccpr/cli.py`, with the subcommand optionally quoted and any
+  `.../src/ccpr/cli.py`, with the subcommand optionally quoted and any
   argparse prefix of `--judge`, `--run` and `--project`. Indirections such as
   `$(which ccpr)`, an alias, or piping through `xargs` are not seen.
 - **Main session versus subagent** is decided by the payload's `agent_id`,
