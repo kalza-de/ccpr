@@ -5,10 +5,13 @@ accept and reject change one thing each, by rule, instead of being free setters.
 import pytest
 
 from ccpr.engine import itemflow
-from ccpr.engine.workitems import WorkItemValidationError
+from ccpr.engine.workitems import WorkItemError, WorkItemValidationError
 from ccpr.engine.workitems.provider import WorkItemNotFoundError
 from ccpr.engine.workitems.files import FilesWorkItemProvider
+from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
 from ccpr.schema.sections import section_entries
+
+from test_engine_workitems_youtrack import _FakeYouTrack, make_config
 
 TODAY = "2026-10-04"
 
@@ -341,3 +344,83 @@ def test_note_ignores_a_managed_heading_inside_a_fence_at_the_end(provider):
     result = itemflow.note(provider, item_id, "Found X.", today=TODAY)
 
     assert result.body == old_body + "\n- 2026-10-04: Found X.\n"
+
+
+# -- a concurrent edit between the read and the write ------------------------
+
+
+class ChangingProvider:
+    """Wraps a provider; right after a `get_item` returns, a concurrent writer replaces the body.
+    With `times=None` it does so after every read."""
+
+    def __init__(self, inner, times=1):
+        self._inner = inner
+        self._left = times
+        self.edits = 0
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def get_item(self, item_id):
+        item = self._inner.get_item(item_id)
+        if self._left is None or self._left > 0:
+            if self._left is not None:
+                self._left -= 1
+            self.edits += 1
+            self._inner.update_item(item_id, body=f"{item.body.rstrip()}\n\nCONCURRENT EDIT {self.edits}\n")
+        return item
+
+
+@pytest.fixture(params=["files", "youtrack"])
+def tracker_provider(request, tmp_path):
+    if request.param == "files":
+        return FilesWorkItemProvider(tmp_path)
+    fake = _FakeYouTrack()
+    return YouTrackWorkItemProvider(tmp_path, make_config(), token=fake.token, request_json=fake)
+
+
+def _tracker_item(provider):
+    provider.create_sprint("TESTPROJ Sprint 1")
+    item = provider.create_item(
+        title="Story", type="story", priority="low", state="in-progress", sprint="TESTPROJ Sprint 1", body="Base.\n"
+    )
+    return item.fields.id
+
+
+def test_note_keeps_a_concurrent_edit_and_appends_the_note_once(tracker_provider):
+    item_id = _tracker_item(tracker_provider)
+    racing = ChangingProvider(tracker_provider)
+
+    itemflow.note(racing, item_id, "My note.", today=TODAY)
+
+    assert tracker_provider.get_item(item_id).body.rstrip("\n") + "\n" == (
+        "Base.\n\nCONCURRENT EDIT 1\n\n- 2026-10-04: My note.\n"
+    )
+
+
+def test_ask_keeps_a_concurrent_edit_and_appends_the_question_once(tracker_provider):
+    item_id = _tracker_item(tracker_provider)
+    racing = ChangingProvider(tracker_provider)
+
+    result = itemflow.ask(racing, item_id, "My question?", today=TODAY)
+
+    assert result.fields.state == "open"
+    assert tracker_provider.get_item(item_id).body.rstrip("\n") + "\n" == (
+        "Base.\n\nCONCURRENT EDIT 1\n\n## Open Questions\n\n- 2026-10-04: My question?\n"
+    )
+
+
+@pytest.mark.parametrize("action", ["note", "ask"])
+def test_an_item_that_changes_on_every_read_is_not_written_after_three_attempts(tracker_provider, action):
+    item_id = _tracker_item(tracker_provider)
+    racing = ChangingProvider(tracker_provider, times=None)
+    writes = []
+    real_update = tracker_provider.update_item
+    tracker_provider.update_item = lambda *a, **kw: writes.append((a, kw)) or real_update(*a, **kw)
+
+    with pytest.raises(WorkItemError, match=rf"{item_id}.*kept changing.*run the command again"):
+        getattr(itemflow, action)(racing, item_id, "Text.", today=TODAY)
+
+    own_writes = [w for w in writes if "Text." in str(w)]
+    assert own_writes == []
+    assert racing.edits == 4  # the first read plus one re-read per attempt, three attempts

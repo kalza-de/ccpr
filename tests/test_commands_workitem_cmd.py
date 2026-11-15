@@ -935,6 +935,28 @@ def test_item_note_on_an_unknown_item_is_an_engine_error(project, capsys):
     assert "no work item" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("subcommand", ["note", "ask"])
+def test_item_note_and_ask_on_an_item_that_changes_on_every_read_fail_and_name_the_item(
+    project, capsys, monkeypatch, subcommand
+):
+    from ccpr.engine import workitems
+    from ccpr.engine.workitems.files import FilesWorkItemProvider
+    from test_engine_itemflow import ChangingProvider
+
+    item_id = _sprint_item(project, capsys, "in-progress")
+    monkeypatch.setattr(
+        workitems, "get_provider", lambda *a, **kw: ChangingProvider(FilesWorkItemProvider(project), times=None)
+    )
+
+    assert run_item(project, subcommand, item_id, "Late text.") == 1
+
+    err = capsys.readouterr().err
+    assert item_id in err
+    assert "kept changing" in err
+    assert "run the command again" in err
+    assert "Late text." not in FilesWorkItemProvider(project).get_item(item_id).body
+
+
 def test_item_resolve_accept_and_reject_walk_the_acceptance_path(project, capsys):
     item_id = _sprint_item(project, capsys, "in-progress")
 

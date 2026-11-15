@@ -9,15 +9,16 @@ may only ask, resolve, accept or reject is not handed the free setter `item set`
 Which role may run which is a request in the agent and step texts, not enforced here.
 Text only ever goes in as one dated list line at the end of its section, so a
 question can neither rewrite the item nor start a heading. The body is read and
-written back in two steps: two questions asked in the same instant on the same
-item can lose one (the sprint runner works one item at a time).
+written back in two steps; `ask` and `note` read the item again before the write
+and, if its text changed, append to the fresh text, up to three attempts. A change
+landing between that last read and the write is still lost (a small window).
 """
 
 import re
 from datetime import date
 
 from ..schema.workitem import TERMINAL_STATES
-from .workitems import WorkItemValidationError
+from .workitems import WorkItemError, WorkItemValidationError
 from ..schema.sections import (  # noqa: F401 -- re-exported: the section helpers live in `schema.sections`
     ANSWERED_HEADING,
     QUESTIONS_HEADING,
@@ -27,6 +28,7 @@ from ..schema.sections import (  # noqa: F401 -- re-exported: the section helper
 )
 
 MAX_TEXT_LENGTH = 2000
+WRITE_ATTEMPTS = 3
 
 # Not `## Acceptance`: item bodies use that for the acceptance criteria, and a
 # rejection reason must not read as one.
@@ -83,6 +85,22 @@ def _require_state(provider, item_id, expected, action):
     return item
 
 
+def _write_from_fresh_body(provider, item, item_id, build_update):
+    """Write `build_update(body)` (keyword arguments of `update_item`) only if the item's text is still the
+    one it was built from; otherwise rebuild from the fresh text, at most `WRITE_ATTEMPTS` times.
+    """
+    for _ in range(WRITE_ATTEMPTS):
+        update = build_update(item.body)
+        fresh = provider.get_item(item_id)
+        if fresh.body == item.body:
+            return provider.update_item(item_id, **update)
+        item = fresh
+    raise WorkItemError(
+        f"{item_id!r} kept changing during the write ({WRITE_ATTEMPTS} attempts), nothing was written; "
+        "run the command again"
+    )
+
+
 def ask(provider, item_id, text, *, today=None):
     """Record a question on a sprint item and put it back to `open`."""
     entry = _entry(text, "the question", today)
@@ -95,7 +113,12 @@ def ask(provider, item_id, text, *, today=None):
         raise WorkItemValidationError(
             f"cannot ask on {item_id!r}: it is in no sprint, questions belong to sprint items"
         )
-    return provider.update_item(item_id, body=_append_to_section(item.body, QUESTIONS_HEADING, entry), state="open")
+    return _write_from_fresh_body(
+        provider,
+        item,
+        item_id,
+        lambda body: {"body": _append_to_section(body, QUESTIONS_HEADING, entry), "state": "open"},
+    )
 
 
 def _ends_in_managed_section(body):
@@ -132,7 +155,7 @@ def note(provider, item_id, text, *, today=None):
     the entry and a final newline.
     """
     item = provider.get_item(item_id)
-    return provider.update_item(item_id, body=with_note(item.body, text, today=today))
+    return _write_from_fresh_body(provider, item, item_id, lambda body: {"body": with_note(body, text, today=today)})
 
 
 def resolve(provider, item_id):
