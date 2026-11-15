@@ -26,6 +26,9 @@ PINNED = (
     "the note goes under a new `## Notes` heading, so it does not become an entry of that section.",
     "The note is folded to one line, non-empty, at most 2000 characters; otherwise nothing is written.",
     "Prints the updated item.",  # test_item_note_prints_the_item_without_json
+    "It reads the whole text and writes the whole text back without checking that it is unchanged,",
+    "so another note, an `item ask` or a manual edit of the item's text made between that read and the write is lost,",
+    "in the files store and in YouTrack alike.",
 )
 
 

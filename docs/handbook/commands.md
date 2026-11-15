@@ -1522,7 +1522,10 @@ it, except that its trailing newlines become exactly one; no field, state or
 section changes. If the last heading of the text is `## Open Questions`,
 `## Answered Questions` or `## Acceptance Log`, the note goes under a new
 `## Notes` heading, so it does not become an entry of that section. The note is folded to one line, non-empty, at most 2000
-characters; otherwise nothing is written. Prints the updated item.
+characters; otherwise nothing is written. Prints the updated item. It reads the
+whole text and writes the whole text back without checking that it is unchanged,
+so another note, an `item ask` or a manual edit of the item's text made between
+that read and the write is lost, in the files store and in YouTrack alike.
 
 ### `ccpr milestone`
 
