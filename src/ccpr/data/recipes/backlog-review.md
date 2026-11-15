@@ -14,7 +14,7 @@ phases:
 ---
 # Backlog review recipe
 
-Checks every work item that is not `done` or `wont-do` against the current code. Backlogs go stale: items get fixed along the way or are overtaken by later decisions. Three phases: `backlog-check` gives every item a verdict, `backlog-apply` closes the clear items and goes through the rest with the human, and `retro` closes the run out (the shipped library phase, see `phases/retro/manifest.md`).
+Checks every work item that is not `done` or `wont-do` against the current code. Backlogs go stale: items get fixed along the way or are overtaken by later decisions. Three phases: `backlog-check` gives every item a verdict, `backlog-apply` closes the clear items and goes through the rest with the human, and `retro` closes the run out (the shipped library phase, see the manifest of the `retro` phase).
 
 ## When to use it
 

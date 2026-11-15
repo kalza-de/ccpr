@@ -52,7 +52,7 @@ resolves whatever Critical
 or Important findings come back, then the phase's own gate re-checks
 the result. This is the recipe's only quality gate before
 the phases that follow it -- `retro`, and for a run in a worktree `landing` --
-the recipe's `dod` (see `recipes/bugfix.md`) adds one more, independent check
+the recipe's `dod` (see the `bugfix` recipe) adds one more, independent check
 after those.
 Findings are fixed here, in `address-findings`, or after a failed gate
 as described under "Why not `read_only`" below.
@@ -103,7 +103,7 @@ The review range reviews the whole bugfix run, not just the fix
 phase's own diff -- and that is exactly right here, not a
 simplification that loses precision: `triage` (the only phase before
 `fix`) writes nothing but a documentation note,
-`docs/bugfix/{run}-triage.md` (see `phases/triage/manifest.md`), never
+`docs/bugfix/{run}-triage.md` (see the manifest of the `triage` phase), never
 production code, so the review range and "the fix phase's own base
 commit..HEAD" cover the identical set of production-code changes.
 
@@ -113,8 +113,8 @@ phase.
 
 ## The constitution check (exit[2])
 
-Same check as in `holistic-review` (`phases/holistic-review/manifest.md`,
-"The constitution check"), over the review range: no **Must** rule of the
+Same check as in the manifest of the `holistic-review` phase
+("The constitution check"), over the review range: no **Must** rule of the
 project's `.claude/rules/constitution.md` is broken, by the diff or by a commit
 message. The judge is a fresh `code-reviewer` for the same reason as exit[1];
 it has no shell, so the orchestrator hands over the commit messages
@@ -172,7 +172,7 @@ report `review` step produces), so the recipe check (plain `ccpr check`, no path
 `ccpr gate` both reject `exit[1]` naming it as
 judge unless `fresh: true` -- the same rule, and the same reasoning, as
 the shipped `holistic-review` phase's own `exit[1]` (see
-`phases/holistic-review/manifest.md`): the point isn't a different
+the manifest of the `holistic-review` phase): the point isn't a different
 *role*, it's a different *instance*, reading the current state of the
 diff the same way anyone else would rather than trusting the report it
 already wrote earlier in this same phase.

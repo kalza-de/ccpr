@@ -317,7 +317,7 @@ TEXT_CLAIMS = {
         "Four phases: `release-prepare` checks the milestone is done and gets release notes and a checklist ready, "
         "`release-deploy` deploys and smoke-tests, `release-close` writes the monitoring notes and marks the "
         "milestone released, and `retro` closes the run out (the shipped library phase, see "
-        "`phases/retro/manifest.md`).",
+        "the manifest of the `retro` phase).",
     ),
     "recipe-takes-the-finished-milestone-to-its-users": (
         RECIPE,

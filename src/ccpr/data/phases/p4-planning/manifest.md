@@ -91,7 +91,7 @@ risks).
   the commands with `ccpr config write`, creates the confirmed items under
   the epic and records the decision. Re-running it skips what exists.
 - `retro/reflect` (orchestrator) is the shared step of the `retro`
-  phase (`phases/retro/manifest.md`), last on purpose: the reflection
+  phase (its manifest), last on purpose: the reflection
   on this planning run, with the instincts written to the agents' memory or
   the orchestrator's rules and committed one by one, and the report
   `docs/retros/{run}-{phase}-{iteration}.md`. The report is per phase and iteration

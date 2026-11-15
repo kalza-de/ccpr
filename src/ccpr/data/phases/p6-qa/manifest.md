@@ -123,7 +123,7 @@ strategy), `security.md` (the controls) and `plan.md` (the commands).
   listing in `## QA Decision` is the state before fixing) and commits
   `docs/project/qa.md`.
 - `retro/reflect` (orchestrator) is the shared step of the
-  `retro` phase (`phases/retro/manifest.md`): the reflection on
+  `retro` phase (its manifest): the reflection on
   this phase, with each instinct committed on its own, then the report
   `docs/retros/{run}-{phase}-{iteration}.md`. The report is per phase and iteration
   (`{run}-p6-qa-<iteration>`): an earlier phase's or sprint's report never
@@ -187,7 +187,7 @@ The project's constitution (`.claude/rules/constitution.md`, written by the
 human) binds the whole iteration: the last criterion has a fresh
 `code-reviewer` check that no **Must** rule is broken, by the diff or by a
 commit message of `iteration_base..HEAD` (see "The constitution check" in
-`phases/holistic-review/manifest.md`). The judge has no shell, so at gate time
+the manifest of the `holistic-review` phase). The judge has no shell, so at gate time
 the orchestrator briefs it with the diff, the `git log` messages of the range
 (read fresh) and the Must rules inline, or says explicitly "no constitution
 file" (then the criterion passes). It is last so the ids of the others stay

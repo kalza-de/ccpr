@@ -53,10 +53,10 @@ Fix a single, already-known bug outside a project's own planning flow
 phases: `triage` reproduces and classifies it, `fix` builds a
 test-first regression test plus the minimal change, `review` gets it
 reviewed and any findings resolved, `retro` reflects on the run
-(the shipped library phase -- see `phases/retro/manifest.md`), and
+(the shipped library phase -- see the manifest of the `retro` phase), and
 `landing` brings the integration branch into the run's branch before the
 definition of done (also a shipped library phase -- see
-`phases/landing/manifest.md`).
+the manifest of the `landing` phase).
 
 ## Rules
 
@@ -100,7 +100,7 @@ early `end:...` outcome (`change_request`/`not_reproducible` below) --
 ## The three triage outcomes
 
 `triage`'s three outcomes are the only branch point in this recipe
-(see `phases/triage/manifest.md`): `bug` continues to `fix`; both
+(see the manifest of the `triage` phase): `bug` continues to `fix`; both
 `change_request` and `not_reproducible` end the run immediately
 (`end:change-request` / `end:rejected`) -- there is no path back to
 `triage` from later in the run: a passed gate moves the run only to

@@ -46,4 +46,4 @@ project file. Nothing has committed it yet.
    say so; do not commit it.
 6. If a setup path is still listed, fix that before the recipe is
    judged. The human's confirmation of this output is the last
-   criterion of the definition of done, see `recipes/project-setup.md`.
+   criterion of the definition of done, see the `project-setup` recipe.

@@ -42,7 +42,7 @@ TEXT_CLAIMS = [
     (RECIPE, "Backlogs go stale: items get fixed along the way or are overtaken by later decisions."),
     (RECIPE, "Three phases: `backlog-check` gives every item a verdict,"),
     (RECIPE, "`backlog-apply` closes the clear items and goes through the rest with the human"),
-    (RECIPE, "`retro` closes the run out (the shipped library phase, see `phases/retro/manifest.md`)."),
+    (RECIPE, "`retro` closes the run out (the shipped library phase, see the manifest of the `retro` phase)."),
     (RECIPE, "Start it by hand when the backlog may have gone stale: `ccpr runs start backlog-review`."),
     (RECIPE, "Nothing in another recipe starts it."),
     (RECIPE, "- **It starts only with an empty inbox.** The recipe declares `requires: [inbox-empty]`."),

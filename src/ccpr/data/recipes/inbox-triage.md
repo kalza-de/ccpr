@@ -16,7 +16,7 @@ dod:
 Started by hand when findings have piled up in the inbox. One phase,
 `inbox-sight`, ingests, groups and proposes; the human decides per
 entry; the orchestrator carries it out. Then `retro` closes the run
-(see `phases/retro/manifest.md`).
+(see the manifest of the `retro` phase).
 
 ## Rules
 

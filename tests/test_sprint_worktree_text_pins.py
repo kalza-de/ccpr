@@ -1027,7 +1027,7 @@ BLOCKS = [
         "The project's constitution (`.claude/rules/constitution.md`, written by the",
         0,
         [
-            'The project\'s constitution (`.claude/rules/constitution.md`, written by the human) binds the whole iteration: the last judged criterion has a fresh `code-reviewer` check that no **Must** rule is broken, by the diff or by a commit message of the sprint\'s review range (see "The sprint\'s review range" above and "The constitution check" in `phases/holistic-review/manifest.md`).',
+            'The project\'s constitution (`.claude/rules/constitution.md`, written by the human) binds the whole iteration: the last judged criterion has a fresh `code-reviewer` check that no **Must** rule is broken, by the diff or by a commit message of the sprint\'s review range (see "The sprint\'s review range" above and "The constitution check" in the manifest of the `holistic-review` phase).',
             'The judge has no shell, so at gate time the orchestrator briefs it with the diff, the `git log` messages of the range (read fresh) and the Must rules inline, or says explicitly "no constitution file" (then the criterion passes).',
             "It is last among the judged ones so the ids of the others stay put; the engine-checked `sprint-branch` criterion, which needs no judge, is appended after it for the same reason.",
         ],
@@ -1063,7 +1063,7 @@ BLOCKS = [
             "The main checkout stays on the branch the sprint started from; the human's decision after it merges the sprint branch into that branch and removes the sprint worktree.",
             "A run that started its sprint before the sprint moved into its own worktree finishes the old way, with the sprint branch checked out in the main checkout.",
             "The result is `docs/project/sprint.md`, overwritten by each sprint.",
-            "See `phases/p5-sprint/manifest.md`.",
+            "See the manifest of the `p5-sprint` phase.",
         ],
     ),
     # ---- IC-316 ----

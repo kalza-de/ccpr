@@ -23,7 +23,7 @@ decision.
    For a constitution rule propose the sentence (one sentence, at most 200
    characters, checkable by reading a diff or a commit message) and whether it
    is a Must or Should rule: a rule is what the project decides on top of the law
-   (see `phases/setup/constitution.md`), not a legal regime and not a
+   (see the `constitution` step of the `setup` phase), not a legal regime and not a
    one-off fix. Read `.claude/rules/constitution.md` first so a rule that
    exists already is not proposed again. If it has a filter rule for
    findings about what an agent could do, judge each such entry against it

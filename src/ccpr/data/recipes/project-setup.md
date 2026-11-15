@@ -69,7 +69,7 @@ except `specialize/facts`, which the `system-architekt` runs:
    before `ask`.
 2. **ask** -- the human is asked only what detection couldn't
    determine (project type, work-item provider, companion level,
-   regulatory, ...). See `phases/setup/ask.md` for the exact list and
+   regulatory, ...). See the `ask` step of the `setup` phase for the exact list and
    the companion-level/plan-mode note.
 3. **write** -- `ccpr config write --answers <file>`, `--dry-run`
    first to show the diff, then for real once confirmed.
@@ -91,16 +91,16 @@ except `specialize/facts`, which the `system-architekt` runs:
    confirmed ones are written into the agents' own project memory
    (`.claude/agent-memory/<agent>/MEMORY.md`, between markers), committed
    by the step; `docs/project/stack.md` was committed by `specialize/facts`. Shared with `p3-architecture`,
-   see `phases/specialize/manifest.md`.
+   see the manifest of the `specialize` phase.
 8. **constitution** -- the orchestrator derives candidate rules from what
    exists (code, `docs/project/stack.md`, ADRs), asks four fixed questions
    (data protection, hosting, licensing, security), the human confirms each
    rule one by one, and `.claude/rules/constitution.md` is written and
    committed. A re-run revises it: ids stay, removed rules are deleted and
-   their ids never reused. See `phases/setup/constitution.md`.
+   their ids never reused. See the `constitution` step of the `setup` phase.
 9. **commit** -- the setup paths are committed by explicit path after
    the human confirmed them, and `git status --short` is shown as
-   evidence. See `phases/setup/commit.md`.
+   evidence. See the `commit` step of the `setup` phase.
 
 The phase's own `exit` criteria are empty; every real check lives in
 this recipe's `dod` above, evaluated once after the single phase's
@@ -185,7 +185,7 @@ from the project's own config.
   rules), so it must never be able to name an arbitrary secret and host
   pair on its own.
 - **A reconfigure always shows a diff before writing.** `write`'s
-  `--dry-run` pass is not optional -- see `phases/setup/write.md`.
+  `--dry-run` pass is not optional -- see the `write` step of the `setup` phase.
 - **One subagent, once.** Same as `tutor` otherwise: the orchestrator does
   the detecting, asking, writing and checking itself. Only
   `specialize/facts` is the `system-architekt`'s, and it writes nothing but

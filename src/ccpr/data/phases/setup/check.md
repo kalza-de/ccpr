@@ -19,5 +19,5 @@ the orchestrator directly.
    done with a failing self-test.
 4. Ask the human to confirm the printed summary is correct. Both "the
    tooling is green" and "the human confirmed it" are this recipe's
-   definition of done -- see `recipes/project-setup.md`'s "Definition
+   definition of done -- see the `project-setup` recipe's "Definition
    of done" section for why they're recorded as two separate criteria.
