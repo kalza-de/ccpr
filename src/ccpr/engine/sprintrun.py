@@ -32,13 +32,11 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from pathlib import Path
 
 from ..atomic import write_atomic
 from ..errors import EngineError
 from ..saferead import UnsafeFileReadError, read_text
 from ..schema.workitem import TERMINAL_STATES
-from ..text_safety import sanitize_for_terminal
 from . import flow, gitops, itemflow, runs, session, sprintitems, stepdocs
 from .worktrees import run_branch, run_worktree_path, worktrees_dir
 
@@ -529,44 +527,6 @@ def _first_line(entry):
     return entry.split("\n", 1)[0]
 
 
-LAST_OUTPUT_CHARS = 300
-
-
-def _local_path_replacements(project_root):
-    """(absolute path, placeholder) pairs, longest location first, each in its plain and its resolved form."""
-    places = [
-        (worktrees_dir(project_root), "<worktrees>"),
-        (Path(project_root), "<project>"),
-        (Path.home(), "~"),
-    ]
-    pairs = []
-    for place, placeholder in places:
-        for form in dict.fromkeys((str(place), os.path.realpath(place))):
-            pairs.append((form, placeholder))
-    return pairs
-
-
-def _last_output_note(log_path, project_root):
-    """`; last output: "<text>"` for the park text: the end of the session log (its final message) with the
-    worktrees directory, the project root and the home directory replaced by `<worktrees>`, `<project>` and
-    `~`, whitespace collapsed, made safe for a terminal and cut to the last `LAST_OUTPUT_CHARS` characters.
-    Empty when the log is empty or unreadable.
-    """
-    try:
-        raw = log_path.read_bytes()
-    except OSError:
-        return ""
-    text = raw.decode("utf-8", errors="replace")
-    for path, placeholder in _local_path_replacements(project_root):
-        text = text.replace(path, placeholder)
-    text = sanitize_for_terminal(" ".join(text.split()))
-    if not text:
-        return ""
-    if len(text) > LAST_OUTPUT_CHARS:
-        text = "…" + text[-LAST_OUTPUT_CHARS:]
-    return f'; last output: "{text}"'
-
-
 def _branch_note(project_root, item_id, start_branch):
     """Whether the item's branch landed in `start_branch` (the sprint branch for a sprint in its own worktree,
     where `project_root` is the sprint worktree: `item/<id>` is a shared ref, but the merge is looked up in the
@@ -846,7 +806,7 @@ def run_sprint(
             else:
                 reason = (
                     f"session ended without result (exit {code}, state {state}); "
-                    f"{_branch_note(integration, item_id, merge_branch)}{_last_output_note(log_path, project_root)}; "
+                    f"{_branch_note(integration, item_id, merge_branch)}; "
                     f"log: {log_path.relative_to(common)}"
                 )
                 try:
