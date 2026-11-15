@@ -30,6 +30,7 @@ from ccpr.install import settings as settings_mod
 from ccpr.install.self_test import REGISTRY_MISSING_REASON, self_test
 from ccpr import saferead
 from ccpr.paths import UnsafeStatePathError
+from ccpr.readrules import read_rules_for_root
 from ccpr.resolver import load_config
 from ccpr.schema.check import CONFIG_FILENAME
 from ccpr.schema.document import load_yaml_document
@@ -190,7 +191,7 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
     if local_settings_tracked:
         messages.append(
             f"settings.local.json: {projectfiles.TARGETED_IGNORE} is tracked by git, so init added no ignore "
-            f"line and wrote no path into it -- run `git rm --cached {projectfiles.TARGETED_IGNORE}`, "
+            f"line and wrote no path or rule into it -- run `git rm --cached {projectfiles.TARGETED_IGNORE}`, "
             "then `ccpr init` again"
         )
     else:
@@ -202,6 +203,16 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
             messages.append(f"settings.local.json: added {directory} to permissions.additionalDirectories")
         else:
             messages.append(f"settings.local.json: {directory} is already in permissions.additionalDirectories")
+        data_rules = read_rules_for_root(data_root, project_root)
+        try:
+            rules_added = settings_mod.add_allow_rules(project_root, data_rules)
+        except settings_mod.InvalidSettingsError as exc:
+            return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[str(exc)])
+        for rule in data_rules:
+            if rule in rules_added:
+                messages.append(f"settings.local.json: added {rule} to permissions.allow")
+            else:
+                messages.append(f"settings.local.json: {rule} is already in permissions.allow")
 
     self_test_results = self_test(project_root, data_root)
     self_test_dicts = [{"id": r.id, "status": r.status, "message": r.message} for r in self_test_results]

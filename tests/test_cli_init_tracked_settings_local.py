@@ -3,12 +3,14 @@ line, and a message with the way out.
 """
 
 import json
+import os
 import re
 import shlex
 import subprocess
 from pathlib import Path
 
 from ccpr.engine.worktrees import worktrees_dir
+from ccpr.paths import data_root
 
 from _cli_engine_test_helpers import ccpr_argv, ccpr_env, commit_all, git, init_repo
 
@@ -45,6 +47,14 @@ def _directories(project):
     return json.loads((project / LINE).read_text(encoding="utf-8"))["permissions"].get("additionalDirectories")
 
 
+def _allow(project):
+    return json.loads((project / LINE).read_text(encoding="utf-8"))["permissions"]["allow"]
+
+
+def _data_rule():
+    return f"Read(/{os.path.realpath(data_root())}/**)"
+
+
 def test_a_tracked_settings_local_file_gets_no_path_and_no_ignore_line_and_init_says_so(tmp_path):
     project = _tracked_project(tmp_path)
 
@@ -56,8 +66,9 @@ def test_a_tracked_settings_local_file_gets_no_path_and_no_ignore_line_and_init_
     assert LINE not in _gitignore_lines(project)
     assert f"gitignore: added {LINE}" not in result.stdout
     assert "is tracked by git" in result.stdout
-    assert "wrote no path into it" in result.stdout
+    assert "wrote no path or rule into it" in result.stdout
     assert str(worktrees_dir(project)) not in result.stdout
+    assert "permissions.allow" not in result.stdout
 
 
 def test_the_way_out_the_message_names_run_from_its_text_lets_init_add_the_path(tmp_path):
@@ -75,6 +86,7 @@ def test_the_way_out_the_message_names_run_from_its_text_lets_init_add_the_path(
             assert result.returncode == 0, result.stderr
 
     assert _directories(project) == [str(worktrees_dir(project))]
+    assert _allow(project) == ["Bash(ls)", _data_rule()]
     assert LINE in _gitignore_lines(project)
     assert "is tracked by git" not in result.stdout
 
@@ -86,6 +98,7 @@ def test_an_untracked_settings_local_file_still_gets_the_path_and_the_ignore_lin
 
     assert result.returncode == 0, result.stderr
     assert _directories(project) == [str(worktrees_dir(project))]
+    assert _allow(project) == [_data_rule()]
     assert LINE in _gitignore_lines(project)
     assert "is tracked by git" not in result.stdout
 
