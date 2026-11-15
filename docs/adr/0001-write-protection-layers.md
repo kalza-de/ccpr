@@ -37,7 +37,7 @@ including a failed delivery of the ask, still exits 2.
 *Superseded: the `ask` outcome is gone from the harness; a guard only allows (exit 0) or blocks (exit 2). Human-only actions rest on Claude Code `ask` rules ([ADR 0010](0010-wall-check-request.md)).*
 
 **2. State guard at the tool-call layer**
-(`hooks/state_guard.py`, logic in `scripts/ccpr/hooks/state.py`, removed since).
+(`hooks/state_guard.py`, removed since; logic in `scripts/ccpr/hooks/state.py`, removed since).
 
 > **Superseded by [ADR 0010](0010-wall-check-request.md).** The state guard, its path zones, the Bash text rules, the human-only `ask` hook and the unattended mode (`CCPR_UNATTENDED`) are removed. Their replacements: deny rules for run files and settings files, the `unchanged` gate criterion, `ask` rules for the human-only actions, and requests. The text below is kept as history.
 

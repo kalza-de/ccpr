@@ -31,3 +31,22 @@ def test_removed_files_are_marked_removed_since():
     assert "`scripts/ccpr/hooks/state.py`, removed since)" in _flat(ADR_DIR / "0001-write-protection-layers.md")
     assert "`scripts/ccpr/hooks/mcp.py`, removed since)" in _flat(ADR_DIR / "0005-team-mcp-guards-and-context-hooks.md")
     assert "`scripts/ccpr/paths.py`, removed since)" in _flat(ADR_DIR / "0006-installation-model.md")
+
+
+def test_team_guard_entry_point_names_its_current_place():
+    adr = _flat(ADR_DIR / "0005-team-mcp-guards-and-context-hooks.md")
+    assert (
+        "**Team guard** (entry point `_team_guard` in `src/ccpr/hooks/entrypoints.py`, logic `src/ccpr/hooks/team.py`)."
+        in adr
+    )
+    assert "`hooks/team_guard.py`" not in adr
+
+
+def test_mcp_guard_entry_point_is_marked_removed_since():
+    adr = _flat(ADR_DIR / "0005-team-mcp-guards-and-context-hooks.md")
+    assert "(`hooks/mcp_guard.py`, removed since; logic `scripts/ccpr/hooks/mcp.py`, removed since)." in adr
+
+
+def test_state_guard_entry_point_is_marked_removed_since():
+    adr = _flat(ADR_DIR / "0001-write-protection-layers.md")
+    assert "(`hooks/state_guard.py`, removed since; logic in `scripts/ccpr/hooks/state.py`, removed since)." in adr
