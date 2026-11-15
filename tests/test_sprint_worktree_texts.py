@@ -177,8 +177,8 @@ def test_build_before_step_1_checks_the_main_checkout_and_the_sprint_worktree_wi
     assert (
         "The sprint worktree must be clean on the sprint branch, with no git operation in progress either: "
         "`git -C <sprint worktree> branch --show-current` names `sprint/<name>` (note it as the sprint branch) and "
-        "`git -C <sprint worktree> status` shows no changes and no merge, rebase, cherry-pick or revert in "
-        "progress." in step
+        "`git -C <sprint worktree> status` shows no changes (apart from `.claude/agent-memory/`, which the agents "
+        "write during every session) and no merge, rebase, cherry-pick or revert in progress." in step
     )
     assert "If any of that is not so, stop the whole step and report it to the human. Never repair it yourself." in step
 
