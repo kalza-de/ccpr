@@ -795,7 +795,7 @@ BLOCKS = [
         [
             "Review loop.",
             "Keep one review-round counter per item, at most 3 rounds.",
-            "Brief `code-reviewer` with the output of `git -C <sprint worktree> diff <sprint-branch>...item/<id>` and the commit list `git -C <sprint worktree> log <sprint-branch>..item/<id>` (it has no shell).",
+            "Brief `code-reviewer` with the output of `git -C <sprint worktree> diff refs/heads/<sprint-branch>...refs/heads/item/<id>` and the commit list `git -C <sprint worktree> log refs/heads/<sprint-branch>..refs/heads/item/<id>` (it has no shell).",
             "Have `senior-developer` fix every Critical and Important finding with tests and commits of their own, then review again (the next round).",
             "A fix for red tests belongs to the current round.",
             "Brief every fix (a review round, red tests, a rejection) with step 4's git form (`git -C <worktree> status`, never `cd <worktree> && git status`) and its commit rule.",
@@ -804,13 +804,13 @@ BLOCKS = [
     ),
     (
         "src/ccpr/data/phases/p5-sprint/build.md",
-        "Accepted: first the protected-path check: `git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>`",
+        "Accepted: first the protected-path check: `git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>`",
         0,
         [
-            "Accepted: first the protected-path check: `git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>` must list nothing under `.ccpr-state/`, `.claude/` or `.ccpr-local/` (`.claude/agent-memory/` is no protected path: the agents write it), and not `ccpr.config.yml`.",
+            "Accepted: first the protected-path check: `git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>` must list nothing under `.ccpr-state/`, `.claude/` or `.ccpr-local/` (`.claude/agent-memory/` is no protected path: the agents write it), and not `ccpr.config.yml`.",
             "If it does, do not merge: ask (step 8) and stop with this item; a human decides.",
-            'Phrase the question as "the branch touches protected paths; see `git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>`".',
-            'Then, in the sprint worktree run `git -C <sprint worktree> merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>` (a merge commit with a message, so no editor opens; do not assume fast-forward).',
+            'Phrase the question as "the branch touches protected paths; see `git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>`".',
+            'Then, in the sprint worktree run `git -C <sprint worktree> merge --no-ff -m "<conventional type>: <item title> (<id>)" refs/heads/item/<id>` (a merge commit with a message, so no editor opens; do not assume fast-forward).',
             'On a conflict run `git -C <sprint worktree> merge --abort`, ask "merge conflict ..." naming the files (step 8) and stop with this item.',
             "After a clean merge run `ccpr item accept <id>`; if that command fails, stop the whole step and report it (the branch is merged but the item is still `resolved`: `close-stories` names it).",
             "Then `git -C <project root> worktree remove --force <worktree>` (build output may be left in it) and `git -C <sprint worktree> branch -d item/<id>`.",

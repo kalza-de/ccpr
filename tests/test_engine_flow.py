@@ -1347,7 +1347,7 @@ def test_deciding_a_sprint_is_refused_while_the_base_is_not_merged_into_the_spri
         decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
 
     assert f"base branch {base!r} is not merged into sprint/APP-Sprint-1" in str(caught.value)
-    assert f"git merge --no-ff {base}" in str(caught.value)
+    assert f"git merge --no-ff refs/heads/{base}" in str(caught.value)
     _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
 
 
@@ -1725,7 +1725,7 @@ def test_a_failed_checkout_after_the_decision_was_recorded_says_what_state_the_r
     assert f"decision {decision_id} is recorded on sprint/APP-Sprint-1" in message
     assert "checking out" in message and "simulated" in message
     assert "checked out now: 'sprint/APP-Sprint-1'" in message
-    assert f"git checkout {base}" in message and "git merge --no-ff sprint/APP-Sprint-1" in message
+    assert f"git checkout {base}" in message and "git merge --no-ff refs/heads/sprint/APP-Sprint-1" in message
     assert "nothing was undone" in message
     assert gitops.current_branch(project) == "sprint/APP-Sprint-1"
     assert runs.load_run(project, run_id).decisions[0].state == "decided"
@@ -1749,7 +1749,7 @@ def test_a_failed_merge_after_the_decision_was_recorded_says_what_state_the_repo
     message = str(caught.value)
     assert "merging" in message and "simulated" in message
     assert f"checked out now: {base!r}" in message
-    assert "git merge --no-ff sprint/APP-Sprint-1" in message and "git merge --abort" in message
+    assert "git merge --no-ff refs/heads/sprint/APP-Sprint-1" in message and "git merge --abort" in message
     assert gitops.branch_exists(project, "sprint/APP-Sprint-1")
 
 

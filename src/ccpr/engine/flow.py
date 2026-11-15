@@ -547,7 +547,7 @@ def _sprint_merge_into_base(project_root, run_state):
     )
     if not gitops.is_ancestor(project_root, f"refs/heads/{base}", "HEAD"):
         raise SprintMergeRefusedError(
-            f"the base branch {base!r} is not merged into {branch} -- merge it first (git merge --no-ff {base}), "
+            f"the base branch {base!r} is not merged into {branch} -- merge it first (git merge --no-ff refs/heads/{base}), "
             "then decide again"
         )
     return branch, base, run_state.sprint
@@ -811,7 +811,7 @@ def _merge_sprint_into_base(project_root, run_id, decision_id, branch, base, spr
         raise SprintMergeIncompleteError(
             f"decision {decision_id} is recorded on {branch}, but {action} {base!r} failed: {exc} -- "
             f"checked out now: {now!r}. Finish by hand: `git checkout {base}` (if not already there), then "
-            f"`git merge --no-ff {branch}`; if a merge is in progress, `git merge --abort` first and repeat it. "
+            f"`git merge --no-ff refs/heads/{branch}`; if a merge is in progress, `git merge --abort` first and repeat it. "
             "The decision stays recorded, nothing was undone."
         ) from exc
 

@@ -580,7 +580,7 @@ def _evaluate_sprint_branch(criterion_id, project_root, run_state, entry=None):
     if not gitops.is_ancestor(project_root, f"refs/heads/{base}", "HEAD"):
         return fail(
             f"the base branch {shown_base!r} is not merged into {shown_branch} -- "
-            f"merge it: git merge --no-ff {shown_base}"
+            f"merge it: git merge --no-ff refs/heads/{shown_base}"
         )
     return CriterionResult(
         criterion_id, "sprint-branch", "pass", detail=f"on {shown_branch}, base branch {shown_base!r} is merged in"

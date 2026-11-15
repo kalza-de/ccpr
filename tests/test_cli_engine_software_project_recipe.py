@@ -695,7 +695,7 @@ def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
     assert "stays on its base branch (`sprint_base` in `ccpr runs --json`, usually `main`)" in build
     assert "subagents never run `ccpr`" in build
     assert (
-        "git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>" in build
+        "git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>" in build
         and "protected-path check" in build
     )
     assert "finds the project root through the git common directory" in build

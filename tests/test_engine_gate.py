@@ -3499,7 +3499,7 @@ def test_sprint_branch_criterion_fails_while_the_base_branch_is_not_merged(proje
 
     assert failed.status == "fail"
     assert f"base branch {base!r} is not merged into sprint/APP-Sprint-1" in failed.detail
-    assert f"git merge --no-ff {base}" in failed.detail
+    assert f"git merge --no-ff refs/heads/{base}" in failed.detail
 
 
 def test_sprint_branch_criterion_is_not_fooled_by_a_tag_named_like_the_base_branch(project, ccpr_root):
