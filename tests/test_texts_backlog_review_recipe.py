@@ -230,6 +230,11 @@ TEXT_CLAIMS = [
     (CHECK, "6. If the code cannot settle a claim, the verdict is `DECISION`."),
     (CHECK, "`DECISION` means a human must decide;"),
     (CHECK, "a verdict without evidence is not `DECISION` by itself, it gets the re-check of the orchestrator."),
+    (
+        CHECK,
+        "Where you have no evidence for a claim, say so in the verdict instead of turning the claim into `DECISION`.",
+    ),
+    (CHECK, "where you have none, say so in the verdict instead of turning the claim into `DECISION`."),
     (CHECK, "7. Report an open decision or a note in the item text that it waits for a person, whatever the verdict."),
     (CHECK, "Also give each the path of `all-items.md`."),
     (CHECK, "8. For the state of an item that the item file names in `depends_on` or in its text,"),
@@ -267,6 +272,10 @@ TEXT_CLAIMS = [
         CHECK,
         "The re-check reviewer is a new `code-reviewer` with the same briefing and constraints as the first round, for that item only, and is not shown the first verdict, so that its answer is independent.",
     ),
+    (
+        CHECK,
+        "The reason of that `DECISION` names the outcome of the re-check, whatever the cause of the re-check: `no verdict after a re-check` when the re-check gave no verdict, `no evidence after a re-check` when it gave a verdict without evidence.",
+    ),
     (CHECK, "4. File an out-of-scope finding a reviewer reports into `.ccpr-state/inbox/incoming/` yourself."),
     (CHECK, "5. An item recorded as `DECISION` is collected for the end;"),
     (CHECK, "record it as collected in `verdicts.md` right away,"),
@@ -276,7 +285,7 @@ TEXT_CLAIMS = [
     (CHECK, "Begin your result with what you read: the files, commits and item files you opened."),
     (
         CHECK,
-        "A verdict is one of `DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, and every claim in it names its evidence.",
+        "A verdict is one of `DONE`, `SUPERSEDED`, `PARTLY`, `CURRENT` or `DECISION`, and every claim in it names its evidence;",
     ),
     (CONFIRM, "Orchestrator, before delegating this step:"),
     (CONFIRM, "1. Take every item whose verdict in `verdicts.md` is `DONE` or `SUPERSEDED`."),
@@ -329,6 +338,10 @@ TEXT_CLAIMS = [
     (
         CONFIRM,
         "The re-check reviewer is a new `code-reviewer` with the same briefing and constraints as the first `confirm` round, for that item only, and is not shown the first verdict, so that its answer is independent.",
+    ),
+    (
+        CONFIRM,
+        "The reason of that `DECISION` names the outcome of the re-check, whatever the cause of the re-check: `no verdict after a re-check` when the re-check gave no verdict, `no evidence after a re-check` when it gave a verdict without evidence.",
     ),
     (CONFIRM, "4. If both verdicts are the same closing verdict, the item is proposed for closing."),
     (CONFIRM, "5. If the verdicts differ in any way, the item is collected for the end."),
