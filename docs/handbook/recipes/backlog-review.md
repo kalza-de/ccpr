@@ -84,6 +84,8 @@ Which items count as waiting for a person is judged from the item text. A doubtf
 
 An item proposed for closing that a person closed during the run, so that the fresh listing shows it as `done` or `wont-do`, gets no write and is not collected, and its action is `no write, already <state>`.
 
+An item not proposed for closing, with the verdict `PARTLY` or `CURRENT` or collected, that a person closed during the run, so that the fresh listing shows it as `done` or `wont-do`, gets no write, and its action is `no write, already <state>`. It is no longer collected, and the walk-through does not offer it to you.
+
 An item proposed for closing that is missing from the fresh listing is collected. Every kept item that is missing from the fresh listing, whatever its verdict, gets the previous state `unknown`. A previous state that `verdicts.md` already records in this run is not overwritten when the fresh listing runs again.
 
 An action that `verdicts.md` already records in this run is not overwritten when `close-clear` runs again. A recorded action is a close, `no write, already <state>` or a collection, not the previous state and not a verdict. The item is not taken again, so there is no second collected record, and a close that failed in step 6 is not tried again there; the walk-through takes the item to you. The rule for an item that a person closed during the run applies only to an item with no recorded action.
