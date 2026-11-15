@@ -1506,8 +1506,10 @@ orchestrator runs all four.
   again before `accept`, which takes only `resolved`.
 - The text of `ask` and `reject` is folded to one line, non-empty, at most 2000
   characters. It is only ever added as one dated list line at the end of its
-  section, so it cannot rewrite the item or start a heading. Two questions asked
-  on the same item at the same instant can lose one.
+  section, so it cannot rewrite the item or start a heading. `ask` reads the item
+  again before it writes and, if the text changed, appends the question to the fresh
+  text, up to three attempts, as `item note` does; a change that lands after the last
+  check and before the write can still lose one question.
 - Commit (`files`): `chore(ccpr): item <id> set` for all four.
 
 ### `ccpr item note`
@@ -1522,10 +1524,12 @@ it, except that its trailing newlines become exactly one; no field, state or
 section changes. If the last heading of the text is `## Open Questions`,
 `## Answered Questions` or `## Acceptance Log`, the note goes under a new
 `## Notes` heading, so it does not become an entry of that section. The note is folded to one line, non-empty, at most 2000
-characters; otherwise nothing is written. Prints the updated item. It reads the
-whole text and writes the whole text back without checking that it is unchanged,
-so another note, an `item ask` or a manual edit of the item's text made between
-that read and the write is lost, in the files store and in YouTrack alike.
+characters; otherwise nothing is written. Prints the updated item. Before it writes, it reads the
+text again; if another note, an `item ask` or a manual edit changed the text in the meantime,
+it appends the note to the fresh text and checks again, up to three attempts.
+A change that lands after the last check and before the write is still lost,
+in the files store and in YouTrack alike. If the text changed on every attempt,
+nothing is written and the command fails naming the item and asking you to run it again.
 
 ### `ccpr milestone`
 

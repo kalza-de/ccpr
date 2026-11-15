@@ -26,9 +26,19 @@ PINNED = (
     "the note goes under a new `## Notes` heading, so it does not become an entry of that section.",
     "The note is folded to one line, non-empty, at most 2000 characters; otherwise nothing is written.",
     "Prints the updated item.",  # test_item_note_prints_the_item_without_json
-    "It reads the whole text and writes the whole text back without checking that it is unchanged,",
-    "so another note, an `item ask` or a manual edit of the item's text made between that read and the write is lost,",
+    "Before it writes, it reads the text again;",  # test_note_keeps_a_concurrent_edit_and_appends_the_note_once
+    "if another note, an `item ask` or a manual edit changed the text in the meantime,",
+    "it appends the note to the fresh text and checks again, up to three attempts.",
+    "A change that lands after the last check and before the write is still lost,",
     "in the files store and in YouTrack alike.",
+    "If the text changed on every attempt,",  # test_an_item_that_changes_on_every_read_is_not_written_after_three_attempts
+    "nothing is written and the command fails naming the item and asking you to run it again.",
+)
+ASK_BULLET = (
+    "`ask` reads the item again before it writes",  # test_ask_keeps_a_concurrent_edit_and_appends_the_question_once
+    "and, if the text changed, appends the question to the fresh text,",
+    "up to three attempts, as `item note` does;",
+    "a change that lands after the last check and before the write can still lose one question.",
 )
 
 
@@ -42,3 +52,12 @@ def test_the_item_note_limit_is_the_engine_limit():
     from ccpr.engine import itemflow
 
     assert itemflow.MAX_TEXT_LENGTH == 2000
+
+
+def test_the_item_ask_bullet_holds_every_pinned_sentence():
+    text = " ".join(COMMANDS.read_text(encoding="utf-8").split())
+    start = text.index("The text of `ask` and `reject` is folded")
+    bullet = text[start : text.index("- Commit (`files`)", start)]
+    for sentence in ASK_BULLET:
+        assert sentence in bullet, sentence
+    assert "same instant" not in bullet
