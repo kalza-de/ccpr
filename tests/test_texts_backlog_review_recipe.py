@@ -425,8 +425,12 @@ TEXT_CLAIMS = [
     (CLOSE_CLEAR, "This fresh listing is the source of the item text, of the state `resolved` check"),
     (CLOSE_CLEAR, "and of the state each item has before this run closes it."),
     (CLOSE_CLEAR, "Then take each item by the rows of this table that fit."),
-    (CLOSE_CLEAR, "Rows 1 to 3 are about the previous state, rows 4 to 6 about the action,"),
+    (CLOSE_CLEAR, "Rows 1 to 3 are about the previous state, rows 4 to 7 about the action,"),
     (CLOSE_CLEAR, "and an item can fit one row of each."),
+    (
+        CLOSE_CLEAR,
+        "Rows 2 and 3 apply to every item the `collect` step kept, whether it is proposed for closing or not.",
+    ),
     (
         CLOSE_CLEAR,
         "A recorded action is a close, `no write, already <state>` or a collection, not the previous state and not a verdict.",
@@ -445,7 +449,7 @@ TEXT_CLAIMS = [
     ),
     (
         CLOSE_CLEAR,
-        "| 3 | No previous state | A kept item that is missing from the fresh listing and so has no state there | Record its previous state in `verdicts.md` as `unknown`. |",
+        "| 3 | No previous state | A kept item that is missing from the fresh listing and so has no state there | Record its previous state in `verdicts.md` as `unknown`. If the item is proposed for closing, row 5 also applies; if it is not proposed for closing, this step writes and records nothing more for it. |",
     ),
     (
         CLOSE_CLEAR,
@@ -458,6 +462,10 @@ TEXT_CLAIMS = [
     (
         CLOSE_CLEAR,
         "| 6 | No action | An item proposed for closing that a person closed during the run, so that the fresh listing shows it as `done` or `wont-do` | Write nothing and propose it no longer. Record in `verdicts.md` the action `no write, already <state>` for it. The item is not collected. |",
+    ),
+    (
+        CLOSE_CLEAR,
+        "| 7 | No action | An item not proposed for closing (verdict `PARTLY` or `CURRENT`, or a collected item) that a person closed during the run, so that the fresh listing shows it as `done` or `wont-do` | Write nothing. Record in `verdicts.md` the action `no write, already <state>` for it, as in row 6. The item is no longer collected. |",
     ),
     (CLOSE_CLEAR, "3. Take the items still proposed for closing."),
     (CLOSE_CLEAR, "For each remaining item, check the conditions of 'What is clear' in this phase's manifest"),
@@ -510,7 +518,9 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, "The collected items are the ones"),
     (WALK_THROUGH, "that `check`, `confirm` and `close-clear` recorded as collected in `verdicts.md`."),
     (WALK_THROUGH, "1. If no item is collected, say so and go on to step 6."),
-    (WALK_THROUGH, "2. Show the collected items one at a time"),
+    (WALK_THROUGH, "2. Skip a collected item whose action in `verdicts.md` is `no write, already <state>`,"),
+    (WALK_THROUGH, "so the human is not offered to close an item that is already closed."),
+    (WALK_THROUGH, "Show the other collected items one at a time"),
     (WALK_THROUGH, "Take the items that are not epics first, then the epics,"),
     (WALK_THROUGH, "so that an epic is shown after the closes of its children."),
     (
@@ -653,7 +663,7 @@ TEXT_CLAIMS = [
     ),
     (
         REPORT,
-        "That action says only that the verdict led to no state or text write; an epic or milestone change of the item stands in its own section below.",
+        "The action column records only what the verdict led to: a state write, a note or no write; an epic or milestone change of the item stands in its own section below.",
     ),
     (REPORT, "`no write, already <state>` for an item a person closed during the run,"),
     (REPORT, "what the human decided for a collected item."),
@@ -785,12 +795,12 @@ def _resume_row(number):
     return step_2[start:end].rstrip(" |").split(" | ")
 
 
-def test_close_clear_step_2_has_a_resume_table_with_six_rows_in_order():
+def test_close_clear_step_2_has_a_resume_table_with_seven_rows_in_order():
     step_2 = _step(CLOSE_CLEAR, 2)
-    positions = [step_2.index(f"| {number} | ") for number in range(1, 7)]
+    positions = [step_2.index(f"| {number} | ") for number in range(1, 8)]
 
     assert positions == sorted(positions)
-    assert "| 7 | " not in step_2
+    assert "| 8 | " not in step_2
     assert all(len(_resume_row(number)) == 3 for number in range(1, 7))
 
 
@@ -813,7 +823,7 @@ def test_close_clear_step_2_records_unknown_for_a_kept_item_missing_from_the_lis
 
     assert recorded == "No previous state"
     assert listing.startswith("A kept item that is missing from the fresh listing")
-    assert does == "Record its previous state in `verdicts.md` as `unknown`."
+    assert does.startswith("Record its previous state in `verdicts.md` as `unknown`.")
 
 
 def test_close_clear_step_2_does_not_overwrite_a_recorded_action_when_it_runs_again_in_row_4():
@@ -851,6 +861,45 @@ def test_close_clear_step_2_writes_nothing_for_an_item_a_person_closed_in_row_6(
     assert does.startswith("Write nothing and propose it no longer.")
     assert "the action `no write, already <state>`" in does
     assert does.endswith("The item is not collected.")
+
+
+def test_close_clear_step_2_applies_rows_2_and_3_to_every_kept_item_and_adds_nothing_for_a_missing_unproposed_one():
+    step_2 = _step(CLOSE_CLEAR, 2)
+
+    assert (
+        "Rows 2 and 3 apply to every item the `collect` step kept, whether it is proposed for closing or not." in step_2
+    )
+    does = _resume_row(3)[2]
+    assert "If the item is proposed for closing, row 5 also applies;" in does
+    assert does.endswith("if it is not proposed for closing, this step writes and records nothing more for it.")
+
+
+def test_close_clear_step_2_writes_nothing_for_an_unproposed_item_a_person_closed_in_row_7():
+    recorded, listing, does = _resume_row(7)
+
+    assert recorded == "No action"
+    assert listing.startswith("An item not proposed for closing (verdict `PARTLY` or `CURRENT`, or a collected item)")
+    assert "that a person closed during the run" in listing
+    assert listing.endswith("shows it as `done` or `wont-do`")
+    assert does.startswith("Write nothing.")
+    assert "the action `no write, already <state>` for it, as in row 6." in does
+    assert does.endswith("The item is no longer collected.")
+
+
+def test_walk_through_step_2_skips_an_item_already_closed_by_a_person():
+    step_2 = _step(WALK_THROUGH, 2)
+
+    assert step_2.startswith(
+        "2. Skip a collected item whose action in `verdicts.md` is `no write, already <state>`, "
+        "so the human is not offered to close an item that is already closed."
+    )
+
+
+def test_report_step_1_does_not_claim_that_every_action_means_no_write():
+    step_1 = _step(REPORT, 1)
+
+    assert "The action column records only what the verdict led to: a state write, a note or no write;" in step_1
+    assert "That action says only" not in step_1
 
 
 def test_close_clear_step_3_does_not_take_an_item_with_a_recorded_action_again():
