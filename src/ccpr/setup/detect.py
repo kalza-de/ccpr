@@ -127,11 +127,22 @@ def detect(project_root):
 
 def config_issues(project_root):
     """The problems of an existing `ccpr.config.yml`, one formatted string per
-    issue as `load_config` (the classifier `init` uses) reports them; empty for
-    a valid or an absent config. Kept out of `DetectionResult` so that stays
-    unchanged for a valid project.
+    issue as `load_config` (the classifier `init` uses) reports them, plus one
+    when the file is a symlink (`config show` and `config write` refuse it);
+    empty for a valid regular file or an absent config. Kept out of
+    `DetectionResult` so that stays unchanged for a valid project.
     """
-    return [issue.format() for issue in load_config(project_root).issues]
+    issues = [issue.format() for issue in load_config(project_root).issues]
+    config_path = Path(project_root) / CONFIG_FILENAME
+    if os.path.islink(config_path):
+        issues.append(f"{config_path}: {_SYMLINK_ISSUE}")
+    return issues
+
+
+_SYMLINK_ISSUE = (
+    "<config>: is a symlink; ccpr config show and ccpr config write refuse to follow it, "
+    "replace the link by a regular file with the same content (or remove it for a first write)"
+)
 
 
 def _run_git(project_root, *args):

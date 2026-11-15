@@ -2606,9 +2606,14 @@ def _make_directory_config(project):
     return f"{project / 'ccpr.config.yml'}: <config>: is not a regular file"
 
 
-def _make_dangling_symlink_config(project):
-    (project / "ccpr.config.yml").symlink_to(project / "nowhere.yml")
-    return f"{project / 'ccpr.config.yml'}: <config>: is not a regular file"
+SYMLINK_ISSUE_TAIL = (
+    "<config>: is a symlink; ccpr config show and ccpr config write refuse to follow it, "
+    "replace the link by a regular file with the same content (or remove it for a first write)"
+)
+
+
+def _symlink_issue(project):
+    return f"{project / 'ccpr.config.yml'}: {SYMLINK_ISSUE_TAIL}"
 
 
 def _make_invalid_yaml_config(project):
@@ -2616,14 +2621,86 @@ def _make_invalid_yaml_config(project):
     return None
 
 
-@pytest.mark.parametrize("make", [_make_directory_config, _make_dangling_symlink_config])
-def test_detect_json_lists_the_issue_of_a_config_that_is_not_a_regular_file(capsys, project, make):
-    expected = make(project)
+def test_detect_json_lists_the_issue_of_a_config_directory(capsys, project):
+    expected = _make_directory_config(project)
 
     payload = _detect_json(capsys, project)
 
     assert payload["config_issues"] == [expected]
     assert payload["existing_config"] is True
+
+
+def test_detect_json_lists_a_dangling_config_symlink_as_not_a_regular_file_and_as_a_symlink(capsys, project):
+    (project / "ccpr.config.yml").symlink_to(project / "nowhere.yml")
+
+    payload = _detect_json(capsys, project)
+
+    assert payload["config_issues"] == [
+        f"{project / 'ccpr.config.yml'}: <config>: is not a regular file",
+        _symlink_issue(project),
+    ]
+    assert payload["existing_config"] is True
+
+
+@pytest.mark.parametrize("inside", [False, True], ids=["target-outside-project", "target-inside-project"])
+def test_detect_json_lists_a_symlink_to_a_valid_config_as_the_only_issue(capsys, project, tmp_path, inside):
+    target = (project / "real-config.yml") if inside else (tmp_path / "real-config.yml")
+    target.write_text(MINIMAL_CONFIG, encoding="utf-8")
+    (project / "ccpr.config.yml").symlink_to(target)
+
+    payload = _detect_json(capsys, project)
+
+    assert payload["config_issues"] == [_symlink_issue(project)]
+    assert payload["existing_config"] is True
+
+
+def test_detect_json_lists_the_load_issue_and_the_symlink_issue_of_a_symlink_to_an_invalid_config(
+    capsys, project, tmp_path
+):
+    target = tmp_path / "real-config.yml"
+    target.write_text("version: [1\n", encoding="utf-8")
+    (project / "ccpr.config.yml").symlink_to(target)
+    from ccpr.resolver import load_config
+
+    load_issues = [issue.format() for issue in load_config(project).issues]
+
+    payload = _detect_json(capsys, project)
+
+    assert load_issues
+    assert payload["config_issues"] == [*load_issues, _symlink_issue(project)]
+
+
+def test_detect_text_prints_one_config_issue_line_for_a_symlink_to_a_valid_config(capsys, project, tmp_path):
+    target = tmp_path / "real-config.yml"
+    target.write_text(MINIMAL_CONFIG, encoding="utf-8")
+    (project / "ccpr.config.yml").symlink_to(target)
+
+    code, out, err = _run(capsys, "detect", "--project", str(project))
+
+    assert code == 0, err
+    assert [line for line in out.splitlines() if line.startswith("config issue: ")] == [
+        f"config issue: {_symlink_issue(project)}"
+    ]
+
+
+def test_replacing_the_symlink_by_a_regular_file_with_its_content_clears_the_issue_and_show_works(
+    capsys, project, tmp_path
+):
+    target = tmp_path / "real-config.yml"
+    target.write_text(MINIMAL_CONFIG, encoding="utf-8")
+    link = project / "ccpr.config.yml"
+    link.symlink_to(target)
+    assert _detect_json(capsys, project)["config_issues"] == [_symlink_issue(project)]
+    code, _, err = _run(capsys, "show", "--project", str(project))
+    assert code != 0
+    assert "is a symlink -- refusing to follow it" in err
+
+    link.unlink()
+    link.write_text(target.read_text(encoding="utf-8"), encoding="utf-8")
+
+    assert "config_issues" not in _detect_json(capsys, project)
+    code, _, err = _run(capsys, "show", "--project", str(project))
+    assert code == 0, err
 
 
 def test_detect_json_lists_the_issues_of_an_invalid_yaml_config(capsys, project):
