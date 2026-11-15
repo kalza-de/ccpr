@@ -2,7 +2,9 @@
 files: `git -C <root> ...` invocations only, never `shell=True`.
 """
 
+import io
 import subprocess
+import sys
 
 import pytest
 
@@ -376,6 +378,26 @@ def test_an_interrupted_commit_unstages_the_path(tmp_path, monkeypatch):
         gitops.commit_only(repo, "main.txt", "msg")
 
     assert _git(repo, "diff", "--cached", "--name-only") == ""
+
+
+def test_an_interrupted_commit_with_a_failing_reset_names_a_non_utf8_path_escaped(tmp_path, monkeypatch):
+    raw = io.BytesIO()
+    strict_stderr = io.TextIOWrapper(raw, encoding="utf-8", errors="strict", write_through=True)
+    monkeypatch.setattr(sys, "stderr", strict_stderr)
+
+    def _interrupt_the_commit(repo_root, args):
+        raise KeyboardInterrupt
+
+    def _failing_reset(command, **kwargs):
+        return subprocess.CompletedProcess(command, 1, stdout="", stderr="reset failed")
+
+    monkeypatch.setattr(gitops, "run_literal", _interrupt_the_commit)
+    monkeypatch.setattr(gitops, "run_git", _failing_reset)
+
+    with pytest.raises(KeyboardInterrupt):
+        gitops._commit_only_paths(tmp_path, "msg", ["a\udcffb.txt"])
+
+    assert "git reset -- a\\xffb.txt" in raw.getvalue().decode("utf-8")
 
 
 def test_a_path_with_a_space_and_a_non_ascii_character_is_committed(tmp_path):

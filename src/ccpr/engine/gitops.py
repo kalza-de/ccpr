@@ -25,6 +25,7 @@ from pathlib import Path
 
 from ..errors import EngineError
 from ..install import layout
+from ..text_safety import sanitize_for_terminal
 
 
 # Variables that make git act on another repository than the directory it is
@@ -802,11 +803,11 @@ def _commit_only_paths(repo_root, message, paths):
         if reset.returncode != 0:
             command = f"git reset -- {' '.join(paths)}"
             if not isinstance(exc, Exception):  # an interrupt stays the interrupt
-                print(
+                hint = (
                     f"ccpr: the index could not be put back after the interrupt -- the human runs `{command}` "
-                    f"(in Claude Code: `! {command}`)",
-                    file=sys.stderr,
+                    f"(in Claude Code: `! {command}`)"
                 )
+                print(sanitize_for_terminal(hint), file=sys.stderr)
                 raise
             reset_stderr = reset.stderr.strip()
             raise GitCleanupError(
