@@ -64,6 +64,9 @@ PAGE_CLAIMS = [
     "None of them took part in `check`.",  # 26d-none-of-them-took-part-in-check
     "A second verdict without evidence for a claim gets one re-check by a new `code-reviewer`, who is not shown the first verdict.",
     "Only if that re-check also gives no evidenced verdict is it recorded as `DECISION`, with the reason `no evidence after a re-check`.",
+    "A second verdict that is missing, or whose reviewer says it did not read the item, gets the same one re-check, and without a verdict after it the item is `DECISION` with the reason `no verdict after a re-check`.",
+    "An item gets at most one re-check, whatever its cause, and there is never a second one.",
+    "The re-check reviewer gets the same briefing and constraints as the first `confirm` round, but is not shown the first verdict.",
     "A differing verdict means the item is collected. | Nothing |",  # 26e-a-differing-verdict-means-the-item-is-collected
     "| `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |",  # 27-close-clear-closes-the-clear-items-those
     "| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. Besides closing or leaving an item, you can leave it open and have a note appended. It then offers the remaining points of each `PARTLY` item as a note. | Decide each item |",
@@ -84,6 +87,7 @@ PAGE_CLAIMS = [
     "| `DECISION` | Code cannot settle it; names the decision a human must take | Collected for the end |",  # 37-decision-code-cannot-settle-it-names-the
     "A verdict without evidence for a claim gets one re-check by a new `code-reviewer` that took no part in that item before.",  # 38-a-verdict-without-evidence-for-a-claim-c
     "Only if the re-check also gives no evidenced verdict is it recorded as `DECISION`, with the reason `no evidence after a re-check`.",
+    "An item gets at most one re-check, whatever its cause, a missing verdict or a verdict without evidence; there is never a second re-check.",
     "An item is closed without asking only when all of these hold:",  # 39-an-item-is-closed-without-asking-only-wh
     "- both checkers gave the same closing verdict, `DONE` or `SUPERSEDED`;",  # 40-both-checkers-gave-the-same-closing-verd
     "- the item has no open human decision and no note that it waits for a person;",  # 41-the-item-has-no-open-human-decision-and

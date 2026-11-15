@@ -260,10 +260,10 @@ Set `CCPR_DEBUG=1` to print a full traceback when a command hits an unexpected (
 
 In this repository the `ccpr` on PATH is always the installed, tagged package, never an editable install of the working tree. The editable install in `.venv` below is for the tests only; see [CONTRIBUTING.md](CONTRIBUTING.md#running-tests).
 
-Dev dependencies: `pytest` (test runner), `pytest-xdist` (runs the suite in parallel by default) and `ruff` (lint check, run as part of the suite).
+Dev dependencies: `pytest` (test runner), `pytest-xdist` (runs the suite in parallel by default) and `ruff` (lint check, run as part of the suite; pinned to the version in `CONTRIBUTING.md`).
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff
+python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff==0.17.5
 .venv/bin/python -m pytest
 ```
 

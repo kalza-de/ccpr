@@ -24,7 +24,14 @@ def _fix_loop() -> str:
 def test_fix_loop_says_fix_is_outside_any_step_and_report_not_rewritten() -> None:
     loop = _fix_loop()
     assert "test-first, outside any step" in loop
-    assert "the report is not rewritten" in loop
+    assert "the report is not rewritten, except that an overrule is appended under `### Human decisions`" in loop
+
+
+def test_fix_loop_says_a_critical_that_breaks_no_must_rule_may_be_offered_for_overruling() -> None:
+    assert (
+        "A Critical finding that does not break a Must rule may be offered to the human for overruling instead"
+        in _fix_loop()
+    )
 
 
 def test_fix_loop_says_gate_runs_again() -> None:

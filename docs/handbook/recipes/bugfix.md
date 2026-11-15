@@ -173,8 +173,10 @@ The gate checks three things:
   (without a constitution file it has nothing to check).
 
 If findings remain, the orchestrator has the `senior-developer` fix them,
-test-first, outside any step; the report is not rewritten. Then run
-`ccpr gate` again. The third failed attempt in a row opens a decision.
+test-first, outside any step; the report is not rewritten, except that an
+overrule is appended under `### Human decisions`. A Critical finding that does
+not break a Must rule may be offered to the human for overruling instead. Then
+run `ccpr gate` again. The third failed attempt in a row opens a decision.
 
 ## Retro
 
