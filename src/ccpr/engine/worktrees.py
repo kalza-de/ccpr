@@ -40,6 +40,15 @@ def run_worktree_path(project_root, run_id):
     return worktrees_dir(project_root) / run_id
 
 
+def no_setup_warning(project_root, run_id):
+    """The warning for the worktree of `run_id` that no `commands.setup` prepared."""
+    path = run_worktree_path(project_root, run_id)
+    return (
+        f"the worktree {path} has no environment of its own: this project has no commands.setup -- if its tests "
+        "need one (e.g. a virtual environment), add commands.setup with `ccpr config write`"
+    )
+
+
 @dataclass(frozen=True)
 class RunCheckout:
     """Where a run's code lives while it has a worktree: the `branch` checked out in `path`."""

@@ -43,6 +43,7 @@ def _run_start(args):
     ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
     work_items_config = ctx.config.work_items if ctx.config is not None else None
+    setup_command = (ctx.config.commands or {}).get("setup") if ctx.config is not None else None
 
     run_state = runs_mod.start_sprint(
         ctx.resolution,
@@ -50,15 +51,25 @@ def _run_start(args):
         run_id,
         work_items_config=work_items_config,
         project_key=_project_key(ctx),
-        setup_command=(ctx.config.commands or {}).get("setup") if ctx.config is not None else None,
+        setup_command=setup_command,
+    )
+    warning = (
+        worktrees.no_setup_warning(ctx.project_root, run_state.run)
+        if run_state.sprint_worktree and setup_command is None
+        else None
     )
     if args.json:
-        print(json.dumps(render.run_view(run_state, ctx.project_root), indent=2))
+        view = render.run_view(run_state, ctx.project_root)
+        if warning is not None:
+            view["warning"] = warning
+        print(json.dumps(view, indent=2))
     else:
         print(f"{sanitize_for_terminal(run_state.sprint)} (run {run_state.run}, iteration {run_state.iteration})")
         if run_state.sprint_worktree:
             path = worktrees.run_worktree_path(ctx.project_root, run_state.run)
             print(f"worktree: {sanitize_for_terminal(str(path))}")
+        if warning is not None:
+            context.print_warning("ccpr sprint start", warning)
     return context.EXIT_OK
 
 

@@ -94,7 +94,11 @@ def _run_start(args):
     if args.work_item is not None:
         _print_login_hint("ccpr runs start", ctx.project_root, work_items_config)
 
-    warning = _no_setup_warning(ctx.project_root, run_state) if setup_command is None else None
+    warning = (
+        worktrees.no_setup_warning(ctx.project_root, run_state.run)
+        if run_state.worktree and setup_command is None
+        else None
+    )
     if args.json:
         view = render.run_view(run_state, ctx.project_root)
         if warning is not None:
@@ -110,17 +114,6 @@ def _run_start(args):
             context.print_warning("ccpr runs start", warning)
 
     return context.EXIT_OK
-
-
-def _no_setup_warning(project_root, run_state):
-    """The warning for a run in a worktree that `commands.setup` did not prepare, else `None`."""
-    if not run_state.worktree:
-        return None
-    path = worktrees.run_worktree_path(project_root, run_state.run)
-    return (
-        f"the worktree {path} has no environment of its own: this project has no commands.setup -- if its tests "
-        "need one (e.g. a virtual environment), add commands.setup with `ccpr config write`"
-    )
 
 
 def _print_login_hint(prog, project_root, work_items_config):
