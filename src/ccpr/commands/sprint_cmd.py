@@ -256,20 +256,33 @@ def _choose_sprint_run(ctx, explicit_run_id):
 _CLAUDE_JSON_MAX_SIZE = 64 * 1024 * 1024
 
 
+_TRUST_WAY_OUT = "start Claude Code once interactively in the project and accept the trust dialog"
+
+
+def _claude_json_path():
+    """`.claude.json` in `CLAUDE_CONFIG_DIR` when that is set and non-empty, else in the home directory."""
+    config_dir = os.environ.get("CLAUDE_CONFIG_DIR")
+    return (Path(config_dir) if config_dir else Path.home()) / ".claude.json"
+
+
 def _warn_when_project_is_untrusted(project_root):
-    """Name an untrusted project before the first session; Claude Code's user config file (`.claude.json` in the home directory) is only read.
+    """Name an untrusted project before the first session; Claude Code's user config file (`.claude.json`) is only read.
 
     Claude Code ignores a project's allow rules until its trust dialog was accepted, which
-    it records as `projects.<path>.hasTrustDialogAccepted`. A file that cannot be read or
+    it records as `projects.<path>.hasTrustDialogAccepted`, keyed by the main checkout's root.
+    The file may be a symlink; its target is read. A file that cannot be read or
     has another shape gives a notice, never a failure: the runner goes on either way.
     """
-    path = Path.home() / ".claude.json"
+    path = _claude_json_path()
+    missing = False
     try:
-        projects = json.loads(saferead.read_text(path, _CLAUDE_JSON_MAX_SIZE)).get("projects")
-    except (saferead.UnsafeFileReadError, ValueError, AttributeError):
+        projects = json.loads(saferead.read_text(os.path.realpath(path), _CLAUDE_JSON_MAX_SIZE)).get("projects")
+    except (saferead.UnsafeFileReadError, ValueError, AttributeError) as exc:
         projects = None
+        missing = getattr(exc, "missing", False)
     if not isinstance(projects, dict):
-        context.print_notice("ccpr sprint run", f"could not check whether Claude Code trusts this project: {path}")
+        message = f"could not check whether Claude Code trusts this project: {path}"
+        context.print_notice("ccpr sprint run", f"{message}; {_TRUST_WAY_OUT}" if missing else message)
         return
     root = os.path.abspath(project_root)
     for key in (root, os.path.realpath(root)):
@@ -279,7 +292,7 @@ def _warn_when_project_is_untrusted(project_root):
     context.print_warning(
         "ccpr sprint run",
         f"Claude Code has not trusted {root}, so the sessions ignore the project's allow rules "
-        "(.claude/settings.json); start Claude Code once interactively in the project and accept the trust dialog",
+        f"(.claude/settings.json); {_TRUST_WAY_OUT}",
     )
 
 

@@ -1412,7 +1412,7 @@ def test_the_chosen_run_is_refused_with_exit_4_when_the_installed_ccpr_is_older_
     assert _calls(tmp_path) == []
 
 
-def _run_with_claude_json(project_root, tmp_path, scenario, claude_json):
+def _run_with_claude_json(project_root, tmp_path, scenario, claude_json, *, extra_env=None, project_arg=()):
     """`sprint run` with `HOME` a tmp dir; `claude_json` is the text of its `.claude.json` or None for none."""
     home = tmp_path / "home"
     home.mkdir()
@@ -1420,7 +1420,9 @@ def _run_with_claude_json(project_root, tmp_path, scenario, claude_json):
         (home / ".claude.json").write_text(claude_json, encoding="utf-8")
     env = _env(tmp_path, scenario)
     env["HOME"] = str(home)
-    return run_ccpr(project_root, "sprint", "run", env=env), home / ".claude.json"
+    env.pop("CLAUDE_CONFIG_DIR", None)
+    env.update(extra_env or {})
+    return run_ccpr(project_root, "sprint", "run", *project_arg, env=env), home / ".claude.json"
 
 
 def _trust(path, accepted):
@@ -1493,6 +1495,81 @@ def test_an_unreadable_or_unknown_claude_json_gives_a_notice_not_a_crash(tmp_pat
     assert "Traceback" not in result.stderr and "not trusted" not in result.stderr
     assert len(_calls(tmp_path)) == 2
     assert not file.exists() or file.read_text(encoding="utf-8") == (claude_json or "")
+
+
+def test_claude_config_dir_names_the_config_file_that_is_read(tmp_path):
+    project_root, scenario = _one_item_run(tmp_path)
+    config_dir = tmp_path / "config-dir"
+    config_dir.mkdir()
+    (config_dir / ".claude.json").write_text(_trust(os.path.abspath(project_root), True), encoding="utf-8")
+
+    result, _file = _run_with_claude_json(
+        project_root,
+        tmp_path,
+        scenario,
+        _trust(os.path.abspath(project_root), False),
+        extra_env={"CLAUDE_CONFIG_DIR": str(config_dir)},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "trust" not in result.stderr and len(_calls(tmp_path)) == 2
+
+
+def test_an_empty_claude_config_dir_falls_back_to_the_home_directory(tmp_path):
+    project_root, scenario = _one_item_run(tmp_path)
+
+    result, _file = _run_with_claude_json(
+        project_root,
+        tmp_path,
+        scenario,
+        _trust(os.path.abspath(project_root), False),
+        extra_env={"CLAUDE_CONFIG_DIR": ""},
+    )
+
+    assert "not trusted" in result.stderr
+
+
+def test_a_project_started_in_a_subdirectory_is_trusted_by_the_repository_root(tmp_path):
+    project_root, scenario = _one_item_run(tmp_path)
+    subdir = project_root / "nested" / "dir"
+    subdir.mkdir(parents=True)
+
+    result, _file = _run_with_claude_json(
+        project_root,
+        tmp_path,
+        scenario,
+        _trust(os.path.realpath(project_root), True),
+        project_arg=("--project", str(subdir)),
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "trust" not in result.stderr and len(_calls(tmp_path)) == 2
+
+
+def test_a_symlinked_claude_json_is_followed_for_the_trust_check(tmp_path):
+    project_root, scenario = _one_item_run(tmp_path)
+    home = tmp_path / "home"
+    home.mkdir()
+    target = tmp_path / "dotfiles-claude.json"
+    target.write_text(_trust(os.path.abspath(project_root), True), encoding="utf-8")
+    (home / ".claude.json").symlink_to(target)
+    env = _env(tmp_path, scenario)
+    env["HOME"] = str(home)
+    env.pop("CLAUDE_CONFIG_DIR", None)
+
+    result = run_ccpr(project_root, "sprint", "run", env=env)
+
+    assert result.returncode == 0, result.stderr
+    assert "trust" not in result.stderr and len(_calls(tmp_path)) == 2
+
+
+def test_a_missing_claude_json_notice_names_the_way_out(tmp_path):
+    project_root, scenario = _one_item_run(tmp_path)
+
+    result, file = _run_with_claude_json(project_root, tmp_path, scenario, None)
+
+    assert "could not check whether Claude Code trusts this project" in result.stderr and str(file) in result.stderr
+    assert "start Claude Code once interactively in the project and accept the trust dialog" in result.stderr
 
 
 def test_the_trust_warning_is_on_stderr_before_the_first_session_is_run(tmp_path, monkeypatch, capsys):
