@@ -20,6 +20,9 @@ HANDBOOK_CLAIMS = [
     pytest.param("`--json` lists each problem under `config_issues`", id="json-lists-each-problem"),
     pytest.param("(left out when there is none)", id="left-out-when-none"),
     pytest.param("the text output prints one `config issue:` line per problem.", id="text-line-per-problem"),
+    pytest.param("A symlinked `ccpr.config.yml` is always reported as a config issue,", id="symlink-always-an-issue"),
+    pytest.param("also when its target is a valid config,", id="also-for-a-valid-target"),
+    pytest.param("because `config show` and `config write` refuse a symlink.", id="show-and-write-refuse-a-symlink"),
 ]
 
 

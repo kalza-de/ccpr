@@ -329,7 +329,9 @@ commands, greenfield or not, whether a config exists. Anything under the name
 `ccpr.config.yml` counts as an existing config, also a directory or a dangling
 symlink; if it is not a valid config, `--json` lists each problem under
 `config_issues` (left out when there is none) and the text output prints one
-`config issue:` line per problem.
+`config issue:` line per problem. A symlinked `ccpr.config.yml` is always
+reported as a config issue, also when its target is a valid config, because
+`config show` and `config write` refuse a symlink.
 
 ### `ccpr config write`
 
