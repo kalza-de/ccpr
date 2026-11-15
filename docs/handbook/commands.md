@@ -1082,7 +1082,9 @@ It also creates the sprint worktree `<project>.worktrees/<run id>` on a new bran
 (whitespace in the name becomes `-`: `sprint/APP-Sprint-3`), started from the branch that is checked out in the
 main checkout, runs `commands.setup` in it, and records `sprint_worktree` and that branch as `sprint_base` in
 the run file; the main checkout stays on the base branch, where the run-file commit lands. `--json` and the
-plain output name the worktree (`sprint_worktree`). Checked before anything is created: the main checkout
+plain output name the worktree (`sprint_worktree`). Without `commands.setup` it prints, on stderr, the same
+warning as `runs start` for the sprint worktree, and `--json` has it in `warning` instead. Checked before
+anything is created: the main checkout
 must be on a branch (not a detached HEAD), clean (changes under
 `.claude/agent-memory/` do not count), without a git operation in progress, and
 not on an `item/*` or `sprint/*` branch, and the run must not build in a worktree of its own. If the sprint
