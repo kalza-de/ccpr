@@ -111,7 +111,7 @@ def test_init_says_what_it_adds_to_settings_local_json():
     assert (
         "`init` stops with exit `1`, naming the file and writing nothing into it, if the file is a symlink, "
         "cannot be read, is not valid JSON, is not a JSON object, has a `permissions` that is not a JSON object, "
-        "or has a `permissions.additionalDirectories` that is not a JSON array."
+        "or has a `permissions.additionalDirectories` or a `permissions.allow` that is not a JSON array;"
     ) in _section("### `ccpr init`", "### `ccpr check`")
 
 

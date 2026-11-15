@@ -216,13 +216,21 @@ configuration questions (that is the `project-setup` recipe). In order:
    `permissions.additionalDirectories` in the user-local `.claude/settings.local.json`, never in
    `.claude/settings.json`, so that subagents may write in a run's worktree. It creates the file if it is
    missing, keeps every other key and entry, and adds nothing twice. It says what it added, or that the
-   directory was already there. If git tracks `.claude/settings.local.json`, step 4 adds no ignore line for
-   it and this step writes no path into it; `init` then says `settings.local.json: .claude/settings.local.json
+   directory was already there. In the same file it adds a read-only rule `Read(/<absolute path>/**)` for the
+   ccpr data directory to `permissions.allow`, because the step documents that `ccpr next` names lie in that
+   directory, outside the project, and a session in the default permission mode would ask before reading
+   them. The rule gives no write access. It is written for the resolved path of the data directory and,
+   where the path as `ccpr next` prints it differs because of a symlink, also for that path. A data
+   directory inside the project gets no rule. It says what it added, or that the rule was already there. A
+   rule for an earlier data directory (after a Python or install change) stays in the file; `init` does not
+   remove it. If git tracks `.claude/settings.local.json`, step 4 adds no ignore line for
+   it and this step writes no path or rule into it; `init` then says `settings.local.json: .claude/settings.local.json
    is tracked by git` and names the way out: run `git rm --cached .claude/settings.local.json`, then
-   `ccpr init` again, which adds the path. `init` stops with exit `1`, naming the file and writing
+   `ccpr init` again, which adds them. `init` stops with exit `1`, naming the file and writing
    nothing into it, if the file is a symlink, cannot be read, is not valid JSON, is not a JSON object, has a
-   `permissions` that is not a JSON object, or has a `permissions.additionalDirectories` that is not a JSON
-   array.
+   `permissions` that is not a JSON object, or has a `permissions.additionalDirectories` or a
+   `permissions.allow` that is not a JSON array; in that last case the worktrees directory is already in the
+   file.
 8. Runs a self-test (agent copies, settings and hooks; the `legacy-entries`
    check, which fails on the same entries as step 2; with a config, its
    validity and the work-item provider: `youtrack` needs a resolvable token, a

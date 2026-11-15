@@ -115,10 +115,10 @@ def test_the_handbook_says_init_leaves_a_tracked_settings_local_file_alone_and_n
 
     assert (
         "If git tracks `.claude/settings.local.json`, step 4 adds no ignore line for it and this step writes "
-        "no path into it;" in step_7
+        "no path or rule into it;" in step_7
     )
     assert "`init` then says `settings.local.json: .claude/settings.local.json is tracked by git`" in step_7
     assert (
         "and names the way out: run `git rm --cached .claude/settings.local.json`, then `ccpr init` again, "
-        "which adds the path." in step_7
+        "which adds them." in step_7
     )
