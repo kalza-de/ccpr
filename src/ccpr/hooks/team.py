@@ -119,4 +119,9 @@ def decide(payload, *, data_root, env):
     if subagent_type in allowed:
         return Decision.allow(f"{subagent_type!r} is allowed in phase {phase!r} (allowed: {sorted(allowed)})")
 
-    return Decision.block(f"{subagent_type!r} is not allowed in phase {phase!r}; allowed subagents: {sorted(allowed)}")
+    message = f"{subagent_type!r} is not allowed in phase {phase!r}; allowed subagents: {sorted(allowed)}"
+    if not isinstance(action, flow.DodDue) and subagent_type in allowed_agents(
+        bound.resolved, bound.entry, dod_due=True
+    ):
+        message += "; DoD judges are allowed only once the definition of done is due (`ccpr next` says so)"
+    return Decision.block(message)
