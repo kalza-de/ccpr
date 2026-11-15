@@ -85,7 +85,7 @@ MANIFEST_CLAIMS = [
     "run without a worktree, the fork point of the run branch for a run in a worktree.",
     "The review range reviews the whole bugfix run, not just the fix phase's own diff",
     "and that is exactly right here, not a simplification that loses precision: `triage` (the only phase before "
-    "`fix`) writes nothing but a documentation note, `docs/bugfix/{run}-triage.md` (see `phases/triage/manifest.md`), "
+    "`fix`) writes nothing but a documentation note, `docs/bugfix/{run}-triage.md` (see the manifest of the `triage` phase), "
     "never production code,",
     'so the review range and "the fix phase\'s own base commit..HEAD" cover the identical set of production-code changes.',
     "The *target* is always `head` at review time, read fresh -- not a value captured earlier",

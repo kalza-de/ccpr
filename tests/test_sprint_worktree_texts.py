@@ -196,8 +196,8 @@ def test_build_before_step_2_checks_a_leftover_branch_in_the_sprint_worktree():
 
 def test_build_step_5_hands_the_reviewer_the_diff_and_log_against_the_sprint_branch():
     assert (
-        "Brief `code-reviewer` with the output of `git -C <sprint worktree> diff <sprint-branch>...item/<id>` "
-        "and the commit list `git -C <sprint worktree> log <sprint-branch>..item/<id>` (it has no shell)."
+        "Brief `code-reviewer` with the output of `git -C <sprint worktree> diff refs/heads/<sprint-branch>...refs/heads/item/<id>` "
+        "and the commit list `git -C <sprint worktree> log refs/heads/<sprint-branch>..refs/heads/item/<id>` (it has no shell)."
         in _build_step(5)
     )
 
@@ -207,11 +207,12 @@ def test_build_step_7_runs_the_protected_path_check_against_the_sprint_branch():
 
     assert (
         "first the protected-path check: "
-        "`git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>` must list nothing under" in step
+        "`git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>` must list nothing under"
+        in step
     )
     assert (
         'Phrase the question as "the branch touches protected paths; see '
-        '`git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>`".' in step
+        '`git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>`".' in step
     )
 
 
@@ -220,7 +221,8 @@ def test_build_step_7_merges_in_the_sprint_worktree_and_aborts_a_conflict_there(
 
     assert (
         "Then, in the sprint worktree run "
-        '`git -C <sprint worktree> merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>`' in step
+        '`git -C <sprint worktree> merge --no-ff -m "<conventional type>: <item title> (<id>)" refs/heads/item/<id>`'
+        in step
     )
     assert "On a conflict run `git -C <sprint worktree> merge --abort`, ask" in step
 

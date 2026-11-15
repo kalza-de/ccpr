@@ -31,7 +31,7 @@ through `ccpr config write`, verify the result, then commit the
 setup so it reaches the teammates. Between the check and the commit,
 the shared `specialize` steps ask the human about the stack, record it and
 offer the agents stack rules for their project memory (see
-`phases/specialize/manifest.md`). Every step is the orchestrator's own
+the manifest of the `specialize` phase). Every step is the orchestrator's own
 except `specialize/facts`, which the `system-architekt` runs: that is why
 it is the phase's only team member. For a project without code and without
 stated stack answers, `specialize/facts` records one line and finishes. The `constitution` step
@@ -44,5 +44,5 @@ check (the config file exists, `ccpr config show`/the init self-test
 are green, the human confirmed the summary, the setup is committed, the stack rules
 were confirmed or declined, the constitution file exists) lives in the recipe's
 `dod` instead, evaluated once after this phase's (trivially passing)
-gate. See `recipes/project-setup.md` for why the definition of done
+gate. See the `project-setup` recipe for why the definition of done
 is shaped the way it is.

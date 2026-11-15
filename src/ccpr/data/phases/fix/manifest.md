@@ -26,7 +26,7 @@ exit:
 `senior-developer` builds the fix, test-first: a regression test that
 reproduces the bug (confirmed red), then the minimal change that makes
 it pass (green). The recipe's "no fix without a failing regression
-test first" rule (see `recipes/bugfix.md`) is enforced here, not
+test first" rule (see the `bugfix` recipe) is enforced here, not
 mechanically -- `command: tests` only proves the suite is green *now*,
 it cannot tell a fix that was written test-first from one where the
 test was added after the fact to document it. That distinction needs a

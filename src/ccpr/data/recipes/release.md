@@ -21,7 +21,7 @@ milestone to the people who use it. Four phases: `release-prepare` checks
 the milestone is done and gets release notes and a checklist ready,
 `release-deploy` deploys and smoke-tests, `release-close` writes the
 monitoring notes and marks the milestone released, and `retro` closes the
-run out (the shipped library phase, see `phases/retro/manifest.md`).
+run out (the shipped library phase, see the manifest of the `retro` phase).
 
 ## When to use it
 

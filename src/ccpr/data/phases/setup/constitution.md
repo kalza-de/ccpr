@@ -46,7 +46,7 @@ it; a subagent is asked not to write it, and a change by a phase with subagents 
      handling, dependencies)
    "Nothing" is a valid answer to each.
 5. Confirm each rule one by one, like the stack rules in
-   `phases/specialize/apply.md`: show the rule as one sentence (at most 200
+   the `apply` step of the `specialize` phase: show the rule as one sentence (at most 200
    characters, checkable by reading a diff or a commit message), ask Must,
    Should, edit or drop. Nothing the human did not confirm is written.
    On a re-run, ask the same for each existing rule; a removed rule is

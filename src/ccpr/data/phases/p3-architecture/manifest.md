@@ -89,7 +89,7 @@ described and extended, not redesigned from scratch), `concept.md` and
 Both steps write into the same document; each adds only its own section.
 
 - `specialize/ask`, `specialize/facts` and `specialize/apply` are the shared
-  steps of the `specialize` phase (`phases/specialize/manifest.md`), last on
+  steps of the `specialize` phase (its manifest), last on
   purpose: they read the finished `## Stack` and the key decisions.
   The orchestrator first shows the human the seven stack points prefilled
   from `architecture.md` and records the answers as the `## Stated` section

@@ -281,7 +281,7 @@ The project's constitution (`.claude/rules/constitution.md`, written by the
 human) binds the whole iteration: the last judged criterion has a fresh
 `code-reviewer` check that no **Must** rule is broken, by the diff or by a
 commit message of the sprint's review range (see "The sprint's review range" above and "The constitution check" in
-`phases/holistic-review/manifest.md`). The judge has no shell, so at gate time
+the manifest of the `holistic-review` phase). The judge has no shell, so at gate time
 the orchestrator briefs it with the diff, the `git log` messages of the range
 (read fresh) and the Must rules inline, or says explicitly "no constitution
 file" (then the criterion passes). It is last among the judged ones so the

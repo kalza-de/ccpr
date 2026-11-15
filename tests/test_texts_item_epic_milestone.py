@@ -124,9 +124,10 @@ def test_transfer_parenthetical_directly_follows_the_command_and_the_flag_senten
     text = TRANSFER_1()
 
     assert (
-        "--body-file <file>` (the planning agent may do this too; the file holds the finding's summary,"
+        "--body-file <file>` (the file holds the finding's summary,"
         " location and the entry id). Then `ccpr inbox resolve <entry-id> --ref <item-id>`."
     ) in text
+    assert "planning agent" not in text
     assert text.index("`ccpr inbox resolve <entry-id> --ref <item-id>`.") < text.index("The command carries")
 
 

@@ -61,38 +61,38 @@ time.
 1. **p0-discovery** -- is this worth doing? Interview, analysis of what
    already exists, and a go / no-go decision that only the human makes.
    The result is `docs/project/discovery.md`. See
-   `phases/p0-discovery/manifest.md`.
+   the manifest of the `p0-discovery` phase.
 2. **p1-concept** -- what exactly are we building? Features with
    priorities, user journeys, out of scope, a slim business case, then
    milestones and the epic with the human's confirmation. The result is
    `docs/project/concept.md` plus the milestones and the bound epic. See
-   `phases/p1-concept/manifest.md`.
+   the manifest of the `p1-concept` phase.
 3. **p2-validation** -- do the assumptions hold? The risky assumptions are
    listed, technical ones are tested with throwaway spikes, the rest is
    backed by cited evidence, and the human decides to proceed or stop. The
    result is `docs/project/validation.md`. See
-   `phases/p2-validation/manifest.md`.
+   the manifest of the `p2-validation` phase.
 4. **p3-architecture** -- how do we build it? Stack, components, data
    model, interfaces, measurable requirements, key decisions, test
    strategy and infrastructure. The result is
    `docs/project/architecture.md`, plus `docs/project/stack.md` and, once the
    human confirmed them, stack rules in the agents' project memory (the
    shared `specialize` steps). See
-   `phases/p3-architecture/manifest.md`.
+   the manifest of the `p3-architecture` phase.
 5. **p3-ux** -- how is it used? Optional by design: the phase asks whether
    there is a user interface; a project without one passes in minutes. The
-   result is `docs/project/ux.md`. See `phases/p3-ux/manifest.md`.
+   result is `docs/project/ux.md`. See the manifest of the `p3-ux` phase.
 6. **p3-security** -- what can go wrong? Assets, threat model, and a control
    or an accepted risk for each threat; last so it covers the UI flows too.
    The result is `docs/project/security.md`. See
-   `phases/p3-security/manifest.md`.
+   the manifest of the `p3-security` phase.
 7. **p4-planning** -- what do we build first? A backlog proposal covering
    features, UX flows and security controls, a buildable and testable
    project (CI, test runner, linter) with proposed commands, then the
    items under the epic and the commands in `ccpr.config.yml` with the
    human's confirmation, then a retro. The result is
    `docs/project/plan.md`. See
-   `phases/p4-planning/manifest.md`.
+   the manifest of the `p4-planning` phase.
 8. **p5-sprint** -- build the next slice. Repeats once per sprint (the
    human decides after each one whether to run another): plan the sprint
    from the backlog (with the dependencies between items), start it with the
@@ -106,13 +106,13 @@ time.
    run that started its sprint before the sprint moved into its own worktree finishes the
    old way, with the sprint branch checked out in the main checkout. The result is
    `docs/project/sprint.md`, overwritten by each sprint. See
-   `phases/p5-sprint/manifest.md`.
+   the manifest of the `p5-sprint` phase.
 9. **p6-qa** -- is it stable enough to ship? Test cases for the features,
    the test strategy and every security control, automated and run; every
    failure becomes a bug under the epic, the human decides which bugs
    block the release, the blocking ones are fixed test-first and closed, then
    a retro and a whole-phase review. The result is `docs/project/qa.md`. See
-   `phases/p6-qa/manifest.md`.
+   the manifest of the `p6-qa` phase.
 
 ## Definition of done
 

@@ -47,7 +47,7 @@ directly, without asking the human about each instinct.
    - `MEMORY.md`: put the line under a `## Instincts` heading. No file yet:
      create it with that heading. A file with a stack block
      (`<!-- ccpr:stack:begin -->` to `<!-- ccpr:stack:end -->`, see
-     `phases/specialize/apply.md`): the heading goes below
+     the `apply` step of the `specialize` phase): the heading goes below
      `<!-- ccpr:stack:end -->`, at the end of the file or under an existing
      `## Instincts`, never inside the block. If the file would exceed 200
      lines or 25 KB (the limits Claude Code loads), do not write it: the

@@ -3,14 +3,14 @@ id: transfer
 agent: orchestrator
 constraints:
   - "Carry out only what the human decided. Resolve an entry only after its target exists."
-  - "An instinct follows phases/retro/reflect.md: its rules, targets and commit form apply unchanged."
+  - "An instinct follows the `reflect` step of the `retro` phase: its rules, targets and commit form apply unchanged."
 ---
 Carry out the human's decisions and close each entry. Performed by the
 orchestrator in the main session: subagents do not run
 `ccpr inbox resolve`.
 
 1. **Work item**: `ccpr item add --type <type> --title "<title>" --priority <priority> [--parent <epic-id>] [--milestone "<name>"] --body-file <file>`
-   (the planning agent may do this too; the file holds the finding's
+   (the file holds the finding's
    summary, location and the entry id). Then
    `ccpr inbox resolve <entry-id> --ref <item-id>`.
    The command carries `--parent <epic-id>` and `--milestone "<name>"` when the human chose them
@@ -26,7 +26,7 @@ orchestrator in the main session: subagents do not run
    the next free id: one more than the highest id that ever appeared in the
    file, including rules since removed, read with
    `git log -p --format= -- .claude/rules/constitution.md`; ids are never
-   reused. No file yet: create it as `phases/setup/constitution.md` shows. It
+   reused. No file yet: create it as the `constitution` step of the `setup` phase shows. It
    is its own commit, by explicit path:
    `git add -- .claude/rules/constitution.md`, then
    `git commit -m "docs: add constitution rule C<n>" -- .claude/rules/constitution.md`.

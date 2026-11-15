@@ -188,6 +188,19 @@ def test_dod_judge_is_blocked_before_the_dod_is_due(tmp_path):
 
     assert result.returncode == 2
     assert "'security-master' is not allowed" in result.stderr
+    assert "DoD judges are allowed only once the definition of done is due" in result.stderr
+
+
+def test_agent_allowed_in_neither_case_gets_no_dod_hint(tmp_path):
+    project = new_project(tmp_path, include_dod=True)
+    run_state = start_run(project, recipe_id="guard-test-dod", gate_passed=False)
+    session.bind(project, "sess-no-dod-hint", run_state.run)
+
+    result = _run(_payload("sess-no-dod-hint", subagent_type="pentester"), project_dir=project)
+
+    assert result.returncode == 2
+    assert "'pentester' is not allowed" in result.stderr
+    assert "definition of done" not in result.stderr
 
 
 def test_dod_judge_is_allowed_once_the_dod_is_due(tmp_path):

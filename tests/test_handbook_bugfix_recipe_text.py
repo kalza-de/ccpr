@@ -311,7 +311,7 @@ SECTIONS["manifest"] = (
             f"{LANDING}::test_the_landing_phase_without_a_conflict_passes_its_gate_with_a_review_verdict",
         ),
         (
-            "the recipe's `dod` (see `recipes/bugfix.md`) adds one more, independent check after those.",
+            "the recipe's `dod` (see the `bugfix` recipe) adds one more, independent check after those.",
             ACCEPTANCE,
         ),
     ],

@@ -36,10 +36,12 @@ def test_bugfix_intro_names_five_phases_with_retro_reflecting_and_landing_before
     paragraph = _slice(BUGFIX, "-- something found ad hoc")
 
     assert "Five phases:" in paragraph
-    assert "`retro` reflects on the run (the shipped library phase -- see `phases/retro/manifest.md`)" in paragraph
+    assert (
+        "`retro` reflects on the run (the shipped library phase -- see the manifest of the `retro` phase)" in paragraph
+    )
     assert (
         "`landing` brings the integration branch into the run's branch before the definition of done "
-        "(also a shipped library phase -- see `phases/landing/manifest.md`)." in paragraph
+        "(also a shipped library phase -- see the manifest of the `landing` phase)." in paragraph
     )
     assert "Four phases" not in paragraph
     assert "closes the run out" not in paragraph

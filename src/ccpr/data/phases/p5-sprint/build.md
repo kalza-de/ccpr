@@ -131,8 +131,8 @@ the item would be picked again in the same state.
    acceptance criteria and add no scope. It reports back, with any question, in its result.
 5. Review loop. Keep one review-round counter per item, at most 3 rounds.
    Brief `code-reviewer` with the output of
-   `git -C <sprint worktree> diff <sprint-branch>...item/<id>` and the commit list
-   `git -C <sprint worktree> log <sprint-branch>..item/<id>` (it has no shell). Have
+   `git -C <sprint worktree> diff refs/heads/<sprint-branch>...refs/heads/item/<id>` and the commit list
+   `git -C <sprint worktree> log refs/heads/<sprint-branch>..refs/heads/item/<id>` (it has no shell). Have
    `senior-developer` fix every Critical and Important finding with tests and
    commits of their own, then review again (the next round). A fix for red
    tests belongs to the current round. Brief every fix (a review round, red
@@ -147,14 +147,14 @@ the item would be picked again in the same state.
 7. Acceptance. Brief `qa-tester` (no shell) with the acceptance criteria, the
    diff, the test names and the last full test result, and ask for a verdict
    per criterion.
-   - Accepted: first the protected-path check: `git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>`
+   - Accepted: first the protected-path check: `git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>`
      must list nothing under `.ccpr-state/`, `.claude/` or `.ccpr-local/`
      (`.claude/agent-memory/` is no protected path: the agents write it), and
      not `ccpr.config.yml`. If it
      does, do not merge: ask (step 8) and stop with this item; a human decides.
      Phrase the question as "the branch touches protected paths; see
-     `git -C <sprint worktree> diff --name-only <sprint-branch>...item/<id>`". Then, in the sprint worktree run
-     `git -C <sprint worktree> merge --no-ff -m "<conventional type>: <item title> (<id>)" item/<id>`
+     `git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>`". Then, in the sprint worktree run
+     `git -C <sprint worktree> merge --no-ff -m "<conventional type>: <item title> (<id>)" refs/heads/item/<id>`
      (a merge commit with a message, so no editor opens; do not assume
      fast-forward). On a conflict run `git -C <sprint worktree> merge --abort`, ask "merge
      conflict ..." naming the files (step 8) and stop with this item. After a

@@ -19,7 +19,7 @@ create work items or edit `ccpr.config.yml`.
    redirects, `cd` or `VAR=value` prefixes -- and `tests` must be in the
    map. Send back anything else to be wrapped in a Makefile target or a
    script.
-2. Commands, with the reconfigure flow of `phases/setup/write.md`. Build
+2. Commands, with the reconfigure flow of the `write` step of the `setup` phase. Build
    the answers file programmatically from `ccpr config show --json`, do
    not retype it. Stop and tell the human if `show` exits non-zero or
    reports `exists: false`. Otherwise copy `config.work_items` and
