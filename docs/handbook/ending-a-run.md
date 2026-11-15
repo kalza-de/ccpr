@@ -437,13 +437,20 @@ link path as well as its target. That read access was verified live with
 Claude Code 2.1.322 for the installed ccpr data directory, directly and
 through a symlink.
 
-Before the first session the runner reads `~/.claude.json` (never writes it).
-If Claude Code has not trusted the project, the sessions ignore the project's
-allow rules in `.claude/settings.json`, and the runner prints a warning naming
-the project root and goes on; start Claude Code once interactively in the
-project and accept the trust dialog. If the file cannot be read or has an
-unknown format, the runner prints a notice that the trust could not be checked
-and goes on.
+Before the first session the runner reads Claude Code's user config file,
+`.claude.json` (never writes it). The file is in the directory named by the
+environment variable `CLAUDE_CONFIG_DIR` when that is set and not empty, else
+in the home directory. If the file is a symlink, the runner reads its target.
+Claude Code records the trust under the root of the project's main checkout,
+also when the project is started in a subdirectory, and the runner looks it
+up there. If Claude Code has not trusted the project,
+the sessions ignore the project's allow rules in `.claude/settings.json`, and
+the runner prints a warning naming the project root and goes on; start Claude
+Code once interactively in the project and accept the trust dialog. If the
+file cannot be read or has an unknown format, the runner prints a notice that
+the trust could not be checked and goes on. If the file is missing, the notice
+also names that way out: start Claude Code once interactively in the project
+and accept the trust dialog.
 
 ### 4.1 Situations
 
