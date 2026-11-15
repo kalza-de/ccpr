@@ -10,7 +10,7 @@ orchestrator in the main session: subagents do not run
 `ccpr inbox resolve`.
 
 1. **Work item**: `ccpr item add --type <type> --title "<title>" --priority <priority> [--parent <epic-id>] [--milestone "<name>"] --body-file <file>`
-   (the planning agent may do this too; the file holds the finding's
+   (the file holds the finding's
    summary, location and the entry id). Then
    `ccpr inbox resolve <entry-id> --ref <item-id>`.
    The command carries `--parent <epic-id>` and `--milestone "<name>"` when the human chose them
