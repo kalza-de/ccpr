@@ -47,8 +47,11 @@ REVIEW_CLAIMS = [
     'same question, "fix it" and "leave it unfixed".',
     "A Critical finding of this kind that breaks a Must rule of the constitution is never offered and is always fixed.",
     'On "leave it unfixed" the orchestrator asks for the reason and appends it verbatim under `### Human decisions` '
-    "in `docs/reviews/<run>-review.md`, naming the finding.",
-    "Otherwise the `senior-developer` fixes it test-first in follow-up commits outside any step.",
+    "in `docs/reviews/<run>-review.md`, naming the finding;",
+    "nobody commits that entry by hand, because `ccpr gate` commits the review report, the entry included, before it "
+    "records the pass of the review gate, so an uncommitted report does not block the landing.",
+    "With no answer or the answer to fix it, the `senior-developer` fixes the finding test-first in follow-up commits "
+    "outside any step.",
     "Either way `ccpr gate` then runs again with fresh judges, who are handed the whole report, `### Human "
     "decisions` included.",
 ]
