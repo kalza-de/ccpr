@@ -1138,7 +1138,7 @@ BLOCKS = [
     ),
     (
         "docs/handbook/ending-a-run.md",
-        '| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. After the branch note comes `last output: "<text>"`: the last 300 characters of the session log (its final message) with the worktrees directory, the project root and the home directory replaced by `<worktrees>`, `<project>` and `~`, whitespace collapsed to single spaces and control characters shown as `\\xHH`, with `…` in front when it was cut; a log that is empty or cannot be read adds no `last output` part. | The note tells whether the work landed. |',
+        "| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. After the branch note comes `log: <path>`, the session log relative to the git directory; the park text carries no part of the session output, so a host, address or token the session printed does not reach the work item. | The note tells whether the work landed. |",
         0,
         [
             "For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree.",
@@ -1275,13 +1275,31 @@ BLOCKS = [
     ),
     (
         "docs/handbook/ending-a-run.md",
-        '| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. After the branch note comes `last output: "<text>"`: the last 300 characters of the session log (its final message) with the worktrees directory, the project root and the home directory replaced by `<worktrees>`, `<project>` and `~`, whitespace collapsed to single spaces and control characters shown as `\\xHH`, with `…` in front when it was cut; a log that is empty or cannot be read adds no `last output` part. | The note tells whether the work landed. |',
+        "| **A session crashes or ends without a result** | The same park text, with exit code, item state and a branch note: `merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`. For a sprint in its own worktree `<branch>` is the sprint branch and the merge is looked up in the sprint worktree. After the branch note comes `log: <path>`, the session log relative to the git directory; the park text carries no part of the session output, so a host, address or token the session printed does not reach the work item. | The note tells whether the work landed. |",
         0,
         [
             "**A session crashes or ends without a result**",
             "The same park text, with exit code, item state and a branch note:",
+            "After the branch note comes `log: <path>`, the session log relative to the git directory;",
+            "the park text carries no part of the session output, so a host, address or token the session printed does not reach the work item.",
             "`merged into <branch> and deleted`, `is merged into <branch>`, `is not merged`, `exists with no commits of its own`, `does not exist`.",
             "The note tells whether the work landed.",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| **A session exceeds `--timeout`** (default 10800 s) | Its process group is killed. The runner judges the item like any other: usually `session ended without result (exit timeout, state in-progress); <branch note>; log: <path>`, and parks it with `item ask`. | Read the log. The item is `open` with this question. |",
+        0,
+        [
+            "usually `session ended without result (exit timeout, state in-progress); <branch note>; log: <path>`",
+        ],
+    ),
+    (
+        "docs/handbook/ending-a-run.md",
+        "| session ended without result | Read the log and the branch note; the item is `open` with this question |",
+        0,
+        [
+            "Read the log and the branch note; the item is `open` with this question",
         ],
     ),
     (
