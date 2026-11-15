@@ -34,9 +34,11 @@ tree. A change becomes active for sessions through a new tag, a reinstall
 and `ccpr init` in the project, see README "### Update".
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff
+python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff==0.17.5
 .venv/bin/python -m pytest
 ```
+
+The ruff version is pinned: a ruff upgrade can change the format style and turn the lint gate red, so it is a deliberate commit that changes this line and `commands.setup` together.
 
 After changing a schema dataclass, regenerate the JSON Schemas as described in
 [README.md](README.md) (the paragraph "The JSON Schemas under `schemas/`").
