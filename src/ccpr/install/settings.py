@@ -36,7 +36,8 @@ The messages are one line and use no backtick or `$(`: inside double quotes both
 would run a command. Only `$rc` expands.
 
 `settings.json` and `settings.local.json` are never read or written through a
-symlink: `merge_settings()`, `set_default_mode()` and `add_additional_directory()` raise `InvalidSettingsError` first. Reading through a planted symlink and
+symlink: `merge_settings()`, `set_default_mode()`, `add_additional_directory()` and `add_allow_rules()` raise
+`InvalidSettingsError` first. Reading through a planted symlink and
 merging its content into what is written back would be a file-read primitive
 (same stance as `ccpr.install.agents`).
 """
@@ -255,6 +256,28 @@ def add_additional_directory(project_root, directory):
     directories.append(directory)
     _write_local_settings(local_path, data)
     return True
+
+
+def add_allow_rules(project_root, rules):
+    """Add each of `rules` that is missing to `permissions.allow` in
+    `<project_root>/.claude/settings.local.json`, creating the file if missing,
+    keeping every other entry. Returns the rules added (none: the file is not
+    written). Raises `InvalidSettingsError` (writing nothing) like
+    `set_default_mode()`, and if `allow` is not an array.
+    """
+    local_path = _local_settings_path(project_root)
+    data = _load_local_settings(local_path)
+    permissions = _local_permissions(data, local_path)
+
+    allowed = permissions.setdefault("allow", [])
+    if not isinstance(allowed, list):
+        raise InvalidSettingsError(f"{local_path}: permissions.allow: expected a JSON array")
+    added = [rule for rule in dict.fromkeys(rules) if rule not in allowed]
+    if not added:
+        return []
+    allowed.extend(added)
+    _write_local_settings(local_path, data)
+    return added
 
 
 def _local_settings_path(project_root):
