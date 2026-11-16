@@ -125,6 +125,19 @@ def detect(project_root):
     )
 
 
+_SYMLINK_REASON = (
+    "is a symlink; ccpr config show and ccpr config write refuse to follow it, "
+    "replace the link by a regular file with the same content (or remove it for a first write)"
+)
+
+
+def config_symlink_reason(config_path):
+    """Why `config show` and `config write` refuse `config_path`, or `None`
+    when it is not a symlink (a dangling link is one too).
+    """
+    return _SYMLINK_REASON if os.path.islink(config_path) else None
+
+
 def config_issues(project_root):
     """The problems of an existing `ccpr.config.yml`, one formatted string per
     issue as `load_config` (the classifier `init` uses) reports them, plus one
@@ -134,15 +147,10 @@ def config_issues(project_root):
     """
     issues = [issue.format() for issue in load_config(project_root).issues]
     config_path = Path(project_root) / CONFIG_FILENAME
-    if os.path.islink(config_path):
-        issues.append(f"{config_path}: {_SYMLINK_ISSUE}")
+    reason = config_symlink_reason(config_path)
+    if reason is not None:
+        issues.append(f"{config_path}: <config>: {reason}")
     return issues
-
-
-_SYMLINK_ISSUE = (
-    "<config>: is a symlink; ccpr config show and ccpr config write refuse to follow it, "
-    "replace the link by a regular file with the same content (or remove it for a first write)"
-)
 
 
 def _run_git(project_root, *args):

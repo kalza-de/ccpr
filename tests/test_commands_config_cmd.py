@@ -19,6 +19,7 @@ import pytest
 
 from ccpr import credentials
 from ccpr.commands import config_cmd
+from ccpr.setup.detect import config_symlink_reason
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MINIMAL_ANSWERS = "work_items:\n  provider: files\ncompanion_level: phase\n"
@@ -2612,6 +2613,12 @@ SYMLINK_ISSUE_TAIL = (
 )
 
 
+SYMLINK_REASON = (
+    "is a symlink; ccpr config show and ccpr config write refuse to follow it, "
+    "replace the link by a regular file with the same content (or remove it for a first write)"
+)
+
+
 def _symlink_issue(project):
     return f"{project / 'ccpr.config.yml'}: {SYMLINK_ISSUE_TAIL}"
 
@@ -2693,7 +2700,7 @@ def test_replacing_the_symlink_by_a_regular_file_with_its_content_clears_the_iss
     assert _detect_json(capsys, project)["config_issues"] == [_symlink_issue(project)]
     code, _, err = _run(capsys, "show", "--project", str(project))
     assert code != 0
-    assert "is a symlink -- refusing to follow it" in err
+    assert f"ccpr config show: error: {link}: {SYMLINK_REASON} -- nothing done" in err
 
     link.unlink()
     link.write_text(target.read_text(encoding="utf-8"), encoding="utf-8")
@@ -2826,3 +2833,86 @@ def test_detect_json_keeps_the_raw_config_issue_string(capsys, project, monkeypa
     monkeypatch.setattr(config_cmd, "config_issues", lambda _root: ["\x1b[31mred"])
 
     assert _detect_json(capsys, project)["config_issues"] == ["\x1b[31mred"]
+
+
+# ------------------------------------- the one symlink check of the config path
+
+
+def test_config_symlink_reason_is_none_for_a_regular_file_and_for_an_absent_path(tmp_path):
+    regular = tmp_path / "ccpr.config.yml"
+    regular.write_text(MINIMAL_CONFIG, encoding="utf-8")
+
+    assert config_symlink_reason(regular) is None
+    assert config_symlink_reason(tmp_path / "absent.yml") is None
+
+
+def test_config_symlink_reason_names_the_way_out_for_a_link_to_a_file_and_for_a_dangling_link(tmp_path):
+    target = tmp_path / "real.yml"
+    target.write_text(MINIMAL_CONFIG, encoding="utf-8")
+    to_file = tmp_path / "to-file.yml"
+    to_file.symlink_to(target)
+    dangling = tmp_path / "dangling.yml"
+    dangling.symlink_to(tmp_path / "nowhere.yml")
+
+    assert config_symlink_reason(to_file) == SYMLINK_REASON
+    assert config_symlink_reason(dangling) == SYMLINK_REASON
+
+
+def test_show_names_the_way_out_when_the_config_is_a_symlink(capsys, project, tmp_path):
+    target = tmp_path / "real.yml"
+    target.write_text(MINIMAL_CONFIG, encoding="utf-8")
+    link = project / "ccpr.config.yml"
+    link.symlink_to(target)
+
+    code, _, err = _run(capsys, "show", "--project", str(project))
+
+    assert code == 1
+    assert err == f"ccpr config show: error: {link}: {SYMLINK_REASON} -- nothing done\n"
+
+
+def test_write_names_the_way_out_when_the_config_is_a_symlink_and_writes_nothing(capsys, project, tmp_path):
+    target = tmp_path / "real.yml"
+    target.write_text(MINIMAL_CONFIG, encoding="utf-8")
+    link = project / "ccpr.config.yml"
+    link.symlink_to(target)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert err == f"ccpr config write: error: {link}: {SYMLINK_REASON} -- nothing written\n"
+    assert link.is_symlink()
+    assert target.read_text(encoding="utf-8") == MINIMAL_CONFIG
+
+
+def test_write_succeeds_after_the_way_out_the_refusal_names(capsys, project, tmp_path):
+    target = tmp_path / "real.yml"
+    target.write_text(MINIMAL_CONFIG, encoding="utf-8")
+    link = project / "ccpr.config.yml"
+    link.symlink_to(target)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+    assert code == 1
+    assert "replace the link by a regular file with the same content" in err
+
+    link.unlink()
+    link.write_text(target.read_text(encoding="utf-8"), encoding="utf-8")
+    code, _, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert not link.is_symlink()
+    assert link.is_file()
+    written = link.read_text(encoding="utf-8")
+    assert "provider: files" in written
+    assert "companion_level: phase" in written
+
+
+def test_detect_reports_no_issue_for_a_project_reached_through_a_symlinked_parent_directory(capsys, tmp_path):
+    real_parent = tmp_path / "real"
+    project = _init_repo(real_parent / "p")
+    (project / "ccpr.config.yml").write_text(MINIMAL_CONFIG, encoding="utf-8")
+    (tmp_path / "link").symlink_to(real_parent)
+
+    payload = _detect_json(capsys, tmp_path / "link" / "p")
+
+    assert "config_issues" not in payload

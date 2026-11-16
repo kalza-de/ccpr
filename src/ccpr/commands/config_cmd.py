@@ -63,7 +63,7 @@ from ..schema.document import (
     safe_load_yaml,
 )
 from ..schema.loader import dump_dataclass, load_dataclass
-from ..setup.detect import config_issues, detect
+from ..setup.detect import config_issues, config_symlink_reason, detect
 from ..text_safety import sanitize_for_terminal
 from . import context
 
@@ -134,8 +134,9 @@ def _config_load_failure(prog, loaded):
     (a symlink, which is never followed here, or a file with issues, which are
     printed and followed by one error line); `None` if `loaded.config` is usable.
     """
-    if loaded.path.is_symlink():
-        context.print_error(prog, f"{loaded.path} is a symlink -- refusing to follow it")
+    symlink_reason = config_symlink_reason(loaded.path)
+    if symlink_reason is not None:
+        context.print_error(prog, f"{loaded.path}: {symlink_reason} -- nothing done")
         return context.EXIT_ENGINE_ERROR
     if loaded.config is None:
         for issue in loaded.issues:
@@ -368,11 +369,9 @@ def _run_write(args):
         return context.EXIT_ENGINE_ERROR
 
     config_path = project_root / CONFIG_FILENAME
-    if config_path.is_symlink():
-        print(
-            f"ccpr config write: error: {config_path} is a symlink -- refusing to follow it, nothing written",
-            file=sys.stderr,
-        )
+    symlink_reason = config_symlink_reason(config_path)
+    if symlink_reason is not None:
+        print(f"ccpr config write: error: {config_path}: {symlink_reason} -- nothing written", file=sys.stderr)
         return context.EXIT_ENGINE_ERROR
     if os.path.lexists(config_path) and not config_path.is_file():
         print(f"ccpr config write: error: {config_path} is not a regular file -- nothing written", file=sys.stderr)
