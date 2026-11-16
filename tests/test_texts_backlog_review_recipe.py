@@ -532,6 +532,19 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, "and that is recorded in `verdicts.md`."),
     (WALK_THROUGH, "the id, the title, both verdicts with their evidence"),
     (WALK_THROUGH, "why it was collected."),
+    (WALK_THROUGH, "Right before the question on an item, read its current state with `ccpr item show <id> --json`;"),
+    (WALK_THROUGH, "the state is `fields.state`."),
+    (WALK_THROUGH, "This applies to epics too."),
+    (WALK_THROUGH, "If that read fails, also when the item no longer exists, show the human the message"),
+    (WALK_THROUGH, "and offer no choice for that item: it stays unchanged,"),
+    (WALK_THROUGH, "recorded in `verdicts.md` with the reason that its current state could not be read."),
+    (WALK_THROUGH, "If the state is `done` or `wont-do`, a person closed the item during the run:"),
+    (WALK_THROUGH, "tell the human, offer no choice and write nothing,"),
+    (
+        WALK_THROUGH,
+        "and record the action `no write, already <state>` in `verdicts.md`, as `close-clear` does for such an item.",
+    ),
+    (WALK_THROUGH, "With any other state, ask the question on the item."),
     (WALK_THROUGH, "Offer the choices as an interactive selection"),
     (WALK_THROUGH, "close as `done`, close as `wont-do`, leave it unchanged, or leave it open and append a note."),
     (WALK_THROUGH, "For the answer to append a note, word the note from what the review found:"),
@@ -543,6 +556,19 @@ TEXT_CLAIMS = [
     (
         WALK_THROUGH,
         "6. Then take the items whose final verdict (the second verdict, else the first) is `PARTLY` and that have no action recorded in `verdicts.md`.",
+    ),
+    (WALK_THROUGH, "An item is offered a note only if it was in the fresh listing of `close-clear` and is still open."),
+    (
+        WALK_THROUGH,
+        "An item whose previous state in `verdicts.md` is `unknown` was missing from that listing (step 2, row 3 of `close-clear`):",
+    ),
+    (WALK_THROUGH, "tell the human it is missing, offer no note, write nothing and record nothing;"),
+    (WALK_THROUGH, "the report then shows it with `no state or text write`."),
+    (WALK_THROUGH, "For every other item, read its current state as in step 2 before offering."),
+    (WALK_THROUGH, "If the read fails, show the message, offer no note, and write and record nothing."),
+    (
+        WALK_THROUGH,
+        "If the state is `done` or `wont-do`, offer no note, write nothing and record the action `no write, already <state>`.",
     ),
     (WALK_THROUGH, "Show each with the points that remain from its evidence and offer to append them as a note."),
     (WALK_THROUGH, "Word, show and write the note as in step 3, only on the human's answer."),
@@ -918,6 +944,21 @@ def test_walk_through_step_2_asks_for_the_repair_reruns_the_listing_and_records_
     assert (
         "If the human declines to repair it, the epic stays unchanged and that is recorded in `verdicts.md`." in step_2
     )
+
+
+def test_walk_through_step_2_reads_the_state_before_the_choices_are_offered():
+    step_2 = _step(WALK_THROUGH, 2)
+
+    assert step_2.index("read its current state with `ccpr item show <id> --json`") < step_2.index(
+        "Offer the choices as an interactive selection"
+    )
+
+
+def test_walk_through_step_6_names_the_unknown_previous_state():
+    text = _normalised(WALK_THROUGH)
+    step_6 = text[text.index(" 6. Then take the items") :]
+
+    assert "previous state in `verdicts.md` is `unknown`" in step_6
 
 
 def _frontmatter(relative):
