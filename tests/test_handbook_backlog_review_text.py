@@ -63,7 +63,7 @@ PAGE_CLAIMS = [
     "in parallel, checks them a second time, without seeing the first verdict.",  # 26c-in-parallel-checks-them-a-second-time
     "None of them took part in `check`.",  # 26d-none-of-them-took-part-in-check
     "A second verdict without evidence for a claim gets one re-check by a new `code-reviewer`, who is not shown the first verdict.",
-    "Only if that re-check also gives no evidenced verdict is it recorded as `DECISION`, with the reason `no evidence after a re-check`.",
+    "Only if that re-check again gives a verdict without evidence is it recorded as `DECISION`, with the reason `no evidence after a re-check`.",
     "A second verdict that is missing, or whose reviewer says it did not read the item, gets the same one re-check, and without a verdict after it the item is `DECISION` with the reason `no verdict after a re-check`.",
     "An item gets at most one re-check, whatever its cause, and there is never a second one.",
     "The re-check reviewer gets the same briefing and constraints as the first `confirm` round, but is not shown the first verdict.",
@@ -86,7 +86,7 @@ PAGE_CLAIMS = [
     "| `CURRENT` | Still fully valid | No state or text write, in the report |",  # 36-current-still-fully-valid-no-write-repor
     "| `DECISION` | Code cannot settle it; names the decision a human must take | Collected for the end |",  # 37-decision-code-cannot-settle-it-names-the
     "A verdict without evidence for a claim gets one re-check by a new `code-reviewer` that took no part in that item before.",  # 38-a-verdict-without-evidence-for-a-claim-c
-    "Only if the re-check also gives no evidenced verdict is it recorded as `DECISION`, with the reason `no evidence after a re-check`.",
+    "Only if the re-check again gives a verdict without evidence is it recorded as `DECISION`, with the reason `no evidence after a re-check`.",
     "An item gets at most one re-check, whatever its cause, a missing verdict or a verdict without evidence; there is never a second re-check.",
     "An item is closed without asking only when all of these hold:",  # 39-an-item-is-closed-without-asking-only-wh
     "- both checkers gave the same closing verdict, `DONE` or `SUPERSEDED`;",  # 40-both-checkers-gave-the-same-closing-verd

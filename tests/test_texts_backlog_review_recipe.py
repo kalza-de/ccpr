@@ -20,6 +20,8 @@ Claims about engine behaviour are backed by tests of that behaviour:
   `ccpr item show` reads one: test_cli_engine_backlog_review_recipe.py::test_the_item_commands_the_texts_name_do_what_the_texts_say
 """
 
+from pathlib import Path
+
 import pytest
 import yaml
 from ccpr.paths import data_root
@@ -148,7 +150,7 @@ TEXT_CLAIMS = [
     ),
     (
         CHECK_MANIFEST,
-        "Only if the re-check also gives no evidenced verdict is it recorded as `DECISION`, with the reason `no evidence after a re-check`.",
+        "Only if the re-check again gives a verdict without evidence is it recorded as `DECISION`, with the reason `no evidence after a re-check`.",
     ),
     (CHECK_MANIFEST, "An item gets at most one re-check, whatever its cause."),
     (
@@ -228,6 +230,10 @@ TEXT_CLAIMS = [
     (CHECK, "4. For `PARTLY`, name the points that remain."),
     (CHECK, "5. For `DECISION`, name the decision a human must take."),
     (CHECK, "6. If the code cannot settle a claim, the verdict is `DECISION`."),
+    (
+        CHECK,
+        "The code cannot settle a claim when its answer lies outside the repository, such as a choice only a person can make; a claim the code could answer but for which you found nothing is a claim without evidence, not `DECISION`.",
+    ),
     (CHECK, "`DECISION` means a human must decide;"),
     (CHECK, "a verdict without evidence is not `DECISION` by itself, it gets the re-check of the orchestrator."),
     (
@@ -261,7 +267,7 @@ TEXT_CLAIMS = [
     ),
     (
         CHECK,
-        "If that gives no evidenced verdict either, record the item as `DECISION` with the reason `no evidence after a re-check`.",
+        "If that again gives a verdict without evidence, record the item as `DECISION` with the reason `no evidence after a re-check`.",
     ),
     (CHECK, "An item gets at most one re-check, whatever its cause, a missing verdict or a verdict without evidence."),
     (
@@ -325,7 +331,7 @@ TEXT_CLAIMS = [
     ),
     (
         CONFIRM,
-        "If that gives no evidenced verdict either, record the second verdict as `DECISION` with the reason `no evidence after a re-check`.",
+        "If that again gives a verdict without evidence, record the second verdict as `DECISION` with the reason `no evidence after a re-check`.",
     ),
     (
         CONFIRM,
@@ -758,6 +764,14 @@ def test_backlog_review_text_claim(claim):
     relative, phrase = claim
 
     assert _normalised(relative).count(phrase) == 1
+
+
+def test_no_shipped_text_says_no_evidenced_verdict_for_a_re_check_that_again_gave_a_verdict_without_evidence():
+    page = Path(__file__).resolve().parent.parent / "docs" / "handbook" / "recipes" / "backlog-review.md"
+    texts = [_normalised(relative) for relative in (CHECK, CONFIRM, CHECK_MANIFEST)]
+    texts.append(" ".join(page.read_text(encoding="utf-8").split()))
+
+    assert all("no evidenced verdict" not in text for text in texts)
 
 
 def test_check_names_no_directory_of_this_phase_for_the_verdicts():
