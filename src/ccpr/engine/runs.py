@@ -1031,8 +1031,9 @@ def _mirror_close(provider, run_state, mirror, note=None, tick_acceptance=False)
 
 def _write_close_note(provider, run_state, note, tick_acceptance):
     """After `_mirror_close()`: the work item body gets `note` as `itemflow.with_note()` places it, in one
-    write; with `tick_acceptance` the open acceptance boxes are ticked in that same write. No `note`
-    writes nothing.
+    write; with `tick_acceptance` the open acceptance boxes are ticked in that same write. The item is
+    read again before the write, and a body that changed is rebuilt from the fresh text (boxes added
+    meanwhile are ticked too). No `note` writes nothing.
 
     Raises `WorkItemMirrorError` on tracker failure or a failed commit of the item body.
     """
@@ -1040,17 +1041,23 @@ def _write_close_note(provider, run_state, note, tick_acceptance):
         return
     work_item = run_state.work_item
     try:
-        body = provider.get_item(work_item).body
-        if tick_acceptance:
-            body = itemflow.with_ticked_boxes(body)
-        provider.update_item(work_item, body=itemflow.with_note(body, note))
+
+        def build(body):
+            return {"body": itemflow.with_note(itemflow.with_ticked_boxes(body) if tick_acceptance else body, note)}
+
+        itemflow.write_from_fresh_body(provider, provider.get_item(work_item), work_item, build, retry_hint=None)
     except (workitems.WorkItemError, gitops.GitError) as exc:
         raise _note_failure(run_state, note, tick_acceptance, exc) from exc
 
 
 def _note_failure(run_state, note, tick_acceptance, failure):
     work_item = run_state.work_item
-    ticking = "; tick the acceptance boxes in its body by hand" if tick_acceptance else ""
+    ticking = (
+        f"; then tick the acceptance boxes in its body by hand (no command ticks them: edit the body and run "
+        f"`ccpr item set {work_item} --body-file <file>`)"
+        if tick_acceptance
+        else ""
+    )
     return WorkItemMirrorError(
         f"run {run_state.run!r} closed, but writing the close note into work item {work_item!r} failed: "
         f"{failure} -- fix the cause, then run `ccpr item note {work_item} {shlex.quote(note)}` "

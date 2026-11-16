@@ -128,3 +128,42 @@ def test_an_abandon_of_an_item_with_a_dangling_reference_is_refused_before_any_w
     assert code == 1
     assert "the work-item tracker is not reachable/usable: " in capsys.readouterr().err
     assert not _closed(root, run_id)
+
+
+def test_the_item_note_command_of_a_kept_changing_close_note_runs_through_the_cli_and_lands_the_note(
+    tmp_path, monkeypatch, capsys
+):
+    root, run_id, item = _at_dod(tmp_path, "true")
+    use_copy_data(monkeypatch, root)
+    real_set_state, real_get_item = FilesWorkItemProvider.set_state, FilesWorkItemProvider.get_item
+    racing = {"armed": False, "inside": False}
+
+    def set_state(self, item_id, state):
+        result = real_set_state(self, item_id, state)
+        racing["armed"] = True
+        return result
+
+    def get_item(self, item_id):
+        got = real_get_item(self, item_id)
+        if racing["armed"] and not racing["inside"]:
+            racing["inside"] = True
+            self.update_item(item_id, body=got.body.rstrip() + "\n\nCONCURRENT EDIT\n")
+            racing["inside"] = False
+        return got
+
+    monkeypatch.setattr(FilesWorkItemProvider, "set_state", set_state)
+    monkeypatch.setattr(FilesWorkItemProvider, "get_item", get_item)
+
+    code = cli.main(["gate", "--project", str(root)])
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert _closed(root, run_id)
+    assert "run the command again" not in err
+    assert f"`ccpr item set {item} --body-file <file>`" in err
+    command = [part for part in err.split("`") if part.startswith("ccpr item note ")][0]
+    monkeypatch.undo()  # the subprocess below is a fresh process; nothing patched reaches it
+    result = run_ccpr(root, *shlex.split(command)[1:])
+    assert result.returncode == 0, result.stderr
+    body = json.loads(run_ccpr(root, "item", "show", item, "--json").stdout)["body"]
+    assert f"Closed by run {run_id}: definition of done passed." in body

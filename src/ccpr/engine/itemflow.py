@@ -9,9 +9,12 @@ may only ask, resolve, accept or reject is not handed the free setter `item set`
 Which role may run which is a request in the agent and step texts, not enforced here.
 Text only ever goes in as one dated list line at the end of its section, so a
 question can neither rewrite the item nor start a heading. The body is read and
-written back in two steps; `ask` and `note` read the item again before the write
-and, if its text changed, append to the fresh text, up to three attempts. A change
-landing between that last read and the write is still lost (a small window).
+written back in two steps; `ask`, `note` and `reject` read the item again before
+the write and, if its text changed, append to the fresh text, up to three attempts.
+`ask` and `reject` also check the state (and for `ask` the sprint) again on every
+read and refuse as on the first read. The run-close note goes through the same
+re-read. A change landing between that last read and the write is still lost (a
+small window).
 """
 
 import re
@@ -76,35 +79,56 @@ def _entry(text, what, today):
     return f"- {today or date.today().isoformat()}: {_clean_text(text, what)}"
 
 
-def _require_state(provider, item_id, expected, action):
-    item = provider.get_item(item_id)
+def _check_state(item, item_id, expected, action):
     if item.fields.state != expected:
         raise WorkItemValidationError(
             f"cannot {action} {item_id!r}: it is {item.fields.state!r}, {action} needs {expected!r}"
         )
+
+
+def _require_state(provider, item_id, expected, action):
+    item = provider.get_item(item_id)
+    _check_state(item, item_id, expected, action)
     return item
 
 
-def _write_from_fresh_body(provider, item, item_id, build_update):
+def write_from_fresh_body(provider, item, item_id, build_update, *, check=None, retry_hint="run the command again"):
     """Write `build_update(body)` (keyword arguments of `update_item`) only if the item's text is still the
     one it was built from; otherwise rebuild from the fresh text, at most `WRITE_ATTEMPTS` times.
+
+    `check(item)`, if given, runs on `item` and on every fresh read before anything is written, and
+    raises to refuse; it also sees a fresh item whose text did not change. `retry_hint` ends the error
+    for an item that kept changing; `None` leaves it out.
     """
+    if check is not None:
+        check(item)
     for _ in range(WRITE_ATTEMPTS):
         update = build_update(item.body)
         fresh = provider.get_item(item_id)
+        if check is not None:
+            check(fresh)
         if fresh.body == item.body:
             return provider.update_item(item_id, **update)
         item = fresh
+    hint = f"; {retry_hint}" if retry_hint else ""
     raise WorkItemError(
-        f"{item_id!r} kept changing during the write ({WRITE_ATTEMPTS} attempts), nothing was written; "
-        "run the command again"
+        f"{item_id!r} kept changing during the write ({WRITE_ATTEMPTS} attempts), nothing was written{hint}"
     )
 
 
 def ask(provider, item_id, text, *, today=None):
     """Record a question on a sprint item and put it back to `open`."""
     entry = _entry(text, "the question", today)
-    item = provider.get_item(item_id)
+    return write_from_fresh_body(
+        provider,
+        provider.get_item(item_id),
+        item_id,
+        lambda body: {"body": _append_to_section(body, QUESTIONS_HEADING, entry), "state": "open"},
+        check=lambda item: _check_can_ask(item, item_id),
+    )
+
+
+def _check_can_ask(item, item_id):
     if item.fields.state in TERMINAL_STATES:
         raise WorkItemValidationError(
             f"cannot ask on {item_id!r}: it is {item.fields.state!r}, a finished item takes no more questions"
@@ -113,12 +137,6 @@ def ask(provider, item_id, text, *, today=None):
         raise WorkItemValidationError(
             f"cannot ask on {item_id!r}: it is in no sprint, questions belong to sprint items"
         )
-    return _write_from_fresh_body(
-        provider,
-        item,
-        item_id,
-        lambda body: {"body": _append_to_section(body, QUESTIONS_HEADING, entry), "state": "open"},
-    )
 
 
 def _ends_in_managed_section(body):
@@ -155,7 +173,7 @@ def note(provider, item_id, text, *, today=None):
     the entry and a final newline.
     """
     item = provider.get_item(item_id)
-    return _write_from_fresh_body(provider, item, item_id, lambda body: {"body": with_note(body, text, today=today)})
+    return write_from_fresh_body(provider, item, item_id, lambda body: {"body": with_note(body, text, today=today)})
 
 
 def resolve(provider, item_id):
@@ -173,7 +191,10 @@ def accept(provider, item_id):
 def reject(provider, item_id, reason, *, today=None):
     """`resolved` -> `in-progress`, with the reason recorded under `## Acceptance`."""
     entry = _entry(reason, "the reason", today)
-    item = _require_state(provider, item_id, "resolved", "reject")
-    return provider.update_item(
-        item_id, body=_append_to_section(item.body, ACCEPTANCE_HEADING, entry), state="in-progress"
+    return write_from_fresh_body(
+        provider,
+        _require_state(provider, item_id, "resolved", "reject"),
+        item_id,
+        lambda body: {"body": _append_to_section(body, ACCEPTANCE_HEADING, entry), "state": "in-progress"},
+        check=lambda item: _check_state(item, item_id, "resolved", "reject"),
     )

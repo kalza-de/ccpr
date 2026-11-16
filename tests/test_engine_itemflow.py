@@ -424,3 +424,98 @@ def test_an_item_that_changes_on_every_read_is_not_written_after_three_attempts(
     own_writes = [w for w in writes if "Text." in str(w)]
     assert own_writes == []
     assert racing.edits == 4  # the first read plus one re-read per attempt, three attempts
+
+
+# -- a concurrent state or sprint change, and reject's concurrent edit ------------------------------
+
+
+class RacingProvider:
+    """Wraps a provider; right after the first `get_item` returns, `race(inner, item_id)` runs once."""
+
+    def __init__(self, inner, race):
+        self._inner = inner
+        self._race = race
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def get_item(self, item_id):
+        item = self._inner.get_item(item_id)
+        race, self._race = self._race, None
+        if race is not None:
+            race(self._inner, item_id)
+        return item
+
+
+def _append_edit(inner, item_id):
+    inner.update_item(item_id, body=inner.get_item(item_id).body.rstrip() + "\n\nCONCURRENT EDIT\n")
+
+
+def _set_done(inner, item_id):
+    inner.update_item(item_id, state="done")
+
+
+def _edit_and_set(state):
+    def race(inner, item_id):
+        _append_edit(inner, item_id)
+        inner.update_item(item_id, state=state)
+
+    return race
+
+
+def _leave_sprint(inner, item_id):
+    inner.update_item(item_id, sprint=None)
+
+
+def _snapshot(provider, item_id):
+    item = provider.get_item(item_id)
+    return item.fields.state, item.fields.sprint, item.body
+
+
+def test_reject_keeps_a_concurrent_body_edit(provider):
+    item_id = _item(provider, state="resolved", body="Base.\n")
+
+    itemflow.reject(RacingProvider(provider, _append_edit), item_id, "No good.", today=TODAY)
+
+    item = provider.get_item(item_id)
+    assert item.fields.state == "in-progress"
+    assert item.body.rstrip("\n") + "\n" == "Base.\n\nCONCURRENT EDIT\n\n## Acceptance Log\n\n- 2026-10-04: No good.\n"
+
+
+def test_reject_refuses_an_item_set_done_after_the_first_read_and_writes_nothing(provider):
+    item_id = _item(provider, state="resolved", body="Base.\n")
+
+    with pytest.raises(
+        WorkItemValidationError, match=rf"cannot reject '{item_id}': it is 'done', reject needs 'resolved'"
+    ):
+        itemflow.reject(RacingProvider(provider, _set_done), item_id, "No good.", today=TODAY)
+
+    assert _snapshot(provider, item_id) == ("done", "T Sprint 1", "Base.\n")
+
+
+@pytest.mark.parametrize("state", ["done", "wont-do"])
+def test_ask_refuses_an_item_that_became_finished_together_with_a_body_edit(provider, state):
+    item_id = _item(provider, body="Base.\n")
+
+    with pytest.raises(WorkItemValidationError, match=rf"cannot ask on '{item_id}': it is '{state}', a finished item"):
+        itemflow.ask(RacingProvider(provider, _edit_and_set(state)), item_id, "Which?", today=TODAY)
+
+    assert _snapshot(provider, item_id) == (state, "T Sprint 1", "Base.\n\nCONCURRENT EDIT\n")
+
+
+def test_ask_refuses_an_item_whose_state_alone_changed_to_done_after_the_first_read(provider):
+    item_id = _item(provider, body="Base.\n")
+
+    with pytest.raises(WorkItemValidationError, match=rf"cannot ask on '{item_id}': it is 'done'"):
+        itemflow.ask(RacingProvider(provider, _set_done), item_id, "Which?", today=TODAY)
+
+    assert _snapshot(provider, item_id) == ("done", "T Sprint 1", "Base.\n")
+
+
+def test_ask_refuses_an_item_taken_out_of_its_sprint_after_the_first_read(provider):
+    item_id = _item(provider, body="Base.\n")
+
+    with pytest.raises(WorkItemValidationError, match=rf"cannot ask on '{item_id}': it is in no sprint"):
+        itemflow.ask(RacingProvider(provider, _leave_sprint), item_id, "Which?", today=TODAY)
+
+    assert _snapshot(provider, item_id) == ("in-progress", None, "Base.\n")

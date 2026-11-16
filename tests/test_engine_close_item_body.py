@@ -311,3 +311,89 @@ def test_ticking_keeps_the_line_endings_and_a_missing_final_newline():
     from ccpr.engine import itemflow
 
     assert itemflow.with_ticked_boxes("- [ ] a\r\n\t* [ ] b\r\n- [ ] c") == "- [x] a\r\n\t* [x] b\r\n- [x] c"
+
+
+# -- a concurrent edit between the read and the write of the close note ------------------------------
+
+
+class _RacingAfterMirror:
+    """Wraps a provider; once the state mirror has run, every `get_item` is followed by a concurrent
+    writer: `race(inner, item_id, n)` with n counting from 1. With `times`, only the first `times` reads race."""
+
+    def __init__(self, inner, race, times=1):
+        self._inner = inner
+        self._race = race
+        self._left = times
+        self._armed = False
+        self.reads = 0
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def set_state(self, item_id, state):
+        result = self._inner.set_state(item_id, state)
+        self._armed = True
+        return result
+
+    def get_item(self, item_id):
+        item = self._inner.get_item(item_id)
+        if self._armed and (self._left is None or self._left > 0):
+            if self._left is not None:
+                self._left -= 1
+            self.reads += 1
+            self._race(self._inner, item_id, self.reads)
+        return item
+
+
+def _close_racing(project, monkeypatch, tracker, state, race, *, times=1, tick=True):
+    racing = _RacingAfterMirror(tracker[1], race, times)
+    monkeypatch.setattr(runs.workitems, "get_provider", lambda project_root, config, **_: racing)
+    return runs.close(
+        project,
+        state.run,
+        "done",
+        work_items_config=tracker[0],
+        mirror="done",
+        close_note="Closed by it.",
+        tick_acceptance=tick,
+    )
+
+
+def _concurrent_edit(inner, item_id, n):
+    inner.update_item(item_id, body=inner.get_item(item_id).body.rstrip() + f"\n\nCONCURRENT EDIT {n}\n")
+
+
+def test_a_concurrent_edit_during_the_close_note_survives_together_with_the_note(project, tracker, monkeypatch):
+    state, item_id = _start_with_item(project, tracker, "Base.\n")
+
+    _close_racing(project, monkeypatch, tracker, state, _concurrent_edit, tick=False)
+
+    assert _body(tracker, item_id) == f"Base.\n\nCONCURRENT EDIT 1\n\n- {TODAY}: Closed by it.\n"
+
+
+def test_a_box_added_concurrently_during_the_close_note_is_ticked_with_the_others(project, tracker, monkeypatch):
+    state, item_id = _start_with_item(project, tracker, "- [ ] one\n")
+
+    def add_box(inner, item_id, n):
+        inner.update_item(item_id, body=inner.get_item(item_id).body.rstrip() + "\n- [ ] two\n")
+
+    _close_racing(project, monkeypatch, tracker, state, add_box)
+
+    assert _body(tracker, item_id) == f"- [x] one\n- [x] two\n\n- {TODAY}: Closed by it.\n"
+
+
+@pytest.mark.parametrize("tick", [False, True])
+def test_a_body_that_keeps_changing_closes_the_run_and_the_error_has_the_way_out_but_no_retry(
+    project, tracker, monkeypatch, tick
+):
+    state, item_id = _start_with_item(project, tracker, "- [ ] one\n")
+
+    with pytest.raises(runs.WorkItemMirrorError) as excinfo:
+        _close_racing(project, monkeypatch, tracker, state, _concurrent_edit, times=None, tick=tick)
+
+    message = str(excinfo.value)
+    assert runs.load_run(project, state.run).status == "closed"
+    assert "kept changing" in message
+    assert f"ccpr item note {item_id} 'Closed by it.'" in message
+    assert "run the command again" not in message
+    assert (f"ccpr item set {item_id} --body-file <file>" in message) is tick
