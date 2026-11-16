@@ -31,7 +31,9 @@ Orchestrator, once the plan comes back:
    decision and companion level `exceptions` the run continues without a
    prompt.
 3. An open decision is always put to the human before `build`, whatever the
-   companion level, and the answers go into the briefing of `build`.
+   companion level. The orchestrator hands the plan, with any change the human
+   made to it and the answers to its open decisions, to `build` in its
+   briefing.
 4. In a session without a human (unattended), an open decision is not
    guessed: record the question and its recommendation on the item with
    `ccpr item note <id> "<question>"`, do not mark this step done and stop. The

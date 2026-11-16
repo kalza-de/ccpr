@@ -9,7 +9,8 @@ constraints:
   - "Run the project's configured tests and lint commands yourself before considering the step done."
 ---
 Read the work item and the agreed plan (the `plan` step's result with the
-human's answers to its open decisions) before anything else. The run id is
+human's changes and answers to its open decisions, handed to you in your
+briefing) before anything else. The run id is
 `ccpr status --json`'s `run` field; `ccpr runs --json` names the run's work
 item.
 

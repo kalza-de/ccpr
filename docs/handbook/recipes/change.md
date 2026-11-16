@@ -58,8 +58,9 @@ then stops for you follows the project's `companion_level`; the step has no
 stop rule of its own. With no open decision and the level `exceptions`, the run
 continues without a prompt.
 
-An open decision is always put to you before `build` starts, and your answers
-go into the briefing of `build`. In a session without a human, such as an
+An open decision is always put to you before `build` starts. The orchestrator
+hands the plan, with any change you made to it and your answers to its open
+decisions, to `build` in its briefing. In a session without a human, such as an
 unattended run, an open decision is not guessed: the orchestrator records the
 question on the item with `ccpr item note` and stops. The run waits at `plan`.
 
