@@ -344,7 +344,7 @@ def _youtrack_config_text(instance="tracker-1"):
             "  provider: youtrack",
             "  youtrack:",
             f"    instance: {instance}",
-            "    project: CCP",
+            "    project: DEMO",
             "companion_level: phase",
             "",
         ]
@@ -645,7 +645,7 @@ def test_youtrack_project_without_a_required_field_is_a_fail_naming_it(
     fields = _result(results, "workitems-youtrack-fields")
     assert fields.status == "fail"
     assert (
-        "youtrack project 'CCP' has no custom field 'Type' -- add the field to this project in youtrack"
+        "youtrack project 'DEMO' has no custom field 'Type' -- add the field to this project in youtrack"
         in fields.message
     )
 
@@ -680,7 +680,7 @@ def test_youtrack_self_test_checks_the_configured_milestone_field(
     ccpr_root, tmp_path, monkeypatch, youtrack_server, credentials_dir
 ):
     config_text = _youtrack_config_text().replace(
-        "    project: CCP\n", "    project: CCP\n    milestone_field: Releases\n"
+        "    project: DEMO\n", "    project: DEMO\n    milestone_field: Releases\n"
     )
 
     results = _self_test_against(

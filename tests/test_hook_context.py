@@ -490,7 +490,7 @@ def test_config_status_line_offers_the_project_setup_recipe_when_missing(tmp_pat
 def _write_youtrack_config(project):
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: step\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: step\n",
         encoding="utf-8",
     )
 
@@ -1153,7 +1153,7 @@ def test_insecure_http_warning_line_with_an_instance_names_the_instance(tmp_path
     init_repo(project)
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: step\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: step\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(tmp_path / "ccpr-config-dir"))

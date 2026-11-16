@@ -17,7 +17,7 @@ def _git_project(tmp_path):
 
 
 _YOUTRACK_ANSWERS = (
-    "work_items:\n  provider: youtrack\n  youtrack:\n    instance: tracker-1\n    project: CCP\n"
+    "work_items:\n  provider: youtrack\n  youtrack:\n    instance: tracker-1\n    project: DEMO\n"
     "companion_level: phase\n"
     "youtrack_credentials:\n  base_url: https://youtrack.invalid\n  token_env: YOUTRACK_TOKEN\n"
     "  login: jdoe\n"

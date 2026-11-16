@@ -84,7 +84,7 @@ def test_youtrack_provider_with_no_mapping_configured_is_an_engine_error(tmp_pat
         "  provider: youtrack\n"
         "  youtrack:\n"
         "    instance: tracker-1\n"
-        "    project: CCP\n"
+        "    project: DEMO\n"
         "companion_level: phase\n",
         encoding="utf-8",
     )

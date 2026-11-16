@@ -28,13 +28,13 @@ YOUTRACK_ANSWERS = (
     "  provider: youtrack\n"
     "  youtrack:\n"
     "    instance: tracker-1\n"
-    "    project: CCP\n"
+    "    project: DEMO\n"
     "companion_level: phase\n"
 )
 MINIMAL_CONFIG = "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
 YOUTRACK_CONFIG = (
     "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-    "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n"
+    "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n"
 )
 YOUTRACK_CREDENTIALS_BASE = "youtrack_credentials:\n  base_url: https://youtrack.invalid\n"
 YOUTRACK_CREDENTIALS = YOUTRACK_CREDENTIALS_BASE + "  token_env: YOUTRACK_TOKEN\n"
@@ -388,7 +388,7 @@ def test_write_reconfigure_treats_a_config_with_a_removed_youtrack_token_field_l
     # config) nothing is carried over from it.
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\n"
+        "    instance: tracker-1\n    project: DEMO\n"
         "    token_env: OLD_LEGACY_TOKEN\n"
         "companion_level: phase\n",
         encoding="utf-8",
@@ -550,7 +550,7 @@ def test_write_a_raw_token_field_in_answers_is_rejected_and_never_written(capsys
         "  provider: youtrack\n"
         "  youtrack:\n"
         "    instance: tracker-1\n"
-        "    project: CCP\n"
+        "    project: DEMO\n"
         "    token: super-secret-do-not-write-me\n"
         "companion_level: phase\n",
     )
@@ -827,7 +827,7 @@ def test_show_reports_a_credentials_dir_inside_the_project_as_an_error(capsys, p
     monkeypatch.setenv("CCPR_CONFIG_DIR", str(project / ".ccpr-secrets"))
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -845,7 +845,7 @@ def test_show_reports_a_found_youtrack_credential_without_revealing_the_value(ca
     )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -859,7 +859,7 @@ def test_show_reports_a_found_youtrack_credential_without_revealing_the_value(ca
 def test_show_reports_a_missing_youtrack_credential(capsys, project, credentials_dir):
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -876,7 +876,7 @@ def test_show_json_reports_credentials_existence(capsys, project, credentials_di
     )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -911,7 +911,7 @@ def test_show_reports_a_broken_credentials_file_as_an_error_not_as_missing(capsy
     broken_credentials.chmod(0o600)
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -930,7 +930,7 @@ def test_show_json_reports_a_broken_credentials_file_as_an_error(capsys, project
     broken_credentials.chmod(0o600)
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -952,7 +952,7 @@ def test_show_warns_when_a_private_ip_http_base_url_has_the_insecure_opt_in(caps
     )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -971,7 +971,7 @@ def test_show_json_reports_the_insecure_http_warning(capsys, project, credential
     )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -988,7 +988,7 @@ def test_show_never_warns_without_the_opt_in(capsys, project, credentials_dir):
     )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -1004,7 +1004,7 @@ def test_show_json_never_reports_the_warning_key_without_the_opt_in(capsys, proj
     )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -1018,7 +1018,7 @@ def test_show_json_never_reports_the_warning_key_without_the_opt_in(capsys, proj
 def test_show_never_warns_for_an_https_base_url(capsys, project, credentials_dir):
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -1036,7 +1036,7 @@ def test_show_insecure_http_warning_never_reveals_the_token(capsys, project, cre
     )
     (project / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    instance: tracker-1\n    project: CCP\ncompanion_level: phase\n",
+        "    instance: tracker-1\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
 
@@ -1403,7 +1403,7 @@ def test_second_write_without_credentials_leaves_the_filed_entry_untouched(
     before = credentials.credentials_path().read_text(encoding="utf-8")
     with_maps = _write_answers(
         project,
-        YOUTRACK_ANSWERS.replace("    project: CCP\n", "    project: CCP\n    type_map: {epic: Epic}\n"),
+        YOUTRACK_ANSWERS.replace("    project: DEMO\n", "    project: DEMO\n    type_map: {epic: Epic}\n"),
     )
 
     code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(with_maps))
@@ -1876,7 +1876,7 @@ def test_write_over_an_existing_config_with_a_base_url_replaces_it_with_the_inst
     config = project / "ccpr.config.yml"
     config.write_text(
         "version: 1\nwork_items:\n  provider: youtrack\n  youtrack:\n"
-        "    base_url: https://youtrack.example.com\n    project: CCP\ncompanion_level: phase\n",
+        "    base_url: https://youtrack.example.com\n    project: DEMO\ncompanion_level: phase\n",
         encoding="utf-8",
     )
     answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
@@ -2514,7 +2514,7 @@ def _youtrack_project_config(**youtrack_fields):
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"instance": "tracker-1", "project": "CCP", **youtrack_fields},
+            "youtrack": {"instance": "tracker-1", "project": "DEMO", **youtrack_fields},
         },
         "companion_level": "phase",
     }

@@ -39,7 +39,7 @@ def test_youtrack_provider_with_instance_and_project_only_passes():
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"instance": "tracker-1", "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "DEMO"},
         },
         "companion_level": "phase",
     }
@@ -60,7 +60,7 @@ def test_youtrack_provider_with_token_env_in_repo_config_is_rejected_hard():
             "provider": "youtrack",
             "youtrack": {
                 "instance": "tracker-1",
-                "project": "CCP",
+                "project": "DEMO",
                 "token_env": "YOUTRACK_TOKEN",
             },
         },
@@ -81,7 +81,7 @@ def test_youtrack_provider_with_token_file_in_repo_config_is_rejected_hard():
             "provider": "youtrack",
             "youtrack": {
                 "instance": "tracker-1",
-                "project": "CCP",
+                "project": "DEMO",
                 "token_file": "/run/secrets/youtrack",
             },
         },
@@ -102,7 +102,7 @@ def test_youtrack_config_accepts_type_state_priority_maps_and_milestone_mode():
             "provider": "youtrack",
             "youtrack": {
                 "instance": "tracker-1",
-                "project": "CCP",
+                "project": "DEMO",
                 "type_map": {"epic": "Epic", "story": "Story", "bug": "Bug", "task": "Task"},
                 "state_map": {"open": "Open", "in-progress": "In Progress", "done": "Fixed", "wont-do": "Won't fix"},
                 "priority_map": {"critical": "Critical", "high": "High", "medium": "Normal", "low": "Low"},
@@ -135,7 +135,7 @@ def test_youtrack_config_accepts_a_list_valued_map_entry():
             "provider": "youtrack",
             "youtrack": {
                 "instance": "tracker-1",
-                "project": "CCP",
+                "project": "DEMO",
                 "priority_map": {
                     "critical": ["Critical", "Show-stopper"],
                     "high": "Major",
@@ -158,7 +158,7 @@ def test_youtrack_config_maps_and_milestone_mode_default_when_omitted():
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"instance": "tracker-1", "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "DEMO"},
         },
         "companion_level": "phase",
     }
@@ -178,7 +178,7 @@ def test_youtrack_config_rejects_an_unknown_milestone_mode():
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"instance": "tracker-1", "project": "CCP", "milestone_mode": "auto"},
+            "youtrack": {"instance": "tracker-1", "project": "DEMO", "milestone_mode": "auto"},
         },
         "companion_level": "phase",
     }
@@ -231,7 +231,7 @@ def test_youtrack_project_rejects_a_trailing_newline_shape():
     assert any("PROJ" in i.reason and "must match" in i.reason for i in issues)
 
 
-@pytest.mark.parametrize("project", ["CCP", "0-6", "My_Project-1"])
+@pytest.mark.parametrize("project", ["DEMO", "0-6", "My_Project-1"])
 def test_youtrack_project_accepts_typical_shapes(project):
     data = {
         "version": 1,
@@ -271,7 +271,7 @@ def _youtrack_data(base_url):
     return {
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"instance": "tracker-1", "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "DEMO"},
         },
         "companion_level": "phase",
         "youtrack_credentials": {"token_env": "YOUTRACK_TOKEN", "base_url": base_url},
@@ -529,7 +529,7 @@ def test_setup_answers_raw_token_field_under_youtrack_is_rejected_not_written():
             "provider": "youtrack",
             "youtrack": {
                 "instance": "tracker-1",
-                "project": "CCP",
+                "project": "DEMO",
                 "token": "secret-value-that-must-never-be-written",
             },
         },
@@ -573,7 +573,7 @@ def test_setup_answers_youtrack_credentials_with_token_env_loads():
     data = {
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"instance": "tracker-1", "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "DEMO"},
         },
         "companion_level": "phase",
         "youtrack_credentials": {"token_env": "YOUTRACK_TOKEN", "base_url": "https://youtrack.example.com"},
@@ -648,7 +648,7 @@ def test_default_recipe_is_rejected_as_removed(cls):
 
 
 def test_youtrack_config_sprint_field_defaults_to_sprints_and_is_configurable():
-    base = {"instance": "tracker-1", "project": "CCP"}
+    base = {"instance": "tracker-1", "project": "DEMO"}
 
     def load(youtrack):
         data = {
@@ -668,7 +668,7 @@ def test_youtrack_config_sprint_field_defaults_to_sprints_and_is_configurable():
 
 
 def test_youtrack_config_milestone_field_defaults_to_fix_versions_and_is_configurable():
-    base = {"instance": "tracker-1", "project": "CCP"}
+    base = {"instance": "tracker-1", "project": "DEMO"}
 
     def load(youtrack):
         data = {
@@ -737,7 +737,7 @@ def test_a_login_in_the_repo_config_is_rejected(where):
         "version": 1,
         "work_items": {
             "provider": "youtrack",
-            "youtrack": {"instance": "tracker-1", "project": "CCP"},
+            "youtrack": {"instance": "tracker-1", "project": "DEMO"},
         },
         "companion_level": "phase",
     }
@@ -777,7 +777,7 @@ def test_youtrack_base_url_that_url_parsers_read_differently_is_rejected(base_ur
 def _youtrack_config_data(**youtrack_fields):
     return {
         "version": 1,
-        "work_items": {"provider": "youtrack", "youtrack": {"project": "CCP", **youtrack_fields}},
+        "work_items": {"provider": "youtrack", "youtrack": {"project": "DEMO", **youtrack_fields}},
         "companion_level": "phase",
     }
 
