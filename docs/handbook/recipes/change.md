@@ -60,8 +60,8 @@ continues without a prompt.
 
 An open decision is always put to you before `build` starts, and your answers
 go into the briefing of `build`. In a session without a human, such as an
-unattended run, an open decision is not guessed: the orchestrator parks the
-item with `ccpr item ask` and stops.
+unattended run, an open decision is not guessed: the orchestrator records the
+question on the item with `ccpr item note` and stops. The run waits at `plan`.
 
 ## The build
 

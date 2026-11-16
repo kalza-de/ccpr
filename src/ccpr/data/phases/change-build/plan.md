@@ -33,7 +33,7 @@ Orchestrator, once the plan comes back:
 3. An open decision is always put to the human before `build`, whatever the
    companion level, and the answers go into the briefing of `build`.
 4. In a session without a human (unattended), an open decision is not
-   guessed: run `ccpr item ask <id> "<question>"` with the question and its
-   recommendation, do not mark this step done and stop. The item goes back to
-   `open` with the question in its ticket.
+   guessed: record the question and its recommendation on the item with
+   `ccpr item note <id> "<question>"`, do not mark this step done and stop. The
+   run stays open at `plan` until a human answers.
 5. Mark the step done with `ccpr step done plan`.

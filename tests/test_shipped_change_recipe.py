@@ -92,9 +92,9 @@ PINS = [
     (PLAN, "An open decision is always put to the human before `build`, whatever the companion level,"),
     (PLAN, "and the answers go into the briefing of `build`."),
     (PLAN, "In a session without a human (unattended), an open decision is not guessed:"),
-    (PLAN, 'run `ccpr item ask <id> "<question>"` with the question and its recommendation,'),
-    (PLAN, "do not mark this step done and stop."),
-    (PLAN, "The item goes back to `open` with the question in its ticket."),
+    (PLAN, "record the question and its recommendation on the item with"),
+    (PLAN, '`ccpr item note <id> "<question>"`, do not mark this step done and stop.'),
+    (PLAN, "The run stays open at `plan` until a human answers."),
     (PLAN, "Mark the step done with `ccpr step done plan`."),
     (PLAN, "Read the code the item touches, so the plan rests on what is there."),
     (PLAN, "**Acceptance criteria.**"),
@@ -144,7 +144,8 @@ PINS = [
     (HANDBOOK, "the step has no stop rule of its own."),
     (HANDBOOK, "With no open decision and the level `exceptions`, the run continues without a prompt."),
     (HANDBOOK, "An open decision is always put to you before `build` starts,"),
-    (HANDBOOK, "the orchestrator parks the item with `ccpr item ask` and stops."),
+    (HANDBOOK, "the orchestrator records the question on the item with `ccpr item note` and stops."),
+    (HANDBOOK, "The run waits at `plan`."),
     (HANDBOOK, "In a `change` run the reviewer also checks whether the texts that describe the changed behaviour"),
     (HANDBOOK, "were updated in the run."),
     (HANDBOOK, "The work item is required and must be a story or a task."),
@@ -310,5 +311,7 @@ def test_the_text_says(path, sentence):
 def test_the_unattended_stop_is_in_the_orchestrator_part_not_the_agent_constraints():
     constraints = " ".join(_frontmatter(PLAN)["constraints"])
 
+    assert "ccpr item note" not in constraints
     assert "ccpr item ask" not in constraints
+    assert "ccpr item ask" not in PLAN.read_text(encoding="utf-8")
     assert re.search(r"Orchestrator, once the plan comes back", PLAN.read_text(encoding="utf-8"))
