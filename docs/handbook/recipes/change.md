@@ -75,6 +75,10 @@ diff against the work item: every acceptance criterion the run took on is met,
 new or changed behaviour has a test that fails without the change, and nothing
 outside the item's scope rides along.
 
+With a regulatory pack named under `regulatory:` in `ccpr.config.yml`, the
+pack's criteria tagged `implementation` also apply to the `change-build` gate,
+as in the sprint.
+
 ## Review, retro, landing
 
 These phases are shared with [bugfix](bugfix.md#review); read there how the

@@ -36,6 +36,7 @@ EXPECTED_CRITERIA = {
 EXPECTED_SELECTION = {
     "p3-security": {"gdpr[0]", "gdpr[1]"},
     "p3-ux": {"accessibility[0]"},
+    "change-build": {"gdpr[2]", "accessibility[1]"},
     "p5-sprint": {"gdpr[2]", "accessibility[1]"},
     "review": {"gdpr[2]", "accessibility[1]"},
     "holistic-review": {"gdpr[2]", "accessibility[1]"},
