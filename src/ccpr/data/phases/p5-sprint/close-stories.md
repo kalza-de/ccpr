@@ -23,7 +23,7 @@ states of the tracker are the source of truth for the gate. `done` is set by
    count; a code change on the base branch after this step fails the criterion again, and the way
    out is `ccpr runs land` again and a new holistic review. A sprint without `sprint_worktree` in
    `ccpr status --json` (started before the sprint moved into its own worktree) has its branch checked out in
-   the main checkout: run `git merge --no-ff <base>` there instead.
+   the main checkout: run `git merge --no-ff refs/heads/<base>` there instead.
 2. Run `ccpr item list --epic <epic-id> --sprint "<name>"` and compare it
    with `## Implementation` and `## Review`. Show the human three groups:
    the items that are `done`, the items that are parked (`open` with

@@ -3,6 +3,7 @@ engine cannot check, pinned on the paragraph that carries each one.
 """
 
 import re
+from pathlib import Path
 
 from ccpr.paths import data_root
 
@@ -54,7 +55,7 @@ def test_close_stories_keeps_the_hand_merge_for_a_sprint_checked_out_in_the_main
 
     assert (
         "A sprint without `sprint_worktree` in `ccpr status --json` (started before the sprint moved into its own "
-        "worktree) has its branch checked out in the main checkout: run `git merge --no-ff <base>` there instead."
+        "worktree) has its branch checked out in the main checkout: run `git merge --no-ff refs/heads/<base>` there instead."
         in landing
     )
 
@@ -211,7 +212,7 @@ def test_manifest_says_a_sprint_started_before_the_worktree_finishes_the_old_way
     old_way = _prose_paragraph("manifest", "A run that started its sprint before the sprint moved into its own")
 
     assert "(its run file has a `sprint` and no `sprint_worktree`) finishes the old way" in old_way
-    assert "`close-stories` merges the base branch with `git merge --no-ff <base>`" in old_way
+    assert "`close-stories` merges the base branch with `git merge --no-ff refs/heads/<base>`" in old_way
     assert "A writing command is not refused on that checkout while such a run is open." in old_way
     assert "The next sprint of that run starts in a worktree." in old_way
 
@@ -233,3 +234,17 @@ def test_manifest_states_the_sprints_review_range_and_the_fresh_head_target():
         "compares `reviewed_head` with the tip of the sprint branch while the sprint worktree exists, with `HEAD` "
         "otherwise" in review_range
     )
+
+
+def test_no_text_names_the_hand_merge_with_a_bare_base_branch_name():
+    root = Path(__file__).resolve().parent.parent
+    files = [
+        "src/ccpr/data/phases/p5-sprint/close-stories.md",
+        "src/ccpr/data/phases/p5-sprint/manifest.md",
+        "docs/handbook/ending-a-run.md",
+    ]
+
+    for name in files:
+        text = (root / name).read_text(encoding="utf-8")
+        assert "git merge --no-ff <base>" not in text, name
+        assert "git merge --no-ff refs/heads/<base>" in text, name

@@ -189,7 +189,7 @@ branch as always and remove the sprint worktree the same way; `sprint/<n>` is ke
 
 A run that started its sprint before the sprint moved into its own worktree (its run file has a `sprint` and no
 `sprint_worktree`) finishes the old way: its sprint branch stays checked out in the main checkout,
-`close-stories` merges the base branch with `git merge --no-ff <base>`, the `sprint-branch` criterion asks for
+`close-stories` merges the base branch with `git merge --no-ff refs/heads/<base>`, the `sprint-branch` criterion asks for
 that checkout to be on the sprint branch with `sprint_base` merged in, and `decide`, `abort` and
 `ccpr runs abandon` leave the sprint branch for the base branch as the handbook's "Ending a run" describes.
 A writing command is not refused on that checkout while such a run is open. The next sprint of that run

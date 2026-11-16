@@ -332,7 +332,7 @@ BLOCKS = [
         "For a sprint that recorded its base (`sprint_base`) but no `sprint_worktree` (its branch is checked out in the main",
         0,
         [
-            "For a sprint that recorded its base (`sprint_base`) but no `sprint_worktree` (its branch is checked out in the main checkout), `decide` refuses first, writing nothing, if the checkout is not on the sprint branch (on another branch or a detached HEAD; the message gives `git checkout sprint/<name>`, then decide again), is dirty (uncommitted agent memory under `.claude/agent-memory/` counts here, and the message names the files), git is busy, or the base branch is not merged into the sprint branch (`git merge --no-ff <base>`;",
+            "For a sprint that recorded its base (`sprint_base`) but no `sprint_worktree` (its branch is checked out in the main checkout), `decide` refuses first, writing nothing, if the checkout is not on the sprint branch (on another branch or a detached HEAD; the message gives `git checkout sprint/<name>`, then decide again), is dirty (uncommitted agent memory under `.claude/agent-memory/` counts here, and the message names the files), git is busy, or the base branch is not merged into the sprint branch (`git merge --no-ff refs/heads/<base>`;",
             "`close-stories` does that, and the `sprint-branch` gate criterion fails until it is done).",
             "Merging the base into the sprint branch brings any change the base has made to `.ccpr-local/` or `ccpr.config.yml` into the sprint, and the default `unchanged` gate criterion, which compares those paths with the phase start (only `.claude/rules/**` is excluded by the sprint phase's `may_change`), then reports them as changed.",
             "Otherwise it records the decision (a commit on the sprint branch), checks out the base and merges `sprint/<name>` into it with `--no-ff`; the sprint branch stays.",
@@ -841,7 +841,7 @@ BLOCKS = [
             "On a conflict it leaves the merge open there and exits `1`: stop and ask the human; do not resolve it alone and do not go on to the next step.",
             "The gate's `sprint-branch` criterion fails until the sprint branch has what the base branch changed in code, so the gate covers `<base>..sprint/<n>`, and `ccpr decide` can then merge the sprint into the base without a conflict.",
             "What this phase commits on the base branch itself (the sprint document, the retro, the holistic report, the agent memory and what `may_change`) does not count; a code change on the base branch after this step fails the criterion again, and the way out is `ccpr runs land` again and a new holistic review.",
-            "A sprint without `sprint_worktree` in `ccpr status --json` (started before the sprint moved into its own worktree) has its branch checked out in the main checkout: run `git merge --no-ff <base>` there instead.",
+            "A sprint without `sprint_worktree` in `ccpr status --json` (started before the sprint moved into its own worktree) has its branch checked out in the main checkout: run `git merge --no-ff refs/heads/<base>` there instead.",
         ],
     ),
     (
@@ -980,7 +980,7 @@ BLOCKS = [
         "A run that started its sprint before the sprint moved into its own worktree (its run file has a `sprint` and no",
         0,
         [
-            'A run that started its sprint before the sprint moved into its own worktree (its run file has a `sprint` and no `sprint_worktree`) finishes the old way: its sprint branch stays checked out in the main checkout, `close-stories` merges the base branch with `git merge --no-ff <base>`, the `sprint-branch` criterion asks for that checkout to be on the sprint branch with `sprint_base` merged in, and `decide`, `abort` and `ccpr runs abandon` leave the sprint branch for the base branch as the handbook\'s "Ending a run" describes.',
+            'A run that started its sprint before the sprint moved into its own worktree (its run file has a `sprint` and no `sprint_worktree`) finishes the old way: its sprint branch stays checked out in the main checkout, `close-stories` merges the base branch with `git merge --no-ff refs/heads/<base>`, the `sprint-branch` criterion asks for that checkout to be on the sprint branch with `sprint_base` merged in, and `decide`, `abort` and `ccpr runs abandon` leave the sprint branch for the base branch as the handbook\'s "Ending a run" describes.',
             "A writing command is not refused on that checkout while such a run is open.",
             "The next sprint of that run starts in a worktree.",
         ],

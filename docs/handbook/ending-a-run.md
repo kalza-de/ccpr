@@ -210,7 +210,7 @@ For a sprint that recorded its base (`sprint_base`) but no `sprint_worktree` (it
 checkout), `decide` refuses first, writing nothing, if the checkout is not on
 the sprint branch (on another branch or a detached HEAD; the message gives
 `git checkout sprint/<name>`, then decide again), is dirty (uncommitted agent memory under `.claude/agent-memory/` counts here, and the message names the files), git is busy, or the base branch is not merged into the
-sprint branch (`git merge --no-ff <base>`; `close-stories` does that, and the
+sprint branch (`git merge --no-ff refs/heads/<base>`; `close-stories` does that, and the
 `sprint-branch` gate criterion fails until it is done). Merging the base into the
 sprint branch brings any change the base has made to `.ccpr-local/` or
 `ccpr.config.yml` into the sprint, and the default `unchanged` gate criterion,
