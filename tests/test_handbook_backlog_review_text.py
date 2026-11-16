@@ -243,15 +243,15 @@ LIST_CLAIMS = [
         "- **`backlog-review`**: check every open work item against the code, close the clear ones and go through "
         "the rest with you; starts only with an empty inbox. [Guide](docs/handbook/recipes/backlog-review.md).",
     ),
-    ("README.md", "Used by `bugfix`, `inbox-triage`, `backlog-review` and `release` and,"),
+    ("README.md", "Used by `bugfix`, `change`, `inbox-triage`, `backlog-review` and `release` and,"),
     (
         "docs/concept.md",
-        "- Seven recipes (`tutor`, `bugfix`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, "
+        "- Eight recipes (`tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, "
         "`software-project` including the autopilot)",
     ),
     (
         "docs/handbook/storage.md",
-        "Shipped recipes: `tutor`, `bugfix`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, "
+        "Shipped recipes: `tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, "
         "`software-project` |",
     ),
     (
@@ -283,6 +283,7 @@ def test_every_shipped_recipe_has_a_handbook_page_and_a_row_in_the_handbook_read
     assert shipped == [
         "backlog-review",
         "bugfix",
+        "change",
         "inbox-triage",
         "project-setup",
         "release",

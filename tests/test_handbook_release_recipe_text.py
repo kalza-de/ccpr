@@ -342,15 +342,15 @@ TEXT_CLAIMS = {
     ),
     "readme-retro-is-used-by-release": (
         "README.md",
-        "Used by `bugfix`, `inbox-triage`, `backlog-review` and `release` and,",
+        "Used by `bugfix`, `change`, `inbox-triage`, `backlog-review` and `release` and,",
     ),
     "handbook-index-lists-the-recipe-guide": (
         "docs/handbook/README.md",
         "| [release](recipes/release.md) | How do I ship a finished milestone: prepare, deploy, mark it released? |",
     ),
-    "concept-counts-seven-recipes-including-release": (
+    "concept-counts-eight-recipes-including-release": (
         "docs/concept.md",
-        "Seven recipes (`tutor`, `bugfix`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, "
+        "Eight recipes (`tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, "
         "`software-project` including the autopilot)",
     ),
     "concept-says-release-is-built": (
