@@ -364,7 +364,7 @@ TEXT_CLAIMS = {
     ),
     "retro-manifest-lists-release-among-the-recipes-that-end-with-it": (
         "src/ccpr/data/phases/retro/manifest.md",
-        "The `bugfix`, `inbox-triage`, `backlog-review` and `release` recipes end with it.",
+        "The `bugfix`, `change`, `inbox-triage`, `backlog-review` and `release` recipes end with it.",
     ),
 }
 
