@@ -389,13 +389,19 @@ writes nothing, and neither does a `handoff:` outcome.
 - It then appends the close note as `ccpr item note` does (`- <today>: <text>`, under a new `## Notes` heading when the
   last heading is a managed section): `Closed by run <run id>: definition of done passed; review report
   docs/reviews/<run id>-review.md.` The review report clause is left out when that file does not exist in the project.
+- The item is read again before that write, as `ccpr item note` does, up to three attempts: if its body changed in the
+  meantime, the ticking and the note are built from the fresh text, so a concurrent edit stays, and a box added
+  concurrently is ticked as well. A change that lands after the last read and before the write can still be lost.
 - `decide ... pass-with-conditions` on the definition of done sets the item `done` but ticks no box; its note reads
   `Closed by run <run id>: pass-with-conditions; items <ids>.`
 - Abort, abandon and an `end:` outcome tick no box and append `Run <run id> ended: <result>.`, whether or not the item was
   `in-progress`. Only a passed definition of done ticks boxes.
 - If writing the body fails, the run is closed anyway and the error says `closed, but writing the close note into work item`
   and names `ccpr item note <id> '<note>'` to run from the main session or a human terminal; when boxes were due, it
-  also says to tick the acceptance boxes by hand. With the `files` provider the state and the body are two commits.
+  also says to tick the acceptance boxes by hand: no command ticks them, so edit the body and run
+  `ccpr item set <id> --body-file <file>`. This also holds when the body changed on every attempt; the error then does
+  not tell you to run the command again, because the run is closed. With the `files` provider the state and the body are
+  two commits.
 - If setting the item's state fails, the run is closed as well and the error says `closed, but updating work item`
   (`closed, but the commit of work item` when the files provider's commit failed). It names, in this order,
   `ccpr item set <id> --state <state>`, then `ccpr item note <id> '<note>'` with the exact close note this close would

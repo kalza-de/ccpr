@@ -29,6 +29,11 @@ PINNED = (
     # test_a_passed_dod_names_the_review_report_when_it_exists
     "The review report clause is left out when that file does not exist in the project.",
     # test_a_passed_dod_ticks_the_boxes_and_notes_the_run_without_a_review_report
+    "The item is read again before that write, as `ccpr item note` does, up to three attempts:",
+    "if its body changed in the meantime, the ticking and the note are built from the fresh text,",
+    "so a concurrent edit stays,",  # test_a_concurrent_edit_during_the_close_note_survives_together_with_the_note
+    "and a box added concurrently is ticked as well.",  # test_a_box_added_concurrently_during_the_close_note_is_ticked_with_the_others
+    "A change that lands after the last read and before the write can still be lost.",
     "`decide ... pass-with-conditions` on the definition of done sets the item `done` but ticks no box;",
     "its note reads `Closed by run <run id>: pass-with-conditions; items <ids>.`",
     # test_pass_with_conditions_at_dod_scope_ticks_nothing_and_notes_the_linked_items
@@ -41,8 +46,14 @@ PINNED = (
     "`closed, but writing the close note into work item`",
     "and names `ccpr item note <id> '<note>'` to run from the main session or a human terminal;",
     # test_a_failed_body_write_closes_the_run_and_names_the_way_out
-    "when boxes were due, it also says to tick the acceptance boxes by hand.",
+    "when boxes were due, it also says to tick the acceptance boxes by hand:",
     # test_a_failed_body_write_without_ticking_does_not_mention_boxes
+    "no command ticks them, so edit the body and run `ccpr item set <id> --body-file <file>`. This also holds when",
+    # test_a_body_that_keeps_changing_closes_the_run_and_the_error_has_the_way_out_but_no_retry[True]
+    "the body changed on every attempt;",
+    "the error then does not tell you to run the command again, because the run is closed.",
+    # test_a_body_that_keeps_changing_closes_the_run_and_the_error_has_the_way_out_but_no_retry,
+    # test_the_item_note_command_of_a_kept_changing_close_note_runs_through_the_cli_and_lands_the_note
     "With the `files` provider the state and the body are two commits.",
     # test_with_the_files_provider_the_item_is_open_on_the_base_after_abort_and_abandon
     "The match is line based, so it ticks such lines in every section and inside code fences.",

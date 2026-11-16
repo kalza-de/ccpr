@@ -1518,10 +1518,13 @@ orchestrator runs all four.
   again before `accept`, which takes only `resolved`.
 - The text of `ask` and `reject` is folded to one line, non-empty, at most 2000
   characters. It is only ever added as one dated list line at the end of its
-  section, so it cannot rewrite the item or start a heading. `ask` reads the item
-  again before it writes and, if the text changed, appends the question to the fresh
-  text, up to three attempts, as `item note` does; a change that lands after the last
-  check and before the write can still lose one question.
+  section, so it cannot rewrite the item or start a heading. `ask` and `reject` read
+  the item again before they write and, if the text changed, append to the fresh
+  text, up to three attempts, as `item note` does. On every read they check again
+  what they checked first and refuse with the same message: `ask` that the item is
+  not `done` or `wont-do` and is in a sprint, `reject` that it is still `resolved`;
+  a change of the state alone, with an unchanged text, is refused too. A change that
+  lands after the last check and before the write can still lose one entry.
 - Commit (`files`): `chore(ccpr): item <id> set` for all four.
 
 ### `ccpr item note`

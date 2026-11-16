@@ -35,10 +35,18 @@ PINNED = (
     "nothing is written and the command fails naming the item and asking you to run it again.",
 )
 ASK_BULLET = (
-    "`ask` reads the item again before it writes",  # test_ask_keeps_a_concurrent_edit_and_appends_the_question_once
-    "and, if the text changed, appends the question to the fresh text,",
-    "up to three attempts, as `item note` does;",
-    "a change that lands after the last check and before the write can still lose one question.",
+    "`ask` and `reject` read the item again before they write",
+    # test_ask_keeps_a_concurrent_edit_and_appends_the_question_once, test_reject_keeps_a_concurrent_body_edit
+    "and, if the text changed, append to the fresh text,",
+    "up to three attempts, as `item note` does.",
+    "On every read they check again what they checked first and refuse with the same message:",
+    "`ask` that the item is not `done` or `wont-do` and is in a sprint,",
+    # test_ask_refuses_an_item_that_became_finished_together_with_a_body_edit,
+    # test_ask_refuses_an_item_taken_out_of_its_sprint_after_the_first_read
+    "`reject` that it is still `resolved`;",  # test_reject_refuses_an_item_set_done_after_the_first_read_and_writes_nothing
+    "a change of the state alone, with an unchanged text, is refused too.",
+    # test_ask_refuses_an_item_whose_state_alone_changed_to_done_after_the_first_read
+    "A change that lands after the last check and before the write can still lose one entry.",
 )
 
 
