@@ -268,7 +268,7 @@ session the runner checks the checkout and the protected paths.
 
 **Shipped**
 
-- Seven recipes (`tutor`, `bugfix`, `inbox-triage`, `backlog-review`, `project-setup`,
+- Eight recipes (`tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `project-setup`,
   `release`, `software-project` including the autopilot) plus shared phases such as
   `holistic-review` and `retro`; see the
   [recipe guides](handbook/README.md#recipe-guides).

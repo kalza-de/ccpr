@@ -95,6 +95,9 @@ land.
 it. It writes `docs/bugfix/<run>-triage.md` with the sections `Reproduction`,
 `Root Cause` and `Classification`. It does not fix anything and does not
 guess: a root cause is only written down once reproduction worked.
+Next to the root cause it reports the open decisions the fix needs, each with a
+recommendation, in a section `Open Decisions` (the gate does not check that
+section); `bugfix` has no plan step.
 
 The orchestrator records the classification with `ccpr outcome`. The outcome
 is the only branch in the recipe:
@@ -102,7 +105,7 @@ is the only branch in the recipe:
 | Outcome | Meaning | What happens |
 | --- | --- | --- |
 | `bug` | Reproducible, a real defect | the run continues with `fix` |
-| `change_request` | Reproducible, but the code does what it was built to do | the orchestrator first proposes an epic and a milestone and asks you, and you may leave either empty; then creates a work item for it (`ccpr item add`, type `task`, with the epic and milestone you chose) and tells you where it landed; the run ends with the result `change-request` |
+| `change_request` | Reproducible, but the code does what it was built to do | the orchestrator first proposes an epic and a milestone and asks you, and you may leave either empty; then creates a work item for it (`ccpr item add`, type `task`, with the epic and milestone you chose) and tells you where it landed, a task you can build with [change](change.md); the run ends with the result `change-request` |
 | `not_reproducible` | Not reproduced after a genuine attempt | the note records what was tried; the orchestrator tells you that the run ends unresolved; the result is `rejected` |
 
 The gate checks that the note has its three sections and that a

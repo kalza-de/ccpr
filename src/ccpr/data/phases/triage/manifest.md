@@ -39,6 +39,10 @@ once the step is done -- it is not one of this phase's exit criteria,
 it is a precondition for the gate (`flow.gate_passed()` requires an
 outcome once the phase declares any).
 
+The note also lists, next to the root cause, the open decisions the fix
+needs, each with a recommendation; `bugfix` has no `plan` step, so triage is
+where they are reported.
+
 ## Judge: why `senior-developer`, not `debugger` itself
 
 `debugger` is triage's only team member, so it can't judge its own

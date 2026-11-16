@@ -38,6 +38,10 @@ Output Format. In particular:
 - Is the fix minimal and scoped to the bug's stated root cause, or did
   a broader change ride along with it?
 - Anything else the diff touches that the fix didn't need to?
+- Do the texts that describe the changed behaviour (the orchestrator brief,
+  the handbook, step texts) say what the code now does? The reviewer checks
+  whether the run updated them; a text left describing the old behaviour is a
+  finding.
 - If the project has a constitution (`.claude/rules/constitution.md`): does
   the diff or a commit message break one of its Must rules? A broken Must rule
   is a Critical finding naming the rule id (`C<n>`), a Should rule at most a

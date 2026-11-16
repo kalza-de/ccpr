@@ -146,6 +146,8 @@ when.
   inbox. [Guide](docs/handbook/recipes/backlog-review.md).
 - **`bugfix`**: fix one known bug test-first: triage, fix, review, retro.
   [Guide](docs/handbook/recipes/bugfix.md).
+- **`change`**: build one planned story or task test-first: plan, build,
+  review, retro. [Guide](docs/handbook/recipes/change.md).
 - **`inbox-triage`**: work off the findings agents filed in the inbox.
   [Guide](docs/handbook/recipes/inbox-triage.md).
 - **`project-setup`**: configure `ccpr.config.yml`, the stack notes and the
@@ -180,7 +182,7 @@ Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
   - It writes `docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
     the phase's exit check, and shows the human a short list of what was
     written.
-  - Used by `bugfix`, `inbox-triage`, `backlog-review` and `release` and, as the shared step
+  - Used by `bugfix`, `change`, `inbox-triage`, `backlog-review` and `release` and, as the shared step
     `retro/reflect`, by `p4-planning`, `p5-sprint` and `p6-qa`.
 
 ## Project constitution

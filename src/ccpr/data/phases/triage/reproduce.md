@@ -20,7 +20,10 @@ Reproduce, diagnose the root cause of, and classify the reported bug.
    cause (not just its symptom), and confirm your explanation predicts
    the exact behaviour you observed in step 2 -- not just "a" plausible
    explanation.
-4. **Classify** into exactly one of:
+4. **List the open decisions** the fix needs and nobody made, next to the
+   root cause. Each has its options and your recommendation. Write "none"
+   if there is no open decision.
+5. **Classify** into exactly one of:
    - `bug` -- reproducible, a real defect in existing behaviour.
    - `change_request` -- reproducible, but the code is doing what it
      was built to do; the report actually wants different behaviour.
@@ -30,7 +33,7 @@ Reproduce, diagnose the root cause of, and classify the reported bug.
      what you tried and why it didn't reproduce, so whoever looks at
      this later (a human, or a fresh run with better repro steps) does
      not repeat the same dead end.
-5. Write `docs/bugfix/<run>-triage.md`:
+6. Write `docs/bugfix/<run>-triage.md`:
 
    ```markdown
    # Triage: <run>
@@ -43,6 +46,10 @@ Reproduce, diagnose the root cause of, and classify the reported bug.
    [The actual cause, with file/function references. For `change_request`
    or `not_reproducible`, state plainly that no fix-worthy root cause
    applies here and why.]
+
+   ## Open Decisions
+   [Each decision the fix needs and nobody made, with its options and your
+   recommendation, or `none`.]
 
    ## Classification
    [`bug` | `change_request` | `not_reproducible`, with a one-sentence
@@ -59,7 +66,8 @@ itself requires an outcome once the phase declares any.
 - **`change_request`**: before ending the run, create a work item
   describing it via `ccpr item add --title "<summary>" --type task
   --priority <priority> [--parent <epic-id>] [--milestone "<name>"]` (run from the main session; no other
-  agent writes items or milestones) and tell the user where it landed.
+  agent writes items or milestones) and tell the user where it landed; a
+  task can be built with the `change` recipe.
   Before creating the item the main session proposes an epic and a milestone, or `none` for either,
   from the open epics (`ccpr item list --json`: `fields.type` is `epic`,
   `fields.state` is not `done` or `wont-do`)
