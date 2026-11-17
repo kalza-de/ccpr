@@ -23,6 +23,8 @@ exit:
 ---
 # Fix phase
 
+The fix builds on the human's answers in the triage note's `Human Decisions` section.
+
 `senior-developer` builds the fix, test-first: a regression test that
 reproduces the bug (confirmed red), then the minimal change that makes
 it pass (green). The recipe's "no fix without a failing regression

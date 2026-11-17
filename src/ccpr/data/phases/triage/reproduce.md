@@ -51,10 +51,29 @@ Reproduce, diagnose the root cause of, and classify the reported bug.
    [Each decision the fix needs and nobody made, with its options and your
    recommendation, or `none`.]
 
+   ## Human Decisions
+   [The orchestrator fills this with the human's answers; the debugger leaves this section out.]
+
    ## Classification
    [`bug` | `change_request` | `not_reproducible`, with a one-sentence
    justification.]
    ```
+
+Orchestrator, before this step is marked done: when the note's
+Classification is `bug` and its `Open Decisions` section lists at least one decision,
+put every listed decision to the human, whatever the project's `companion_level`
+(`ccpr.config.yml`). Write the answers into the note under a section
+`## Human Decisions` after `## Open Decisions`:
+per decision the question, the human's answer and the date.
+Then mark the step done; `ccpr step done` commits the note with the answers,
+so the triage gate's judge and the fix step see them.
+With `none` there is nothing to ask and no `Human Decisions` section is written.
+
+In a session without a human (unattended), an open decision is not guessed:
+if the run has a work item, record the question and its recommendation on it with
+`ccpr item note <id> "<question>"`;
+with or without a work item, do not mark this step done and stop.
+The run stays open at `triage` until a human answers.
 
 Orchestrator: once this step is marked done, record the classification
 with `ccpr outcome bug|change_request|not_reproducible` (matching what
@@ -62,7 +81,8 @@ the note's Classification section says) before evaluating this phase's
 gate -- `record_outcome()` requires the step already done, and the gate
 itself requires an outcome once the phase declares any.
 
-- **`bug`**: nothing further here -- the run continues to `fix`.
+- **`bug`**: the run continues to `fix` once every open decision the note lists is
+  answered in `Human Decisions`.
 - **`change_request`**: before ending the run, create a work item
   describing it via `ccpr item add --title "<summary>" --type task
   --priority <priority> [--parent <epic-id>] [--milestone "<name>"]` (run from the main session; no other

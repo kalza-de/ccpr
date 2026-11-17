@@ -5,13 +5,19 @@ constraints:
   - "Red first: write a regression test that reproduces the bug and run it to confirm it fails -- and fails for the reason the triage note names, not an unrelated setup problem."
   - "Minimal fix only: address exactly the root cause docs/bugfix/<run>-triage.md names. A broader refactoring becomes its own, separate work item -- do not fold it in here, even if you notice something else worth cleaning up along the way."
   - "One commit per TDD cycle (Conventional Commits: fix: <description>). If this run has a work item (check `ccpr runs --json`'s work_item field for this run id), reference it in the commit body."
+  - "Do not settle an open decision alone: build what the `Human Decisions` section of docs/bugfix/<run>-triage.md answers; if a decision listed under `Open Decisions` has no answer there, or the fix needs a decision the note does not list, stop and say so."
   - "Run this project's configured tests command yourself before considering the step done. The phase's exit[0] re-runs it, but handing back a red suite wastes that gate attempt."
 ---
 Read `docs/bugfix/<run>-triage.md` (the run id is `ccpr status --json`'s
 `run` field) for the root cause and reproduction steps triage already
-established. Do not re-diagnose from scratch -- build on it; if you
+established, and for its `Open Decisions` and `Human Decisions` sections. Do not re-diagnose from scratch -- build on it; if you
 find it's actually wrong once you dig in, say so explicitly rather than
 silently fixing something else.
+
+Build what the human's answers in `Human Decisions` say.
+Do not settle a listed open decision alone:
+if a decision listed under `Open Decisions` has no answer in `Human Decisions`,
+or the fix needs a decision the note does not list, stop and say so.
 
 For a run in a worktree (`ccpr status --json` has a `worktree` field),
 write the code and the tests in that worktree and commit there with

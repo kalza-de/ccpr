@@ -98,6 +98,9 @@ guess: a root cause is only written down once reproduction worked.
 Next to the root cause it reports the open decisions the fix needs, each with a
 recommendation, in a section `Open Decisions` (the gate does not check that
 section); `bugfix` has no plan step.
+The orchestrator always puts these open decisions to you before `fix`, whatever the companion level.
+It writes your answers into the note under `Human Decisions`.
+In a session without a human the run waits at `triage`, and the orchestrator notes the question on the work item, if there is one.
 
 The orchestrator records the classification with `ccpr outcome`. The outcome
 is the only branch in the recipe:
@@ -129,6 +132,10 @@ new run with a better report.
 
 If the developer finds that the fix must be broader than the note says, it
 stops and says so. That broader work is a new item, not part of the run.
+
+The fix builds on your answers in `Human Decisions`.
+The developer does not decide a listed open decision alone:
+it stops and says so when a listed decision has no answer or the fix needs a decision the note does not list.
 
 The gate runs `commands.tests` and asks the `debugger` to judge two things
 that a green test run cannot show: the regression test would fail without the

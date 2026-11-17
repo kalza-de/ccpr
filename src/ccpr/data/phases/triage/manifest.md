@@ -42,6 +42,7 @@ outcome once the phase declares any).
 The note also lists, next to the root cause, the open decisions the fix
 needs, each with a recommendation; `bugfix` has no `plan` step, so triage is
 where they are reported.
+The orchestrator puts them to the human before the step is done and records the answers in the note's `Human Decisions` section.
 
 ## Judge: why `senior-developer`, not `debugger` itself
 
