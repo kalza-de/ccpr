@@ -41,7 +41,8 @@ def mark_run_closed(project, run_id):
 
 def commit_run_file_as_engine(project, run_id, event="test"):
     """Commit the run file as it is on disk under the engine's subject, so a test
-    that edits the file by hand gets it past the integrity check.
+    that edits the file by hand does not raise `UnverifiedRunCommitWarning` on
+    the next read of the run file.
     """
     gitops.commit_only(project, f".ccpr-state/runs/{run_id}.md", f"chore(ccpr): {run_id} {event}")
 

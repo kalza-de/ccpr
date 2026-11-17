@@ -2109,8 +2109,8 @@ def test_write_does_not_set_ccpr_version_for_a_new_config(capsys, project, tmp_p
 
 
 def test_write_rejects_ccpr_version_in_an_answers_file(capsys, project):
-    """Pins pre-existing strict-loader behaviour (`SetupAnswers` has no
-    `ccpr_version` field), so it was green at once and is not mutation-probed.
+    """The strict answers loader refuses `ccpr_version`: `SetupAnswers` has no
+    such field, so no config is written.
     """
     answers = _write_answers(project, MINIMAL_ANSWERS + "ccpr_version: 0.4.0\n")
 

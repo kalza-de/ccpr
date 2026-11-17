@@ -67,7 +67,9 @@ def _raise_os_error(*args, **kwargs):
 
 
 @pytest.mark.parametrize("criterion_type", ["unchanged", "read-only"])
-def test_a_filesystem_failure_while_hashing_the_tree_gives_an_error_result(project, monkeypatch, criterion_type):
+def test_a_filesystem_failure_while_staging_the_working_tree_gives_an_error_result(
+    project, monkeypatch, criterion_type
+):
     monkeypatch.setattr("ccpr.engine.readonly._stage_working_tree", _raise_os_error)
 
     result = gate._evaluate_unchanged("c", criterion_type, "HEAD", ["."], project)
