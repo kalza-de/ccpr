@@ -515,7 +515,7 @@ def _recreate_hint_sha(message, base):
     return hint.group(2)
 
 
-def _the_checkout_fails(monkeypatch):
+def _the_checkout_fails(patched):
     real_run = gitops.run
 
     def run(repo_root, args, **kwargs):
@@ -523,11 +523,11 @@ def _the_checkout_fails(monkeypatch):
             raise gitops.GitError("git checkout failed: simulated")
         return real_run(repo_root, args, **kwargs)
 
-    monkeypatch.setattr(gitops, "run", run)
+    patched.setattr(gitops, "run", run)
     return "checking out {base!r} failed: git checkout failed: simulated", SPRINT_BRANCH
 
 
-def _the_close_on_the_base_fails(monkeypatch):
+def _the_close_on_the_base_fails(patched):
     real_close = runs.close
     calls = []
 
@@ -537,7 +537,7 @@ def _the_close_on_the_base_fails(monkeypatch):
             raise runs.RunFileError("simulated")
         return real_close(*args, **kwargs)
 
-    monkeypatch.setattr(runs, "close", close)
+    patched.setattr(runs, "close", close)
     return "closing the run on {base!r} failed: simulated", "{base}"
 
 
@@ -552,10 +552,10 @@ def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
     resolution, run_id, item = _sprint_run(project)
     base_tip_before = git(project, "rev-parse", base).strip()
     tracker.clear()
-    what_failed, checked_out = break_it(monkeypatch)
-
-    with pytest.raises(flow.SprintCloseIncompleteError) as caught:
-        close(resolution, project, run_id)
+    with monkeypatch.context() as patched:
+        what_failed, checked_out = break_it(patched)
+        with pytest.raises(flow.SprintCloseIncompleteError) as caught:
+            close(resolution, project, run_id)
 
     message = str(caught.value)
     assert f"run {run_id} is closed on {SPRINT_BRANCH}, but {what_failed.format(base=base)}" in message
@@ -568,7 +568,6 @@ def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
     assert gitops.current_branch(project) == checked_out.format(base=base)
     assert "status: closed" in _run_file_on(project, SPRINT_BRANCH, run_id)
     assert all(provider.set_states == [] for provider in tracker)
-    monkeypatch.undo()
 
     git(project, "checkout", "-q", base)
     _ccpr_runs_abandon(project, run_id)
@@ -588,17 +587,16 @@ def test_failure_after_the_sprint_close_with_the_base_copy_closed_names_item_set
     git(project, "checkout", "-q", base)
     runs.update(project, run_id, "closed-by-hand", status="closed")
     git(project, "checkout", "-q", SPRINT_BRANCH)
-    what_failed, _checked_out = _the_checkout_fails(monkeypatch)
-
-    with pytest.raises(flow.SprintCloseIncompleteError) as caught:
-        _abandon(resolution, project, run_id)
+    with monkeypatch.context() as patched:
+        what_failed, _checked_out = _the_checkout_fails(patched)
+        with pytest.raises(flow.SprintCloseIncompleteError) as caught:
+            _abandon(resolution, project, run_id)
 
     message = str(caught.value)
     assert (
         f"if its copy of the run file is already closed, run `ccpr item set {item} --state open` instead "
         "(only if the item is still in-progress)"
     ) in message
-    monkeypatch.undo()
     git(project, "checkout", "-q", base)
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
 
