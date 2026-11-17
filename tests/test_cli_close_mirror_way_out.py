@@ -10,7 +10,7 @@ from ccpr import cli
 from ccpr.engine.workitems import WorkItemError
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 
-from _cli_engine_test_helpers import run_ccpr, use_copy_data
+from _cli_engine_test_helpers import ccpr_data_dir, run_ccpr, use_copy_data
 from _run_worktree_test_helpers import project as _project
 
 TICKING = (
@@ -225,3 +225,74 @@ def test_a_close_note_that_fails_for_another_reason_still_says_to_fix_the_cause(
     assert _closed(root, run_id)
     assert f"into work item {item!r} failed: tracker down -- fix the cause, then run `ccpr item note " in err
     assert "someone edited the item" not in err
+
+
+END_RECIPE = """\
+---
+id: ends-by-outcome
+version: 1
+title: Ending by an outcome, with a work item
+summary: A recipe in a worktree whose triage phase can end the run, mirrored to a work item.
+work_item:
+  mode: optional
+worktree: true
+phases:
+  - use: triage
+    outcomes:
+      bug: continue
+      not_reproducible: "end:{reason}"
+  - use: retro
+---
+# Ending by an outcome
+"""
+
+
+def _ended_by_outcome_with_a_failing_mirror(tmp_path, monkeypatch, capsys, reason):
+    root = _project(tmp_path, setup=None)
+    (ccpr_data_dir(root) / "recipes" / "ends-by-outcome.md").write_text(
+        END_RECIPE.format(reason=reason), encoding="utf-8"
+    )
+    item = _item(root)
+    run_id = json.loads(run_ccpr(root, "runs", "start", "ends-by-outcome", "--work-item", item, "--json").stdout)["run"]
+    assert run_ccpr(root, "step", "done", "investigate").returncode == 0
+    assert run_ccpr(root, "outcome", "not_reproducible").returncode == 0
+    code, err = _with_a_failing_tracker(monkeypatch, root, ["gate-manual", "--judge", "exit[0]=pass"], capsys)
+    monkeypatch.undo()  # the commands below run in fresh processes; nothing patched reaches them
+    return root, run_id, item, code, err
+
+
+def _command_of(err, fragment):
+    return next(part for part in err.split("`") if part.startswith(fragment))
+
+
+def test_an_end_outcome_whose_mirror_fails_names_state_and_note_and_both_commands_run_through_the_cli(
+    tmp_path, monkeypatch, capsys
+):
+    root, run_id, item, code, err = _ended_by_outcome_with_a_failing_mirror(tmp_path, monkeypatch, capsys, "rejected")
+
+    assert code == 1
+    assert _closed(root, run_id)
+    assert _way_out(item, "open", f"Run {run_id} ended: rejected.") in err
+    assert "tick" not in err and "--body-file" not in err
+    for fragment in (f"ccpr item set {item} --state", f"ccpr item note {item}"):
+        result = run_ccpr(root, *shlex.split(_command_of(err, fragment))[1:])
+        assert result.returncode == 0, result.stderr
+    shown = json.loads(run_ccpr(root, "item", "show", item, "--json").stdout)
+    assert shown["fields"]["state"] == "open"
+    assert f"Run {run_id} ended: rejected." in shown["body"]
+
+
+def test_the_item_note_command_of_a_close_note_with_a_single_quote_lands_the_note_unchanged(
+    tmp_path, monkeypatch, capsys
+):
+    reason = "can't reproduce"
+    root, run_id, item, _code, err = _ended_by_outcome_with_a_failing_mirror(tmp_path, monkeypatch, capsys, reason)
+    note = f"Run {run_id} ended: {reason}."
+    assert shlex.quote(note) != f"'{note}'"  # the quote is escaped in the message, so the round trip is a real one
+    command = next(part for part in err.split("`") if part.startswith(f"ccpr item note {item} "))
+    assert shlex.split(command)[-1] == note
+
+    result = run_ccpr(root, *shlex.split(command)[1:])
+
+    assert result.returncode == 0, result.stderr
+    assert note in json.loads(run_ccpr(root, "item", "show", item, "--json").stdout)["body"]
