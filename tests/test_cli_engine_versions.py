@@ -253,7 +253,7 @@ def test_a_run_affecting_command_keeps_working_when_the_installed_version_is_new
     result = run_step_done(project_root, "investigate")
 
     assert result.returncode == 0, result.stderr
-    assert "older" not in result.stderr
+    assert result.stderr == ""
     assert "investigate" in runs.load_run(project_root, started["run"]).steps_done
 
 
