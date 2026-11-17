@@ -16,9 +16,8 @@ def _section():
 
 PINNED = (
     "After the item's state is set, a close writes into the body of the bound work item;",
-    # test_a_run_without_a_work_item_needs_no_tracker_for_the_note
     "a run without a work item writes nothing, and neither does a `handoff:` outcome.",
-    # test_a_close_without_a_mirror_request_leaves_the_body_alone
+    # test_a_run_without_a_work_item_needs_no_tracker_for_the_note, test_a_close_without_a_mirror_request_leaves_the_body_alone
     "A definition of done that passes (`ccpr gate`) ticks every open acceptance box:",
     "a line whose first non-blank characters are `- [ ]` or `* [ ]` becomes `- [x]` or `* [x]`,",
     "and no other character of the body changes.",  # test_a_passed_dod_ticks_the_boxes_and_notes_the_run_without_a_review_report
