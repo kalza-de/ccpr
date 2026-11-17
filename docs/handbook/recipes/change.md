@@ -83,10 +83,10 @@ as in the sprint.
 ## Review, retro, landing
 
 These phases are shared with [bugfix](bugfix.md#review); read there how the
-review report, the gate and the overruling of a Critical finding work. In a
-`change` run the reviewer also checks whether the texts that describe the
-changed behaviour (orchestrator brief, handbook, step texts) were updated in the
-run.
+review report, the gate and the overruling of a Critical finding work. The
+reviewer also checks, in `change` as in `bugfix`, whether the texts that
+describe the changed behaviour (orchestrator brief, handbook, step texts) were
+updated in the run; a text left describing the old behaviour is a finding.
 
 ## How it ends
 

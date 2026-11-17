@@ -150,7 +150,10 @@ Two steps, then the gate.
    `run/<run id>` that the integration branch does not reach; `ccpr status`
    prints it as `review range: <base>..<head>`. The
    reviewer checks, among other things, that the test really reproduces the
-   bug and that nothing rides along that the fix did not need. The orchestrator
+   bug, that nothing rides along that the fix did not need, and whether the
+   texts that describe the changed behaviour (orchestrator brief, handbook,
+   step texts) were updated in the run; a text left describing the old
+   behaviour is a finding. The orchestrator
    writes the report to `docs/reviews/<run>-review.md` (sections `Critical`,
    `Important`, `Notes`, `Verdict`, with the start commit and the verdict in the
    frontmatter) and files any out-of-scope findings to the inbox.
