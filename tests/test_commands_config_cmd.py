@@ -3,9 +3,9 @@
 Calls `ccpr.commands.config_cmd.run()` in-process against a plain
 `--project <tmp_path>` -- no `.ccpr/` submodule layout is needed here
 since these commands never touch a run, only `ccpr.config.yml` itself.
-`ccpr_root` is this repo's own worktree root (REPO_ROOT) and the packaged
-data is the real one, which ships the `gdpr` and `accessibility` packs. A test
-needing a different pack passes a fixture directory as `packaged_data`.
+The packaged data is the real one, which ships the `gdpr` and `accessibility`
+packs. A test needing a different pack passes a fixture directory as
+`packaged_data`.
 """
 
 import contextlib
@@ -206,9 +206,9 @@ def test_a_config_that_is_not_a_regular_file_is_an_error_not_an_absent_config(
 
 
 def test_show_with_project_reports_the_project_config_path_even_when_another_config_exists(capsys, project, tmp_path):
-    ccpr_root = tmp_path / "standalone"
-    ccpr_root.mkdir()
-    (ccpr_root / "ccpr.config.yml").write_text(
+    other_dir = tmp_path / "standalone"
+    other_dir.mkdir()
+    (other_dir / "ccpr.config.yml").write_text(
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n", encoding="utf-8"
     )
 

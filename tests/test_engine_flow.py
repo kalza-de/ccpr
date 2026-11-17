@@ -44,15 +44,6 @@ def project(tmp_path):
     return root
 
 
-@pytest.fixture
-def ccpr_root(tmp_path):
-    root = tmp_path / "ccpr"
-    init_repo(root)
-    (root / "README.md").write_text("ccpr\n")
-    commit_all(root, "ccpr base")
-    return root
-
-
 def _log(root):
     return git(root, "log", "--oneline").strip().splitlines()
 
@@ -239,7 +230,7 @@ def test_next_action_raises_for_a_phase_not_in_the_recipe():
 # ---------------------------------------------------------------------------
 
 
-def test_step_done_marks_a_step_and_commits_it(project, ccpr_root):
+def test_step_done_marks_a_step_and_commits_it(project):
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
     state = runs.start(resolution, "bugfix", project)
     log_before = _log(project)
@@ -251,7 +242,7 @@ def test_step_done_marks_a_step_and_commits_it(project, ccpr_root):
     assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} step-done"
 
 
-def test_step_done_rejects_a_step_not_in_the_current_phase(project, ccpr_root):
+def test_step_done_rejects_a_step_not_in_the_current_phase(project):
     resolution = make_resolution(
         "bugfix",
         ["triage", "fix"],
@@ -263,7 +254,7 @@ def test_step_done_rejects_a_step_not_in_the_current_phase(project, ccpr_root):
         flow.step_done(resolution, project, state.run, "implement")
 
 
-def test_step_done_rejects_marking_the_same_step_done_twice(project, ccpr_root):
+def test_step_done_rejects_marking_the_same_step_done_twice(project):
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
     state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
@@ -272,7 +263,7 @@ def test_step_done_rejects_marking_the_same_step_done_twice(project, ccpr_root):
         flow.step_done(resolution, project, state.run, "implement")
 
 
-def test_step_done_rejects_a_step_after_the_gate_has_passed(project, ccpr_root):
+def test_step_done_rejects_a_step_after_the_gate_has_passed(project):
     resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
     state = runs.start(resolution, "tutor", project)
     flow.step_done(resolution, project, state.run, "explain-step")
@@ -287,7 +278,7 @@ def test_step_done_rejects_a_step_after_the_gate_has_passed(project, ccpr_root):
 # ---------------------------------------------------------------------------
 
 
-def test_record_outcome_requires_all_steps_done(project, ccpr_root):
+def test_record_outcome_requires_all_steps_done(project):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -300,7 +291,7 @@ def test_record_outcome_requires_all_steps_done(project, ccpr_root):
         flow.record_outcome(resolution, project, state.run, "bug")
 
 
-def test_record_outcome_rejects_an_undeclared_outcome(project, ccpr_root):
+def test_record_outcome_rejects_an_undeclared_outcome(project):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -314,7 +305,7 @@ def test_record_outcome_rejects_an_undeclared_outcome(project, ccpr_root):
         flow.record_outcome(resolution, project, state.run, "not-a-declared-outcome")
 
 
-def test_record_outcome_rejects_a_phase_with_no_declared_outcomes(project, ccpr_root):
+def test_record_outcome_rejects_a_phase_with_no_declared_outcomes(project):
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
     state = runs.start(resolution, "bugfix", project)
     flow.step_done(resolution, project, state.run, "implement")
@@ -323,7 +314,7 @@ def test_record_outcome_rejects_a_phase_with_no_declared_outcomes(project, ccpr_
         flow.record_outcome(resolution, project, state.run, "anything")
 
 
-def test_record_outcome_commits_the_outcome(project, ccpr_root):
+def test_record_outcome_commits_the_outcome(project):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -341,7 +332,7 @@ def test_record_outcome_commits_the_outcome(project, ccpr_root):
     assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} outcome"
 
 
-def test_record_outcome_allows_overwriting_before_the_gate_passes(project, ccpr_root):
+def test_record_outcome_allows_overwriting_before_the_gate_passes(project):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -362,7 +353,7 @@ def test_record_outcome_allows_overwriting_before_the_gate_passes(project, ccpr_
 # ---------------------------------------------------------------------------
 
 
-def test_gate_passed_rejects_open_steps(project, ccpr_root):
+def test_gate_passed_rejects_open_steps(project):
     resolution = make_resolution("bugfix", ["fix"], step_groups={"fix": [["implement"]]})
     state = runs.start(resolution, "bugfix", project)
 
@@ -370,7 +361,7 @@ def test_gate_passed_rejects_open_steps(project, ccpr_root):
         flow.gate_passed(resolution, project, state.run)
 
 
-def test_gate_passed_rejects_a_missing_outcome(project, ccpr_root):
+def test_gate_passed_rejects_a_missing_outcome(project):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -384,7 +375,7 @@ def test_gate_passed_rejects_a_missing_outcome(project, ccpr_root):
         flow.gate_passed(resolution, project, state.run)
 
 
-def test_gate_passed_rejects_a_second_call_for_the_same_phase(project, ccpr_root):
+def test_gate_passed_rejects_a_second_call_for_the_same_phase(project):
     resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
     state = runs.start(resolution, "tutor", project)
     flow.step_done(resolution, project, state.run, "explain-step")
@@ -394,7 +385,7 @@ def test_gate_passed_rejects_a_second_call_for_the_same_phase(project, ccpr_root
         flow.gate_passed(resolution, project, state.run)
 
 
-def test_gate_passed_advances_to_the_next_phase_and_commits_once(project, ccpr_root):
+def test_gate_passed_advances_to_the_next_phase_and_commits_once(project):
     resolution = make_resolution(
         "bugfix",
         ["fix", "review"],
@@ -416,7 +407,7 @@ def test_gate_passed_advances_to_the_next_phase_and_commits_once(project, ccpr_r
     assert f"{state.run} gate-pass" in log_after[0]
 
 
-def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_base(project, ccpr_root):
+def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_base(project):
     resolution = make_resolution(
         "bugfix",
         ["fix", "review"],
@@ -435,7 +426,7 @@ def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_base(
     assert updated.iteration_base == new_head
 
 
-def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_content_base(project, ccpr_root):
+def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_content_base(project):
     resolution = make_resolution(
         "bugfix",
         ["fix", "review"],
@@ -453,7 +444,7 @@ def test_gate_passed_advancing_to_the_next_phase_records_a_fresh_iteration_conte
     assert updated.run_content_base == state.run_content_base
 
 
-def test_the_new_phases_content_base_survives_a_pruning_gc(project, ccpr_root):
+def test_the_new_phases_content_base_survives_a_pruning_gc(project):
     resolution = make_resolution(
         "bugfix",
         ["fix", "review"],
@@ -469,7 +460,7 @@ def test_the_new_phases_content_base_survives_a_pruning_gc(project, ccpr_root):
     assert git(project, "cat-file", "-t", updated.iteration_content_base).strip() == "tree"
 
 
-def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint(project, ccpr_root):
+def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint(project):
     resolution = make_resolution(
         "bugfix",
         ["fix", "review"],
@@ -484,7 +475,7 @@ def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint(project, ccpr
     assert updated.sprint is None
 
 
-def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint_base(project, ccpr_root):
+def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint_base(project):
     resolution = make_resolution(
         "bugfix",
         ["fix", "review"],
@@ -499,23 +490,23 @@ def test_gate_passed_advancing_to_the_next_phase_clears_the_sprint_base(project,
     assert updated.sprint_base is None
 
 
-def test_decide_next_iteration_clears_the_sprint_and_its_base(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_decide_next_iteration_clears_the_sprint_and_its_base(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
 
     updated = decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
 
     assert (updated.sprint, updated.sprint_base) == (None, None)
 
 
-def test_decide_phase_complete_on_the_final_phase_clears_the_sprint_and_its_base(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_decide_phase_complete_on_the_final_phase_clears_the_sprint_and_its_base(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
 
     updated = decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
 
     assert (updated.sprint, updated.sprint_base) == (None, None)
 
 
-def test_gate_passed_advancing_to_the_next_phase_leaves_run_base_unchanged(project, ccpr_root):
+def test_gate_passed_advancing_to_the_next_phase_leaves_run_base_unchanged(project):
     resolution = make_resolution(
         "bugfix",
         ["fix", "review"],
@@ -534,7 +525,7 @@ def test_gate_passed_advancing_to_the_next_phase_leaves_run_base_unchanged(proje
     assert updated.run_base == state.run_base
 
 
-def test_gate_passed_on_the_last_phase_marks_it_terminal_for_dod(project, ccpr_root):
+def test_gate_passed_on_the_last_phase_marks_it_terminal_for_dod(project):
     resolution = make_resolution("tutor", ["explain"], step_groups={"explain": [["explain-step"]]})
     state = runs.start(resolution, "tutor", project)
     flow.step_done(resolution, project, state.run, "explain-step")
@@ -546,7 +537,7 @@ def test_gate_passed_on_the_last_phase_marks_it_terminal_for_dod(project, ccpr_r
     assert flow.next_action(resolution.recipe("tutor"), updated) == flow.DodDue(recipe="tutor")
 
 
-def test_gate_passed_with_an_end_outcome_closes_the_run(project, ccpr_root):
+def test_gate_passed_with_an_end_outcome_closes_the_run(project):
     resolution = make_resolution(
         "bugfix",
         ["triage", "fix"],
@@ -570,9 +561,7 @@ def test_gate_passed_with_an_end_outcome_closes_the_run(project, ccpr_root):
     assert runs.load_run(project, state.run).status == "closed"
 
 
-def test_gate_passed_with_an_end_outcome_closes_the_run_in_one_commit_that_records_phase_and_outcome(
-    project, ccpr_root
-):
+def test_gate_passed_with_an_end_outcome_closes_the_run_in_one_commit_that_records_phase_and_outcome(project):
     resolution = make_resolution(
         "bugfix",
         ["triage", "fix"],
@@ -597,7 +586,7 @@ def test_gate_passed_with_an_end_outcome_closes_the_run_in_one_commit_that_recor
     assert "outcome: not_reproducible -> end:rejected" in close_message
 
 
-def test_a_failing_close_leaves_the_run_open_and_the_gate_re_runnable(project, ccpr_root):
+def test_a_failing_close_leaves_the_run_open_and_the_gate_re_runnable(project):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -627,7 +616,7 @@ def test_a_failing_close_leaves_the_run_open_and_the_gate_re_runnable(project, c
     assert runs.load_run(project, state.run).status == "closed"
 
 
-def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_target(project, ccpr_root):
+def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_target(project):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -650,7 +639,7 @@ def test_gate_passed_with_a_handoff_outcome_closes_the_run_and_records_the_targe
 # -- work-item mirroring on an ending outcome (IC-17) -----------------------
 
 
-def test_gate_passed_with_an_end_outcome_named_done_still_mirrors_to_open_not_done(project, ccpr_root):
+def test_gate_passed_with_an_end_outcome_named_done_still_mirrors_to_open_not_done(project):
     """Regression: `runs.close()`'s mirror decision must come from an
     explicit request the caller makes, never be inferred from the
     literal `result` text. A recipe outcome target `end:done`
@@ -681,7 +670,7 @@ def test_gate_passed_with_an_end_outcome_named_done_still_mirrors_to_open_not_do
     assert provider.get_item(item_id).fields.state == "open"
 
 
-def test_gate_passed_with_an_end_outcome_mirrors_the_work_item_to_open(project, ccpr_root):
+def test_gate_passed_with_an_end_outcome_mirrors_the_work_item_to_open(project):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -700,7 +689,7 @@ def test_gate_passed_with_an_end_outcome_mirrors_the_work_item_to_open(project, 
     assert provider.get_item(item_id).fields.state == "open"
 
 
-def test_gate_passed_with_a_handoff_outcome_does_not_mirror_the_work_item(project, ccpr_root):
+def test_gate_passed_with_a_handoff_outcome_does_not_mirror_the_work_item(project):
     """The follow-up run a handoff recommends continues working the
     same item -- mirroring it back to "open" here would be wrong (see
     ccpr.engine.runs.close()'s docstring).
@@ -736,7 +725,7 @@ def _corrupt_workitems_store(project_root):
     (workitems_dir / "wi-badbad.md").write_text("---\nid: wi-badbad\ntitle: broken\n---\n", encoding="utf-8")
 
 
-def test_gate_passed_with_an_end_outcome_leaves_the_run_untouched_when_the_mirror_preflight_fails(project, ccpr_root):
+def test_gate_passed_with_an_end_outcome_leaves_the_run_untouched_when_the_mirror_preflight_fails(project):
     """`runs.close()` resolves and health-checks the mirror provider before it
     touches the run file, so a provider failure leaves the run exactly as it
     was -- still open, gate not passed, no commit -- ready for an ordinary
@@ -776,7 +765,7 @@ def test_gate_passed_with_an_end_outcome_leaves_the_run_untouched_when_the_mirro
     assert provider.get_item(item_id).fields.state == "open"
 
 
-def test_gate_passed_with_an_end_outcome_removes_the_run_from_the_open_list(project, ccpr_root):
+def test_gate_passed_with_an_end_outcome_removes_the_run_from_the_open_list(project):
     resolution = make_resolution(
         "bugfix",
         ["triage"],
@@ -793,7 +782,7 @@ def test_gate_passed_with_an_end_outcome_removes_the_run_from_the_open_list(proj
     assert state.run not in open_ids
 
 
-def test_gate_passed_on_a_repeating_phase_opens_a_decision_and_commits_once(project, ccpr_root):
+def test_gate_passed_on_a_repeating_phase_opens_a_decision_and_commits_once(project):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
@@ -814,7 +803,7 @@ def test_gate_passed_on_a_repeating_phase_opens_a_decision_and_commits_once(proj
     assert len(log_after) == len(log_before) + 1
 
 
-def test_gate_passed_prefers_an_ending_outcome_over_opening_a_repeat_decision(project, ccpr_root):
+def test_gate_passed_prefers_an_ending_outcome_over_opening_a_repeat_decision(project):
     """A phase can declare both `repeat: per-sprint` and outcomes (e.g.
     a sprint phase that can also be aborted). The outcome is checked
     first in `gate_passed()`, so a non-`continue` outcome ends the run
@@ -846,7 +835,7 @@ def test_gate_passed_prefers_an_ending_outcome_over_opening_a_repeat_decision(pr
 # ---------------------------------------------------------------------------
 
 
-def test_decide_next_iteration_restarts_steps_and_bumps_the_counter(project, ccpr_root):
+def test_decide_next_iteration_restarts_steps_and_bumps_the_counter(project):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
@@ -869,7 +858,7 @@ def test_decide_next_iteration_restarts_steps_and_bumps_the_counter(project, ccp
     assert len(log_after) == len(log_before) + 1
 
 
-def test_decide_phase_complete_advances_to_the_next_phase(project, ccpr_root):
+def test_decide_phase_complete_advances_to_the_next_phase(project):
     resolution = make_resolution(
         "software-project",
         ["sprint", "p-final"],
@@ -888,7 +877,7 @@ def test_decide_phase_complete_advances_to_the_next_phase(project, ccpr_root):
     assert updated.steps_done == []
 
 
-def test_decide_next_iteration_records_a_fresh_iteration_base(project, ccpr_root):
+def test_decide_next_iteration_records_a_fresh_iteration_base(project):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
@@ -907,7 +896,7 @@ def test_decide_next_iteration_records_a_fresh_iteration_base(project, ccpr_root
     assert updated.iteration_base == new_head
 
 
-def test_decide_next_iteration_records_a_fresh_iteration_content_base(project, ccpr_root):
+def test_decide_next_iteration_records_a_fresh_iteration_content_base(project):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
@@ -924,7 +913,7 @@ def test_decide_next_iteration_records_a_fresh_iteration_content_base(project, c
     assert updated.run_content_base == state.run_content_base
 
 
-def test_decide_next_iteration_leaves_run_base_unchanged(project, ccpr_root):
+def test_decide_next_iteration_leaves_run_base_unchanged(project):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
@@ -941,7 +930,7 @@ def test_decide_next_iteration_leaves_run_base_unchanged(project, ccpr_root):
     assert updated.run_base == state.run_base
 
 
-def test_decide_phase_complete_records_a_fresh_iteration_base(project, ccpr_root):
+def test_decide_phase_complete_records_a_fresh_iteration_base(project):
     resolution = make_resolution(
         "software-project",
         ["sprint", "p-final"],
@@ -962,7 +951,7 @@ def test_decide_phase_complete_records_a_fresh_iteration_base(project, ccpr_root
     assert updated.iteration_base == new_head
 
 
-def test_decide_rejects_an_unknown_decision(project, ccpr_root):
+def test_decide_rejects_an_unknown_decision(project):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
@@ -972,7 +961,7 @@ def test_decide_rejects_an_unknown_decision(project, ccpr_root):
         decide_repeat(resolution, project, state.run, "no-such-decision", "next-iteration")
 
 
-def test_decide_rejects_an_unknown_option(project, ccpr_root):
+def test_decide_rejects_an_unknown_option(project):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
@@ -985,7 +974,7 @@ def test_decide_rejects_an_unknown_option(project, ccpr_root):
         decide_repeat(resolution, project, state.run, decision_id, "not-an-option")
 
 
-def test_decide_rejects_deciding_an_already_decided_decision(project, ccpr_root):
+def test_decide_rejects_deciding_an_already_decided_decision(project):
     resolution = make_resolution(
         "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
     )
@@ -1177,7 +1166,7 @@ def _ignore_state_locks(project):
     commit_all(project, "ignore state locks")
 
 
-def _sprint_run_with_a_started_sprint(project, ccpr_root, phase_ids=("sprint",)):
+def _sprint_run_with_a_started_sprint(project, phase_ids=("sprint",)):
     _ignore_state_locks(project)
     resolution = make_resolution(
         "software-project",
@@ -1193,14 +1182,14 @@ def _sprint_run_with_a_started_sprint(project, ccpr_root, phase_ids=("sprint",))
     return resolution, state.run, decision_id
 
 
-def test_a_passed_gate_keeps_the_sprint_until_the_human_decides(project, ccpr_root):
-    _resolution, run_id, _decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_a_passed_gate_keeps_the_sprint_until_the_human_decides(project):
+    _resolution, run_id, _decision_id = _sprint_run_with_a_started_sprint(project)
 
     assert runs.load_run(project, run_id).sprint == "APP Sprint 1"
 
 
-def test_next_iteration_clears_the_sprint_so_the_next_iteration_gets_a_new_one(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_next_iteration_clears_the_sprint_so_the_next_iteration_gets_a_new_one(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
 
     updated = decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
     second = runs.start_sprint(
@@ -1222,9 +1211,9 @@ def _parents(project, ref):
 
 
 @pytest.mark.parametrize("option", ["next-iteration", "phase-complete"])
-def test_deciding_a_sprint_merges_the_sprint_branch_into_the_base_with_a_merge_commit(project, ccpr_root, option):
+def test_deciding_a_sprint_merges_the_sprint_branch_into_the_base_with_a_merge_commit(project, option):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root, ("sprint", "p-final"))
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ("sprint", "p-final"))
     sprint_branch = "sprint/APP-Sprint-1"
     _commit_on(project, sprint_branch, "built-in-the-sprint.md")
     git(project, "commit", "-q", "--allow-empty", "-m", "more work")
@@ -1244,11 +1233,9 @@ def test_deciding_a_sprint_merges_the_sprint_branch_into_the_base_with_a_merge_c
 
 
 @pytest.mark.parametrize("option", ["next-iteration", "phase-complete"])
-def test_a_tag_on_an_older_commit_named_like_the_sprint_branch_does_not_stand_in_for_it_in_the_merge(
-    project, ccpr_root, option
-):
+def test_a_tag_on_an_older_commit_named_like_the_sprint_branch_does_not_stand_in_for_it_in_the_merge(project, option):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root, ("sprint", "p-final"))
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ("sprint", "p-final"))
     sprint_branch = "sprint/APP-Sprint-1"
     git(project, "tag", sprint_branch, base)
 
@@ -1259,8 +1246,8 @@ def test_a_tag_on_an_older_commit_named_like_the_sprint_branch_does_not_stand_in
     assert subject == f"chore(ccpr): {run_id} merge {sprint_branch}"
 
 
-def test_deciding_a_sprint_records_the_decision_as_its_own_commit_on_the_sprint_branch(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_deciding_a_sprint_records_the_decision_as_its_own_commit_on_the_sprint_branch(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
 
     decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
 
@@ -1276,8 +1263,8 @@ def _refusal_leaves_everything_as_it_was(project, run_id, head, branch):
     assert [d.state for d in runs.load_run(project, run_id).decisions] == ["open"]
 
 
-def test_deciding_a_sprint_is_refused_with_uncommitted_changes(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_deciding_a_sprint_is_refused_with_uncommitted_changes(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     (project / "README.md").write_text("edited\n")
     head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
 
@@ -1303,8 +1290,8 @@ def _memory_file_committed_on_both_sides_with_different_content(project):
     return memory
 
 
-def test_deciding_a_sprint_is_refused_with_a_modified_agent_memory_file_and_writes_nothing(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_deciding_a_sprint_is_refused_with_a_modified_agent_memory_file_and_writes_nothing(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     memory = _memory_file_committed_on_both_sides_with_different_content(project)
     memory.write_text("edited after the commit\n")
     run_file = runs._run_path(project, run_id)
@@ -1322,8 +1309,8 @@ def test_deciding_a_sprint_is_refused_with_a_modified_agent_memory_file_and_writ
     _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
 
 
-def test_deciding_a_sprint_is_refused_with_an_untracked_agent_memory_file(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_deciding_a_sprint_is_refused_with_an_untracked_agent_memory_file(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     memory = project / ".claude" / "agent-memory" / "qa" / "new.md"
     memory.parent.mkdir(parents=True)
     memory.write_text("new\n")
@@ -1336,9 +1323,9 @@ def test_deciding_a_sprint_is_refused_with_an_untracked_agent_memory_file(projec
     _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
 
 
-def test_deciding_a_sprint_is_refused_while_the_base_is_not_merged_into_the_sprint_branch(project, ccpr_root):
+def test_deciding_a_sprint_is_refused_while_the_base_is_not_merged_into_the_sprint_branch(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     _commit_on(project, base, "moved-on-the-base.md")
     git(project, "checkout", "-q", "sprint/APP-Sprint-1")
     head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
@@ -1351,9 +1338,9 @@ def test_deciding_a_sprint_is_refused_while_the_base_is_not_merged_into_the_spri
     _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
 
 
-def test_a_tag_named_like_the_base_branch_does_not_stand_in_for_the_base_when_deciding_a_sprint(project, ccpr_root):
+def test_a_tag_named_like_the_base_branch_does_not_stand_in_for_the_base_when_deciding_a_sprint(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     _commit_on(project, base, "moved-on-the-base.md")
     git(project, "checkout", "-q", "sprint/APP-Sprint-1")
     git(project, "tag", base, "HEAD")
@@ -1365,9 +1352,9 @@ def test_a_tag_named_like_the_base_branch_does_not_stand_in_for_the_base_when_de
     _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
 
 
-def test_deciding_a_sprint_is_refused_when_the_base_branch_no_longer_exists_and_writes_nothing(project, ccpr_root):
+def test_deciding_a_sprint_is_refused_when_the_base_branch_no_longer_exists_and_writes_nothing(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "branch", "-D", base)
     run_file = runs._run_path(project, run_id)
     run_file_before = run_file.read_bytes()
@@ -1383,9 +1370,9 @@ def test_deciding_a_sprint_is_refused_when_the_base_branch_no_longer_exists_and_
     _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
 
 
-def test_deciding_a_sprint_is_refused_while_a_git_operation_is_in_progress(project, ccpr_root):
+def test_deciding_a_sprint_is_refused_while_a_git_operation_is_in_progress(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     (project / "CLASH.md").write_text("sprint side\n")
     commit_all(project, "clash on the sprint branch")
     git(project, "checkout", "-q", "-b", "other", base)
@@ -1402,8 +1389,8 @@ def test_deciding_a_sprint_is_refused_while_a_git_operation_is_in_progress(proje
     assert [d.state for d in runs.load_run(project, run_id).decisions] == ["open"]
 
 
-def test_a_run_without_a_sprint_base_is_decided_as_before_with_no_branch_change(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_a_run_without_a_sprint_base_is_decided_as_before_with_no_branch_change(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     runs.update(project, run_id, "test", sprint_base=None)
 
     updated = decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
@@ -1429,11 +1416,9 @@ def _detach_head(project, base):
     ],
     ids=["other-branch", "detached-head"],
 )
-def test_a_decision_taken_off_the_sprint_branch_is_refused_and_writes_nothing(
-    project, ccpr_root, leave_the_sprint_branch, named
-):
+def test_a_decision_taken_off_the_sprint_branch_is_refused_and_writes_nothing(project, leave_the_sprint_branch, named):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     leave_the_sprint_branch(project, base)
     run_file = runs._run_path(project, run_id)
     run_file_before = run_file.read_bytes() if run_file.exists() else None
@@ -1455,9 +1440,9 @@ def test_a_decision_taken_off_the_sprint_branch_is_refused_and_writes_nothing(
     assert git(project, "for-each-ref") == refs_before
 
 
-def test_a_decision_taken_on_the_base_branch_is_refused_because_the_base_does_not_know_it(project, ccpr_root):
+def test_a_decision_taken_on_the_base_branch_is_refused_because_the_base_does_not_know_it(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
     head_before = git(project, "rev-parse", "HEAD")
     refs_before = git(project, "for-each-ref")
@@ -1474,9 +1459,9 @@ def test_a_decision_taken_on_the_base_branch_is_refused_because_the_base_does_no
     assert git(project, "status", "--porcelain") == ""
 
 
-def test_an_unknown_decision_without_a_sprint_branch_of_the_run_stays_a_plain_unknown_decision(project, ccpr_root):
+def test_an_unknown_decision_without_a_sprint_branch_of_the_run_stays_a_plain_unknown_decision(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
     git(project, "branch", "-D", "sprint/APP-Sprint-1")
 
@@ -1486,9 +1471,9 @@ def test_an_unknown_decision_without_a_sprint_branch_of_the_run_stays_a_plain_un
     assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
-def test_a_sprint_branch_that_does_not_hold_the_decision_is_not_named(project, ccpr_root):
+def test_a_sprint_branch_that_does_not_hold_the_decision_is_not_named(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
 
     with pytest.raises(gate.GateError) as caught:
@@ -1497,9 +1482,9 @@ def test_a_sprint_branch_that_does_not_hold_the_decision_is_not_named(project, c
     assert str(caught.value) == "unknown decision 'decision-99'"
 
 
-def test_several_sprint_branches_holding_the_decision_are_all_named_in_sorted_order(project, ccpr_root):
+def test_several_sprint_branches_holding_the_decision_are_all_named_in_sorted_order(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "branch", "sprint/ZZ-copy", "sprint/APP-Sprint-1")
     git(project, "branch", "sprint/AA-copy", "sprint/APP-Sprint-1")
     git(project, "checkout", "-q", base)
@@ -1514,9 +1499,9 @@ def test_several_sprint_branches_holding_the_decision_are_all_named_in_sorted_or
     )
 
 
-def test_one_sprint_branch_holding_the_decision_is_named_with_the_single_branch_message(project, ccpr_root):
+def test_one_sprint_branch_holding_the_decision_is_named_with_the_single_branch_message(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
 
     with pytest.raises(gate.GateError) as caught:
@@ -1529,9 +1514,9 @@ def test_one_sprint_branch_holding_the_decision_is_named_with_the_single_branch_
     )
 
 
-def test_a_sprint_branch_forked_from_the_base_without_the_decision_is_not_named(project, ccpr_root):
+def test_a_sprint_branch_forked_from_the_base_without_the_decision_is_not_named(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
     git(project, "branch", "sprint/unrelated", base)
     git(project, "branch", "-D", "sprint/APP-Sprint-1")
@@ -1550,9 +1535,9 @@ def _commit_run_file_on_new_sprint_branch(project, run_id, branch, source, rewri
     commit_all(project, f"rewrite the run file on {branch}")
 
 
-def test_a_sprint_branch_without_the_runs_file_is_skipped(project, ccpr_root):
+def test_a_sprint_branch_without_the_runs_file_is_skipped(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
     git(project, "checkout", "-q", "-b", "sprint/no-run-file", "sprint/APP-Sprint-1")
     git(project, "rm", "-q", str(runs._run_path(project, run_id)))
@@ -1566,9 +1551,9 @@ def test_a_sprint_branch_without_the_runs_file_is_skipped(project, ccpr_root):
     assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
-def test_a_sprint_branch_whose_run_file_does_not_parse_is_skipped(project, ccpr_root):
+def test_a_sprint_branch_whose_run_file_does_not_parse_is_skipped(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     _commit_run_file_on_new_sprint_branch(
         project, run_id, "sprint/broken", "sprint/APP-Sprint-1", lambda _content: "not a run file\n"
     )
@@ -1588,9 +1573,9 @@ def _commit_non_utf8_run_file_on_new_sprint_branch(project, run_id, branch, sour
     commit_all(project, f"damage the run file on {branch}")
 
 
-def test_a_sprint_branch_whose_run_file_is_not_utf8_is_skipped(project, ccpr_root):
+def test_a_sprint_branch_whose_run_file_is_not_utf8_is_skipped(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     _commit_non_utf8_run_file_on_new_sprint_branch(project, run_id, "sprint/binary", "sprint/APP-Sprint-1")
     git(project, "checkout", "-q", base)
     git(project, "branch", "-D", "sprint/APP-Sprint-1")
@@ -1601,9 +1586,9 @@ def test_a_sprint_branch_whose_run_file_is_not_utf8_is_skipped(project, ccpr_roo
     assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
-def test_a_sprint_branch_whose_run_file_is_not_utf8_does_not_hide_another_matching_branch(project, ccpr_root):
+def test_a_sprint_branch_whose_run_file_is_not_utf8_does_not_hide_another_matching_branch(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     _commit_non_utf8_run_file_on_new_sprint_branch(project, run_id, "sprint/binary", "sprint/APP-Sprint-1")
     git(project, "checkout", "-q", base)
 
@@ -1617,9 +1602,9 @@ def test_a_sprint_branch_whose_run_file_is_not_utf8_does_not_hide_another_matchi
     )
 
 
-def test_a_failing_branch_lookup_leaves_the_plain_unknown_decision_message(project, ccpr_root, monkeypatch):
+def test_a_failing_branch_lookup_leaves_the_plain_unknown_decision_message(project, monkeypatch):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
 
     def failing_lookup(*_args):
@@ -1633,9 +1618,9 @@ def test_a_failing_branch_lookup_leaves_the_plain_unknown_decision_message(proje
     assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
-def test_a_tag_named_like_the_sprint_branch_does_not_change_the_branch_name_shown(project, ccpr_root):
+def test_a_tag_named_like_the_sprint_branch_does_not_change_the_branch_name_shown(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "tag", "sprint/APP-Sprint-1", "sprint/APP-Sprint-1")
     git(project, "checkout", "-q", base)
 
@@ -1650,9 +1635,9 @@ def test_a_tag_named_like_the_sprint_branch_does_not_change_the_branch_name_show
     )
 
 
-def test_a_tag_on_another_commit_named_like_the_sprint_branch_does_not_hide_the_branch_name(project, ccpr_root):
+def test_a_tag_on_another_commit_named_like_the_sprint_branch_does_not_hide_the_branch_name(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "tag", "sprint/APP-Sprint-1", base)
     git(project, "checkout", "-q", base)
 
@@ -1666,9 +1651,9 @@ def test_a_tag_on_another_commit_named_like_the_sprint_branch_does_not_hide_the_
     )
 
 
-def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_this_runs_decision(project, ccpr_root):
+def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_this_runs_decision(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     _commit_run_file_on_new_sprint_branch(
         project,
         run_id,
@@ -1685,9 +1670,9 @@ def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_thi
     assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
-def test_a_decision_already_decided_on_the_sprint_branch_is_not_pointed_to(project, ccpr_root):
+def test_a_decision_already_decided_on_the_sprint_branch_is_not_pointed_to(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     gate.decide(
         resolution,
         project,
@@ -1704,11 +1689,9 @@ def test_a_decision_already_decided_on_the_sprint_branch_is_not_pointed_to(proje
     assert str(caught.value) == f"unknown decision {decision_id!r}"
 
 
-def test_a_failed_checkout_after_the_decision_was_recorded_says_what_state_the_repo_is_in(
-    project, ccpr_root, monkeypatch
-):
+def test_a_failed_checkout_after_the_decision_was_recorded_says_what_state_the_repo_is_in(project, monkeypatch):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     real_run = gitops.run
 
     def run(repo_root, args, **kwargs):
@@ -1731,9 +1714,9 @@ def test_a_failed_checkout_after_the_decision_was_recorded_says_what_state_the_r
     assert runs.load_run(project, run_id).decisions[0].state == "decided"
 
 
-def test_a_failed_merge_after_the_decision_was_recorded_says_what_state_the_repo_is_in(project, ccpr_root, monkeypatch):
+def test_a_failed_merge_after_the_decision_was_recorded_says_what_state_the_repo_is_in(project, monkeypatch):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     real_run = gitops.run
 
     def run(repo_root, args, **kwargs):
@@ -1753,8 +1736,8 @@ def test_a_failed_merge_after_the_decision_was_recorded_says_what_state_the_repo
     assert gitops.branch_exists(project, "sprint/APP-Sprint-1")
 
 
-def test_phase_complete_clears_the_sprint(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root, ("sprint", "p-final"))
+def test_phase_complete_clears_the_sprint(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ("sprint", "p-final"))
 
     updated = decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
 
@@ -1762,15 +1745,15 @@ def test_phase_complete_clears_the_sprint(project, ccpr_root):
     assert updated.sprint is None
 
 
-def test_phase_complete_on_the_last_phase_clears_the_sprint(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_phase_complete_on_the_last_phase_clears_the_sprint(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
 
     updated = decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
 
     assert updated.sprint is None
 
 
-def test_the_sprint_checks_fail_with_no_sprint_after_the_next_iteration_began(project, ccpr_root):
+def test_the_sprint_checks_fail_with_no_sprint_after_the_next_iteration_began(project):
     from ccpr.schema.config import ProjectConfig, WorkItemsConfig
     from ccpr.schema.criteria import WorkItemsCriterion
 

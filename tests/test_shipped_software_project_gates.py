@@ -41,18 +41,10 @@ def project(tmp_path):
     return root
 
 
-@pytest.fixture
-def ccpr_root(tmp_path):
-    root = init_repo(tmp_path / "ccpr")
-    (root / "README.md").write_text("ccpr\n")
-    commit_all(root, "ccpr base")
-    return root
-
-
 class _Gate:
     """Runs the shipped artifact criteria of one phase against a project."""
 
-    def __init__(self, phase_id, manifest, project, ccpr_root):
+    def __init__(self, phase_id, manifest, project):
         self.project = project
         self.artifacts = [c for c in manifest.exit if isinstance(c, ArtifactCriterion)]
         self.resolution = make_resolution("pb", [phase_id], exit_criteria={phase_id: self.artifacts})
@@ -76,8 +68,8 @@ class _Gate:
         return report.criteria[self.artifacts.index(self.criterion(path))]
 
 
-def _gate(shipped_phases, phase_id, project, ccpr_root):
-    return _Gate(phase_id, shipped_phases[phase_id].manifest, project, ccpr_root)
+def _gate(shipped_phases, phase_id, project):
+    return _Gate(phase_id, shipped_phases[phase_id].manifest, project)
 
 
 MISSING_SECTION_CASES = [
@@ -100,10 +92,8 @@ MISSING_SECTION_CASES = [
 
 
 @pytest.mark.parametrize(("phase_id", "path", "section"), MISSING_SECTION_CASES)
-def test_the_shipped_gate_fails_naming_a_section_its_document_lacks(
-    shipped_phases, project, ccpr_root, phase_id, path, section
-):
-    gate = _gate(shipped_phases, phase_id, project, ccpr_root)
+def test_the_shipped_gate_fails_naming_a_section_its_document_lacks(shipped_phases, project, phase_id, path, section):
+    gate = _gate(shipped_phases, phase_id, project)
     declared = gate.criterion(path).sections
     gate.write(path, declared)
     assert gate.result(path).status == "pass"
@@ -119,10 +109,8 @@ DOCUMENT_CASES = sorted({(phase_id, path) for phase_id, path, _section in MISSIN
 
 
 @pytest.mark.parametrize(("phase_id", "path"), DOCUMENT_CASES)
-def test_the_shipped_gate_fails_while_a_required_document_does_not_exist(
-    shipped_phases, project, ccpr_root, phase_id, path
-):
-    gate = _gate(shipped_phases, phase_id, project, ccpr_root)
+def test_the_shipped_gate_fails_while_a_required_document_does_not_exist(shipped_phases, project, phase_id, path):
+    gate = _gate(shipped_phases, phase_id, project)
 
     result = gate.result(path)
 
@@ -131,8 +119,8 @@ def test_the_shipped_gate_fails_while_a_required_document_does_not_exist(
 
 
 @pytest.mark.parametrize("phase_id", ["p5-sprint", "p6-qa"])
-def test_the_shipped_gate_does_not_accept_the_retro_of_another_phase(shipped_phases, project, ccpr_root, phase_id):
-    gate = _gate(shipped_phases, phase_id, project, ccpr_root)
+def test_the_shipped_gate_does_not_accept_the_retro_of_another_phase(shipped_phases, project, phase_id):
+    gate = _gate(shipped_phases, phase_id, project)
     retro = gate.criterion(RETRO_PATH)
     gate.write(RETRO_PATH, retro.sections, phase="p4-planning")
 
@@ -143,10 +131,8 @@ def test_the_shipped_gate_does_not_accept_the_retro_of_another_phase(shipped_pha
 
 
 @pytest.mark.parametrize("phase_id", ["p5-sprint", "p6-qa"])
-def test_the_shipped_holistic_report_is_stale_once_other_work_is_committed(
-    shipped_phases, project, ccpr_root, phase_id
-):
-    gate = _gate(shipped_phases, phase_id, project, ccpr_root)
+def test_the_shipped_holistic_report_is_stale_once_other_work_is_committed(shipped_phases, project, phase_id):
+    gate = _gate(shipped_phases, phase_id, project)
     declared = gate.criterion(REVIEW_PATH).sections
     reviewed_head = gitops.rev_parse_head(project)
     gate.write(REVIEW_PATH, declared, front_matter=f"---\nreviewed_head: {reviewed_head}\n---\n")

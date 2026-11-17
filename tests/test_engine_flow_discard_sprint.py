@@ -27,30 +27,21 @@ def project(tmp_path):
     return root
 
 
-@pytest.fixture
-def ccpr_root(tmp_path):
-    root = tmp_path / "ccpr"
-    init_repo(root)
-    (root / "README.md").write_text("ccpr\n")
-    commit_all(root, "ccpr base")
-    return root
-
-
 def _discard(resolution, project, run_id, decision_id, config=CONFIG):
     return gate.decide(resolution, project, run_id, decision_id, "discard-sprint", config=config)
 
 
-def test_a_started_sprint_offers_discard_sprint_as_a_third_option(project, ccpr_root):
-    _resolution, run_id, _decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_a_started_sprint_offers_discard_sprint_as_a_third_option(project):
+    _resolution, run_id, _decision_id = _sprint_run_with_a_started_sprint(project)
 
     options = runs.load_run(project, run_id).decisions[0].options
 
     assert options == ["next-iteration", "phase-complete", "discard-sprint"]
 
 
-def test_discard_sprint_checks_out_the_base_and_keeps_the_sprint_branch_with_the_decision_on_it(project, ccpr_root):
+def test_discard_sprint_checks_out_the_base_and_keeps_the_sprint_branch_with_the_decision_on_it(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     _commit_on(project, SPRINT_BRANCH, "built-in-the-sprint.md")
     sprint_tip_before = git(project, "rev-parse", SPRINT_BRANCH).strip()
     base_tip_before = git(project, "rev-parse", base).strip()
@@ -70,8 +61,8 @@ def test_discard_sprint_checks_out_the_base_and_keeps_the_sprint_branch_with_the
     assert not (project / "built-in-the-sprint.md").exists()
 
 
-def test_after_discard_sprint_the_run_on_the_base_has_no_sprint_and_no_decision(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_after_discard_sprint_the_run_on_the_base_has_no_sprint_and_no_decision(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
 
     _discard(resolution, project, run_id, decision_id)
 
@@ -80,9 +71,9 @@ def test_after_discard_sprint_the_run_on_the_base_has_no_sprint_and_no_decision(
     assert on_base.decisions == [] and on_base.gate_passed is False
 
 
-def test_discard_sprint_does_not_need_the_base_merged_into_the_sprint_branch(project, ccpr_root):
+def test_discard_sprint_does_not_need_the_base_merged_into_the_sprint_branch(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     _commit_on(project, base, "moved-on-the-base.md")
     git(project, "checkout", "-q", SPRINT_BRANCH)
 
@@ -143,9 +134,9 @@ def _merge_in_progress(project, base):
     ],
     ids=["dirty", "agent-memory", "base-missing", "other-branch", "detached-head", "git-busy"],
 )
-def test_discard_sprint_is_refused_before_anything_is_written(project, ccpr_root, break_precondition, error, key_text):
+def test_discard_sprint_is_refused_before_anything_is_written(project, break_precondition, error, key_text):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     break_precondition(project, base)
     head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
     refs = git(project, "for-each-ref")
@@ -157,9 +148,9 @@ def test_discard_sprint_is_refused_before_anything_is_written(project, ccpr_root
     _nothing_was_written(project, run_id, head, branch, refs)
 
 
-def test_a_refused_discard_sprint_names_discarding_not_merging(project, ccpr_root):
+def test_a_refused_discard_sprint_names_discarding_not_merging(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     _dirty_checkout(project, base)
 
     with pytest.raises(flow.SprintMergeRefusedError) as caught:
@@ -169,7 +160,7 @@ def test_a_refused_discard_sprint_names_discarding_not_merging(project, ccpr_roo
     assert "merges" not in str(caught.value)
 
 
-def test_discard_sprint_is_not_offered_and_refused_when_the_run_has_no_sprint(project, ccpr_root):
+def test_discard_sprint_is_not_offered_and_refused_when_the_run_has_no_sprint(project):
     from _engine_test_helpers import make_resolution
 
     resolution = make_resolution(
@@ -187,8 +178,8 @@ def test_discard_sprint_is_not_offered_and_refused_when_the_run_has_no_sprint(pr
     assert gitops.rev_parse_head(project) == head
 
 
-def test_discard_sprint_is_refused_on_a_gate_decision(project, ccpr_root):
-    resolution, run_id, _decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_discard_sprint_is_refused_on_a_gate_decision(project):
+    resolution, run_id, _decision_id = _sprint_run_with_a_started_sprint(project)
     gate_decision = Decision(
         id="decision-gate", question="retry?", options=["retry", "abort"], state="open", kind="phase-gate"
     )
@@ -204,9 +195,9 @@ def test_discard_sprint_is_refused_on_a_gate_decision(project, ccpr_root):
 
 @pytest.mark.parametrize("cleared", ["sprint_base", "sprint"])
 def test_discard_sprint_is_refused_when_the_run_lost_its_sprint_or_base_although_the_decision_offers_it(
-    project, ccpr_root, cleared
+    project, cleared
 ):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     runs.update(project, run_id, "test", **{cleared: None})
     head = gitops.rev_parse_head(project)
 
@@ -217,8 +208,8 @@ def test_discard_sprint_is_refused_when_the_run_lost_its_sprint_or_base_although
     assert [d.state for d in runs.load_run(project, run_id).decisions] == ["open"]
 
 
-def test_the_repeat_decision_recorder_does_not_read_discard_sprint_as_phase_complete(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_the_repeat_decision_recorder_does_not_read_discard_sprint_as_phase_complete(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     decision = runs.load_run(project, run_id).decisions[0]
     head = gitops.rev_parse_head(project)
 
@@ -228,11 +219,9 @@ def test_the_repeat_decision_recorder_does_not_read_discard_sprint_as_phase_comp
     assert gitops.rev_parse_head(project) == head
 
 
-def test_a_failed_checkout_after_discard_sprint_was_recorded_says_what_state_the_repo_is_in(
-    project, ccpr_root, monkeypatch
-):
+def test_a_failed_checkout_after_discard_sprint_was_recorded_says_what_state_the_repo_is_in(project, monkeypatch):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     real_run = gitops.run
 
     def run(repo_root, args, **kwargs):
@@ -263,8 +252,8 @@ def _item_of_the_sprint(project, sprint, state, title):
     return item.fields.id
 
 
-def test_discard_sprint_lists_the_sprint_items_the_tracker_reads_as_done(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_discard_sprint_lists_the_sprint_items_the_tracker_reads_as_done(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     finished = _item_of_the_sprint(project, "APP Sprint 1", "done", "finished")
     _item_of_the_sprint(project, "APP Sprint 1", "open", "unfinished")
     _item_of_the_sprint(project, None, "done", "finished outside the sprint")
@@ -277,15 +266,15 @@ def test_discard_sprint_lists_the_sprint_items_the_tracker_reads_as_done(project
     assert outcome.discarded.base == gitops.current_branch(project)
 
 
-def test_discard_sprint_lists_nothing_for_a_sprint_without_finished_items(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_discard_sprint_lists_nothing_for_a_sprint_without_finished_items(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
 
     outcome = _discard(resolution, project, run_id, decision_id)
 
     assert outcome.discarded.done_items == []
 
 
-def test_discard_sprint_lists_the_done_items_of_the_youtrack_provider(project, ccpr_root, monkeypatch):
+def test_discard_sprint_lists_the_done_items_of_the_youtrack_provider(project, monkeypatch):
     from ccpr.engine import workitems
     from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
     from ccpr.schema.config import WorkItemsConfig
@@ -297,7 +286,7 @@ def test_discard_sprint_lists_the_done_items_of_the_youtrack_provider(project, c
         "YouTrackWorkItemProvider",
         lambda root, config: YouTrackWorkItemProvider(root, config, token=tracker.token, request_json=tracker),
     )
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     provider = YouTrackWorkItemProvider(project, make_config(), token=tracker.token, request_json=tracker)
     sprint = provider.create_sprint("TESTPROJ Sprint 1")
     finished = provider.create_item(title="finished", type="task", priority="medium", sprint=sprint.name, state="done")
@@ -311,8 +300,8 @@ def test_discard_sprint_lists_the_done_items_of_the_youtrack_provider(project, c
     assert [item.fields.id for item in outcome.discarded.done_items] == [finished.fields.id]
 
 
-def test_discard_sprint_without_work_items_config_is_refused_before_anything_is_written(project, ccpr_root):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ccpr_root)
+def test_discard_sprint_without_work_items_config_is_refused_before_anything_is_written(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
     refs = git(project, "for-each-ref")
 

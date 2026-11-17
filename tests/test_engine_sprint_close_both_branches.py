@@ -48,15 +48,6 @@ def _ccpr_runs_abandon(project, run_id):
     _ccpr(project, "runs", "abandon", run_id, "--reason", "finishing by hand")
 
 
-@pytest.fixture
-def ccpr_root(tmp_path):
-    root = tmp_path / "ccpr"
-    init_repo(root)
-    (root / "README.md").write_text("ccpr\n")
-    commit_all(root, "ccpr base")
-    return root
-
-
 class RecordingProvider:
     """The real provider, with every `set_state` call recorded."""
 
@@ -203,13 +194,13 @@ def _closes_on_both_branches_and_mirrors_once_on_the_base(project, non_committin
     return run_id
 
 
-def test_abort_on_the_sprint_branch_closes_the_run_on_both_branches(project, ccpr_root, non_committing_tracker):
+def test_abort_on_the_sprint_branch_closes_the_run_on_both_branches(project, non_committing_tracker):
     run_id = _closes_on_both_branches_and_mirrors_once_on_the_base(project, non_committing_tracker, _abort, "aborted")
 
     assert "decision: decision-gate -> abort" in _run_file_commit_message(project, SPRINT_BRANCH, run_id)
 
 
-def test_abandon_on_the_sprint_branch_closes_the_run_on_both_branches(project, ccpr_root, non_committing_tracker):
+def test_abandon_on_the_sprint_branch_closes_the_run_on_both_branches(project, non_committing_tracker):
     run_id = _closes_on_both_branches_and_mirrors_once_on_the_base(
         project, non_committing_tracker, _abandon, "abandoned"
     )
@@ -223,9 +214,7 @@ CLOSERS = pytest.mark.parametrize(
 
 
 @CLOSERS
-def test_with_the_files_provider_the_item_is_open_on_the_base_after_abort_and_abandon(
-    project, ccpr_root, close, result
-):
+def test_with_the_files_provider_the_item_is_open_on_the_base_after_abort_and_abandon(project, close, result):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
     base_tip_before = git(project, "rev-parse", base).strip()
@@ -317,7 +306,7 @@ def _recreate_the_base_as_the_message_says(project, base, message, base_tip_befo
 
 
 @CLOSERS
-def test_a_dirty_checkout_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
+def test_a_dirty_checkout_refuses_writes_nothing_and_its_way_out_works(project, tracker, close, result):
     _refuses_writes_nothing_and_its_way_out_works(
         project,
         tracker,
@@ -330,9 +319,7 @@ def test_a_dirty_checkout_refuses_writes_nothing_and_its_way_out_works(project, 
 
 
 @CLOSERS
-def test_uncommitted_agent_memory_refuses_writes_nothing_and_its_way_out_works(
-    project, ccpr_root, tracker, close, result
-):
+def test_uncommitted_agent_memory_refuses_writes_nothing_and_its_way_out_works(project, tracker, close, result):
     _refuses_writes_nothing_and_its_way_out_works(
         project,
         tracker,
@@ -346,16 +333,14 @@ def test_uncommitted_agent_memory_refuses_writes_nothing_and_its_way_out_works(
 
 
 @CLOSERS
-def test_a_git_operation_in_progress_refuses_writes_nothing_and_its_way_out_works(
-    project, ccpr_root, tracker, close, result
-):
+def test_a_git_operation_in_progress_refuses_writes_nothing_and_its_way_out_works(project, tracker, close, result):
     _refuses_writes_nothing_and_its_way_out_works(
         project, tracker, _merge_in_progress, "a merge is in progress", _abort_the_merge, close, result
     )
 
 
 @CLOSERS
-def test_a_missing_base_branch_refuses_writes_nothing_and_its_way_out_works(project, ccpr_root, tracker, close, result):
+def test_a_missing_base_branch_refuses_writes_nothing_and_its_way_out_works(project, tracker, close, result):
     _refuses_writes_nothing_and_its_way_out_works(
         project,
         tracker,
@@ -409,7 +394,7 @@ def _squash_and_switch_back_and_forth(project, base, base_tip, run_id):
 
 
 def test_a_missing_base_branch_without_the_start_commit_is_recreated_from_the_reflog_line_the_message_gives(
-    project, ccpr_root, tracker
+    project, tracker
 ):
     refused = _refused_for_the_missing_base(project, _squash_and_switch_back_and_forth)
 
@@ -422,9 +407,7 @@ def test_a_missing_base_branch_without_the_start_commit_is_recreated_from_the_re
     _closes_on_both_branches_after_the_way_out(project, tracker, refused)
 
 
-def test_a_missing_base_branch_takes_the_reflog_line_when_the_log_lookup_fails(
-    project, ccpr_root, tracker, monkeypatch
-):
+def test_a_missing_base_branch_takes_the_reflog_line_when_the_log_lookup_fails(project, tracker, monkeypatch):
     real_run = gitops.run
 
     def fail_the_log(repo_root, args, **kwargs):
@@ -459,7 +442,7 @@ def _sha_of_the_creation_line(project):
 
 
 def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_reflog_read_fails(
-    project, ccpr_root, tracker, monkeypatch
+    project, tracker, monkeypatch
 ):
     real_run = gitops.run
 
@@ -483,9 +466,7 @@ def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_refl
     _closes_on_both_branches_after_the_way_out(project, tracker, refused)
 
 
-def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_reflog_has_no_such_entry(
-    project, ccpr_root
-):
+def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_reflog_has_no_such_entry(project):
     def expire_the_reflog(project, base, base_tip, run_id):
         _squash_the_sprint_branch(project, base_tip, run_id)
         git(project, "reflog", "expire", "--expire=now", "--all")
@@ -497,7 +478,7 @@ def test_a_missing_base_branch_names_the_reflog_line_to_search_for_when_the_refl
     assert "parent of" not in refused.message
 
 
-def test_a_missing_base_branch_does_not_name_the_sprint_tip_when_only_the_creation_entry_expired(project, ccpr_root):
+def test_a_missing_base_branch_does_not_name_the_sprint_tip_when_only_the_creation_entry_expired(project):
     def expire_the_creation_entry(project, base, base_tip, run_id):
         _squash_and_switch_back_and_forth(project, base, base_tip, run_id)
         git(project, "reflog", "expire", "--expire=now", f"refs/heads/{SPRINT_BRANCH}")
@@ -509,7 +490,7 @@ def test_a_missing_base_branch_does_not_name_the_sprint_tip_when_only_the_creati
     assert "(git branch " not in refused.message
 
 
-def test_a_missing_base_branch_does_not_name_a_sha_from_a_sprint_branch_recreated_by_hand(project, ccpr_root):
+def test_a_missing_base_branch_does_not_name_a_sha_from_a_sprint_branch_recreated_by_hand(project):
     def recreate_the_sprint_branch_by_hand(project, base, base_tip, run_id):
         _squash_the_sprint_branch(project, base_tip, run_id)
         tip = git(project, "rev-parse", SPRINT_BRANCH).strip()
@@ -564,7 +545,7 @@ def _the_close_on_the_base_fails(monkeypatch):
 )
 @CLOSERS
 def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
-    project, ccpr_root, tracker, monkeypatch, break_it, close, result
+    project, tracker, monkeypatch, break_it, close, result
 ):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
@@ -599,7 +580,7 @@ def test_failure_after_the_sprint_close_names_the_way_out_and_it_works(
 
 
 def test_failure_after_the_sprint_close_with_the_base_copy_closed_names_item_set_and_that_way_out_works(
-    project, ccpr_root, tracker, monkeypatch
+    project, tracker, monkeypatch
 ):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
@@ -634,9 +615,7 @@ def _break_the_base_copy(project, base, run_id):
 
 
 @CLOSERS
-def test_an_unloadable_base_copy_names_abandon_and_item_set_and_that_way_out_works(
-    project, ccpr_root, tracker, close, result
-):
+def test_an_unloadable_base_copy_names_abandon_and_item_set_and_that_way_out_works(project, tracker, close, result):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
     _break_the_base_copy(project, base, run_id)
@@ -668,7 +647,7 @@ def test_an_unloadable_base_copy_names_abandon_and_item_set_and_that_way_out_wor
     assert gitops.current_branch(project) == base
 
 
-def test_an_unloadable_base_copy_of_a_run_without_a_work_item_names_no_item_step(project, ccpr_root):
+def test_an_unloadable_base_copy_of_a_run_without_a_work_item_names_no_item_step(project):
     base = gitops.current_branch(project)
     resolution, run_id, _item = _sprint_run(project)
     runs.update(project, run_id, "unbind", work_item=None)
@@ -685,9 +664,7 @@ def test_an_unloadable_base_copy_of_a_run_without_a_work_item_names_no_item_step
     assert "work item" not in str(caught.value)
 
 
-def test_failure_after_the_sprint_close_of_a_run_without_a_work_item_does_not_mention_one(
-    project, ccpr_root, monkeypatch
-):
+def test_failure_after_the_sprint_close_of_a_run_without_a_work_item_does_not_mention_one(project, monkeypatch):
     resolution, run_id, _item = _sprint_run(project)
     runs.update(project, run_id, "unbind", work_item=None)
     _the_checkout_fails(monkeypatch)
@@ -700,9 +677,7 @@ def test_failure_after_the_sprint_close_of_a_run_without_a_work_item_does_not_me
     assert "nothing more is needed if its copy of the run file is already closed. Nothing was undone." in message
 
 
-def test_a_tracker_failure_after_the_base_close_is_raised_last_with_its_way_out(
-    project, ccpr_root, non_committing_tracker
-):
+def test_a_tracker_failure_after_the_base_close_is_raised_last_with_its_way_out(project, non_committing_tracker):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
     provider = non_committing_tracker(fail=runs.workitems.WorkItemError("tracker down"))
@@ -722,9 +697,7 @@ def test_a_tracker_failure_after_the_base_close_is_raised_last_with_its_way_out(
         assert "status: closed" in _run_file_on(project, branch, run_id)
 
 
-def test_a_tracker_failure_off_the_sprint_branch_says_nothing_about_two_branches(
-    project, ccpr_root, non_committing_tracker
-):
+def test_a_tracker_failure_off_the_sprint_branch_says_nothing_about_two_branches(project, non_committing_tracker):
     resolution, run_id, item = _sprint_run(project, start_sprint=False)
     non_committing_tracker(fail=runs.workitems.WorkItemError("tracker down"))
 
@@ -788,7 +761,7 @@ def _base_copy_missing(project, base, run_id):
 @pytest.mark.parametrize("prepare_base", [_base_copy_already_closed, _base_copy_missing], ids=["closed", "missing"])
 @CLOSERS
 def test_base_copy_already_closed_or_missing_is_skipped_with_a_note(
-    project, ccpr_root, non_committing_tracker, close, result, prepare_base
+    project, non_committing_tracker, close, result, prepare_base
 ):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
@@ -809,9 +782,7 @@ def test_base_copy_already_closed_or_missing_is_skipped_with_a_note(
 
 @pytest.mark.parametrize("start_sprint", [False, True], ids=["no-sprint", "sprint-checkout-elsewhere"])
 @CLOSERS
-def test_off_the_sprint_branch_abort_and_abandon_are_unchanged(
-    project, ccpr_root, tracker, close, result, start_sprint
-):
+def test_off_the_sprint_branch_abort_and_abandon_are_unchanged(project, tracker, close, result, start_sprint):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project, start_sprint=start_sprint)
     on = "scratch" if start_sprint else base
@@ -837,7 +808,7 @@ def test_off_the_sprint_branch_abort_and_abandon_are_unchanged(
 
 @pytest.mark.parametrize("forget", [{"sprint_base": None}, {"sprint": None}], ids=["no-base", "no-sprint"])
 @CLOSERS
-def test_a_sprint_without_a_recorded_base_closes_as_before(project, ccpr_root, tracker, close, result, forget):
+def test_a_sprint_without_a_recorded_base_closes_as_before(project, tracker, close, result, forget):
     resolution, run_id, item = _sprint_run(project)
     runs.update(project, run_id, "forget part of the sprint", **forget)
     tracker.clear()
@@ -853,9 +824,7 @@ def test_a_sprint_without_a_recorded_base_closes_as_before(project, ccpr_root, t
     assert [call for provider in tracker for call in provider.set_states] == [(item, "open")]
 
 
-def test_an_unusable_tracker_refuses_the_close_on_the_sprint_branch_before_anything_is_written(
-    project, ccpr_root, tracker
-):
+def test_an_unusable_tracker_refuses_the_close_on_the_sprint_branch_before_anything_is_written(project, tracker):
     resolution, run_id, _item = _sprint_run(project)
     refs, status = git(project, "for-each-ref"), git(project, "status", "--porcelain")
 
@@ -868,7 +837,7 @@ def test_an_unusable_tracker_refuses_the_close_on_the_sprint_branch_before_anyth
     assert runs.load_run(project, run_id).status == "open"
 
 
-def test_a_run_without_a_work_item_is_closed_on_both_branches_without_asking_the_tracker(project, ccpr_root, tracker):
+def test_a_run_without_a_work_item_is_closed_on_both_branches_without_asking_the_tracker(project, tracker):
     base = gitops.current_branch(project)
     resolution, run_id, _item = _sprint_run(project)
     runs.update(project, run_id, "unbind", work_item=None)
@@ -888,7 +857,7 @@ def _mirror_lines(message):
 
 @CLOSERS
 def test_the_base_close_commit_records_mirror_open_and_the_sprint_close_does_not(
-    project, ccpr_root, non_committing_tracker, close, result
+    project, non_committing_tracker, close, result
 ):
     base = gitops.current_branch(project)
     resolution, run_id, _item = _sprint_run(project)
@@ -903,7 +872,7 @@ def test_the_base_close_commit_records_mirror_open_and_the_sprint_close_does_not
 @pytest.mark.parametrize("prepare_base", [_base_copy_already_closed, _base_copy_missing], ids=["closed", "missing"])
 @CLOSERS
 def test_with_the_base_copy_skipped_the_sprint_close_commit_records_mirror_open(
-    project, ccpr_root, non_committing_tracker, close, result, prepare_base
+    project, non_committing_tracker, close, result, prepare_base
 ):
     base = gitops.current_branch(project)
     resolution, run_id, _item = _sprint_run(project)
@@ -920,9 +889,7 @@ def test_with_the_base_copy_skipped_the_sprint_close_commit_records_mirror_open(
 
 
 @CLOSERS
-def test_a_crash_before_the_reset_leaves_mirror_open_readable_on_the_base(
-    project, ccpr_root, monkeypatch, close, result
-):
+def test_a_crash_before_the_reset_leaves_mirror_open_readable_on_the_base(project, monkeypatch, close, result):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
 
@@ -941,9 +908,7 @@ def test_a_crash_before_the_reset_leaves_mirror_open_readable_on_the_base(
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "in-progress"
 
 
-def test_a_git_failure_reading_the_base_copy_is_raised_before_anything_is_written(
-    project, ccpr_root, tracker, monkeypatch
-):
+def test_a_git_failure_reading_the_base_copy_is_raised_before_anything_is_written(project, tracker, monkeypatch):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
     base_tip_before = git(project, "rev-parse", base).strip()
@@ -977,7 +942,7 @@ def test_a_git_failure_reading_the_base_copy_is_raised_before_anything_is_writte
 
 @CLOSERS
 def test_a_base_copy_that_is_not_text_leaves_exactly_one_close_commit_with_mirror_open(
-    project, ccpr_root, non_committing_tracker, close, result
+    project, non_committing_tracker, close, result
 ):
     base = gitops.current_branch(project)
     resolution, run_id, _item = _sprint_run(project)
@@ -995,7 +960,7 @@ def test_a_base_copy_that_is_not_text_leaves_exactly_one_close_commit_with_mirro
     assert _mirror_lines(_run_file_commit_message(project, SPRINT_BRANCH, run_id)) == ["mirror: open"]
 
 
-def test_a_run_without_a_work_item_has_no_mirror_line_on_either_branch(project, ccpr_root, tracker):
+def test_a_run_without_a_work_item_has_no_mirror_line_on_either_branch(project, tracker):
     base = gitops.current_branch(project)
     resolution, run_id, _item = _sprint_run(project)
     for branch in (base, SPRINT_BRANCH):
@@ -1008,7 +973,7 @@ def test_a_run_without_a_work_item_has_no_mirror_line_on_either_branch(project, 
         assert _mirror_lines(_run_file_commit_message(project, branch, run_id)) == []
 
 
-def test_abandon_on_the_base_reports_when_the_sprint_branches_cannot_be_read(project, ccpr_root, monkeypatch):
+def test_abandon_on_the_base_reports_when_the_sprint_branches_cannot_be_read(project, monkeypatch):
     base = gitops.current_branch(project)
     _, run_id, _ = _sprint_run(project, start_sprint=False)
 
@@ -1026,7 +991,7 @@ def test_abandon_on_the_base_reports_when_the_sprint_branches_cannot_be_read(pro
     assert outcome.sprint_branches_error == "git for-each-ref failed: broken ref store"
 
 
-def test_the_sprint_start_commit_lookup_skips_commits_that_only_look_like_the_start(project, ccpr_root, tracker):
+def test_the_sprint_start_commit_lookup_skips_commits_that_only_look_like_the_start(project, tracker):
     base = gitops.current_branch(project)
     resolution, run_id, item = _sprint_run(project)
     base_tip = git(project, "rev-parse", base).strip()
@@ -1057,7 +1022,7 @@ def test_the_sprint_start_commit_lookup_skips_commits_that_only_look_like_the_st
     assert FilesWorkItemProvider(project).get_item(item).fields.state == "open"
 
 
-def test_a_close_without_a_mirror_asks_no_tracker_and_resets_no_item(project, ccpr_root, tracker):
+def test_a_close_without_a_mirror_asks_no_tracker_and_resets_no_item(project, tracker):
     base = gitops.current_branch(project)
     _resolution, run_id, item = _sprint_run(project)
     tracker.clear()
@@ -1071,7 +1036,7 @@ def test_a_close_without_a_mirror_asks_no_tracker_and_resets_no_item(project, cc
         assert _mirror_lines(_run_file_commit_message(project, branch, run_id)) == []
 
 
-def test_close_writes_the_mirror_it_performs_and_not_the_one_it_only_records(project, ccpr_root, tracker):
+def test_close_writes_the_mirror_it_performs_and_not_the_one_it_only_records(project, tracker):
     _resolution, run_id, _item = _sprint_run(project)
 
     runs.close(
@@ -1086,9 +1051,7 @@ def test_close_writes_the_mirror_it_performs_and_not_the_one_it_only_records(pro
     assert _mirror_lines(_run_file_commit_message(project, "HEAD", run_id)) == ["mirror: open"]
 
 
-def test_abandon_on_the_sprint_branch_does_not_name_other_sprint_branches_that_show_the_run_open(
-    project, ccpr_root, tracker
-):
+def test_abandon_on_the_sprint_branch_does_not_name_other_sprint_branches_that_show_the_run_open(project, tracker):
     resolution, run_id, _item = _sprint_run(project)
     git(project, "branch", "sprint/Other")
 
@@ -1099,7 +1062,7 @@ def test_abandon_on_the_sprint_branch_does_not_name_other_sprint_branches_that_s
     assert outcome.sprint_branches_error is None
 
 
-def test_abandon_on_the_base_names_only_sprint_branches_whose_copy_is_still_open(project, ccpr_root, tracker):
+def test_abandon_on_the_base_names_only_sprint_branches_whose_copy_is_still_open(project, tracker):
     base = gitops.current_branch(project)
     resolution, run_id, _item = _sprint_run(project)
     git(project, "branch", "sprint/Other")
@@ -1111,7 +1074,7 @@ def test_abandon_on_the_base_names_only_sprint_branches_whose_copy_is_still_open
     assert outcome.sprint_branches_open == ["sprint/Other"]
 
 
-def test_the_copy_of_a_run_file_on_a_branch_loads_only_when_it_is_there_and_valid(project, ccpr_root):
+def test_the_copy_of_a_run_file_on_a_branch_loads_only_when_it_is_there_and_valid(project):
     base = gitops.current_branch(project)
     _resolution, run_id, _item = _sprint_run(project)
 

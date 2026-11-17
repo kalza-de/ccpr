@@ -170,8 +170,8 @@ def test_an_unknown_installed_version_is_older_than_every_pin_and_refuses_the_st
     assert _run_files(project_root) == []
 
 
-@pytest.mark.parametrize(("installed", "expected_exit"), [("0.4.1", 0), ("0.3.9", 0)])
-def test_status_shows_both_versions_and_exits_0_when_they_differ(tmp_path, installed, expected_exit):
+@pytest.mark.parametrize("installed", ["0.4.1", "0.3.9"])
+def test_status_shows_both_versions_and_exits_0_when_they_differ(tmp_path, installed):
     project_root, _ = _start_run_under(tmp_path, "0.4.0")
     fake_installed_ccpr(project_root, installed)
     pin_ccpr_version(project_root, "0.4.0")
@@ -179,7 +179,7 @@ def test_status_shows_both_versions_and_exits_0_when_they_differ(tmp_path, insta
     text = run_ccpr(project_root, "status", env=ENV)
     payload = json.loads(run_ccpr(project_root, "status", "--json", env=ENV).stdout)
 
-    assert text.returncode == expected_exit, text.stderr
+    assert text.returncode == 0, text.stderr
     assert f"ccpr versions: installed {installed}, expected 0.4.0, run started under 0.4.0" in text.stdout
     assert payload["ccpr_versions"] == {"installed": installed, "expected": "0.4.0", "run": "0.4.0"}
     _assert_names_no_source_url_or_install_command(text.stdout)

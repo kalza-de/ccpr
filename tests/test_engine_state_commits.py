@@ -22,27 +22,18 @@ def project(tmp_path):
 
 
 @pytest.fixture
-def ccpr_root(tmp_path):
-    root = tmp_path / "ccpr"
-    init_repo(root)
-    (root / "README.md").write_text("ccpr\n")
-    commit_all(root, "ccpr base")
-    return root
-
-
-@pytest.fixture
 def resolution():
     return make_resolution("bugfix", ["p5-implementation"])
 
 
-def _update(resolution, project, ccpr_root):
+def _update(resolution, project):
     state = runs.start(resolution, "bugfix", project)
     _make_bystanders(project)
     runs.update(project, state.run, "test", milestone="write-tests")
     return state.run
 
 
-def _close(resolution, project, ccpr_root):
+def _close(resolution, project):
     state = runs.start(resolution, "bugfix", project)
     _make_bystanders(project)
     runs.close(project, state.run, "done")
@@ -64,15 +55,15 @@ def _bystander_status():
 
 
 @pytest.mark.parametrize("write", [_update, _close], ids=["update", "close"])
-def test_an_update_and_a_close_leave_every_other_file_exactly_as_it_was(project, ccpr_root, resolution, write):
-    run_id = write(resolution, project, ccpr_root)
+def test_an_update_and_a_close_leave_every_other_file_exactly_as_it_was(project, resolution, write):
+    run_id = write(resolution, project)
 
     assert git(project, "show", "--name-only", "--format=", "HEAD").split() == [f".ccpr-state/runs/{run_id}.md"]
     status = git(project, "status", "--porcelain", "--untracked-files=all")
     assert sorted(status.splitlines()) == sorted(_bystander_status())
 
 
-def test_start_commits_only_the_run_file_when_other_state_files_are_waiting(project, ccpr_root, resolution):
+def test_start_commits_only_the_run_file_when_other_state_files_are_waiting(project, resolution):
     _make_bystanders(project)
 
     state = runs.start(resolution, "bugfix", project)
@@ -83,7 +74,7 @@ def test_start_commits_only_the_run_file_when_other_state_files_are_waiting(proj
     )
 
 
-def test_an_update_does_not_commit_the_edited_run_file_of_another_run(project, ccpr_root, resolution):
+def test_an_update_does_not_commit_the_edited_run_file_of_another_run(project, resolution):
     run_a = runs.start(resolution, "bugfix", project)
     run_b = runs.start(resolution, "bugfix", project)
     b_path = project / ".ccpr-state" / "runs" / f"{run_b.run}.md"

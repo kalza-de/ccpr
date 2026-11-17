@@ -23,15 +23,6 @@ def project(tmp_path):
 
 
 @pytest.fixture
-def ccpr_root(tmp_path):
-    root = tmp_path / "ccpr"
-    init_repo(root)
-    (root / "README.md").write_text("ccpr\n")
-    commit_all(root, "ccpr base")
-    return root
-
-
-@pytest.fixture
 def resolution():
     return make_resolution(
         "bugfix", ["fix"], step_groups={"fix": [["implement"]]}, outcomes={"fix": {"done": "continue"}}
@@ -39,13 +30,13 @@ def resolution():
 
 
 @pytest.fixture
-def closed_run(project, ccpr_root, resolution):
+def closed_run(project, resolution):
     state = runs.start(resolution, "bugfix", project)
     runs.close(project, state.run, "done")
     return state.run
 
 
-def test_close_keeps_the_run_file_as_closed_in_exactly_one_commit_and_leaves_git_clean(project, ccpr_root, resolution):
+def test_close_keeps_the_run_file_as_closed_in_exactly_one_commit_and_leaves_git_clean(project, resolution):
     state = runs.start(resolution, "bugfix", project)
     commits_before = int(git(project, "rev-list", "--count", "HEAD"))
 
@@ -60,7 +51,7 @@ def test_close_keeps_the_run_file_as_closed_in_exactly_one_commit_and_leaves_git
     assert git(project, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
 
 
-def test_close_names_the_work_item_and_the_mirror_in_the_commit_body(project, ccpr_root):
+def test_close_names_the_work_item_and_the_mirror_in_the_commit_body(project):
     resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
     item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
     state = runs.start(
@@ -75,7 +66,7 @@ def test_close_names_the_work_item_and_the_mirror_in_the_commit_body(project, cc
     assert FilesWorkItemProvider(project).get_item(item.fields.id).fields.state == "done"
 
 
-def test_close_records_a_given_last_gate_in_the_same_commit(project, ccpr_root, resolution):
+def test_close_records_a_given_last_gate_in_the_same_commit(project, resolution):
     from ccpr.schema.run import LastGate
 
     state = runs.start(resolution, "bugfix", project)
@@ -86,7 +77,7 @@ def test_close_records_a_given_last_gate_in_the_same_commit(project, ccpr_root, 
     assert runs.load_run(project, state.run).last_gate == gate_result
 
 
-def test_a_close_whose_commit_fails_leaves_the_run_open_and_the_file_as_it_was(project, ccpr_root, resolution):
+def test_a_close_whose_commit_fails_leaves_the_run_open_and_the_file_as_it_was(project, resolution):
     state = runs.start(resolution, "bugfix", project)
     run_file = project / ".ccpr-state" / "runs" / f"{state.run}.md"
     before = run_file.read_text()
@@ -102,7 +93,7 @@ def test_a_close_whose_commit_fails_leaves_the_run_open_and_the_file_as_it_was(p
     assert runs.load_run(project, state.run).status == "open"
 
 
-def _writers(project, ccpr_root, resolution, run_id):
+def _writers(project, resolution, run_id):
     return {
         "update": lambda: runs.update(project, run_id, "test", milestone="m"),
         "close": lambda: runs.close(project, run_id, "again"),
@@ -121,17 +112,17 @@ def _writers(project, ccpr_root, resolution, run_id):
 @pytest.mark.parametrize(
     "writer", ["update", "close", "step_done", "record_outcome", "gate_passed", "bind_work_item", "start_sprint"]
 )
-def test_every_writer_refuses_a_closed_run_and_changes_nothing(project, ccpr_root, resolution, closed_run, writer):
+def test_every_writer_refuses_a_closed_run_and_changes_nothing(project, resolution, closed_run, writer):
     head = gitops.rev_parse_head(project)
 
     with pytest.raises(runs.RunNotOpenError):
-        _writers(project, ccpr_root, resolution, closed_run)[writer]()
+        _writers(project, resolution, closed_run)[writer]()
 
     assert gitops.rev_parse_head(project) == head
     assert git(project, "status", "--porcelain", "--", ".ccpr-state/runs") == ""
 
 
-def test_listings_count_only_open_runs(project, ccpr_root):
+def test_listings_count_only_open_runs(project):
     resolution = make_resolution("bugfix", ["fix"], work_item_mode="optional")
     item = FilesWorkItemProvider(project).create_item(title="t", type="task", priority="medium")
     first = runs.start(
@@ -145,7 +136,7 @@ def test_listings_count_only_open_runs(project, ccpr_root):
     assert [r.run for r in runs.list_open(project).runs] == [second.run]
 
 
-def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resolution, closed_run, monkeypatch):
+def test_a_closed_runs_id_is_never_handed_out_again(project, resolution, closed_run, monkeypatch):
     suffix = closed_run.rsplit("-", 1)[1]
     suffixes = iter([suffix, suffix, "ffff"])
     monkeypatch.setattr(secrets, "token_hex", lambda _n: next(suffixes))
@@ -159,9 +150,7 @@ def test_a_closed_runs_id_is_never_handed_out_again(project, ccpr_root, resoluti
 # -- a run file that is not what HEAD holds is an issue, not a run ---------------
 
 
-def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(
-    project, ccpr_root, resolution
-):
+def test_a_run_file_with_only_its_body_edited_still_lists_as_a_run_like_integrity_accepts_it(project, resolution):
     state = runs.start(resolution, "bugfix", project)
     path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
     path.write_text(path.read_text() + "Body text added by hand.\n")

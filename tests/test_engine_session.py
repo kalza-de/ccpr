@@ -31,16 +31,7 @@ def project(tmp_path):
 
 
 @pytest.fixture
-def ccpr_root(tmp_path):
-    root = tmp_path / "ccpr"
-    init_repo(root)
-    (root / "README.md").write_text("ccpr\n")
-    commit_all(root, "ccpr base")
-    return root
-
-
-@pytest.fixture
-def open_run(project, ccpr_root):
+def open_run(project):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     return runs.start(resolution, "bugfix", project)
 
@@ -55,7 +46,7 @@ def test_bind_then_bound_run_returns_the_run_id(project, open_run):
     assert bindings.bound_run(project, "session-1") == open_run.run
 
 
-def test_two_sessions_bind_to_two_different_runs(project, ccpr_root, open_run):
+def test_two_sessions_bind_to_two_different_runs(project, open_run):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     other_run = runs.start(resolution, "bugfix", project)
 
@@ -99,7 +90,7 @@ def test_bind_writes_atomically_leaving_no_tmp_file_behind(project, open_run):
     assert sorted(p.name for p in sessions_dir.iterdir()) == ["session-1"]
 
 
-def test_bind_failure_does_not_corrupt_an_existing_binding(project, ccpr_root, open_run, monkeypatch):
+def test_bind_failure_does_not_corrupt_an_existing_binding(project, open_run, monkeypatch):
     resolution = make_resolution("bugfix", ["p5-implementation"])
     other_run = runs.start(resolution, "bugfix", project)
     session.bind(project, "session-1", open_run.run)
@@ -116,7 +107,7 @@ def test_bind_failure_does_not_corrupt_an_existing_binding(project, ccpr_root, o
     assert bindings.bound_run(project, "session-1") == open_run.run
 
 
-def test_close_unbinds_every_session_bound_to_the_run(project, ccpr_root, open_run):
+def test_close_unbinds_every_session_bound_to_the_run(project, open_run):
     other_run = runs.start(make_resolution("bugfix", ["p5-implementation"]), "bugfix", project)
     session.bind(project, "session-1", open_run.run)
     session.bind(project, "session-2", open_run.run)
@@ -160,7 +151,7 @@ def test_unbind_run_leaves_symlinked_binding_files_alone(project, open_run, tmp_
     assert (sessions_dir / "linked").is_symlink()
 
 
-def test_close_still_mirrors_when_a_binding_file_is_not_utf8(project, ccpr_root):
+def test_close_still_mirrors_when_a_binding_file_is_not_utf8(project):
 
     resolution = make_resolution("bugfix", ["p5-implementation"], work_item_mode="optional")
     item_id = make_work_item(project, state="open")

@@ -8,15 +8,12 @@ these commands never touch a run.
 import json
 import os
 import sys
-from pathlib import Path
 
 import pytest
 
 from ccpr.commands import workitem_cmd
 
 from _cli_engine_test_helpers import init_repo
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _ROOT_BYPASSES_PERMISSION_BITS = hasattr(os, "geteuid") and os.geteuid() == 0
 skip_unless_permission_bits_apply = pytest.mark.skipif(
@@ -34,11 +31,11 @@ def project(tmp_path):
     return tmp_path
 
 
-def run_item(project, subcommand, *args, ccpr_root=REPO_ROOT):
+def run_item(project, subcommand, *args):
     return workitem_cmd.run_item([subcommand, "--project", str(project), *args])
 
 
-def run_milestone(project, subcommand, *args, ccpr_root=REPO_ROOT):
+def run_milestone(project, subcommand, *args):
     return workitem_cmd.run_milestone([subcommand, "--project", str(project), *args])
 
 

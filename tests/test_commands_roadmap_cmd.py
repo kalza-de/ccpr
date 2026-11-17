@@ -10,15 +10,12 @@ import json
 import os
 import sys
 from datetime import date
-from pathlib import Path
 
 import pytest
 
 from ccpr.commands import roadmap_cmd, workitem_cmd
 
 from _cli_engine_test_helpers import init_repo
-
-REPO_ROOT = Path(__file__).resolve().parent.parent
 
 _ROOT_BYPASSES_PERMISSION_BITS = hasattr(os, "geteuid") and os.geteuid() == 0
 skip_unless_permission_bits_apply = pytest.mark.skipif(
@@ -36,7 +33,7 @@ def project(tmp_path):
     return tmp_path
 
 
-def run_roadmap(project, *args, today=None, ccpr_root=REPO_ROOT):
+def run_roadmap(project, *args, today=None):
     return roadmap_cmd.run(["--project", str(project), *args], today=today)
 
 
