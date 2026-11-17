@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from ccpr.schema.frontmatter import extract_frontmatter
+
 ROOT = Path(__file__).resolve().parent.parent
 PHASE = ROOT / "src" / "ccpr" / "data" / "phases" / "review"
 REVIEW = PHASE / "review.md"
@@ -124,7 +126,7 @@ def test_the_old_silent_disagreement_wording_no_longer_lets_a_critical_be_skippe
 
 
 def _bugfix_dod_critical_check():
-    front = BUGFIX_RECIPE.read_text(encoding="utf-8").split("---")[1]
+    front = extract_frontmatter(BUGFIX_RECIPE.read_text(encoding="utf-8")).text
     checks = [c["check"] for c in yaml.safe_load(front)["dod"] if c.get("by") == "code-reviewer"]
     assert len(checks) == 1
     return " ".join(checks[0].split())
@@ -142,4 +144,4 @@ DOD_CLAIMS = [
 
 @pytest.mark.parametrize("claim", DOD_CLAIMS)
 def test_bugfix_dod_check_says(claim):
-    assert claim in _bugfix_dod_critical_check()
+    assert _bugfix_dod_critical_check().count(claim) == 1
