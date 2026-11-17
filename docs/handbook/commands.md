@@ -808,6 +808,7 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
 - On a terminal, pending `manual` criteria are prompted `[y/n]` even without
   `--judge`. If a `review` criterion is still pending afterwards, the answers are
   discarded and nothing is recorded.
+- A `command` criterion keeps the whole output of its command in a local-only file (see [storage](storage.md)) and its detail names it: `exit <code>`, then `full output: <path>`, then the last 4000 characters of the output. If the file cannot be written, the status stays as it is and the second line reads `full output not kept: <reason>`.
 - The `inbox` criterion fails while an entry is open, a finding waits in `incoming/`, or an inbox
   directory cannot be read (a symlink, a file instead of a directory, no permission). In the last case
   the detail starts with `cannot read <paths> -- repair it`, and it counts as a failed attempt like an open
