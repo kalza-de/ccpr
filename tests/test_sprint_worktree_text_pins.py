@@ -1348,7 +1348,9 @@ BLOCKS = [
     "path, first, nth, sentences", BLOCKS, ids=[f"{b[0].split('/')[-1]}:{b[1][:40]}" for b in BLOCKS]
 )
 def test_every_pinned_sentence_is_still_in_its_block(path, first, nth, sentences):
-    block = find_block(REPO_ROOT / path, first, nth).replace(" > ", " ")  # a quoted note wraps with `>`
+    block = find_block(REPO_ROOT / path, first, nth)
+    if first.startswith(">"):
+        block = block.replace(" > ", " ")  # a quoted note wraps with `>`
 
     for sentence in sentences:
         assert sentence in block
