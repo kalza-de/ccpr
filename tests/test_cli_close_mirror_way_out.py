@@ -160,6 +160,8 @@ def test_the_item_note_command_of_a_kept_changing_close_note_runs_through_the_cl
     assert code == 1
     assert _closed(root, run_id)
     assert "run the command again" not in err
+    assert "someone edited the item at the same time; run `ccpr item note " in err
+    assert "fix the cause" not in err
     assert f"`ccpr item set {item} --body-file <file>`" in err
     command = [part for part in err.split("`") if part.startswith("ccpr item note ")][0]
     monkeypatch.undo()  # the subprocess below is a fresh process; nothing patched reaches it
@@ -167,3 +169,31 @@ def test_the_item_note_command_of_a_kept_changing_close_note_runs_through_the_cl
     assert result.returncode == 0, result.stderr
     body = json.loads(run_ccpr(root, "item", "show", item, "--json").stdout)["body"]
     assert f"Closed by run {run_id}: definition of done passed." in body
+
+
+def test_a_close_note_that_fails_for_another_reason_still_says_to_fix_the_cause(tmp_path, monkeypatch, capsys):
+    root, run_id, item = _at_dod(tmp_path, "true")
+    use_copy_data(monkeypatch, root)
+    real_set_state, real_update_item = FilesWorkItemProvider.set_state, FilesWorkItemProvider.update_item
+    state_mirrored = {"done": False}
+
+    def set_state(self, item_id, state):
+        result = real_set_state(self, item_id, state)
+        state_mirrored["done"] = True
+        return result
+
+    def update_item(self, item_id, **fields):
+        if not state_mirrored["done"]:
+            return real_update_item(self, item_id, **fields)
+        raise WorkItemError("tracker down")
+
+    monkeypatch.setattr(FilesWorkItemProvider, "set_state", set_state)
+    monkeypatch.setattr(FilesWorkItemProvider, "update_item", update_item)
+
+    code = cli.main(["gate", "--project", str(root)])
+
+    err = capsys.readouterr().err
+    assert code == 1
+    assert _closed(root, run_id)
+    assert f"into work item {item!r} failed: tracker down -- fix the cause, then run `ccpr item note " in err
+    assert "someone edited the item" not in err

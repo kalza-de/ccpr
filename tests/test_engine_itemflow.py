@@ -5,7 +5,7 @@ accept and reject change one thing each, by rule, instead of being free setters.
 import pytest
 
 from ccpr.engine import itemflow
-from ccpr.engine.workitems import WorkItemError, WorkItemValidationError
+from ccpr.engine.workitems import WorkItemKeptChangingError, WorkItemValidationError
 from ccpr.engine.workitems.provider import WorkItemNotFoundError
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
@@ -418,7 +418,7 @@ def test_an_item_that_changes_on_every_read_is_not_written_after_three_attempts(
     real_update = tracker_provider.update_item
     tracker_provider.update_item = lambda *a, **kw: writes.append((a, kw)) or real_update(*a, **kw)
 
-    with pytest.raises(WorkItemError, match=rf"{item_id}.*kept changing.*run the command again"):
+    with pytest.raises(WorkItemKeptChangingError, match=rf"{item_id}.*kept changing.*run the command again"):
         getattr(itemflow, action)(racing, item_id, "Text.", today=TODAY)
 
     own_writes = [w for w in writes if "Text." in str(w)]

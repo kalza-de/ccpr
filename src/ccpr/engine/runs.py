@@ -1058,10 +1058,14 @@ def _note_failure(run_state, note, tick_acceptance, failure):
         if tick_acceptance
         else ""
     )
+    command = f"`ccpr item note {work_item} {shlex.quote(note)}`"
+    if isinstance(failure, workitems.WorkItemKeptChangingError):
+        way_out = f"someone edited the item at the same time; run {command} again"
+    else:
+        way_out = f"fix the cause, then run {command}"
     return WorkItemMirrorError(
         f"run {run_state.run!r} closed, but writing the close note into work item {work_item!r} failed: "
-        f"{failure} -- fix the cause, then run `ccpr item note {work_item} {shlex.quote(note)}` "
-        f"from the main session or a human terminal{ticking}"
+        f"{failure} -- {way_out} from the main session or a human terminal{ticking}"
     )
 
 

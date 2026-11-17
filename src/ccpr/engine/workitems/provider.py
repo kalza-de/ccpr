@@ -36,6 +36,10 @@ class WorkItemNotFoundError(WorkItemError):
     """No work item exists for a given id."""
 
 
+class WorkItemKeptChangingError(WorkItemError):
+    """An item's text changed on every read while a write was being built from it, so nothing was written."""
+
+
 class WorkItemValidationError(WorkItemError):
     """A requested create/update would produce an invalid item or milestone,
     including a schema error found while reading the store back (the files

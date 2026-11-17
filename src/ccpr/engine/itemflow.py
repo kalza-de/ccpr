@@ -21,7 +21,7 @@ import re
 from datetime import date
 
 from ..schema.workitem import TERMINAL_STATES
-from .workitems import WorkItemError, WorkItemValidationError
+from .workitems import WorkItemKeptChangingError, WorkItemValidationError
 from ..schema.sections import (  # noqa: F401 -- re-exported: the section helpers live in `schema.sections`
     ANSWERED_HEADING,
     QUESTIONS_HEADING,
@@ -111,7 +111,7 @@ def write_from_fresh_body(provider, item, item_id, build_update, *, check=None, 
             return provider.update_item(item_id, **update)
         item = fresh
     hint = f"; {retry_hint}" if retry_hint else ""
-    raise WorkItemError(
+    raise WorkItemKeptChangingError(
         f"{item_id!r} kept changing during the write ({WRITE_ATTEMPTS} attempts), nothing was written{hint}"
     )
 
