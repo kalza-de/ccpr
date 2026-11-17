@@ -19,18 +19,26 @@ TICKING = (
 )
 
 
-def _item(root):
-    added = run_ccpr(root, "item", "add", "--title", "build it", "--type", "task", "--priority", "medium", "--json")
-    return json.loads(added.stdout)["fields"]["id"]
+def _item(root, body=None):
+    argv = ["item", "add", "--title", "build it", "--type", "task", "--priority", "medium", "--json"]
+    if body is not None:
+        body_file = root / "item-body.md"
+        body_file.write_text(body, encoding="utf-8")
+        argv += ["--body-file", str(body_file)]
+    return json.loads(run_ccpr(root, *argv).stdout)["fields"]["id"]
 
 
-def _at_dod(tmp_path, tests):
+def _at_dod(tmp_path, tests, body=None):
     root = _project(tmp_path, setup=None, tests=tests)
-    item = _item(root)
+    item = _item(root, body)
     run_id = json.loads(run_ccpr(root, "runs", "start", "with-dod", "--work-item", item, "--json").stdout)["run"]
     assert run_ccpr(root, "step", "done", "write-retro").returncode == 0
     assert run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass").returncode == 0
     return root, run_id, item
+
+
+def _item_body(root, item):
+    return json.loads(run_ccpr(root, "item", "show", item, "--json").stdout)["body"]
 
 
 def _closed(root, run_id):
@@ -62,6 +70,26 @@ def test_a_passed_dod_whose_mirror_fails_names_state_note_and_ticking(tmp_path, 
     assert _way_out(item, "done", note) in err
     assert TICKING.format(item=item) in err
     assert _closed(root, run_id)
+
+
+def test_the_item_set_body_file_command_of_the_message_runs_through_the_cli_and_ticks_the_boxes(
+    tmp_path, monkeypatch, capsys
+):
+    root, _run_id, item = _at_dod(tmp_path, "true", body="- [ ] one\n- [ ] two\n")
+    assert "- [ ] one" in _item_body(root, item)
+    _code, err = _with_a_failing_tracker(monkeypatch, root, ["gate"], capsys)
+    command = [part for part in err.split("`") if part.startswith("ccpr item set ") and "--body-file" in part][0]
+    ticked = tmp_path / "ticked.md"
+    ticked.write_text(_item_body(root, item).replace("- [ ]", "- [x]"), encoding="utf-8")
+    argv = [str(ticked) if part == "<file>" else part for part in shlex.split(command)[1:]]
+    monkeypatch.undo()  # the subprocess below is a fresh process; nothing patched reaches it
+
+    result = run_ccpr(root, *argv)
+
+    assert result.returncode == 0, result.stderr
+    body = _item_body(root, item)
+    assert "- [ ]" not in body
+    assert "- [x] one" in body and "- [x] two" in body
 
 
 def test_an_abort_whose_mirror_fails_names_state_and_note_but_no_ticking(tmp_path, monkeypatch, capsys):
