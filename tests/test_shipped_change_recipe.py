@@ -188,6 +188,7 @@ PINS = [
     ),
     (REPRODUCE, "and replace its answer under `Human Decisions`;"),
     (REPRODUCE, "an answer to a decision that is unchanged stays."),
+    (REPRODUCE, "the answer to a decision the rewritten note no longer lists is removed."),
     (REPRODUCE, "Orchestrator: once this step is marked done, record the classification"),
     (
         TRIAGE_MANIFEST,
