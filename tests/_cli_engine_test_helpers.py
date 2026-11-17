@@ -112,13 +112,12 @@ def ccpr_argv(*args):
 def ccpr_env(src_root, env=None):
     """`env` (default: the current environment) with `PYTHONPATH` pointing at
     `src_root`, so a launched ccpr imports from there and an installed or
-    editable ccpr cannot shadow it. Without an explicit `env`, an inherited
-    `CLAUDE_PROJECT_DIR` is dropped: it would name the project root of whoever
-    runs the tests.
+    editable ccpr cannot shadow it. `CLAUDE_PROJECT_DIR` is always dropped, from
+    the current environment and from an explicit `env` alike: it would name the
+    project root of whoever runs the tests.
     """
     launched = dict(os.environ if env is None else env)
-    if env is None:
-        launched.pop("CLAUDE_PROJECT_DIR", None)
+    launched.pop("CLAUDE_PROJECT_DIR", None)
     launched["PYTHONPATH"] = str(src_root)
     return launched
 

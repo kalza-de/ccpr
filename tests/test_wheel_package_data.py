@@ -8,6 +8,7 @@ backend and PyYAML. Deselect them offline with `-m "not build"`.
 """
 
 import json
+import os
 import subprocess
 import tarfile
 import zipfile
@@ -52,10 +53,11 @@ _EXPECTED_HOOKS = [
 _UV_TIMEOUT_SECONDS = 300
 
 
-def _run_uv(*args, cwd, timeout=_UV_TIMEOUT_SECONDS):
+def _run_uv(*args, cwd, cache_dir, timeout=_UV_TIMEOUT_SECONDS):
     command = f"uv {' '.join(args)}"
+    env = {**os.environ, "UV_CACHE_DIR": str(cache_dir)}
     try:
-        result = subprocess.run(["uv", *args], cwd=str(cwd), capture_output=True, text=True, timeout=timeout)
+        result = subprocess.run(["uv", *args], cwd=str(cwd), capture_output=True, text=True, timeout=timeout, env=env)
     except FileNotFoundError:
         pytest.fail(f"`uv` was not found on PATH. {_ENVIRONMENT_HINT}")
     except subprocess.TimeoutExpired:
@@ -66,29 +68,43 @@ def _run_uv(*args, cwd, timeout=_UV_TIMEOUT_SECONDS):
 
 
 @pytest.fixture(scope="session")
-def sdist(tmp_path_factory):
+def uv_cache_dir(tmp_path_factory):
+    """One uv cache for the whole session, so no build reads or fills the cache of whoever runs the tests."""
+    return tmp_path_factory.mktemp("uv-cache")
+
+
+@pytest.fixture(scope="session")
+def sdist(tmp_path_factory, uv_cache_dir):
     out_dir = tmp_path_factory.mktemp("sdist")
-    _run_uv("build", str(REPO_ROOT), "--sdist", "-o", str(out_dir), cwd=out_dir)
+    _run_uv("build", str(REPO_ROOT), "--sdist", "-o", str(out_dir), cwd=out_dir, cache_dir=uv_cache_dir)
     return next(out_dir.glob("ccpr-*.tar.gz"))
 
 
 @pytest.fixture(scope="session", params=["source", "sdist"])
-def wheel(request, tmp_path_factory):
+def wheel(request, tmp_path_factory, uv_cache_dir):
     out_dir = tmp_path_factory.mktemp("wheel")
     if request.param == "source":
         # The route git installs take: the backend builds the wheel straight from the checkout.
-        _run_uv("build", str(REPO_ROOT), "--wheel", "-o", str(out_dir), cwd=out_dir)
+        _run_uv("build", str(REPO_ROOT), "--wheel", "-o", str(out_dir), cwd=out_dir, cache_dir=uv_cache_dir)
     else:
         sdist = request.getfixturevalue("sdist")
-        _run_uv("build", "--wheel", str(sdist), "-o", str(out_dir), cwd=out_dir)
+        _run_uv("build", "--wheel", str(sdist), "-o", str(out_dir), cwd=out_dir, cache_dir=uv_cache_dir)
     return next(out_dir.glob("ccpr-*.whl"))
 
 
 @pytest.fixture(scope="session")
-def installed_venv(wheel, tmp_path_factory):
+def installed_venv(wheel, tmp_path_factory, uv_cache_dir):
     venv_dir = tmp_path_factory.mktemp("venv") / "venv"
-    _run_uv("venv", str(venv_dir), cwd=venv_dir.parent)
-    _run_uv("pip", "install", "--python", str(venv_dir / "bin" / "python"), str(wheel), cwd=venv_dir.parent)
+    _run_uv("venv", str(venv_dir), cwd=venv_dir.parent, cache_dir=uv_cache_dir)
+    _run_uv(
+        "pip",
+        "install",
+        "--python",
+        str(venv_dir / "bin" / "python"),
+        str(wheel),
+        cwd=venv_dir.parent,
+        cache_dir=uv_cache_dir,
+    )
     return venv_dir
 
 
@@ -161,7 +177,7 @@ def test_run_uv_fails_with_the_environment_hint_when_uv_hangs(monkeypatch, tmp_p
     _put_fake_uv_on_path(monkeypatch, tmp_path)
 
     with pytest.raises(pytest.fail.Exception) as raised:
-        _run_uv("build", "--wheel", cwd=tmp_path, timeout=1)
+        _run_uv("build", "--wheel", cwd=tmp_path, cache_dir=tmp_path / "cache", timeout=1)
 
     message = str(raised.value)
     assert "`uv build --wheel` timed out after 1 seconds" in message
@@ -177,6 +193,21 @@ def test_run_uv_passes_the_default_timeout_to_subprocess(monkeypatch, tmp_path):
 
     monkeypatch.setattr(subprocess, "run", fake_run)
 
-    _run_uv("venv", cwd=tmp_path)
+    _run_uv("venv", cwd=tmp_path, cache_dir=tmp_path / "cache")
 
     assert seen["timeout"] == _UV_TIMEOUT_SECONDS == 300
+
+
+def test_run_uv_launches_uv_with_the_given_cache_dir_over_the_one_in_the_environment(monkeypatch, tmp_path):
+    seen = {}
+
+    def fake_run(command, **kwargs):
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    monkeypatch.setenv("UV_CACHE_DIR", str(tmp_path / "the-users-cache"))
+
+    _run_uv("venv", cwd=tmp_path, cache_dir=tmp_path / "isolated")
+
+    assert seen["env"]["UV_CACHE_DIR"] == str(tmp_path / "isolated")

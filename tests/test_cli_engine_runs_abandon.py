@@ -12,11 +12,14 @@ from _cli_engine_test_helpers import git, make_project, run_ccpr
 from ccpr.engine import runs
 
 SESSION = "abandon-test-session"
-ENV = dict(os.environ, CCPR_SESSION_ID=SESSION)
+
+
+def _env():
+    return dict(os.environ, CCPR_SESSION_ID=SESSION)
 
 
 def _start(project_root, *extra):
-    started = run_ccpr(project_root, "runs", "start", "bugfix", *extra, "--json", env=ENV)
+    started = run_ccpr(project_root, "runs", "start", "bugfix", *extra, "--json", env=_env())
     assert started.returncode == 0, started.stderr
     return json.loads(started.stdout)["run"]
 
@@ -26,7 +29,7 @@ def _file(run_id):
 
 
 def _abandon(project_root, run_id, reason="changed my mind"):
-    return run_ccpr(project_root, "runs", "abandon", run_id, "--reason", reason, env=ENV)
+    return run_ccpr(project_root, "runs", "abandon", run_id, "--reason", reason, env=_env())
 
 
 def _binding_files(project_root):
@@ -251,7 +254,7 @@ def test_abandon_json_on_the_sprint_branch_names_the_second_close(tmp_path):
     run_id = _start(project_root)
     base = _start_a_sprint_by_hand(project_root, run_id)
 
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
 
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
@@ -290,7 +293,7 @@ def test_abandon_json_says_why_the_base_copy_was_left_alone(tmp_path):
     git(project_root, "commit", "-q", "-m", "drop the run file")
     git(project_root, "checkout", "-q", "sprint/Sprint-1")
 
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["sprint_close"]["base_skipped"] == "it has no run file for this run"
@@ -319,7 +322,7 @@ def test_abandon_json_on_the_base_names_the_sprint_branches_that_still_show_the_
     git(project_root, "branch", "sprint/Sprint-2")
     git(project_root, "checkout", "-q", base)
 
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
 
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
@@ -402,7 +405,7 @@ def test_abandon_json_of_a_deleted_run_file_names_the_work_item_and_keeps_the_tr
         project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1")
     )
 
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"run": run_id, "closed": False, "work_item": item}
@@ -413,7 +416,7 @@ def test_abandon_json_without_any_sprint_has_no_close_and_no_open_branches(tmp_p
     project_root = make_project(tmp_path)
     run_id = _start(project_root)
 
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
 
     assert json.loads(result.stdout) == {
         "run": run_id,
@@ -526,7 +529,7 @@ def test_abandon_json_says_when_the_base_copy_was_already_closed(tmp_path):
     runs.update(project_root, run_id, "closed-by-hand", status="closed")
     git(project_root, "checkout", "-q", "sprint/Sprint-1")
 
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["sprint_close"]["base_skipped"] == "its copy of the run file is already closed"
@@ -614,7 +617,7 @@ def test_abandon_of_an_unloadable_run_file_whose_work_item_is_no_string_names_no
     run_id = _start(project_root)
     _broken_run_with_raw_work_item(project_root, run_id, raw)
 
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"run": run_id, "closed": False, "work_item": None}
@@ -638,7 +641,7 @@ def test_abandon_of_an_unloadable_run_file_with_a_real_work_item_id_still_prints
     run_id = _start(project_root)
     _broken_run_with_raw_work_item(project_root, run_id, raw)
 
-    outcome_json = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=ENV)
+    outcome_json = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
 
     assert json.loads(outcome_json.stdout)["work_item"] == "IC-1"
     assert "ccpr item set IC-1 --state open" in outcome_json.stderr
