@@ -14,6 +14,8 @@ Return a plan with these parts:
 
 1. **Acceptance criteria.** The criteria you will meet in this run. If one
    cannot be met within the item's scope, say so now rather than at the end.
+   End this part with **Unmet criteria:** a list of each criterion that cannot
+   be met within the item's scope with the reason, or `all met`.
 2. **What changes.** The files, behaviours and tests this run changes, and
    how you will build it test-first.
 3. **What stays.** What you deliberately leave as it is, although it lies near
@@ -26,9 +28,11 @@ Orchestrator, once the plan comes back:
 
 1. Show the plan to the human. It is not committed and no file is written
    for it.
-2. The step always stops for the human, whatever the companion level, in two
-   cases: the plan lists an open decision, or the plan says an acceptance
-   criterion cannot be met within the item's scope. Otherwise stop for the
+2. Read the `Unmet criteria` line of the plan; anything but `all met` counts as
+   a criterion that cannot be met. The step always stops for the human,
+   whatever the companion level, in two cases: the plan lists an open
+   decision, or the plan says an acceptance criterion cannot be met within the
+   item's scope. Otherwise stop for the
    human as the project's `companion_level` says (`ccpr.config.yml`). With no
    open decision and companion level `exceptions` the run continues without a
    prompt.
@@ -44,7 +48,7 @@ Orchestrator, once the plan comes back:
    `claude -p` session, is unattended. In it an open decision is not guessed:
    record each open decision and each criterion that cannot be met as its own
    `ccpr item note <id> "<question>"`, one note per decision, with that
-   decision's options and recommendation, so that no note exceeds the item
-   note limit of 2000 characters; do not mark this step done and stop. The run
+   decision's options and recommendation, each kept short (an item note is
+   limited to 2000 characters); do not mark this step done and stop. The run
    stays open at `plan` until a human answers.
 6. Mark the step done with `ccpr step done plan`.

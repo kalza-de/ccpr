@@ -85,6 +85,15 @@ PINS = [
     (PLAN, "Do not decide what the item leaves open"),
     (PLAN, "The criteria you will meet in this run."),
     (PLAN, "If one cannot be met within the item's scope, say so now rather than at the end."),
+    (
+        PLAN,
+        "End this part with **Unmet criteria:** a list of each criterion that cannot be met within the item's scope"
+        " with the reason, or `all met`.",
+    ),
+    (
+        PLAN,
+        "Read the `Unmet criteria` line of the plan; anything but `all met` counts as a criterion that cannot be met.",
+    ),
     (PLAN, "**What changes.**"),
     (PLAN, "**What stays.** What you deliberately leave as it is, although it lies near the change."),
     (PLAN, "each with the options, what each means and your recommendation."),
@@ -113,7 +122,7 @@ PINS = [
         'record each open decision and each criterion that cannot be met as its own `ccpr item note <id> "<question>"`,',
     ),
     (PLAN, "one note per decision, with that decision's options and recommendation,"),
-    (PLAN, "so that no note exceeds the item note limit of 2000 characters;"),
+    (PLAN, "each kept short (an item note is limited to 2000 characters);"),
     (PLAN, "do not mark this step done and stop."),
     (PLAN, "The run stays open at `plan` until a human answers."),
     (PLAN, "Mark the step done with `ccpr step done plan`."),
@@ -233,7 +242,11 @@ PINS = [
         "the orchestrator records each such decision and each criterion that cannot be met as its own note on the item",
     ),
     (HANDBOOK, "with `ccpr item note` and stops,"),
-    (HANDBOOK, "so no note exceeds the limit of 2000 characters."),
+    (HANDBOOK, "each note is kept short, since an item note is limited to 2000 characters."),
+    (
+        HANDBOOK,
+        "The plan ends with an `Unmet criteria` line, a list of each criterion that cannot be met, or `all met`.",
+    ),
     (
         HANDBOOK,
         "For a criterion that cannot be met, the orchestrator shows you which one and why"
@@ -416,6 +429,12 @@ PINS = [
 @pytest.mark.parametrize(("path", "sentence"), PINS, ids=[f"{p.name}-{i}" for i, (p, _s) in enumerate(PINS)])
 def test_the_text_says(path, sentence):
     assert sentence in _flat(path)
+
+
+@pytest.mark.parametrize("path", [PLAN, HANDBOOK], ids=["plan", "handbook"])
+@pytest.mark.parametrize("claim", ["so no note exceeds", "so that no note exceeds"])
+def test_no_text_claims_that_one_note_per_decision_fits_the_limit(path, claim):
+    assert claim not in _flat(path)
 
 
 def test_the_unattended_stop_is_in_the_orchestrator_part_not_the_agent_constraints():
