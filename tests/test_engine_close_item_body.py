@@ -396,4 +396,6 @@ def test_a_body_that_keeps_changing_closes_the_run_and_the_error_has_the_way_out
     assert "kept changing" in message
     assert f"ccpr item note {item_id} 'Closed by it.'" in message
     assert "run the command again" not in message
+    assert f"someone edited the item at the same time; run `ccpr item note {item_id} 'Closed by it.'` again" in message
+    assert "fix the cause" not in message
     assert (f"ccpr item set {item_id} --body-file <file>" in message) is tick

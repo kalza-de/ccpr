@@ -48,12 +48,13 @@ PINNED = (
     # test_a_failed_body_write_closes_the_run_and_names_the_way_out
     "when boxes were due, it also says to tick the acceptance boxes by hand:",
     # test_a_failed_body_write_without_ticking_does_not_mention_boxes
-    "no command ticks them, so edit the body and run `ccpr item set <id> --body-file <file>`. This also holds when",
+    "no command ticks them, so edit the body and run `ccpr item set <id> --body-file <file>`.",
     # test_a_body_that_keeps_changing_closes_the_run_and_the_error_has_the_way_out_but_no_retry[True]
-    "the body changed on every attempt;",
-    "the error then does not tell you to run the command again, because the run is closed.",
-    # test_a_body_that_keeps_changing_closes_the_run_and_the_error_has_the_way_out_but_no_retry,
+    "When the body changed on every attempt, the error says `someone edited the item at the same time`",
+    "and to run `ccpr item note <id> '<note>'` again;",
     # test_the_item_note_command_of_a_kept_changing_close_note_runs_through_the_cli_and_lands_the_note
+    "for any other failure it says to fix the cause first.",
+    # test_a_close_note_that_fails_for_another_reason_still_says_to_fix_the_cause
     "With the `files` provider the state and the body are two commits.",
     # test_with_the_files_provider_the_item_is_open_on_the_base_after_abort_and_abandon
     "The match is line based, so it ticks such lines in every section and inside code fences.",
@@ -86,6 +87,10 @@ def test_the_error_table_row_for_a_failed_state_mirror_names_the_whole_way_out()
     assert (
         "| closed, but the commit of work item | Fix the cause the message names (e.g. a pre-commit hook), then the "
         "same way out: `ccpr item set <id> --state done` or `open`, then `ccpr item note <id> '<note>'` (3.6) |"
+    ) in text
+    assert (
+        "| closed, but writing the close note into work item | Fix the cause, then `ccpr item note <id> '<note>'` as "
+        "the message says; if it says someone edited the item at the same time, run that command again (3.6) |"
     ) in text
     assert (
         "| the work-item tracker is not reachable/usable | The run is still open: repair the item file "

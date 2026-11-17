@@ -399,9 +399,9 @@ writes nothing, and neither does a `handoff:` outcome.
 - If writing the body fails, the run is closed anyway and the error says `closed, but writing the close note into work item`
   and names `ccpr item note <id> '<note>'` to run from the main session or a human terminal; when boxes were due, it
   also says to tick the acceptance boxes by hand: no command ticks them, so edit the body and run
-  `ccpr item set <id> --body-file <file>`. This also holds when the body changed on every attempt; the error then does
-  not tell you to run the command again, because the run is closed. With the `files` provider the state and the body are
-  two commits.
+  `ccpr item set <id> --body-file <file>`. When the body changed on every attempt, the error says
+  `someone edited the item at the same time` and to run `ccpr item note <id> '<note>'` again; for any other failure it
+  says to fix the cause first. With the `files` provider the state and the body are two commits.
 - If setting the item's state fails, the run is closed as well and the error says `closed, but updating work item`
   (`closed, but the commit of work item` when the files provider's commit failed). It names, in this order,
   `ccpr item set <id> --state <state>`, then `ccpr item note <id> '<note>'` with the exact close note this close would
@@ -531,7 +531,7 @@ error (exit 2).
 | closed, but updating work item | Fix the tracker, then run what the message names in order: `ccpr item set <id> --state done` or `open`, then `ccpr item note <id> '<note>'`; after a passed definition of done also tick the acceptance boxes by hand (3.6) |
 | closed, but the commit of work item | Fix the cause the message names (e.g. a pre-commit hook), then the same way out: `ccpr item set <id> --state done` or `open`, then `ccpr item note <id> '<note>'` (3.6) |
 | the work-item tracker is not reachable/usable | The run is still open: repair the item file (a dangling reference), then repeat the command (3.6) |
-| closed, but writing the close note into work item | Fix the cause, then `ccpr item note <id> '<note>'` as the message says (3.6) |
+| closed, but writing the close note into work item | Fix the cause, then `ccpr item note <id> '<note>'` as the message says; if it says someone edited the item at the same time, run that command again (3.6) |
 | is closed on sprint/..., but checking out / closing the run on ... failed | `git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch; with an unloadable base copy also `ccpr item set <id> --state open` (3.3) |
 | the base branch ... no longer exists -- recreate it | Run the `git branch <base> <commit>` it names, then repeat the command (3.2.3) |
 | run ... needs ccpr >= ..., installed is ... | Install the newer tag, or abandon and `runs start --at-phase` |
