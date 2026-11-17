@@ -197,10 +197,10 @@ def test_a_git_error_naming_the_common_dir_keeps_the_status_and_says_the_output_
     resolution = _resolution()
     state = runs.start(resolution, "pb", project)
 
-    def _boom(_root):
+    def _boom(*_args):
         raise gitops.GitError("git rev-parse --git-common-dir failed: boom")
 
-    monkeypatch.setattr(gitops, "common_dir", _boom)
+    monkeypatch.setattr(gate, "_keep_full_output", _boom)
     report = evaluate_report(resolution, project, state.run, _config(command))
 
     result = report.criteria[0]
