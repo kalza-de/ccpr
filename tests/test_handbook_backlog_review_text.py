@@ -110,7 +110,7 @@ PAGE_CLAIMS = [
     "A previous state that `verdicts.md` already records in this run is not overwritten when the fresh listing runs again.",
     "An action that `verdicts.md` already records in this run",
     "is not overwritten when `close-clear` runs again.",
-    "A recorded action is a close, `no write, already <state>` or a collection, not the previous state and not a verdict.",
+    "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collection, not the previous state and not a verdict.",
     "The item is not taken again,",
     "so there is no second collected record,",
     "and a close that failed in step 6 is not tried again there;",

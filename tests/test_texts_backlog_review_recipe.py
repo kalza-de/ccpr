@@ -439,7 +439,7 @@ TEXT_CLAIMS = [
     ),
     (
         CLOSE_CLEAR,
-        "A recorded action is a close, `no write, already <state>` or a collection, not the previous state and not a verdict.",
+        "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collection, not the previous state and not a verdict.",
     ),
     (
         CLOSE_CLEAR,
@@ -542,8 +542,8 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, "the state is `fields.state`."),
     (WALK_THROUGH, "This applies to epics too."),
     (WALK_THROUGH, "If that read fails, also when the item no longer exists, show the human the message"),
-    (WALK_THROUGH, "and offer no choice for that item: it stays unchanged,"),
-    (WALK_THROUGH, "recorded in `verdicts.md` with the reason that its current state could not be read."),
+    (WALK_THROUGH, "and offer no choice for that item: it stays unchanged."),
+    (WALK_THROUGH, "Record the action `no write, state could not be read` in `verdicts.md`."),
     (WALK_THROUGH, "If the state is `done` or `wont-do`, a person closed the item during the run:"),
     (WALK_THROUGH, "tell the human, offer no choice and write nothing,"),
     (
@@ -571,12 +571,18 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, "tell the human it is missing, offer no note, write nothing and record nothing;"),
     (WALK_THROUGH, "the report then shows it with `no state or text write`."),
     (WALK_THROUGH, "For every other item, read its current state as in step 2 before offering."),
-    (WALK_THROUGH, "If the read fails, show the message, offer no note, and write and record nothing."),
+    (
+        WALK_THROUGH,
+        "If the read fails, show the message, offer no note, write nothing and record the action `no write, state could not be read` in `verdicts.md`, as in step 2.",
+    ),
     (
         WALK_THROUGH,
         "If the state is `done` or `wont-do`, offer no note, write nothing and record the action `no write, already <state>`.",
     ),
-    (WALK_THROUGH, "Show each with the points that remain from its evidence and offer to append them as a note."),
+    (
+        WALK_THROUGH,
+        "Show each item that is still offered a note with the points that remain from its evidence and offer to append them as a note.",
+    ),
     (WALK_THROUGH, "Word, show and write the note as in step 3, only on the human's answer."),
     (WALK_THROUGH, "Without an answer nothing is written and nothing is recorded."),
     (WALK_THROUGH, "A note write that fails is reported and recorded as a failure, as in step 4."),
@@ -698,6 +704,7 @@ TEXT_CLAIMS = [
     (REPORT, "`no write, already <state>` for an item a person closed during the run,"),
     (REPORT, "what the human decided for a collected item."),
     (REPORT, "`left open, note appended` for an item whose note `walk-through` wrote,"),
+    (REPORT, "`no write, state could not be read` for an item whose current state `walk-through` could not read,"),
     (
         REPORT,
         "Undo a `left open, note appended` row by editing the item body and removing the appended entry, the last dated line,",
@@ -873,7 +880,7 @@ def test_close_clear_step_2_does_not_overwrite_a_recorded_action_when_it_runs_ag
 
 def test_close_clear_step_2_names_what_counts_as_a_recorded_action_before_the_table():
     step_2 = _step(CLOSE_CLEAR, 2)
-    definition = "A recorded action is a close, `no write, already <state>` or a collection, not the previous state and not a verdict."
+    definition = "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collection, not the previous state and not a verdict."
 
     assert step_2.index(definition) < step_2.index("| Row | ")
 
@@ -968,11 +975,11 @@ def test_walk_through_step_2_reads_the_state_before_the_choices_are_offered():
     )
 
 
-def test_walk_through_step_6_names_the_unknown_previous_state():
+def test_walk_through_step_6_reads_the_state_before_the_note_is_offered():
     text = _normalised(WALK_THROUGH)
     step_6 = text[text.index(" 6. Then take the items") :]
 
-    assert "previous state in `verdicts.md` is `unknown`" in step_6
+    assert step_6.index("read its current state as in step 2") < step_6.index("offer to append them as a note")
 
 
 def _frontmatter(relative):
