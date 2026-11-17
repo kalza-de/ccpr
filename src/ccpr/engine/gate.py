@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import saferead
+from ..atomic import write_atomic
 from ..schema import document
 from ..schema.criteria import (
     ArtifactCriterion,
@@ -342,7 +343,20 @@ def _command_root(project_root, run_state):
     return project_root if checkout is None else checkout.path
 
 
-def _evaluate_command(criterion_id, criterion, project_root, config):
+_LOG_NAME_UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def _keep_full_output(project_root, run_id, criterion_id, output):
+    """Write `output` to the criterion's local-only log under the git common dir and return its path."""
+    directory = gitops.common_dir(project_root) / "ccpr" / "gate"
+    if run_id is not None:
+        directory = directory / run_id
+    path = directory / (_LOG_NAME_UNSAFE.sub("_", criterion_id) + ".log")
+    write_atomic(path, output)
+    return path
+
+
+def _evaluate_command(criterion_id, criterion, project_root, config, *, main_root=None, run_id=None):
     commands = (config.commands or {}) if config is not None else {}
     command_str = commands.get(criterion.run)
     if command_str is None:
@@ -360,7 +374,11 @@ def _evaluate_command(criterion_id, criterion, project_root, config):
         return CriterionResult(criterion_id, "command", "error", detail=f"{criterion.run}: {exc}")
 
     status = "pass" if outcome.returncode == 0 else "fail"
-    detail = f"exit {outcome.returncode}" + (f"\n{outcome.output_tail}" if outcome.output_tail else "")
+    try:
+        kept = f"full output: {_keep_full_output(main_root or project_root, run_id, criterion_id, outcome.output)}"
+    except OSError as exc:
+        kept = f"full output not kept: {exc}"
+    detail = f"exit {outcome.returncode}\n{kept}" + (f"\n{outcome.output_tail}" if outcome.output_tail else "")
     return CriterionResult(criterion_id, "command", status, detail=detail)
 
 
@@ -379,7 +397,14 @@ def _evaluate_criterion(
     if isinstance(criterion, ArtifactCriterion):
         return _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=run_state)
     if isinstance(criterion, CommandCriterion):
-        return _evaluate_command(criterion_id, criterion, _command_root(project_root, run_state), config)
+        return _evaluate_command(
+            criterion_id,
+            criterion,
+            _command_root(project_root, run_state),
+            config,
+            main_root=project_root,
+            run_id=None if run_state is None else run_state.run,
+        )
     if isinstance(criterion, WorkItemsCriterion):
         return _evaluate_workitems(criterion_id, criterion, run_state, workitems_provider, scope)
     if isinstance(criterion, InboxCriterion):

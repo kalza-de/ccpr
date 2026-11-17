@@ -21,6 +21,7 @@ class CommandNotRunError(EngineError):
 class CommandOutcome:
     returncode: int
     output_tail: str  # the end of stdout followed by stderr
+    output: str  # all of stdout followed by stderr
 
 
 def run_command_line(command_str, cwd, timeout):
@@ -39,7 +40,7 @@ def run_command_line(command_str, cwd, timeout):
     except (OSError, subprocess.SubprocessError) as exc:
         raise CommandNotRunError(str(exc)) from exc
     output = _decode(result.stdout) + _decode(result.stderr)
-    return CommandOutcome(result.returncode, output[-OUTPUT_TAIL_CHARS:])
+    return CommandOutcome(result.returncode, output[-OUTPUT_TAIL_CHARS:], output)
 
 
 def _decode(data):
