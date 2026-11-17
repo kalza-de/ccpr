@@ -594,3 +594,11 @@ def test_ensure_valid_branch_name_refuses_a_name_git_rejects_and_accepts_a_valid
     gitops.ensure_valid_branch_name(repo, "sprint/APP-Sprint-1")
     with pytest.raises(gitops.GitError, match="not a valid branch name"):
         gitops.ensure_valid_branch_name(repo, "sprint/A..B")
+
+
+def test_sprint_branch_turns_a_tab_in_the_sprint_name_into_a_hyphen():
+    assert gitops.sprint_branch("APP Sprint\t3") == "sprint/APP-Sprint-3"
+
+
+def test_sprint_branch_turns_a_run_of_several_spaces_into_one_hyphen():
+    assert gitops.sprint_branch("APP  Sprint   3") == "sprint/APP-Sprint-3"
