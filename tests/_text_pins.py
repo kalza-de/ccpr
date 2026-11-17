@@ -56,8 +56,8 @@ def first_line(lines):
 
 
 def find_block(path, first, nth=0):
-    """The flattened block whose first line (list marker removed) is `first`; the `nth` such line."""
+    """The flattened block whose first line (list marker removed) starts with `first`; the `nth` such line."""
     lines = Path(path).read_text(encoding="utf-8").splitlines()
-    hits = [i for i, line in enumerate(lines) if _LIST_ITEM.sub("", line, count=1).strip() == first]
+    hits = [i for i, line in enumerate(lines) if _LIST_ITEM.sub("", line, count=1).strip().startswith(first)]
     assert len(hits) > nth, f"{first!r} is not in {path}"
     return flat_block(block_lines(lines, hits[nth]))
