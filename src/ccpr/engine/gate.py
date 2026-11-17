@@ -376,7 +376,7 @@ def _evaluate_command(criterion_id, criterion, project_root, config, *, main_roo
     status = "pass" if outcome.returncode == 0 else "fail"
     try:
         kept = f"full output: {_keep_full_output(main_root or project_root, run_id, criterion_id, outcome.output)}"
-    except OSError as exc:
+    except (OSError, gitops.GitError) as exc:
         kept = f"full output not kept: {exc}"
     detail = f"exit {outcome.returncode}\n{kept}" + (f"\n{outcome.output_tail}" if outcome.output_tail else "")
     return CriterionResult(criterion_id, "command", status, detail=detail)
