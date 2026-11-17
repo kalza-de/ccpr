@@ -6,11 +6,11 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS_DIR = REPO_ROOT / "src"
+SRC_DIR = REPO_ROOT / "src"
 
 
 def run_schema_module(*args, cwd=None):
-    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(SCRIPTS_DIR)}
+    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(SRC_DIR)}
     return subprocess.run(
         [sys.executable, "-m", "ccpr.schema", *args],
         capture_output=True,
