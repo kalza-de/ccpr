@@ -100,7 +100,7 @@ early `end:...` outcome (`change_request`/`not_reproducible` below) --
 ## The three triage outcomes
 
 `triage`'s three outcomes are the only branch point in this recipe
-(see the manifest of the `triage` phase): `bug` continues to `fix`; both
+(see the manifest of the `triage` phase): `bug` continues to `fix` once the open decisions of the triage note are answered; both
 `change_request` and `not_reproducible` end the run immediately
 (`end:change-request` / `end:rejected`) -- there is no path back to
 `triage` from later in the run: a passed gate moves the run only to

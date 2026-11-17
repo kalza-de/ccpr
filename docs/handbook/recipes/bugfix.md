@@ -100,14 +100,14 @@ recommendation, in a section `Open Decisions` (the gate does not check that
 section); `bugfix` has no plan step.
 The orchestrator always puts these open decisions to you before `fix`, whatever the companion level.
 It writes your answers into the note under `Human Decisions`.
-In a session without a human the run waits at `triage`, and the orchestrator notes the question on the work item, if there is one.
+In a session without a human the run waits at `triage`, and the orchestrator notes each open decision on the work item, if there is one, one note per decision.
 
 The orchestrator records the classification with `ccpr outcome`. The outcome
 is the only branch in the recipe:
 
 | Outcome | Meaning | What happens |
 | --- | --- | --- |
-| `bug` | Reproducible, a real defect | the run continues with `fix` |
+| `bug` | Reproducible, a real defect | the run continues with `fix` once every open decision the note lists is answered |
 | `change_request` | Reproducible, but the code does what it was built to do | the orchestrator first proposes an epic and a milestone and asks you, and you may leave either empty; then creates a work item for it (`ccpr item add`, type `task`, with the epic and milestone you chose) and tells you where it landed, a task you can build with [change](change.md); the run ends with the result `change-request` |
 | `not_reproducible` | Not reproduced after a genuine attempt | the note records what was tried; the orchestrator tells you that the run ends unresolved; the result is `rejected` |
 
