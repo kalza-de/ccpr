@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from ccpr.engine import flow, gate, gitops, runs
+from ccpr.engine.integrity import UnverifiedRunCommitWarning
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.errors import EngineError
 from ccpr.schema.run import Decision
@@ -621,8 +622,9 @@ def test_an_unloadable_base_copy_names_abandon_and_item_set_and_that_way_out_wor
     _break_the_base_copy(project, base, run_id)
     tracker.clear()
 
-    with pytest.raises(flow.SprintCloseIncompleteError) as caught:
-        close(resolution, project, run_id)
+    with pytest.warns(UnverifiedRunCommitWarning, match="last committed with subject 'break the run file'"):
+        with pytest.raises(flow.SprintCloseIncompleteError) as caught:
+            close(resolution, project, run_id)
 
     message = str(caught.value)
     assert f"run {run_id} is closed on {SPRINT_BRANCH}, but closing the run on {base!r} failed: " in message
@@ -653,8 +655,9 @@ def test_an_unloadable_base_copy_of_a_run_without_a_work_item_names_no_item_step
     runs.update(project, run_id, "unbind", work_item=None)
     _break_the_base_copy(project, base, run_id)
 
-    with pytest.raises(flow.SprintCloseIncompleteError) as caught:
-        _abandon(resolution, project, run_id)
+    with pytest.warns(UnverifiedRunCommitWarning, match="last committed with subject 'break the run file'"):
+        with pytest.raises(flow.SprintCloseIncompleteError) as caught:
+            _abandon(resolution, project, run_id)
 
     assert (
         f"The run file on {base!r} does not load. Finish by hand: `git checkout {base}` (if not already there), "

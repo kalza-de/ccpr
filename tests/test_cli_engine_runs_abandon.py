@@ -10,6 +10,7 @@ import pytest
 
 from _cli_engine_test_helpers import git, make_project, run_ccpr
 from ccpr.engine import runs
+from ccpr.engine.integrity import UnverifiedRunCommitWarning
 
 SESSION = "abandon-test-session"
 
@@ -191,8 +192,9 @@ def test_every_refusal_of_a_run_file_that_cannot_be_loaded_names_abandon_as_a_wa
 
     git(project_root, "checkout", "--", _file(run_id))
     _commit_run_file(project_root, run_id, original.replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1"))
-    with pytest.raises(runs.RunFileError) as invalid:
-        runs.load_run(project_root, run_id)
+    with pytest.warns(UnverifiedRunCommitWarning, match="last committed with subject 'hand edit'"):
+        with pytest.raises(runs.RunFileError) as invalid:
+            runs.load_run(project_root, run_id)
 
     for error in (conflicted, invalid):
         assert way_out in str(error.value)
@@ -630,7 +632,8 @@ def test_abandon_outcome_of_an_unloadable_run_file_has_no_work_item_for_a_non_st
     run_id = _start(project_root)
     _broken_run_with_raw_work_item(project_root, run_id, raw)
 
-    outcome = runs.abandon(project_root, run_id, "x")
+    with pytest.warns(UnverifiedRunCommitWarning, match="last committed with subject 'hand edit'"):
+        outcome = runs.abandon(project_root, run_id, "x")
 
     assert outcome.work_item is None
 

@@ -17,6 +17,7 @@ import pytest
 import yaml
 from ccpr import versioning
 from ccpr.engine import gitops, readonly, runs, workitems, worktrees
+from ccpr.engine.integrity import UnverifiedRunCommitWarning
 from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
 from ccpr.errors import EngineError
 from ccpr.schema.config import WorkItemsConfig
@@ -2339,8 +2340,9 @@ def test_a_run_file_with_a_stray_separator_line_is_not_taken_for_a_conflict(proj
     path = project / ".ccpr-state" / "runs" / f"{state.run}.md"
     path.write_text(path.read_text().replace("---\n", "---\nbroken: [\n=======\n", 1))
 
-    with pytest.raises(EngineError) as caught:
-        runs.load_run(project, state.run)
+    with pytest.warns(UnverifiedRunCommitWarning, match="differs from the last commit"):
+        with pytest.raises(EngineError) as caught:
+            runs.load_run(project, state.run)
 
     assert "merge conflict" not in str(caught.value)
 
@@ -2384,6 +2386,7 @@ def test_a_closed_run_file_with_only_ccpr_ref_loads(project):
         encoding="utf-8",
     )
 
-    state = runs.load_run(project, "bugfix-aaaa")
+    with pytest.warns(UnverifiedRunCommitWarning, match="is not committed"):
+        state = runs.load_run(project, "bugfix-aaaa")
 
     assert (state.status, state.ccpr_ref, state.ccpr_version) == ("closed", "deadbeef", None)
