@@ -13,11 +13,12 @@
 ## Comments and docstrings
 
 Describe current behaviour and why it is that way. Keep history out of
-code: no ticket ids, fix passes, review rounds or dates -- that belongs in
-commit messages. Long rationale goes into an ADR in `docs/adr/`, and the
-code links to it. A module docstring is roughly: purpose, invariants, and
-the ADR link if there is one. `tests/test_no_ticket_ids_in_code.py`
-enforces the ticket-id part for production code.
+production code: no ticket ids, fix passes, review rounds or dates -- that
+belongs in commit messages. Tests may carry ticket ids. Long rationale goes
+into an ADR in `docs/adr/`, and the code links to it. A module docstring is
+roughly: purpose, invariants, and the ADR link if there is one.
+`tests/test_no_ticket_ids_in_code.py` enforces the ticket-id part for
+`src/ccpr` only.
 
 ## Running tests
 
