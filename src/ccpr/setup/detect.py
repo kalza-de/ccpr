@@ -126,14 +126,15 @@ def detect(project_root):
 
 
 _SYMLINK_REASON = (
-    "is a symlink; ccpr config show and ccpr config write refuse to follow it, "
+    "is a symlink; ccpr config show, write, propose-mappings and pin-version refuse to follow it, "
     "replace the link by a regular file with the same content (or remove it for a first write)"
 )
 
 
 def config_symlink_reason(config_path):
-    """Why `config show` and `config write` refuse `config_path`, or `None`
-    when it is not a symlink (a dangling link is one too).
+    """Why `config show`, `write`, `propose-mappings` and `pin-version` refuse
+    `config_path`, or `None` when it is not a symlink (a dangling link is
+    one too).
     """
     return _SYMLINK_REASON if os.path.islink(config_path) else None
 
@@ -141,9 +142,10 @@ def config_symlink_reason(config_path):
 def config_issues(project_root):
     """The problems of an existing `ccpr.config.yml`, one formatted string per
     issue as `load_config` (the classifier `init` uses) reports them, plus one
-    when the file is a symlink (`config show` and `config write` refuse it);
-    empty for a valid regular file or an absent config. Kept out of
-    `DetectionResult` so that stays unchanged for a valid project.
+    when the file is a symlink (`config show`, `write`, `propose-mappings` and
+    `pin-version` refuse it); empty for a valid regular file or an absent
+    config. Kept out of `DetectionResult` so that stays unchanged for a valid
+    project.
     """
     issues = [issue.format() for issue in load_config(project_root).issues]
     config_path = Path(project_root) / CONFIG_FILENAME

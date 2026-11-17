@@ -1207,7 +1207,8 @@ def test_propose_mappings_refuses_a_symlinked_config(capsys, project, credential
     code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
 
     assert code == 1
-    assert "ccpr.config.yml" in err
+    link = project / "ccpr.config.yml"
+    assert err == f"ccpr config propose-mappings: error: {link}: {SYMLINK_REASON} -- nothing done\n"
 
 
 def test_propose_mappings_reports_an_invalid_config(capsys, project, credentials_dir):
@@ -2060,7 +2061,8 @@ def test_pin_version_refuses_to_follow_a_symlinked_config(capsys, project, tmp_p
     code, out, err = _run(capsys, "pin-version", "0.4.0", "--project", str(project))
 
     assert code == 1
-    assert "symlink" in err
+    link = project / "ccpr.config.yml"
+    assert err == f"ccpr config pin-version: error: {link}: {SYMLINK_REASON} -- nothing done\n"
     assert target.read_text(encoding="utf-8") == PINNED_CONFIG
 
 
@@ -2607,16 +2609,12 @@ def _make_directory_config(project):
     return f"{project / 'ccpr.config.yml'}: <config>: is not a regular file"
 
 
-SYMLINK_ISSUE_TAIL = (
-    "<config>: is a symlink; ccpr config show and ccpr config write refuse to follow it, "
-    "replace the link by a regular file with the same content (or remove it for a first write)"
-)
-
-
 SYMLINK_REASON = (
-    "is a symlink; ccpr config show and ccpr config write refuse to follow it, "
+    "is a symlink; ccpr config show, write, propose-mappings and pin-version refuse to follow it, "
     "replace the link by a regular file with the same content (or remove it for a first write)"
 )
+
+SYMLINK_ISSUE_TAIL = f"<config>: {SYMLINK_REASON}"
 
 
 def _symlink_issue(project):
