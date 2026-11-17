@@ -466,3 +466,13 @@ def test_apply_repeats_ask_and_facts_first_when_the_human_changes_the_stack():
     step = text[text.index("In a run of the `p3-architecture` phase") : text.index("2. Show the human")]
 
     assert "If the human changes the stack, `specialize/ask` and `specialize/facts` are repeated first." in step
+
+
+def test_facts_leaves_out_rules_on_how_an_agent_behaves_under_ccpr_guards():
+    paragraph = _facts_paragraph("**The file.**", "- `## Facts`:")
+
+    assert "Leave out rules on how an agent behaves under ccpr's guards or limits" in paragraph
+    assert "for example 'Bash denied unexpectedly: drop the path word'" in paragraph
+    assert "They are not knowledge about the project's code" in paragraph
+    assert "belong in ccpr's shipped agent definitions" in paragraph
+    assert "or they are a ccpr defect to report, not a rule to draft" in paragraph

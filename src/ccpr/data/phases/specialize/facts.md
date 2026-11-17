@@ -47,7 +47,11 @@ such rule is tied to the stated point it rests on and ends with
 `(planned)`, because nothing in the project backs it yet. This paragraph overrides the `## Facts` section of the list
 below: the file then has no `## Facts` section, not even an empty one.
 
-**The file.** `docs/project/stack.md` is not recreated from scratch. An
+**The file.** `docs/project/stack.md` is not recreated from scratch. Leave out rules on how an
+agent behaves under ccpr's guards or limits (for example 'Bash denied
+unexpectedly: drop the path word'). They are not knowledge about the
+project's code: they belong in ccpr's shipped agent definitions, or they
+are a ccpr defect to report, not a rule to draft. An
 existing `## Stated` section is kept verbatim, byte for byte; `## Facts` and
 `## Agent Rules` are written around it. Otherwise create it with the
 heading `# Stack` and the sections:
