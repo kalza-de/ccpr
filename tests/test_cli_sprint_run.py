@@ -27,7 +27,7 @@ from _cli_engine_test_helpers import (
     use_copy_data,
 )
 from ccpr.commands import context
-from ccpr.engine import itemflow, sprintrun, workitems
+from ccpr.engine import itemflow, sprintrun, workitems, worktrees
 
 FAKE_CLAUDE = Path(__file__).resolve().parent / "_fake_claude.py"
 
@@ -131,7 +131,7 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
     assert "Bash(ccpr *)" in tools
     worktree = sprintrun.item_worktree(project_root, item)
     assert f"Bash(git -C {worktree} commit *)" in tools
-    sprint_worktree = sprintrun.item_worktree(project_root, run_id)  # `<project>.worktrees/<run id>`
+    sprint_worktree = worktrees.run_worktree_path(project_root, run_id)  # `<project>.worktrees/<run id>`
     assert f"Bash(git -C {sprint_worktree} merge *)" in tools
     assert f"Bash(git -C {sprint_worktree} branch -d *)" in tools
     assert f"Bash(git -C {os.path.abspath(project_root)} merge *)" not in tools
@@ -158,7 +158,7 @@ def test_a_run_that_started_its_sprint_in_the_main_checkout_gets_the_sprint_rule
     argv = _calls(tmp_path)[0]["argv"]
     root = os.path.abspath(project_root)
     assert f"Bash(git -C {root} merge *)" in argv and f"Bash(git -C {root} branch -d *)" in argv
-    assert not any(sprintrun.item_worktree(project_root, run_id) in arg for arg in argv[:-1])
+    assert not any(str(worktrees.run_worktree_path(project_root, run_id)) in arg for arg in argv[:-1])
 
 
 def test_an_item_session_gets_the_rules_of_its_worktree_and_the_closing_session_those_of_the_project_root_only(
@@ -623,7 +623,7 @@ def test_the_runner_reads_the_sprint_afresh_so_a_cached_listing_cannot_make_it_p
             ["checkout", "-q", "-"],
             ["merge", "-q", "--no-ff", "-m", f"feat: A ({item})", f"item/{item}"],
         ):
-            git(sprintrun.item_worktree(project_root, run_id), *step)  # items are merged in the sprint worktree
+            git(worktrees.run_worktree_path(project_root, run_id), *step)  # items are merged in the sprint worktree
         out_of_band.update_item(item, state="done")
         return 0
 
@@ -808,7 +808,7 @@ def _write_marker(project_root, run_id, pid, item, head_before=None, **extra):
     worktree gets that worktree's head as `sprint_head_before`, which its marker always has.
     """
     head_before = head_before or _git_output(project_root, "rev-parse", "HEAD")
-    sprint_worktree = Path(sprintrun.item_worktree(project_root, run_id))
+    sprint_worktree = worktrees.run_worktree_path(project_root, run_id)
     if sprint_worktree.is_dir():
         extra = {"sprint_head_before": _git_output(sprint_worktree, "rev-parse", "HEAD"), **extra}
     marker = _marker_path(project_root, run_id)
