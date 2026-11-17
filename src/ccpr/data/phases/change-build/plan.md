@@ -26,16 +26,25 @@ Orchestrator, once the plan comes back:
 
 1. Show the plan to the human. It is not committed and no file is written
    for it.
-2. Stop for the human as the project's `companion_level` says
-   (`ccpr.config.yml`); this step has no stop rule of its own. With no open
-   decision and companion level `exceptions` the run continues without a
+2. The step always stops for the human, whatever the companion level, in two
+   cases: the plan lists an open decision, or the plan says an acceptance
+   criterion cannot be met within the item's scope. Otherwise stop for the
+   human as the project's `companion_level` says (`ccpr.config.yml`). With no
+   open decision and companion level `exceptions` the run continues without a
    prompt.
 3. An open decision is always put to the human before `build`, whatever the
    companion level. The orchestrator hands the plan, with any change the human
    made to it and the answers to its open decisions, to `build` in its
    briefing.
-4. In a session without a human (unattended), an open decision is not
-   guessed: record the question and its recommendation on the item with
-   `ccpr item note <id> "<question>"`, do not mark this step done and stop. The
-   run stays open at `plan` until a human answers.
-5. Mark the step done with `ccpr step done plan`.
+4. A criterion that cannot be met within the item's scope is shown to the
+   human with the criterion and the reason, and the human is asked whether the
+   run continues without it. The human's answer goes into the `build`
+   briefing like the answers to open decisions.
+5. A session in which no human can answer a question, such as a headless
+   `claude -p` session, is unattended. In it an open decision is not guessed:
+   record each open decision and each criterion that cannot be met as its own
+   `ccpr item note <id> "<question>"`, one note per decision, with that
+   decision's options and recommendation, so that no note exceeds the item
+   note limit of 2000 characters; do not mark this step done and stop. The run
+   stays open at `plan` until a human answers.
+6. Mark the step done with `ccpr step done plan`.

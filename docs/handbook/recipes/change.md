@@ -53,16 +53,25 @@ makes no commit. The plan says which acceptance criteria the run meets, what
 changes, what deliberately stays as it is, and every open decision, each with
 your options and a recommendation.
 
-The orchestrator shows you the plan. Nothing is committed for it. Whether it
-then stops for you follows the project's `companion_level`; the step has no
-stop rule of its own. With no open decision and the level `exceptions`, the run
-continues without a prompt.
+The orchestrator shows you the plan. Nothing is committed for it. It always
+stops for you, whatever the companion level, on an open decision or on an
+acceptance criterion that cannot be met within the item's scope. Otherwise the
+project's `companion_level` decides whether it stops. With no open decision and
+the level `exceptions`, the run continues without a prompt.
 
-An open decision is always put to you before `build` starts. The orchestrator
-hands the plan, with any change you made to it and your answers to its open
-decisions, to `build` in its briefing. In a session without a human, such as an
-unattended run, an open decision is not guessed: the orchestrator records the
-question on the item with `ccpr item note` and stops. The run waits at `plan`.
+An open decision is always put to you before `build` starts. For a criterion
+that cannot be met, the orchestrator shows you which one and why and asks
+whether the run continues without it. Your answer goes into the `build`
+briefing like your answers to open decisions. The orchestrator hands the plan,
+with any change you made to it and your answers to its open decisions, to
+`build` in its briefing.
+
+A session in which no human can answer a question, such as a headless
+`claude -p` session, counts as unattended. In an unattended session an open
+decision is not guessed: the orchestrator records each such decision and each
+criterion that cannot be met as its own note on the item with `ccpr item note`
+and stops, so no note exceeds the limit of 2000 characters. The run waits at
+`plan`.
 
 ## The build
 

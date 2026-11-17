@@ -27,6 +27,7 @@ FIX_IMPLEMENT = PHASES / "fix" / "implement.md"
 FIX_MANIFEST = PHASES / "fix" / "manifest.md"
 HANDBOOK = ROOT / "docs" / "handbook" / "recipes" / "change.md"
 HANDBOOK_BUGFIX = ROOT / "docs" / "handbook" / "recipes" / "bugfix.md"
+BRIEF = DATA / "orchestrator" / "BRIEF.md"
 HANDBOOK_INDEX = ROOT / "docs" / "handbook" / "README.md"
 HANDBOOK_STORAGE = ROOT / "docs" / "handbook" / "storage.md"
 README = ROOT / "README.md"
@@ -88,16 +89,32 @@ PINS = [
     (PLAN, "**What stays.** What you deliberately leave as it is, although it lies near the change."),
     (PLAN, "each with the options, what each means and your recommendation."),
     (PLAN, "1. Show the plan to the human. It is not committed and no file is written for it."),
-    (PLAN, "Stop for the human as the project's `companion_level` says"),
-    (PLAN, "this step has no stop rule of its own."),
+    (PLAN, "The step always stops for the human, whatever the companion level, in two cases:"),
+    (
+        PLAN,
+        "the plan lists an open decision, or the plan says an acceptance criterion cannot be met within the item's scope.",
+    ),
+    (PLAN, "Otherwise stop for the human as the project's `companion_level` says (`ccpr.config.yml`)."),
+    (
+        PLAN,
+        "A criterion that cannot be met within the item's scope is shown to the human with the criterion and the reason,",
+    ),
+    (PLAN, "and the human is asked whether the run continues without it."),
+    (PLAN, "The human's answer goes into the `build` briefing like the answers to open decisions."),
     (PLAN, "With no open decision and companion level `exceptions` the run continues without a prompt."),
     (PLAN, "An open decision is always put to the human before `build`, whatever the companion level."),
     (PLAN, "The orchestrator hands the plan,"),
     (PLAN, "with any change the human made to it and the answers to its open decisions,"),
     (PLAN, "to `build` in its briefing."),
-    (PLAN, "In a session without a human (unattended), an open decision is not guessed:"),
-    (PLAN, "record the question and its recommendation on the item with"),
-    (PLAN, '`ccpr item note <id> "<question>"`, do not mark this step done and stop.'),
+    (PLAN, "A session in which no human can answer a question, such as a headless `claude -p` session, is unattended."),
+    (PLAN, "In it an open decision is not guessed:"),
+    (
+        PLAN,
+        'record each open decision and each criterion that cannot be met as its own `ccpr item note <id> "<question>"`,',
+    ),
+    (PLAN, "one note per decision, with that decision's options and recommendation,"),
+    (PLAN, "so that no note exceeds the item note limit of 2000 characters;"),
+    (PLAN, "do not mark this step done and stop."),
     (PLAN, "The run stays open at `plan` until a human answers."),
     (PLAN, "Mark the step done with `ccpr step done plan`."),
     (PLAN, "Read the code the item touches, so the plan rests on what is there."),
@@ -105,7 +122,6 @@ PINS = [
     (PLAN, "The files, behaviours and tests this run changes, and how you will build it test-first."),
     (PLAN, "**Open decisions.** Every decision the item does not make and the build needs,"),
     (PLAN, 'Write "none" if there is no open decision.'),
-    (PLAN, "(`ccpr.config.yml`);"),
     # build step text
     (BUILD, "Build what the agreed plan says."),
     (BUILD, "the `plan` step's result with"),
@@ -195,7 +211,6 @@ PINS = [
         "The plan says which acceptance criteria the run meets, what changes, what deliberately stays as it is,",
     ),
     (HANDBOOK, "and every open decision, each with your options and a recommendation."),
-    (HANDBOOK, "Whether it then stops for you follows the project's `companion_level`;"),
     (HANDBOOK, "The orchestrator hands the plan,"),
     (HANDBOOK, "with any change you made to it and your answers to its open decisions,"),
     (HANDBOOK, "to `build` in its briefing."),
@@ -208,10 +223,27 @@ PINS = [
     (HANDBOOK, "The first step of `change-build` is `plan`."),
     (HANDBOOK, "It writes no file and makes no commit."),
     (HANDBOOK, "The orchestrator shows you the plan. Nothing is committed for it."),
-    (HANDBOOK, "the step has no stop rule of its own."),
+    (HANDBOOK, "It always stops for you, whatever the companion level, on an open decision"),
+    (HANDBOOK, "or on an acceptance criterion that cannot be met within the item's scope."),
+    (HANDBOOK, "Otherwise the project's `companion_level` decides whether it stops."),
     (HANDBOOK, "With no open decision and the level `exceptions`, the run continues without a prompt."),
     (HANDBOOK, "An open decision is always put to you before `build` starts."),
-    (HANDBOOK, "the orchestrator records the question on the item with `ccpr item note` and stops."),
+    (
+        HANDBOOK,
+        "the orchestrator records each such decision and each criterion that cannot be met as its own note on the item",
+    ),
+    (HANDBOOK, "with `ccpr item note` and stops,"),
+    (HANDBOOK, "so no note exceeds the limit of 2000 characters."),
+    (
+        HANDBOOK,
+        "For a criterion that cannot be met, the orchestrator shows you which one and why"
+        " and asks whether the run continues without it.",
+    ),
+    (HANDBOOK, "Your answer goes into the `build` briefing like your answers to open decisions."),
+    (
+        HANDBOOK,
+        "A session in which no human can answer a question, such as a headless `claude -p` session, counts as unattended.",
+    ),
     (HANDBOOK, "The run waits at `plan`."),
     (
         HANDBOOK,
@@ -342,7 +374,10 @@ PINS = [
     (HANDBOOK, "your session stays in the main checkout."),
     (HANDBOOK, "Set `commands.tests` and `commands.lint` in `ccpr.config.yml` first:"),
     (HANDBOOK, "the `change-build` gate and the definition of done run both."),
-    (HANDBOOK, "In a session without a human, such as an unattended run, an open decision is not guessed:"),
+    (HANDBOOK, "In an unattended session an open decision is not guessed:"),
+    (BRIEF, "a manual exit criterion, the third consecutive gate-attempt failure"),
+    (BRIEF, "any run handoff recommendation, and, in a `change` run,"),
+    (BRIEF, "an open decision or an acceptance criterion that cannot be met in scope, returned by the `plan` step."),
     (HANDBOOK, "a failing test, then the change, then a refactoring inside what was just touched,"),
     (HANDBOOK, "one commit per cycle with the item id in the body."),
     (HANDBOOK, "The gate re-runs `commands.tests` and `commands.lint`."),

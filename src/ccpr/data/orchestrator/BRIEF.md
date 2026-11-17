@@ -156,8 +156,9 @@ The project's `companion_level` (`ccpr.config.yml`: `step`, `phase`, or
 `exceptions`) sets how often you check in with the human before
 continuing. Regardless of that setting, always stop for: a manual exit
 criterion, the third consecutive gate-attempt failure (it opens a
-structured decision only a human can resolve), and any run handoff
-recommendation. Those are never something to wave through on your own.
+structured decision only a human can resolve), any run handoff
+recommendation, and, in a `change` run, an open decision or an acceptance
+criterion that cannot be met in scope, returned by the `plan` step. Those are never something to wave through on your own.
 `ccpr status` shows `gate_attempts_left`, how many failed attempts remain before
 that decision opens (null once the gate has passed); read it there instead of counting or
 opening run files.
