@@ -1415,7 +1415,7 @@ def test_regulatory_pack_criterion_applies_only_to_matching_tags(project, ccpr_r
         "---\n"
         "# GDPR\n"
     )
-    source = Source("ccpr", "ccpr")
+    source = Source("ccpr", "ccpr", ccpr_root)
     tagged = _manifest("tagged", tags=["data-handling"])
     untagged = _manifest("untagged", tags=["other"])
     resolution_tagged = _resolution("pb", ["tagged"], {"tagged": tagged}, source=source)
@@ -1439,7 +1439,7 @@ def test_regulatory_pack_name_rejects_a_traversal_reaching_a_sibling_file(projec
     outside = ccpr_root / "outside-secret.md"
     outside.write_text("---\nid: secret\ntitle: Secret\ncriteria: []\n---\n# Secret\n")
 
-    source = Source("ccpr", "ccpr")
+    source = Source("ccpr", "ccpr", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
     state = runs.start(resolution, "pb", project)
@@ -1449,7 +1449,7 @@ def test_regulatory_pack_name_rejects_a_traversal_reaching_a_sibling_file(projec
         evaluate_report(resolution, project, state.run, config)
 
 
-def test_regulatory_pack_name_rejects_an_absolute_looking_name(project, tmp_path):
+def test_regulatory_pack_name_rejects_an_absolute_looking_name(project, ccpr_root, tmp_path):
     # An absolute-looking pack name must not be able to discard
     # ccpr_root entirely and name an arbitrary file on disk.
     elsewhere = tmp_path / "elsewhere"
@@ -1457,7 +1457,7 @@ def test_regulatory_pack_name_rejects_an_absolute_looking_name(project, tmp_path
     absolute_target = elsewhere / "abs-secret.md"
     absolute_target.write_text("---\nid: secret\ntitle: Secret\ncriteria: []\n---\n# Secret\n")
 
-    source = Source("ccpr", "ccpr")
+    source = Source("ccpr", "ccpr", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
     state = runs.start(resolution, "pb", project)
@@ -1486,7 +1486,7 @@ def test_regulatory_pack_review_criterion_judge_in_team_is_an_error(project, ccp
         "---\n"
         "# GDPR\n"
     )
-    source = Source("ccpr", "ccpr")
+    source = Source("ccpr", "ccpr", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"], team=["qa", "dev"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
     state = runs.start(resolution, "pb", project)
@@ -1498,8 +1498,8 @@ def test_regulatory_pack_review_criterion_judge_in_team_is_an_error(project, ccp
     assert result.status == "error"
 
 
-def test_unknown_regulatory_pack_name_is_an_error(project):
-    source = Source("ccpr", "ccpr")
+def test_unknown_regulatory_pack_name_is_an_error(project, ccpr_root):
+    source = Source("ccpr", "ccpr", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
     state = runs.start(resolution, "pb", project)
@@ -1715,12 +1715,12 @@ def test_pass_with_conditions_tolerates_a_recorded_outcome_when_the_phase_has_no
     assert final.last_gate.verdict == "passed_with_conditions"
 
 
-def test_regulatory_criteria_with_no_ccpr_source_is_a_clean_engine_error(project):
+def test_regulatory_criteria_with_no_ccpr_source_is_a_clean_engine_error(project, ccpr_root):
     """`_ccpr_root()` returns `None` when `resolution.sources` has no
     `"ccpr"`-kind entry -- must not crash trying to read `.root` off a
     source `next()` never found.
     """
-    source = Source("shared", "shared")
+    source = Source("shared", "shared", ccpr_root)
     manifest = _manifest("build", tags=["data-handling"])
     resolution = _resolution("pb", ["build"], {"build": manifest}, source=source)
     state = runs.start(resolution, "pb", project)
@@ -3652,7 +3652,7 @@ def test_list_criteria_names_the_regulatory_pack_ids(project, ccpr_root, monkeyp
         "      type: manual\n      check: personal data processing is documented\n---\n# GDPR\n"
     )
     manifest = _manifest("tagged", tags=["data-handling"])
-    resolution = _resolution("pb", ["tagged"], {"tagged": manifest}, source=Source("ccpr", "ccpr"))
+    resolution = _resolution("pb", ["tagged"], {"tagged": manifest}, source=Source("ccpr", "ccpr", ccpr_root))
     state = runs.start(resolution, "pb", project)
     _refuse_to_run_any_criterion(monkeypatch)
 
