@@ -459,9 +459,9 @@ def recheck_unclean_end(project_root, marker, marker_path, start_branch, sprint,
     post-session checks: run them now over `head_before..HEAD`, with the checkout
     required to be on the marker's `start_branch` (the current branch for a marker
     of an older version, which has none). For a sprint in its own worktree
-    (`sprint_worktree`) the marker must carry `sprint_head_before` -- no release wrote a marker of that layout
-    without it -- and the sprint worktree is checked over `sprint_head_before..HEAD` too. Clean: remove the marker
-    and go on. Not clean, or the marker's item cannot be read:
+    (`sprint_worktree`) the marker must carry `sprint_head_before`, without which
+    the re-check refuses, and the sprint worktree is checked over
+    `sprint_head_before..HEAD` too. Clean: remove the marker and go on. Not clean, or the marker's item cannot be read:
     `RunnerRefusedError`, the marker stays. As after a live session, an item that
     left `sprint` is not held to the done-means-merged check.
     """
