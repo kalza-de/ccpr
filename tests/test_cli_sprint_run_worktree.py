@@ -1,7 +1,7 @@
 """`ccpr sprint run` for a sprint that lives in its own worktree (`sprint_worktree: true` in the run file): the
 runner checks the main checkout (on `sprint_base`) and the sprint worktree (on `sprint/<name>`), and looks for the
-merge of a finished item in the sprint worktree. A sprint checked out in the main checkout keeps the behaviour of
-`test_cli_sprint_run.py`.
+merge of a finished item in the sprint worktree. A sprint checked out in the main checkout keeps its behaviour;
+the tests of that layout are the ones in this file built on `_legacy_project`.
 """
 
 import json
