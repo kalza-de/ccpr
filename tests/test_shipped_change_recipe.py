@@ -128,35 +128,65 @@ PINS = [
     (TRIAGE_MANIFEST, "each with a recommendation; `bugfix` has no `plan` step, so triage is where they are reported."),
     # bugfix triage: open decisions are put to the human
     (REPRODUCE, "Orchestrator, before this step is marked done:"),
-    (REPRODUCE, "when the note's Classification is `bug` and its `Open Decisions` section lists at least one decision,"),
-    (REPRODUCE, "put every listed decision to the human, whatever the project's `companion_level` (`ccpr.config.yml`)."),
+    (
+        REPRODUCE,
+        "when the note's Classification is `bug` and its `Open Decisions` section lists at least one decision,",
+    ),
+    (
+        REPRODUCE,
+        "put every listed decision to the human, whatever the project's `companion_level` (`ccpr.config.yml`).",
+    ),
     (REPRODUCE, "Write the answers into the note under a section `## Human Decisions` after `## Open Decisions`:"),
     (REPRODUCE, "per decision the question, the human's answer and the date."),
     (REPRODUCE, "Then mark the step done; `ccpr step done` commits the note with the answers,"),
     (REPRODUCE, "so the triage gate's judge and the fix step see them."),
     (REPRODUCE, "With `none` there is nothing to ask and no `Human Decisions` section is written."),
     (REPRODUCE, "In a session without a human (unattended), an open decision is not guessed:"),
-    (REPRODUCE, 'if the run has a work item, record the question and its recommendation on it with `ccpr item note <id> "<question>"`;'),
+    (
+        REPRODUCE,
+        'if the run has a work item, record the question and its recommendation on it with `ccpr item note <id> "<question>"`;',
+    ),
     (REPRODUCE, "with or without a work item, do not mark this step done and stop."),
     (REPRODUCE, "The run stays open at `triage` until a human answers."),
-    (REPRODUCE, "- **`bug`**: the run continues to `fix` once every open decision the note lists is answered in `Human Decisions`."),
-    (REPRODUCE, "## Human Decisions [The orchestrator fills this with the human's answers; the debugger leaves this section out.]"),
+    (
+        REPRODUCE,
+        "- **`bug`**: the run continues to `fix` once every open decision the note lists is answered in `Human Decisions`.",
+    ),
+    (
+        REPRODUCE,
+        "## Human Decisions [The orchestrator fills this with the human's answers; the debugger leaves this section out.]",
+    ),
     (REPRODUCE, "Orchestrator: once this step is marked done, record the classification"),
-    (TRIAGE_MANIFEST, "The orchestrator puts them to the human before the step is done and records the answers in the note's `Human Decisions` section."),
+    (
+        TRIAGE_MANIFEST,
+        "The orchestrator puts them to the human before the step is done and records the answers in the note's `Human Decisions` section.",
+    ),
     # bugfix fix: the developer builds on the human's answers
-    (FIX_IMPLEMENT, "for the root cause and reproduction steps triage already established, and for its `Open Decisions` and `Human Decisions` sections."),
+    (
+        FIX_IMPLEMENT,
+        "for the root cause and reproduction steps triage already established, and for its `Open Decisions` and `Human Decisions` sections.",
+    ),
     (FIX_IMPLEMENT, "Build what the human's answers in `Human Decisions` say."),
     (FIX_IMPLEMENT, "Do not settle a listed open decision alone:"),
     (FIX_IMPLEMENT, "if a decision listed under `Open Decisions` has no answer in `Human Decisions`,"),
     (FIX_IMPLEMENT, "or the fix needs a decision the note does not list, stop and say so."),
     (FIX_MANIFEST, "The fix builds on the human's answers in the triage note's `Human Decisions` section."),
     # bugfix handbook: open decisions
-    (HANDBOOK_BUGFIX, "The orchestrator always puts these open decisions to you before `fix`, whatever the companion level."),
+    (
+        HANDBOOK_BUGFIX,
+        "The orchestrator always puts these open decisions to you before `fix`, whatever the companion level.",
+    ),
     (HANDBOOK_BUGFIX, "It writes your answers into the note under `Human Decisions`."),
-    (HANDBOOK_BUGFIX, "In a session without a human the run waits at `triage`, and the orchestrator notes the question on the work item, if there is one."),
+    (
+        HANDBOOK_BUGFIX,
+        "In a session without a human the run waits at `triage`, and the orchestrator notes the question on the work item, if there is one.",
+    ),
     (HANDBOOK_BUGFIX, "The fix builds on your answers in `Human Decisions`."),
     (HANDBOOK_BUGFIX, "The developer does not decide a listed open decision alone:"),
-    (HANDBOOK_BUGFIX, "it stops and says so when a listed decision has no answer or the fix needs a decision the note does not list."),
+    (
+        HANDBOOK_BUGFIX,
+        "it stops and says so when a listed decision has no answer or the fix needs a decision the note does not list.",
+    ),
     # handbook page
     (HANDBOOK, "| `change-build` | `senior-developer`: step `plan`, then step `build` | `qa-tester` |"),
     (HANDBOOK, "The `senior-developer` reads the work item and the code it touches and returns a plan."),
