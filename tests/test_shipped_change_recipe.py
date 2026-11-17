@@ -213,7 +213,10 @@ PINS = [
     (HANDBOOK, "An open decision is always put to you before `build` starts."),
     (HANDBOOK, "the orchestrator records the question on the item with `ccpr item note` and stops."),
     (HANDBOOK, "The run waits at `plan`."),
-    (HANDBOOK, "The reviewer also checks, in `change` as in `bugfix`, whether the texts that describe the changed behaviour"),
+    (
+        HANDBOOK,
+        "The reviewer also checks, in `change` as in `bugfix`, whether the texts that describe the changed behaviour",
+    ),
     (HANDBOOK, "(orchestrator brief, handbook, step texts) were updated in the run;"),
     (HANDBOOK, "a text left describing the old behaviour is a finding."),
     (HANDBOOK, "The work item is required and must be a story or a task."),
