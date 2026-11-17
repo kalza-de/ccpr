@@ -75,7 +75,7 @@ def test_a_phase_exit_command_runs_in_the_sprint_worktree(project):
     result = _result(resolution, project, state.run, "exit[0]", _config(where=PRINT_CWD))
 
     assert result.status == "pass", result.detail
-    assert result.detail.splitlines()[1] == str(_wt(project, state.run).resolve())
+    assert result.detail.splitlines()[2] == str(_wt(project, state.run).resolve())
 
 
 def test_a_phase_exit_command_of_a_run_without_a_started_sprint_runs_in_the_main_checkout(project):
@@ -83,7 +83,7 @@ def test_a_phase_exit_command_of_a_run_without_a_started_sprint_runs_in_the_main
 
     result = _result(resolution, project, state.run, "exit[0]", _config(where=PRINT_CWD))
 
-    assert result.detail.splitlines()[1] == str(project.resolve())
+    assert result.detail.splitlines()[2] == str(project.resolve())
 
 
 # -- fresh_head ------------------------------------------------------------------------------------------------------

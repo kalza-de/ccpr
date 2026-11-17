@@ -1843,7 +1843,10 @@ def test_evaluate_command_criterion_reports_the_full_criterion_result(project, c
 
     report = evaluate_report(resolution, project, state.run, _config(commands={"ok": "true"}))
 
-    assert report.criteria[0] == gate.CriterionResult("exit[0]", "command", "pass", detail="exit 0")
+    log = gitops.common_dir(project) / "ccpr" / "gate" / state.run / "exit_0_.log"
+    assert report.criteria[0] == gate.CriterionResult(
+        "exit[0]", "command", "pass", detail=f"exit 0\nfull output: {log}"
+    )
 
 
 def test_evaluate_review_criterion_reports_the_full_criterion_result(project, ccpr_root):

@@ -433,7 +433,7 @@ def test_unchanged_of_a_run_without_a_worktree_is_judged_as_before(project):
 
 def _printed_cwd(result):
     assert result.status == "pass", result.detail
-    return Path(result.detail.splitlines()[1]).resolve()
+    return Path(result.detail.splitlines()[2]).resolve()
 
 
 def test_a_phase_exit_command_runs_in_the_worktree(project):
