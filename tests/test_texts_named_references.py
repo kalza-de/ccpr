@@ -48,7 +48,10 @@ NAMED_REFERENCES = [
         "phases/triage/reproduce.md",
         '- "Do not implement a fix here. Triage reproduces, diagnoses and classifies; the `implement` step of the `fix` phase is where the actual change happens, in a later phase, by a different agent."',
     ),
-    ("recipes/bugfix.md", "(see the manifest of the `triage` phase): `bug` continues to `fix`; both"),
+    (
+        "recipes/bugfix.md",
+        "(see the manifest of the `triage` phase): `bug` continues to `fix` once the open decisions of the triage note are answered; both",
+    ),
     ("recipes/inbox-triage.md", "(see the manifest of the `retro` phase)."),
     ("recipes/project-setup.md", "regulatory, ...). See the `ask` step of the `setup` phase for the exact list and"),
     ("recipes/project-setup.md", "see the manifest of the `specialize` phase."),

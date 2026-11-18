@@ -569,16 +569,15 @@ def test_the_way_out_of_a_merge_conflict_at_close_works_through_the_cli_from_the
     run_id = reach_dod(root)
     commit_file(_wt(root, run_id), "shared.txt", "run side\n")
     commit_file(root, "shared.txt", "main side\n")  # the race `landed` cannot see: moved after its check
-    use_copy_data(monkeypatch, root)
-    monkeypatch.setattr(landing, "not_landed_reason", lambda project_root, run_state: None)
-
-    code = cli.main(["gate", "--project", str(root)])
+    with monkeypatch.context() as patched:
+        use_copy_data(patched, root)
+        patched.setattr(landing, "not_landed_reason", lambda project_root, run_state: None)
+        code = cli.main(["gate", "--project", str(root)])
 
     err = capsys.readouterr().err
     assert code == 1 and "conflicts in shared.txt" in err
     land_command, gate_command = [c for c in way_out_commands(err) if c.startswith("ccpr ")]
     assert (land_command, gate_command) == ("ccpr runs land", "ccpr gate")
-    monkeypatch.undo()
     conflicted = run_ccpr(root, *land_command.split()[1:])
     assert conflicted.returncode == 1
     (_wt(root, run_id) / "shared.txt").write_text("resolved\n", encoding="utf-8")

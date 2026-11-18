@@ -192,6 +192,26 @@ def test_a_failing_file_write_keeps_the_status_and_says_the_output_was_not_kept(
     assert FULL_OUTPUT_PREFIX not in result.detail
 
 
+@pytest.mark.parametrize("command", ["true", "false"])
+def test_a_git_error_naming_the_common_dir_keeps_the_status_and_says_the_output_was_not_kept(
+    project, monkeypatch, command
+):
+    resolution = _resolution()
+    state = runs.start(resolution, "pb", project)
+
+    def _boom(*_args):
+        raise gitops.GitError("git rev-parse --git-common-dir failed: boom")
+
+    monkeypatch.setattr(gate, "_keep_full_output", _boom)
+    report = evaluate_report(resolution, project, state.run, _config(command))
+
+    result = report.criteria[0]
+    assert result.status == ("pass" if command == "true" else "fail")
+    assert result.detail.splitlines()[0] == f"exit {0 if command == 'true' else 1}"
+    assert result.detail.splitlines()[1].startswith("full output not kept: ")
+    assert FULL_OUTPUT_PREFIX not in result.detail
+
+
 def test_a_command_that_cannot_run_writes_no_file_and_keeps_its_detail(project):
     _state, result = _first_result(project, "this-binary-does-not-exist-anywhere-really")
 

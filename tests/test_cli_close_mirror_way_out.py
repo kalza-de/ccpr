@@ -45,13 +45,13 @@ def _closed(root, run_id):
     return "status: closed" in (root / ".ccpr-state" / "runs" / f"{run_id}.md").read_text(encoding="utf-8")
 
 
-def _with_a_failing_tracker(monkeypatch, root, argv, capsys):
-    use_copy_data(monkeypatch, root)
+def _with_a_failing_tracker(patched, root, argv, capsys):
+    use_copy_data(patched, root)
 
     def tracker_down(self, item_id, state):
         raise WorkItemError("tracker down")
 
-    monkeypatch.setattr(FilesWorkItemProvider, "set_state", tracker_down)
+    patched.setattr(FilesWorkItemProvider, "set_state", tracker_down)
     code = cli.main([*argv, "--project", str(root)])
     return code, capsys.readouterr().err
 
@@ -77,12 +77,12 @@ def test_the_item_set_body_file_command_of_the_message_runs_through_the_cli_and_
 ):
     root, _run_id, item = _at_dod(tmp_path, "true", body="- [ ] one\n- [ ] two\n")
     assert "- [ ] one" in _item_body(root, item)
-    _code, err = _with_a_failing_tracker(monkeypatch, root, ["gate"], capsys)
+    with monkeypatch.context() as patched:
+        _code, err = _with_a_failing_tracker(patched, root, ["gate"], capsys)
     command = [part for part in err.split("`") if part.startswith("ccpr item set ") and "--body-file" in part][0]
     ticked = tmp_path / "ticked.md"
     ticked.write_text(_item_body(root, item).replace("- [ ]", "- [x]"), encoding="utf-8")
     argv = [str(ticked) if part == "<file>" else part for part in shlex.split(command)[1:]]
-    monkeypatch.undo()  # the subprocess below is a fresh process; nothing patched reaches it
 
     result = run_ccpr(root, *argv)
 
@@ -162,7 +162,6 @@ def test_the_item_note_command_of_a_kept_changing_close_note_runs_through_the_cl
     tmp_path, monkeypatch, capsys
 ):
     root, run_id, item = _at_dod(tmp_path, "true")
-    use_copy_data(monkeypatch, root)
     real_set_state, real_get_item = FilesWorkItemProvider.set_state, FilesWorkItemProvider.get_item
     racing = {"armed": False, "inside": False}
 
@@ -179,10 +178,11 @@ def test_the_item_note_command_of_a_kept_changing_close_note_runs_through_the_cl
             racing["inside"] = False
         return got
 
-    monkeypatch.setattr(FilesWorkItemProvider, "set_state", set_state)
-    monkeypatch.setattr(FilesWorkItemProvider, "get_item", get_item)
-
-    code = cli.main(["gate", "--project", str(root)])
+    with monkeypatch.context() as patched:
+        use_copy_data(patched, root)
+        patched.setattr(FilesWorkItemProvider, "set_state", set_state)
+        patched.setattr(FilesWorkItemProvider, "get_item", get_item)
+        code = cli.main(["gate", "--project", str(root)])
 
     err = capsys.readouterr().err
     assert code == 1
@@ -192,7 +192,6 @@ def test_the_item_note_command_of_a_kept_changing_close_note_runs_through_the_cl
     assert "fix the cause" not in err
     assert f"`ccpr item set {item} --body-file <file>`" in err
     command = [part for part in err.split("`") if part.startswith("ccpr item note ")][0]
-    monkeypatch.undo()  # the subprocess below is a fresh process; nothing patched reaches it
     result = run_ccpr(root, *shlex.split(command)[1:])
     assert result.returncode == 0, result.stderr
     body = json.loads(run_ccpr(root, "item", "show", item, "--json").stdout)["body"]
@@ -256,8 +255,8 @@ def _ended_by_outcome_with_a_failing_mirror(tmp_path, monkeypatch, capsys, reaso
     run_id = json.loads(run_ccpr(root, "runs", "start", "ends-by-outcome", "--work-item", item, "--json").stdout)["run"]
     assert run_ccpr(root, "step", "done", "investigate").returncode == 0
     assert run_ccpr(root, "outcome", "not_reproducible").returncode == 0
-    code, err = _with_a_failing_tracker(monkeypatch, root, ["gate-manual", "--judge", "exit[0]=pass"], capsys)
-    monkeypatch.undo()  # the commands below run in fresh processes; nothing patched reaches them
+    with monkeypatch.context() as patched:
+        code, err = _with_a_failing_tracker(patched, root, ["gate-manual", "--judge", "exit[0]=pass"], capsys)
     return root, run_id, item, code, err
 
 

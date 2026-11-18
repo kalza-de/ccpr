@@ -51,7 +51,8 @@ The first step of `change-build` is `plan`. The `senior-developer` reads the
 work item and the code it touches and returns a plan. It writes no file and
 makes no commit. The plan says which acceptance criteria the run meets, what
 changes, what deliberately stays as it is, and every open decision, each with
-your options and a recommendation.
+your options and a recommendation. The plan ends with an `Unmet criteria`
+line, a list of each criterion that cannot be met, or `all met`.
 
 The orchestrator shows you the plan. Nothing is committed for it. It always
 stops for you, whatever the companion level, on an open decision or on an
@@ -70,7 +71,8 @@ A session in which no human can answer a question, such as a headless
 `claude -p` session, counts as unattended. In an unattended session an open
 decision is not guessed: the orchestrator records each such decision and each
 criterion that cannot be met as its own note on the item with `ccpr item note`
-and stops, so no note exceeds the limit of 2000 characters. The run waits at
+and stops, each note is kept short, since an item note is limited to 2000
+characters. The run waits at
 `plan`.
 
 ## The build

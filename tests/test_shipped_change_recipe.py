@@ -85,6 +85,15 @@ PINS = [
     (PLAN, "Do not decide what the item leaves open"),
     (PLAN, "The criteria you will meet in this run."),
     (PLAN, "If one cannot be met within the item's scope, say so now rather than at the end."),
+    (
+        PLAN,
+        "End this part with **Unmet criteria:** a list of each criterion that cannot be met within the item's scope"
+        " with the reason, or `all met`.",
+    ),
+    (
+        PLAN,
+        "Read the `Unmet criteria` line of the plan; anything but `all met` counts as a criterion that cannot be met.",
+    ),
     (PLAN, "**What changes.**"),
     (PLAN, "**What stays.** What you deliberately leave as it is, although it lies near the change."),
     (PLAN, "each with the options, what each means and your recommendation."),
@@ -113,7 +122,7 @@ PINS = [
         'record each open decision and each criterion that cannot be met as its own `ccpr item note <id> "<question>"`,',
     ),
     (PLAN, "one note per decision, with that decision's options and recommendation,"),
-    (PLAN, "so that no note exceeds the item note limit of 2000 characters;"),
+    (PLAN, "each kept short (an item note is limited to 2000 characters);"),
     (PLAN, "do not mark this step done and stop."),
     (PLAN, "The run stays open at `plan` until a human answers."),
     (PLAN, "Mark the step done with `ccpr step done plan`."),
@@ -157,21 +166,29 @@ PINS = [
     (REPRODUCE, "Then mark the step done; `ccpr step done` commits the note with the answers,"),
     (REPRODUCE, "so the triage gate's judge and the fix step see them."),
     (REPRODUCE, "With `none` there is nothing to ask and no `Human Decisions` section is written."),
-    (REPRODUCE, "In a session without a human (unattended), an open decision is not guessed:"),
     (
         REPRODUCE,
-        'if the run has a work item, record the question and its recommendation on it with `ccpr item note <id> "<question>"`;',
+        "A session in which no human can answer a question, such as a headless `claude -p` session, is unattended.",
     ),
+    (REPRODUCE, "In it an open decision is not guessed:"),
+    (REPRODUCE, "if the run has a work item, record each open decision as its own"),
+    (REPRODUCE, '`ccpr item note <id> "<question>"`, one note per decision,'),
+    (REPRODUCE, "with that decision's options and recommendation,"),
+    (REPRODUCE, "each kept short (an item note is limited to 2000 characters);"),
     (REPRODUCE, "with or without a work item, do not mark this step done and stop."),
     (REPRODUCE, "The run stays open at `triage` until a human answers."),
     (
         REPRODUCE,
         "- **`bug`**: the run continues to `fix` once every open decision the note lists is answered in `Human Decisions`.",
     ),
+    (REPRODUCE, "The template has no `Human Decisions` section; the orchestrator adds it."),
     (
         REPRODUCE,
-        "## Human Decisions [The orchestrator fills this with the human's answers; the debugger leaves this section out.]",
+        "If the triage gate fails and the note is rewritten, ask the human again for every decision whose options or recommendation changed or that is new,",
     ),
+    (REPRODUCE, "and replace its answer under `Human Decisions`;"),
+    (REPRODUCE, "an answer to a decision that is unchanged stays."),
+    (REPRODUCE, "the answer to a decision the rewritten note no longer lists is removed."),
     (REPRODUCE, "Orchestrator: once this step is marked done, record the classification"),
     (
         TRIAGE_MANIFEST,
@@ -195,7 +212,11 @@ PINS = [
     (HANDBOOK_BUGFIX, "It writes your answers into the note under `Human Decisions`."),
     (
         HANDBOOK_BUGFIX,
-        "In a session without a human the run waits at `triage`, and the orchestrator notes the question on the work item, if there is one.",
+        "In a session without a human the run waits at `triage`, and the orchestrator notes each open decision on the work item, if there is one, one note per decision.",
+    ),
+    (
+        HANDBOOK_BUGFIX,
+        "| `bug` | Reproducible, a real defect | the run continues with `fix` once every open decision the note lists is answered |",
     ),
     (HANDBOOK_BUGFIX, "The fix builds on your answers in `Human Decisions`."),
     (HANDBOOK_BUGFIX, "The developer does not decide a listed open decision alone:"),
@@ -233,7 +254,11 @@ PINS = [
         "the orchestrator records each such decision and each criterion that cannot be met as its own note on the item",
     ),
     (HANDBOOK, "with `ccpr item note` and stops,"),
-    (HANDBOOK, "so no note exceeds the limit of 2000 characters."),
+    (HANDBOOK, "each note is kept short, since an item note is limited to 2000 characters."),
+    (
+        HANDBOOK,
+        "The plan ends with an `Unmet criteria` line, a list of each criterion that cannot be met, or `all met`.",
+    ),
     (
         HANDBOOK,
         "For a criterion that cannot be met, the orchestrator shows you which one and why"
@@ -377,7 +402,9 @@ PINS = [
     (HANDBOOK, "In an unattended session an open decision is not guessed:"),
     (BRIEF, "a manual exit criterion, the third consecutive gate-attempt failure"),
     (BRIEF, "any run handoff recommendation, and, in a `change` run,"),
-    (BRIEF, "an open decision or an acceptance criterion that cannot be met in scope, returned by the `plan` step."),
+    (BRIEF, "an open decision or an acceptance criterion that cannot be met in scope, returned by the `plan` step,"),
+    (BRIEF, "and, in a `bugfix` run, an open decision listed in the triage note."),
+    (BRIEF, "Those are never something to wave through on your own."),
     (HANDBOOK, "a failing test, then the change, then a refactoring inside what was just touched,"),
     (HANDBOOK, "one commit per cycle with the item id in the body."),
     (HANDBOOK, "The gate re-runs `commands.tests` and `commands.lint`."),
@@ -418,6 +445,12 @@ def test_the_text_says(path, sentence):
     assert sentence in _flat(path)
 
 
+@pytest.mark.parametrize("path", [PLAN, HANDBOOK], ids=["plan", "handbook"])
+@pytest.mark.parametrize("claim", ["so no note exceeds", "so that no note exceeds"])
+def test_no_text_claims_that_one_note_per_decision_fits_the_limit(path, claim):
+    assert claim not in _flat(path)
+
+
 def test_the_unattended_stop_is_in_the_orchestrator_part_not_the_agent_constraints():
     constraints = " ".join(_frontmatter(PLAN)["constraints"])
 
@@ -434,3 +467,12 @@ def test_the_fix_step_constraints_forbid_settling_an_open_decision_alone():
     assert "-triage.md answers; if a decision listed under `Open Decisions` has no answer there," in constraints
     assert "the fix needs a decision the note does not list" in constraints
     assert "stop and say so" in constraints
+
+
+def test_the_triage_note_template_has_no_human_decisions_section():
+    text = REPRODUCE.read_text(encoding="utf-8")
+    template = re.search(r"```markdown\n(.*?)\n   ```", text, re.DOTALL)
+
+    assert template is not None
+    assert "## Open Decisions" in template.group(1)
+    assert "## Human Decisions" not in template.group(1)

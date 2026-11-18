@@ -1136,18 +1136,18 @@ def test_pass_with_conditions_at_dod_scope_names_the_linked_items_when_the_close
             raise failure
         return real_commit_only(repo_root, path, message)
 
-    monkeypatch.setattr(runs.gitops, "commit_only", _boom)
-
-    with pytest.raises(gate.PassWithConditionsRunNotClosedError) as excinfo:
-        gate.decide(
-            resolution,
-            project,
-            state.run,
-            decision.id,
-            "pass-with-conditions",
-            items=[_open_item(project)],
-            config=config_fail,
-        )
+    with monkeypatch.context() as patched:
+        patched.setattr(runs.gitops, "commit_only", _boom)
+        with pytest.raises(gate.PassWithConditionsRunNotClosedError) as excinfo:
+            gate.decide(
+                resolution,
+                project,
+                state.run,
+                decision.id,
+                "pass-with-conditions",
+                items=[_open_item(project)],
+                config=config_fail,
+            )
 
     updated = runs.load_run(project, state.run)
     assert updated.status == "open"
@@ -1160,7 +1160,6 @@ def test_pass_with_conditions_at_dod_scope_names_the_linked_items_when_the_close
     # Recover: fix the underlying problem
     # and the DoD criterion for real, then retry with an ordinary
     # gate call -- never another pass-with-conditions for this decision.
-    monkeypatch.undo()
     config_pass = _config(commands={"checks": "true"})
     report = record_verdict(resolution, project, state.run, config_pass, judgements={})
 

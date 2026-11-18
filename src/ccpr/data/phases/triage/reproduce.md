@@ -51,13 +51,12 @@ Reproduce, diagnose the root cause of, and classify the reported bug.
    [Each decision the fix needs and nobody made, with its options and your
    recommendation, or `none`.]
 
-   ## Human Decisions
-   [The orchestrator fills this with the human's answers; the debugger leaves this section out.]
-
    ## Classification
    [`bug` | `change_request` | `not_reproducible`, with a one-sentence
    justification.]
    ```
+
+   The template has no `Human Decisions` section; the orchestrator adds it.
 
 Orchestrator, before this step is marked done: when the note's
 Classification is `bug` and its `Open Decisions` section lists at least one decision,
@@ -68,10 +67,18 @@ per decision the question, the human's answer and the date.
 Then mark the step done; `ccpr step done` commits the note with the answers,
 so the triage gate's judge and the fix step see them.
 With `none` there is nothing to ask and no `Human Decisions` section is written.
+If the triage gate fails and the note is rewritten, ask the human again for every decision
+whose options or recommendation changed or that is new,
+and replace its answer under `Human Decisions`;
+an answer to a decision that is unchanged stays.
+the answer to a decision the rewritten note no longer lists is removed.
 
-In a session without a human (unattended), an open decision is not guessed:
-if the run has a work item, record the question and its recommendation on it with
-`ccpr item note <id> "<question>"`;
+A session in which no human can answer a question, such as a headless `claude -p` session, is unattended.
+In it an open decision is not guessed:
+if the run has a work item, record each open decision as its own
+`ccpr item note <id> "<question>"`, one note per decision,
+with that decision's options and recommendation,
+each kept short (an item note is limited to 2000 characters);
 with or without a work item, do not mark this step done and stop.
 The run stays open at `triage` until a human answers.
 

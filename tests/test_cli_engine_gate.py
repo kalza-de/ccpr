@@ -290,6 +290,40 @@ def test_a_command_criterion_runs_exactly_once_per_gate_invocation(tmp_path):
     assert counter.read_text(encoding="utf-8").splitlines() == ["run"]
 
 
+def test_a_command_criterion_still_reports_when_git_cannot_name_the_common_dir(tmp_path, monkeypatch, capsys):
+    config = (
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n"
+        f'commands:\n  passing: "{sys.executable} -c pass"\n'
+    )
+    project_root = make_project(tmp_path, config=config)
+    manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            '  - type: manual\n    check: "the outcome is clear"', "  - type: command\n    run: passing"
+        ),
+        encoding="utf-8",
+    )
+    _start_and_reach_triage_gate(project_root)
+    monkeypatch.chdir(project_root)
+    use_copy_data(monkeypatch, project_root)
+
+    def _boom(*_args, **_kwargs):
+        raise gitops.GitError("git rev-parse --git-common-dir failed: boom")
+
+    monkeypatch.setattr(gate_cmd.gate_mod, "_keep_full_output", _boom)
+    capsys.readouterr()
+
+    exit_code = gate_cmd.run(["--json"])
+
+    captured = capsys.readouterr()
+    assert exit_code == 0, captured.err
+    report = json.loads(captured.out)
+    assert report["verdict"] == "passed"
+    [criterion] = [c for c in report["criteria"] if c["id"] != "unchanged"]
+    assert criterion["status"] == "pass"
+    assert criterion["detail"].splitlines()[1].startswith("full output not kept: ")
+
+
 @pytest.mark.parametrize(("exit_status", "verdict"), [(0, "passed"), (1, "failed")])
 def test_a_command_criterion_with_non_utf8_output_gets_a_verdict_from_its_exit_status(tmp_path, exit_status, verdict):
     script = tmp_path / "bad_output.py"

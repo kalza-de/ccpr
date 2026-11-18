@@ -184,14 +184,14 @@ def test_the_way_out_of_a_merge_that_cannot_be_aborted_works_from_the_message_te
 
     root, _run_id, run_state = _conflicting_run(tmp_path)
     real = gitops.run_git
-    monkeypatch.setattr(
-        gitops,
-        "run_git",
-        lambda argv, **kwargs: real(["git", "--version"] if argv[-2:] == ["merge", "--abort"] else argv, **kwargs),
-    )
-    with pytest.raises(landing.RunMergeError) as raised:
-        landing.merge_run_branch(root, run_state)
-    monkeypatch.undo()
+    with monkeypatch.context() as patched:
+        patched.setattr(
+            gitops,
+            "run_git",
+            lambda argv, **kwargs: real(["git", "--version"] if argv[-2:] == ["merge", "--abort"] else argv, **kwargs),
+        )
+        with pytest.raises(landing.RunMergeError) as raised:
+            landing.merge_run_branch(root, run_state)
     monkeypatch.chdir(root)
 
     assert run_named(str(raised.value), "git merge --abort").returncode == 0
