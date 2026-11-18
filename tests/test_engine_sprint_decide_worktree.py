@@ -284,9 +284,10 @@ def test_a_decision_that_cannot_be_recorded_after_the_merge_keeps_the_merge_and_
     def fail(*_args, **_kwargs):
         raise runs.RunFileError("disk full")
 
-    monkeypatch.setattr(flow, "record_repeat_decision", fail)
-    with pytest.raises(flow.SprintMergeIncompleteError) as caught:
-        _decide(resolution, project, run_id, decision_id, "next-iteration")
+    with monkeypatch.context() as patched:
+        patched.setattr(flow, "record_repeat_decision", fail)
+        with pytest.raises(flow.SprintMergeIncompleteError) as caught:
+            _decide(resolution, project, run_id, decision_id, "next-iteration")
 
     message = str(caught.value)
     merge = git(project, "log", "--merges", "-1", "--format=%H").strip()
@@ -294,7 +295,6 @@ def test_a_decision_that_cannot_be_recorded_after_the_merge_keeps_the_merge_and_
     assert f"{BRANCH} is merged into main ({merge})" in message and "decide again" in message
     assert gitops.is_ancestor(project, built, "main")
     assert _wt(project, run_id).is_dir() and gitops.branch_exists(project, BRANCH)
-    monkeypatch.undo()
 
     _decide(resolution, project, run_id, decision_id, "next-iteration")
 

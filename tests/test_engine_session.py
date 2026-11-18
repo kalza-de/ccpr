@@ -98,12 +98,11 @@ def test_bind_failure_does_not_corrupt_an_existing_binding(project, open_run, mo
     def _boom(*args, **kwargs):
         raise OSError("simulated disk failure")
 
-    monkeypatch.setattr(os, "fsync", _boom)
+    with monkeypatch.context() as patched:
+        patched.setattr(os, "fsync", _boom)
+        with pytest.raises(OSError):
+            session.bind(project, "session-1", other_run.run)
 
-    with pytest.raises(OSError):
-        session.bind(project, "session-1", other_run.run)
-
-    monkeypatch.undo()
     assert bindings.bound_run(project, "session-1") == open_run.run
 
 
