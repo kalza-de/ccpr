@@ -68,3 +68,8 @@ def test_the_bullet_says_a_failed_write_keeps_the_status_and_changes_the_second_
         "If the file cannot be written, the status stays as it is and the second line reads "
         "`full output not kept: <reason>`." in _bullet()
     )
+
+
+def test_the_row_says_the_file_is_readable_only_by_its_owner():
+    # test_engine_gate_command_output_file.py::test_the_file_is_readable_only_by_its_owner
+    assert "Readable only by its owner (mode `0600`)." in _row()

@@ -352,7 +352,7 @@ def _keep_full_output(project_root, run_id, criterion_id, output):
     if run_id is not None:
         directory = directory / run_id
     path = directory / (_LOG_NAME_UNSAFE.sub("_", criterion_id) + ".log")
-    write_atomic(path, output)
+    write_atomic(path, output, mode=0o600)
     return path
 
 
