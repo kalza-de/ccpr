@@ -164,14 +164,14 @@ def test_read_only_fails_closed_when_the_worktree_base_is_missing(project):
 
 def test_read_only_fails_closed_when_git_cannot_compare_the_worktree(project, monkeypatch):
     _resolution_, state, result = _read_only_run(project)
-    real = readonly.changed_paths
+    real = readonly.changed_path_ids
 
     def refuse_in_the_worktree(root, *args, **kwargs):
         if Path(root) == _wt(project, state.run):
             raise gitops.GitError("git diff-tree failed")
         return real(root, *args, **kwargs)
 
-    monkeypatch.setattr(readonly, "changed_paths", refuse_in_the_worktree)
+    monkeypatch.setattr(readonly, "changed_path_ids", refuse_in_the_worktree)
 
     outcome = result()
 
@@ -181,14 +181,14 @@ def test_read_only_fails_closed_when_git_cannot_compare_the_worktree(project, mo
 
 def test_read_only_fails_closed_when_git_cannot_compare_the_main_checkout(project, monkeypatch):
     _resolution_, state, result = _read_only_run(project)
-    real = readonly.changed_paths
+    real = readonly.changed_path_ids
 
     def refuse_in_the_main_checkout(root, *args, **kwargs):
         if Path(root) == project:
             raise gitops.GitError("git diff-tree failed")
         return real(root, *args, **kwargs)
 
-    monkeypatch.setattr(readonly, "changed_paths", refuse_in_the_main_checkout)
+    monkeypatch.setattr(readonly, "changed_path_ids", refuse_in_the_main_checkout)
 
     outcome = result()
 
@@ -340,14 +340,14 @@ def test_unchanged_fails_closed_when_the_worktree_base_is_missing(project):
 
 def test_unchanged_fails_closed_when_git_cannot_compare_the_worktree(project, monkeypatch):
     _resolution_, state, result = _unchanged_run(project)
-    real = readonly.changed_paths
+    real = readonly.changed_path_ids
 
     def refuse_in_the_worktree(root, *args, **kwargs):
         if Path(root) == _wt(project, state.run):
             raise gitops.GitError("git diff-tree failed")
         return real(root, *args, **kwargs)
 
-    monkeypatch.setattr(readonly, "changed_paths", refuse_in_the_worktree)
+    monkeypatch.setattr(readonly, "changed_path_ids", refuse_in_the_worktree)
 
     assert result().status == "error"
 

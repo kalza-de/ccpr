@@ -79,7 +79,7 @@ def test_a_filesystem_failure_while_staging_the_working_tree_gives_an_error_resu
 
 
 def test_an_unexpected_failure_gives_an_error_result(project, monkeypatch):
-    monkeypatch.setattr("ccpr.engine.readonly.changed_paths", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr("ccpr.engine.readonly.changed_path_ids", lambda *a, **k: 1 / 0)
 
     result = gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
 
@@ -90,7 +90,7 @@ def test_a_keyboard_interrupt_is_not_swallowed(project, monkeypatch):
     def interrupt(*args, **kwargs):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("ccpr.engine.readonly.changed_paths", interrupt)
+    monkeypatch.setattr("ccpr.engine.readonly.changed_path_ids", interrupt)
 
     with pytest.raises(KeyboardInterrupt):
         gate._evaluate_unchanged("c", "unchanged", "HEAD", ["."], project)
