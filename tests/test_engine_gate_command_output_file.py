@@ -2,6 +2,8 @@
 and names the file in its detail, so a traceback that the 4000-character tail cut off can still be read.
 """
 
+import os
+import stat
 import sys
 from pathlib import Path
 
@@ -224,3 +226,27 @@ def test_the_files_stay_when_the_run_closes(project):
     assert runs.load_run(project, state.run).status == "closed"
     logs = gitops.common_dir(project) / "ccpr" / "gate" / state.run
     assert sorted(path.name for path in logs.iterdir()) == ["dod_0_.log", "exit_0_.log"]
+
+
+@pytest.fixture
+def umask_022():
+    previous = os.umask(0o022)
+    yield
+    os.umask(previous)
+
+
+def test_the_file_is_readable_only_by_its_owner(project, umask_022):
+    _state, result = _first_result(project, "true")
+
+    assert stat.S_IMODE(_named_file(result).stat().st_mode) == 0o600
+
+
+def test_a_file_replaced_by_a_second_evaluation_is_readable_only_by_its_owner(project, umask_022):
+    resolution = _resolution()
+    state = runs.start(resolution, "pb", project)
+    config = _config("true")
+
+    evaluate_report(resolution, project, state.run, config)
+    second = evaluate_report(resolution, project, state.run, config).criteria[0]
+
+    assert stat.S_IMODE(_named_file(second).stat().st_mode) == 0o600
