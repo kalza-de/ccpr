@@ -290,6 +290,34 @@ def test_a_command_criterion_runs_exactly_once_per_gate_invocation(tmp_path):
     assert counter.read_text(encoding="utf-8").splitlines() == ["run"]
 
 
+def test_plain_gate_prints_a_failing_command_criterion_detail_one_row_per_line(tmp_path):
+    script = tmp_path / "boom.py"
+    script.write_text("import sys\nprint('boom one')\nprint('boom two')\nsys.exit(3)\n", encoding="utf-8")
+    config = (
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n"
+        f'commands:\n  boom: "{sys.executable} {script}"\n'
+    )
+    project_root = make_project(tmp_path, config=config)
+    manifest = ccpr_data_dir(project_root) / "phases" / "triage" / "manifest.md"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            '  - type: manual\n    check: "the outcome is clear"', "  - type: command\n    run: boom"
+        ),
+        encoding="utf-8",
+    )
+    _start_and_reach_triage_gate(project_root)
+
+    result = run_ccpr(project_root, "gate")
+
+    lines = result.stdout.splitlines()
+    [header] = [line for line in lines if "exit[0] (command)" in line]
+    at = lines.index(header)
+    assert header.endswith("(command): exit 3")
+    assert lines[at + 1].startswith("      full output: ")
+    assert lines[at + 2 : at + 4] == ["      boom one", "      boom two"]
+    assert "\\x0a" not in result.stdout
+
+
 def test_a_command_criterion_still_reports_when_git_cannot_name_the_common_dir(tmp_path, monkeypatch, capsys):
     config = (
         "version: 1\nwork_items:\n  provider: files\ncompanion_level: step\n"
