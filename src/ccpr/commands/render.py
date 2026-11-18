@@ -86,11 +86,12 @@ def criterion_line(criterion):
     # `detail` can carry a work item title verbatim, so sanitize it here, the
     # one human-readable print site (--json escapes via json.dumps).
     judge = f" judge={criterion.judge}" if criterion.judge else ""
-    # A `workitems` detail may be several rows (the verdict per story); the
-    # engine escapes control characters in the tracker text it puts into them,
-    # and every row is sanitized again here. Any other type stays one line.
-    if criterion.type == "workitems":
-        first, *rows = (sanitize_for_terminal(row) for row in criterion.detail.split("\n"))
+    # A `workitems` or `command` detail is several rows (a verdict per story;
+    # exit line, output path and output tail); the engine escapes control
+    # characters in the tracker text it puts into the first, and every row is
+    # sanitized again here. Any other type stays one line.
+    if criterion.type in ("workitems", "command"):
+        first, *rows = (sanitize_for_terminal(row) for row in criterion.detail.removesuffix("\n").split("\n"))
     else:
         first, rows = sanitize_for_terminal(criterion.detail), []
     header = f"[{criterion.status}] {criterion.id} ({criterion.type}){judge}: {first}"
