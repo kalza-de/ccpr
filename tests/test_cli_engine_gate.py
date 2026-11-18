@@ -313,8 +313,8 @@ def test_plain_gate_prints_a_failing_command_criterion_detail_one_row_per_line(t
     [header] = [line for line in lines if "exit[0] (command)" in line]
     at = lines.index(header)
     assert header.endswith("(command): exit 3")
-    assert lines[at + 1].startswith("      full output: ")
-    assert lines[at + 2 : at + 4] == ["      boom one", "      boom two"]
+    assert lines[at + 1].startswith("    full output: ")
+    assert lines[at + 2 : at + 4] == ["    boom one", "    boom two"]
     assert "\\x0a" not in result.stdout
 
 
