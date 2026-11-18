@@ -110,7 +110,7 @@ HANDBOOK_CLAIMS = [
         "the text output prints a `command gaps:` block with one `<name>: <command> -- <reason>` line each.",
         id="text-block",
     ),
-    pytest.param("The inner command of an `sh -c` wrapper is not checked.", id="sh-c-not-checked"),
+    pytest.param("The inner command of a `sh -c` call is not checked.", id="sh-c-not-checked"),
     pytest.param("`config write` does not check a command given in the answers.", id="write-does-not-check"),
 ]
 

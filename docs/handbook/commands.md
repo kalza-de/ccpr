@@ -344,7 +344,7 @@ counts from the project root). A command that is not found, is not an executable
 be parsed is left out of `suggested_commands`; `--json` lists it under
 `command_gaps` (command name to `command` and `reason`) and the text output
 prints a `command gaps:` block with one `<name>: <command> -- <reason>` line
-each. The inner command of an `sh -c` wrapper is not checked. `config write`
+each. The inner command of a `sh -c` call is not checked. `config write`
 does not check a command given in the answers.
 
 ### `ccpr config write`
