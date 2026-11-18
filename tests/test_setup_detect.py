@@ -498,6 +498,23 @@ def test_every_local_tool_directory_is_searched_whatever_the_language(
     assert detect(tmp_path).suggested_commands[command_name] == expected
 
 
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (".venv/bin", "venv/bin"),
+        ("venv/bin", "node_modules/.bin"),
+        ("node_modules/.bin", "vendor/bin"),
+    ],
+)
+def test_the_first_local_tool_directory_in_the_documented_order_wins(tmp_path, fake_tools, first, second):
+    _python_project(tmp_path)
+    os.remove(fake_tools.directory / "pytest")
+    _local_tool(tmp_path, second, "pytest")
+    _local_tool(tmp_path, first, "pytest")
+
+    assert detect(tmp_path).suggested_commands["tests"] == f"{first}/pytest -q"
+
+
 def test_a_tool_found_only_on_path_is_suggested_unchanged_without_a_gap(tmp_path):
     _python_project(tmp_path)
 
