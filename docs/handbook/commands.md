@@ -952,6 +952,14 @@ may_change:
   its steps and have a team.
 - It belongs to the phase manifest, not the recipe: a recipe cannot grant the
   exception to a phase it uses.
+- A protected path that a phase changed within its `may_change` is accepted once
+  that run's gate for the phase has passed: the run records the content in its own
+  run file, a blob id per path and `deleted` for a removed file. The `unchanged`
+  check of every other run, open or closed, does not count that path as changed
+  while its current content is one of the recorded ones; a later edit with other
+  content, a hand edit and a run file that does not load still fail. Until that
+  gate has passed, the `unchanged` checks of other runs keep failing on the path.
+  The `read-only` check does not use the record.
 - The check compares the working tree with a content tree recorded when the
   phase began (when the run started, for the definition of done), not with a
   commit: an edit that was already uncommitted at that moment does not count,
