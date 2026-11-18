@@ -5,9 +5,18 @@ network-free project detection backing `ccpr config detect` and the
 
 import dataclasses
 import json
+import os
 import subprocess
 
-from ccpr.setup.detect import detect
+import pytest
+
+from conftest import COMMON_TOOLS
+from ccpr.setup.detect import _resolve_suggestion, detect
+
+
+@pytest.fixture(autouse=True)
+def _common_tools_on_path(fake_tools):
+    fake_tools.install(*COMMON_TOOLS)
 
 
 def _git(root, *args):
@@ -431,3 +440,148 @@ def test_detection_result_dict_has_no_config_issues_key(tmp_path):
     _init_repo(tmp_path)
 
     assert "config_issues" not in dataclasses.asdict(detect(tmp_path))
+
+
+# ------------------------------------------- runnable suggested commands
+
+
+def _python_project(root):
+    _init_repo(root)
+    (root / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
+    _commit(root)
+    return root
+
+
+def _local_tool(root, directory, name, mode=0o755):
+    path = root / directory / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    path.chmod(mode)
+    return path
+
+
+def test_a_tool_in_the_project_venv_is_suggested_by_its_relative_path(tmp_path, fake_tools):
+    _python_project(tmp_path)
+    os.remove(fake_tools.directory / "pytest")
+    _local_tool(tmp_path, ".venv/bin", "pytest")
+
+    result = detect(tmp_path)
+
+    assert result.suggested_commands["tests"] == ".venv/bin/pytest -q"
+    assert result.suggested_commands["lint"] == "ruff check ."
+    assert result.command_gaps == {}
+
+
+def test_a_local_tool_wins_over_the_same_tool_on_path(tmp_path):
+    _python_project(tmp_path)
+    _local_tool(tmp_path, ".venv/bin", "pytest")
+
+    assert detect(tmp_path).suggested_commands["tests"] == ".venv/bin/pytest -q"
+
+
+@pytest.mark.parametrize(
+    ("directory", "language_file", "language_text", "name", "command_name", "expected"),
+    [
+        ("node_modules/.bin", "package.json", "{}", "npm", "tests", "node_modules/.bin/npm test"),
+        ("vendor/bin", "go.mod", "module x\n", "go", "lint", "vendor/bin/go vet ./..."),
+        ("venv/bin", "pyproject.toml", "[tool.pytest]\n", "ruff", "lint", "venv/bin/ruff check ."),
+    ],
+)
+def test_every_local_tool_directory_is_searched_whatever_the_language(
+    tmp_path, directory, language_file, language_text, name, command_name, expected
+):
+    _init_repo(tmp_path)
+    (tmp_path / language_file).write_text(language_text, encoding="utf-8")
+    _commit(tmp_path)
+    _local_tool(tmp_path, directory, name)
+
+    assert detect(tmp_path).suggested_commands[command_name] == expected
+
+
+def test_a_tool_found_only_on_path_is_suggested_unchanged_without_a_gap(tmp_path):
+    _python_project(tmp_path)
+
+    result = detect(tmp_path)
+
+    assert result.suggested_commands["tests"] == "pytest -q"
+    assert result.command_gaps == {}
+
+
+def test_a_tool_found_nowhere_is_not_suggested_and_is_named_as_a_gap(tmp_path, fake_tools):
+    _python_project(tmp_path)
+    os.remove(fake_tools.directory / "pytest")
+
+    result = detect(tmp_path)
+
+    assert "tests" not in result.suggested_commands
+    assert result.command_gaps == {
+        "tests": {
+            "command": "pytest -q",
+            "reason": "pytest not found in .venv/bin, venv/bin, node_modules/.bin, vendor/bin or on PATH",
+        }
+    }
+    assert result.suggested_commands["lint"] == "ruff check ."
+
+
+def test_a_local_tool_without_the_execute_bit_is_a_gap(tmp_path, fake_tools):
+    _python_project(tmp_path)
+    os.remove(fake_tools.directory / "pytest")
+    _local_tool(tmp_path, ".venv/bin", "pytest", mode=0o644)
+
+    result = detect(tmp_path)
+
+    assert "tests" not in result.suggested_commands
+    assert result.command_gaps["tests"]["command"] == "pytest -q"
+
+
+def test_an_empty_path_gives_gaps_and_does_not_raise(tmp_path, monkeypatch):
+    _python_project(tmp_path)
+    monkeypatch.setenv("PATH", "")
+
+    result = detect(tmp_path)
+
+    assert result.suggested_commands == {}
+    assert set(result.command_gaps) == {"tests", "lint"}
+
+
+def test_a_command_gap_is_json_serialisable(tmp_path, fake_tools):
+    _python_project(tmp_path)
+    os.remove(fake_tools.directory / "ruff")
+
+    payload = json.loads(json.dumps(dataclasses.asdict(detect(tmp_path))))
+
+    assert payload["command_gaps"]["lint"]["command"] == "ruff check ."
+
+
+def test_a_slash_path_to_an_executable_file_is_kept_unchanged(tmp_path):
+    _local_tool(tmp_path, "scripts", "check.sh")
+
+    assert _resolve_suggestion(tmp_path, "scripts/check.sh --all") == ("scripts/check.sh --all", None)
+
+
+def test_a_slash_path_to_a_missing_file_is_a_gap_without_a_path_search(tmp_path):
+    command, reason = _resolve_suggestion(tmp_path, "scripts/check.sh --all")
+
+    assert command is None
+    assert reason == "scripts/check.sh is not an executable file"
+
+
+def test_a_slash_path_to_a_file_without_the_execute_bit_is_a_gap(tmp_path):
+    _local_tool(tmp_path, "scripts", "check.sh", mode=0o644)
+
+    assert _resolve_suggestion(tmp_path, "scripts/check.sh")[0] is None
+
+
+def test_a_shell_wrapper_is_runnable_and_its_inner_command_is_not_checked(tmp_path, fake_tools):
+    fake_tools.install("sh")
+    command = 'sh -c "nonexistent-tool --flag"'
+
+    assert _resolve_suggestion(tmp_path, command) == (command, None)
+
+
+def test_an_unparsable_command_is_a_gap(tmp_path):
+    assert _resolve_suggestion(tmp_path, 'pytest "-q') == (None, "could not be parsed")
+
+
+def test_an_empty_command_is_a_gap(tmp_path):
+    assert _resolve_suggestion(tmp_path, "  ") == (None, "could not be parsed")

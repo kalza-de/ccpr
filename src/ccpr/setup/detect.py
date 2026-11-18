@@ -12,6 +12,8 @@ the human instead.
 import json
 import os
 import re
+import shlex
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -70,6 +72,12 @@ SUGGESTED_COMMANDS = {
     "java": {"tests": "mvn test"},
 }
 
+# Where a project keeps its own tools, searched in this order before `PATH`;
+# language-independent. The suggestion names the tool by this relative path
+# because a configured command is run without a shell, so a bare name is looked
+# up on `PATH` only.
+LOCAL_TOOL_DIRS = (".venv/bin", "venv/bin", "node_modules/.bin", "vendor/bin")
+
 # node dependency name -> reported framework slug. Best-effort: only
 # the handful of frameworks common enough to be worth a heuristic.
 NODE_FRAMEWORK_DEPENDENCIES = (
@@ -95,6 +103,7 @@ class DetectionResult:
     frameworks: list[str]  # detected framework slugs (currently: node only)
     has_docs_dir: bool
     suggested_commands: dict[str, str]  # command name -> shell command string
+    command_gaps: dict[str, dict[str, str]]  # command name -> {command, reason} of a suggestion that is not runnable
     commit_count: int
     is_greenfield: bool  # very few/no commits and no recognised source markers
     existing_config: bool  # anything under the name ccpr.config.yml counts: any file type, valid or not
@@ -110,6 +119,7 @@ def detect(project_root):
     remote_url = _git_remote_url(project_root)
     languages = _detect_languages(project_root)
     commit_count = _git_commit_count(project_root)
+    suggested, gaps = _suggested_commands(project_root, languages)
 
     return DetectionResult(
         project_root=str(project_root),
@@ -118,7 +128,8 @@ def detect(project_root):
         languages=languages,
         frameworks=_detect_node_frameworks(project_root) if "node" in languages else [],
         has_docs_dir=(project_root / "docs").is_dir(),
-        suggested_commands=_suggested_commands(project_root, languages),
+        suggested_commands=suggested,
+        command_gaps=gaps,
         commit_count=commit_count,
         is_greenfield=(commit_count <= 1 and not languages),
         existing_config=os.path.lexists(project_root / CONFIG_FILENAME),
@@ -311,11 +322,51 @@ def _detect_node_frameworks(project_root):
 
 
 def _suggested_commands(project_root, languages):
+    """The merged per-language suggestions that can run, and a gap
+    (`{command, reason}`) for each one that cannot.
+    """
     merged = {}
     for language in languages:
         for name, command in _language_commands(project_root, language).items():
             merged.setdefault(name, command)
-    return merged
+    suggested = {}
+    gaps = {}
+    for name, command in merged.items():
+        resolved, reason = _resolve_suggestion(project_root, command)
+        if resolved is None:
+            gaps[name] = {"command": command, "reason": reason}
+        else:
+            suggested[name] = resolved
+    return suggested, gaps
+
+
+def _resolve_suggestion(project_root, command):
+    """Check the first word of `command` without running it: `(command, None)`
+    when it resolves (rewritten to its project-local relative path when a
+    `LOCAL_TOOL_DIRS` entry holds it, which beats `PATH`), else `(None, reason)`.
+    Only the first word is checked, so the inner command of `sh -c` is not.
+    """
+    try:
+        words = shlex.split(command)
+    except ValueError:
+        return None, "could not be parsed"
+    if not words:
+        return None, "could not be parsed"
+    tool = words[0]
+    if "/" in tool:
+        if _is_executable_file(project_root / tool):
+            return command, None
+        return None, f"{tool} is not an executable file"
+    for directory in LOCAL_TOOL_DIRS:
+        if _is_executable_file(project_root / directory / tool):
+            return shlex.join([f"{directory}/{tool}", *words[1:]]), None
+    if shutil.which(tool) is not None:
+        return command, None
+    return None, f"{tool} not found in {', '.join(LOCAL_TOOL_DIRS[:-1])}, {LOCAL_TOOL_DIRS[-1]} or on PATH"
+
+
+def _is_executable_file(path):
+    return path.is_file() and os.access(path, os.X_OK)
 
 
 def _language_commands(project_root, language):
