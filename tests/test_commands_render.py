@@ -76,12 +76,26 @@ def test_criterion_line_still_escapes_control_characters_in_every_row_of_a_worki
 
 
 def test_criterion_line_keeps_other_criterion_types_on_one_line():
-    criterion = CriterionResult(id="exit[0]", type="command", status="fail", detail="line one\nline two")
+    criterion = CriterionResult(id="exit[0]", type="artifact", status="fail", detail="line one\nline two")
 
     line = render.criterion_line(criterion)
 
     assert len(line.splitlines()) == 1
     assert "\\x0a" in line
+
+
+def test_criterion_line_prints_a_command_detail_one_row_per_line_without_an_empty_last_row():
+    criterion = CriterionResult(
+        id="exit[0]",
+        type="command",
+        status="fail",
+        detail="exit 3\nfull output: /x/exit_0.log\nboom one\nboom two\x1b[2J\n",
+    )
+
+    lines = render.criterion_line(criterion).splitlines()
+
+    assert lines[0] == "[fail] exit[0] (command): exit 3"
+    assert lines[1:] == ["    full output: /x/exit_0.log", "    boom one", "    boom two\\x1b[2J"]
 
 
 def test_the_sprint_branch_lines_make_control_characters_in_a_branch_name_visible():
