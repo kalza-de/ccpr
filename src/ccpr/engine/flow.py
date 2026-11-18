@@ -417,6 +417,30 @@ def _fresh_phase_state(project_root, run_state, entry, iteration):
     )
 
 
+def _accepted_changes_after(entry, project_root, run_state):
+    """`run_state.accepted_changes` with what the passing phase changed within its `may_change` added:
+    the protected paths (`readonly.DEFAULT_UNCHANGED_PATHS`) whose content differs from the phase's base
+    and that the manifest allows to change, each with its current content id. `None` when nothing is
+    to be added.
+    """
+    base = run_state.iteration_content_base or run_state.iteration_base
+    may_change = entry.manifest.may_change
+    if not may_change or not base:
+        return None
+    paths = readonly.DEFAULT_UNCHANGED_PATHS
+    changed = readonly.changed_path_ids(project_root, base, paths)
+    not_allowed = readonly.changed_path_ids(project_root, base, paths, excluding=may_change)
+    accepted = {path: id_ for path, id_ in changed.items() if path not in not_allowed}
+    if not accepted:
+        return None
+    merged = {path: list(ids) for path, ids in run_state.accepted_changes.items()}
+    for path, id_ in accepted.items():
+        ids = merged.setdefault(path, [])
+        if id_ not in ids:
+            ids.append(id_)
+    return merged
+
+
 def gate_passed(resolution, project_root, run_id, *, work_items_config=None, last_gate=None):
     """Record that the current phase/iteration's gate passed and commit it
     (one `gate-pass` commit), after committing the phase's declared outputs
@@ -450,6 +474,7 @@ def gate_passed(resolution, project_root, run_id, *, work_items_config=None, las
         raise IllegalTransitionError(f"phase {run_state.phase!r} declares outcomes; record one before passing the gate")
 
     _commit_phase_outputs(entry, project_root, run_state)
+    accepted_changes = _accepted_changes_after(entry, project_root, run_state)
 
     target = entry.outcomes[run_state.outcome] if entry.outcomes else "continue"
 
@@ -464,10 +489,13 @@ def gate_passed(resolution, project_root, run_id, *, work_items_config=None, las
             mirror=_mirror_for_ending_outcome(handoff),
             detail=f"phase: {run_state.phase}\noutcome: {run_state.outcome} -> {target}",
             last_gate=last_gate,
+            accepted_changes=accepted_changes,
         )
         return RunFinished(result=result, handoff=handoff)
 
     recorded = {} if last_gate is None else {"last_gate": last_gate}
+    if accepted_changes is not None:
+        recorded["accepted_changes"] = accepted_changes
 
     if entry.repeat == "per-sprint":
         decision = _repeat_decision(run_state)

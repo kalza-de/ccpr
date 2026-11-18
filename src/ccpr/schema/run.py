@@ -169,6 +169,10 @@ class RunState:
     # which fails those checks closed. Left out of the run file while None.
     worktree_iteration_content_base: str | None = None
     worktree_run_content_base: str | None = None
+    # Protected path -> the content ids (blob id, or `deleted`) that this run's passed phase gates accepted
+    # as changes within `may_change`; other runs' `unchanged` checks do not count those contents as changed.
+    # Left out of the run file while empty, since older loaders reject unknown fields.
+    accepted_changes: dict[str, list[str]] = field(default_factory=dict)
 
     # The old text/due `conditions` list is rejected hard, no migration
     # shim: `deferred_items` replaces it and the shapes don't convert.

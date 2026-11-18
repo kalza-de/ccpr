@@ -433,17 +433,40 @@ def _evaluate_criterion(
 _MAX_CHANGED_PATHS_SHOWN = 10
 
 
-def _evaluate_unchanged(criterion_id, criterion_type, base, paths, project_root, excluding=(), merged_from=None):
+def _accepted_by_other_runs(project_root, run_state):
+    """`{path: content ids}` that other runs' passed phase gates accepted (`RunState.accepted_changes`),
+    open and closed runs alike, the checking run's own file skipped. A run file that does not load
+    contributes nothing, so what it accepted still counts as changed.
+    """
+    accepted = {}
+    for other in runs._scan_runs(project_root).runs:
+        if other.run == run_state.run:
+            continue
+        for path, ids in other.accepted_changes.items():
+            accepted.setdefault(path, set()).update(ids)
+    return accepted
+
+
+def _evaluate_unchanged(
+    criterion_id, criterion_type, base, paths, project_root, excluding=(), merged_from=None, accepted_by_others=None
+):
     """Pass when nothing under `paths` differs from `base`, a commit or tree
     hash, other than what equals `merged_from` (see `readonly.changed_paths`); `fail` names the changed
     paths; `error` when there is no base or git cannot do the comparison.
+
+    `accepted_by_others`, if given, is a function returning what other runs accepted (see
+    `_accepted_by_other_runs()`); a changed path whose current content id is one of those does not count.
     """
     if not base:
         return CriterionResult(
             criterion_id, criterion_type, "error", detail="no base recorded for this phase to compare against"
         )
     try:
-        changed = readonly.changed_paths(project_root, base, paths, excluding=excluding, merged_from=merged_from)
+        changed = readonly.changed_path_ids(project_root, base, paths, excluding=excluding, merged_from=merged_from)
+        if changed and accepted_by_others is not None:
+            accepted = accepted_by_others()
+            changed = {path: id_ for path, id_ in changed.items() if id_ not in accepted.get(path, ())}
+        changed = sorted(changed)
     except Exception as exc:  # any failure to compute the paths must fail closed, never pass
         detail = "cannot compare against the phase's base: " + sanitize_for_terminal(str(exc))
         return CriterionResult(criterion_id, criterion_type, "error", detail=detail)
@@ -455,11 +478,8 @@ def _evaluate_unchanged(criterion_id, criterion_type, base, paths, project_root,
     return CriterionResult(criterion_id, criterion_type, "fail", detail=detail)
 
 
-# What a phase with subagents must leave alone unless its manifest's `may_change`
-# says otherwise: the project-local recipes and phases, the project config and
-# the rules. A read-only phase leaves the whole project alone and needs no extra check.
 _DEFAULT_UNCHANGED_ID = "unchanged"
-DEFAULT_UNCHANGED_PATHS = (".ccpr-local/", "ccpr.config.yml", ".claude/rules/**")
+DEFAULT_UNCHANGED_PATHS = readonly.DEFAULT_UNCHANGED_PATHS
 
 
 def _unchanged_bases(run_state, scope):
@@ -487,18 +507,34 @@ def _evaluate_unchanged_in_trees(
     project_root,
     excluding=(),
     worktree_merged_from=None,
+    use_accepted_changes=True,
 ):
     """`_evaluate_unchanged()` for the main checkout and, for a run in a worktree, the worktree as
     well (each against its own base), as one result: `pass` when both pass, `error` when either
     could not be compared, else `fail`. A run in a worktree names the tree in front of each
     detail that is not a pass; a run without one gets the main checkout's result as it is.
+    What other runs' passed gates accepted does not count as changed (`use_accepted_changes`), in both trees.
     """
-    in_main = _evaluate_unchanged(criterion_id, criterion_type, main_base, paths, project_root, excluding)
+
+    def accepted_by_others():
+        return _accepted_by_other_runs(project_root, run_state)
+
+    accepted = accepted_by_others if use_accepted_changes else None
+    in_main = _evaluate_unchanged(
+        criterion_id, criterion_type, main_base, paths, project_root, excluding, accepted_by_others=accepted
+    )
     checkout = worktrees.run_checkout(project_root, run_state)
     if checkout is None:
         return in_main
     in_worktree = _evaluate_unchanged(
-        criterion_id, criterion_type, worktree_base, paths, checkout.path, excluding, worktree_merged_from
+        criterion_id,
+        criterion_type,
+        worktree_base,
+        paths,
+        checkout.path,
+        excluding,
+        worktree_merged_from,
+        accepted_by_others=accepted,
     )
     not_passed = [
         (tree, r) for tree, r in ((_MAIN_CHECKOUT, in_main), (_RUN_WORKTREE, in_worktree)) if r.status != "pass"
@@ -545,6 +581,7 @@ def _evaluate_read_only(run_state, project_root):
         run_state.worktree_iteration_content_base,
         ["."],
         project_root,
+        use_accepted_changes=False,
     )
 
 

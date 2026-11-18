@@ -148,12 +148,23 @@ def _content_tree_hash(project_root, paths=(".",)):
         temp_index.with_name(temp_index.name + ".lock").unlink(missing_ok=True)
 
 
-def changed_paths(project_root, base, paths, *, excluding=(), merged_from=None):
-    """The sorted paths under the pathspecs `paths` whose content in the working
-    tree differs from `base` (a commit or tree hash): modified, deleted, and
-    new untracked files, whether or not committed since. The excluded
-    directories never count, even under `"."`; `excluding` adds pathspecs that
-    never count either.
+# What a protected path's content id is when the file is gone.
+DELETED = "deleted"
+
+_NO_BLOB = "0" * 40
+
+# What a phase with subagents must leave alone unless its manifest's `may_change`
+# says otherwise: the project-local recipes and phases, the project config and
+# the rules. A read-only phase leaves the whole project alone and needs no extra check.
+DEFAULT_UNCHANGED_PATHS = (".ccpr-local/", "ccpr.config.yml", ".claude/rules/**")
+
+
+def changed_path_ids(project_root, base, paths, *, excluding=(), merged_from=None):
+    """`{path: content id}` for the paths under the pathspecs `paths` whose content in the working
+    tree differs from `base` (a commit or tree hash): modified, deleted, and new untracked files,
+    whether or not committed since. The id is the working tree's blob id, `DELETED` for a file that
+    is gone. The excluded directories never count, even under `"."`; `excluding` adds pathspecs
+    that never count either.
 
     With `merged_from` (a commit or tree hash) a path counts only if it differs from
     `merged_from` as well: what a merge brought in from there is not a change.
@@ -165,15 +176,26 @@ def changed_paths(project_root, base, paths, *, excluding=(), merged_from=None):
     exclusions = [":(exclude)" + d for d in (*_EXCLUDED_DIRS, *excluding)]
 
     def differing_from(tree):
-        return gitops.run_nul(
+        fields = gitops.run_nul(
             project_root,
-            ["diff-tree", "-r", "-z", "--name-only", "--no-renames", tree, working_tree, "--", *paths, *exclusions],
+            ["diff-tree", "-r", "-z", "--raw", "--no-renames", tree, working_tree, "--", *paths, *exclusions],
         )
+        ids = {}
+        for meta, path in zip(fields[0::2], fields[1::2], strict=True):
+            new_blob = meta.split()[3]
+            ids[path] = DELETED if new_blob == _NO_BLOB else new_blob
+        return ids
 
-    changed = set(differing_from(base))
+    changed = differing_from(base)
     if merged_from is not None:
-        changed &= set(differing_from(merged_from))
-    return sorted(changed)
+        brought_in = differing_from(merged_from)
+        changed = {path: id_ for path, id_ in changed.items() if path in brought_in}
+    return changed
+
+
+def changed_paths(project_root, base, paths, *, excluding=(), merged_from=None):
+    """The sorted paths of `changed_path_ids()`."""
+    return sorted(changed_path_ids(project_root, base, paths, excluding=excluding, merged_from=merged_from))
 
 
 # A tree from `write-tree` is a loose, unreachable object that `git gc --prune`

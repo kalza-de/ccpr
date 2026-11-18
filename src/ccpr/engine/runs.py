@@ -162,7 +162,7 @@ _WORKTREE_BASE_FIELDS = ("worktree_iteration_content_base", "worktree_run_conten
 def _frontmatter_yaml_text(run_state):
     """The frontmatter of `run_state`; of `ccpr_version` and `ccpr_ref` only the one that is set,
     and `worktree` and its content bases only for a run that builds in a worktree, and `sprint_worktree` only
-    while it is set (older loaders reject unknown fields).
+    while it is set, and `accepted_changes` only while it is not empty (older loaders reject unknown fields).
     """
     data = dump_dataclass(run_state)
     for field in _EITHER_OF_THE_TWO_VERSION_FIELDS:
@@ -174,6 +174,8 @@ def _frontmatter_yaml_text(run_state):
     for field in _WORKTREE_BASE_FIELDS:
         if data[field] is None:
             del data[field]
+    if not data["accepted_changes"]:
+        del data["accepted_changes"]
     return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
 
 
@@ -1123,6 +1125,7 @@ def close(
     provider=None,
     detail=None,
     last_gate=None,
+    accepted_changes=None,
     event="close",
     record_mirror=None,
     close_note=None,
@@ -1132,7 +1135,7 @@ def close(
     stays as history. The commit body records recipe, result, `handoff` (nothing
     starts the follow-up recipe automatically), the work item and the requested
     mirror (so a mirror lost to a crash can be read from `git log`), and `detail`
-    as given. `last_gate`, if given, is recorded in that same commit. If the
+    as given. `last_gate` and `accepted_changes`, if given, are recorded in that same commit. If the
     commit fails the run file is back as it was and the run stays open.
 
     `mirror` (`"done"` | `"open"` | `None`) is the caller's explicit request for
@@ -1178,6 +1181,8 @@ def close(
     changes = {"status": "closed"}
     if last_gate is not None:
         changes["last_gate"] = last_gate
+    if accepted_changes is not None:
+        changes["accepted_changes"] = accepted_changes
     update(project_root, run_id, event, "\n".join(lines), **changes)
 
     with contextlib.suppress(Exception):  # best effort, like the unbind below: only disk space is at stake
