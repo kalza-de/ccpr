@@ -14,7 +14,7 @@ Close the clear items. Performed by the orchestrator directly.
    - If the fresh listing fails, stop before any write, show the human the message and run step 2 again after the repair.
    - For a message that names an item (`has no ccpr mapping` or `has more than one value in`), the repair is the one in step 1 of `collect`.
    - A repair in `ccpr.config.yml` needs no abandon of the run here, because this phase is not read-only, so unlike in `collect` no new start is needed.
-   - Then take each item by the rows of this table that fit. Rows 1 to 3 are about the previous state, rows 4 to 7 about the action, and an item can fit one row of each. Rows 2 and 3 apply to every item the `collect` step kept, whether it is proposed for closing or not. A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collection, not the previous state and not a verdict.
+   - Then take each item by the rows of this table that fit. Rows 1 to 3 are about the previous state, rows 4 to 7 about the action, and an item can fit one row of each. Rows 2 and 3 apply to every item the `collect` step kept, whether it is proposed for closing or not. A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collected record, not the previous state and not a verdict. The collected record is the record that an item is collected, not the answer the human gave in `walk-through`.
 
    | Row | What `verdicts.md` already records for the item in this run | What the fresh listing shows | What this step does and records |
    |---|---|---|---|

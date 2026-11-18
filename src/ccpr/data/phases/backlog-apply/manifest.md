@@ -43,4 +43,4 @@ After the walk-through, `assign` finds the open items without an epic, under a c
 
 ## Order
 
-Items that are not epics are closed first, then the epics, so that an epic sees the closes of its children. The walk-through takes the collected items in the same order.
+Items that are not epics are closed first, then the epics, so that an epic sees the closes of its children. The walk-through takes the collected items in the same order. It skips a collected item that already has an answer recorded in `verdicts.md`.

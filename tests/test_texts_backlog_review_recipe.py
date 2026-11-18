@@ -405,6 +405,7 @@ TEXT_CLAIMS = [
     (APPLY_MANIFEST, "Items that are not epics are closed first, then the epics,"),
     (APPLY_MANIFEST, "an epic sees the closes of its children."),
     (APPLY_MANIFEST, "The walk-through takes the collected items in the same order."),
+    (APPLY_MANIFEST, "It skips a collected item that already has an answer recorded in `verdicts.md`."),
     (APPLY_MANIFEST, "The human confirmed that every collected item was decided by them, or that none was collected"),
     (CLOSE_CLEAR, "Close the clear items."),
     (CLOSE_CLEAR, "Performed by the orchestrator directly."),
@@ -439,7 +440,11 @@ TEXT_CLAIMS = [
     ),
     (
         CLOSE_CLEAR,
-        "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collection, not the previous state and not a verdict.",
+        "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collected record, not the previous state and not a verdict.",
+    ),
+    (
+        CLOSE_CLEAR,
+        "The collected record is the record that an item is collected, not the answer the human gave in `walk-through`.",
     ),
     (
         CLOSE_CLEAR,
@@ -523,8 +528,22 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, "if the file is gone, stop and tell the human as step 1 of `close-clear` says."),
     (WALK_THROUGH, "The collected items are the ones"),
     (WALK_THROUGH, "that `check`, `confirm` and `close-clear` recorded as collected in `verdicts.md`."),
+    (
+        WALK_THROUGH,
+        "A collected item has an answer when this step has recorded the human's decision for it in `verdicts.md`:",
+    ),
+    (WALK_THROUGH, "a close, leaving it unchanged, `left open, note appended` or a failed write."),
+    (
+        WALK_THROUGH,
+        "The collected record is not an answer, and neither are `no write, already <state>` and `no write, state could not be read`.",
+    ),
     (WALK_THROUGH, "1. If no item is collected, say so and go on to step 6."),
     (WALK_THROUGH, "2. Show the collected items one at a time"),
+    (
+        WALK_THROUGH,
+        "Skip, without showing or asking, a collected item that already has an answer recorded in `verdicts.md`:",
+    ),
+    (WALK_THROUGH, "write nothing and record nothing for it."),
     (WALK_THROUGH, "Take the items that are not epics first, then the epics,"),
     (WALK_THROUGH, "so that an epic is shown after the closes of its children."),
     (
@@ -561,7 +580,7 @@ TEXT_CLAIMS = [
     (WALK_THROUGH, "A written note is recorded as the action `left open, note appended`."),
     (
         WALK_THROUGH,
-        "6. Then take the items whose final verdict (the second verdict, else the first) is `PARTLY` and that have no action recorded in `verdicts.md`.",
+        "6. Then take the items whose final verdict (the second verdict, else the first) is `PARTLY` and that have no action recorded in `verdicts.md` besides the collected record.",
     ),
     (WALK_THROUGH, "An item is offered a note only if it was in the fresh listing of `close-clear` and is still open."),
     (
@@ -687,6 +706,9 @@ TEXT_CLAIMS = [
     (REPORT, "and that has no action recorded in `verdicts.md`"),
     (REPORT, "gets `no state or text write`;"),
     (REPORT, "an item collected for differing verdicts keeps the action the walk-through recorded."),
+    (REPORT, "An item with more than one recorded action takes the last one that wrote something, a state or a note;"),
+    (REPORT, "`no write, already <state>` and `no write, state could not be read` never replace an earlier write,"),
+    (REPORT, "and the collected record is not an action of the row."),
     (
         REPORT,
         "The action of a close, also of a close from `walk-through`, names the previous state, as in `closed as done, was resolved`.",
@@ -880,7 +902,7 @@ def test_close_clear_step_2_does_not_overwrite_a_recorded_action_when_it_runs_ag
 
 def test_close_clear_step_2_names_what_counts_as_a_recorded_action_before_the_table():
     step_2 = _step(CLOSE_CLEAR, 2)
-    definition = "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collection, not the previous state and not a verdict."
+    definition = "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collected record, not the previous state and not a verdict."
 
     assert step_2.index(definition) < step_2.index("| Row | ")
 

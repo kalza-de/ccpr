@@ -69,7 +69,7 @@ PAGE_CLAIMS = [
     "The re-check reviewer gets the same briefing and constraints as the first `confirm` round, but is not shown the first verdict.",
     "A differing verdict means the item is collected. | Nothing |",  # 26e-a-differing-verdict-means-the-item-is-collected
     "| `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |",  # 27-close-clear-closes-the-clear-items-those
-    "| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. Besides closing or leaving an item, you can leave it open and have a note appended. It then offers the remaining points of each `PARTLY` item as a note. | Decide each item |",
+    "| `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. Besides closing or leaving an item, you can leave it open and have a note appended. It then offers the remaining points of each `PARTLY` item as a note. An item whose answer `verdicts.md` already records is not shown or asked again. | Decide each item |",
     "In the walk-through, an epic is shown with the current states of its children.",
     "If the listing of its children fails, you see its message and are asked to repair it, and the orchestrator runs the listing again after the repair.",
     "The question on that epic comes only after the listing succeeds.",
@@ -110,12 +110,13 @@ PAGE_CLAIMS = [
     "A previous state that `verdicts.md` already records in this run is not overwritten when the fresh listing runs again.",
     "An action that `verdicts.md` already records in this run",
     "is not overwritten when `close-clear` runs again.",
-    "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collection, not the previous state and not a verdict.",
+    "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collected record, not the previous state and not a verdict.",
     "The item is not taken again,",
     "so there is no second collected record,",
     "and a close that failed in step 6 is not tried again there;",
     "the walk-through takes the item to you.",
     "The rule for an item that a person closed during the run applies only to an item with no recorded action.",
+    "The collected record is the record that an item is collected, not the answer you gave in the walk-through.",
     "Every other item with a closing or a `DECISION` verdict is collected and you decide it.",  # 48-every-other-item-with-a-closing-or-a-dec
     "An item with the verdict `PARTLY` or `CURRENT` leads to no state or text write",  # 49-an-item-with-the-verdict-partly-or-curre
     "its state and text stay unchanged",
@@ -169,6 +170,8 @@ PAGE_CLAIMS = [
     "one row per item with the verdict, the evidence, the previous state and the action.",
     "A row `left open, note appended` marks a note the walk-through wrote;",
     "undo it by editing the item body and removing the appended entry, the last dated line, for example with `ccpr item set <id> --body-file <file>`.",
+    "An item with more than one recorded action shows the last one that wrote a state or a note;",
+    "`no write, already <state>` and `no write, state could not be read` never replace an earlier write.",
     "Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`,",
     "and undo one with `ccpr item set <id> --state <old state>`.",
     "An item that was not checked a second time",
@@ -209,6 +212,7 @@ PAGE_CLAIMS = [
     "It does not guess the verdicts and does not check the items again.",  # 70-it-does-not-guess-the-verdicts-and-does
     "- **The actions are recorded with the verdicts.** `close-clear` and `walk-through` record each close, each newly collected item and each answer in `verdicts.md` right after the write,",
     "`assign` records each write the same way, and `report` reads the actions from it.",
+    "A rerun of `walk-through` skips a collected item whose answer `verdicts.md` records and writes nothing for it.",
     "Closes already made stay closed after the abandon, and the orchestrator names the ones it still knows.",
     "You can end the run with `ccpr runs abandon <run> --reason <why>` and start `backlog-review` again.",  # 70b-you-can-end-the-run-with-abandon-and-start-again
     "The new start needs an empty inbox",  # 70c-the-new-start-needs-an-empty-inbox
