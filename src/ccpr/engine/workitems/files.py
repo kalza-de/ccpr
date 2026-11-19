@@ -133,6 +133,8 @@ def _build_and_validate(item_id, *, title, type, state, priority, parent, milest
 
 
 class FilesWorkItemProvider(WorkItemProvider):
+    name = "files"
+
     def __init__(self, project_root, project_key=None, commit=None):
         """`commit(relative_path, message)`, if given, is called right after each
         write of a state file; the provider itself stays git-free. A failing
@@ -149,6 +151,20 @@ class FilesWorkItemProvider(WorkItemProvider):
             project_key=project_key,
             commit=lambda relative_path, message: gitops.commit_changes(project_root, [relative_path], message),
         )
+
+    @classmethod
+    def sprint_discard_notes(cls, base, branch, *, worktree):
+        if worktree:
+            return [
+                f"with the files provider these items are committed on {base!r} and keep their state; "
+                "reopen what should be built again"
+            ]
+        return [
+            f"with the files provider these items live on {branch} and went with it; "
+            f"{base!r} shows their state from before the sprint",
+            f"the sprint's entry in .ccpr-state/sprints.yml stays on {base!r} "
+            "(sprint start committed it there before the branch existed)",
+        ]
 
     @classmethod
     def self_test_checks(cls, project_root, work_items_config):

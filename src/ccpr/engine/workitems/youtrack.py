@@ -323,6 +323,8 @@ class _YouTrackClient:
 
 
 class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
+    name = "youtrack"
+
     def __init__(self, project_root, config, *, token=None, request_json=None, login=None):
         """`token`/`request_json`/`login` are test seams. The token is otherwise resolved
         lazily via `ccpr.credentials.resolve_token()` (constructing a provider must
@@ -377,6 +379,10 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return credentials.insecure_http_warning(instance, project_root=project_root)
 
     takes_credentials = True
+
+    @classmethod
+    def sprint_discard_notes(cls, base, branch, *, worktree):
+        return ["with the youtrack provider these items stay done in the tracker; cleaning them up there is up to you"]
 
     @classmethod
     def self_test_checks(cls, project_root, work_items_config):

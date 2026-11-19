@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 from _cli_engine_test_helpers import run_ccpr
 from ccpr.commands import decide_cmd
+from ccpr.engine.workitems import FilesWorkItemProvider, YouTrackWorkItemProvider
 from test_cli_engine_software_project_recipe import (
     _git_out,
     _item_id,
@@ -82,7 +83,7 @@ def test_decide_discard_sprint_with_the_youtrack_provider_says_the_items_stay_do
         done_items=[SimpleNamespace(fields=SimpleNamespace(id="TESTPROJ-7", title="finished"))],
     )
 
-    report = decide_cmd.discard_report(discarded, "youtrack")
+    report = decide_cmd.discard_report(discarded, YouTrackWorkItemProvider)
 
     text = "\n".join(decide_cmd.discard_lines(report))
     assert (
@@ -96,7 +97,7 @@ def test_decide_discard_sprint_with_the_youtrack_provider_says_the_items_stay_do
 def test_decide_discard_sprint_without_finished_items_says_so():
     discarded = SimpleNamespace(sprint="S", branch="sprint/S", base="main", done_items=[])
 
-    report = decide_cmd.discard_report(discarded, "files")
+    report = decide_cmd.discard_report(discarded, FilesWorkItemProvider)
 
     assert report["done_summary"] == "no item of the sprint is done in the tracker"
 
@@ -110,7 +111,7 @@ def test_decide_discard_sprint_does_not_print_control_characters_of_tracker_text
         done_items=[SimpleNamespace(fields=SimpleNamespace(id="X-1", title=title))],
     )
 
-    lines = decide_cmd.discard_lines(decide_cmd.discard_report(discarded, "files"))
+    lines = decide_cmd.discard_lines(decide_cmd.discard_report(discarded, FilesWorkItemProvider))
 
     assert "\x1b" not in "\n".join(lines)
 
@@ -134,7 +135,7 @@ def _worktree_discard(done_items=()):
 def test_the_discard_of_a_sprint_in_its_worktree_says_the_worktree_went_and_the_items_keep_their_state():
     done = [SimpleNamespace(fields=SimpleNamespace(id="APP-7", title="finished"))]
 
-    report = decide_cmd.discard_report(_worktree_discard(done), "files", worktree=True)
+    report = decide_cmd.discard_report(_worktree_discard(done), FilesWorkItemProvider, worktree=True)
 
     text = "\n".join(decide_cmd.discard_lines(report))
     assert "sprint APP Sprint 1 discarded: its worktree was removed and 'main' got only the decision commit" in text
@@ -146,7 +147,7 @@ def test_the_discard_of_a_sprint_in_its_worktree_says_the_worktree_went_and_the_
 
 
 def test_the_discard_of_a_sprint_in_its_worktree_with_the_youtrack_provider_keeps_the_tracker_note():
-    report = decide_cmd.discard_report(_worktree_discard(), "youtrack", worktree=True)
+    report = decide_cmd.discard_report(_worktree_discard(), YouTrackWorkItemProvider, worktree=True)
 
     text = "\n".join(decide_cmd.discard_lines(report))
     assert (
@@ -156,7 +157,7 @@ def test_the_discard_of_a_sprint_in_its_worktree_with_the_youtrack_provider_keep
 
 
 def test_the_discard_of_a_sprint_on_the_main_checkout_keeps_its_report_as_it_was():
-    report = decide_cmd.discard_report(_worktree_discard(), "files")
+    report = decide_cmd.discard_report(_worktree_discard(), FilesWorkItemProvider)
 
     text = "\n".join(decide_cmd.discard_lines(report))
     assert "'main' is checked out and got no new commit" in text

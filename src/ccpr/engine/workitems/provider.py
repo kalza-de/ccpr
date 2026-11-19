@@ -201,6 +201,17 @@ class WorkItemProvider(abc.ABC):
         out of the quick (session-start) run.
         """
 
+    name = ""  # the provider's name in `work_items.provider`
+
+    @classmethod
+    @abc.abstractmethod
+    def sprint_discard_notes(cls, base, branch, *, worktree):
+        """What a discarded sprint means for the items this provider stores, as
+        sentences for the human: `base` is the branch the sprint was cut from,
+        `branch` the kept sprint branch, `worktree` whether the sprint was built in
+        its own worktree.
+        """
+
     takes_credentials = False  # whether a setup answers file may carry credentials for this provider
 
     @classmethod

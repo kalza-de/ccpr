@@ -318,3 +318,39 @@ def test_youtrack_self_test_checks_name_the_target_before_the_request_and_fail_w
     ]
     assert "instance 'tracker-1' (http://127.0.0.1:1) with $YT_SELF_TEST_TOKEN" in checks[0][2]
     assert all("secret-value" not in detail for _, _, detail in checks)
+
+
+# -- sprint_discard_notes ------------------------------------------------------
+
+
+def test_the_provider_classes_know_their_configured_names():
+    assert (FilesWorkItemProvider.name, YouTrackWorkItemProvider.name) == ("files", "youtrack")
+
+
+def test_files_discard_notes_for_a_sprint_on_the_main_checkout_say_the_items_went_with_the_branch():
+    notes = FilesWorkItemProvider.sprint_discard_notes("main", "sprint/APP-Sprint-1", worktree=False)
+
+    assert notes == [
+        "with the files provider these items live on sprint/APP-Sprint-1 and went with it; "
+        "'main' shows their state from before the sprint",
+        "the sprint's entry in .ccpr-state/sprints.yml stays on 'main' "
+        "(sprint start committed it there before the branch existed)",
+    ]
+
+
+def test_files_discard_notes_for_a_sprint_in_its_worktree_say_the_items_keep_their_state():
+    notes = FilesWorkItemProvider.sprint_discard_notes("main", "sprint/APP-Sprint-1", worktree=True)
+
+    assert notes == [
+        "with the files provider these items are committed on 'main' and keep their state; "
+        "reopen what should be built again"
+    ]
+
+
+@pytest.mark.parametrize("worktree", [False, True])
+def test_youtrack_discard_notes_say_the_items_stay_done_in_the_tracker(worktree):
+    notes = YouTrackWorkItemProvider.sprint_discard_notes("main", "sprint/APP-Sprint-1", worktree=worktree)
+
+    assert notes == [
+        "with the youtrack provider these items stay done in the tracker; cleaning them up there is up to you"
+    ]
