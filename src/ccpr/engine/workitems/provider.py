@@ -1,6 +1,10 @@
 """Work-item provider interface: the seam between ccpr's engine/CLI and
 whichever tracker stores work items (`files` or `youtrack`). Nothing above
-it branches on which tracker is configured.
+it branches on which tracker is configured: what differs by tracker is reached
+through this interface or the class-level methods of the provider class
+(`ccpr.engine.workitems.provider_class`), and
+`tests/test_no_provider_names_outside_providers.py` fails on a provider name or
+provider import outside `ccpr.engine.workitems`.
 
 Deliberately tracker-agnostic: no method or exception here may name a
 concept specific to one tracker. See `ccpr.schema.workitem` for the shared

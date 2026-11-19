@@ -178,8 +178,12 @@ very thing that hides the person).
 - One tracker, one truth; conditions survive the run that created them.
 - A condition can be silently dropped by closing its item in the
   tracker; that is a tracker workflow decision, not a gate concern.
-- The provider seam keeps engine and CLI free of tracker branches, at
-  the cost of a lowest-common-denominator item model.
+- The provider seam keeps engine and CLI free of tracker branches:
+  `tests/test_no_provider_names_outside_providers.py` fails on a provider name
+  comparison or a provider import outside `src/ccpr/engine/workitems/`; the one
+  exception is the config format (`src/ccpr/schema/config.py`), which says a
+  `youtrack` block is set exactly when the provider is `youtrack`. This is
+  at the cost of a lowest-common-denominator item model.
 
 ## Accepted risks
 
