@@ -208,3 +208,21 @@ def test_handbook_public_repo_row_says_the_constitution_step_uses_it():
 
     assert "used by the `constitution` step" in row
     assert "not acted on" not in row
+
+
+def test_step_2_names_this_repositorys_c1_and_c5_as_the_example():
+    assert "This repository's C1 and C5 are the example." in _step2()
+
+
+def test_step_4_asks_the_public_repo_question_as_an_interactive_selection():
+    assert "ask it here as an interactive selection." in _step4()
+
+
+def test_step_4_asks_the_extras_question_as_a_selection():
+    assert "beyond the baseline and the public-repo answer, as a selection with" in _step4()
+
+
+def test_handbook_constitution_intro_names_the_public_repo_answer_and_own_rules():
+    section = _between(_flat(HANDBOOK), "## The constitution step", "## How it ends")
+
+    assert "the answer to whether the repository is public, and any rules of your own." in section
