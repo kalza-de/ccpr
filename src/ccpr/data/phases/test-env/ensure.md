@@ -1,0 +1,54 @@
+---
+id: ensure
+agent: devops
+inputs: []
+outputs:
+  - docs/test-env/{run}-test-env.md
+constraints:
+  - "Do not edit ccpr.config.yml: propose the `tests` command (and a `setup` command if the environment needs one) in the record file; the `configure` step applies them with the human."
+  - "Each proposed command runs without a shell: a single program with arguments, from the repository root. No `&&`, `;`, pipes, redirects, `cd` or `VAR=value` prefixes; if more is needed, wrap it in a Makefile target or a script (`make test`, `./scripts/test.sh`)."
+  - "Commit your setup work (Conventional Commits): stage only the files you created or changed, by explicit path (`git add <paths>`, never `git add -A` or `git add .`), check `git status` before committing, and never include `.ccpr-state/`. In a run with a worktree use `git -C <worktree> ...`."
+  - "Leave only git-ignored output in the worktree: any other new file makes the definition of done fail at its `landed` check."
+  - "Never ask the human to skip the test environment: without a runnable test suite the phase cannot pass."
+---
+Find out whether the project can run its tests, and make it able to when it
+cannot. The run id is `ccpr status --json`'s `run` field.
+
+1. Take the command to check: `commands.tests` of `ccpr config show --json`.
+   A P4 run without one takes the `tests` command proposed in `## Setup` of
+   `docs/project/plan.md`.
+2. Run it from the repository root. In a run with a worktree (`ccpr status
+   --json` has a `worktree` field) run it there, in a subshell,
+   `(cd <worktree> && <tests command>)`, so the session stays in the main
+   checkout. Note its exit code and the last lines of its output.
+3. Sort the result:
+   - It exits 0: the test environment is **present**. Set up nothing.
+   - It ran tests and some failed: the environment is **present, red before
+     the fix**. Set up nothing, keep the failing summary (the names of the
+     failed tests and their count) and finish this step. A red suite is the
+     reason for the run, not a missing environment; the exit criterion of the
+     phase still needs it green.
+   - There is no `tests` command, the command is not found, there is no
+     runner, or nothing was collected (pytest exits 5 without tests, jest
+     exits 1 without `--passWithNoTests`): **set up** the environment, see
+     step 4.
+   - Any other outcome (a timeout, a collection or import error, a usage
+     error such as pytest exit 2 or 4) sets up nothing: it is recorded as
+     **present, red before the fix** with the summary of the output, and the
+     step finishes.
+4. Set up: layout, test runner and one real smoke test that runs and passes,
+   for the stack of `docs/project/architecture.md` when the project has it.
+   Do not rely on an empty suite. Touch only what testing needs (runner,
+   its configuration, the smoke test), nothing else. Run the proposed
+   `tests` command exactly as you will propose it, from the repository root
+   (in the worktree for a run with one), and record its exit code. It must
+   exit 0.
+5. Write the record file `docs/test-env/<run>-test-env.md` in the main
+   checkout, also for a run with a worktree. Headings and content:
+   - `## Status`: exactly one of `present`, `present, red before the fix` or
+     `set up`.
+   - `## Commands`: one line per command, `` - `<name>`: `<command>` (exit
+     <code>) ``, `tests` always in it; for `set up` these are the PROPOSED
+     commands, otherwise the configured `tests` command.
+   - `## Failing summary`: only for `present, red before the fix`, the
+     failing tests from step 3 in a fenced block.

@@ -19,6 +19,7 @@ phases:
   - use: fix
     team:
       - senior-developer
+      - devops
   - use: review
     team:
       - code-reviewer
@@ -44,14 +45,17 @@ dod:
       decisions` section records as left unfixed on the human's explicit
       answer, with the reason verbatim, counts as resolved. A Critical
       finding that breaks a Must rule of the constitution is never
-      resolved that way.
+      resolved that way. A Critical finding that breaks a baseline rule
+      (`B<n>`) is never resolved that way either.
 ---
 # Bugfix recipe
 
 Fix a single, already-known bug outside a project's own planning flow
 -- something found ad hoc, not a story already on a sprint. Five
-phases: `triage` reproduces and classifies it, `fix` builds a
-test-first regression test plus the minimal change, `review` gets it
+phases: `triage` reproduces and classifies it, `fix` first checks the
+test environment with the shared steps of the `test-env` phase (its
+manifest) and then builds a test-first regression test plus the minimal
+change, `review` gets it
 reviewed and any findings resolved, `retro` reflects on the run
 (the shipped library phase -- see the manifest of the `retro` phase), and
 `landing` brings the integration branch into the run's branch before the
@@ -66,6 +70,10 @@ the manifest of the `landing` phase).
   recipe even if the suite ends up green; `fix`'s own `exit[1]`
   review and this recipe's `dod` both specifically check for it, not
   just that tests pass now.
+- **No fix without a runnable test suite.** The `fix` phase starts with
+  `test-env/ensure` and `test-env/configure`: a project without a test
+  runner gets one, with a smoke test, before the regression test is
+  written. A suite that is red before the fix is recorded, not repaired.
 - **Minimal fix.** Address exactly the root cause `triage` identified.
   Anything broader -- a refactor, an unrelated cleanup, a second bug
   noticed along the way -- becomes its own work item, not part of this

@@ -47,7 +47,7 @@ The recipe has no work item (`work_item.mode: none`). It has one phase,
 | `specialize/ask` | Shows seven fixed points about the stack, prefilled with what detection found, in one round. Writes your answers as the `## Stated` section of `docs/project/stack.md`. | Confirm everything or correct single points; "don't know" is valid |
 | `specialize/facts` | The `system-architekt` reads the code and writes `docs/project/stack.md` around your stated answers. | Nothing |
 | `specialize/apply` | Shows each agent's stack rules draft and writes the confirmed ones into the agents' project memory. | Confirm or drop per agent |
-| `constitution` | Writes the project's rules with you. | Answer four questions, confirm each rule |
+| `constitution` | Writes the project's rules with you. | Answer three questions, confirm each rule |
 | `commit` | Commits the setup paths by explicit path. | Confirm the list |
 
 The orchestrator never edits `ccpr.config.yml` by hand. Every change goes
@@ -223,14 +223,18 @@ as GDPR is not a rule; it belongs under `regulatory:` in the configuration
 - The orchestrator derives candidates from the code, dependency manifests,
   `docs/project/stack.md` and existing ADRs, and shows each with its source.
   A candidate is a suggestion, never a rule.
-- It then asks four fixed questions, one at a time: data protection, hosting,
-  licensing, security ("is there anything this project must or should always
+- It then asks three fixed questions, one at a time: hosting, licensing,
+  security ("is there anything this project must or should always
   or never do about this, beyond what the law requires?"). "Nothing" is a valid
   answer to each.
 - You confirm each rule one by one as one sentence (at most 200 characters,
   checkable by reading a diff or a commit message): Must, Should, edit or drop
   (on a re-run, for each existing rule too).
   Nothing you did not confirm is written.
+- The baseline rules that ccpr ships already apply to every project: no secret
+  in a committed file or commit message, and personal data such as tracker
+  logins only in user-local files. They are not asked and not copied into the
+  file.
 - The result is `.claude/rules/constitution.md`, with the headings `Must` and
   `Should` and one bullet per rule, `- C<n>: <one sentence>`. If you chose no
   rules, the file still exists with both headings empty, so "decided: none"
@@ -239,8 +243,8 @@ as GDPR is not a rule; it belongs under `regulatory:` in the configuration
   removed.
 
 Agents see the rules: Claude Code loads the file for the orchestrator, and
-every subagent gets the rules at start. Review steps check that no Must rule
-is broken. Only you change the file; subagents are asked not to write it, and a change by a phase with subagents fails the gate criterion `unchanged`.
+every subagent gets the baseline rules and these rules at start. Review steps
+check that no baseline rule and no Must rule is broken. Only you change the file; subagents are asked not to write it, and a change by a phase with subagents fails the gate criterion `unchanged`.
 
 ## How it ends
 

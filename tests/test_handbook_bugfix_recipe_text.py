@@ -171,7 +171,7 @@ SECTIONS["review"] = (
 SECTIONS["review_gate"] = (
     PAGE,
     "- a fresh `code-reviewer` (a new session",
-    "- a fresh `code-reviewer` confirms no **Must**",
+    "- a fresh `code-reviewer` confirms no baseline rule",
     [
         (
             "- a fresh `code-reviewer` (a new session that did not write the report) confirms the report's `base_commit` "
@@ -221,7 +221,7 @@ SECTIONS["ends"] = (
             "| Check | Judged by | | --- | --- | | A regression test exists, was added before the fix and failed without it | "
             "a `debugger` | | `commands.tests` passes | the engine runs it | | No unresolved Critical finding in this "
             "run's review reports; one recorded under `### Human decisions` as left unfixed on the human's explicit answer "
-            "counts as resolved, unless it breaks a Must rule | a `code-reviewer` |",
+            "counts as resolved, unless it breaks a baseline rule or a Must rule | a `code-reviewer` |",
             None,
         ),
         (
@@ -287,7 +287,7 @@ SECTIONS["leaves"] = (
 SECTIONS["pitfall"] = (
     PAGE,
     "- **The review covers the run branch.**",
-    "- **Missing `commands.tests`.**",
+    "- **No runnable tests.**",
     [
         (
             "- **The review covers the run branch.** It reviews every commit on `run/<run id>`, also ones someone else "

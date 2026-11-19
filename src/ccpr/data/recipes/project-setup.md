@@ -96,8 +96,8 @@ except `specialize/facts`, which the `system-architekt` runs:
    by the step; `docs/project/stack.md` was committed by `specialize/facts`. Shared with `p3-architecture`,
    see the manifest of the `specialize` phase.
 8. **constitution** -- the orchestrator derives candidate rules from what
-   exists (code, `docs/project/stack.md`, ADRs), asks four fixed questions
-   (data protection, hosting, licensing, security), the human confirms each
+   exists (code, `docs/project/stack.md`, ADRs), asks three fixed questions
+   (hosting, licensing, security; the baseline rules already apply and are not asked), the human confirms each
    rule one by one, and `.claude/rules/constitution.md` is written and
    committed. A re-run revises it: ids stay, removed rules are deleted and
    their ids never reused. See the `constitution` step of the `setup` phase.

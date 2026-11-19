@@ -5,10 +5,16 @@ tags:
   - bugfix
 team:
   - senior-developer
+  - devops
 inputs:
   - docs/bugfix/{run}-triage.md
-outputs: []
+outputs:
+  - docs/test-env/{run}-test-env.md
+may_change:
+  - ccpr.config.yml
 steps:
+  - test-env/ensure
+  - test-env/configure
   - implement
 exit:
   - type: command
@@ -24,6 +30,15 @@ exit:
 # Fix phase
 
 The fix builds on the human's answers in the triage note's `Human Decisions` section.
+
+The phase opens with the shared steps `test-env/ensure` and
+`test-env/configure` (the manifest of the `test-env` phase): `devops` runs
+the configured tests in the worktree and sets up a runner and a smoke test
+when there is none, and the orchestrator puts the proposed commands into
+`ccpr.config.yml` with the human. A suite that runs and is red on the
+unfixed tree does not stop them, because the bug is the reason for the run:
+`ensure` records `present, red before the fix` and `implement` starts.
+`exit[0]` of this phase still needs the suite green.
 
 `senior-developer` builds the fix, test-first: a regression test that
 reproduces the bug (confirmed red), then the minimal change that makes

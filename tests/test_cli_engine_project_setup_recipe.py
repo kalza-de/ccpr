@@ -202,11 +202,12 @@ def test_constitution_step_is_the_orchestrators_and_writes_only_the_constitution
     assert f"- {CONSTITUTION}" in text  # the declared output
 
 
-def test_constitution_step_asks_the_four_fixed_questions_and_confirms_rule_by_rule():
+def test_constitution_step_asks_the_three_fixed_questions_and_confirms_rule_by_rule():
     text = _constitution_step_text().lower()
 
-    for topic in ("data protection", "hosting", "licensing", "security"):
+    for topic in ("hosting", "licensing", "security"):
         assert topic in text
+    assert "data protection" not in text
     assert "one by one" in text
     assert "docs/project/stack.md" in text
 

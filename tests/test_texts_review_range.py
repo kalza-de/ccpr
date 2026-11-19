@@ -222,7 +222,8 @@ def test_only_unchanged_old_text_remains_of_the_changed_review_steps():
         '"Determining the diff range" section for why this, not `iteration_base`, 2. (or the equivalent '
         "changed-file list for a very large diff). 3. Also produce the commit messages of the range: (the reviewer "
         'has no shell). Say explicitly "no constitution file" if `.claude/rules/constitution.md` does not exist, '
-        "otherwise hand over its `## Must` rules inline (the reviewer has no shell and must not guess). Brief "
+        "otherwise hand over its `## Must` rules inline (the reviewer has no shell and must not guess). The baseline "
+        "rules are not handed over: `code-reviewer` has them in its start context. Brief "
         "`code-reviewer` with the diff and those messages."
     )
 
