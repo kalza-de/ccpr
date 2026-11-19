@@ -23,6 +23,7 @@ from ...schema.loader import dump_dataclass, load_dataclass
 from ...schema.workitem import Milestone, MilestonesFile, Sprint, SprintsFile, WorkItem
 from ... import atomic
 from .. import filelock, gitops
+from . import rules
 from .sprints import next_sprint_name
 from .provider import (
     HealthStatus,
@@ -39,10 +40,6 @@ _LOCK_FILENAME = "workitems.lock"
 
 _ID_PREFIX = "wi-"
 _ID_HEX_BYTES = 3  # wi- + 6 lowercase hex characters
-
-_UPDATABLE_FIELDS = frozenset(
-    {"title", "type", "state", "priority", "parent", "milestone", "sprint", "source", "depends_on", "body"}
-)
 
 
 @dataclass
@@ -332,9 +329,7 @@ class FilesWorkItemProvider(WorkItemProvider):
             return Item(fields=candidate, body=body)
 
     def update_item(self, item_id, **fields):
-        unknown = set(fields) - _UPDATABLE_FIELDS
-        if unknown:
-            raise WorkItemValidationError(f"unknown field(s): {', '.join(sorted(unknown))}")
+        rules.check_updatable_fields(fields)
 
         with self._locked():
             universe = self._load_universe()

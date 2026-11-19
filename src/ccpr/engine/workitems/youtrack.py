@@ -39,6 +39,7 @@ from ...schema.credentials import MAX_LOGIN_LENGTH
 from ...schema.loader import load_dataclass
 from ...schema.workitem import OPEN_STATES, TERMINAL_STATES, Milestone, Sprint, WorkItem
 from . import http as workitems_http
+from . import rules
 from .sprints import next_sprint_name
 from .provider import (
     CredentialsFiling,
@@ -68,10 +69,6 @@ _SOURCE_FOOTER_PREFIX = "ccpr-source: "
 _SOURCE_FOOTER_SEP = "\n\n---\n"
 
 _LIST_PAGE_SIZE = 200
-
-_UPDATABLE_FIELDS = frozenset(
-    {"title", "type", "state", "priority", "parent", "milestone", "sprint", "source", "depends_on", "body"}
-)
 
 # Every id interpolated into a URL path or /api/commands query (item_id,
 # parent, project) must match this shape first, or a value like
@@ -947,9 +944,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
             )
 
     def update_item(self, item_id, **fields):
-        unknown = set(fields) - _UPDATABLE_FIELDS
-        if unknown:
-            raise WorkItemValidationError(f"unknown field(s): {', '.join(sorted(unknown))}")
+        rules.check_updatable_fields(fields)
 
         current = self.get_item(item_id)
         current_fields = current.fields
