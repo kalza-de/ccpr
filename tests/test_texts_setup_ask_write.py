@@ -263,13 +263,16 @@ def test_ask_part_4_summary_lists_answers_binding_line_diff_and_commit_paths():
 def test_ask_part_4_summary_shows_every_rebinding_line_of_the_dry_run():
     paragraph = _slice(ASK, "**Part 4: one closing summary.**")
 
-    assert "every `rebinding: <old> -> <new>` line of that dry-run" in paragraph
+    assert (
+        "every `rebinding: <old> -> <new>` line of that dry-run (the instance name is already filed under another URL)"
+        in paragraph
+    )
 
 
 def test_ask_part_4_summary_shows_the_unencrypted_token_warning_line_of_the_dry_run():
     paragraph = _slice(ASK, "**Part 4: one closing summary.**")
 
-    assert "the unencrypted-token warning line of that dry-run" in paragraph
+    assert "the unencrypted-token warning line of that dry-run (a plain `http` URL)" in paragraph
 
 
 def test_ask_part_4_shows_those_lines_in_the_summary_before_the_yes_is_asked():
@@ -287,7 +290,10 @@ def test_write_step_3_shows_the_rebinding_and_unencrypted_token_lines_in_the_sum
 def test_handbook_says_the_summary_shows_the_rebinding_and_unencrypted_token_lines():
     paragraph = _slice(HANDBOOK, "`ccpr config write` files that source outside the project")
 
-    assert "The summary also shows a `rebinding: <old> -> <new>` line" in paragraph
+    assert (
+        "The summary also shows a `rebinding: <old> -> <new>` line when the instance name was already filed under another URL"
+        in paragraph
+    )
     assert "and the unencrypted-token warning for a plain `http` URL" in paragraph
     assert "so your one yes covers them" in paragraph
 
