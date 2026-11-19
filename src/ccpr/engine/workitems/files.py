@@ -222,19 +222,6 @@ class FilesWorkItemProvider(WorkItemProvider):
         others = {other.id: other.depends_on for other in universe.items.values() if other.id != item.id}
         check_dependency_graph(item.id, item.depends_on, others)
 
-    def _check_retype_away_from_epic(self, current, candidate, universe):
-        """Refuse `update_item(<epic>, type=<non-epic>)` while any item still has it
-        as `parent`; those parents would otherwise silently point at a non-epic.
-        """
-        if current.type != "epic" or candidate.type == "epic":
-            return
-        dependents = sorted(item.id for item in universe.items.values() if item.parent == current.id)
-        if dependents:
-            raise WorkItemValidationError(
-                f"type: cannot change {current.id!r} away from epic while "
-                f"{', '.join(dependents)} still reference it as parent"
-            )
-
     # -- items ------------------------------------------------------
 
     def get_item(self, item_id):
@@ -318,7 +305,12 @@ class FilesWorkItemProvider(WorkItemProvider):
             body = fields.get("body", universe.bodies[item_id])
             candidate = rules.validate_shape(item_id, **rules.merge_update(current, fields))
             self._check_cross_references(candidate, universe)
-            self._check_retype_away_from_epic(current, candidate, universe)
+            rules.check_retype_away_from_epic(
+                item_id,
+                current.type,
+                candidate.type,
+                lambda: [item.id for item in universe.items.values() if item.parent == item_id],
+            )
             if candidate.state == "ready" and current.state != "ready":
                 check_ready_has_no_open_questions(body)
 

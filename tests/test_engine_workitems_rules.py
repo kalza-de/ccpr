@@ -110,3 +110,27 @@ def test_depends_on_given_as_none_or_empty_clears_it_and_a_list_replaces_it():
 
 def test_the_body_is_not_part_of_the_merged_fields():
     assert "body" not in rules.merge_update(_current(), {"body": "text"})
+
+
+# -- check_retype_away_from_epic --------------------------------------------
+
+
+def test_retyping_an_epic_away_is_refused_while_children_still_name_it_and_lists_them_sorted():
+    with pytest.raises(WorkItemValidationError) as raised:
+        rules.check_retype_away_from_epic("wi-e", "epic", "story", lambda: ["wi-b", "wi-a"])
+
+    assert (
+        str(raised.value) == "type: cannot change 'wi-e' away from epic while wi-a, wi-b still reference it as parent"
+    )
+
+
+def test_retyping_an_epic_without_children_is_allowed():
+    rules.check_retype_away_from_epic("wi-e", "epic", "story", lambda: [])
+
+
+@pytest.mark.parametrize(("current", "candidate"), [("story", "task"), ("epic", "epic"), ("task", "epic")])
+def test_children_are_looked_up_only_when_an_epic_is_retyped_away(current, candidate):
+    def children():
+        raise AssertionError("the children must not be looked up")
+
+    rules.check_retype_away_from_epic("wi-e", current, candidate, children)

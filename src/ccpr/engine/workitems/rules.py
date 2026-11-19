@@ -64,3 +64,18 @@ def merge_update(current, fields):
     }
     merged["depends_on"] = list(fields["depends_on"] or ()) if "depends_on" in fields else list(current.depends_on)
     return merged
+
+
+def check_retype_away_from_epic(item_id, current_type, candidate_type, find_child_ids):
+    """Refuse retyping an epic while any item still has it as `parent`; those
+    parents would otherwise silently point at a non-epic. `find_child_ids()` is
+    the provider's own lookup of the ids naming `item_id` as parent and is called
+    only when an epic is retyped away.
+    """
+    if current_type != "epic" or candidate_type == "epic":
+        return
+    dependents = sorted(find_child_ids())
+    if dependents:
+        raise WorkItemValidationError(
+            f"type: cannot change {item_id!r} away from epic while {', '.join(dependents)} still reference it as parent"
+        )

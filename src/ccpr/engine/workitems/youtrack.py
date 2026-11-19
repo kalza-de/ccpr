@@ -907,19 +907,6 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
                 f"again; check it with `ccpr item show {item_id}`"
             ) from exc
 
-    def _check_retype_away_from_epic(self, item_id, current_type, candidate_type):
-        """Mirror of the `files` provider's check: refuse retyping an epic while
-        another item still has it as `parent`.
-        """
-        if current_type != "epic" or candidate_type == "epic":
-            return
-        dependents = sorted(item.fields.id for item in self.list_items(epic=item_id))
-        if dependents:
-            raise WorkItemValidationError(
-                f"type: cannot change {item_id!r} away from epic while "
-                f"{', '.join(dependents)} still reference it as parent"
-            )
-
     def update_item(self, item_id, **fields):
         rules.check_updatable_fields(fields)
 
@@ -935,7 +922,12 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         rules.validate_shape(item_id, **merged)
         if state == "ready" and current_fields.state != "ready":
             check_ready_has_no_open_questions(body)
-        self._check_retype_away_from_epic(item_id, current_fields.type, item_type)
+        rules.check_retype_away_from_epic(
+            item_id,
+            current_fields.type,
+            item_type,
+            lambda: [item.fields.id for item in self.list_items(epic=item_id)],
+        )
 
         tracker_type = self._map_forward("type", item_type, self._config.type_map)
         tracker_state = self._map_forward("state", state, self._config.state_map)
