@@ -23,8 +23,9 @@ import json
 import re
 from pathlib import Path
 
-from .. import credentials, saferead, versioning
+from .. import saferead, versioning
 from ..engine import bindings, flow, gitops, inbox, runs, session, stepdocs
+from ..engine.workitems import provider_class
 from ..install.self_test import self_test
 from ..resolver import load_config, resolve_project
 from ..schema.check import CONFIG_FILENAME
@@ -249,16 +250,14 @@ def config_status_line(project_root):
 
 
 def insecure_http_warning_line(project_root):
-    """`credentials.insecure_http_warning()` for the configured youtrack
-    provider, or `None` if it does not apply. Never raises: an unreadable
-    credentials file means no warning. The hard gate is
-    `ccpr.credentials.resolve_token()`, not this line.
+    """The configured provider's `insecure_http_warning()`, or `None` if it has
+    none. Never raises: an unreadable credentials file means no warning. The hard
+    gate is `ccpr.credentials.resolve_token()`, not this line.
     """
     config = load_config(project_root).config
-    if config is None or config.work_items.provider != "youtrack" or config.work_items.youtrack is None:
+    if config is None:
         return None
-    youtrack = config.work_items.youtrack
-    return credentials.insecure_http_warning(youtrack.instance, project_root=project_root)
+    return provider_class(config.work_items).insecure_http_warning(project_root, config.work_items)
 
 
 def self_test_warning_lines(project_root, data_root):

@@ -357,6 +357,8 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         user to re-run setup for a setup that exists would mislead.
         """
         youtrack = work_items_config.youtrack
+        if youtrack is None:
+            return None
         try:
             exists, source = credentials.has_credential(youtrack.instance, project_root=project_root)
         except CredentialsError as exc:
@@ -367,6 +369,8 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
 
     @classmethod
     def insecure_http_warning(cls, project_root, work_items_config, *, entry=None, target=None):
+        if work_items_config.youtrack is None:
+            return None
         instance = work_items_config.youtrack.instance
         if entry is not None:
             return credentials.entry_insecure_http_warning(instance, entry, target)

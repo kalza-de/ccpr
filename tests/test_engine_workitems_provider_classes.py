@@ -77,6 +77,13 @@ def test_files_has_no_credentials_status_and_no_insecure_http_warning(tmp_path):
     assert FilesWorkItemProvider.insecure_http_warning(tmp_path, config) is None
 
 
+def test_youtrack_without_a_youtrack_block_has_no_credentials_status_and_no_warning(tmp_path, credentials_dir):
+    config = WorkItemsConfig(provider="youtrack", youtrack=None)
+
+    assert YouTrackWorkItemProvider.credentials_status(tmp_path, config) is None
+    assert YouTrackWorkItemProvider.insecure_http_warning(tmp_path, config) is None
+
+
 def test_youtrack_credentials_status_is_missing_without_an_entry(tmp_path, credentials_dir):
     status = YouTrackWorkItemProvider.credentials_status(tmp_path, _youtrack_config())
 
