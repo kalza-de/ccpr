@@ -122,6 +122,10 @@ def _run_detect(args):
             print("suggested commands:")
             for name, command in result.suggested_commands.items():
                 print(f"  {name}: {command}")
+        if result.command_gaps:
+            print("command gaps:")
+            for name, gap in result.command_gaps.items():
+                print(sanitize_for_terminal(f"  {name}: {gap['command']} -- {gap['reason']}"))
 
     return context.EXIT_OK
 
