@@ -412,6 +412,10 @@ SECTIONS["fix-implement"] = (
             "your change: the regression test fails for the reason triage names, and the suite is green at step 4.",
             None,
         ),
+        ("A failure the record lists that your bug did not cause is not fixed in this run.", None),
+        ("Do not skip, delete, mark xfail or loosen such a test.", None),
+        ("Stop instead, and say which tests fail and why they are unrelated to the bug.", None),
+        ("The orchestrator files them as their own work item.", None),
     ],
 )
 
