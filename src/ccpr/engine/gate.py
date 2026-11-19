@@ -1082,30 +1082,44 @@ def _implicit_criterion_id(scope, entry, run_state):
     return None
 
 
+def _not_run_after_landed(criterion_id):
+    detail = (
+        "not run: `landed` did not pass, so the suite would run on a tree that lacks what the integration branch has"
+        " -- run `ccpr runs land`, then the gate again"
+    )
+    return CriterionResult(criterion_id, "command", "fail", detail=detail)
+
+
 def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config):
     scoped = _scoped_criteria(resolution, resolved, scope, entry, config)
     fallback_judge = entry.manifest.gate_by if scope == "phase" else None
     workitems_provider = _workitems_provider_if_needed(project_root, config, [c for _, c, _ in scoped])
 
-    results = [
-        _evaluate_criterion(
-            criterion_id,
-            criterion,
-            project_root,
-            config,
-            fallback_judge,
-            team=team,
-            run_state=run_state,
-            workitems_provider=workitems_provider,
-            scope=scope,
-            entry=entry,
-        )
-        for criterion_id, criterion, team in scoped
-    ]
     implicit = _implicit_criterion_id(scope, entry, run_state)
+    results = []
+    landed = None
     if implicit == _LANDED_ID:
-        results.append(_evaluate_landed(_LANDED_ID, project_root, run_state))
-    elif implicit == _READ_ONLY_ID:
+        landed = _evaluate_landed(_LANDED_ID, project_root, run_state)
+        results.append(landed)
+    for criterion_id, criterion, team in scoped:
+        if landed is not None and landed.status != "pass" and isinstance(criterion, CommandCriterion):
+            results.append(_not_run_after_landed(criterion_id))
+            continue
+        results.append(
+            _evaluate_criterion(
+                criterion_id,
+                criterion,
+                project_root,
+                config,
+                fallback_judge,
+                team=team,
+                run_state=run_state,
+                workitems_provider=workitems_provider,
+                scope=scope,
+                entry=entry,
+            )
+        )
+    if implicit == _READ_ONLY_ID:
         results.append(_evaluate_read_only(run_state, project_root))
     elif implicit == _DEFAULT_UNCHANGED_ID:
         results.append(_evaluate_default_unchanged(run_state, entry, project_root))

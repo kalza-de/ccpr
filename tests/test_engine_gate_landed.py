@@ -338,7 +338,7 @@ def test_the_dod_of_a_run_in_a_worktree_gets_landed_after_its_declared_criteria(
 
     report = gate.evaluate(resolution, project, state.run, _config(tests="true")).report
 
-    assert [(c.id, c.type) for c in report.criteria] == [("dod[0]", "command"), ("landed", "landed")]
+    assert [(c.id, c.type) for c in report.criteria] == [("landed", "landed"), ("dod[0]", "command")]
     assert [c.status for c in report.criteria] == ["pass", "pass"]
 
 
@@ -469,3 +469,104 @@ def test_landed_fails_for_a_commit_with_an_engine_subject_on_the_run_branch(proj
 
     assert outcome.status == "fail"
     assert f"{sha[:7]} ccpr.config.yml" in outcome.detail
+
+
+# -- commits of other runs' outputs on the integration branch do not count as moved in code --------------------
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/reviews/other-run-review.md",
+        "docs/bugfix/other-run-triage.md",
+        "docs/retros/other-run-retro.md",
+        ".claude/agent-memory/senior-developer/note.md",
+    ],
+)
+def test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_output_of_ccpr(project, path):
+    result, _state = _landed_run(project)
+    _commit(project, path, "output\n")
+
+    assert result().status == "pass"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "docs/handbook/x.md",
+        "docs/reviews/notes.md",
+        "docs/bugfix/other-run-notes.md",
+        "docs/retros/nested/deep-retro.md",
+        "src/code.py",
+    ],
+)
+def test_landed_still_fails_for_a_commit_that_changes_a_path_outside_the_list_of_outputs(project, path):
+    result, _state = _landed_run(project)
+    _commit(project, path, "x\n")
+
+    assert result().status == "fail"
+
+
+def test_landed_fails_for_a_commit_that_changes_an_output_and_a_code_file_together(project):
+    result, _state = _landed_run(project)
+    (project / "docs" / "reviews").mkdir(parents=True)
+    (project / "docs" / "reviews" / "other-run-review.md").write_text("report\n")
+    (project / "code.py").write_text("x = 1\n")
+    commit_all(project, "report and code")
+
+    assert result().status == "fail"
+
+
+def test_landed_fails_for_a_code_commit_after_an_output_commit(project):
+    result, _state = _landed_run(project)
+    _commit(project, "docs/reviews/other-run-review.md", "report\n")
+    _commit(project, "code.py", "x = 1\n")
+
+    assert result().status == "fail"
+
+
+def _command_that_commits_on_main(project, tmp_path, name, text):
+    script = tmp_path / "commit_on_main.sh"
+    script.write_text(
+        f"#!/bin/sh\nset -e\nmkdir -p \"$(dirname '{project / name}')\"\nprintf '{text}' > '{project / name}'\n"
+        f"git -C '{project}' add -- '{name}'\ngit -C '{project}' commit -q -m 'other run'\n"
+    )
+    script.chmod(0o755)
+    return str(script)
+
+
+def test_the_dod_passes_when_another_run_commits_its_review_report_on_main_while_the_suite_runs(project, tmp_path):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+    script = _command_that_commits_on_main(project, tmp_path, "docs/reviews/other-run-review.md", "report")
+
+    # landed is looked at before the suite, so the commit made by the suite is not seen by it
+    report = gate.evaluate(resolution, project, state.run, _config(tests=script)).report
+
+    assert report.verdict == "passed"
+    assert git(project, "log", "-1", "--format=%s").strip() == "other run"
+
+
+def test_a_failing_landed_comes_first_and_the_command_criteria_are_recorded_without_running(project, tmp_path):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+    _commit(project, "other.txt", "other\n")
+    marker = tmp_path / "suite-ran"
+
+    report = gate.evaluate(resolution, project, state.run, _config(tests=f"touch {marker}")).report
+
+    assert [(c.id, c.status) for c in report.criteria] == [("landed", "fail"), ("dod[0]", "fail")]
+    assert report.verdict == "failed"
+    assert report.criteria[1].detail == (
+        "not run: `landed` did not pass, so the suite would run on a tree that lacks what the integration branch has"
+        " -- run `ccpr runs land`, then the gate again"
+    )
+    assert not marker.exists()
+
+
+def test_a_failing_landed_does_not_stop_a_declared_criterion_that_is_no_command(project):
+    resolution, state = _dod_run(project, dod=[LandedCriterion(type="landed")])
+    _commit(project, "other.txt", "other\n")
+
+    report = gate.evaluate(resolution, project, state.run, None).report
+
+    assert [(c.id, c.status) for c in report.criteria] == [("landed", "fail"), ("dod[0]", "fail")]
+    assert "not run" not in report.criteria[1].detail
