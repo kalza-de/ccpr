@@ -184,7 +184,7 @@ def test_a_run_started_before_the_upgrade_needs_no_change_to_its_run_file_and_go
     commit_all(project_root, "old layout")
 
     refused = run_ccpr(project_root, "step", "done", "investigate")
-    for command in _commands_of(refused.stderr):
+    for command in _commands_of(refused.stderr)[:1]:
         subprocess.run(command, shell=True, cwd=project_root, check=True)
     still_refused = run_ccpr(project_root, "step", "done", "investigate")
     for command in _commands_of(still_refused.stderr):

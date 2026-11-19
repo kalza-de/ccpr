@@ -76,7 +76,7 @@ def test_the_mv_of_the_message_moves_a_directory_git_does_not_track(tmp_path):
     project_root = make_project(tmp_path)
     (project_root / ".ccpr-local" / "recipes").mkdir(parents=True)
     (project_root / ".ccpr-local" / "recipes" / ".gitkeep").write_text("", encoding="utf-8")
-    refused = run_ccpr(project_root, "status")
+    refused = run_ccpr(project_root, "runs", "start", "bugfix")
 
     assert refused.returncode == 1
     assert f"`{MV}`" in refused.stderr
@@ -86,7 +86,7 @@ def test_the_mv_of_the_message_moves_a_directory_git_does_not_track(tmp_path):
     assert moved.returncode == 0, moved.stderr
     assert (project_root / ".ccpr-custom" / "recipes" / ".gitkeep").is_file()
     assert not (project_root / ".ccpr-local").exists()
-    assert run_ccpr(project_root, "status").returncode == 0
+    assert run_ccpr(project_root, "runs", "start", "bugfix").returncode == 0
 
 
 def test_a_project_with_only_the_new_directory_is_not_refused(tmp_path):
