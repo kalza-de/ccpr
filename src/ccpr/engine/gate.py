@@ -1119,6 +1119,8 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
                 entry=entry,
             )
         )
+    if landed is not None and landed.status == "pass":
+        results[0] = _evaluate_landed(_LANDED_ID, project_root, run_state)  # the suite may have left output behind
     if implicit == _READ_ONLY_ID:
         results.append(_evaluate_read_only(run_state, project_root))
     elif implicit == _DEFAULT_UNCHANGED_ID:

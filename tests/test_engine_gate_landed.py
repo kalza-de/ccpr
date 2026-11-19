@@ -570,3 +570,12 @@ def test_a_failing_landed_does_not_stop_a_declared_criterion_that_is_no_command(
 
     assert [(c.id, c.status) for c in report.criteria] == [("landed", "fail"), ("dod[0]", "fail")]
     assert "not run" not in report.criteria[1].detail
+
+
+def test_landed_is_checked_again_after_the_suite_and_fails_for_a_code_commit_made_while_it_ran(project, tmp_path):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+    script = _command_that_commits_on_main(project, tmp_path, "code.py", "x = 1")
+
+    report = gate.evaluate(resolution, project, state.run, _config(tests=script)).report
+
+    assert [(c.id, c.status) for c in report.criteria] == [("landed", "fail"), ("dod[0]", "pass")]

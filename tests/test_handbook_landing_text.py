@@ -273,6 +273,11 @@ SECTIONS["gate"] = (
             f" + {GATE}::test_a_failing_landed_does_not_stop_a_declared_criterion_that_is_no_command",
         ),
         (
+            "When it passed, it is checked once more after the command criteria, and that result is the one recorded.",
+            f"{GATE}::test_landed_is_checked_again_after_the_suite_and_fails_for_a_code_commit_made_while_it_ran"
+            f" + test_cli_bugfix_worktree_run.py::test_output_of_the_tests_command_that_git_does_not_ignore_fails_the_dod_by_landed",
+        ),
+        (
             "The definition of done of a run without a worktree is unchanged.",
             f"{GATE}::test_the_dod_of_a_run_without_a_worktree_has_no_landed_criterion",
         ),
