@@ -334,6 +334,19 @@ reported as a config issue, also when its target is a valid config, because
 `config show`, `config write`, `config propose-mappings` and
 `config pin-version` refuse a symlink.
 
+Each suggested command is checked without being run, on its first word only.
+A bare name is looked up in `.venv/bin`, `venv/bin`, `node_modules/.bin` and
+`vendor/bin` of the project, in this order, then on the `PATH`; a local
+directory wins over the `PATH`, and the suggestion then names that relative
+path (`.venv/bin/pytest -q`), because a configured command is run without a
+shell. A first word with a slash must be an executable file (a relative path
+counts from the project root). A command that is not found, is not an executable file or cannot
+be parsed is left out of `suggested_commands`; `--json` lists it under
+`command_gaps` (command name to `command` and `reason`) and the text output
+prints a `command gaps:` block with one `<name>: <command> -- <reason>` line
+each. The inner command of a `sh -c` call is not checked. `config write`
+does not check a command given in the answers.
+
 ### `ccpr config write`
 
 ```
