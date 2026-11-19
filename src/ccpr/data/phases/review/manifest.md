@@ -37,10 +37,11 @@ exit:
   - type: review
     by: code-reviewer
     check: >-
-      no Must rule of .claude/rules/constitution.md is broken by the diff or
-      by a commit message of the review range, address-findings' own commits
-      included (a rule about commits is otherwise unchecked); a project with
-      no such file passes this criterion
+      no baseline rule (B<n>) and no Must rule of
+      .claude/rules/constitution.md is broken by the diff or by a commit
+      message of the review range, address-findings' own commits included (a
+      rule about commits is otherwise unchecked); a project with no such file
+      is checked against the baseline rules only
     fresh: true
 ---
 # Review phase
@@ -118,8 +119,11 @@ Same check as in the manifest of the `holistic-review` phase
 project's `.claude/rules/constitution.md` is broken, by the diff or by a commit
 message. The judge is a fresh `code-reviewer` for the same reason as exit[1];
 it has no shell, so the orchestrator hands over the commit messages
-(`git log`) next to the diff. No constitution file: the criterion passes
-(plain text in the `check`, criteria have no conditional form).
+(`git log`) next to the diff. The baseline rules (`B<n>`) that ccpr ships are
+checked by the same criterion, with or without a constitution file; they reach
+the judge in its start context, so the orchestrator does not hand them over.
+No constitution file: only the baseline rules are checked (plain text in the
+`check`, criteria have no conditional form).
 
 ## A Critical finding the human overruled
 
@@ -130,7 +134,9 @@ orchestrator hands the fresh judge the whole report, that section included,
 and says so. A Critical finding without such a record that the diff still
 shows is unresolved. A Critical finding that breaks a Must rule of the
 constitution is never overruled: it stays unresolved for `exit[1]` and
-`exit[2]` while the diff shows it, whatever the report records.
+`exit[2]` while the diff shows it, whatever the report records. A Critical
+finding that breaks a baseline rule (`B<n>`) is never overruled either, on the
+same terms.
 
 ## Why not `read_only`, and why a second step instead of a gate retry
 
@@ -156,11 +162,11 @@ at `exit[1]` is what actually re-checks whether that was the right
 call, not a self-report the step gets to make unchallenged.
 
 `address-findings` runs once, before the first gate attempt. If a fresh
-judge then finds an unresolved Critical finding (`exit[1]`) or a broken Must
-rule (`exit[2]`), the gate fails and only counts the attempt; `step done`
+judge then finds an unresolved Critical finding (`exit[1]`) or a broken baseline
+or Must rule (`exit[2]`), the gate fails and only counts the attempt; `step done`
 refuses the step again because it is already done. The orchestrator then offers a
-Critical finding that does not break a Must rule of the constitution to the
-human for overruling, as `review.md` says; otherwise it has `senior-developer`
+Critical finding that does not break a baseline rule or a Must rule of the
+constitution to the human for overruling, as `review.md` says; otherwise it has `senior-developer`
 fix the finding test-first in follow-up commits outside any step. The report
 is not rewritten, except that an overrule is appended under
 `### Human decisions`, and `ccpr gate` runs again with fresh judges. The third failed attempt in a row opens a decision.

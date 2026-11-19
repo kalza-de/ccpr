@@ -32,21 +32,10 @@ a message.
 """
 
 import json
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from ccpr import credentials
-from ccpr import paths as ccpr_paths
-from ccpr.engine.workitems.http import NoRedirectHandler
-from ccpr.engine.workitems.provider import WorkItemAuthError, WorkItemError
-from ccpr.engine.workitems.youtrack import (
-    FIELDS_NOT_CHECKED,
-    missing_project_fields,
-    optional_field_gap,
-    required_field_gap,
-)
+from ccpr.engine.workitems import provider_class
 from ccpr.install import agents as agents_mod
 from ccpr.install import legacy as legacy_mod
 from ccpr.install.settings import PERMISSION_RULES, hook_command
@@ -55,8 +44,6 @@ from ccpr.schema.check import CONFIG_FILENAME
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry
 
-_YOUTRACK_TIMEOUT_SECONDS = 5
-_YOUTRACK_PING_PATH = "/api/users/me?fields=login"
 REGISTRY_MISSING_REASON = "missing -- the ccpr installation is incomplete (package data); reinstall ccpr"
 
 
@@ -238,113 +225,5 @@ def _check_config_and_provider(project_root, *, quick):
 
 
 def _check_work_items_provider(project_root, work_items):
-    if work_items.provider == "files":
-        return [_check_files_provider(project_root)]
-    return _check_youtrack_provider(work_items.youtrack, project_root)
-
-
-def _check_files_provider(project_root):
-    try:
-        workitems_dir = ccpr_paths.verify_state_dir(project_root, "workitems")
-    except ccpr_paths.UnsafeStatePathError as exc:
-        # A symlinked .ccpr-state/workitems should fail loudly here, not later as
-        # a WorkItemValidationError on the first `ccpr item` call.
-        return CheckResult("workitems-files", "fail", str(exc))
-    if workitems_dir.is_dir():
-        return CheckResult("workitems-files", "ok", f"{workitems_dir}: present")
-    return CheckResult(
-        "workitems-files",
-        "warn",
-        f"{workitems_dir}: not created yet -- the files provider creates it lazily on first work-item write",
-    )
-
-
-def _check_youtrack_provider(youtrack, project_root):
-    try:
-        resolved, token_error = credentials.resolve_token(youtrack.instance, project_root=project_root)
-    except credentials.CredentialsError as exc:
-        # resolve_token() raises for plain http to a non-loopback host without
-        # the allow_insecure_http opt-in; report it as an ordinary failing check.
-        return [CheckResult("workitems-youtrack-token", "fail", str(exc))]
-    if token_error is not None:
-        return [CheckResult("workitems-youtrack-token", "fail", token_error)]
-
-    # The transparency line is a CheckResult (not a bare print) so it goes through
-    # the same rendering as every other check, including `--json`; its position
-    # ahead of "...-reachable" means "before the live request".
-    checking = CheckResult(
-        "workitems-youtrack-checking",
-        "info",
-        f"checking {_checking_target(youtrack, resolved)} with {resolved.source_description}",
-    )
-
-    reachable = _check_youtrack_reachable(youtrack.label, resolved.base_url, resolved.value)
-    results = [checking, CheckResult("workitems-youtrack-token", "ok", "youtrack token resolved"), reachable]
-    if reachable.status == "ok":
-        results.append(_check_youtrack_fields(youtrack, project_root))
-    return results
-
-
-def _check_youtrack_fields(youtrack, project_root):
-    """The project lacks a required field (fail), only the milestone or sprint
-    field (warn), or none (ok). A failing listing is a fail with its message."""
-    check_id = "workitems-youtrack-fields"
-    try:
-        required, optional = missing_project_fields(project_root, youtrack)
-    except WorkItemAuthError:
-        return CheckResult(check_id, "warn", f"{youtrack.label}: {FIELDS_NOT_CHECKED}")
-    except WorkItemError as exc:
-        return CheckResult(check_id, "fail", f"{youtrack.label}: {exc}")
-    problems = []
-    if required:
-        problems.append(required_field_gap(youtrack.project, required))
-    problems.extend(optional_field_gap(name, key) for name, key in optional)
-    if not problems:
-        return CheckResult(check_id, "ok", f"{youtrack.label}: project fields present")
-    return CheckResult(check_id, "fail" if required else "warn", f"{youtrack.label}: " + "; ".join(problems))
-
-
-def _checking_target(youtrack, resolved):
-    """The tracker as named in the config plus the host the local entry stores,
-    so the human sees where the secret goes before it is sent.
-    """
-    return f"{youtrack.label} ({resolved.base_url})"
-
-
-def _check_youtrack_reachable(label, base_url, token):
-    url = base_url.rstrip("/") + _YOUTRACK_PING_PATH
-    request = urllib.request.Request(
-        url,
-        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
-    )
-    opener = urllib.request.build_opener(NoRedirectHandler)
-
-    try:
-        with opener.open(request, timeout=_YOUTRACK_TIMEOUT_SECONDS):
-            pass
-    except urllib.error.HTTPError as exc:
-        if exc.code in (401, 403):
-            message = f"{label}: authentication failed (HTTP {exc.code}) -- check the token"
-        elif exc.code == 404:
-            message = f"{label}: not found (HTTP 404) -- check base_url"
-        else:
-            message = f"{label}: HTTP {exc.code}"
-        return CheckResult("workitems-youtrack-reachable", "fail", message)
-    except urllib.error.URLError as exc:
-        return CheckResult(
-            "workitems-youtrack-reachable",
-            "fail",
-            f"{label}: unreachable -- {exc.reason} (check host/VPN)",
-        )
-    except OSError as exc:
-        return CheckResult("workitems-youtrack-reachable", "fail", f"{label}: unreachable -- {exc}")
-    except ValueError:
-        # http.client's header-injection guard raises a ValueError whose message
-        # embeds the raw header value, i.e. the token. Never surface its text.
-        return CheckResult(
-            "workitems-youtrack-reachable",
-            "fail",
-            f"{label}: the resolved token contains a character that isn't valid in an HTTP header",
-        )
-
-    return CheckResult("workitems-youtrack-reachable", "ok", f"{label}: reachable")
+    checks = provider_class(work_items).self_test_checks(project_root, work_items)
+    return [CheckResult(check_id, status, detail) for check_id, status, detail in checks]

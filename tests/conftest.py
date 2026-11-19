@@ -5,6 +5,7 @@ sys.path, whether or not ccpr is also installed.
 """
 
 import os
+import shutil
 import sys
 import threading
 from pathlib import Path
@@ -78,6 +79,37 @@ class ExitRecorder(list):
 
     def all_timers_disarmed(self):
         return all(watchdog._timer.finished.is_set() for watchdog in self.watchdogs)
+
+
+COMMON_TOOLS = ("pytest", "ruff", "python3", "npm", "go", "cargo", "mvn")
+
+
+class FakeTools:
+    """A tmp directory that is the whole `PATH` of the test: only the tools
+    installed here (plus a `git` wrapper, which detection needs) resolve.
+    """
+
+    def __init__(self, directory):
+        self.directory = directory
+
+    def install(self, *names):
+        for name in names:
+            self._write(name, "#!/bin/sh\nexit 0\n")
+
+    def _write(self, name, text):
+        path = self.directory / name
+        path.write_text(text, encoding="utf-8")
+        path.chmod(0o755)
+
+
+@pytest.fixture
+def fake_tools(monkeypatch, tmp_path_factory):
+    directory = tmp_path_factory.mktemp("fake-bin")
+    tools = FakeTools(directory)
+    real_git = shutil.which("git")
+    tools._write("git", f'#!/bin/sh\nexec "{real_git}" "$@"\n')
+    monkeypatch.setenv("PATH", str(directory))
+    return tools
 
 
 @pytest.fixture

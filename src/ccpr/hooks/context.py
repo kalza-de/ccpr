@@ -23,8 +23,9 @@ import json
 import re
 from pathlib import Path
 
-from .. import credentials, saferead, versioning
+from .. import saferead, versioning
 from ..engine import bindings, flow, gitops, inbox, runs, session, stepdocs
+from ..engine.workitems import provider_class
 from ..install.self_test import self_test
 from ..resolver import load_config, resolve_project
 from ..schema.check import CONFIG_FILENAME
@@ -249,16 +250,14 @@ def config_status_line(project_root):
 
 
 def insecure_http_warning_line(project_root):
-    """`credentials.insecure_http_warning()` for the configured youtrack
-    provider, or `None` if it does not apply. Never raises: an unreadable
-    credentials file means no warning. The hard gate is
-    `ccpr.credentials.resolve_token()`, not this line.
+    """The configured provider's `insecure_http_warning()`, or `None` if it has
+    none. Never raises: an unreadable credentials file means no warning. The hard
+    gate is `ccpr.credentials.resolve_token()`, not this line.
     """
     config = load_config(project_root).config
-    if config is None or config.work_items.provider != "youtrack" or config.work_items.youtrack is None:
+    if config is None:
         return None
-    youtrack = config.work_items.youtrack
-    return credentials.insecure_http_warning(youtrack.instance, project_root=project_root)
+    return provider_class(config.work_items).insecure_http_warning(project_root, config.work_items)
 
 
 def self_test_warning_lines(project_root, data_root):
@@ -506,11 +505,40 @@ _MAX_SHOULD_RULES = 10  # a Must rule is never cut: one left out would silently 
 _CONSTITUTION_SECTIONS = ("Must", "Should")
 _CONSTITUTION_RULE_RE = re.compile(r"^- (C\d+): (.+)$")
 
+# The baseline rules ccpr ships: read from the package at run time, same format
+# as the constitution, with `B<n>` ids.
+BASELINE_RULES_PATH = Path("baseline") / "rules.md"
+_BASELINE_RULE_RE = re.compile(r"^- (B\d+): (.+)$")
+_BASELINE_HEADER = (
+    "ccpr baseline rules (shipped with ccpr, cannot be weakened by the project), "
+    "binding for your work; a Must rule is never broken:"
+)
 
-def _is_malformed_rule_line(line):
-    """A non-empty line that starts with a list marker but is not a `- C<n>: <sentence>` rule."""
+
+def _is_malformed_rule_line(line, rule_re):
+    """A non-empty line that starts with a list marker but is not a `- <id>: <sentence>` rule."""
     stripped = line.lstrip()
-    return bool(stripped) and stripped[0] in "-*+" and stripped[1:2].isspace() and not _CONSTITUTION_RULE_RE.match(line)
+    return bool(stripped) and stripped[0] in "-*+" and stripped[1:2].isspace() and not rule_re.match(line)
+
+
+def _scan_rules(text, rule_re):
+    """`(rules, malformed)` of a rule file's text: `rules` is `{"Must": [...], "Should": [...]}`
+    of `<id>: <sentence>` strings matched by `rule_re`; `malformed` the 1-based numbers of the
+    lines under a `## Must`/`## Should` heading that look like a rule but are not.
+    """
+    rules = {section: [] for section in _CONSTITUTION_SECTIONS}
+    malformed = []
+    section = None
+    for number, line in enumerate(text.split("\n"), start=1):
+        line = line.rstrip()
+        if line.startswith("## "):
+            heading = line[3:].strip()
+            section = heading if heading in rules else None
+        elif section and (match := rule_re.match(line)):
+            rules[section].append(f"{match.group(1)}: {match.group(2)}")
+        elif section and _is_malformed_rule_line(line, rule_re):
+            malformed.append(number)
+    return rules, malformed
 
 
 def _scan_constitution(project_root):
@@ -521,23 +549,11 @@ def _scan_constitution(project_root):
     Both are empty when the file is missing or unreadable (symlink, too large,
     not UTF-8). Never raises.
     """
-    rules = {section: [] for section in _CONSTITUTION_SECTIONS}
-    malformed = []
     try:
         text = saferead.read_text(Path(project_root) / CONSTITUTION_PATH, max_size=_CONSTITUTION_MAX_BYTES)
     except saferead.UnsafeFileReadError:
-        return rules, malformed
-    section = None
-    for number, line in enumerate(text.split("\n"), start=1):
-        line = line.rstrip()
-        if line.startswith("## "):
-            heading = line[3:].strip()
-            section = heading if heading in rules else None
-        elif section and (match := _CONSTITUTION_RULE_RE.match(line)):
-            rules[section].append(f"{match.group(1)}: {match.group(2)}")
-        elif section and _is_malformed_rule_line(line):
-            malformed.append(number)
-    return rules, malformed
+        return {section: [] for section in _CONSTITUTION_SECTIONS}, []
+    return _scan_rules(text, _CONSTITUTION_RULE_RE)
 
 
 def malformed_constitution_lines(project_root):
@@ -578,6 +594,22 @@ def _constitution_lines(project_root):
     return lines
 
 
+def _baseline_lines(data_root):
+    """The baseline rules as injected context: the Must rules of the packaged
+    file. A file that cannot be read or holds no rule becomes one degrade line,
+    never an exception and never silence.
+    """
+    try:
+        text = saferead.read_text(Path(data_root) / BASELINE_RULES_PATH, max_size=_CONSTITUTION_MAX_BYTES)
+    except (saferead.UnsafeFileReadError, UnicodeDecodeError) as exc:
+        return [_degrade("baseline rules", exc)]
+    rules, _ = _scan_rules(text, _BASELINE_RULE_RE)
+    if not rules["Must"]:
+        return [_degrade("baseline rules", "no rule found")]
+    shown = [_sanitize(rule, _STEP_TEXT_MAX_LENGTH) for rule in rules["Must"]]
+    return [_BASELINE_HEADER, "Must: " + " | ".join(shown)]
+
+
 def _step_context_lines(payload, project_root, *, data_root):
     """The run/step part of the subagent context, `[]` when nothing applies (no
     bound run, run closed, no step current for this agent, unsafe session id).
@@ -609,12 +641,12 @@ def _step_context_lines(payload, project_root, *, data_root):
 
 def build_subagent_start_context(payload, *, data_root, env):
     """The `SubagentStart` hook output: an `additionalContext` envelope with
-    (1) the project constitution's rules, for every spawned subagent -- the
-    constitution binds all work in the project, whether or not a run is open or
-    a step names the agent -- and (2) a pointer to the step document of the run
-    bound to the spawning session, for an agent a current step names. `""` if
-    neither applies (no project, no constitution rules, no bound run, run closed,
-    no step current, unsafe session id).
+    (1) the baseline rules ccpr ships, (2) the project constitution's rules,
+    for every spawned subagent -- both bind all work in the project, whether or
+    not a run is open or a step names the agent -- and (3) a pointer to the step
+    document of the run bound to the spawning session, for an agent a current
+    step names. The baseline is read from `data_root` and never merged with the
+    constitution, so a project cannot weaken it. `""` only without a project.
 
     `session_id` is the main session's id (verified against the Claude Code
     hooks documentation), so the binding is found the same way as for the
@@ -627,15 +659,12 @@ def build_subagent_start_context(payload, *, data_root, env):
     if project_root is None or not project_root.is_dir():
         return ""
 
-    lines = _constitution_lines(project_root)
+    lines = _baseline_lines(data_root) + _constitution_lines(project_root)
     try:
         lines += _step_context_lines(payload, project_root, data_root=data_root)
     except Exception as exc:
-        # A broken run/recipe must not cost the constitution, but must not
-        # vanish either; with nothing else to show, fail as before so the
-        # harness reports it.
-        if not lines:
-            raise
+        # A broken run/recipe must not cost the baseline or the constitution,
+        # but must not vanish either.
         lines.append(_degrade("step document", exc))
     if not lines:
         return ""

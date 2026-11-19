@@ -12,6 +12,7 @@ import sys
 import pytest
 import yaml
 
+from _sprint_test_helpers import add_sprint
 from ccpr.engine import filelock, workitems
 from ccpr.engine.workitems import files as workitems_files
 from ccpr.engine.workitems.files import FilesWorkItemProvider, _allocate_item_id
@@ -673,29 +674,17 @@ def test_list_sprints_on_an_empty_store_is_empty(provider):
     assert provider.list_sprints() == []
 
 
-def test_create_sprint_and_list_sprints_round_trip_through_the_sprints_file(project, provider):
-    created = provider.create_sprint("APP Sprint 1")
-    provider.create_sprint("APP Sprint 2")
+def test_list_sprints_reads_the_sprints_file(project, provider):
+    created = add_sprint(provider, "APP Sprint 1")
+    add_sprint(provider, "APP Sprint 2")
 
     assert created.name == "APP Sprint 1"
     assert [s.name for s in provider.list_sprints()] == ["APP Sprint 1", "APP Sprint 2"]
     assert (project / ".ccpr-state" / "sprints.yml").is_file()
 
 
-def test_create_sprint_rejects_a_duplicate_name(provider):
-    provider.create_sprint("APP Sprint 1")
-
-    with pytest.raises(workitems.WorkItemValidationError, match="already exists"):
-        provider.create_sprint("APP Sprint 1")
-
-
-def test_create_sprint_rejects_an_empty_name(provider):
-    with pytest.raises(workitems.WorkItemValidationError):
-        provider.create_sprint("  ")
-
-
 def test_an_item_can_be_created_with_a_known_sprint(provider):
-    provider.create_sprint("APP Sprint 1")
+    add_sprint(provider, "APP Sprint 1")
 
     item = provider.create_item(title="X", type="task", priority="low", sprint="APP Sprint 1")
 
@@ -709,7 +698,7 @@ def test_create_item_with_an_unknown_sprint_is_rejected(provider):
 
 
 def test_update_item_sets_and_clears_the_sprint(provider):
-    provider.create_sprint("APP Sprint 1")
+    add_sprint(provider, "APP Sprint 1")
     item = provider.create_item(title="X", type="task", priority="low")
 
     assigned = provider.update_item(item.fields.id, sprint="APP Sprint 1")
@@ -730,7 +719,7 @@ def test_update_item_with_an_unknown_sprint_is_rejected_and_changes_nothing(prov
 
 
 def test_update_item_without_a_sprint_argument_leaves_the_sprint_alone(provider):
-    provider.create_sprint("APP Sprint 1")
+    add_sprint(provider, "APP Sprint 1")
     item = provider.create_item(title="X", type="task", priority="low", sprint="APP Sprint 1")
 
     updated = provider.update_item(item.fields.id, title="Renamed")
@@ -739,8 +728,8 @@ def test_update_item_without_a_sprint_argument_leaves_the_sprint_alone(provider)
 
 
 def test_list_items_filters_by_sprint(provider):
-    provider.create_sprint("APP Sprint 1")
-    provider.create_sprint("APP Sprint 2")
+    add_sprint(provider, "APP Sprint 1")
+    add_sprint(provider, "APP Sprint 2")
     in_one = provider.create_item(title="One", type="task", priority="low", sprint="APP Sprint 1")
     provider.create_item(title="Two", type="task", priority="low", sprint="APP Sprint 2")
     provider.create_item(title="None", type="task", priority="low")

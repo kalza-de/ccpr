@@ -469,10 +469,31 @@ def test_apply_repeats_ask_and_facts_first_when_the_human_changes_the_stack():
 
 
 def test_facts_leaves_out_rules_on_how_an_agent_behaves_under_ccpr_guards():
+    text = _facts_paragraph("- `## Agent Rules`:")
+    bullet = text[: text.index("- `senior-developer`")]
+
+    assert "Leave out rules on how an agent behaves under ccpr's guards or limits" in bullet
+    assert "for example 'Bash denied unexpectedly: drop the path word'" in bullet
+    assert "They are not knowledge about the project's code" in bullet
+    assert "belong in ccpr's shipped agent definitions" in bullet
+    assert (
+        "or they are a ccpr defect. Do not draft such a rule: name it in your result, "
+        "so that the orchestrator files it as a work item for ccpr"
+    ) in bullet
+    assert "(you write only `docs/project/stack.md`)" in bullet
+
+
+def test_facts_does_not_hold_the_guard_leave_out_sentence_in_the_file_paragraph():
     paragraph = _facts_paragraph("**The file.**", "- `## Facts`:")
 
-    assert "Leave out rules on how an agent behaves under ccpr's guards or limits" in paragraph
-    assert "for example 'Bash denied unexpectedly: drop the path word'" in paragraph
-    assert "They are not knowledge about the project's code" in paragraph
-    assert "belong in ccpr's shipped agent definitions" in paragraph
-    assert "or they are a ccpr defect to report, not a rule to draft" in paragraph
+    assert "Leave out rules" not in paragraph
+
+
+def test_project_setup_handbook_facts_bullet_says_guard_rules_are_left_out_of_the_drafts():
+    text = " ".join((REPO_ROOT / "docs" / "handbook" / "recipes" / "project-setup.md").read_text().split())
+    bullet = text[text.index("- **Facts.**") : text.index("- **Greenfield.**")]
+
+    assert (
+        "Rules on how agents live with ccpr's guards or limits are not knowledge about your code "
+        "and are left out of the drafts."
+    ) in bullet

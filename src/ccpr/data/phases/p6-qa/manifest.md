@@ -80,10 +80,11 @@ exit:
   - type: review
     by: code-reviewer
     check: >-
-      no Must rule of .claude/rules/constitution.md is broken by the diff or
-      by a commit message of iteration_base..HEAD (a rule about commits is
-      otherwise unchecked); a project with no such file passes this
-      criterion
+      no baseline rule (B<n>) and no Must rule of
+      .claude/rules/constitution.md is broken by the diff or by a commit
+      message of iteration_base..HEAD (a rule about commits is otherwise
+      unchecked); a project with no such file is checked against the baseline
+      rules only
     fresh: true
 ---
 # Quality assurance phase
@@ -190,5 +191,6 @@ commit message of `iteration_base..HEAD` (see "The constitution check" in
 the manifest of the `holistic-review` phase). The judge has no shell, so at gate time
 the orchestrator briefs it with the diff, the `git log` messages of the range
 (read fresh) and the Must rules inline, or says explicitly "no constitution
-file" (then the criterion passes). It is last so the ids of the others stay
+file" (then only the baseline rules are checked). The baseline rules (`B<n>`)
+need no hand-over: they are in the judge's start context. It is last so the ids of the others stay
 put.

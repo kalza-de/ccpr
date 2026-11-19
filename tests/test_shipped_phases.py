@@ -227,11 +227,11 @@ def test_the_constitution_criterion_is_appended_so_the_earlier_criterion_ids_sta
         )
 
 
-def test_the_constitution_criterion_passes_when_the_project_has_no_constitution_file():
+def test_the_constitution_criterion_checks_only_the_baseline_when_the_project_has_no_constitution_file():
     for phase in CONSTITUTION_CHECKS:
         check = " ".join(_constitution_criteria(phase)[0]["check"].split())
 
-        assert "no such file" in check and "passes" in check, phase
+        assert "no such file is checked against the baseline rules only" in check, phase
 
 
 def test_the_diff_reviewing_criteria_cover_the_commit_messages_of_the_range():

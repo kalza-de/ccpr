@@ -10,6 +10,7 @@ import json
 import sys
 
 from ..engine import gate as gate_mod, landing, runs as runs_mod
+from ..engine.workitems import provider_class
 from ..text_safety import sanitize_for_terminal
 from . import context, render
 
@@ -66,7 +67,7 @@ def run(argv):
     report = None
     if outcome.discarded is not None:
         report = discard_report(
-            outcome.discarded, ctx.config.work_items.provider, worktree=outcome.worktree_close is not None
+            outcome.discarded, provider_class(ctx.config.work_items), worktree=outcome.worktree_close is not None
         )
         payload["discarded"] = report
 
@@ -107,7 +108,7 @@ def _closed_and_phase(project_root, run_id, run_state):
 def discard_report(discarded, provider, worktree=False):
     """What a `discard-sprint` tells the human, as data: the kept branch, the
     sprint's items the tracker already reads as `done`, and what that means for
-    the configured `provider`. `worktree` is true for a sprint that was built in its own worktree:
+    the configured `provider` class. `worktree` is true for a sprint that was built in its own worktree:
     the engine's state, the items of the `files` provider included, was committed on the base branch all along.
     """
     base, branch = discarded.base, discarded.branch
@@ -116,29 +117,14 @@ def discard_report(discarded, provider, worktree=False):
         done_summary = f"{len(done_items)} item(s) of the sprint already done in the tracker:"
     else:
         done_summary = "no item of the sprint is done in the tracker"
-    if provider == "youtrack":
-        tracker_notes = [
-            "with the youtrack provider these items stay done in the tracker; cleaning them up there is up to you"
-        ]
-    elif worktree:
-        tracker_notes = [
-            f"with the files provider these items are committed on {base!r} and keep their state; "
-            "reopen what should be built again"
-        ]
-    else:
-        tracker_notes = [
-            f"with the files provider these items live on {branch} and went with it; "
-            f"{base!r} shows their state from before the sprint",
-            f"the sprint's entry in .ccpr-state/sprints.yml stays on {base!r} "
-            "(sprint start committed it there before the branch existed)",
-        ]
+    tracker_notes = provider.sprint_discard_notes(base, branch, worktree=worktree)
     return {
         "sprint": discarded.sprint,
         "branch": branch,
         "base": base,
         "branch_kept": True,
         "worktree": worktree,
-        "provider": provider,
+        "provider": provider.name,
         "done_summary": done_summary,
         "done_items": done_items,
         "notes": [

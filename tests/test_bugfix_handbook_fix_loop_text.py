@@ -29,7 +29,7 @@ def test_fix_loop_says_fix_is_outside_any_step_and_report_not_rewritten() -> Non
 
 def test_fix_loop_says_a_critical_that_breaks_no_must_rule_may_be_offered_for_overruling() -> None:
     assert (
-        "A Critical finding that does not break a Must rule may be offered to the human for overruling instead"
+        "A Critical finding that does not break a baseline rule or a Must rule may be offered to the human for overruling instead"
         in _fix_loop()
     )
 

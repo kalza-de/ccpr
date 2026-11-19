@@ -19,6 +19,14 @@ from ..text_safety import sanitize_for_terminal
 from . import gitops, runs, sprintrun, worktrees
 
 _STATE_DIR = ".ccpr-state"
+# What other runs commit on the integration branch themselves: their review report, triage note and retro, and the
+# agents' memory. Exact patterns, not all of `docs/`: tests read other docs.
+OUTPUTS_OF_OTHER_RUNS = (
+    ":(glob)docs/reviews/*-review.md",
+    ":(glob)docs/bugfix/*-triage.md",
+    ":(glob)docs/retros/*-*.md",
+    gitops.AGENT_MEMORY_DIR,
+)
 _SHORT_SHA = 7
 
 
@@ -207,12 +215,18 @@ def _protected_reason(path, run_state, found):
     )
 
 
+def _excluded(pathspec):
+    if pathspec.startswith(":(glob)"):
+        return ":(exclude,glob)" + pathspec[len(":(glob)") :]
+    return f":(exclude){pathspec}"
+
+
 def _moved_in_code(project_root, run_range, ignore_paths=()):
     """Whether the integration branch has a change outside `.ccpr-state/` and `ignore_paths` (pathspecs)
     that the run branch lacks.
     """
     fork = gitops.run(project_root, ["merge-base", run_range.base, run_range.head])
-    ignored = [f":(exclude){path}" for path in ignore_paths]
+    ignored = [_excluded(path) for path in ignore_paths]
     changed = gitops.run(
         project_root,
         ["diff", "--name-only", fork, run_range.base, "--", ".", f":(exclude){_STATE_DIR}", *ignored],
@@ -338,7 +352,7 @@ def not_landed_reason(project_root, run_state, ignore_paths=()):
     not_ready = worktree_not_ready_reason(project_root, run_state, "run the gate again")
     if not_ready:
         return not_ready
-    if _moved_in_code(project_root, run_range, ignore_paths):
+    if _moved_in_code(project_root, run_range, (*OUTPUTS_OF_OTHER_RUNS, *ignore_paths)):
         then = (
             "the holistic review again (`holistic-review/review`), then the gate again"
             if run_state.sprint_worktree

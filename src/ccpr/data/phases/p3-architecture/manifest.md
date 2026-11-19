@@ -59,9 +59,10 @@ exit:
   - type: review
     by: senior-developer
     check: >-
-      no Must rule of .claude/rules/constitution.md is broken by a decision in
-      docs/project/architecture.md (a project with no such file passes this
-      criterion); the review may list Must rules the architecture shows to be
+      no baseline rule (B<n>) and no Must rule of
+      .claude/rules/constitution.md is broken by a decision in
+      docs/project/architecture.md (a project with no such file is checked
+      against the baseline rules only); the review may list Must rules the architecture shows to be
       missing as a proposal for the human, and never writes them
 ---
 # Architecture phase
@@ -114,8 +115,11 @@ rule to be missing (a decision the constitution should have an opinion on),
 the judge lists it as a proposal for the human in its verdict; it never writes
 the file, only the human decides what the constitution says. The judge has no
 shell for this, so when briefing it the orchestrator must say explicitly "no
-constitution file" or hand over the Must rules inline. No constitution
-file: the criterion passes (plain text in the `check`, criteria have no
+constitution file" or hand over the Must rules inline. The baseline rules
+(`B<n>`) that ccpr ships bind the design too: the same criterion checks that no
+decision in `architecture.md` breaks one, with or without a constitution file,
+and they reach the judge in its start context. No constitution file: only the
+baseline rules are checked (plain text in the `check`, criteria have no
 conditional form). It is last so the ids of the others stay put.
 
 ## Judge: why `senior-developer`, and no `gate_by`
