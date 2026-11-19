@@ -4,6 +4,7 @@ accept and reject change one thing each, by rule, instead of being free setters.
 
 import pytest
 
+from _sprint_test_helpers import add_sprint
 from ccpr.engine import itemflow
 from ccpr.engine.workitems import WorkItemKeptChangingError, WorkItemValidationError
 from ccpr.engine.workitems.provider import WorkItemNotFoundError
@@ -23,7 +24,7 @@ def provider(tmp_path):
 
 def _item(provider, *, state="in-progress", sprint=True, body="Build it.\n"):
     if sprint:
-        provider.create_sprint("T Sprint 1")
+        add_sprint(provider, "T Sprint 1")
     item = provider.create_item(
         title="Story", type="story", priority="low", state=state, sprint="T Sprint 1" if sprint else None, body=body
     )
@@ -380,7 +381,7 @@ def tracker_provider(request, tmp_path):
 
 
 def _tracker_item(provider):
-    provider.create_sprint("TESTPROJ Sprint 1")
+    add_sprint(provider, "TESTPROJ Sprint 1")
     item = provider.create_item(
         title="Story", type="story", priority="low", state="in-progress", sprint="TESTPROJ Sprint 1", body="Base.\n"
     )

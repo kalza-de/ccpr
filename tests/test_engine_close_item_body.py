@@ -75,9 +75,13 @@ def tracker(request, project, monkeypatch):
         return FILES_WORK_ITEMS_CONFIG, FilesWorkItemProvider(project)
     fake = _FakeYouTrack()
     monkeypatch.setattr(
-        workitems,
-        "YouTrackWorkItemProvider",
-        lambda root, config: YouTrackWorkItemProvider(root, config, token=fake.token, request_json=fake),
+        YouTrackWorkItemProvider,
+        "from_config",
+        classmethod(
+            lambda cls, root, config, *, project_key=None: cls(
+                root, config.youtrack, token=fake.token, request_json=fake
+            )
+        ),
     )
     config = WorkItemsConfig(provider="youtrack", youtrack=make_config())
     return config, workitems.get_provider(project, config)

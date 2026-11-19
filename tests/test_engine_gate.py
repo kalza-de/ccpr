@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 import yaml
+from _sprint_test_helpers import add_sprint
 from ccpr.engine import flow, gate, gitops, inbox, runs, workitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Resolution, Source
@@ -2709,8 +2710,8 @@ def _sprint_gate(project, check, *, sprint=SPRINT, with_epic=True):
     result of a fresh gate evaluation.
     """
     provider = FilesWorkItemProvider(project)
-    provider.create_sprint(SPRINT)
-    provider.create_sprint("APP Sprint 2")
+    add_sprint(provider, SPRINT)
+    add_sprint(provider, "APP Sprint 2")
     epic = provider.create_item(title="Ship v2", type="epic", priority="high") if with_epic else None
     manifest = _manifest("review", exit=[WorkItemsCriterion(type="workitems", check=check)])
     resolution = _resolution("pb", ["review"], {"review": manifest}, work_item_mode="optional" if epic else "later")

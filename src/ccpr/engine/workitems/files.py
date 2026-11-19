@@ -420,18 +420,9 @@ class FilesWorkItemProvider(WorkItemProvider):
     def list_sprints(self):
         return list(self._load_universe().sprints)
 
-    def create_sprint(self, name):
-        if not name.strip():
-            raise WorkItemValidationError("sprint name must not be empty")
-        with self._locked():
-            universe = self._load_universe()
-            if name in universe.sprint_names:
-                raise WorkItemValidationError(f"sprint {name!r} already exists")
-            return self._write_new_sprint(universe, name)
-
     def create_next_sprint(self):
         # Read, number and write under one lock hold: `_locked()` is not reentrant,
-        # so this must not go through `list_sprints()`/`create_sprint()`.
+        # so this must not go through `list_sprints()`.
         with self._locked():
             universe = self._load_universe()
             name = next_sprint_name(self.sprint_key(), [s.name for s in universe.sprints])

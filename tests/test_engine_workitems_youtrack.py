@@ -18,6 +18,7 @@ from urllib.parse import unquote
 
 import pytest
 
+from _sprint_test_helpers import add_sprint
 from ccpr.credentials import CredentialEntry, upsert_credential
 from ccpr.engine.workitems.http import AuthError, NotFoundError, TransportError
 from ccpr.engine.workitems.provider import WorkItemError, WorkItemNotFoundError, WorkItemValidationError
@@ -2485,21 +2486,6 @@ def test_list_sprints_reports_a_missing_sprint_field_as_the_projects_own_gap(pro
         provider.list_sprints()
 
 
-def test_create_sprint_adds_a_bundle_value(provider, fake):
-    sprint = provider.create_sprint("TESTPROJ Sprint 1")
-
-    assert sprint.name == "TESTPROJ Sprint 1"
-    assert fake.bundle_values["Sprints"] == [{"name": "TESTPROJ Sprint 1"}]
-    assert fake.bundle_values["Fix versions"] == []
-
-
-def test_create_sprint_rejects_a_duplicate_name(provider, fake):
-    fake.bundle_values["Sprints"] = [{"name": "TESTPROJ Sprint 1"}]
-
-    with pytest.raises(WorkItemValidationError, match="already exists"):
-        provider.create_sprint("TESTPROJ Sprint 1")
-
-
 def test_sprint_key_is_the_projects_short_name(provider):
     assert provider.sprint_key() == "TESTPROJ"
 
@@ -2631,7 +2617,7 @@ def test_list_items_reflects_a_sprint_change_made_through_the_same_provider(prov
 def test_list_sprints_reflects_a_sprint_created_through_the_same_provider(provider, fake):
     assert provider.list_sprints() == []
 
-    provider.create_sprint("TESTPROJ Sprint 1")
+    add_sprint(provider, "TESTPROJ Sprint 1")
 
     assert [s.name for s in provider.list_sprints()] == ["TESTPROJ Sprint 1"]
 

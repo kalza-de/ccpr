@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+from _sprint_test_helpers import add_sprint
 from ccpr.commands import workitem_cmd
 
 from _cli_engine_test_helpers import init_repo
@@ -770,7 +771,7 @@ def _add_task(project, *extra):
 def _new_sprint(project, name):
     from ccpr.engine.workitems.files import FilesWorkItemProvider
 
-    FilesWorkItemProvider(project).create_sprint(name)
+    add_sprint(FilesWorkItemProvider(project), name)
 
 
 def test_item_add_with_a_known_sprint_stores_it(project, capsys):
@@ -871,7 +872,7 @@ def _sprint_item(project, capsys, state):
     from ccpr.engine.workitems.files import FilesWorkItemProvider
 
     provider = FilesWorkItemProvider(project)
-    provider.create_sprint("T Sprint 1")
+    add_sprint(provider, "T Sprint 1")
     item = provider.create_item(title="S", type="story", priority="low", state=state, sprint="T Sprint 1", body="B.\n")
     return item.fields.id
 

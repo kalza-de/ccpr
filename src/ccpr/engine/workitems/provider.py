@@ -340,12 +340,6 @@ class WorkItemProvider(abc.ABC):
         """Every `Sprint`, in provider-defined order."""
 
     @abc.abstractmethod
-    def create_sprint(self, name):
-        """Create and return a new `Sprint`. Raises
-        `WorkItemValidationError` if `name` is empty or already taken.
-        """
-
-    @abc.abstractmethod
     def create_next_sprint(self):
         """Create and return the project's next sprint, named
         `<sprint_key()> Sprint <N>` (see `ccpr.engine.workitems.sprints`).

@@ -1180,14 +1180,6 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
             Sprint(name=name) for name in self.bundle_value_names(self._config.sprint_field, config_key="sprint_field")
         ]
 
-    def create_sprint(self, name):
-        if not name.strip():
-            raise WorkItemValidationError("sprint name must not be empty")
-        if any(s.name == name for s in self.list_sprints()):
-            raise WorkItemValidationError(f"sprint {name!r} already exists")
-        self._post_sprint(name)
-        return Sprint(name=name)
-
     def _post_sprint(self, name):
         self._request(self._sprint_values_path(), method="POST", body={"name": name})
 

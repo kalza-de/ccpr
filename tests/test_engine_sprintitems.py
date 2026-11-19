@@ -4,6 +4,7 @@ each of the others is not. Pickable = in the sprint, `ready`, every dependency `
 
 import pytest
 
+from _sprint_test_helpers import add_sprint
 from ccpr.engine import sprintitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 
@@ -13,7 +14,7 @@ SPRINT = "T Sprint 1"
 @pytest.fixture
 def provider(tmp_path):
     provider = FilesWorkItemProvider(tmp_path)
-    provider.create_sprint(SPRINT)
+    add_sprint(provider, SPRINT)
     return provider
 
 
@@ -50,7 +51,7 @@ def test_equal_priorities_are_ordered_by_id(provider):
 
 
 def test_an_item_of_another_sprint_or_none_is_not_picked(provider):
-    provider.create_sprint("T Sprint 2")
+    add_sprint(provider, "T Sprint 2")
     _add(provider, "elsewhere", sprint="T Sprint 2")
     _add(provider, "nowhere", sprint=None)
 
