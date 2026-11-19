@@ -15,6 +15,9 @@ reviews check. Performed by the orchestrator directly. The file is
 by itself, the `SubagentStart` hook hands its rules to every subagent, and
 the review phases check that no Must rule is broken. Only the human changes
 it; a subagent is asked not to write it, and a change by a phase with subagents fails the gate criterion `unchanged`.
+The baseline rules ccpr ships (no secret in a committed file or commit
+message; personal data in user-local files only) already apply to every
+project: they are not asked here and not copied into the file.
 
 1. Say what this is, in two sentences, before asking anything:
    - The constitution holds what **this project** decides: where data may
@@ -30,21 +33,20 @@ it; a subagent is asked not to write it, and a change by a phase with subagents 
    project-setup then: show the human the current rules and keep their ids.
 3. Derive candidates from what exists, and show each with its source path:
    the code and dependency manifests (licences, hosting hints such as
-   Dockerfiles or CI config, secret handling), `docs/project/stack.md` if
+   Dockerfiles or CI config), `docs/project/stack.md` if
    present, existing ADRs and other documents under `docs/`. A project
    without any of this has no candidates: that is fine, go to step 4. A
    candidate is a suggestion, never a rule yet.
-4. Ask the four fixed questions, one at a time, each as "Is there anything
+4. Ask the three fixed questions, one at a time, each as "Is there anything
    this project must or should always or never do about <topic>, beyond what
    the law requires?", with the matching candidates from step 3 beside it:
-   - data protection (what personal data is handled, where it may be stored
-     and sent)
    - hosting (where and on what the project runs, what is off limits)
    - licensing (what the project's own licence is, which dependency
      licences are acceptable)
-   - security (practices every change must keep, e.g. secrets, input
-     handling, dependencies)
-   "Nothing" is a valid answer to each.
+   - security (practices every change must keep, e.g. input handling,
+     dependencies)
+   "Nothing" is a valid answer to each. Do not ask about secrets or personal
+   data: the baseline rules already cover them.
 5. Confirm each rule one by one, like the stack rules in
    the `apply` step of the `specialize` phase: show the rule as one sentence (at most 200
    characters, checkable by reading a diff or a commit message), ask Must,

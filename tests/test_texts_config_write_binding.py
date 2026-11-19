@@ -33,7 +33,7 @@ def _config_text():
 def _comment_before_the_binding_print():
     source = open(CONFIG_CMD, encoding="utf-8").read()
     stop = source.index("login_part =")
-    start = source.rindex("if credentials_path is not None:\n", 0, stop)
+    start = source.rindex("if filing is not None:\n", 0, stop)
     return " ".join(line.strip().lstrip("# ") for line in source[start:stop].splitlines())
 
 

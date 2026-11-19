@@ -186,7 +186,8 @@ result. Without that answer the Critical finding is fixed as before, and a
 Critical finding recorded as overruled counts as resolved for the gate's
 check. A Critical finding that breaks a Must rule of the constitution is not
 offered for overruling and is always fixed. This also applies to a Critical
-finding that only the review gate's fresh judge finds.
+finding that only the review gate's fresh judge finds. A Critical finding that
+breaks a baseline rule is not offered for overruling either and is always fixed.
 
 The gate checks three things:
 
@@ -195,14 +196,14 @@ The gate checks three things:
   confirms the report's `base_commit` is the base of the review range and that,
   re-reviewing that range up to its current head, no Critical finding is
   unresolved;
-- a fresh `code-reviewer` confirms no **Must** rule of
+- a fresh `code-reviewer` confirms no baseline rule and no **Must** rule of
   `.claude/rules/constitution.md` is broken by the diff or by a commit message
-  (without a constitution file it has nothing to check).
+  (without a constitution file it checks the baseline rules only).
 
 If findings remain, the orchestrator has the `senior-developer` fix them,
 test-first, outside any step; the report is not rewritten, except that an
 overrule is appended under `### Human decisions`. A Critical finding that does
-not break a Must rule may be offered to the human for overruling instead. Then
+not break a baseline rule or a Must rule may be offered to the human for overruling instead. Then
 run `ccpr gate` again. The third failed attempt in a row opens a decision.
 
 ## Retro
@@ -236,7 +237,7 @@ After the last gate, the definition of done is checked:
 | --- | --- |
 | A regression test exists, was added before the fix and failed without it | a `debugger` |
 | `commands.tests` passes | the engine runs it |
-| No unresolved Critical finding in this run's review reports; one recorded under `### Human decisions` as left unfixed on the human's explicit answer counts as resolved, unless it breaks a Must rule | a `code-reviewer` |
+| No unresolved Critical finding in this run's review reports; one recorded under `### Human decisions` as left unfixed on the human's explicit answer counts as resolved, unless it breaks a baseline rule or a Must rule | a `code-reviewer` |
 | The run is landed (implicit, for a run in a worktree) | the engine checks it |
 
 Both pending checks are judged in one `ccpr gate --judge` call.

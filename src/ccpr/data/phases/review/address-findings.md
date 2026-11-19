@@ -4,7 +4,7 @@ agent: senior-developer
 constraints:
   - "Read docs/reviews/<run>-review.md first. If its ### Critical and ### Important sections both read 'No findings', this step is a documented no-op -- say so and stop, do not invent work to justify the step."
   - "Fix only what the report actually flagged. Disagree with an Important finding? Say so and explain why instead of silently skipping it. Your own disagreement with a Critical finding does not leave it unfixed."
-  - "A Critical finding is left unfixed only when the briefing of this step carries the human's recorded answer to leave that finding unfixed, with the reason verbatim. State each such finding and the reason in the step result. A Critical finding that breaks a Must rule of the constitution is always fixed, whatever the briefing carries."
+  - "A Critical finding is left unfixed only when the briefing of this step carries the human's recorded answer to leave that finding unfixed, with the reason verbatim. State each such finding and the reason in the step result. A Critical finding that breaks a Must rule of the constitution is always fixed, whatever the briefing carries. A Critical finding that breaks a baseline rule (`B<n>`) is always fixed, whatever the briefing carries."
   - "TDD for every code change: a failing test first wherever the finding is testable, then the minimal change."
   - "One commit per finding addressed (Conventional Commits: fix: ... or refactor: ..., naming the finding). Reference this run's work item in the commit body if one is set (`ccpr runs --json`'s work_item field for this run id)."
 ---
@@ -39,7 +39,8 @@ main checkout tests the code without this run's changes.
       finding. Without that answer for it in the briefing, the Critical is
       fixed like any other finding below. A Critical finding that breaks a
       Must rule of the constitution is always fixed, even if the briefing
-      carries an answer to leave it unfixed.
+      carries an answer to leave it unfixed. A Critical finding that breaks a
+      baseline rule (`B<n>`) is always fixed in the same way.
    c. Understand exactly what was flagged and why.
    d. Where it's a code issue: write or adjust a test that captures it,
       confirm the test fails, then make the minimal change that fixes

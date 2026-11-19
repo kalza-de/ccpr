@@ -45,7 +45,8 @@ dod:
       decisions` section records as left unfixed on the human's explicit
       answer, with the reason verbatim, counts as resolved. A Critical
       finding that breaks a Must rule of the constitution is never
-      resolved that way.
+      resolved that way. A Critical finding that breaks a baseline rule
+      (`B<n>`) is never resolved that way either.
 ---
 # Bugfix recipe
 

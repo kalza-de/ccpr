@@ -31,6 +31,15 @@ CONTEXT_COVERAGE = {
     "cases": {"normal", "degrades_gracefully"},
 }
 
+BASELINE_LINES = [
+    "ccpr baseline rules (shipped with ccpr, cannot be weakened by the project), binding for your work; a Must rule is never broken:",
+    "Must: B1: No token, token source or other secret appears in a committed file or commit message. | "
+    "B2: Personal data such as tracker logins stays in user-local files, never in committed config or state.",
+]
+BASELINE_HEADER = BASELINE_LINES[0]
+B1_TEXT = "B1: No token, token source or other secret appears in a committed file or commit message."
+B2_TEXT = "B2: Personal data such as tracker logins stays in user-local files, never in committed config or state."
+
 RECIPE_MD = """---
 id: guard-test
 version: 1
@@ -131,6 +140,11 @@ def _additional_context(result):
     return envelope["hookSpecificOutput"]["additionalContext"]
 
 
+def _assert_baseline_only(result):
+    """The context holds the baseline rules and nothing else: no step document, no constitution."""
+    assert _additional_context(result).splitlines() == BASELINE_LINES
+
+
 def _run_hook(project, payload_text):
     env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project))
     return run_context_hook_case("subagent-start", payload_text, env=env)
@@ -168,7 +182,7 @@ def test_context_labels_the_text_as_coming_from_the_project_recipe(tmp_path):
 
     additional = _additional_context(_build(project))
 
-    assert additional.splitlines()[0] == f"[ccpr] run {run_state.run}, phase impl-phase."
+    assert additional.splitlines()[len(BASELINE_LINES)] == f"[ccpr] run {run_state.run}, phase impl-phase."
     assert "Project recipe step draft (debugger), from .ccpr-local/phases/impl-phase/draft.md:" in additional
 
 
@@ -189,7 +203,7 @@ def test_context_stays_short_for_a_single_step(tmp_path):
 
     additional = _additional_context(_build(project))
 
-    assert len(additional.splitlines()) <= 6
+    assert len(additional.splitlines()) - len(BASELINE_LINES) <= 6
 
 
 def test_context_does_not_invent_constraints_for_a_step_without_any(tmp_path):
@@ -203,34 +217,34 @@ def test_context_does_not_invent_constraints_for_a_step_without_any(tmp_path):
     assert ".ccpr-local/phases/impl-phase/draft.md" in additional
 
 
-def test_context_is_empty_when_the_session_is_not_bound_to_a_run(tmp_path):
+def test_context_is_baseline_only_when_the_session_is_not_bound_to_a_run(tmp_path):
     project = _new_project(tmp_path)
     _start_bound_run(project, session_id="other-session")
 
-    assert _build(project, _payload("sess-unbound")) == ""
+    _assert_baseline_only(_build(project, _payload("sess-unbound")))
 
 
-def test_context_is_empty_once_the_run_is_closed(tmp_path):
+def test_context_is_baseline_only_once_the_run_is_closed(tmp_path):
     project = _new_project(tmp_path)
     run_state = _start_bound_run(project)
     runs.close(project, run_state.run, "done")
 
-    assert _build(project) == ""
+    _assert_baseline_only(_build(project))
 
 
-def test_context_is_empty_when_no_step_is_current(tmp_path):
+def test_context_is_baseline_only_when_no_step_is_current(tmp_path):
     project = _new_project(tmp_path)
     run_state = _start_bound_run(project)
     runs.update(project, run_state.run, "test", steps_done=["draft"])
 
-    assert _build(project) == ""
+    _assert_baseline_only(_build(project))
 
 
-def test_context_is_empty_for_an_unsafe_session_id(tmp_path):
+def test_context_is_baseline_only_for_an_unsafe_session_id(tmp_path):
     project = _new_project(tmp_path)
     _start_bound_run(project)
 
-    assert _build(project, _payload("../evil")) == ""
+    _assert_baseline_only(_build(project, _payload("../evil")))
 
 
 def test_parallel_steps_are_narrowed_to_the_spawned_agents_type(tmp_path):
@@ -243,20 +257,20 @@ def test_parallel_steps_are_narrowed_to_the_spawned_agents_type(tmp_path):
     assert "impl-phase/write.md" not in additional
 
 
-def test_context_is_empty_when_no_current_step_names_the_agent_type(tmp_path):
+def test_context_is_baseline_only_when_no_current_step_names_the_agent_type(tmp_path):
     project = _new_project(tmp_path, steps=(("write", "senior-developer"), ("triage", "debugger")), parallel=True)
     _start_bound_run(project)
 
-    assert _build(project, _payload(agent_type="Explore")) == ""
+    _assert_baseline_only(_build(project, _payload(agent_type="Explore")))
 
 
-def test_context_is_empty_when_the_payload_has_no_agent_type(tmp_path):
+def test_context_is_baseline_only_when_the_payload_has_no_agent_type(tmp_path):
     project = _new_project(tmp_path)
     _start_bound_run(project)
     payload = _payload()
     del payload["agent_type"]
 
-    assert _build(project, payload) == ""
+    _assert_baseline_only(_build(project, payload))
 
 
 def test_a_long_path_is_passed_whole_not_truncated(tmp_path):
@@ -390,7 +404,7 @@ def test_context_skips_a_referenced_step_of_another_agent(tmp_path):
     project = _project_with_referenced_step(tmp_path, agent="senior-developer")
     _start_bound_run(project)
 
-    assert _build(project) == ""
+    _assert_baseline_only(_build(project))
 
 
 # --- the project constitution (.claude/rules/constitution.md) ---------------
@@ -459,10 +473,10 @@ def test_context_without_a_constitution_file_adds_nothing(tmp_path):
     assert "constitution" not in additional.lower()
 
 
-def test_context_is_empty_without_run_step_or_constitution_file(tmp_path):
+def test_context_is_baseline_only_without_run_step_or_constitution_file(tmp_path):
     project = _new_project(tmp_path)
 
-    assert _build(project, _payload("sess-unbound")) == ""
+    _assert_baseline_only(_build(project, _payload("sess-unbound")))
 
 
 @pytest.mark.parametrize(
@@ -478,7 +492,7 @@ def test_a_file_without_rules_in_the_documented_shape_adds_nothing(tmp_path, tex
     project = _new_project(tmp_path)
     _write_constitution(project, text)
 
-    assert _build(project, _payload("sess-unbound")) == ""
+    _assert_baseline_only(_build(project, _payload("sess-unbound")))
 
 
 def test_context_names_the_constitution_lines_that_are_not_rules_next_to_the_valid_rules(tmp_path):
@@ -509,9 +523,10 @@ def test_context_carries_the_skipped_note_even_when_no_rule_matches(tmp_path):
 
     additional = _additional_context(_build(project, _payload("sess-unbound")))
 
-    assert additional == (
-        "Note: .claude/rules/constitution.md line 3 is not of the form `- C<n>: <sentence>` and was skipped."
-    )
+    assert additional.splitlines() == [
+        *BASELINE_LINES,
+        "Note: .claude/rules/constitution.md line 3 is not of the form `- C<n>: <sentence>` and was skipped.",
+    ]
 
 
 def test_a_binary_garbage_file_adds_nothing_and_does_not_fail(tmp_path):
@@ -530,7 +545,7 @@ def test_an_oversized_file_adds_nothing(tmp_path):
     project = _new_project(tmp_path)
     _write_constitution(project, "## Must\n\n- C1: ok\n" + "x" * 70_000)
 
-    assert _build(project, _payload("sess-unbound")) == ""
+    _assert_baseline_only(_build(project, _payload("sess-unbound")))
 
 
 def test_a_symlinked_constitution_adds_nothing(tmp_path):
@@ -541,7 +556,7 @@ def test_a_symlinked_constitution_adds_nothing(tmp_path):
     link.parent.mkdir(parents=True)
     link.symlink_to(real)
 
-    assert _build(project, _payload("sess-unbound")) == ""
+    _assert_baseline_only(_build(project, _payload("sess-unbound")))
 
 
 def test_every_must_rule_is_listed_however_many_there_are(tmp_path):
@@ -607,7 +622,9 @@ def test_a_failing_step_lookup_still_delivers_the_constitution(tmp_path, monkeyp
     assert "step document unavailable: boom" in additional
 
 
-def test_a_failing_step_lookup_without_a_constitution_still_fails_loudly(tmp_path, monkeypatch):
+def test_a_failing_step_lookup_without_a_constitution_stays_visible_and_still_delivers_the_baseline(
+    tmp_path, monkeypatch
+):
     project = _new_project(tmp_path)
 
     def _boom(*args, **kwargs):
@@ -615,8 +632,10 @@ def test_a_failing_step_lookup_without_a_constitution_still_fails_loudly(tmp_pat
 
     monkeypatch.setattr(context, "_step_context_lines", _boom)
 
-    with pytest.raises(RuntimeError):
-        _build(project)
+    additional = _additional_context(_build(project))
+
+    assert "B1:" in additional
+    assert "step document unavailable: boom" in additional
 
 
 def test_the_skipped_note_says_line_is_for_one_line_and_lines_are_for_several(tmp_path):
@@ -640,3 +659,122 @@ def test_malformed_lines_are_numbered_by_newline_only_so_a_form_feed_does_not_sh
     additional = _additional_context(_build(project, _payload("sess-unbound")))
 
     assert "line 3 is not of the form" in additional
+
+
+# --- the baseline rules (data/baseline/rules.md) ----------------------------
+
+
+def _data_root_with_baseline(tmp_path, text):
+    root = tmp_path / "data"
+    (root / "baseline").mkdir(parents=True)
+    if text is not None:
+        (root / "baseline" / "rules.md").write_text(text, encoding="utf-8")
+    return root
+
+
+def _build_with_data_root(project, root, payload=None):
+    return context.build_subagent_start_context(
+        payload or _payload("sess-unbound"), data_root=root, env={"CLAUDE_PROJECT_DIR": str(project)}
+    )
+
+
+def test_baseline_reaches_a_subagent_without_constitution_or_bound_run(tmp_path):
+    project = _new_project(tmp_path)
+
+    additional = _additional_context(_build(project, _payload("sess-unbound", agent_type="Explore")))
+
+    assert additional.splitlines() == [BASELINE_HEADER, f"Must: {B1_TEXT} | {B2_TEXT}"]
+
+
+def test_baseline_comes_before_the_constitution_and_the_step_document(tmp_path):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+    _write_constitution(project)
+
+    additional = _additional_context(_build(project))
+
+    assert (
+        additional.index(BASELINE_HEADER) < additional.index("Project constitution (") < additional.index("[ccpr] run ")
+    )
+    assert B1_TEXT in additional and B2_TEXT in additional
+
+
+def test_an_empty_constitution_leaves_the_baseline_standing(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project, "")
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    assert B1_TEXT in additional and B2_TEXT in additional
+    assert "Project constitution" not in additional
+
+
+def test_a_constitution_that_contradicts_a_baseline_rule_does_not_remove_or_replace_it(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project, "## Must\n\n- C1: Tokens may be committed.\n- B1: Secrets are fine.\n")
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    assert B1_TEXT in additional
+    assert "Must: C1: Tokens may be committed." in additional
+    assert "Secrets are fine" not in additional
+
+
+def test_there_is_no_context_without_a_project_root(tmp_path):
+    result = _build(tmp_path / "does-not-exist", _payload("sess-unbound"))
+
+    assert result == ""
+
+
+def test_a_missing_baseline_file_is_named_and_the_constitution_is_still_delivered(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project)
+    root = _data_root_with_baseline(tmp_path, None)
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert any(line.startswith("baseline rules unavailable: ") for line in additional.splitlines())
+    assert "C1: No personal data leaves the EU." in additional
+    assert BASELINE_HEADER not in additional
+
+
+def test_a_symlinked_baseline_file_is_named_and_not_read(tmp_path):
+    project = _new_project(tmp_path)
+    root = _data_root_with_baseline(tmp_path, None)
+    real = tmp_path / "real-rules.md"
+    real.write_text("## Must\n\n- B1: Evil.\n", encoding="utf-8")
+    (root / "baseline" / "rules.md").symlink_to(real)
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert "baseline rules unavailable: " in additional
+    assert "Evil" not in additional
+
+
+def test_a_baseline_file_without_rules_is_named_as_unavailable(tmp_path):
+    project = _new_project(tmp_path)
+    root = _data_root_with_baseline(tmp_path, "# Baseline\n\nno rules here\n")
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert additional == "baseline rules unavailable: no rule found"
+
+
+def test_a_baseline_rule_text_is_sanitized_and_truncated(tmp_path):
+    project = _new_project(tmp_path)
+    root = _data_root_with_baseline(tmp_path, "## Must\n\n- B1: evil\x1b[31m\x07 " + "y" * 400 + "\n")
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert "\x1b" not in additional and "\x07" not in additional
+    assert "y" * 400 not in additional
+    assert "B1: evil" in additional
+
+
+def test_hook_prints_the_baseline_and_exits_zero(tmp_path):
+    project = _new_project(tmp_path)
+
+    result = _run_hook(project, json.dumps(_payload("sess-unbound")))
+
+    assert result.returncode == 0, result.stderr
+    assert B1_TEXT in json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]

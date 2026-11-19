@@ -18,6 +18,16 @@ project files, stays available).
    whether `docs/` is present, suggested test/lint commands, and
    whether this looks like a greenfield project (few/no commits, no
    recognised source markers or source files) or an existing one.
+
+   `ccpr config detect` checks the first word of each suggested command
+   without running it: first the project-local tool directories
+   `.venv/bin`, `venv/bin`, `node_modules/.bin` and `vendor/bin`, in this
+   order, then the `PATH`. A command found in a local directory is
+   suggested with that relative path in place of the bare name (for example
+   `.venv/bin/pytest -q`). A command it cannot find is left out of
+   `suggested_commands` and listed under `command_gaps` with its reason;
+   name each such command and its reason to the human. Only the first word
+   is checked, so the inner command of an `sh -c` wrapper is not.
 3. Note whether `existing_config` is true -- if it is, this run is a
    **reconfigure**: the `write` step will show a diff against the
    current `ccpr.config.yml` rather than creating a brand-new file.

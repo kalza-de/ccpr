@@ -334,6 +334,19 @@ reported as a config issue, also when its target is a valid config, because
 `config show`, `config write`, `config propose-mappings` and
 `config pin-version` refuse a symlink.
 
+Each suggested command is checked without being run, on its first word only.
+A bare name is looked up in `.venv/bin`, `venv/bin`, `node_modules/.bin` and
+`vendor/bin` of the project, in this order, then on the `PATH`; a local
+directory wins over the `PATH`, and the suggestion then names that relative
+path (`.venv/bin/pytest -q`), because a configured command is run without a
+shell. A first word with a slash must be an executable file (a relative path
+counts from the project root). A command that is not found, is not an executable file or cannot
+be parsed is left out of `suggested_commands`; `--json` lists it under
+`command_gaps` (command name to `command` and `reason`) and the text output
+prints a `command gaps:` block with one `<name>: <command> -- <reason>` line
+each. The inner command of a `sh -c` call is not checked. `config write`
+does not check a command given in the answers.
+
 ### `ccpr config write`
 
 ```
@@ -870,12 +883,18 @@ tree its subject lives in:
 - `landed` passes when the worktree has `run/<run id>` checked out and no uncommitted changes (the agents' memory under
   `.claude/agent-memory/` does not count), the integration branch has no change outside `.ccpr-state/` that the run
   branch lacks, no merge is in progress in the worktree and the branch diff holds no protected path, the checks of
-  [`ccpr runs land`](#ccpr-runs-land). Otherwise it fails with the cause and the way out; for a moved integration
+  [`ccpr runs land`](#ccpr-runs-land). A commit on the integration branch that changes only `.ccpr-state/`, a review
+  report `docs/reviews/<run>-review.md`, a triage note `docs/bugfix/<run>-triage.md`, a retro `docs/retros/<run>-*.md`
+  or the agents' memory does not count as a change the run branch lacks; any other path in it does.
+  Otherwise it fails with the cause and the way out; for a moved integration
   branch the detail says to run `ccpr runs land`, then the gate again. If git cannot tell, the result is an `error`.
   It passes for a run without a worktree, with the detail `run <run id> has no worktree, so there is nothing to land`.
   The shipped `landing` phase lists it as an exit criterion, and the definition
-  of done of every run in a worktree gets it implicitly, with the id `landed` after its declared criteria. The
-  definition of done of a run without a worktree is unchanged.
+  of done of every run in a worktree gets it implicitly, with the id `landed` before its declared criteria.
+  When `landed` does not pass, the `command` criteria of the definition of done are not run: each is recorded as
+  `fail`, with a detail that starts `not run` and names the way out.
+  When it passed, it is checked once more after the command criteria, and that result is the one recorded.
+  The definition of done of a run without a worktree is unchanged.
 - In the worktree the default `unchanged` check of a phase does not count a protected path as changed when the run
   branch has all the integration branch's changes outside `.ccpr-state/` and the path has the content of the
   integration branch, which is what the landing merge brings in. A path that differs from its base and from the

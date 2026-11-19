@@ -83,9 +83,10 @@ the concept in a new run.
   threat. It comes last so it covers the UI flows. You confirm the accepted
   risks.
 
-If the project has a constitution in `.claude/rules/constitution.md` (written
-by you), the architecture gate and the gates of P5 and P6
-check that no **Must** rule is broken. Without the file that check passes. The
+The architecture gate and the gates of P5 and P6 check that no baseline rule
+is broken. If the project has a constitution in `.claude/rules/constitution.md`
+(written by you), they check that no **Must** rule is broken too; without the
+file only the baseline rules are checked. The
 architecture review may also propose Must rules the architecture shows to be
 missing; you decide, it never writes them.
 

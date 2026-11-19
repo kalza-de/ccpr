@@ -32,10 +32,11 @@ exit:
   - type: review
     by: code-reviewer
     check: >-
-      no Must rule of .claude/rules/constitution.md is broken by the diff or
-      by a commit message of the review range (see "Determining the range"
-      below; a rule about commits is otherwise unchecked); a project with no
-      such file passes this criterion
+      no baseline rule (B<n>) and no Must rule of
+      .claude/rules/constitution.md is broken by the diff or by a commit
+      message of the review range (see "Determining the range" below; a rule
+      about commits is otherwise unchecked); a project with no such file is
+      checked against the baseline rules only
     fresh: true
 ---
 # Holistic review phase
@@ -114,7 +115,12 @@ judge has no shell, so the orchestrator hands over `git log` messages next to
 the diff; see the step. A **Should** rule is advice: it may show up as a
 finding, never as a failed criterion.
 
-"No constitution file passes" is plain text in the `check`, not a mechanism:
+The baseline rules (`B<n>`) that ccpr ships bind every project and the project
+cannot weaken them: the same criterion checks that none is broken, by the diff
+and by the commit messages, with or without a constitution file. They reach the
+judge in its start context, so the orchestrator does not hand them over.
+
+"A project with no such file is checked against the baseline rules only" is plain text in the `check`, not a mechanism:
 criteria have no conditional form, the judge sees there is no file to hold the
 diff against, and a conditional-criterion feature for one phase would cost
 more than this sentence. The criterion is last, so the ids of the others stay

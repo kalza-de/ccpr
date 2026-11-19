@@ -26,18 +26,24 @@ by design, narrowed by sending only the changed delta.
 See docs/adr/0002-work-items-and-conditional-gate-passes.md.
 """
 
-import re
+import dataclasses
+import urllib.error
+import urllib.request
 from datetime import date, datetime, time, timezone
 from urllib.parse import quote, urlsplit
 
 from ... import credentials
 from ...credentials import CredentialsError, resolve_token
+from ...schema.config import IDENTIFIER_RE
 from ...schema.credentials import MAX_LOGIN_LENGTH
 from ...schema.loader import load_dataclass
 from ...schema.workitem import OPEN_STATES, TERMINAL_STATES, Milestone, Sprint, WorkItem
 from . import http as workitems_http
+from . import rules
 from .sprints import next_sprint_name
 from .provider import (
+    CredentialsFiling,
+    CredentialsStatus,
     HealthStatus,
     Item,
     check_dependency_graph,
@@ -64,25 +70,19 @@ _SOURCE_FOOTER_SEP = "\n\n---\n"
 
 _LIST_PAGE_SIZE = 200
 
-_UPDATABLE_FIELDS = frozenset(
-    {"title", "type", "state", "priority", "parent", "milestone", "sprint", "source", "depends_on", "body"}
-)
-
 # Every id interpolated into a URL path or /api/commands query (item_id,
-# parent, project) must match this shape first, or a value like
+# parent, project) must match IDENTIFIER_RE first, or a value like
 # "PROJ/../../admin" or "X-1&muteUpdateNotifications=true" could smuggle a
-# path segment or query parameter into a request carrying the token. It
-# mirrors the schema check (ccpr.schema.config._PROJECT_ID_RE) but is
-# re-checked here since a config may skip schema validation; quote(safe="")
-# at each interpolation site is the second layer.
-# `\A`/`\Z` rather than `^`/`$`: `$` also matches before a trailing "\n".
-_ID_SHAPE_RE = re.compile(r"\A[A-Za-z0-9_-]+\Z")
+# path segment or query parameter into a request carrying the token. The
+# config checks the same pattern, but a config may skip schema validation, so
+# it is re-checked here; quote(safe="") at each interpolation site is the
+# second layer.
 
 
 def _validate_id_shape(kind, value):
-    if not _ID_SHAPE_RE.match(value):
+    if not IDENTIFIER_RE.match(value):
         raise WorkItemValidationError(
-            f"{kind}: {value!r} is not a valid youtrack id (must match {_ID_SHAPE_RE.pattern})"
+            f"{kind}: {value!r} is not a valid youtrack id (must match {IDENTIFIER_RE.pattern})"
         )
 
 
@@ -145,6 +145,31 @@ def _build_reverse_map(value_map):
         for tracker_value in _tracker_values(mapped_value):
             reverse[tracker_value] = ccpr_value
     return reverse
+
+
+def _rebound_from(youtrack, new_base_url, project_root):
+    """The host an existing instance entry is bound to when this write binds it to
+    another one, else `None` (a new entry, or the same host).
+    """
+    try:
+        filed = credentials.filed_instance_base_url(youtrack.instance, project_root=project_root)
+    except CredentialsError:
+        return None
+    if filed is None:
+        return None
+    try:
+        same = credentials.normalize_base_url(filed) == credentials.normalize_base_url(new_base_url)
+    except ValueError:
+        same = filed == new_base_url
+    return None if same else filed
+
+
+def _filed_login(youtrack, project_root):
+    """The login already filed for the tracker, which a write without one keeps; `None` if there is none."""
+    try:
+        return credentials.resolve_login(youtrack.instance, project_root=project_root)
+    except CredentialsError:
+        return None
 
 
 def _unexpected_shape(what):
@@ -293,6 +318,8 @@ class _YouTrackClient:
 
 
 class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
+    name = "youtrack"
+
     def __init__(self, project_root, config, *, token=None, request_json=None, login=None):
         """`token`/`request_json`/`login` are test seams. The token is otherwise resolved
         lazily via `ccpr.credentials.resolve_token()` (constructing a provider must
@@ -313,6 +340,104 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         # Safe for the instance's lifetime: one provider per CLI command.
         # Dropped centrally by _request() before every non-GET.
         self._all_issues_cache = None
+
+    @classmethod
+    def from_config(cls, project_root, work_items_config, *, project_key=None):
+        if work_items_config.youtrack is None:
+            raise WorkItemValidationError("work_items.youtrack: required when provider is 'youtrack'")
+        return cls(project_root, work_items_config.youtrack)
+
+    @classmethod
+    def credentials_status(cls, project_root, work_items_config):
+        """Never reveals the token. A broken credentials file (or a credentials
+        dir inside `project_root`) is its own state, not "missing": telling the
+        user to re-run setup for a setup that exists would mislead.
+        """
+        youtrack = work_items_config.youtrack
+        if youtrack is None:
+            return None
+        try:
+            exists, source = credentials.has_credential(youtrack.instance, project_root=project_root)
+        except CredentialsError as exc:
+            return CredentialsStatus("error", str(exc), youtrack.label, "youtrack")
+        if exists:
+            return CredentialsStatus("found", source, youtrack.label, "youtrack")
+        return CredentialsStatus("missing", None, youtrack.label, "youtrack")
+
+    @classmethod
+    def insecure_http_warning(cls, project_root, work_items_config, *, entry=None, target=None):
+        if work_items_config.youtrack is None:
+            return None
+        instance = work_items_config.youtrack.instance
+        if entry is not None:
+            return credentials.entry_insecure_http_warning(instance, entry, target)
+        return credentials.insecure_http_warning(instance, project_root=project_root)
+
+    takes_credentials = True
+
+    @classmethod
+    def sprint_discard_notes(cls, base, branch, *, worktree):
+        return ["with the youtrack provider these items stay done in the tracker; cleaning them up there is up to you"]
+
+    @classmethod
+    def self_test_checks(cls, project_root, work_items_config):
+        youtrack = work_items_config.youtrack
+        try:
+            resolved, token_error = credentials.resolve_token(youtrack.instance, project_root=project_root)
+        except CredentialsError as exc:
+            # resolve_token() raises for plain http to a non-loopback host without
+            # the allow_insecure_http opt-in; report it as an ordinary failing check.
+            return [("workitems-youtrack-token", "fail", str(exc))]
+        if token_error is not None:
+            return [("workitems-youtrack-token", "fail", token_error)]
+
+        # The transparency line is a check (not a bare print) so it goes through
+        # the same rendering as every other check, including `--json`; its position
+        # ahead of "...-reachable" means "before the live request".
+        checks = [
+            (
+                "workitems-youtrack-checking",
+                "info",
+                f"checking {youtrack.label} ({resolved.base_url}) with {resolved.source_description}",
+            ),
+            ("workitems-youtrack-token", "ok", "youtrack token resolved"),
+        ]
+        reachable = _check_reachable(youtrack.label, resolved.base_url, resolved.value)
+        checks.append(reachable)
+        if reachable[1] == "ok":
+            checks.append(_check_fields(youtrack, project_root))
+        return checks
+
+    @classmethod
+    def check_credentials_writable(cls, project_root):
+        _, error = credentials.load_credentials_file(project_root=project_root)
+        if error is not None:
+            raise WorkItemValidationError(error)
+
+    @classmethod
+    def file_credentials(cls, project_root, work_items_config, entry, *, dry_run):
+        youtrack = work_items_config.youtrack
+        path = credentials.credentials_path()
+        filing = CredentialsFiling(
+            path=path,
+            source=credentials.describe_credential_source(entry),
+            instance=youtrack.instance,
+            base_url=entry.base_url,
+            login=entry.login or _filed_login(youtrack, project_root),
+            previous_base_url=_rebound_from(youtrack, entry.base_url, project_root),
+            written=False,
+        )
+        if dry_run:
+            return filing
+        try:
+            written_path = credentials.upsert_credential(youtrack.instance, entry, project_root=project_root)
+        except CredentialsError as exc:
+            raise WorkItemError(str(exc)) from exc
+        return dataclasses.replace(filing, path=written_path, written=True)
+
+    @classmethod
+    def propose_mappings(cls, project_root, work_items_config):
+        return propose_mappings(project_root, work_items_config.youtrack)
 
     def check_states_settable(self, states):
         missing = [state for state in states if state not in (self._config.state_map or {})]
@@ -548,19 +673,8 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return issues
 
     def list_items(self, *, epic=None, milestone=None, state=None, sprint=None):
-        items = []
-        for raw in self._fetch_all_issues():
-            item = self._parse_issue(raw)
-            if epic is not None and item.fields.parent != epic:
-                continue
-            if milestone is not None and item.fields.milestone != milestone:
-                continue
-            if state is not None and item.fields.state != state:
-                continue
-            if sprint is not None and item.fields.sprint != sprint:
-                continue
-            items.append(item)
-        return sorted(items, key=lambda item: item.fields.id)
+        items = [self._parse_issue(raw) for raw in self._fetch_all_issues()]
+        return rules.filter_items(items, epic=epic, milestone=milestone, state=state, sprint=sprint)
 
     def _map_forward(self, name, value, value_map):
         if value not in value_map:
@@ -573,19 +687,16 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
 
     def _check_parent_is_epic(self, parent):
         try:
-            parent_item = self.get_item(parent)
-        except WorkItemNotFoundError as exc:
-            raise WorkItemValidationError(f"parent: unknown work item {parent!r}") from exc
-        if parent_item.fields.type != "epic":
-            raise WorkItemValidationError(f"parent: {parent!r} is not an epic (type={parent_item.fields.type!r})")
+            parent_type = self.get_item(parent).fields.type
+        except WorkItemNotFoundError:
+            parent_type = None
+        rules.check_parent(parent, parent_type)
 
     def _check_milestone_exists(self, milestone):
-        if not any(m.name == milestone for m in self.list_milestones()):
-            raise WorkItemValidationError(f"milestone: unknown milestone {milestone!r}")
+        rules.check_milestone_known(milestone, known=any(m.name == milestone for m in self.list_milestones()))
 
     def _check_sprint_exists(self, sprint):
-        if not any(s.name == sprint for s in self.list_sprints()):
-            raise WorkItemValidationError(f"sprint: unknown sprint {sprint!r}")
+        rules.check_sprint_known(sprint, known=any(s.name == sprint for s in self.list_sprints()))
 
     def _sprint_custom_field(self, sprint):
         return {
@@ -681,29 +792,6 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
                 f"hold only part of the change; repair with `ccpr item set {item_id} {repair}`"
             ) from exc
 
-    def _validate_shape(
-        self, item_id, *, title, type, state, priority, parent, milestone, sprint, source, depends_on=()
-    ):
-        """Round-trip the fields through the generic schema loader (like the `files`
-        provider) so shape errors are caught identically for every provider, before
-        any network call.
-        """
-        data = {"id": item_id, "title": title, "type": type, "state": state, "priority": priority}
-        if parent is not None:
-            data["parent"] = parent
-        if milestone is not None:
-            data["milestone"] = milestone
-        if sprint is not None:
-            data["sprint"] = sprint
-        if source is not None:
-            data["source"] = source
-        if depends_on:
-            data["depends_on"] = list(depends_on)
-        instance, issues = load_dataclass(data, WorkItem)
-        if issues:
-            raise WorkItemValidationError("; ".join(f"{i.field_path}: {i.reason}" for i in issues))
-        return instance
-
     def create_item(
         self,
         *,
@@ -719,7 +807,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         body="",
     ):
         depends_on = list(depends_on or ())
-        self._validate_shape(
+        rules.validate_shape(
             "PENDING",
             title=title,
             type=type,
@@ -803,53 +891,27 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
                 f"again; check it with `ccpr item show {item_id}`"
             ) from exc
 
-    def _check_retype_away_from_epic(self, item_id, current_type, candidate_type):
-        """Mirror of the `files` provider's check: refuse retyping an epic while
-        another item still has it as `parent`.
-        """
-        if current_type != "epic" or candidate_type == "epic":
-            return
-        dependents = sorted(item.fields.id for item in self.list_items(epic=item_id))
-        if dependents:
-            raise WorkItemValidationError(
-                f"type: cannot change {item_id!r} away from epic while "
-                f"{', '.join(dependents)} still reference it as parent"
-            )
-
     def update_item(self, item_id, **fields):
-        unknown = set(fields) - _UPDATABLE_FIELDS
-        if unknown:
-            raise WorkItemValidationError(f"unknown field(s): {', '.join(sorted(unknown))}")
+        rules.check_updatable_fields(fields)
 
         current = self.get_item(item_id)
         current_fields = current.fields
 
-        title = fields.get("title", current_fields.title)
-        item_type = fields.get("type", current_fields.type)
-        state = fields.get("state", current_fields.state)
-        priority = fields.get("priority", current_fields.priority)
-        parent = fields["parent"] if "parent" in fields else current_fields.parent
-        milestone = fields["milestone"] if "milestone" in fields else current_fields.milestone
-        sprint = fields["sprint"] if "sprint" in fields else current_fields.sprint
-        source = fields["source"] if "source" in fields else current_fields.source
-        depends_on = list(fields["depends_on"] or ()) if "depends_on" in fields else current_fields.depends_on
+        merged = rules.merge_update(current_fields, fields)
+        title, item_type, state, priority = merged["title"], merged["type"], merged["state"], merged["priority"]
+        parent, milestone, sprint = merged["parent"], merged["milestone"], merged["sprint"]
+        source, depends_on = merged["source"], merged["depends_on"]
         body = fields.get("body", current.body)
 
-        self._validate_shape(
-            item_id,
-            title=title,
-            type=item_type,
-            state=state,
-            priority=priority,
-            parent=parent,
-            milestone=milestone,
-            sprint=sprint,
-            source=source,
-            depends_on=depends_on,
-        )
+        rules.validate_shape(item_id, **merged)
         if state == "ready" and current_fields.state != "ready":
             check_ready_has_no_open_questions(body)
-        self._check_retype_away_from_epic(item_id, current_fields.type, item_type)
+        rules.check_retype_away_from_epic(
+            item_id,
+            current_fields.type,
+            item_type,
+            lambda: [item.fields.id for item in self.list_items(epic=item_id)],
+        )
 
         tracker_type = self._map_forward("type", item_type, self._config.type_map)
         tracker_state = self._map_forward("state", state, self._config.state_map)
@@ -1024,8 +1086,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         values_path = self._milestone_values_path()
         values = self._request(f"{values_path}?fields=id,name,description,releaseDate,released")
         current = next((v for v in self._milestone_entries(values) if v["name"] == name), None)
-        if current is None:
-            raise WorkItemValidationError(f"milestone: unknown milestone {name!r}")
+        rules.check_milestone_known(name, known=current is not None)
         if current.get("released") is True:
             raise WorkItemValidationError(f"milestone {name!r} is already released")
 
@@ -1049,14 +1110,6 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return [
             Sprint(name=name) for name in self.bundle_value_names(self._config.sprint_field, config_key="sprint_field")
         ]
-
-    def create_sprint(self, name):
-        if not name.strip():
-            raise WorkItemValidationError("sprint name must not be empty")
-        if any(s.name == name for s in self.list_sprints()):
-            raise WorkItemValidationError(f"sprint {name!r} already exists")
-        self._post_sprint(name)
-        return Sprint(name=name)
 
     def _post_sprint(self, name):
         self._request(self._sprint_values_path(), method="POST", body={"name": name})
@@ -1224,3 +1277,62 @@ def propose_mappings(project_root, config, *, request_json=None):
         "unmatched": unmatched,
         "defaults": defaults_used,
     }
+
+
+_PING_TIMEOUT_SECONDS = 5
+_PING_PATH = "/api/users/me?fields=login"
+
+
+def _check_fields(youtrack, project_root):
+    """The project lacks a required field (fail), only the milestone or sprint
+    field (warn), or none (ok). A failing listing is a fail with its message."""
+    check_id = "workitems-youtrack-fields"
+    try:
+        required, optional = missing_project_fields(project_root, youtrack)
+    except WorkItemAuthError:
+        return (check_id, "warn", f"{youtrack.label}: {FIELDS_NOT_CHECKED}")
+    except WorkItemError as exc:
+        return (check_id, "fail", f"{youtrack.label}: {exc}")
+    problems = []
+    if required:
+        problems.append(required_field_gap(youtrack.project, required))
+    problems.extend(optional_field_gap(name, key) for name, key in optional)
+    if not problems:
+        return (check_id, "ok", f"{youtrack.label}: project fields present")
+    return (check_id, "fail" if required else "warn", f"{youtrack.label}: " + "; ".join(problems))
+
+
+def _check_reachable(label, base_url, token):
+    check_id = "workitems-youtrack-reachable"
+    url = base_url.rstrip("/") + _PING_PATH
+    request = urllib.request.Request(
+        url,
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+    )
+    opener = urllib.request.build_opener(workitems_http.NoRedirectHandler)
+
+    try:
+        with opener.open(request, timeout=_PING_TIMEOUT_SECONDS):
+            pass
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            message = f"{label}: authentication failed (HTTP {exc.code}) -- check the token"
+        elif exc.code == 404:
+            message = f"{label}: not found (HTTP 404) -- check base_url"
+        else:
+            message = f"{label}: HTTP {exc.code}"
+        return (check_id, "fail", message)
+    except urllib.error.URLError as exc:
+        return (check_id, "fail", f"{label}: unreachable -- {exc.reason} (check host/VPN)")
+    except OSError as exc:
+        return (check_id, "fail", f"{label}: unreachable -- {exc}")
+    except ValueError:
+        # http.client's header-injection guard raises a ValueError whose message
+        # embeds the raw header value, i.e. the token. Never surface its text.
+        return (
+            check_id,
+            "fail",
+            f"{label}: the resolved token contains a character that isn't valid in an HTTP header",
+        )
+
+    return (check_id, "ok", f"{label}: reachable")

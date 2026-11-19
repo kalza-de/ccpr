@@ -20,9 +20,10 @@ from ... import paths as ccpr_paths
 import yaml
 from ...schema import check as schema_check
 from ...schema.loader import dump_dataclass, load_dataclass
-from ...schema.workitem import Milestone, MilestonesFile, Sprint, SprintsFile, WorkItem
+from ...schema.workitem import Milestone, MilestonesFile, Sprint, SprintsFile
 from ... import atomic
-from .. import filelock
+from .. import filelock, gitops
+from . import rules
 from .sprints import next_sprint_name
 from .provider import (
     HealthStatus,
@@ -39,10 +40,6 @@ _LOCK_FILENAME = "workitems.lock"
 
 _ID_PREFIX = "wi-"
 _ID_HEX_BYTES = 3  # wi- + 6 lowercase hex characters
-
-_UPDATABLE_FIELDS = frozenset(
-    {"title", "type", "state", "priority", "parent", "milestone", "sprint", "source", "depends_on", "body"}
-)
 
 
 @dataclass
@@ -110,29 +107,9 @@ def _allocate_item_id(existing_ids, max_attempts=50):
     raise WorkItemError(f"could not allocate a unique work-item id after {max_attempts} attempts")
 
 
-def _build_and_validate(item_id, *, title, type, state, priority, parent, milestone, sprint, source, depends_on=()):
-    """Round-trip the fields through the generic schema loader so an unknown
-    `type`/`state`/`priority` or an epic with a parent is caught like a
-    hand-edited file would be (a plain dataclass never validates itself).
-    """
-    data = {"id": item_id, "title": title, "type": type, "state": state, "priority": priority}
-    if parent is not None:
-        data["parent"] = parent
-    if milestone is not None:
-        data["milestone"] = milestone
-    if sprint is not None:
-        data["sprint"] = sprint
-    if source is not None:
-        data["source"] = source
-    if depends_on:
-        data["depends_on"] = list(depends_on)
-    instance, issues = load_dataclass(data, WorkItem)
-    if issues:
-        raise WorkItemValidationError("; ".join(f"{i.field_path}: {i.reason}" for i in issues))
-    return instance
-
-
 class FilesWorkItemProvider(WorkItemProvider):
+    name = "files"
+
     def __init__(self, project_root, project_key=None, commit=None):
         """`commit(relative_path, message)`, if given, is called right after each
         write of a state file; the provider itself stays git-free. A failing
@@ -141,6 +118,46 @@ class FilesWorkItemProvider(WorkItemProvider):
         self._project_root = Path(project_root)
         self._project_key = project_key
         self._commit = commit
+
+    @classmethod
+    def from_config(cls, project_root, work_items_config, *, project_key=None):
+        return cls(
+            project_root,
+            project_key=project_key,
+            commit=lambda relative_path, message: gitops.commit_changes(project_root, [relative_path], message),
+        )
+
+    @classmethod
+    def sprint_discard_notes(cls, base, branch, *, worktree):
+        if worktree:
+            return [
+                f"with the files provider these items are committed on {base!r} and keep their state; "
+                "reopen what should be built again"
+            ]
+        return [
+            f"with the files provider these items live on {branch} and went with it; "
+            f"{base!r} shows their state from before the sprint",
+            f"the sprint's entry in .ccpr-state/sprints.yml stays on {base!r} "
+            "(sprint start committed it there before the branch existed)",
+        ]
+
+    @classmethod
+    def self_test_checks(cls, project_root, work_items_config):
+        try:
+            workitems_dir = ccpr_paths.verify_state_dir(project_root, "workitems")
+        except ccpr_paths.UnsafeStatePathError as exc:
+            # A symlinked .ccpr-state/workitems should fail loudly here, not later as
+            # a WorkItemValidationError on the first `ccpr item` call.
+            return [("workitems-files", "fail", str(exc))]
+        if workitems_dir.is_dir():
+            return [("workitems-files", "ok", f"{workitems_dir}: present")]
+        return [
+            (
+                "workitems-files",
+                "warn",
+                f"{workitems_dir}: not created yet -- the files provider creates it lazily on first work-item write",
+            )
+        ]
 
     def _write(self, path, text, message):
         """Write `path` and, when a commit callback is wired, commit it as `message`."""
@@ -194,29 +211,13 @@ class FilesWorkItemProvider(WorkItemProvider):
     def _check_cross_references(self, item, universe):
         if item.parent is not None:
             parent = universe.items.get(item.parent)
-            if parent is None:
-                raise WorkItemValidationError(f"parent: unknown work item {item.parent!r}")
-            if parent.type != "epic":
-                raise WorkItemValidationError(f"parent: {item.parent!r} is not an epic (type={parent.type!r})")
-        if item.milestone is not None and item.milestone not in universe.milestone_names:
-            raise WorkItemValidationError(f"milestone: unknown milestone {item.milestone!r}")
-        if item.sprint is not None and item.sprint not in universe.sprint_names:
-            raise WorkItemValidationError(f"sprint: unknown sprint {item.sprint!r}")
+            rules.check_parent(item.parent, parent.type if parent is not None else None)
+        if item.milestone is not None:
+            rules.check_milestone_known(item.milestone, known=item.milestone in universe.milestone_names)
+        if item.sprint is not None:
+            rules.check_sprint_known(item.sprint, known=item.sprint in universe.sprint_names)
         others = {other.id: other.depends_on for other in universe.items.values() if other.id != item.id}
         check_dependency_graph(item.id, item.depends_on, others)
-
-    def _check_retype_away_from_epic(self, current, candidate, universe):
-        """Refuse `update_item(<epic>, type=<non-epic>)` while any item still has it
-        as `parent`; those parents would otherwise silently point at a non-epic.
-        """
-        if current.type != "epic" or candidate.type == "epic":
-            return
-        dependents = sorted(item.id for item in universe.items.values() if item.parent == current.id)
-        if dependents:
-            raise WorkItemValidationError(
-                f"type: cannot change {current.id!r} away from epic while "
-                f"{', '.join(dependents)} still reference it as parent"
-            )
 
     # -- items ------------------------------------------------------
 
@@ -229,19 +230,8 @@ class FilesWorkItemProvider(WorkItemProvider):
 
     def list_items(self, *, epic=None, milestone=None, state=None, sprint=None):
         universe = self._load_universe()
-        items = []
-        for item_id in sorted(universe.items):
-            item = universe.items[item_id]
-            if epic is not None and item.parent != epic:
-                continue
-            if milestone is not None and item.milestone != milestone:
-                continue
-            if state is not None and item.state != state:
-                continue
-            if sprint is not None and item.sprint != sprint:
-                continue
-            items.append(Item(fields=item, body=universe.bodies[item_id]))
-        return items
+        items = [Item(fields=item, body=universe.bodies[item.id]) for item in universe.items.values()]
+        return rules.filter_items(items, epic=epic, milestone=milestone, state=state, sprint=sprint)
 
     def create_item(
         self,
@@ -262,7 +252,7 @@ class FilesWorkItemProvider(WorkItemProvider):
             # The real id up front: a stand-in id would take part in the
             # dependency check as the item itself.
             item_id = _allocate_item_id(universe.items)
-            candidate = _build_and_validate(
+            candidate = rules.validate_shape(
                 item_id,
                 title=title,
                 type=type,
@@ -290,9 +280,7 @@ class FilesWorkItemProvider(WorkItemProvider):
             return Item(fields=candidate, body=body)
 
     def update_item(self, item_id, **fields):
-        unknown = set(fields) - _UPDATABLE_FIELDS
-        if unknown:
-            raise WorkItemValidationError(f"unknown field(s): {', '.join(sorted(unknown))}")
+        rules.check_updatable_fields(fields)
 
         with self._locked():
             universe = self._load_universe()
@@ -300,21 +288,15 @@ class FilesWorkItemProvider(WorkItemProvider):
             if current is None:
                 raise WorkItemNotFoundError(f"no work item {item_id!r}")
 
-            body = fields.pop("body", universe.bodies[item_id])
-            candidate = _build_and_validate(
-                item_id,
-                title=fields.get("title", current.title),
-                type=fields.get("type", current.type),
-                state=fields.get("state", current.state),
-                priority=fields.get("priority", current.priority),
-                parent=fields["parent"] if "parent" in fields else current.parent,
-                milestone=fields["milestone"] if "milestone" in fields else current.milestone,
-                sprint=fields["sprint"] if "sprint" in fields else current.sprint,
-                source=fields["source"] if "source" in fields else current.source,
-                depends_on=(fields["depends_on"] or ()) if "depends_on" in fields else current.depends_on,
-            )
+            body = fields.get("body", universe.bodies[item_id])
+            candidate = rules.validate_shape(item_id, **rules.merge_update(current, fields))
             self._check_cross_references(candidate, universe)
-            self._check_retype_away_from_epic(current, candidate, universe)
+            rules.check_retype_away_from_epic(
+                item_id,
+                current.type,
+                candidate.type,
+                lambda: [item.id for item in universe.items.values() if item.parent == item_id],
+            )
             if candidate.state == "ready" and current.state != "ready":
                 check_ready_has_no_open_questions(body)
 
@@ -356,8 +338,7 @@ class FilesWorkItemProvider(WorkItemProvider):
         with self._locked():
             universe = self._load_universe()
             current = next((m for m in universe.milestones if m.name == name), None)
-            if current is None:
-                raise WorkItemValidationError(f"milestone: unknown milestone {name!r}")
+            rules.check_milestone_known(name, known=current is not None)
             if current.released:
                 raise WorkItemValidationError(f"milestone {name!r} is already released")
 
@@ -378,18 +359,9 @@ class FilesWorkItemProvider(WorkItemProvider):
     def list_sprints(self):
         return list(self._load_universe().sprints)
 
-    def create_sprint(self, name):
-        if not name.strip():
-            raise WorkItemValidationError("sprint name must not be empty")
-        with self._locked():
-            universe = self._load_universe()
-            if name in universe.sprint_names:
-                raise WorkItemValidationError(f"sprint {name!r} already exists")
-            return self._write_new_sprint(universe, name)
-
     def create_next_sprint(self):
         # Read, number and write under one lock hold: `_locked()` is not reentrant,
-        # so this must not go through `list_sprints()`/`create_sprint()`.
+        # so this must not go through `list_sprints()`.
         with self._locked():
             universe = self._load_universe()
             name = next_sprint_name(self.sprint_key(), [s.name for s in universe.sprints])

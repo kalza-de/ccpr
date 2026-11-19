@@ -236,6 +236,17 @@ SECTIONS["gate"] = (
             f" + {GATE}::test_landed_fails_for_a_protected_path_in_the_branch_diff_naming_commit_and_path",
         ),
         (
+            "A commit on the integration branch that changes only `.ccpr-state/`, a review report "
+            "`docs/reviews/<run>-review.md`, a triage note `docs/bugfix/<run>-triage.md`, a retro "
+            "`docs/retros/<run>-*.md` or the agents' memory does not count as a change the run branch lacks; any other path "
+            "in it does.",
+            f"{GATE}::test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_output_of_ccpr"
+            f" + {GATE}::test_landed_still_fails_for_a_commit_that_changes_a_path_outside_the_list_of_outputs"
+            f" + {GATE}::test_landed_fails_for_a_commit_that_changes_an_output_and_a_code_file_together"
+            f" + {GATE}::test_landed_fails_for_a_code_commit_after_an_output_commit"
+            f" + {GATE}::test_the_dod_passes_when_another_run_commits_its_review_report_on_main_while_the_suite_runs",
+        ),
+        (
             "Otherwise it fails with the cause and the way out; for a moved integration branch the detail says to run `ccpr "
             "runs land`, then the gate again.",
             f"{GATE}::test_landed_fails_when_the_integration_branch_moved_in_code_and_names_ccpr_runs_land + {MOVED}",
@@ -250,10 +261,21 @@ SECTIONS["gate"] = (
         ),
         (
             "The shipped `landing` phase lists it as an exit criterion, and the definition of done of every run in a "
-            "worktree gets it implicitly, with the id `landed` after its declared criteria.",
+            "worktree gets it implicitly, with the id `landed` before its declared criteria.",
             f"test_texts_landing_phase.py::test_the_manifest_has_senior_developer_on_the_team_and_a_fresh_code_reviewer_check_of_the_merge_commits"
             f" + {GATE}::test_the_dod_of_a_run_in_a_worktree_gets_landed_after_its_declared_criteria"
             f" + {GATE}::test_the_dod_of_a_run_in_a_worktree_without_declared_criteria_has_landed_alone",
+        ),
+        (
+            "When `landed` does not pass, the `command` criteria of the definition of done are not run: each is recorded as "
+            "`fail`, with a detail that starts `not run` and names the way out.",
+            f"{GATE}::test_a_failing_landed_comes_first_and_the_command_criteria_are_recorded_without_running"
+            f" + {GATE}::test_a_failing_landed_does_not_stop_a_declared_criterion_that_is_no_command",
+        ),
+        (
+            "When it passed, it is checked once more after the command criteria, and that result is the one recorded.",
+            f"{GATE}::test_landed_is_checked_again_after_the_suite_and_fails_for_a_code_commit_made_while_it_ran"
+            f" + test_cli_bugfix_worktree_run.py::test_output_of_the_tests_command_that_git_does_not_ignore_fails_the_dod_by_landed",
         ),
         (
             "The definition of done of a run without a worktree is unchanged.",

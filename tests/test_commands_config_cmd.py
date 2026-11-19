@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from conftest import COMMON_TOOLS
 from ccpr import credentials
 from ccpr.commands import config_cmd
 from ccpr.setup.detect import config_symlink_reason
@@ -61,6 +62,11 @@ def _write_answers(tmp_path, text):
     return path
 
 
+@pytest.fixture(autouse=True)
+def _common_tools_on_path(fake_tools):
+    fake_tools.install(*COMMON_TOOLS)
+
+
 @pytest.fixture
 def project(tmp_path):
     return _init_repo(tmp_path / "project")
@@ -88,6 +94,43 @@ def _run(capsys, *args, packaged_data=None):
 
 
 # --------------------------------------------------------------- detect
+
+
+def test_detect_prints_a_command_that_is_not_runnable_as_a_gap(capsys, project, fake_tools):
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
+    os.remove(fake_tools.directory / "pytest")
+
+    code, out, err = _run(capsys, "detect", "--project", str(project))
+
+    assert code == 0, err
+    assert "command gaps:" in out
+    assert (
+        "  tests: pytest -q -- pytest not found in .venv/bin, venv/bin, node_modules/.bin, vendor/bin or on PATH"
+    ) in out
+    suggested_block = out.split("suggested commands:")[1].split("command gaps:")[0]
+    assert "tests:" not in suggested_block
+    assert "  lint: ruff check ." in out
+
+
+def test_detect_prints_no_gap_block_when_every_suggestion_is_runnable(capsys, project):
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+
+    code, out, err = _run(capsys, "detect", "--project", str(project))
+
+    assert code == 0, err
+    assert "command gaps" not in out
+
+
+def test_detect_json_carries_the_command_gaps(capsys, project, fake_tools):
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
+    os.remove(fake_tools.directory / "ruff")
+
+    code, out, err = _run(capsys, "detect", "--project", str(project), "--json")
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload["command_gaps"]["lint"]["command"] == "ruff check ."
+    assert "lint" not in payload["suggested_commands"]
 
 
 def test_detect_prints_json_detection_result(capsys, project):
@@ -281,6 +324,34 @@ def test_write_writes_a_new_config_from_detection_plus_answers(capsys, project):
     text = config_path.read_text(encoding="utf-8")
     assert "companion_level: phase" in text
     assert "pytest -q" in text  # detected python suggestion, no override given
+
+
+def test_write_takes_no_command_over_for_a_suggestion_that_is_not_runnable(capsys, project, fake_tools):
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
+    os.remove(fake_tools.directory / "pytest")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    text = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "pytest" not in text
+    assert "ruff check ." in text
+
+
+def test_write_takes_a_project_local_tool_over_by_its_relative_path(capsys, project, fake_tools):
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
+    os.remove(fake_tools.directory / "pytest")
+    local = project / ".venv" / "bin" / "pytest"
+    local.parent.mkdir(parents=True)
+    local.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    local.chmod(0o755)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert ".venv/bin/pytest -q" in (project / "ccpr.config.yml").read_text(encoding="utf-8")
 
 
 def test_write_project_type_answer_is_recorded_with_detected_git_host(capsys, project):
@@ -1148,7 +1219,8 @@ def test_propose_mappings_needs_the_youtrack_provider(capsys, project, credentia
     code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
 
     assert code == 1
-    assert "youtrack" in err
+    assert "there is no tracker to read mappings from" in err
+    assert "youtrack" not in err
 
 
 def test_propose_mappings_without_a_credentials_entry_fails_cleanly(capsys, project, credentials_dir, tracker):
