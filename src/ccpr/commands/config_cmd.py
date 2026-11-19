@@ -49,6 +49,7 @@ from .. import credentials, versioning
 import yaml
 from ..engine import gate, gitops
 from ..install import settings
+from ..engine.workitems import provider_class
 from ..engine.workitems.youtrack import propose_mappings
 from ..atomic import write_atomic
 from ..paths import data_root
@@ -165,33 +166,37 @@ def _run_show(args):
         return failure
     config_path = loaded.path
 
-    youtrack_credentials_status = _youtrack_credentials_status(loaded.config.work_items, project_root)
-    insecure_http_warning = _youtrack_insecure_http_warning(loaded.config.work_items, project_root)
+    work_items = loaded.config.work_items
+    provider = provider_class(work_items)
+    credentials_status = provider.credentials_status(project_root, work_items)
+    insecure_http_warning = provider.insecure_http_warning(project_root, work_items)
 
     if args.json:
         payload = {"exists": True, "path": str(config_path), "config": dataclasses.asdict(loaded.config)}
-        if youtrack_credentials_status is not None:
-            kind, detail = youtrack_credentials_status
-            entry = {"exists": kind == "found", "source": detail if kind == "found" else None}
-            if kind == "error":
-                entry["error"] = detail
-            payload["youtrack_credentials"] = entry
+        if credentials_status is not None:
+            entry = {
+                "exists": credentials_status.kind == "found",
+                "source": credentials_status.detail if credentials_status.kind == "found" else None,
+            }
+            if credentials_status.kind == "error":
+                entry["error"] = credentials_status.detail
+            payload[f"{credentials_status.tracker}_credentials"] = entry
         if insecure_http_warning is not None:
             payload["insecure_http_warning"] = insecure_http_warning
         print(json.dumps(payload, indent=2))
     else:
         print(config_path.read_text(encoding="utf-8"), end="")
-        if youtrack_credentials_status is not None:
-            kind, detail = youtrack_credentials_status
-            if kind == "found":
-                print(f"youtrack credentials: found ({detail})")
-            elif kind == "missing":
+        if credentials_status is not None:
+            prefix = f"{credentials_status.tracker} credentials"
+            if credentials_status.kind == "found":
+                print(f"{prefix}: found ({credentials_status.detail})")
+            elif credentials_status.kind == "missing":
                 print(
-                    f"youtrack credentials: not found for {loaded.config.work_items.youtrack.label} -- "
+                    f"{prefix}: not found for {credentials_status.label} -- "
                     f"run `ccpr config write --answers <file>` (checked {credentials.credentials_path()})"
                 )
             else:
-                print(f"youtrack credentials: error reading {credentials.credentials_path()}: {detail}")
+                print(f"{prefix}: error reading {credentials.credentials_path()}: {credentials_status.detail}")
         if insecure_http_warning is not None:
             print(insecure_http_warning)
 
@@ -266,15 +271,6 @@ def _run_propose_mappings(args):
         print(f"# warning: {warning}")
         print(f"{prog}: warning: {warning}", file=sys.stderr)
     return context.EXIT_OK
-
-
-def _youtrack_insecure_http_warning(work_items, project_root):
-    """`credentials.insecure_http_warning()` for the youtrack provider, or `None`
-    for another provider. Never raises (status line, not the gate).
-    """
-    if work_items.provider != "youtrack" or work_items.youtrack is None:
-        return None
-    return credentials.insecure_http_warning(work_items.youtrack.instance, project_root=project_root)
 
 
 def _write_insecure_http_warning(work_items, answers_entry, credentials_file, dry_run, project_root):

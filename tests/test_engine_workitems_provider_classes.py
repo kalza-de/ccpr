@@ -5,9 +5,11 @@ setup/self-test/discard hooks that callers reach through the class).
 
 import pytest
 
+from ccpr import credentials
 from ccpr.engine import workitems
 from ccpr.engine.workitems import files as workitems_files
 from ccpr.engine.workitems.files import FilesWorkItemProvider
+from ccpr.engine.workitems.provider import CredentialsStatus
 from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
 from ccpr.schema.config import WorkItemsConfig, YouTrackConfig
 
@@ -55,3 +57,81 @@ def test_youtrack_from_config_builds_the_provider_from_the_youtrack_block(tmp_pa
 def test_youtrack_from_config_without_a_youtrack_block_is_a_validation_error(tmp_path):
     with pytest.raises(workitems.WorkItemValidationError, match="work_items.youtrack: required when provider"):
         YouTrackWorkItemProvider.from_config(tmp_path, WorkItemsConfig(provider="youtrack", youtrack=None))
+
+
+# -- credentials_status / insecure_http_warning ---------------------------------
+
+
+@pytest.fixture
+def credentials_dir(monkeypatch, tmp_path_factory):
+    directory = tmp_path_factory.mktemp("ccpr-config") / "dir"
+    monkeypatch.setenv("CCPR_CONFIG_DIR", str(directory))
+    return directory
+
+
+def test_files_has_no_credentials_status_and_no_insecure_http_warning(tmp_path):
+    config = WorkItemsConfig(provider="files")
+
+    assert FilesWorkItemProvider.credentials_status(tmp_path, config) is None
+    assert FilesWorkItemProvider.insecure_http_warning(tmp_path, config) is None
+
+
+def test_youtrack_credentials_status_is_missing_without_an_entry(tmp_path, credentials_dir):
+    status = YouTrackWorkItemProvider.credentials_status(tmp_path, _youtrack_config())
+
+    assert status == CredentialsStatus(kind="missing", detail=None, label="instance 'tracker-1'", tracker="youtrack")
+
+
+def test_youtrack_credentials_status_is_found_and_names_the_source_never_the_token(tmp_path, credentials_dir):
+    credentials.upsert_credential(
+        "tracker-1", credentials.CredentialEntry(token_env="SOME_TOKEN_VAR", base_url="https://yt.invalid")
+    )
+
+    status = YouTrackWorkItemProvider.credentials_status(tmp_path, _youtrack_config())
+
+    assert (status.kind, status.detail) == ("found", "$SOME_TOKEN_VAR")
+
+
+def test_youtrack_credentials_status_is_an_error_for_a_broken_credentials_file(tmp_path, credentials_dir):
+    credentials_dir.mkdir()
+    (credentials_dir / "credentials.yml").write_text("{ not: [valid", encoding="utf-8")
+
+    status = YouTrackWorkItemProvider.credentials_status(tmp_path, _youtrack_config())
+
+    assert status.kind == "error"
+    assert status.detail
+
+
+def test_youtrack_insecure_http_warning_needs_the_opt_in(tmp_path, credentials_dir):
+    credentials.upsert_credential(
+        "tracker-1", credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080")
+    )
+
+    assert YouTrackWorkItemProvider.insecure_http_warning(tmp_path, _youtrack_config()) is None
+
+
+def test_youtrack_insecure_http_warning_names_the_instance_with_the_opt_in(tmp_path, credentials_dir):
+    credentials.upsert_credential(
+        "tracker-1",
+        credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080", allow_insecure_http=True),
+    )
+
+    line = YouTrackWorkItemProvider.insecure_http_warning(tmp_path, _youtrack_config())
+
+    assert "instance 'tracker-1'" in line
+
+
+def test_youtrack_insecure_http_warning_judges_a_given_entry_against_the_file_it_is_for(tmp_path, credentials_dir):
+    entry = credentials.CredentialEntry(token_env="X", base_url="http://10.0.0.5:8080", allow_insecure_http=True)
+    target = tmp_path / "wanted-credentials.yml"
+
+    line = YouTrackWorkItemProvider.insecure_http_warning(tmp_path, _youtrack_config(), entry=entry, target=target)
+
+    assert str(target) in line
+
+
+def test_youtrack_insecure_http_warning_never_raises_for_a_broken_credentials_file(tmp_path, credentials_dir):
+    credentials_dir.mkdir()
+    (credentials_dir / "credentials.yml").write_text("{ not: [valid", encoding="utf-8")
+
+    assert YouTrackWorkItemProvider.insecure_http_warning(tmp_path, _youtrack_config()) is None

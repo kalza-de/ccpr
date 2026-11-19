@@ -38,6 +38,7 @@ from ...schema.workitem import OPEN_STATES, TERMINAL_STATES, Milestone, Sprint, 
 from . import http as workitems_http
 from .sprints import next_sprint_name
 from .provider import (
+    CredentialsStatus,
     HealthStatus,
     Item,
     check_dependency_graph,
@@ -319,6 +320,28 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         if work_items_config.youtrack is None:
             raise WorkItemValidationError("work_items.youtrack: required when provider is 'youtrack'")
         return cls(project_root, work_items_config.youtrack)
+
+    @classmethod
+    def credentials_status(cls, project_root, work_items_config):
+        """Never reveals the token. A broken credentials file (or a credentials
+        dir inside `project_root`) is its own state, not "missing": telling the
+        user to re-run setup for a setup that exists would mislead.
+        """
+        youtrack = work_items_config.youtrack
+        try:
+            exists, source = credentials.has_credential(youtrack.instance, project_root=project_root)
+        except CredentialsError as exc:
+            return CredentialsStatus("error", str(exc), youtrack.label, "youtrack")
+        if exists:
+            return CredentialsStatus("found", source, youtrack.label, "youtrack")
+        return CredentialsStatus("missing", None, youtrack.label, "youtrack")
+
+    @classmethod
+    def insecure_http_warning(cls, project_root, work_items_config, *, entry=None, target=None):
+        instance = work_items_config.youtrack.instance
+        if entry is not None:
+            return credentials.entry_insecure_http_warning(instance, entry, target)
+        return credentials.insecure_http_warning(instance, project_root=project_root)
 
     def check_states_settable(self, states):
         missing = [state for state in states if state not in (self._config.state_map or {})]

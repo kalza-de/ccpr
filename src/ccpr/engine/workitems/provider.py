@@ -128,6 +128,21 @@ class HealthStatus:
     detail: str  # human-readable detail, e.g. the error or "3 item(s), 1 milestone(s)"
 
 
+@dataclass
+class CredentialsStatus:
+    """Whether the local credentials hold an entry for the configured tracker.
+    `kind` is `found` (`detail` names the token source), `missing` or `error`
+    (`detail` is why the credentials file cannot be read). `label` names the
+    tracker in messages, `tracker` is the provider's name as shown to the
+    human (`<tracker> credentials: ...`). Never holds the token.
+    """
+
+    kind: str
+    detail: str | None
+    label: str
+    tracker: str
+
+
 class WorkItemProvider(abc.ABC):
     """A work-item tracker: items (epics/stories/bugs/tasks) grouped under
     optional milestones. Failures are always a `WorkItemError` subclass, never
@@ -141,6 +156,23 @@ class WorkItemProvider(abc.ABC):
         class). `project_key` is the config's `project.key`. Raises
         `WorkItemValidationError` when the config lacks what this provider needs.
         """
+
+    @classmethod
+    def credentials_status(cls, project_root, work_items_config):
+        """A `CredentialsStatus`, or `None` for a provider without credentials
+        (the default). Class-level: `config show` asks it without constructing
+        a provider.
+        """
+        return None
+
+    @classmethod
+    def insecure_http_warning(cls, project_root, work_items_config, *, entry=None, target=None):
+        """A warning line when the credentials send a token over plain http, else
+        `None` (the default). Never raises: it is a status line, not a gate. With
+        an `entry` (and the file `target` it is or will be filed in) it judges that
+        entry instead of the filed one.
+        """
+        return None
 
     @abc.abstractmethod
     def get_item(self, item_id):
