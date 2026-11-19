@@ -34,7 +34,7 @@ def _slice(path, start, end=None):
 
 
 def test_ask_names_an_instance_and_keeps_the_base_url_out_of_the_config():
-    paragraph = _slice(ASK, "2. **Work-item provider**")
+    paragraph = _slice(ASK, "**Part 2: `youtrack` only, one free-text block.**")
 
     assert "an instance name of the human's choosing" in paragraph
     assert "which goes only to the user-local credentials file, never to `ccpr.config.yml`" in paragraph
@@ -43,7 +43,7 @@ def test_ask_names_an_instance_and_keeps_the_base_url_out_of_the_config():
 
 
 def test_ask_says_the_repo_config_holds_the_instance_not_a_base_url():
-    paragraph = _slice(ASK, "2. **Work-item provider**")
+    paragraph = _slice(ASK, "**Part 2: `youtrack` only, one free-text block.**")
 
     assert "the repo config holds `instance`, `project`, the maps" in paragraph
     assert "`base_url` (or `instance`)" not in paragraph

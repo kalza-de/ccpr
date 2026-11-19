@@ -41,8 +41,8 @@ The recipe has no work item (`work_item.mode: none`). It has one phase,
 | Step | What happens | You |
 | --- | --- | --- |
 | `detect` | `ccpr config detect`: languages, git host guess, greenfield or not, suggested test and lint commands, whether a config already exists. Local, no network. | Read the summary |
-| `ask` | Asks only what detection could not know, in one round (see below). | Answer |
-| `write` | Writes your answers to a scratch file outside the repo and runs `ccpr config write --dry-run`, shows the diff, then writes for real. With `youtrack` it writes twice (see below). | Confirm each diff |
+| `ask` | Asks only what detection could not know, in four parts (see below). | Answer; confirm the summary |
+| `write` | Writes your answers to a scratch file outside the repo and runs `ccpr config write --dry-run`, shows the diff in the closing summary, then writes for real once you confirmed it. With `youtrack` it writes twice (see below). | Confirm the summary once |
 | `check` | `ccpr config show` and a full `ccpr init` self-test. | Confirm the printed summary |
 | `specialize/ask` | Shows seven fixed points about the stack, prefilled with what detection found, in one round. Writes your answers as the `## Stated` section of `docs/project/stack.md`. | Confirm everything or correct single points; "don't know" is valid |
 | `specialize/facts` | The `system-architekt` reads the code and writes `docs/project/stack.md` around your stated answers. | Nothing |
@@ -56,23 +56,32 @@ one without writing anything.
 
 ## What `ask` covers
 
+`ask` has four parts, in this order, and asks nothing outside them:
+
+1. **One selection round.** Everything with a fixed set of values (the table below) is one interactive selection, and each option is named by the state it results in.
+2. **`youtrack` only: one free-text block** for the instance name, the tracker URL, the project key, the token source and your login.
+3. **`youtrack` only: the mapping gaps.** After the proposal (see [Tracker mappings](#tracker-mappings-youtrack-only)) only the values it could not place are asked.
+4. **One closing summary,** "I will write and commit this". You confirm it once; the diff and the binding line are shown in it, not asked about separately.
+
 | Question | Notes |
 | --- | --- |
 | Project type | `web-app`, `service`, `library`, `cli`, `mobile` or `other`. Never guessed. |
 | Work-item provider | `files` (items under `.ccpr-state/workitems/`, nothing to configure) or `youtrack`. |
 | Companion level | `step`, `phase` or `exceptions`: how often the orchestrator checks in with you. Unrelated to Claude Code's own plan mode, which ccpr never sets. |
 | Permission mode | `no change` (default), `accept edits` or `auto`, for you only. A choice is written by `ccpr config permission-mode` into `.claude/settings.local.json` after the config write; Claude Code asks you to confirm it. Asked only in a session with a human, never headless. |
+| Public repo | Yes or no. Asked once for the `constitution` step; not written to the config and not acted on in this run. |
 | Regulatory | Names of packs shipped in the package under `src/ccpr/data/regulatory/` (`gdpr` and `accessibility`). A name with no pack file is refused at write time. Leave it empty if no regime applies. |
 | Git host | Only if detection found no remote or an unknown one. Needs the project type. |
-| Test and lint commands | Confirm or correct the suggestions; asked outright if there are none. |
+| Test and lint commands | A selection of confirm, correct or leave out per command; asked outright if there are none. |
 
 The test and lint answers become the `commands` mapping (name to shell
 command), which the sprint runner and gate checks use by name.
 
-For `youtrack` the orchestrator also asks for an instance name and the tracker
-URL (the URL goes to your credentials file only, see
+For `youtrack` the orchestrator asks one free-text block: an instance name and
+the tracker URL (the URL goes to your credentials file only, see
 [Credentials](#credentials)), the project key
-(the short name, for example `CT`, or the internal id) and `milestone_mode`:
+(the short name, for example `CT`, or the internal id), where the token comes
+from and an optional login. `milestone_mode` is part of the selection round:
 `engine` lets ccpr create a new milestone value itself and needs project-admin
 rights, `human` only reads existing ones. If you do not answer it, the default
 is `engine`.
@@ -95,8 +104,7 @@ You name where it comes from:
 
 `ccpr config write` files that source outside the project, under the instance
 name together with the tracker URL. The dry run prints the binding line
-(`binding <source> to <url> (instance '<name>') in <path>`) and writes nothing. Read it there, before you confirm the real
-write. A raw token in the answers is rejected. An optional `login` is your
+(`binding <source> to <url> (instance '<name>') in <path>`) and writes nothing. The closing summary carries it: read it there, before you confirm. A raw token in the answers is rejected. An optional `login` is your
 tracker login, the person work items are assigned to.
 
 **The host stays out of the repo.** Tracker hosts are usually not public, so the
@@ -122,12 +130,12 @@ The flow, because the token may not pass through the conversation:
 1. The first write has no maps, but includes the credentials.
 2. The orchestrator runs `ccpr config propose-mappings`. It reads the
    tracker's own values with your token and prints a proposal.
-3. You complete the gaps. The orchestrator writes again with the confirmed
+3. You answer only the gaps. The orchestrator writes again with the confirmed
    maps (and without the credentials, which stay filed).
 
 The proposal matches names ignoring case, hyphen, space and underscore
 (`In Progress` matches `in-progress`) and adds YouTrack's default values when
-the tracker has them; these are marked as default guesses to check. Expect to
+the tracker has them; these are marked as default guesses to check. You are not asked about them one by one: they show with the maps in the dry run of the second write. Expect to
 place some values yourself: `Won't fix` does not match `wont-do`, and a value
 such as `Parked` has no counterpart. Every tracker value must be mapped, or
 reading an item that has an unmapped value fails, so the command warns about

@@ -67,20 +67,22 @@ orchestrator directly.
    first. This shows a unified diff against any existing
    `ccpr.config.yml` (a reconfigure) or the full new content (a first
    write) without touching disk.
-3. Show the diff to the human and get their explicit confirmation
-   before applying it -- a reconfigure especially deserves a deliberate
-   "yes, apply this", not just moving on.
-4. Once confirmed, run the same command again without `--dry-run` to
-   write it for real.
+3. Show the diff to the human inside the closing summary of the `ask`
+   step (part 4) and get the one explicit yes there, not for the diff on
+   its own. On a reconfigure the diff is the one against the current
+   `ccpr.config.yml`, so the summary shows what changes.
+4. Once the closing summary is confirmed, run the same command again
+   without `--dry-run` to write it for real.
 5. A validation error (invalid answers, an unknown regulatory pack)
    exits non-zero and writes nothing. Fix the answers file and retry
    -- never patch `ccpr.config.yml` directly to work around it.
 6. **`youtrack` needs two writes.** The type/state/priority maps come
    from the tracker, which only `ccpr config` may talk to with the
-   token. Every `ccpr config write` below goes through steps 2-4 in
-   full (dry-run, diff shown, plus the binding line when credentials
-   are given, explicit confirmation, then apply); never run one without
-   that. If `ccpr config show` already lists all three maps and the
+   token. Every `ccpr config write` below still runs `--dry-run` first
+   and shows its diff, plus the binding line when credentials are given.
+   The closing summary is shown and confirmed once, after the dry-run of
+   the first write (a); the second write (c) shows its dry-run diff and
+   is not confirmed again. If `ccpr config show` already lists all three maps and the
    tracker and project are unchanged, restate those maps in the answers
    and skip a-c: a write without them would drop them, since
    `work_items` is replaced as a whole.
@@ -91,9 +93,10 @@ orchestrator directly.
       `work_items.youtrack` from the written config, prints which token
       source it uses for which host on stderr, and prints a proposal
       (ASCII name matches ignoring case, hyphen, space and underscore,
-      plus marked default guesses; an unmatched ccpr value is left out). Show it to the human, complete the gaps with
-      them (`milestone_mode` was asked in the `ask` step; restate it in
-      the answers).
+      plus marked default guesses; an unmatched ccpr value is left out). Ask the human only about its gaps (part 3 of the `ask` step);
+      `milestone_mode` was asked in part 1, restate it in the answers.
+      The default guesses are not asked: they stay in the maps and are
+      named as "to check" when the dry-run of the second write is shown.
    c. Add the confirmed maps to the same answers file (restate the whole
       `work_items` block, it is replaced as a whole), drop
       `youtrack_credentials` (the filed entry stays untouched when the
