@@ -8,6 +8,7 @@ import pytest
 from ccpr import credentials
 from ccpr.engine import workitems
 from ccpr.engine.workitems import files as workitems_files
+from ccpr.engine.workitems import youtrack as youtrack_module
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.engine.workitems.provider import CredentialsStatus
 from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
@@ -135,3 +136,27 @@ def test_youtrack_insecure_http_warning_never_raises_for_a_broken_credentials_fi
     (credentials_dir / "credentials.yml").write_text("{ not: [valid", encoding="utf-8")
 
     assert YouTrackWorkItemProvider.insecure_http_warning(tmp_path, _youtrack_config()) is None
+
+
+# -- propose_mappings --------------------------------------------------------
+
+
+def test_files_has_no_tracker_to_read_mappings_from(tmp_path):
+    with pytest.raises(workitems.WorkItemValidationError, match="no tracker to read mappings from"):
+        FilesWorkItemProvider.propose_mappings(tmp_path, WorkItemsConfig(provider="files"))
+
+
+def test_youtrack_propose_mappings_reads_the_configured_tracker(tmp_path, monkeypatch):
+    calls = []
+
+    def fake_propose(project_root, config):
+        calls.append((project_root, config))
+        return {"type_map": {}}
+
+    monkeypatch.setattr(youtrack_module, "propose_mappings", fake_propose)
+    work_items = _youtrack_config()
+
+    proposal = YouTrackWorkItemProvider.propose_mappings(tmp_path, work_items)
+
+    assert proposal == {"type_map": {}}
+    assert calls == [(tmp_path, work_items.youtrack)]

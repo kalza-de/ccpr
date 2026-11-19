@@ -343,6 +343,10 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
             return credentials.entry_insecure_http_warning(instance, entry, target)
         return credentials.insecure_http_warning(instance, project_root=project_root)
 
+    @classmethod
+    def propose_mappings(cls, project_root, work_items_config):
+        return propose_mappings(project_root, work_items_config.youtrack)
+
     def check_states_settable(self, states):
         missing = [state for state in states if state not in (self._config.state_map or {})]
         if not missing:

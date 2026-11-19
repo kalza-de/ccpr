@@ -49,8 +49,7 @@ from .. import credentials, versioning
 import yaml
 from ..engine import gate, gitops
 from ..install import settings
-from ..engine.workitems import provider_class
-from ..engine.workitems.youtrack import propose_mappings
+from ..engine.workitems import WorkItemValidationError, provider_class
 from ..atomic import write_atomic
 from ..paths import data_root
 from ..resolver import load_config
@@ -228,21 +227,23 @@ def _run_propose_mappings(args):
     if failure is not None:
         return failure
     work_items = loaded.config.work_items
-    if work_items.provider != "youtrack":
-        context.print_error(prog, "work_items.provider is not 'youtrack' -- there is no tracker to read mappings from")
-        return context.EXIT_ENGINE_ERROR
+    provider = provider_class(work_items)
 
     # The binding, before anything is sent: which secret goes to which host.
     # Never the value; a missing entry is reported by the request itself.
-    status = _youtrack_credentials_status(work_items, project_root)
-    if status[0] == "error":
-        context.print_error(prog, status[1])
+    status = provider.credentials_status(project_root, work_items)
+    if status is not None and status.kind == "error":
+        context.print_error(prog, status.detail)
         return context.EXIT_ENGINE_ERROR
-    if status[0] == "found":
-        binding = f"using {status[1]} for {work_items.youtrack.label}"
+    if status is not None and status.kind == "found":
+        binding = f"using {status.detail} for {status.label}"
         print(f"{prog}: {sanitize_for_terminal(binding)}", file=sys.stderr)
 
-    proposal = propose_mappings(project_root, work_items.youtrack)
+    try:
+        proposal = provider.propose_mappings(project_root, work_items)
+    except WorkItemValidationError as exc:
+        context.print_error(prog, str(exc))
+        return context.EXIT_ENGINE_ERROR
     unmatched = proposal.pop("unmatched")
     defaults = proposal.pop("defaults")
     print(
@@ -308,22 +309,6 @@ def _filed_login(youtrack, project_root):
         return credentials.resolve_login(youtrack.instance, project_root=project_root)
     except credentials.CredentialsError:
         return None
-
-
-def _youtrack_credentials_status(work_items, project_root):
-    """`("found", source)` / `("missing", None)` / `("error", message)` for
-    `show`'s youtrack-credentials line, or `None` when the provider isn't
-    youtrack. Never reveals the token. A broken credentials file (or a
-    credentials dir inside `project_root`) is its own state, not "missing":
-    telling the user to re-run setup for a setup that exists would mislead.
-    """
-    if work_items.provider != "youtrack" or work_items.youtrack is None:
-        return None
-    try:
-        exists, source = credentials.has_credential(work_items.youtrack.instance, project_root=project_root)
-    except credentials.CredentialsError as exc:
-        return "error", str(exc)
-    return ("found", source) if exists else ("missing", None)
 
 
 # ----------------------------------------------------------------- write

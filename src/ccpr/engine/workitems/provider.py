@@ -174,6 +174,14 @@ class WorkItemProvider(abc.ABC):
         """
         return None
 
+    @classmethod
+    def propose_mappings(cls, project_root, work_items_config):
+        """A proposal of the tracker's type/state/priority mappings (a dict, see
+        the youtrack implementation). The default has no tracker to read from and
+        raises `WorkItemValidationError`.
+        """
+        raise WorkItemValidationError("work_items.provider: there is no tracker to read mappings from")
+
     @abc.abstractmethod
     def get_item(self, item_id):
         """Return the `Item` for `item_id`. Raises
