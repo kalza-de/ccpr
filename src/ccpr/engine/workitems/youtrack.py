@@ -314,6 +314,12 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         # Dropped centrally by _request() before every non-GET.
         self._all_issues_cache = None
 
+    @classmethod
+    def from_config(cls, project_root, work_items_config, *, project_key=None):
+        if work_items_config.youtrack is None:
+            raise WorkItemValidationError("work_items.youtrack: required when provider is 'youtrack'")
+        return cls(project_root, work_items_config.youtrack)
+
     def check_states_settable(self, states):
         missing = [state for state in states if state not in (self._config.state_map or {})]
         if not missing:

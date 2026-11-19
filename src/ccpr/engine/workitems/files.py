@@ -22,7 +22,7 @@ from ...schema import check as schema_check
 from ...schema.loader import dump_dataclass, load_dataclass
 from ...schema.workitem import Milestone, MilestonesFile, Sprint, SprintsFile, WorkItem
 from ... import atomic
-from .. import filelock
+from .. import filelock, gitops
 from .sprints import next_sprint_name
 from .provider import (
     HealthStatus,
@@ -141,6 +141,14 @@ class FilesWorkItemProvider(WorkItemProvider):
         self._project_root = Path(project_root)
         self._project_key = project_key
         self._commit = commit
+
+    @classmethod
+    def from_config(cls, project_root, work_items_config, *, project_key=None):
+        return cls(
+            project_root,
+            project_key=project_key,
+            commit=lambda relative_path, message: gitops.commit_changes(project_root, [relative_path], message),
+        )
 
     def _write(self, path, text, message):
         """Write `path` and, when a commit callback is wired, commit it as `message`."""

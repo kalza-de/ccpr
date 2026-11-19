@@ -134,6 +134,14 @@ class WorkItemProvider(abc.ABC):
     a provider-specific exception type.
     """
 
+    @classmethod
+    @abc.abstractmethod
+    def from_config(cls, project_root, work_items_config, *, project_key=None):
+        """The provider for `work_items_config` (a `WorkItemsConfig` naming this
+        class). `project_key` is the config's `project.key`. Raises
+        `WorkItemValidationError` when the config lacks what this provider needs.
+        """
+
     @abc.abstractmethod
     def get_item(self, item_id):
         """Return the `Item` for `item_id`. Raises
