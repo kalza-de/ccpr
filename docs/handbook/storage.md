@@ -395,6 +395,20 @@ with no `state_map` entry cannot be written. `ccpr sprint run` needs `open`,
 ones. If an entry lists several tracker values, ccpr reads all of them but
 writes only the first.
 
+## Upgrading to 0.6.0
+
+Version 0.6.0 renames the directory of the project's own recipes and phases to `.ccpr-custom/` and moves ccpr's output documents from `docs/` to `.ccpr-docs/`. ccpr moves nothing itself: it refuses and names the commands.
+
+Rename the directory with `git mv .ccpr-local .ccpr-custom`. While `.ccpr-local/` exists, every command that loads the project's recipes, `ccpr check` and `ccpr init` stop with exit `1` and name this command, and `init` creates nothing. If `.ccpr-custom/` exists as well, the message asks you to move the files of `.ccpr-local/` into it with `git mv` and to remove `.ccpr-local/`.
+
+The output documents of the directories `project`, `reviews`, `retros`, `bugfix` and `releases` move to `.ccpr-docs/<dir>/`. `ccpr step done` and the gate stop with exit `1` while one of them is still under `docs/`; the message lists the files and gives one command per directory, for example `mkdir -p .ccpr-docs/reviews && git mv docs/reviews/<run id>-review.md .ccpr-docs/reviews/`, with `mv` instead of `git mv` for a file git does not track. An `artifact` criterion that checks such a file reports `error` with the same message. A recipe of your own that declares a path under the old `docs/` directories is not checked.
+
+A run started before the upgrade needs no change to its run file: it gets these refusals at its next command, you run the commands the message names, and it goes on. Inbox entries written before the upgrade load as they are.
+
+Only ccpr's own files count: the project documents ccpr writes under `docs/project/`, and in the other four directories the files whose name starts with the id of a run in `.ccpr-state/runs/` followed by a dash. Any other file under `docs/` is yours and stays where it is.
+
+ccpr does not edit `.claude/rules/*.md`; change the lines there that name the old paths yourself.
+
 ## See also
 
 - [commands](commands.md): syntax, exit codes, who may run which command
