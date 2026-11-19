@@ -44,12 +44,13 @@ _TOKEN_FIELD_REMOVED_REASON = (
     "user-local credentials file, outside the repo; run `ccpr config write --answers <file>` to set it"
 )
 
-# `YouTrackConfig.project` is interpolated into admin API URLs
-# (ccpr.engine.workitems.youtrack); a safe identifier shape at load time
-# keeps a tampered config from smuggling path-traversal or query
-# injection into them. `\A`/`\Z` rather than `^`/`$`: `$` also matches
+# The shape of an identifier that reaches a tracker URL or query:
+# `YouTrackConfig.project` and `ProjectMeta.key` are checked against it at
+# load time, and the youtrack provider checks every id it interpolates
+# against the same pattern, so a tampered config cannot smuggle
+# path-traversal or query injection into a request. `\A`/`\Z` rather than `^`/`$`: `$` also matches
 # before a trailing "\n", so "PROJ\n" would pass.
-_PROJECT_ID_RE = re.compile(r"\A[A-Za-z0-9_-]+\Z")
+IDENTIFIER_RE = re.compile(r"\A[A-Za-z0-9_-]+\Z")
 
 
 DEFAULT_MILESTONE_FIELD = "Fix versions"
@@ -87,9 +88,9 @@ class YouTrackConfig:
                 f"instance: must match {INSTANCE_NAME_RE.pattern} (letters, digits, underscore, hyphen only), "
                 f"got {self.instance!r}"
             )
-        if not _PROJECT_ID_RE.match(self.project):
+        if not IDENTIFIER_RE.match(self.project):
             issues.append(
-                f"project: must match {_PROJECT_ID_RE.pattern} (letters, digits, underscore, hyphen only), "
+                f"project: must match {IDENTIFIER_RE.pattern} (letters, digits, underscore, hyphen only), "
                 f"got {self.project!r}"
             )
         return issues
@@ -261,9 +262,9 @@ class ProjectMeta:
     key: str | None = None  # letters, digits, underscore and hyphen only
 
     def validate(self):
-        if self.key is not None and not _PROJECT_ID_RE.match(self.key):
+        if self.key is not None and not IDENTIFIER_RE.match(self.key):
             return [
-                f"key: must match {_PROJECT_ID_RE.pattern} (letters, digits, underscore, hyphen only), got {self.key!r}"
+                f"key: must match {IDENTIFIER_RE.pattern} (letters, digits, underscore, hyphen only), got {self.key!r}"
             ]
         return []
 

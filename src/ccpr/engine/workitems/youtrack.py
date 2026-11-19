@@ -27,7 +27,6 @@ See docs/adr/0002-work-items-and-conditional-gate-passes.md.
 """
 
 import dataclasses
-import re
 import urllib.error
 import urllib.request
 from datetime import date, datetime, time, timezone
@@ -35,6 +34,7 @@ from urllib.parse import quote, urlsplit
 
 from ... import credentials
 from ...credentials import CredentialsError, resolve_token
+from ...schema.config import IDENTIFIER_RE
 from ...schema.credentials import MAX_LOGIN_LENGTH
 from ...schema.loader import load_dataclass
 from ...schema.workitem import OPEN_STATES, TERMINAL_STATES, Milestone, Sprint, WorkItem
@@ -71,20 +71,18 @@ _SOURCE_FOOTER_SEP = "\n\n---\n"
 _LIST_PAGE_SIZE = 200
 
 # Every id interpolated into a URL path or /api/commands query (item_id,
-# parent, project) must match this shape first, or a value like
+# parent, project) must match IDENTIFIER_RE first, or a value like
 # "PROJ/../../admin" or "X-1&muteUpdateNotifications=true" could smuggle a
-# path segment or query parameter into a request carrying the token. It
-# mirrors the schema check (ccpr.schema.config._PROJECT_ID_RE) but is
-# re-checked here since a config may skip schema validation; quote(safe="")
-# at each interpolation site is the second layer.
-# `\A`/`\Z` rather than `^`/`$`: `$` also matches before a trailing "\n".
-_ID_SHAPE_RE = re.compile(r"\A[A-Za-z0-9_-]+\Z")
+# path segment or query parameter into a request carrying the token. The
+# config checks the same pattern, but a config may skip schema validation, so
+# it is re-checked here; quote(safe="") at each interpolation site is the
+# second layer.
 
 
 def _validate_id_shape(kind, value):
-    if not _ID_SHAPE_RE.match(value):
+    if not IDENTIFIER_RE.match(value):
         raise WorkItemValidationError(
-            f"{kind}: {value!r} is not a valid youtrack id (must match {_ID_SHAPE_RE.pattern})"
+            f"{kind}: {value!r} is not a valid youtrack id (must match {IDENTIFIER_RE.pattern})"
         )
 
 

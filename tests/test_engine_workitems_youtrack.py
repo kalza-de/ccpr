@@ -1173,7 +1173,7 @@ def test_resolve_project_ids_rejects_a_malformed_short_name(provider, fake):
     # _resolve_project_ids() interpolates both id and shortName into a
     # search query (project: <shortName>) and a POST payload (project:
     # {id: <id>}) right after resolving them -- the module's own
-    # invariant (_ID_SHAPE_RE, see this file's docstring) is that every
+    # invariant (IDENTIFIER_RE, see this file's docstring) is that every
     # interpolated id is checked against that shape first, but this
     # method skipped it and trusted the tracker's response directly.
     fake.reported_short_name = "CT or project: KAL"

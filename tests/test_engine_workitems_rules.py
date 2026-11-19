@@ -204,3 +204,14 @@ def test_a_sprint_must_exist():
         rules.check_sprint_known("S 9", known=False)
 
     assert str(raised.value) == "sprint: unknown sprint 'S 9'"
+
+
+# -- the identifier shape -----------------------------------------------------
+
+
+def test_the_youtrack_id_check_and_the_config_use_one_identifier_pattern():
+    from ccpr.engine.workitems import youtrack
+    from ccpr.schema import config
+
+    assert youtrack.IDENTIFIER_RE is config.IDENTIFIER_RE
+    assert config.IDENTIFIER_RE.pattern == r"\A[A-Za-z0-9_-]+\Z"
