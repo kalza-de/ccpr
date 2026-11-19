@@ -287,7 +287,7 @@ SECTIONS["leaves"] = (
 SECTIONS["pitfall"] = (
     PAGE,
     "- **The review covers the run branch.**",
-    "- **Missing `commands.tests`.**",
+    "- **No runnable tests.**",
     [
         (
             "- **The review covers the run branch.** It reviews every commit on `run/<run id>`, also ones someone else "

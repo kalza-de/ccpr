@@ -61,6 +61,17 @@ def reach_fix_phase(project_root, run_id):
     assert current_phase(project_root) == "fix"
 
 
+def do_test_env_steps(project_root, run_id, record="present\n"):
+    """Run the two shared `test-env` steps that open the `fix` phase: `ensure` leaves its record file in
+    the main checkout, `configure` has nothing to write.
+    """
+    record_file = project_root / f"docs/test-env/{run_id}-test-env.md"
+    record_file.parent.mkdir(parents=True, exist_ok=True)
+    record_file.write_text(record, encoding="utf-8")
+    assert run_step_done(project_root, "test-env/ensure").returncode == 0
+    assert run_step_done(project_root, "test-env/configure").returncode == 0
+
+
 def reach_retro_phase(project_root, run_id):
     """Walk `fix` through `review` to the start of `retro`. Assumes
     `run_id` is already on `fix` (i.e. `reach_fix_phase()` already ran).
@@ -68,6 +79,7 @@ def reach_retro_phase(project_root, run_id):
     # -- fix: exit[0] (command: tests) is machine-checked against the
     # configured command; exit[1] (a review by debugger) needs a
     # judgement. --
+    do_test_env_steps(project_root, run_id)
     assert run_step_done(project_root, "implement").returncode == 0
 
     gate = judge(project_root, "exit[1]")

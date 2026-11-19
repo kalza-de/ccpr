@@ -20,6 +20,7 @@ import json
 import _bugfix_recipe_test_helpers
 from _bugfix_recipe_test_helpers import (
     current_phase,
+    do_test_env_steps,
     judge,
     make_real_project,
     finish_retro_phase,
@@ -215,6 +216,7 @@ def test_bugfix_recipe_fix_phase_command_criterion_failing_blocks_progress(tmp_p
     run_id = json.loads(started.stdout)["run"]
 
     reach_fix_phase(project_root, run_id)
+    do_test_env_steps(project_root, run_id)
     assert run_step_done(project_root, "implement").returncode == 0
 
     gate = run_ccpr(project_root, "gate", "--judge", "exit[1]=pass", "--non-interactive", "--json")

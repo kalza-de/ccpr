@@ -87,10 +87,11 @@ time.
    The result is `docs/project/security.md`. See
    the manifest of the `p3-security` phase.
 7. **p4-planning** -- what do we build first? A backlog proposal covering
-   features, UX flows and security controls, a buildable and testable
-   project (CI, test runner, linter) with proposed commands, then the
-   items under the epic and the commands in `ccpr.config.yml` with the
-   human's confirmation, then a retro. The result is
+   features, UX flows and security controls, a buildable project (CI,
+   linter) with proposed commands, a check that the tests can run (the
+   shared steps of the `test-env` phase, its manifest) with the commands
+   put into `ccpr.config.yml` with the human's confirmation, then the
+   items under the epic, then a retro. The result is
    `docs/project/plan.md`. See
    the manifest of the `p4-planning` phase.
 8. **p5-sprint** -- build the next slice. Repeats once per sprint (the

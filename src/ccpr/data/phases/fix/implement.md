@@ -19,6 +19,16 @@ Do not settle a listed open decision alone:
 if a decision listed under `Open Decisions` has no answer in `Human Decisions`,
 or the fix needs a decision the note does not list, stop and say so.
 
+The `test-env/ensure` step before this one has checked that the tests can
+run; its record is `docs/test-env/<run>-test-env.md`. Do not set up a test
+runner here. When the record's `## Status` is `present, red before the fix`,
+the failures it lists were there before your change: the regression test
+fails for the reason triage names, and the suite is green at step 4.
+A failure the record lists that your bug did not cause is not fixed in this run.
+Do not skip, delete, mark xfail or loosen such a test.
+Stop instead, and say which tests fail and why they are unrelated to the bug.
+The orchestrator files them as their own work item.
+
 For a run in a worktree (`ccpr status --json` has a `worktree` field),
 write the code and the tests in that worktree and commit there with
 `git -C <worktree> ...`. The session stays in the main checkout, and the
