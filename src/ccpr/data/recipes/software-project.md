@@ -25,29 +25,29 @@ phases:
   - use: p6-qa
 dod:
   - type: artifact
-    path: docs/project/discovery.md
-    check: "docs/project/discovery.md exists"
+    path: .ccpr-docs/project/discovery.md
+    check: ".ccpr-docs/project/discovery.md exists"
   - type: artifact
-    path: docs/project/concept.md
-    check: "docs/project/concept.md exists"
+    path: .ccpr-docs/project/concept.md
+    check: ".ccpr-docs/project/concept.md exists"
   - type: artifact
-    path: docs/project/validation.md
-    check: "docs/project/validation.md exists"
+    path: .ccpr-docs/project/validation.md
+    check: ".ccpr-docs/project/validation.md exists"
   - type: artifact
-    path: docs/project/architecture.md
-    check: "docs/project/architecture.md exists"
+    path: .ccpr-docs/project/architecture.md
+    check: ".ccpr-docs/project/architecture.md exists"
   - type: artifact
-    path: docs/project/ux.md
-    check: "docs/project/ux.md exists"
+    path: .ccpr-docs/project/ux.md
+    check: ".ccpr-docs/project/ux.md exists"
   - type: artifact
-    path: docs/project/security.md
-    check: "docs/project/security.md exists"
+    path: .ccpr-docs/project/security.md
+    check: ".ccpr-docs/project/security.md exists"
   - type: artifact
-    path: docs/project/plan.md
-    check: "docs/project/plan.md exists"
+    path: .ccpr-docs/project/plan.md
+    check: ".ccpr-docs/project/plan.md exists"
   - type: artifact
-    path: docs/project/qa.md
-    check: "docs/project/qa.md exists"
+    path: .ccpr-docs/project/qa.md
+    check: ".ccpr-docs/project/qa.md exists"
   - type: workitems
     check: epic-done
 ---
@@ -60,31 +60,31 @@ time.
 
 1. **p0-discovery** -- is this worth doing? Interview, analysis of what
    already exists, and a go / no-go decision that only the human makes.
-   The result is `docs/project/discovery.md`. See
+   The result is `.ccpr-docs/project/discovery.md`. See
    the manifest of the `p0-discovery` phase.
 2. **p1-concept** -- what exactly are we building? Features with
    priorities, user journeys, out of scope, a slim business case, then
    milestones and the epic with the human's confirmation. The result is
-   `docs/project/concept.md` plus the milestones and the bound epic. See
+   `.ccpr-docs/project/concept.md` plus the milestones and the bound epic. See
    the manifest of the `p1-concept` phase.
 3. **p2-validation** -- do the assumptions hold? The risky assumptions are
    listed, technical ones are tested with throwaway spikes, the rest is
    backed by cited evidence, and the human decides to proceed or stop. The
-   result is `docs/project/validation.md`. See
+   result is `.ccpr-docs/project/validation.md`. See
    the manifest of the `p2-validation` phase.
 4. **p3-architecture** -- how do we build it? Stack, components, data
    model, interfaces, measurable requirements, key decisions, test
    strategy and infrastructure. The result is
-   `docs/project/architecture.md`, plus `docs/project/stack.md` and, once the
+   `.ccpr-docs/project/architecture.md`, plus `.ccpr-docs/project/stack.md` and, once the
    human confirmed them, stack rules in the agents' project memory (the
    shared `specialize` steps). See
    the manifest of the `p3-architecture` phase.
 5. **p3-ux** -- how is it used? Optional by design: the phase asks whether
    there is a user interface; a project without one passes in minutes. The
-   result is `docs/project/ux.md`. See the manifest of the `p3-ux` phase.
+   result is `.ccpr-docs/project/ux.md`. See the manifest of the `p3-ux` phase.
 6. **p3-security** -- what can go wrong? Assets, threat model, and a control
    or an accepted risk for each threat; last so it covers the UI flows too.
-   The result is `docs/project/security.md`. See
+   The result is `.ccpr-docs/project/security.md`. See
    the manifest of the `p3-security` phase.
 7. **p4-planning** -- what do we build first? A backlog proposal covering
    features, UX flows and security controls, a buildable project (CI,
@@ -92,7 +92,7 @@ time.
    shared steps of the `test-env` phase, its manifest) with the commands
    put into `ccpr.config.yml` with the human's confirmation, then the
    items under the epic, then a retro. The result is
-   `docs/project/plan.md`. See
+   `.ccpr-docs/project/plan.md`. See
    the manifest of the `p4-planning` phase.
 8. **p5-sprint** -- build the next slice. Repeats once per sprint (the
    human decides after each one whether to run another): plan the sprint
@@ -106,13 +106,13 @@ time.
    merges the sprint branch into that branch and removes the sprint worktree. A
    run that started its sprint before the sprint moved into its own worktree finishes the
    old way, with the sprint branch checked out in the main checkout. The result is
-   `docs/project/sprint.md`, overwritten by each sprint. See
+   `.ccpr-docs/project/sprint.md`, overwritten by each sprint. See
    the manifest of the `p5-sprint` phase.
 9. **p6-qa** -- is it stable enough to ship? Test cases for the features,
    the test strategy and every security control, automated and run; every
    failure becomes a bug under the epic, the human decides which bugs
    block the release, the blocking ones are fixed test-first and closed, then
-   a retro and a whole-phase review. The result is `docs/project/qa.md`. See
+   a retro and a whole-phase review. The result is `.ccpr-docs/project/qa.md`. See
    the manifest of the `p6-qa` phase.
 
 ## Definition of done
@@ -135,6 +135,6 @@ given; then P1 does not create or bind again.
 - **Go / no-go belongs to the human.** The orchestrator asks and records
   the answer with `ccpr outcome`; `no_go` (P0) and `stop` (P2) end the run
   as rejected.
-- **Artifacts live under `docs/project/`**, one file per topic and per
+- **Artifacts live under `.ccpr-docs/project/`**, one file per topic and per
   project. A follow-up run overwrites the file; git keeps the history.
 - **Never invent answers.** Unknowns are written down as Open Questions.

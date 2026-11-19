@@ -2,17 +2,17 @@
 id: second-opinion
 agent: qa-tester
 inputs:
-  - docs/releases/{run}-prepare.md
-  - docs/releases/{run}-deploy.md
+  - .ccpr-docs/releases/{run}-prepare.md
+  - .ccpr-docs/releases/{run}-deploy.md
 outputs:
-  - docs/releases/{run}-deploy.md
+  - .ccpr-docs/releases/{run}-deploy.md
 constraints:
   - "You have no shell: judge only from the log, you cannot repeat the deployment or the smoke tests."
-  - "Add only the `## Second Opinion` section to docs/releases/<run>-deploy.md; keep the other sections untouched."
+  - "Add only the `## Second Opinion` section to .ccpr-docs/releases/<run>-deploy.md; keep the other sections untouched."
   - "Do not rerun, fix or edit the log's results: a doubt becomes a line in your section."
 ---
-Read `docs/releases/<run>-deploy.md` against the rollback plan of
-`docs/releases/<run>-prepare.md` and add `## Second Opinion` as the last section.
+Read `.ccpr-docs/releases/<run>-deploy.md` against the rollback plan of
+`.ccpr-docs/releases/<run>-prepare.md` and add `## Second Opinion` as the last section.
 The orchestrator puts the run id and the document path into your briefing; you
 have no shell to look them up.
 

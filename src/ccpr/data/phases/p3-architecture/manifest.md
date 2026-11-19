@@ -8,12 +8,12 @@ team:
   - system-architekt
   - devops
 inputs:
-  - docs/project/discovery.md
-  - docs/project/concept.md
-  - docs/project/validation.md
+  - .ccpr-docs/project/discovery.md
+  - .ccpr-docs/project/concept.md
+  - .ccpr-docs/project/validation.md
 outputs:
-  - docs/project/architecture.md
-  - docs/project/stack.md
+  - .ccpr-docs/project/architecture.md
+  - .ccpr-docs/project/stack.md
 steps:
   - architecture
   - infrastructure
@@ -22,7 +22,7 @@ steps:
   - specialize/apply
 exit:
   - type: artifact
-    path: docs/project/architecture.md
+    path: .ccpr-docs/project/architecture.md
     sections:
       - Stack
       - Components
@@ -44,36 +44,36 @@ exit:
       what runs in CI), and existing code from the Starting Point is extended
       rather than redesigned from scratch
   - type: manual
-    check: "The human confirmed the architecture and the key decisions as written in docs/project/architecture.md"
+    check: "The human confirmed the architecture and the key decisions as written in .ccpr-docs/project/architecture.md"
   - type: artifact
-    path: docs/project/stack.md
+    path: .ccpr-docs/project/stack.md
     sections:
       - Facts
       - Agent Rules
   - type: manual
     check: >-
       The human confirmed or declined each agent's stack rule draft in
-      docs/project/stack.md, and every confirmed one is in
+      .ccpr-docs/project/stack.md, and every confirmed one is in
       .claude/agent-memory/<agent>/MEMORY.md, committed together with
-      docs/project/stack.md
+      .ccpr-docs/project/stack.md
   - type: review
     by: senior-developer
     check: >-
       no baseline rule (B<n>) and no Must rule of
       .claude/rules/constitution.md is broken by a decision in
-      docs/project/architecture.md (a project with no such file is checked
+      .ccpr-docs/project/architecture.md (a project with no such file is checked
       against the baseline rules only); the review may list Must rules the architecture shows to be
       missing as a proposal for the human, and never writes them
 ---
 # Architecture phase
 
 P3 of a software project, part one: "how do we build it?" It produces one
-document, `docs/project/architecture.md` -- one per project, not per run.
+document, `.ccpr-docs/project/architecture.md` -- one per project, not per run.
 A follow-up run overwrites it; git keeps the history.
 
 ## Input
 
-`docs/project/discovery.md` (including the Starting Point: existing code is
+`.ccpr-docs/project/discovery.md` (including the Starting Point: existing code is
 described and extended, not redesigned from scratch), `concept.md` and
 `validation.md` from the earlier phases.
 
@@ -94,15 +94,15 @@ Both steps write into the same document; each adds only its own section.
   purpose: they read the finished `## Stack` and the key decisions.
   The orchestrator first shows the human the seven stack points prefilled
   from `architecture.md` and records the answers as the `## Stated` section
-  of `docs/project/stack.md`. `system-architekt`
-  writes `docs/project/stack.md` (the facts with their source paths and a
+  of `.ccpr-docs/project/stack.md`. `system-architekt`
+  writes `.ccpr-docs/project/stack.md` (the facts with their source paths and a
   draft of stack rules per agent), the orchestrator shows the drafts and,
   once the human confirmed them, writes them into the agents' project
   memory and commits it. `apply` first asks the human to confirm the stack, so
   no memory is written or committed on an unconfirmed one. After a failed gate that
   changes the stack, `specialize/ask`, `specialize/facts` and
   `specialize/apply` are repeated, `specialize/ask` prefilled from the changed
-  `docs/project/architecture.md`. Their two exit
+  `.ccpr-docs/project/architecture.md`. Their two exit
   criteria are last, so the ids of the earlier ones stay put.
 
 ## The constitution check

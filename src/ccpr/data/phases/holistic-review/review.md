@@ -4,7 +4,7 @@ agent: code-reviewer
 model: opus
 constraints:
   - "Review the whole range the orchestrator names (see the manifest's \"Determining the range\"), not just the latest commit or the latest step's diff."
-  - "You do not write files, by instruction: return the full report as your result. Do not attempt to write docs/reviews/ yourself."
+  - "You do not write files, by instruction: return the full report as your result. Do not attempt to write .ccpr-docs/reviews/ yourself."
 ---
 Orchestrator, before delegating this step:
 
@@ -54,7 +54,7 @@ Orchestrator, once the report comes back:
    reviewing a commit that's no longer `head` stops satisfying the
    phase's `fresh_head` exit criterion once files outside `.ccpr-state/`
    changed since.
-2. Write `docs/reviews/<run>-<phase>-<iteration>.md` (substituting the
+2. Write `.ccpr-docs/reviews/<run>-<phase>-<iteration>.md` (substituting the
    actual values from step 1) with YAML frontmatter:
    - `base_commit`: the `iteration_base` from step 1 or, for a sprint in its worktree, the output of
      `git merge-base <base> <head>`

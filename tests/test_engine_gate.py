@@ -264,12 +264,12 @@ def test_evaluate_artifact_criterion_with_no_path_is_pending_review_by_gate_by(p
 def test_evaluate_artifact_criterion_substitutes_run_phase_iteration_placeholders(project):
     manifest = _manifest(
         "review",
-        exit=[ArtifactCriterion(type="artifact", path="docs/reviews/{run}-{phase}-{iteration}.md")],
+        exit=[ArtifactCriterion(type="artifact", path=".ccpr-docs/reviews/{run}-{phase}-{iteration}.md")],
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
     state = runs.start(resolution, "pb", project)
-    (project / "docs" / "reviews").mkdir(parents=True)
-    (project / "docs" / "reviews" / f"{state.run}-review-0.md").write_text("the report\n")
+    (project / ".ccpr-docs" / "reviews").mkdir(parents=True)
+    (project / ".ccpr-docs" / "reviews" / f"{state.run}-review-0.md").write_text("the report\n")
 
     report = evaluate_report(resolution, project, state.run, None)
 
@@ -279,7 +279,7 @@ def test_evaluate_artifact_criterion_substitutes_run_phase_iteration_placeholder
 def test_evaluate_artifact_criterion_placeholder_path_not_found_is_a_clear_fail(project):
     manifest = _manifest(
         "review",
-        exit=[ArtifactCriterion(type="artifact", path="docs/reviews/{run}-{phase}-{iteration}.md")],
+        exit=[ArtifactCriterion(type="artifact", path=".ccpr-docs/reviews/{run}-{phase}-{iteration}.md")],
     )
     resolution = _resolution("pb", ["review"], {"review": manifest})
     state = runs.start(resolution, "pb", project)

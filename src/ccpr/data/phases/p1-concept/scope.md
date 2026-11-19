@@ -2,10 +2,10 @@
 id: scope
 agent: orchestrator
 inputs:
-  - docs/project/discovery.md
-  - docs/project/concept.md
+  - .ccpr-docs/project/discovery.md
+  - .ccpr-docs/project/concept.md
 outputs:
-  - docs/project/concept.md
+  - .ccpr-docs/project/concept.md
 ---
 Fix the scope with the human. Performed by the orchestrator directly;
 subagents cannot talk to the human and must not create work items.
@@ -37,7 +37,7 @@ subagents cannot talk to the human and must not create work items.
 4. If the Starting Point of the discovery lists existing work items, ask
    the human which belong to this epic. Only for those the human names, run
    `ccpr item set <id> --parent <epic-id>`; leave everything else alone.
-5. Append a `## Scope Decision` section to `docs/project/concept.md`. It
+5. Append a `## Scope Decision` section to `.ccpr-docs/project/concept.md`. It
    must contain, so a reviewer without Bash or local work-item files can
    check it:
    - the epic id and its milestone by name, and the other milestones;

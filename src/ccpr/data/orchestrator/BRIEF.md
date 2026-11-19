@@ -38,7 +38,7 @@ output rather than parsing prose. Never edit anything under
 files, not yours to hand-edit, even to "fix" something quickly (an
 exception is an invalid inbox entry file, with the human, see the inbox paragraph below). Step documents
 are read with Read by the path `ccpr next --json` gives. The main session has no Grep or Glob tool.
-`.ccpr-state/` and `.ccpr-local/` are tracked project files, committed
+`.ccpr-state/` and `.ccpr-custom/` are tracked project files, committed
 with the project. The engine commits every write of `.ccpr-state/` itself,
 right away (ccpr never pushes); you never commit it by hand. `ccpr step done`
 commits the step's declared `outputs:` (the documents it wrote) by explicit

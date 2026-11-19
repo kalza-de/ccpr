@@ -3,12 +3,12 @@ id: implement
 agent: senior-developer
 constraints:
   - "Red first: write a regression test that reproduces the bug and run it to confirm it fails -- and fails for the reason the triage note names, not an unrelated setup problem."
-  - "Minimal fix only: address exactly the root cause docs/bugfix/<run>-triage.md names. A broader refactoring becomes its own, separate work item -- do not fold it in here, even if you notice something else worth cleaning up along the way."
+  - "Minimal fix only: address exactly the root cause .ccpr-docs/bugfix/<run>-triage.md names. A broader refactoring becomes its own, separate work item -- do not fold it in here, even if you notice something else worth cleaning up along the way."
   - "One commit per TDD cycle (Conventional Commits: fix: <description>). If this run has a work item (check `ccpr runs --json`'s work_item field for this run id), reference it in the commit body."
-  - "Do not settle an open decision alone: build what the `Human Decisions` section of docs/bugfix/<run>-triage.md answers; if a decision listed under `Open Decisions` has no answer there, or the fix needs a decision the note does not list, stop and say so."
+  - "Do not settle an open decision alone: build what the `Human Decisions` section of .ccpr-docs/bugfix/<run>-triage.md answers; if a decision listed under `Open Decisions` has no answer there, or the fix needs a decision the note does not list, stop and say so."
   - "Run this project's configured tests command yourself before considering the step done. The phase's exit[0] re-runs it, but handing back a red suite wastes that gate attempt."
 ---
-Read `docs/bugfix/<run>-triage.md` (the run id is `ccpr status --json`'s
+Read `.ccpr-docs/bugfix/<run>-triage.md` (the run id is `ccpr status --json`'s
 `run` field) for the root cause and reproduction steps triage already
 established, and for its `Open Decisions` and `Human Decisions` sections. Do not re-diagnose from scratch -- build on it; if you
 find it's actually wrong once you dig in, say so explicitly rather than
@@ -20,7 +20,7 @@ if a decision listed under `Open Decisions` has no answer in `Human Decisions`,
 or the fix needs a decision the note does not list, stop and say so.
 
 The `test-env/ensure` step before this one has checked that the tests can
-run; its record is `docs/test-env/<run>-test-env.md`. Do not set up a test
+run; its record is `.ccpr-docs/test-env/<run>-test-env.md`. Do not set up a test
 runner here. When the record's `## Status` is `present, red before the fix`,
 the failures it lists were there before your change: the regression test
 fails for the reason triage names, and the suite is green at step 4.

@@ -18,7 +18,7 @@ def test_inventory_lists_existing_discovery_documents_under_starting_point():
     assert "under `docs/` and the repo root" in inventory
     assert "or similar" in inventory
     assert "path and one line" in inventory
-    assert "`docs/project/discovery.md` itself" in inventory
+    assert "`.ccpr-docs/project/discovery.md` itself" in inventory
 
 
 def test_interview_confirms_the_found_documents_and_asks_only_for_gaps():
@@ -40,6 +40,6 @@ def test_decide_shows_an_old_verdict_from_a_found_document_but_never_adopts_it()
 def test_inventory_leaves_the_tool_directories_out_of_the_document_search():
     inventory = _step("inventory")
 
-    for directory in (".ccpr-local/", ".ccpr-state/", ".claude/"):
+    for directory in (".ccpr-custom/", ".ccpr-state/", ".claude/"):
         assert f"`{directory}`" in inventory
     assert "from an earlier run" in inventory

@@ -13,10 +13,10 @@ Related pages: [commands](../commands.md) (syntax, who may run what, the
 
 | Phase | Who works | Gate judge | Result |
 | --- | --- | --- | --- |
-| `release-prepare` | `tech-writer`, `devops`, `security-master` | a fresh `security-master`; the engine checks the milestone | `docs/releases/<run>-release-notes.md`, `docs/releases/<run>-prepare.md` |
-| `release-deploy` | `devops` (staging), the orchestrator (asks you), `devops` (production), then `qa-tester` | a fresh `qa-tester`, and you | `docs/releases/<run>-deploy.md` |
-| `release-close` | `devops`, then the orchestrator | the engine | `docs/releases/<run>-close.md`, the milestone marked released |
-| `retro` | the orchestrator | none (the report is checked by the engine) | `docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
+| `release-prepare` | `tech-writer`, `devops`, `security-master` | a fresh `security-master`; the engine checks the milestone | `.ccpr-docs/releases/<run>-release-notes.md`, `.ccpr-docs/releases/<run>-prepare.md` |
+| `release-deploy` | `devops` (staging), the orchestrator (asks you), `devops` (production), then `qa-tester` | a fresh `qa-tester`, and you | `.ccpr-docs/releases/<run>-deploy.md` |
+| `release-close` | `devops`, then the orchestrator | the engine | `.ccpr-docs/releases/<run>-close.md`, the milestone marked released |
+| `retro` | the orchestrator | none (the report is checked by the engine) | `.ccpr-docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
 
 The definition of done has no criteria: the recipe declares no `dod`, so the
 gate after `retro` passes at once and closes the run.
@@ -48,9 +48,9 @@ when you give a work item; no run file is written in those cases.
 The orchestrator hands `tech-writer` (no shell) the listing of the milestone's
 items (`ccpr item list --milestone <name>`). Three steps, in this order:
 
-1. `notes`: `tech-writer` writes `docs/releases/<run>-release-notes.md` with
+1. `notes`: `tech-writer` writes `.ccpr-docs/releases/<run>-release-notes.md` with
    the sections `Changes`, `Upgrade Notes` and `Known Issues`.
-2. `checklist`: `devops` writes `docs/releases/<run>-prepare.md` with the
+2. `checklist`: `devops` writes `.ccpr-docs/releases/<run>-prepare.md` with the
    sections `Config and Secrets`, `Data Changes`, `Rollback Plan` and
    `Version Tag and CI`. Every item is checkable; one that does not apply is
    marked `not applicable` with a reason. No secret value, token or internal host name, address or URL goes into it.
@@ -78,7 +78,7 @@ them.
 
 1. `deploy-staging`: `devops` deploys the project's own way to staging, where
    the project has one, runs the smoke tests there and starts
-   `docs/releases/<run>-deploy.md` with the section `Staging`. Where the
+   `.ccpr-docs/releases/<run>-deploy.md` with the section `Staging`. Where the
    project has no staging environment, `Staging` says `not applicable` with the
    reason and lists the production steps `devops` will run. It does not deploy
    to production.
@@ -117,7 +117,7 @@ successful deployment.
 
 ## Close
 
-1. `monitoring`: `devops` writes `docs/releases/<run>-close.md` with
+1. `monitoring`: `devops` writes `.ccpr-docs/releases/<run>-close.md` with
    `Monitoring` and `Runbook`; a section the project does not need says
    `not applicable` with the reason.
 2. `mark-released`: the orchestrator, in the main session, runs

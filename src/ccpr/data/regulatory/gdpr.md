@@ -8,10 +8,10 @@ criteria:
       by: security-master
       fresh: true
       check: >-
-        docs/project/security.md `## Data Protection` has a processing inventory:
+        .ccpr-docs/project/security.md `## Data Protection` has a processing inventory:
         data category, purpose, legal basis (Art. 6; Art. 9 for special categories),
         retention/deletion period, storage location. Every data store of
-        docs/project/architecture.md appears in it, or the section states
+        .ccpr-docs/project/architecture.md appears in it, or the section states
         "no personal data" with a reason.
   - tags: [security]
     criterion:
@@ -19,7 +19,7 @@ criteria:
       by: security-master
       fresh: true
       check: >-
-        docs/project/security.md `## Data Protection`: personal data stays in the
+        .ccpr-docs/project/security.md `## Data Protection`: personal data stays in the
         EU/EEA or a transfer basis is named. Every third party that receives
         personal data is listed as a processor. Access, erasure and export each
         have a technical path.
@@ -31,13 +31,13 @@ criteria:
         The diff puts no personal data into logs, error messages, test fixtures
         or committed files. Every new personal-data field and every new data flow
         to a third party is in the processing inventory of
-        docs/project/security.md.
+        .ccpr-docs/project/security.md.
   - tags: [qa]
     criterion:
       type: manual
       check: >-
         Privacy notice, records of processing (Art. 30) and data processing
-        agreements with every processor named in docs/project/security.md exist
+        agreements with every processor named in .ccpr-docs/project/security.md exist
         or are tracked as work items.
 ---
 # GDPR

@@ -2,15 +2,15 @@
 id: go-ahead
 agent: orchestrator
 inputs:
-  - docs/releases/{run}-deploy.md
+  - .ccpr-docs/releases/{run}-deploy.md
 constraints:
-  - "Ask the human in the main session through the interactive selection, with `## Staging` of docs/releases/<run>-deploy.md in front of them; a subagent does not ask."
+  - "Ask the human in the main session through the interactive selection, with `## Staging` of .ccpr-docs/releases/<run>-deploy.md in front of them; a subagent does not ask."
   - "Only an explicit go counts: any other answer is no go."
   - "Put the go into the `deploy-production` briefing only when the human gave it after reading the staging log."
 ---
 Ask the human for the go to deploy to production. Performed by the orchestrator directly.
 
-1. Read `## Staging` of `docs/releases/<run>-deploy.md`, and `## Status` if it
+1. Read `## Staging` of `.ccpr-docs/releases/<run>-deploy.md`, and `## Status` if it
    is there.
 2. If staging failed (a red smoke test, or `## Status` says `rolled back`), do
    not ask: tell the human what failed, mark this step done and brief

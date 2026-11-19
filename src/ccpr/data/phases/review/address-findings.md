@@ -2,13 +2,13 @@
 id: address-findings
 agent: senior-developer
 constraints:
-  - "Read docs/reviews/<run>-review.md first. If its ### Critical and ### Important sections both read 'No findings', this step is a documented no-op -- say so and stop, do not invent work to justify the step."
+  - "Read .ccpr-docs/reviews/<run>-review.md first. If its ### Critical and ### Important sections both read 'No findings', this step is a documented no-op -- say so and stop, do not invent work to justify the step."
   - "Fix only what the report actually flagged. Disagree with an Important finding? Say so and explain why instead of silently skipping it. Your own disagreement with a Critical finding does not leave it unfixed."
   - "A Critical finding is left unfixed only when the briefing of this step carries the human's recorded answer to leave that finding unfixed, with the reason verbatim. State each such finding and the reason in the step result. A Critical finding that breaks a Must rule of the constitution is always fixed, whatever the briefing carries. A Critical finding that breaks a baseline rule (`B<n>`) is always fixed, whatever the briefing carries."
   - "TDD for every code change: a failing test first wherever the finding is testable, then the minimal change."
   - "One commit per finding addressed (Conventional Commits: fix: ... or refactor: ..., naming the finding). Reference this run's work item in the commit body if one is set (`ccpr runs --json`'s work_item field for this run id)."
 ---
-Read `docs/reviews/<run>-review.md` (the run id is `ccpr status
+Read `.ccpr-docs/reviews/<run>-review.md` (the run id is `ccpr status
 --json`'s `run` field).
 
 For a run in a worktree (`ccpr status --json` has a `worktree` field),

@@ -7,16 +7,16 @@ team:
   - konzeptor
   - business-analyst
 inputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 outputs:
-  - docs/project/concept.md
+  - .ccpr-docs/project/concept.md
 steps:
   - features
   - business-case
   - scope
 exit:
   - type: artifact
-    path: docs/project/concept.md
+    path: .ccpr-docs/project/concept.md
     sections:
       - Features
       - User Journeys
@@ -41,18 +41,18 @@ exit:
       and `ccpr milestone list` output, and the epic carries the MVP
       milestone
   - type: manual
-    check: "The human confirmed the scope, the milestones and the contents of the epic as written in docs/project/concept.md"
+    check: "The human confirmed the scope, the milestones and the contents of the epic as written in .ccpr-docs/project/concept.md"
 ---
 # Concept phase
 
 P1 of a software project: "what exactly are we building?" It produces one
-document, `docs/project/concept.md` -- one per project, not per run -- and
+document, `.ccpr-docs/project/concept.md` -- one per project, not per run -- and
 ends by creating the project's milestones and its epic, and binding the
 epic to the run.
 
 ## Input
 
-`docs/project/discovery.md` from P0: problem, audience, goals, open
+`.ccpr-docs/project/discovery.md` from P0: problem, audience, goals, open
 questions, and the starting point (including existing work items).
 
 ## Who does what

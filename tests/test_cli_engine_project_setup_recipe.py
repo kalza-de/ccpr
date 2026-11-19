@@ -144,7 +144,7 @@ def test_commit_step_names_every_tracked_setup_path_and_uses_only_explicit_paths
         "ccpr.config.yml",
         ".claude/settings.json",
         ".gitignore",
-        ".ccpr-local",
+        ".ccpr-custom",
         ".ccpr-state",
     ):
         assert path in step_text
@@ -209,7 +209,7 @@ def test_constitution_step_asks_the_three_fixed_questions_and_confirms_rule_by_r
         assert topic in text
     assert "data protection" not in text
     assert "one by one" in text
-    assert "docs/project/stack.md" in text
+    assert ".ccpr-docs/project/stack.md" in text
 
 
 def test_constitution_step_keeps_legal_regimes_out_of_the_rules():
@@ -268,7 +268,7 @@ def test_step_done_of_a_step_referenced_from_another_phase_commits_its_outputs(t
     subjects = git(project_root, "log", "--format=%s").splitlines()
 
     assert any(s.startswith("docs(ccpr):") and "specialize/facts" in s for s in subjects)
-    assert git(project_root, "ls-files", "docs/project/stack.md").strip() == "docs/project/stack.md"
+    assert git(project_root, "ls-files", ".ccpr-docs/project/stack.md").strip() == ".ccpr-docs/project/stack.md"
 
 
 def _normalized_setup_step(step_id):

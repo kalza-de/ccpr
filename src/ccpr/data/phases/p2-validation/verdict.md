@@ -2,9 +2,9 @@
 id: verdict
 agent: orchestrator
 inputs:
-  - docs/project/validation.md
+  - .ccpr-docs/project/validation.md
 outputs:
-  - docs/project/validation.md
+  - .ccpr-docs/project/validation.md
 ---
 Add only the `## Verdict` and `## Decision` sections; keep the others
 untouched. Rule on the assumptions and get the proceed / stop decision

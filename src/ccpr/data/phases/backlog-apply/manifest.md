@@ -6,7 +6,7 @@ tags:
 team: []
 inputs: []
 outputs:
-  - docs/reviews/{run}-backlog.md
+  - .ccpr-docs/reviews/{run}-backlog.md
 steps:
   - close-clear
   - walk-through
@@ -14,7 +14,7 @@ steps:
   - report
 exit:
   - type: artifact
-    path: docs/reviews/{run}-backlog.md
+    path: .ccpr-docs/reviews/{run}-backlog.md
   - type: manual
     check: "The human confirmed that every collected item was decided by them, or that none was collected"
 ---

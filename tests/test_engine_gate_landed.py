@@ -494,7 +494,6 @@ def test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_
     "path",
     [
         "docs/handbook/x.md",
-        "docs/reviews/other-run-review.md",
         ".ccpr-docs/reviews/notes.md",
         ".ccpr-docs/bugfix/other-run-notes.md",
         ".ccpr-docs/retros/nested/deep-retro.md",

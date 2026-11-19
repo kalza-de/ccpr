@@ -16,8 +16,8 @@ Related pages: [commands](../commands.md) (syntax, who may run what),
 | Phase | Who works | Gate judge | Result |
 | --- | --- | --- | --- |
 | `change-build` | `senior-developer`: step `plan`, then step `build` | `qa-tester` | the plan shown to you, then the tested change, committed |
-| `review` | `code-reviewer`, then `senior-developer` | a fresh `code-reviewer` (twice) | `docs/reviews/<run>-review.md`, fix commits for the findings |
-| `retro` | the orchestrator | none (the report is checked by the engine) | `docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
+| `review` | `code-reviewer`, then `senior-developer` | a fresh `code-reviewer` (twice) | `.ccpr-docs/reviews/<run>-review.md`, fix commits for the findings |
+| `retro` | the orchestrator | none (the report is checked by the engine) | `.ccpr-docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
 | `landing` | `senior-developer` | a fresh `code-reviewer` | the integration branch merged into the run's branch, in the worktree |
 
 After `landing`, the definition of done is checked once (see
@@ -116,10 +116,10 @@ the item reset, are the same as for `bugfix`:
 ## Upgrading from a project-local copy
 
 Before ccpr shipped `change`, a project could carry its own recipe `change` and
-phase `change-build` in `.ccpr-local/`. After the upgrade such a project has
+phase `change-build` in `.ccpr-custom/`. After the upgrade such a project has
 every id twice, and `ccpr check` reports `duplicate recipe id 'change', also
 defined at` the shipped path. The resolver keeps the first definition it loads,
-and the shipped data is loaded before `.ccpr-local/` (`resolve()` and `_dedupe()`
+and the shipped data is loaded before `.ccpr-custom/` (`resolve()` and `_dedupe()`
 in `src/ccpr/resolver.py`), so a run uses the shipped copy and the local one is
 ignored. Remove the local `change` recipe and `change-build` phase after
 upgrading.
@@ -134,7 +134,7 @@ has already passed `change-build` is not affected.
 | What | Where |
 | --- | --- |
 | The change and its tests | the merge commit of `run/<run id>` on the integration branch |
-| Review report | `docs/reviews/<run>-review.md` |
-| Retro report and instincts | `docs/retros/<run>-retro-0.md`; instinct commits on agent memory or `.claude/rules/` |
+| Review report | `.ccpr-docs/reviews/<run>-review.md` |
+| Retro report and instincts | `.ccpr-docs/retros/<run>-retro-0.md`; instinct commits on agent memory or `.claude/rules/` |
 | Run state | `.ccpr-state/runs/change-<4 hex>.md` with `status: closed`, plus the `chore(ccpr)` commits |
 | Work item | `in-progress` during the run, then `done` |

@@ -30,7 +30,10 @@ NAMED_REFERENCES = [
         "the manifest of the `holistic-review` phase). The judge has no shell, so at gate time",
     ),
     ("phases/retro/reflect.md", "the `apply` step of the `specialize` phase): the heading goes below"),
-    ("phases/review/manifest.md", "`docs/bugfix/{run}-triage.md` (see the manifest of the `triage` phase), never"),
+    (
+        "phases/review/manifest.md",
+        "`.ccpr-docs/bugfix/{run}-triage.md` (see the manifest of the `triage` phase), never",
+    ),
     (
         "phases/review/manifest.md",
         'Same check as in the manifest of the `holistic-review` phase ("The constitution check"), over the review range: no **Must** rule of the',
@@ -62,7 +65,7 @@ NAMED_REFERENCES = [
     ("recipes/software-project.md", "the manifest of the `p1-concept` phase."),
     ("recipes/software-project.md", "the manifest of the `p2-validation` phase."),
     ("recipes/software-project.md", "the manifest of the `p3-architecture` phase."),
-    ("recipes/software-project.md", "result is `docs/project/ux.md`. See the manifest of the `p3-ux` phase."),
+    ("recipes/software-project.md", "result is `.ccpr-docs/project/ux.md`. See the manifest of the `p3-ux` phase."),
     ("recipes/software-project.md", "the manifest of the `p3-security` phase."),
     ("recipes/software-project.md", "the manifest of the `p4-planning` phase."),
     ("recipes/software-project.md", "the manifest of the `p6-qa` phase."),

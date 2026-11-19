@@ -2,9 +2,9 @@
 id: close-fixes
 agent: orchestrator
 inputs:
-  - docs/project/qa.md
+  - .ccpr-docs/project/qa.md
 outputs:
-  - docs/project/qa.md
+  - .ccpr-docs/project/qa.md
 ---
 Close the fixed bugs with the human. Performed by the orchestrator
 directly; the states of the tracker are the source of truth for the gate.
@@ -15,9 +15,9 @@ directly; the states of the tracker are the source of truth for the gate.
    `ccpr item set <id> --state done`. An item that is not finished stays
    open: tell the human it blocks `epic-done` until it is done or the
    human moves it out of the epic (`--clear-parent`, see `triage`).
-2. Append to `## Fixes` of `docs/project/qa.md` the heading line
+2. Append to `## Fixes` of `.ccpr-docs/project/qa.md` the heading line
    "Final item list (state after fixing)" and the verbatim output of
    `ccpr item list --epic <epic-id>` in a fenced block. The listing in
    `## QA Decision` is the state before fixing; leave it as it is. Moved
    items no longer carry the epic, so list them by id.
-3. Do not commit `docs/project/qa.md`: `ccpr step done close-fixes` does.
+3. Do not commit `.ccpr-docs/project/qa.md`: `ccpr step done close-fixes` does.

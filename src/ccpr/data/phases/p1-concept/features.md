@@ -2,14 +2,14 @@
 id: features
 agent: konzeptor
 inputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 outputs:
-  - docs/project/concept.md
+  - .ccpr-docs/project/concept.md
 constraints:
   - "Never invent an answer. Whatever the discovery does not establish goes under Open Questions, phrased as a question."
   - "Derive features from the problem and goals in the discovery; do not add features nobody asked for."
 ---
-Create `docs/project/concept.md` with the heading `# Concept` and these
+Create `.ccpr-docs/project/concept.md` with the heading `# Concept` and these
 sections:
 
 - `## Features` -- a list; each feature has a name, a priority (`MVP` or

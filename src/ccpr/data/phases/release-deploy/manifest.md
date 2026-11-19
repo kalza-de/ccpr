@@ -7,9 +7,9 @@ team:
   - devops
   - qa-tester
 inputs:
-  - docs/releases/{run}-prepare.md
+  - .ccpr-docs/releases/{run}-prepare.md
 outputs:
-  - docs/releases/{run}-deploy.md
+  - .ccpr-docs/releases/{run}-deploy.md
 steps:
   - deploy-staging
   - go-ahead
@@ -17,7 +17,7 @@ steps:
   - second-opinion
 exit:
   - type: artifact
-    path: docs/releases/{run}-deploy.md
+    path: .ccpr-docs/releases/{run}-deploy.md
     sections:
       - Staging
       - Production
@@ -26,8 +26,8 @@ exit:
   - type: review
     by: qa-tester
     check: >-
-      judging by docs/releases/{run}-deploy.md and the rollback plan of
-      docs/releases/{run}-prepare.md, the deployment succeeded, every smoke
+      judging by .ccpr-docs/releases/{run}-deploy.md and the rollback plan of
+      .ccpr-docs/releases/{run}-prepare.md, the deployment succeeded, every smoke
       test is green, and a rollback plan is present, and no secret value,
       token or internal host name, address or URL appears in the log; a
       deployment that was rolled back, or a smoke test that failed, does not
@@ -69,7 +69,7 @@ human, marks `go-ahead` done and briefs `deploy-production` without a go, so
 ## No go-live without a successful deployment and a rollback plan
 
 `exit[1]` fails when the deployment did not succeed, a smoke test is not green,
-the rollback plan of `docs/releases/{run}-prepare.md` is missing, or the log
+the rollback plan of `.ccpr-docs/releases/{run}-prepare.md` is missing, or the log
 holds a secret value, token or internal host name, address or URL.
 `exit[2]` is the human's own confirmation of the go-live, judged with
 `ccpr gate-manual` together with the other verdicts. It confirms the result

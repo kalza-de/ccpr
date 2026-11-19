@@ -283,7 +283,7 @@ def test_a_symlinked_ccpr_local_fails_init_with_a_clean_message(ccpr_root, git_p
     `ccpr_paths.UnsafeStatePathError`, so no separate `except` clause
     was needed in `run_init()` to surface it cleanly.
     """
-    outside_target = git_project_root.parent / "ccpr-local-outside-target"
+    outside_target = git_project_root.parent / "ccpr-custom-outside-target"
     outside_target.mkdir()
     (git_project_root / ".ccpr-custom").symlink_to(outside_target)
 

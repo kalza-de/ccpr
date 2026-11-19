@@ -2,19 +2,19 @@
 id: apply
 agent: orchestrator
 inputs:
-  - docs/project/stack.md
+  - .ccpr-docs/project/stack.md
 ---
 Put the confirmed rule drafts into the agents' project memory. Performed
 by the orchestrator directly; the agents' definition files are never
 touched.
 
-1. Read `docs/project/stack.md`. If it holds the line "greenfield --
+1. Read `.ccpr-docs/project/stack.md`. If it holds the line "greenfield --
    no existing code" (with or without a `## Stated` section) and no
    `## Agent Rules`, tell the human there is nothing to apply yet, skip to
    step 6.
 
    In a run of the `p3-architecture` phase, first ask the human to confirm
-   the stack in `docs/project/architecture.md` (its `## Stack` and the key
+   the stack in `.ccpr-docs/project/architecture.md` (its `## Stack` and the key
    decisions the drafts rest on). `apply` writes and commits before the
    phase's gate asks about the architecture as a whole, so it must not act
    on an unconfirmed stack: before it writes or commits anything the human
@@ -58,7 +58,7 @@ touched.
 4. Re-read each written file and show the human the result.
 5. Do not write anything else under `.claude/agent-memory/`.
 6. Commit the memory files that were written, by explicit path, never
-   `git add -A` or `git add .` (`docs/project/stack.md` is committed by
+   `git add -A` or `git add .` (`.ccpr-docs/project/stack.md` is committed by
    `ccpr step done specialize/facts`, not by you):
    - `git add -- .claude/agent-memory/<agent>/MEMORY.md`
    - `git commit -m "docs: give the agents stack rules" -- .claude/agent-memory/<agent>/MEMORY.md`

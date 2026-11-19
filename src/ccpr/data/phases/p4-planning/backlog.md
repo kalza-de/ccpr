@@ -2,20 +2,20 @@
 id: backlog
 agent: project-planner
 inputs:
-  - docs/project/concept.md
-  - docs/project/architecture.md
-  - docs/project/ux.md
-  - docs/project/security.md
-  - docs/project/validation.md
+  - .ccpr-docs/project/concept.md
+  - .ccpr-docs/project/architecture.md
+  - .ccpr-docs/project/ux.md
+  - .ccpr-docs/project/security.md
+  - .ccpr-docs/project/validation.md
 outputs:
-  - docs/project/plan.md
+  - .ccpr-docs/project/plan.md
 constraints:
   - "Cover every MVP feature and every UX flow. Security controls that need implementation must not fall through: each becomes a story or an acceptance criterion of one -- say which."
   - "Do not create work items; you only propose. Do not invent scope beyond concept.md."
   - "Never invent answers. Unknowns become lines starting `Open question:`."
   - "Add only your sections; keep the others untouched."
 ---
-Create `docs/project/plan.md` with the heading `# Plan` and:
+Create `.ccpr-docs/project/plan.md` with the heading `# Plan` and:
 
 - `## Backlog`: a proposal, one entry per story (and task where it fits)
   derived from the MVP features, the UX flows and the security controls.

@@ -2,14 +2,14 @@
 id: decide
 agent: orchestrator
 inputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 outputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 ---
 Get the go / no-go decision from the human. Performed by the
 orchestrator directly; never decide it yourself.
 
-1. Show the human the finished `docs/project/discovery.md`, including the
+1. Show the human the finished `.ccpr-docs/project/discovery.md`, including the
    Open Questions.
 2. Ask: go or no_go, and why.
 3. Append a `## Decision` section to the document: `go` or `no_go`, plus

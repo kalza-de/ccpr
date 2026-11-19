@@ -245,10 +245,10 @@ def test_the_sprint_branch_criterion_passes_once_the_landing_brought_the_move_in
 
 def test_the_sprint_branch_criterion_ignores_what_the_phase_commits_on_the_base_branch_itself(project):
     _resolution_, state, result = _sprint_branch(
-        project, outputs=["docs/project/sprint.md", "docs/reviews/{run}-{phase}-{iteration}.md"]
+        project, outputs=[".ccpr-docs/project/sprint.md", ".ccpr-docs/reviews/{run}-{phase}-{iteration}.md"]
     )
-    _commit(project, "docs/project/sprint.md")
-    _commit(project, f"docs/reviews/{state.run}-sprint-0.md")
+    _commit(project, ".ccpr-docs/project/sprint.md")
+    _commit(project, f".ccpr-docs/reviews/{state.run}-sprint-0.md")
 
     assert result().status == "pass"
 
@@ -268,16 +268,16 @@ def test_the_sprint_branch_criterion_ignores_the_agent_memory_committed_on_the_b
 
 
 def test_the_sprint_branch_criterion_still_fails_for_a_code_change_next_to_the_phases_own_paths(project):
-    _resolution_, _state, result = _sprint_branch(project, outputs=["docs/project/sprint.md"])
-    _commit(project, "docs/project/sprint.md")
+    _resolution_, _state, result = _sprint_branch(project, outputs=[".ccpr-docs/project/sprint.md"])
+    _commit(project, ".ccpr-docs/project/sprint.md")
     _commit(project, "src/code.py")
 
     assert result().status == "fail"
 
 
 def test_the_sprint_branch_criterion_fails_for_a_report_path_of_another_run_on_the_base_branch(project):
-    _resolution_, _state, result = _sprint_branch(project, outputs=["docs/reviews/{run}-{phase}-{iteration}.md"])
-    _commit(project, "docs/reviews/another-run-sprint-0.md")
+    _resolution_, _state, result = _sprint_branch(project, outputs=[".ccpr-docs/reviews/{run}-{phase}-{iteration}.md"])
+    _commit(project, ".ccpr-docs/reviews/another-run-sprint-0.md")
 
     assert result().status == "fail"
 
@@ -326,7 +326,7 @@ def test_the_sprint_branch_criterion_without_a_phase_entry_ignores_no_path(proje
     from ccpr.engine import gate
 
     _resolution_, state = _sprint(project)
-    _commit(project, "docs/project/sprint.md")
+    _commit(project, ".ccpr-docs/project/sprint.md")
 
     result = gate._evaluate_sprint_branch("exit[0]", project, runs.load_run(project, state.run))
 

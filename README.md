@@ -43,7 +43,7 @@ never appears in a project file.
   committed and every clone re-creates them with `init`; a file that
   isn't a previous `init` copy is reported as a conflict, not
   overwritten),
-- creates `.ccpr-local/recipes/` and `.ccpr-state/{runs,inbox/incoming}/`,
+- creates `.ccpr-custom/recipes/` and `.ccpr-state/{runs,inbox/incoming}/`,
 - merges its hook registrations plus the deny, ask and allow rules of
   `PERMISSION_RULES` into `.claude/settings.json`, appending only what is
   missing and keeping every existing entry; it never touches a project's
@@ -165,7 +165,7 @@ Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
 
 - **`holistic-review`**: reviews everything a phase or iteration changed as
   one range (`iteration_base..HEAD`) with `code-reviewer` on `opus`, writing
-  `docs/reviews/<run>-<phase>-<iteration>.md`. The orchestrator writes the
+  `.ccpr-docs/reviews/<run>-<phase>-<iteration>.md`. The orchestrator writes the
   file, since the reviewer has no `Write`. Its exit criterion is a
   `fresh: true` review, because the phase's only agent cannot be its own
   `gate_by`.
@@ -177,9 +177,9 @@ Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
     Knowledge for the orchestrator goes into `.claude/rules/<topic>.md`.
   - Each instinct is its own commit with an `Instinct:` trailer
     (`Instinct-Revoked:` reverses one).
-  - A change to the process under `.ccpr-local/` is only proposed in the
+  - A change to the process under `.ccpr-custom/` is only proposed in the
     report for the human to decide; never a file of the installed package.
-  - It writes `docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
+  - It writes `.ccpr-docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
     the phase's exit check, and shows the human a short list of what was
     written.
   - Used by `bugfix`, `change`, `inbox-triage`, `backlog-review` and `release` and, as the shared step
@@ -241,11 +241,11 @@ authors:
   paths differs from the phase's start (`iteration_base` in the run file; a
   DoD criterion uses `run_base`): modified, deleted and new untracked files
   all count, and a failure names them. Every phase with a non-empty effective
-  team gets it implicitly over `.ccpr-local/`, `ccpr.config.yml` and
+  team gets it implicitly over `.ccpr-custom/`, `ccpr.config.yml` and
   `.claude/rules/**`; a phase that legitimately writes one of them lists it
   under `may_change:` in its manifest. A `read_only` phase is the same check
   over the whole project. Files ignored by git are invisible to the check, so
-  a project that git-ignores e.g. `.ccpr-local/` gets no protection for it.
+  a project that git-ignores e.g. `.ccpr-custom/` gets no protection for it.
 - Only `senior-developer`, `debugger`, `devops` and `pentester` carry `Bash`;
   other agents rely on the engine to run checks as `command` criteria.
 

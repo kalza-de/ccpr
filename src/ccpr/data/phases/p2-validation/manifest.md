@@ -7,10 +7,10 @@ team:
   - business-analyst
   - senior-developer
 inputs:
-  - docs/project/discovery.md
-  - docs/project/concept.md
+  - .ccpr-docs/project/discovery.md
+  - .ccpr-docs/project/concept.md
 outputs:
-  - docs/project/validation.md
+  - .ccpr-docs/project/validation.md
 steps:
   - assumptions
   - technical-check
@@ -18,7 +18,7 @@ steps:
   - verdict
 exit:
   - type: artifact
-    path: docs/project/validation.md
+    path: .ccpr-docs/project/validation.md
     sections:
       - Assumptions
       - Technical Checks
@@ -37,17 +37,17 @@ exit:
       particular a `proceed` despite a refuted `core` assumption (one
       whose failure means the MVP does not work) must be flagged
   - type: manual
-    check: "The human confirmed the verdicts and the decision as written in docs/project/validation.md"
+    check: "The human confirmed the verdicts and the decision as written in .ccpr-docs/project/validation.md"
 ---
 # Validation phase
 
 P2 of a software project: "do the assumptions the concept rests on hold?"
-It produces one document, `docs/project/validation.md` -- one per project,
+It produces one document, `.ccpr-docs/project/validation.md` -- one per project,
 not per run. A follow-up run overwrites it; git keeps the history.
 
 ## Input
 
-`docs/project/discovery.md` and `docs/project/concept.md` from the earlier
+`.ccpr-docs/project/discovery.md` and `.ccpr-docs/project/concept.md` from the earlier
 phases.
 
 ## Who does what

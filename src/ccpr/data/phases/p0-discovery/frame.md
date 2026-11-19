@@ -2,14 +2,14 @@
 id: frame
 agent: konzeptor
 inputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 outputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 constraints:
   - "Never invent an answer. Whatever the interview did not establish goes under Open Questions, phrased as a question."
   - "Keep the Starting Point section as `inventory` and `analyse-code` left it, corrected only where the interview corrected it."
 ---
-Turn the gathered material in `docs/project/discovery.md` into the
+Turn the gathered material in `.ccpr-docs/project/discovery.md` into the
 structured document. Replace the raw `## Interview` notes with these
 sections, next to the existing `## Starting Point`:
 

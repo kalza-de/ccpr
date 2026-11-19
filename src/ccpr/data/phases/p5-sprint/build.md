@@ -3,10 +3,10 @@ id: build
 agent: orchestrator
 unattended: true
 inputs:
-  - docs/project/sprint.md
-  - docs/project/architecture.md
+  - .ccpr-docs/project/sprint.md
+  - .ccpr-docs/project/architecture.md
 outputs:
-  - docs/project/sprint.md
+  - .ccpr-docs/project/sprint.md
 ---
 Build the items of the sprint, one after the other, until none is pickable.
 If a human is working with you, tell them first: from here the sprint
@@ -35,10 +35,10 @@ branch `sprint/<name>` lives in the sprint worktree,
 `item/<id>`, which starts from the sprint branch, and is merged into the sprint
 branch in the sprint worktree, never into the base branch: the base branch
 receives the whole sprint only when `ccpr decide` merges it. The sprint
-document `docs/project/sprint.md` and every state commit stay on the base
+document `.ccpr-docs/project/sprint.md` and every state commit stay on the base
 branch. The item worktree holds a copy of `.ccpr-state/` that is stale and must
 never be used; nobody stages or commits anything under `.ccpr-state/`,
-`.claude/`, `.ccpr-local/` or `ccpr.config.yml`.
+`.claude/`, `.ccpr-custom/` or `ccpr.config.yml`.
 
 A sprint that was started before the sprint moved into its own worktree has no
 `sprint_worktree` in `ccpr status --json`: its sprint branch is checked out in
@@ -148,7 +148,7 @@ the item would be picked again in the same state.
    diff, the test names and the last full test result, and ask for a verdict
    per criterion.
    - Accepted: first the protected-path check: `git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>`
-     must list nothing under `.ccpr-state/`, `.claude/` or `.ccpr-local/`
+     must list nothing under `.ccpr-state/`, `.claude/` or `.ccpr-custom/`
      (`.claude/agent-memory/` is no protected path: the agents write it), and
      not `ccpr.config.yml`. If it
      does, do not merge: ask (step 8) and stop with this item; a human decides.
@@ -176,16 +176,16 @@ the item would be picked again in the same state.
    acceptance criterion is unclear, a command is denied, a review, rejection
    or red-test limit is reached, a merge or rebase conflicts, the worktree is
    dirty or inconsistent, or anything else is unclear.
-9. Record the item in `docs/project/sprint.md`, whatever happened to it,
+9. Record the item in `.ccpr-docs/project/sprint.md`, whatever happened to it,
    including an item that stopped at any step. In `## Implementation` add one
    entry: the id, done or parked and why, the commits (hash and subject; "no
    commits" if there are none), the test that shows each acceptance
    criterion, and the result of the last full test run (or "not run"). In
    `## Review` add: the review rounds and their findings, the `qa-tester`
    verdict and any rejections (or "not reached"). Create a section the first
-   time it is needed. Then commit `docs/project/sprint.md` on the base
-   branch by explicit path (`git -C <project root> add docs/project/sprint.md`, then
-   `git -C <project root> commit -m "docs: sprint record for <id>" -- docs/project/sprint.md`).
+   time it is needed. Then commit `.ccpr-docs/project/sprint.md` on the base
+   branch by explicit path (`git -C <project root> add .ccpr-docs/project/sprint.md`, then
+   `git -C <project root> commit -m "docs: sprint record for <id>" -- .ccpr-docs/project/sprint.md`).
    The sprint list and the tracker state files are committed by the engine
    itself; do not commit them.
 

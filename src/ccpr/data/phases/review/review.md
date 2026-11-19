@@ -4,7 +4,7 @@ agent: code-reviewer
 model: opus
 constraints:
   - "Review the whole run's diff (the review range of `ccpr status --json`) -- see the orchestrator's prep steps below for the exact range. Do not review the triage note's own commit; it's documentation, not production code."
-  - "You do not write files, by instruction: return the full report as your result. Do not attempt to write docs/reviews/ yourself."
+  - "You do not write files, by instruction: return the full report as your result. Do not attempt to write .ccpr-docs/reviews/ yourself."
 ---
 Orchestrator, before delegating this step:
 
@@ -63,7 +63,7 @@ required` means it does.
 
 Orchestrator, once the report comes back:
 
-1. Write `docs/reviews/<run>-review.md` (substituting the run id) with
+1. Write `.ccpr-docs/reviews/<run>-review.md` (substituting the run id) with
    YAML frontmatter:
    - `base_commit`: the output of `git merge-base <base> <head>` for the
      `base` and `head` read in step 1 above
@@ -86,7 +86,7 @@ Orchestrator, once the report comes back:
    or the answer to fix it, the finding is fixed in `address-findings` as
    before. When the human answers "leave it unfixed", ask for the reason (free
    text) before recording it. Record the human's reason verbatim in two places: append it to
-   `docs/reviews/<run>-review.md` after the reviewer's report, under a
+   `.ccpr-docs/reviews/<run>-review.md` after the reviewer's report, under a
    `### Human decisions` heading that names the finding, so the review gate's
    judges see it, and put the finding and the reason in the briefing of
    `address-findings`.
@@ -100,7 +100,7 @@ finding in the report: the orchestrator offers it to the human with the same
 question, "fix it" and "leave it unfixed". A Critical finding of this kind
 that breaks a Must rule of the constitution is never offered and is always
 fixed. A Critical finding of this kind that breaks a baseline rule is never offered and is always fixed too. On "leave it unfixed" the orchestrator asks for the reason and appends
-it verbatim under `### Human decisions` in `docs/reviews/<run>-review.md`,
+it verbatim under `### Human decisions` in `.ccpr-docs/reviews/<run>-review.md`,
 naming the finding; nobody commits that entry by hand, because `ccpr gate`
 commits the review report, the entry included, before it records the pass of
 the review gate, so an uncommitted report does not block the landing. With no
