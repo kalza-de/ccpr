@@ -202,7 +202,7 @@ def _blob_in_tree(project_root, tree, path):
 
 def layout_move_ids(project_root, base, changed):
     """The part of `changed` (`changed_path_ids()`'s result) that only follows the move of the project's
-    `.ccpr-local/` to `.ccpr-custom/`: a file whose content is the base's file at the old path, and the
+    the old project directory to `.ccpr-custom/`: a file whose content is the base's file at the old path, and the
     empty `.ccpr-custom/recipes/.gitkeep`. Any other change under `.ccpr-custom/` is not in the result.
     """
     empty_blob = None

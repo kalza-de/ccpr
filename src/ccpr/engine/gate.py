@@ -461,7 +461,7 @@ def _evaluate_unchanged(
     hash, other than what equals `merged_from` (see `readonly.changed_paths`); `fail` names the changed
     paths; `error` when there is no base or git cannot do the comparison.
 
-    For an `unchanged` criterion a file that is the base's file moved from `.ccpr-local/` to `.ccpr-custom/`
+    For an `unchanged` criterion a file that is the base's file moved from the old project directory to `.ccpr-custom/`
     does not count (see `readonly.layout_move_ids`).
 
     `accepted_by_others`, if given, is a function returning what other runs accepted (see
