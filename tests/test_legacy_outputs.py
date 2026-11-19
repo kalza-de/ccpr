@@ -181,6 +181,62 @@ def test_a_phase_that_declares_a_path_of_the_old_layout_is_not_checked(tmp_path)
     assert json.loads(result.stdout)["criteria"][0]["status"] == "pass"
 
 
+TWO_PHASE_RECIPE_MD = RECIPE_MD.replace("  - use: docs-phase\n", "  - use: docs-phase\n  - use: other-phase\n")
+STEP_MD = "---\nid: write\nagent: debugger\n---\nWrite the document.\n"
+
+
+def _two_phase_project(tmp_path, other_output):
+    """A recipe whose first phase outputs a new-layout path and whose other phase outputs `other_output`."""
+    project_root = make_project(tmp_path)
+    first = PHASE_MD.format(output=".ccpr-docs/reviews/{run}-review.md").replace("steps: []", "steps: [write]")
+    other = PHASE_MD.format(output=other_output).replace("id: docs-phase", "id: other-phase")
+    _write(project_root, ".ccpr-custom/recipes/docs-recipe.md", TWO_PHASE_RECIPE_MD)
+    _write(project_root, ".ccpr-custom/phases/docs-phase/manifest.md", first)
+    _write(project_root, ".ccpr-custom/phases/docs-phase/write.md", STEP_MD)
+    _write(project_root, ".ccpr-custom/phases/other-phase/manifest.md", other)
+    commit_all(project_root, "own recipe")
+    run_id = json.loads(run_ccpr(project_root, "runs", "start", "docs-recipe", "--json").stdout)["run"]
+    return project_root, run_id
+
+
+def test_an_old_path_declared_by_another_phase_of_the_recipe_lets_step_done_and_the_gate_pass(tmp_path):
+    project_root, run_id = _two_phase_project(tmp_path, "docs/reviews/{run}-review.md")
+    _write(project_root, f".ccpr-docs/reviews/{run_id}-review.md")
+    _write(project_root, f"docs/reviews/{run_id}-review.md")
+
+    step = run_ccpr(project_root, "step", "done", "write")
+    gate = run_ccpr(project_root, "gate", "--json")
+
+    assert step.returncode == 0, step.stderr
+    assert json.loads(gate.stdout)["criteria"][0]["status"] == "pass"
+
+
+def test_a_recipe_that_declares_no_old_path_in_any_phase_refuses_step_done(tmp_path):
+    project_root, run_id = _two_phase_project(tmp_path, ".ccpr-docs/retros/{run}-retro.md")
+    _write(project_root, f".ccpr-docs/reviews/{run_id}-review.md")
+    old = f"docs/reviews/{run_id}-review.md"
+    _write(project_root, old)
+
+    step = run_ccpr(project_root, "step", "done", "write")
+
+    assert step.returncode == 1
+    assert old in step.stderr
+
+
+def test_a_recipe_that_declares_no_old_path_in_any_phase_fails_the_gate_while_an_old_file_exists(tmp_path):
+    project_root, run_id = _two_phase_project(tmp_path, ".ccpr-docs/retros/{run}-retro.md")
+    _write(project_root, f".ccpr-docs/reviews/{run_id}-review.md")
+    assert run_ccpr(project_root, "step", "done", "write").returncode == 0
+    old = f"docs/reviews/{run_id}-review.md"
+    _write(project_root, old)
+
+    gate = run_ccpr(project_root, "gate", "--json")
+
+    criterion = json.loads(gate.stdout)["criteria"][0]
+    assert criterion["status"] == "error"
+    assert old in criterion["detail"]
+
+
 @pytest.mark.parametrize(
     ("path", "expected"),
     [
