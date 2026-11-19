@@ -100,6 +100,9 @@ def test_the_two_human_decisions_are_recorded_and_the_init_one_is_tested():
         "2. `ccpr init` stops with the `git mv` message when `.ccpr-local/` exists and creates no `.ccpr-custom/recipes`."
     ) in adr
     assert "test_init_stops_on_a_legacy_dir_and_creates_no_custom_recipes" in _test_names("test_legacy_local_dir.py")
+    assert "test_no_file_outside_the_allowlist_names_the_old_layout" in _test_names(
+        "test_no_legacy_layout_references.py"
+    )
 
 
 def test_the_consequences_are_stated_and_the_load_ones_are_tested():
@@ -116,7 +119,7 @@ def test_the_consequences_are_stated_and_the_load_ones_are_tested():
         "The human edits the lines of `.claude/rules/*.md` that name the old paths; ccpr does not touch those files."
     ) in adr
     assert "A project's own `docs/` files are left alone." in adr
-    handbook_tests = _test_names("test_handbook_upgrade_0_6_0.py")
+    handbook_tests = _test_names("test_legacy_handbook_upgrade_0_6_0.py")
     assert "test_a_run_started_before_the_upgrade_needs_no_change_to_its_run_file_and_goes_on_after_the_move" in (
         handbook_tests
     )
