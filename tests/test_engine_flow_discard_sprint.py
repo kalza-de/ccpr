@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from _sprint_test_helpers import add_sprint
 from ccpr.engine import flow, gate, gitops, runs
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.schema.run import Decision
@@ -275,20 +276,23 @@ def test_discard_sprint_lists_nothing_for_a_sprint_without_finished_items(projec
 
 
 def test_discard_sprint_lists_the_done_items_of_the_youtrack_provider(project, monkeypatch):
-    from ccpr.engine import workitems
     from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
     from ccpr.schema.config import WorkItemsConfig
-    from test_engine_workitems_youtrack import _FakeYouTrack, make_config
+    from _youtrack_fake import _FakeYouTrack, make_config
 
     tracker = _FakeYouTrack()
     monkeypatch.setattr(
-        workitems,
-        "YouTrackWorkItemProvider",
-        lambda root, config: YouTrackWorkItemProvider(root, config, token=tracker.token, request_json=tracker),
+        YouTrackWorkItemProvider,
+        "from_config",
+        classmethod(
+            lambda cls, root, config, *, project_key=None: cls(
+                root, config.youtrack, token=tracker.token, request_json=tracker
+            )
+        ),
     )
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     provider = YouTrackWorkItemProvider(project, make_config(), token=tracker.token, request_json=tracker)
-    sprint = provider.create_sprint("TESTPROJ Sprint 1")
+    sprint = add_sprint(provider, "TESTPROJ Sprint 1")
     finished = provider.create_item(title="finished", type="task", priority="medium", sprint=sprint.name, state="done")
     provider.create_item(title="unfinished", type="task", priority="medium", sprint=sprint.name, state="open")
     config = SimpleNamespace(work_items=WorkItemsConfig(provider="youtrack", youtrack=make_config()))

@@ -1,6 +1,10 @@
 """Work-item provider interface: the seam between ccpr's engine/CLI and
 whichever tracker stores work items (`files` or `youtrack`). Nothing above
-it branches on which tracker is configured.
+it branches on which tracker is configured: what differs by tracker is reached
+through this interface or the class-level methods of the provider class
+(`ccpr.engine.workitems.provider_class`), and
+`tests/test_no_provider_names_outside_providers.py` fails on a provider name or
+provider import outside `ccpr.engine.workitems`.
 
 Deliberately tracker-agnostic: no method or exception here may name a
 concept specific to one tracker. See `ccpr.schema.workitem` for the shared
@@ -128,11 +132,113 @@ class HealthStatus:
     detail: str  # human-readable detail, e.g. the error or "3 item(s), 1 milestone(s)"
 
 
+@dataclass
+class CredentialsStatus:
+    """Whether the local credentials hold an entry for the configured tracker.
+    `kind` is `found` (`detail` names the token source), `missing` or `error`
+    (`detail` is why the credentials file cannot be read). `label` names the
+    tracker in messages, `tracker` is the provider's name as shown to the
+    human (`<tracker> credentials: ...`). Never holds the token.
+    """
+
+    kind: str
+    detail: str | None
+    label: str
+    tracker: str
+
+
+@dataclass
+class CredentialsFiling:
+    """What `file_credentials()` bound (or, in a dry run, would bind): the
+    credentials file `path`, the token `source` description (never the token),
+    the tracker `instance` name, its `base_url`, the `login` kept or given,
+    the host the instance was bound to before when this rebinds it, and whether
+    the file was `written`.
+    """
+
+    path: object
+    source: str
+    instance: str
+    base_url: str
+    login: str | None
+    previous_base_url: str | None
+    written: bool
+
+
 class WorkItemProvider(abc.ABC):
     """A work-item tracker: items (epics/stories/bugs/tasks) grouped under
     optional milestones. Failures are always a `WorkItemError` subclass, never
     a provider-specific exception type.
     """
+
+    @classmethod
+    @abc.abstractmethod
+    def from_config(cls, project_root, work_items_config, *, project_key=None):
+        """The provider for `work_items_config` (a `WorkItemsConfig` naming this
+        class). `project_key` is the config's `project.key`. Raises
+        `WorkItemValidationError` when the config lacks what this provider needs.
+        """
+
+    @classmethod
+    def credentials_status(cls, project_root, work_items_config):
+        """A `CredentialsStatus`, or `None` for a provider without credentials
+        (the default). Class-level: `config show` asks it without constructing
+        a provider.
+        """
+        return None
+
+    @classmethod
+    def insecure_http_warning(cls, project_root, work_items_config, *, entry=None, target=None):
+        """A warning line when the credentials send a token over plain http, else
+        `None` (the default). Never raises: it is a status line, not a gate. With
+        an `entry` (and the file `target` it is or will be filed in) it judges that
+        entry instead of the filed one.
+        """
+        return None
+
+    @classmethod
+    @abc.abstractmethod
+    def self_test_checks(cls, project_root, work_items_config):
+        """The `ccpr init` self-test's checks of this provider: a list of
+        `(check_id, status, detail)` with status `ok`/`warn`/`fail`/`info`, in
+        the order they ran. Reaches the tracker when it has one, so it is left
+        out of the quick (session-start) run.
+        """
+
+    name = ""  # the provider's name in `work_items.provider`
+
+    @classmethod
+    @abc.abstractmethod
+    def sprint_discard_notes(cls, base, branch, *, worktree):
+        """What a discarded sprint means for the items this provider stores, as
+        sentences for the human: `base` is the branch the sprint was cut from,
+        `branch` the kept sprint branch, `worktree` whether the sprint was built in
+        its own worktree.
+        """
+
+    takes_credentials = False  # whether a setup answers file may carry credentials for this provider
+
+    @classmethod
+    def check_credentials_writable(cls, project_root):
+        """Raise `WorkItemValidationError` if the local credentials cannot be
+        written to (a file that fails to load). The default has none.
+        """
+
+    @classmethod
+    def file_credentials(cls, project_root, work_items_config, entry, *, dry_run):
+        """File `entry` (the answers' credentials) for the configured tracker and
+        return a `CredentialsFiling`; nothing is written in a `dry_run`. Raises
+        `WorkItemError` if writing fails. Only for a provider with `takes_credentials`.
+        """
+        raise WorkItemValidationError("this work-item provider takes no credentials")
+
+    @classmethod
+    def propose_mappings(cls, project_root, work_items_config):
+        """A proposal of the tracker's type/state/priority mappings (a dict, see
+        the implementation that has a tracker). The default has no tracker to read from and
+        raises `WorkItemValidationError`.
+        """
+        raise WorkItemValidationError("work_items.provider: there is no tracker to read mappings from")
 
     @abc.abstractmethod
     def get_item(self, item_id):
@@ -236,12 +342,6 @@ class WorkItemProvider(abc.ABC):
     @abc.abstractmethod
     def list_sprints(self):
         """Every `Sprint`, in provider-defined order."""
-
-    @abc.abstractmethod
-    def create_sprint(self, name):
-        """Create and return a new `Sprint`. Raises
-        `WorkItemValidationError` if `name` is empty or already taken.
-        """
 
     @abc.abstractmethod
     def create_next_sprint(self):

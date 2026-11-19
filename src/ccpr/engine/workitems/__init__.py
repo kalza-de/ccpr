@@ -3,7 +3,6 @@
 `ccpr.config.yml`'s `work_items.provider` through `get_provider()`.
 """
 
-from .. import gitops
 from .files import FilesWorkItemProvider
 from .provider import (
     HealthStatus,
@@ -21,6 +20,7 @@ from .youtrack import YouTrackWorkItemProvider
 __all__ = [
     "HealthStatus",
     "Item",
+    "PROVIDER_CLASSES",
     "ProviderUnavailableError",
     "WorkItemError",
     "WorkItemKeptChangingError",
@@ -30,6 +30,7 @@ __all__ = [
     "get_checked_provider",
     "get_provider",
     "next_sprint_name",
+    "provider_class",
     "same_login",
 ]
 
@@ -38,6 +39,17 @@ class ProviderUnavailableError(WorkItemError):
     """The configured provider can't be used right now: its config is incomplete
     or its `health_check()` reports it unreachable/unusable.
     """
+
+
+PROVIDER_CLASSES = {"files": FilesWorkItemProvider, "youtrack": YouTrackWorkItemProvider}
+
+
+def provider_class(work_items_config):
+    """The `WorkItemProvider` class `work_items_config.provider` names. Callers
+    that must not construct a provider (setup, the init self-test, the session
+    hook) ask the class for its class-level methods.
+    """
+    return PROVIDER_CLASSES[work_items_config.provider]
 
 
 def get_provider(project_root, work_items_config, project_key=None):
@@ -50,15 +62,7 @@ def get_provider(project_root, work_items_config, project_key=None):
     `WorkItemValidationError` (same vocabulary as other provider problems)
     rather than an `AttributeError` from the constructor.
     """
-    if work_items_config.provider == "files":
-        return FilesWorkItemProvider(
-            project_root,
-            project_key=project_key,
-            commit=lambda relative_path, message: gitops.commit_changes(project_root, [relative_path], message),
-        )
-    if work_items_config.youtrack is None:
-        raise WorkItemValidationError("work_items.youtrack: required when provider is 'youtrack'")
-    return YouTrackWorkItemProvider(project_root, work_items_config.youtrack)
+    return provider_class(work_items_config).from_config(project_root, work_items_config, project_key=project_key)
 
 
 def get_checked_provider(project_root, work_items_config, project_key=None):

@@ -4,6 +4,7 @@
 
 import threading
 
+from _sprint_test_helpers import add_sprint
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.engine.workitems.sprints import next_sprint_name
 
@@ -38,7 +39,7 @@ def test_a_key_with_regex_characters_is_matched_literally():
 
 def test_create_next_sprint_creates_the_name_in_the_provider(tmp_path):
     provider = FilesWorkItemProvider(tmp_path, project_key="APP")
-    provider.create_sprint("APP Sprint 1")
+    add_sprint(provider, "APP Sprint 1")
 
     created = provider.create_next_sprint()
 
@@ -57,7 +58,7 @@ def test_create_next_sprint_uses_the_folder_name_without_a_configured_key(tmp_pa
 
 def test_create_next_sprint_does_not_depend_on_a_stale_public_listing(tmp_path, monkeypatch):
     provider = FilesWorkItemProvider(tmp_path, project_key="APP")
-    provider.create_sprint("APP Sprint 1")
+    add_sprint(provider, "APP Sprint 1")
     monkeypatch.setattr(FilesWorkItemProvider, "list_sprints", lambda self: [])
 
     created = provider.create_next_sprint()

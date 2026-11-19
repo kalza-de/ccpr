@@ -15,6 +15,7 @@ import sys
 import pytest
 
 import yaml
+from _sprint_test_helpers import add_sprint
 from ccpr import versioning
 from ccpr.engine import gitops, readonly, runs, workitems, worktrees
 from ccpr.engine.integrity import UnverifiedRunCommitWarning
@@ -1872,8 +1873,8 @@ def test_start_sprint_without_a_project_key_uses_the_project_folder_name(project
 def test_start_sprint_continues_the_project_wide_counter(project):
     resolution, state = _start_sprint_run(project)
     provider = workitems.FilesWorkItemProvider(project)
-    provider.create_sprint("APP Sprint 4")
-    provider.create_sprint("OTHER Sprint 9")
+    add_sprint(provider, "APP Sprint 4")
+    add_sprint(provider, "OTHER Sprint 9")
     commit_all(project, "existing sprints")
 
     started = _start_sprint(resolution, project, state.run, project_key="APP")
@@ -2155,13 +2156,17 @@ def test_start_sprint_that_cannot_record_or_remove_names_what_is_left_and_how_to
 
 
 def test_start_sprint_with_the_youtrack_provider_creates_the_worktree_and_records_its_base(project, monkeypatch):
-    from test_engine_workitems_youtrack import _FakeYouTrack, make_config
+    from _youtrack_fake import _FakeYouTrack, make_config
 
     tracker = _FakeYouTrack()
     monkeypatch.setattr(
-        workitems,
-        "YouTrackWorkItemProvider",
-        lambda root, config: YouTrackWorkItemProvider(root, config, token=tracker.token, request_json=tracker),
+        YouTrackWorkItemProvider,
+        "from_config",
+        classmethod(
+            lambda cls, root, config, *, project_key=None: cls(
+                root, config.youtrack, token=tracker.token, request_json=tracker
+            )
+        ),
     )
     youtrack_config = WorkItemsConfig(provider="youtrack", youtrack=make_config())
     resolution, state = _start_sprint_run(project)

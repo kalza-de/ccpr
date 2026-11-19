@@ -1219,7 +1219,8 @@ def test_propose_mappings_needs_the_youtrack_provider(capsys, project, credentia
     code, out, err = _run(capsys, "propose-mappings", "--project", str(project))
 
     assert code == 1
-    assert "youtrack" in err
+    assert "there is no tracker to read mappings from" in err
+    assert "youtrack" not in err
 
 
 def test_propose_mappings_without_a_credentials_entry_fails_cleanly(capsys, project, credentials_dir, tracker):

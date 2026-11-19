@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+from _sprint_test_helpers import add_sprint
 from ccpr.commands import workitem_cmd
 
 from _cli_engine_test_helpers import init_repo
@@ -770,7 +771,7 @@ def _add_task(project, *extra):
 def _new_sprint(project, name):
     from ccpr.engine.workitems.files import FilesWorkItemProvider
 
-    FilesWorkItemProvider(project).create_sprint(name)
+    add_sprint(FilesWorkItemProvider(project), name)
 
 
 def test_item_add_with_a_known_sprint_stores_it(project, capsys):
@@ -871,7 +872,7 @@ def _sprint_item(project, capsys, state):
     from ccpr.engine.workitems.files import FilesWorkItemProvider
 
     provider = FilesWorkItemProvider(project)
-    provider.create_sprint("T Sprint 1")
+    add_sprint(provider, "T Sprint 1")
     item = provider.create_item(title="S", type="story", priority="low", state=state, sprint="T Sprint 1", body="B.\n")
     return item.fields.id
 
@@ -1280,7 +1281,7 @@ def _spy_on_listings(monkeypatch):
 
 def _youtrack_project_and_tracker(project, monkeypatch):
     from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
-    from test_engine_workitems_youtrack import _FakeYouTrack, make_config
+    from _youtrack_fake import _FakeYouTrack, make_config
 
     tracker = _FakeYouTrack()
     provider = YouTrackWorkItemProvider(project, make_config(), token=tracker.token, request_json=tracker)
@@ -1332,7 +1333,7 @@ def test_item_add_hint_under_the_youtrack_provider_names_both_fields(project, ca
 def test_item_add_under_the_youtrack_provider_with_an_unreadable_issue_is_created_without_a_hint(
     project, capsys, monkeypatch, basic_fields
 ):
-    from test_engine_workitems_youtrack import _basic_fields
+    from _youtrack_fake import _basic_fields
 
     provider, tracker = _youtrack_project_and_tracker(project, monkeypatch)
     tracker.seed_issue("TEST-900", summary="Defective", **_basic_fields(**basic_fields))
@@ -1361,7 +1362,7 @@ def test_item_add_under_the_youtrack_provider_with_an_unreadable_issue_is_create
 def test_item_list_under_the_youtrack_provider_fails_and_names_the_unreadable_issue(
     project, capsys, monkeypatch, basic_fields, cause
 ):
-    from test_engine_workitems_youtrack import _basic_fields
+    from _youtrack_fake import _basic_fields
 
     _, tracker = _youtrack_project_and_tracker(project, monkeypatch)
     tracker.seed_issue("TEST-900", summary="Defective", **_basic_fields(**basic_fields))
