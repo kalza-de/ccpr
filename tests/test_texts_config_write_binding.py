@@ -6,8 +6,6 @@ import subprocess
 from ccpr import credentials
 from ccpr.commands import config_cmd
 
-CONFIG_CMD = config_cmd.__file__
-
 
 def _git_project(tmp_path):
     root = tmp_path / "project"
@@ -30,11 +28,8 @@ def _config_text():
     return " ".join(doc[start : doc.index("Exit codes as in")].split())
 
 
-def _comment_before_the_binding_print():
-    source = open(CONFIG_CMD, encoding="utf-8").read()
-    stop = source.index("login_part =")
-    start = source.rindex("if filing is not None:\n", 0, stop)
-    return " ".join(line.strip().lstrip("# ") for line in source[start:stop].splitlines())
+def _print_helper_docstring():
+    return " ".join(config_cmd._print_filing.__doc__.split())
 
 
 def test_the_docstring_says_when_the_binding_is_stated_in_a_real_write_and_in_a_dry_run():
@@ -45,12 +40,14 @@ def test_the_docstring_says_when_the_binding_is_stated_in_a_real_write_and_in_a_
     assert "before touching the token" not in text
 
 
-def test_the_comment_says_when_the_binding_is_printed_in_a_real_write_and_in_a_dry_run():
-    comment = _comment_before_the_binding_print()
+def test_the_print_helper_says_when_the_binding_is_printed_in_a_real_write_and_in_a_dry_run():
+    doc = _print_helper_docstring()
 
-    assert "Printed right after the config and the credentials file are written" in comment
-    assert "with `--dry-run` it is printed without writing either" in comment
-    assert "before it is written" not in comment
+    assert "Printed right after the credentials file is written" in doc
+    assert "with `--dry-run` it is printed without writing" in doc
+    assert "before confirming" in doc
+    assert "Never the token value" in doc
+    assert "before it is written" not in doc
 
 
 def test_a_real_write_prints_the_binding_after_the_config_and_the_credentials_are_written(
