@@ -17,20 +17,20 @@ Make the project buildable and testable:
 
 - repository layout for the chosen stack;
 - a CI pipeline as described in the architecture;
-- test runner and linter wired so the test command runs green;
+- linter wired;
 - local development setup, documented briefly (a README section is fine).
 
-The test suite must contain at least one real smoke test that runs and
-passes. Do not rely on an empty suite: pytest exits 5 without tests and
-jest exits 1 without `--passWithNoTests`.
+The test runner and the smoke test are set up by the `test-env/ensure` step
+that follows this one; propose the `tests` command anyway.
 
-Run each proposed command exactly as you will propose it, from the
-repository root, and record its exit code. Every command must exit 0.
+Run each proposed command except `tests` exactly as you will propose it,
+from the repository root, and record its exit code. Every command you ran
+must exit 0; the `test-env/ensure` step runs `tests`.
 
 Then add to `docs/project/plan.md`:
 
 - `## Setup`: what you set up and where, and the PROPOSED `commands` for
   `ccpr.config.yml` as a name -> command list. `tests` is always in the
   map; add `lint` etc. where they exist. Give the exit code each returned
-  when you ran it.
+  when you ran it (none for `tests`).
 - `## Open Questions`: anything unresolved, or "none".

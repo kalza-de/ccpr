@@ -538,15 +538,21 @@ def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
     # devops must not sweep unrelated files into its commit, and the config answers
     # are built from `ccpr config show --json`, not retyped.
     setup = (data_root() / "phases/p4-planning/setup.md").read_text(encoding="utf-8")
+    ensure = (data_root() / "phases/test-env/ensure.md").read_text(encoding="utf-8")
+    configure = (data_root() / "phases/test-env/configure.md").read_text(encoding="utf-8")
     create_items = (data_root() / "phases/p4-planning/create-items.md").read_text(encoding="utf-8")
 
     assert "without a shell" in setup
     assert "git add <paths>" in setup
     assert "never `git add -A`" in setup
-    assert "exits 5" in setup
-    assert "without a shell" in create_items
-    assert "exists: false" in create_items
-    assert "config show --json" in create_items
+    assert "exits 5" not in setup
+    assert "exits 5" in ensure
+    assert "git add <paths>" in ensure
+    assert "without a shell" in ensure
+    assert "without a shell" in configure
+    assert "exists: false" in configure
+    assert "config show --json" in configure
+    assert "exists: false" not in create_items
     assert "ccpr item set" in create_items
 
 

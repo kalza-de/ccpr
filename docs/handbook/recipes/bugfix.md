@@ -16,7 +16,7 @@ Related pages: [commands](../commands.md) (syntax, who may run what),
 | Phase | Who works | Gate judge | Result |
 | --- | --- | --- | --- |
 | `triage` | `debugger` | `senior-developer` | `docs/bugfix/<run>-triage.md`, an outcome: `bug`, `change_request` or `not_reproducible` |
-| `fix` | `senior-developer` | `debugger` | a regression test and the minimal fix, committed |
+| `fix` | `devops`, then `senior-developer` | `debugger` | the test environment, a regression test and the minimal fix, committed |
 | `review` | `code-reviewer`, then `senior-developer` | a fresh `code-reviewer` (twice) | `docs/reviews/<run>-review.md`, fix commits for the findings |
 | `retro` | the orchestrator | none (the report is checked by the engine) | `docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
 | `landing` | `senior-developer` | a fresh `code-reviewer` | the integration branch merged into the run's branch, in the worktree |
@@ -62,9 +62,9 @@ The work item is optional:
 | Commits | The `senior-developer` is told to reference the item id in the commit body. | no reference |
 | Flow | identical | identical |
 
-Before you start, set `commands.tests` in `ccpr.config.yml` (via the `commands`
-key of the answers file, see [commands](../commands.md#ccpr-config-write)).
-The `fix` gate and the definition of done both run it. It runs without a shell
+You do not have to set `commands.tests` in `ccpr.config.yml` before you start:
+the `fix` phase checks it and sets it up when it is missing (see
+[Fix](#fix)). The `fix` gate and the definition of done both run it. It runs without a shell
 (one command, no pipes or `&&`) with a time limit of 30 minutes. A missing
 entry is an error; once the judgements are recorded in that call it counts
 as a failed gate attempt.
@@ -119,6 +119,20 @@ no way back to triage later in the run. For a `not_reproducible` bug, start a
 new run with a better report.
 
 ## Fix
+
+The phase opens with two shared steps, `test-env/ensure` and
+`test-env/configure`. `devops` runs `commands.tests` in the worktree. When it
+passes, the test environment is present and nothing is set up. When there is
+no `commands.tests`, the command is not found or no test is collected,
+`devops` sets up a test runner and a smoke test and proposes the commands;
+the orchestrator shows them to you and, after your yes, writes them into
+`ccpr.config.yml` (a dry run first, whose diff changes `commands` only). When
+the tests run and some fail, the step records "present, red before the fix"
+with the failing summary and the phase goes on, because the bug is the reason
+for the run; the `fix` gate still needs the suite green. When there is
+nothing to change, you are asked nothing. The record is
+`docs/test-env/<run>-test-env.md`. A run started before the upgrade is offered
+the two steps as its remaining steps, also when `implement` is done.
 
 `senior-developer` reads the triage note and works test-first:
 
@@ -273,8 +287,10 @@ The decision that opens after three failed gate attempts:
 - **The review covers the run branch.** It reviews every commit on
   `run/<run id>`, also ones someone else made in the worktree. Commits that
   land on the integration branch in the meantime are not in it.
-- **Missing `commands.tests`.** The `fix` gate and the definition of done fail
-  with an error until it is configured.
+- **No runnable tests.** The run does not start without a test environment:
+  `devops` sets one up in the `fix` phase before the fix, and does not ask you
+  to skip it. A red suite alone does not stop the phase, but the `fix` gate and
+  the definition of done fail until it is green.
 - **Wrong classification.** `change_request` and `not_reproducible` end the
   run for good. The triage gate has a judge for this reason: read the note
   before the outcome is recorded. Until the triage gate runs you can record
