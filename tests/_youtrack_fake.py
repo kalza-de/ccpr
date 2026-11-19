@@ -443,8 +443,9 @@ class _FakeYouTrack:
             existing = self.bundle_values.setdefault(field_name, [])
             if not self.accept_duplicate_bundle_values and any(v["name"] == body["name"] for v in existing):
                 raise TransportError(f"POST {url}: HTTP 400 -- Element name should be unique")
-            existing.append(body)
-            return self._respond(body, fields_param)
+            created = {"id": f"bv-{len(existing) + 1}", **body}
+            existing.append(created)
+            return self._respond(created, fields_param)
 
         if (
             method == "POST"
