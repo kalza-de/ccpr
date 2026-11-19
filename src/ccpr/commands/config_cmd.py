@@ -1,6 +1,6 @@
 """`ccpr config` -- setup tooling for `ccpr.config.yml`: `detect`,
-`write --answers`, `show`, `pin-version`, `permission-mode`. The `project-setup` recipe calls this; nobody
-hand-writes the YAML.
+`write --answers`, `credentials --answers`, `show`, `propose-mappings`, `pin-version`,
+`permission-mode`. The `project-setup` recipe calls this; nobody hand-writes the YAML.
 
 `detect` reports what `ccpr.setup.detect` finds. `write` merges that with a
 `--answers <file.yml>` (`SetupAnswers`) into a full config, validates it,
@@ -25,7 +25,7 @@ An answers file's `youtrack_credentials` never lands in `ccpr.config.yml`:
 `write` sends it to the user-local credentials file
 (`credentials.upsert_credential()`) and states the exact binding
 (`binding $YOUTRACK_TOKEN to https://yt.example in <path>`; with `--json`
-the `credentials_*` fields). In a real write the binding is stated right
+the `credentials_*` fields); `credentials --answers` files only that entry and writes no config. In a real write the binding is stated right
 after the config and the credentials file are written; with `--dry-run` it
 is stated without writing either, so it can be read before confirming.
 With an `instance` the entry is keyed by that name and carries the host, so
@@ -211,6 +211,11 @@ def _run_show(args):
 
 def _configure_propose_mappings(parser):
     _add_project_flag(parser)
+    parser.add_argument(
+        "--answers",
+        metavar="<file.yml>",
+        help="read work_items from this answers file instead of ccpr.config.yml (it wins over an existing config)",
+    )
 
 
 def _run_propose_mappings(args):
@@ -221,16 +226,22 @@ def _run_propose_mappings(args):
     """
     prog = "ccpr config propose-mappings"
     project_root = gitops.project_root(args.project)
-    loaded = load_config(project_root)
-    if loaded.path is None:
-        context.print_error(
-            prog, f"no {CONFIG_FILENAME} at {project_root / CONFIG_FILENAME} -- run `ccpr config write` first"
-        )
-        return context.EXIT_ENGINE_ERROR
-    failure = _config_load_failure(prog, loaded)
-    if failure is not None:
-        return failure
-    work_items = loaded.config.work_items
+    if args.answers is not None:
+        answers, failure = _load_answers(prog, args.answers, outcome="nothing done")
+        if failure is not None:
+            return failure
+        work_items = answers.work_items
+    else:
+        loaded = load_config(project_root)
+        if loaded.path is None:
+            context.print_error(
+                prog, f"no {CONFIG_FILENAME} at {project_root / CONFIG_FILENAME} -- run `ccpr config write` first"
+            )
+            return context.EXIT_ENGINE_ERROR
+        failure = _config_load_failure(prog, loaded)
+        if failure is not None:
+            return failure
+        work_items = loaded.config.work_items
     provider = provider_class(work_items)
 
     # The binding, before anything is sent: which secret goes to which host.
@@ -293,21 +304,68 @@ def _configure_write(parser):
     _add_json_flag(parser)
 
 
-def _run_write(args):
-    project_root = gitops.project_root(args.project)
-    answers_path = Path(args.answers)
-    if not answers_path.is_file():
-        print(f"ccpr config write: error: --answers {args.answers}: no such file", file=sys.stderr)
-        return context.EXIT_USAGE_ERROR
-
-    answers_result = load_yaml_document(answers_path, SetupAnswers)
+def _load_answers(prog, answers_arg, *, outcome="nothing written"):
+    """`(answers, None)` for the answers file `answers_arg`, or `(None, exit
+    code)` after printing why it cannot be used (missing: usage error; invalid:
+    the issues, then an engine error); `outcome` ends the invalid-answers error.
+    """
+    if not Path(answers_arg).is_file():
+        print(f"{prog}: error: --answers {answers_arg}: no such file", file=sys.stderr)
+        return None, context.EXIT_USAGE_ERROR
+    answers_result = load_yaml_document(Path(answers_arg), SetupAnswers)
     if not answers_result.ok:
         for issue in answers_result.issues:
-            context.print_notice("ccpr config write", issue.format())
-        print(f"ccpr config write: error: {args.answers}: invalid answers -- nothing written", file=sys.stderr)
-        return context.EXIT_ENGINE_ERROR
+            context.print_notice(prog, issue.format())
+        print(f"{prog}: error: {answers_arg}: invalid answers -- {outcome}", file=sys.stderr)
+        return None, context.EXIT_ENGINE_ERROR
+    return answers_result.document, None
 
-    answers = answers_result.document
+
+def _filing_json_fields(filing):
+    """The `credentials_*` fields of a `--json` payload; `filing` is `None` when
+    no credentials were given.
+    """
+    return {
+        "credentials_written": filing is not None and filing.written,
+        "credentials_path": str(filing.path) if filing is not None else None,
+        "credentials_source": filing.source if filing is not None else None,
+        "credentials_base_url": filing.base_url if filing is not None else None,
+        "credentials_instance": filing.instance if filing is not None else None,
+        "credentials_previous_base_url": filing.previous_base_url if filing is not None else None,
+        "credentials_login": filing.login if filing is not None else None,
+    }
+
+
+def _print_filing(filing):
+    """Printed right after the credentials file is written; with `--dry-run`
+    it is printed without writing, so the human reads which secret binds to
+    which host before confirming. Never the token value.
+    """
+    login_part = f" (login {filing.login})" if filing.login else ""
+    target = f"{filing.base_url} (instance {filing.instance!r})"
+    print(f"binding {filing.source} to {target} in {filing.path}{login_part}")
+    if filing.previous_base_url is not None:
+        print(f"rebinding: {filing.previous_base_url} -> {filing.base_url}")
+    if filing.written:
+        print(f"wrote {filing.path}")
+    else:
+        print(f"dry run -- {filing.path} not written")
+
+
+def _insecure_http_warning(provider, project_root, work_items, entry, filing, *, dry_run):
+    return provider.insecure_http_warning(
+        project_root,
+        work_items,
+        entry=entry if dry_run else None,
+        target=filing.path if filing is not None else None,
+    )
+
+
+def _run_write(args):
+    project_root = gitops.project_root(args.project)
+    answers, failure = _load_answers("ccpr config write", args.answers)
+    if failure is not None:
+        return failure
     if answers.youtrack_credentials is not None and not provider_class(answers.work_items).takes_credentials:
         print(
             "ccpr config write: error: youtrack_credentials given but work_items.provider is not "
@@ -389,13 +447,8 @@ def _run_write(args):
             # config_path is already written here; don't claim "nothing written".
             context.print_error("ccpr config write", f"{exc} -- credentials not written")
             return context.EXIT_ENGINE_ERROR
-    credentials_path = filing.path if filing is not None else None
-
-    insecure_http_warning = provider.insecure_http_warning(
-        project_root,
-        merged.work_items,
-        entry=answers.youtrack_credentials if args.dry_run else None,
-        target=credentials_path,
+    insecure_http_warning = _insecure_http_warning(
+        provider, project_root, merged.work_items, answers.youtrack_credentials, filing, dry_run=args.dry_run
     )
 
     if args.json:
@@ -404,13 +457,7 @@ def _run_write(args):
             "config": dump_dataclass(merged, drop_none=True),
             "diff": diff_text,
             "written": written,
-            "credentials_written": filing is not None and filing.written,
-            "credentials_path": str(credentials_path) if credentials_path is not None else None,
-            "credentials_source": filing.source if filing is not None else None,
-            "credentials_base_url": filing.base_url if filing is not None else None,
-            "credentials_instance": filing.instance if filing is not None else None,
-            "credentials_previous_base_url": filing.previous_base_url if filing is not None else None,
-            "credentials_login": filing.login if filing is not None else None,
+            **_filing_json_fields(filing),
         }
         if insecure_http_warning is not None:
             payload["insecure_http_warning"] = insecure_http_warning
@@ -422,22 +469,69 @@ def _run_write(args):
         elif args.dry_run:
             print(f"dry run -- {config_path} not written")
         if filing is not None:
-            # Printed right after the config and the credentials file are
-            # written; with `--dry-run` it is printed without writing either,
-            # so the human reads which secret binds to which host before
-            # confirming. Never the token value.
-            login_part = f" (login {filing.login})" if filing.login else ""
-            target = f"{filing.base_url} (instance {filing.instance!r})"
-            print(f"binding {filing.source} to {target} in {filing.path}{login_part}")
-            if filing.previous_base_url is not None:
-                print(f"rebinding: {filing.previous_base_url} -> {filing.base_url}")
-            if filing.written:
-                print(f"wrote {filing.path}")
-            else:
-                print(f"dry run -- {filing.path} not written")
+            _print_filing(filing)
         if insecure_http_warning is not None:
             print(insecure_http_warning)
 
+    return context.EXIT_OK
+
+
+# ----------------------------------------------------------- credentials
+
+
+def _configure_credentials(parser):
+    _add_project_flag(parser)
+    parser.add_argument(
+        "--answers",
+        required=True,
+        metavar="<file.yml>",
+        help="answers file with work_items and youtrack_credentials (the same file `write` takes)",
+    )
+    parser.add_argument("--dry-run", action="store_true", help="show the binding without writing")
+    _add_json_flag(parser)
+
+
+def _run_credentials(args):
+    """File only the answers' `youtrack_credentials` in the user-local
+    credentials file, keyed by the answers' instance. Never touches
+    `ccpr.config.yml`, never reads or prints a token value.
+    """
+    prog = "ccpr config credentials"
+    project_root = gitops.project_root(args.project)
+    answers, failure = _load_answers(prog, args.answers)
+    if failure is not None:
+        return failure
+    provider = provider_class(answers.work_items)
+    if not provider.takes_credentials:
+        context.print_error(prog, "work_items.provider is not 'youtrack' -- nothing written")
+        return context.EXIT_ENGINE_ERROR
+    if answers.youtrack_credentials is None:
+        context.print_error(prog, "answers have no youtrack_credentials -- nothing written")
+        return context.EXIT_ENGINE_ERROR
+    try:
+        provider.check_credentials_writable(project_root)
+    except WorkItemValidationError as exc:
+        context.print_error(prog, f"{exc} -- nothing written")
+        return context.EXIT_ENGINE_ERROR
+    try:
+        filing = provider.file_credentials(
+            project_root, answers.work_items, answers.youtrack_credentials, dry_run=args.dry_run
+        )
+    except WorkItemError as exc:
+        context.print_error(prog, f"{exc} -- credentials not written")
+        return context.EXIT_ENGINE_ERROR
+    insecure_http_warning = _insecure_http_warning(
+        provider, project_root, answers.work_items, answers.youtrack_credentials, filing, dry_run=args.dry_run
+    )
+    if args.json:
+        payload = _filing_json_fields(filing)
+        if insecure_http_warning is not None:
+            payload["insecure_http_warning"] = insecure_http_warning
+        print(json.dumps(payload, indent=2))
+    else:
+        _print_filing(filing)
+        if insecure_http_warning is not None:
+            print(insecure_http_warning)
     return context.EXIT_OK
 
 
@@ -686,6 +780,12 @@ SUBCOMMANDS = (
         "merge the detected facts and an answers file into ccpr.config.yml (shows a diff; --dry-run writes nothing)",
         _configure_write,
         _run_write,
+    ),
+    context.Subcommand(
+        "credentials",
+        "file only the answers' youtrack_credentials in your user-local credentials file; writes no ccpr.config.yml",
+        _configure_credentials,
+        _run_credentials,
     ),
     context.Subcommand("show", "show the ccpr.config.yml on disk", _configure_show, _run_show),
     context.Subcommand(

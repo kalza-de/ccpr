@@ -9,7 +9,7 @@ import pytest
 from ccpr import cli
 
 GROUP_SUBCOMMANDS = {
-    "config": ["detect", "write", "show", "propose-mappings"],
+    "config": ["detect", "write", "credentials", "show", "propose-mappings"],
     "inbox": ["ingest", "mark-seen", "note", "resolve"],
     "runs": ["start", "select", "bind", "abandon"],
     "sprint": ["start", "list"],

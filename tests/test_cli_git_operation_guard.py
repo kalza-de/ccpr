@@ -38,6 +38,7 @@ WRITING_COMMANDS = [
     ("sprint", "start"),
     ("inbox", "resolve", "0123456789abcdef", "--reject", "no"),
     ("config", "write", "--answers", "answers.yml"),
+    ("config", "credentials", "--answers", "answers.yml"),
     ("init", "--non-interactive"),
 ]
 
@@ -255,6 +256,7 @@ def test_the_last_of_repeated_project_flags_is_the_one_checked_like_argparse_doe
         (["item"], False),
         (["config", "show"], True),
         (["config", "write"], False),
+        (["config", "credentials"], False),
         (["gate"], False),
         (["gate", "--help"], True),
         (["a-command-added-later"], False),

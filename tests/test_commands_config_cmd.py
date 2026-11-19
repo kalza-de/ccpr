@@ -2986,3 +2986,303 @@ def test_detect_reports_no_issue_for_a_project_reached_through_a_symlinked_paren
     payload = _detect_json(capsys, tmp_path / "link" / "p")
 
     assert "config_issues" not in payload
+
+
+# ------------------------------------------------ credentials subcommand
+
+KNOWN_TOKEN = "known-token-value-4883"
+
+
+def _credentials_run(capsys, project, answers, *flags):
+    return _run(capsys, "credentials", "--project", str(project), "--answers", str(answers), *flags)
+
+
+def _binding_line(instance="tracker-1"):
+    return f"binding $YOUTRACK_TOKEN to https://youtrack.invalid (instance {instance!r}) in {credentials.credentials_path()}"
+
+
+def test_credentials_files_the_entry_and_writes_no_config(capsys, project, credentials_dir, monkeypatch):
+    monkeypatch.setenv("YOUTRACK_TOKEN", KNOWN_TOKEN)
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS + "  login: jdoe\n")
+
+    code, out, err = _credentials_run(capsys, project, answers)
+
+    assert code == 0, err
+    assert _binding_line() + " (login jdoe)" in out
+    assert f"wrote {credentials.credentials_path()}" in out
+    assert credentials.has_credential("tracker-1") == (True, "$YOUTRACK_TOKEN")
+    assert credentials.filed_instance_base_url("tracker-1") == "https://youtrack.invalid"
+    assert credentials.resolve_login("tracker-1") == "jdoe"
+    assert not (project / "ccpr.config.yml").exists()
+    assert KNOWN_TOKEN not in out + err
+
+
+def test_credentials_dry_run_writes_neither_file(capsys, project, credentials_dir, monkeypatch):
+    monkeypatch.setenv("YOUTRACK_TOKEN", KNOWN_TOKEN)
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+
+    code, out, err = _credentials_run(capsys, project, answers, "--dry-run")
+
+    assert code == 0, err
+    assert _binding_line() in out
+    assert f"dry run -- {credentials.credentials_path()} not written" in out
+    assert not credentials.credentials_path().exists()
+    assert not (project / "ccpr.config.yml").exists()
+    assert KNOWN_TOKEN not in out + err
+
+
+def test_credentials_states_a_rebinding_to_a_different_host(capsys, project, credentials_dir):
+    _file_instance_at("https://old.example.com")
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+
+    code, out, err = _credentials_run(capsys, project, answers, "--dry-run")
+
+    assert code == 0, err
+    assert "rebinding: https://old.example.com -> https://youtrack.invalid" in out
+    assert credentials.filed_instance_base_url("tracker-1") == "https://old.example.com"
+
+
+def test_credentials_says_nothing_about_rebinding_for_a_new_instance(capsys, project, credentials_dir):
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+
+    code, out, err = _credentials_run(capsys, project, answers)
+
+    assert code == 0, err
+    assert "rebinding" not in out
+
+
+def test_credentials_prints_the_unencrypted_token_warning_after_the_binding(capsys, project, credentials_dir):
+    answers = _write_answers(project, YOUTRACK_ANSWERS + INSECURE_CREDENTIALS)
+
+    code, out, err = _credentials_run(capsys, project, answers, "--dry-run")
+
+    assert code == 0, err
+    warning = next(line for line in out.splitlines() if "unencrypted" in line.lower())
+    assert "instance 'tracker-1'" in warning
+    assert out.index("binding ") < out.index(warning)
+    assert not credentials.credentials_path().exists()
+
+
+def test_credentials_json_carries_the_credentials_keys_and_the_warning(capsys, project, credentials_dir):
+    answers = _write_answers(project, YOUTRACK_ANSWERS + INSECURE_CREDENTIALS)
+
+    code, out, err = _credentials_run(capsys, project, answers, "--json")
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload == {
+        "credentials_written": True,
+        "credentials_path": str(credentials.credentials_path()),
+        "credentials_source": "$YOUTRACK_TOKEN",
+        "credentials_base_url": "http://10.0.0.5:8080",
+        "credentials_instance": "tracker-1",
+        "credentials_previous_base_url": None,
+        "credentials_login": None,
+        "insecure_http_warning": payload["insecure_http_warning"],
+    }
+    assert "unencrypted" in payload["insecure_http_warning"].lower()
+
+
+def test_credentials_json_dry_run_reports_nothing_written_and_no_warning_key_for_https(
+    capsys, project, credentials_dir
+):
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+
+    code, out, err = _credentials_run(capsys, project, answers, "--json", "--dry-run")
+
+    assert code == 0, err
+    payload = json.loads(out)
+    assert payload["credentials_written"] is False
+    assert "insecure_http_warning" not in payload
+    assert not credentials.credentials_path().exists()
+
+
+def test_credentials_refuses_a_missing_answers_file(capsys, project, credentials_dir):
+    code, out, err = _credentials_run(capsys, project, project / "absent.yml")
+
+    assert code == 2
+    assert "ccpr config credentials: error: --answers" in err
+    assert "no such file" in err
+    assert not credentials.credentials_path().exists()
+
+
+def test_credentials_refuses_invalid_answers_and_writes_nothing(capsys, project, credentials_dir):
+    answers = _write_answers(project, "companion_level: phase\n")
+
+    code, out, err = _credentials_run(capsys, project, answers)
+
+    assert code == 1
+    assert "ccpr config credentials: error:" in err
+    assert "invalid answers -- nothing written" in err
+    assert not credentials.credentials_path().exists()
+
+
+def test_credentials_refuses_the_files_provider(capsys, project, credentials_dir):
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _credentials_run(capsys, project, answers)
+
+    assert code == 1
+    assert "ccpr config credentials: error: work_items.provider is not 'youtrack' -- nothing written" in err
+    assert not credentials.credentials_path().exists()
+
+
+def test_credentials_refuses_answers_without_youtrack_credentials(capsys, project, credentials_dir):
+    answers = _write_answers(project, YOUTRACK_ANSWERS)
+
+    code, out, err = _credentials_run(capsys, project, answers)
+
+    assert code == 1
+    assert "ccpr config credentials: error: answers have no youtrack_credentials -- nothing written" in err
+    assert not credentials.credentials_path().exists()
+
+
+def test_credentials_refuses_a_broken_credentials_file_and_changes_nothing(capsys, project, credentials_dir):
+    broken = credentials_dir / "credentials.yml"
+    broken.parent.mkdir(parents=True, exist_ok=True)
+    broken.write_text("credentials:\n  tracker-1: [unterminated\n", encoding="utf-8")
+    broken.chmod(0o600)
+    before = broken.read_bytes()
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+
+    code, out, err = _credentials_run(capsys, project, answers)
+
+    assert code == 1
+    assert "ccpr config credentials: error:" in err
+    assert err.rstrip().endswith("-- nothing written")
+    assert broken.read_bytes() == before
+    assert not (project / "ccpr.config.yml").exists()
+
+
+def test_credentials_reports_a_failed_write_of_the_credentials_file(capsys, project, credentials_dir, monkeypatch):
+    def failing_upsert(*args, **kwargs):
+        raise credentials.CredentialsError("disk full")
+
+    monkeypatch.setattr(credentials, "upsert_credential", failing_upsert)
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+
+    code, out, err = _credentials_run(capsys, project, answers)
+
+    assert code == 1
+    assert "ccpr config credentials: error: disk full -- credentials not written" in err
+
+
+def test_credentials_leaves_an_existing_config_untouched(capsys, project, credentials_dir):
+    config = project / "ccpr.config.yml"
+    config.write_text(MINIMAL_CONFIG, encoding="utf-8")
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+
+    code, out, err = _credentials_run(capsys, project, answers)
+
+    assert code == 0, err
+    assert config.read_text(encoding="utf-8") == MINIMAL_CONFIG
+
+
+# ------------------------------------------- propose-mappings --answers
+
+
+def _propose_with(capsys, project, answers):
+    return _run(capsys, "propose-mappings", "--project", str(project), "--answers", str(answers))
+
+
+def test_propose_mappings_with_answers_needs_no_config_and_uses_the_filed_credentials(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    monkeypatch.setenv("YOUTRACK_TOKEN", KNOWN_TOKEN)
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+    assert _credentials_run(capsys, project, answers)[0] == 0
+    assert not (project / "ccpr.config.yml").exists()
+
+    code, out, err = _propose_with(capsys, project, answers)
+
+    assert code == 0, err
+    assert "epic: Epic" in out
+    assert "using $YOUTRACK_TOKEN for instance 'tracker-1'" in err
+    assert {token for _, token in tracker} == {KNOWN_TOKEN}
+    assert KNOWN_TOKEN not in out + err
+    assert not (project / "ccpr.config.yml").exists()
+
+
+def test_propose_mappings_answers_win_over_an_existing_config_with_another_instance(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    monkeypatch.setenv("YOUTRACK_TOKEN", KNOWN_TOKEN)
+    (project / "ccpr.config.yml").write_text(YOUTRACK_CONFIG.replace("tracker-1", "other-instance"), encoding="utf-8")
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+    assert _credentials_run(capsys, project, answers)[0] == 0
+
+    code, out, err = _propose_with(capsys, project, answers)
+
+    assert code == 0, err
+    assert "tracker-1" in err
+    assert "other-instance" not in err
+    assert tracker
+
+
+def test_propose_mappings_with_answers_ignores_an_invalid_config(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    monkeypatch.setenv("YOUTRACK_TOKEN", KNOWN_TOKEN)
+    (project / "ccpr.config.yml").write_text("version: 1\nnonsense: [\n", encoding="utf-8")
+    answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+    assert _credentials_run(capsys, project, answers)[0] == 0
+
+    code, out, err = _propose_with(capsys, project, answers)
+
+    assert code == 0, err
+    assert "epic: Epic" in out
+
+
+def test_propose_mappings_with_answers_refuses_the_files_provider(capsys, project, credentials_dir, tracker):
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _propose_with(capsys, project, answers)
+
+    assert code == 1
+    assert "there is no tracker to read mappings from" in err
+    assert tracker == []
+
+
+def test_propose_mappings_with_answers_refuses_a_youtrack_provider_without_a_youtrack_block(
+    capsys, project, credentials_dir, tracker
+):
+    answers = _write_answers(project, "work_items:\n  provider: youtrack\ncompanion_level: phase\n")
+
+    code, out, err = _propose_with(capsys, project, answers)
+
+    assert code == 1
+    assert "ccpr config propose-mappings: error:" in err
+    assert "invalid answers" in err
+    assert tracker == []
+
+
+def test_propose_mappings_with_answers_refuses_a_missing_answers_file(capsys, project, credentials_dir, tracker):
+    code, out, err = _propose_with(capsys, project, project / "absent.yml")
+
+    assert code == 2
+    assert "ccpr config propose-mappings: error: --answers" in err
+    assert "no such file" in err
+    assert tracker == []
+
+
+def test_propose_mappings_with_answers_refuses_invalid_answers(capsys, project, credentials_dir, tracker):
+    answers = _write_answers(project, "companion_level: phase\n")
+
+    code, out, err = _propose_with(capsys, project, answers)
+
+    assert code == 1
+    assert "ccpr config propose-mappings: error:" in err
+    assert "invalid answers -- nothing written" not in err
+    assert tracker == []
+
+
+def test_propose_mappings_with_answers_without_a_credentials_entry_fails_cleanly(
+    capsys, project, credentials_dir, tracker
+):
+    answers = _write_answers(project, YOUTRACK_ANSWERS)
+
+    code, out, err = _propose_with(capsys, project, answers)
+
+    assert code == 1
+    assert "no credentials" in err
+    assert tracker == []

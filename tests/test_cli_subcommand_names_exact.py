@@ -8,7 +8,7 @@ import pytest
 from ccpr import cli
 
 GROUPS = {
-    "config": ["detect", "write", "show", "propose-mappings", "pin-version", "permission-mode"],
+    "config": ["detect", "write", "credentials", "show", "propose-mappings", "pin-version", "permission-mode"],
     "inbox": ["ingest", "mark-seen", "note", "resolve"],
     "runs": ["start", "select", "bind", "abandon"],
     "sprint": ["start", "list", "run", "next-item"],
