@@ -926,29 +926,13 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         current = self.get_item(item_id)
         current_fields = current.fields
 
-        title = fields.get("title", current_fields.title)
-        item_type = fields.get("type", current_fields.type)
-        state = fields.get("state", current_fields.state)
-        priority = fields.get("priority", current_fields.priority)
-        parent = fields["parent"] if "parent" in fields else current_fields.parent
-        milestone = fields["milestone"] if "milestone" in fields else current_fields.milestone
-        sprint = fields["sprint"] if "sprint" in fields else current_fields.sprint
-        source = fields["source"] if "source" in fields else current_fields.source
-        depends_on = list(fields["depends_on"] or ()) if "depends_on" in fields else current_fields.depends_on
+        merged = rules.merge_update(current_fields, fields)
+        title, item_type, state, priority = merged["title"], merged["type"], merged["state"], merged["priority"]
+        parent, milestone, sprint = merged["parent"], merged["milestone"], merged["sprint"]
+        source, depends_on = merged["source"], merged["depends_on"]
         body = fields.get("body", current.body)
 
-        rules.validate_shape(
-            item_id,
-            title=title,
-            type=item_type,
-            state=state,
-            priority=priority,
-            parent=parent,
-            milestone=milestone,
-            sprint=sprint,
-            source=source,
-            depends_on=depends_on,
-        )
+        rules.validate_shape(item_id, **merged)
         if state == "ready" and current_fields.state != "ready":
             check_ready_has_no_open_questions(body)
         self._check_retype_away_from_epic(item_id, current_fields.type, item_type)

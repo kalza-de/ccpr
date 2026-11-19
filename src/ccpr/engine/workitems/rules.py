@@ -44,3 +44,23 @@ def validate_shape(item_id, *, title, type, state, priority, parent, milestone, 
     if issues:
         raise WorkItemValidationError("; ".join(f"{i.field_path}: {i.reason}" for i in issues))
     return instance
+
+
+def merge_update(current, fields):
+    """The item fields after applying `fields` to `current` (a `WorkItem`): a
+    field not given keeps its current value, one given as `None` is cleared
+    (`depends_on` given as `None` or empty becomes an empty list). The body is
+    not an item field and is left to the caller.
+    """
+    merged = {
+        "title": fields.get("title", current.title),
+        "type": fields.get("type", current.type),
+        "state": fields.get("state", current.state),
+        "priority": fields.get("priority", current.priority),
+        "parent": fields["parent"] if "parent" in fields else current.parent,
+        "milestone": fields["milestone"] if "milestone" in fields else current.milestone,
+        "sprint": fields["sprint"] if "sprint" in fields else current.sprint,
+        "source": fields["source"] if "source" in fields else current.source,
+    }
+    merged["depends_on"] = list(fields["depends_on"] or ()) if "depends_on" in fields else list(current.depends_on)
+    return merged

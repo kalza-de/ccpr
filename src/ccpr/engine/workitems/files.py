@@ -315,19 +315,8 @@ class FilesWorkItemProvider(WorkItemProvider):
             if current is None:
                 raise WorkItemNotFoundError(f"no work item {item_id!r}")
 
-            body = fields.pop("body", universe.bodies[item_id])
-            candidate = rules.validate_shape(
-                item_id,
-                title=fields.get("title", current.title),
-                type=fields.get("type", current.type),
-                state=fields.get("state", current.state),
-                priority=fields.get("priority", current.priority),
-                parent=fields["parent"] if "parent" in fields else current.parent,
-                milestone=fields["milestone"] if "milestone" in fields else current.milestone,
-                sprint=fields["sprint"] if "sprint" in fields else current.sprint,
-                source=fields["source"] if "source" in fields else current.source,
-                depends_on=(fields["depends_on"] or ()) if "depends_on" in fields else current.depends_on,
-            )
+            body = fields.get("body", universe.bodies[item_id])
+            candidate = rules.validate_shape(item_id, **rules.merge_update(current, fields))
             self._check_cross_references(candidate, universe)
             self._check_retype_away_from_epic(current, candidate, universe)
             if candidate.state == "ready" and current.state != "ready":

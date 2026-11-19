@@ -60,3 +60,53 @@ def test_an_unknown_type_state_or_priority_is_refused_with_the_field_path():
 def test_an_epic_with_a_parent_is_refused():
     with pytest.raises(WorkItemValidationError, match="parent"):
         _shape(type="epic", parent="wi-9")
+
+
+# -- merge_update -------------------------------------------------------------
+
+
+def _current():
+    return rules.validate_shape(
+        "wi-1",
+        title="Old",
+        type="story",
+        state="open",
+        priority="low",
+        parent="wi-9",
+        milestone="v1",
+        sprint="S 1",
+        source="idea",
+        depends_on=["wi-2"],
+    )
+
+
+def test_a_field_not_given_keeps_its_current_value():
+    merged = rules.merge_update(_current(), {"title": "New"})
+
+    assert merged == {
+        "title": "New",
+        "type": "story",
+        "state": "open",
+        "priority": "low",
+        "parent": "wi-9",
+        "milestone": "v1",
+        "sprint": "S 1",
+        "source": "idea",
+        "depends_on": ["wi-2"],
+    }
+
+
+def test_an_optional_field_given_as_none_is_cleared():
+    merged = rules.merge_update(_current(), {"parent": None, "milestone": None, "sprint": None, "source": None})
+
+    assert (merged["parent"], merged["milestone"], merged["sprint"], merged["source"]) == (None,) * 4
+
+
+def test_depends_on_given_as_none_or_empty_clears_it_and_a_list_replaces_it():
+    assert rules.merge_update(_current(), {"depends_on": None})["depends_on"] == []
+    assert rules.merge_update(_current(), {"depends_on": []})["depends_on"] == []
+    assert rules.merge_update(_current(), {"depends_on": ("wi-3", "wi-4")})["depends_on"] == ["wi-3", "wi-4"]
+
+
+def test_the_body_is_not_part_of_the_merged_fields():
+    assert "body" not in rules.merge_update(_current(), {"body": "text"})
