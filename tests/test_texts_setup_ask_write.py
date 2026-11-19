@@ -303,7 +303,10 @@ def test_write_step_3_shows_the_binding_line_of_the_credentials_step_in_the_summ
 def test_handbook_says_the_orchestrator_asks_before_filing_only_for_a_rebinding_or_unencrypted_token_line():
     paragraph = _slice(HANDBOOK, "`ccpr config credentials` files that source outside the project")
 
-    assert "asks you for a yes first only when the dry run shows" in paragraph
+    assert (
+        "The orchestrator files the credentials at once, and asks you for a yes first only when the dry run shows"
+        in paragraph
+    )
     assert "a `rebinding: <old> -> <new>` line (the instance name was already filed under another URL)" in paragraph
     assert "or the unencrypted-token warning (a plain `http` URL)" in paragraph
     assert "so your one yes covers them" not in paragraph
