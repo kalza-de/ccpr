@@ -471,7 +471,7 @@ def _walk_p3_from_architecture(project_root):
 
 PLAN = "docs/project/plan.md"
 PLAN_SECTIONS = ["Backlog", "Order", "Setup", "Plan Decision", "Open Questions"]
-P4_STEPS = ["backlog", "setup", "create-items", "retro/reflect"]
+P4_STEPS = ["backlog", "setup", "test-env/ensure", "test-env/configure", "create-items", "retro/reflect"]
 
 
 RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Instincts", "Proposals"]

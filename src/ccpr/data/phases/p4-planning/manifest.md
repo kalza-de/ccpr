@@ -14,6 +14,7 @@ inputs:
   - docs/project/validation.md
 outputs:
   - docs/project/plan.md
+  - docs/test-env/{run}-test-env.md
   - docs/retros/{run}-{phase}-{iteration}.md
 may_change:
   - ccpr.config.yml
@@ -21,6 +22,8 @@ may_change:
 steps:
   - backlog
   - setup
+  - test-env/ensure
+  - test-env/configure
   - create-items
   - retro/reflect
 exit:

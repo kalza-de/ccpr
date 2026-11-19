@@ -19,6 +19,7 @@ phases:
   - use: fix
     team:
       - senior-developer
+      - devops
   - use: review
     team:
       - code-reviewer

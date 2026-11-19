@@ -5,10 +5,16 @@ tags:
   - bugfix
 team:
   - senior-developer
+  - devops
 inputs:
   - docs/bugfix/{run}-triage.md
-outputs: []
+outputs:
+  - docs/test-env/{run}-test-env.md
+may_change:
+  - ccpr.config.yml
 steps:
+  - test-env/ensure
+  - test-env/configure
   - implement
 exit:
   - type: command
