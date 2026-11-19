@@ -294,7 +294,7 @@ def _check_fresh_head(text, project_root, report_path, run_state=None):
     return None
 
 
-def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=None):
+def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=None, recipe_outputs=()):
     if criterion.path is None:
         # No path: a free-form `check`, judged via the phase's gate_by.
         detail = criterion.check or "no path given; not machine-checkable"
@@ -302,7 +302,7 @@ def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, ru
 
     display_path = artifact_paths.substitute_placeholders(criterion.path, run_state)
 
-    legacy_message = legacy_outputs.legacy_outputs_message(project_root, [display_path])
+    legacy_message = legacy_outputs.legacy_outputs_message(project_root, [display_path, *recipe_outputs])
     if legacy_message is not None:
         return CriterionResult(criterion_id, "artifact", "error", detail=legacy_message)
 
@@ -397,9 +397,12 @@ def _evaluate_criterion(
     workitems_provider=None,
     scope=None,
     entry=None,
+    recipe_outputs=(),
 ):
     if isinstance(criterion, ArtifactCriterion):
-        return _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=run_state)
+        return _evaluate_artifact(
+            criterion_id, criterion, project_root, fallback_judge, run_state=run_state, recipe_outputs=recipe_outputs
+        )
     if isinstance(criterion, CommandCriterion):
         return _evaluate_command(
             criterion_id,
@@ -1121,6 +1124,7 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
                 workitems_provider=workitems_provider,
                 scope=scope,
                 entry=entry,
+                recipe_outputs=flow.recipe_outputs(resolved, run_state),
             )
         )
     if landed is not None and landed.status == "pass":
@@ -1665,7 +1669,9 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
                 )
         if entry is not None:
             # `flow.gate_passed()` refuses these after the decision is written.
-            flow.require_usable_phase_outputs(entry, project_root, run_state)
+            flow.require_usable_phase_outputs(
+                entry, project_root, run_state, flow.recipe_outputs(resolved_recipe, run_state)
+            )
 
     # Resolved and health-checked once, before any write.
     provider = _workitems_provider(project_root, config)
