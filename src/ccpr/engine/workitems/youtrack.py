@@ -675,19 +675,8 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return issues
 
     def list_items(self, *, epic=None, milestone=None, state=None, sprint=None):
-        items = []
-        for raw in self._fetch_all_issues():
-            item = self._parse_issue(raw)
-            if epic is not None and item.fields.parent != epic:
-                continue
-            if milestone is not None and item.fields.milestone != milestone:
-                continue
-            if state is not None and item.fields.state != state:
-                continue
-            if sprint is not None and item.fields.sprint != sprint:
-                continue
-            items.append(item)
-        return sorted(items, key=lambda item: item.fields.id)
+        items = [self._parse_issue(raw) for raw in self._fetch_all_issues()]
+        return rules.filter_items(items, epic=epic, milestone=milestone, state=state, sprint=sprint)
 
     def _map_forward(self, name, value, value_map):
         if value not in value_map:

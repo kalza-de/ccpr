@@ -233,19 +233,8 @@ class FilesWorkItemProvider(WorkItemProvider):
 
     def list_items(self, *, epic=None, milestone=None, state=None, sprint=None):
         universe = self._load_universe()
-        items = []
-        for item_id in sorted(universe.items):
-            item = universe.items[item_id]
-            if epic is not None and item.parent != epic:
-                continue
-            if milestone is not None and item.milestone != milestone:
-                continue
-            if state is not None and item.state != state:
-                continue
-            if sprint is not None and item.sprint != sprint:
-                continue
-            items.append(Item(fields=item, body=universe.bodies[item_id]))
-        return items
+        items = [Item(fields=item, body=universe.bodies[item.id]) for item in universe.items.values()]
+        return rules.filter_items(items, epic=epic, milestone=milestone, state=state, sprint=sprint)
 
     def create_item(
         self,

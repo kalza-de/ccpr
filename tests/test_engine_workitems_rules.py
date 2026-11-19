@@ -134,3 +134,40 @@ def test_children_are_looked_up_only_when_an_epic_is_retyped_away(current, candi
         raise AssertionError("the children must not be looked up")
 
     rules.check_retype_away_from_epic("wi-e", current, candidate, children)
+
+
+# -- filter_items -------------------------------------------------------------
+
+
+def _listed(item_id, **fields):
+    from ccpr.engine.workitems.provider import Item
+
+    shape = dict(
+        title="T", type="task", state="open", priority="low", parent=None, milestone=None, sprint=None, source=None
+    )
+    return Item(fields=rules.validate_shape(item_id, **{**shape, **fields}), body="")
+
+
+def _ids(items):
+    return [item.fields.id for item in items]
+
+
+def test_filter_items_without_a_filter_keeps_every_item_sorted_by_id():
+    items = [_listed("wi-b"), _listed("wi-a")]
+
+    assert _ids(rules.filter_items(items)) == ["wi-a", "wi-b"]
+
+
+def test_filter_items_matches_each_filter_by_exact_value_and_all_of_them_together():
+    items = [
+        _listed("wi-1", parent="wi-e", milestone="v1", state="done", sprint="S 1"),
+        _listed("wi-2", parent="wi-e", milestone="v1", state="open", sprint="S 1"),
+        _listed("wi-3", parent="wi-f", milestone="v2", state="done", sprint="S 2"),
+    ]
+
+    assert _ids(rules.filter_items(items, epic="wi-e")) == ["wi-1", "wi-2"]
+    assert _ids(rules.filter_items(items, milestone="v2")) == ["wi-3"]
+    assert _ids(rules.filter_items(items, state="done")) == ["wi-1", "wi-3"]
+    assert _ids(rules.filter_items(items, sprint="S 1")) == ["wi-1", "wi-2"]
+    assert _ids(rules.filter_items(items, epic="wi-e", state="done", sprint="S 1", milestone="v1")) == ["wi-1"]
+    assert _ids(rules.filter_items(items, epic="wi-f", state="open")) == []

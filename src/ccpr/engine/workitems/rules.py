@@ -79,3 +79,19 @@ def check_retype_away_from_epic(item_id, current_type, candidate_type, find_chil
         raise WorkItemValidationError(
             f"type: cannot change {item_id!r} away from epic while {', '.join(dependents)} still reference it as parent"
         )
+
+
+def filter_items(items, *, epic=None, milestone=None, state=None, sprint=None):
+    """The `items` (`Item`s) matching every given filter, sorted by id; a filter
+    left out is not applied. `epic` matches `fields.parent`, the others the field
+    of the same name, each by exact value.
+    """
+    wanted = {"parent": epic, "milestone": milestone, "state": state, "sprint": sprint}
+    return sorted(
+        (
+            item
+            for item in items
+            if all(value is None or getattr(item.fields, field) == value for field, value in wanted.items())
+        ),
+        key=lambda item: item.fields.id,
+    )
