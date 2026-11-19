@@ -168,9 +168,12 @@ warning line of the credentials step (a plain `http` URL), the diff of
 the setup paths the `commit` step will commit (`ccpr.config.yml`,
 `.claude/settings.json`, `.gitignore`, `.ccpr-custom`,
 `.claude/agent-memory`; the engine commits `.ccpr-docs/project/stack.md`
-and `.claude/rules/constitution.md` itself when their steps finish). A
-rebinding or unencrypted-token line was already answered with a yes before
-the credentials were filed. That yes covers the one `ccpr config write` of the `write` step; no write
+and `.claude/rules/constitution.md` itself when their steps finish). Where
+the credentials step ran, a rebinding or unencrypted-token line was already
+answered with a yes before the credentials were filed. On the reconfigure
+path that skips the credentials step, the binding, `rebinding:` and
+unencrypted-token lines come from the `ccpr config write --dry-run` and are
+shown in this summary; no yes is asked before the filing. That yes covers the one `ccpr config write` of the `write` step; no write
 and no diff is confirmed again on its own.
 
 Record the answers -- they become the `write` step's `--answers` file

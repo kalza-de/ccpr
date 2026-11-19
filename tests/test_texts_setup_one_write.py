@@ -109,6 +109,19 @@ def test_write_item_6_keeps_the_skip_rule_for_a_config_that_already_has_all_thre
     assert "a write without them would drop them, since `work_items` is replaced as a whole" in item
 
 
+def test_write_item_6_skip_path_files_the_credentials_in_the_one_write_and_takes_the_lines_from_its_dry_run():
+    item = _write_item("If `ccpr config show` already", "a. Write the answers without the maps")
+
+    assert "On that path no credentials step runs" in item
+    assert "if the answers still carry `youtrack_credentials`, the one real `ccpr config write` files them" in item
+    assert (
+        "the binding line, any `rebinding:` line and the unencrypted-token warning come from the "
+        "`ccpr config write --dry-run` of item 2" in item
+    )
+    assert "go into the closing summary, whose one yes covers them" in item
+    assert "no yes is asked before the filing" in item
+
+
 # behaviour: tests/test_commands_config_cmd.py::test_credentials_dry_run_writes_neither_file
 def test_write_item_6a_runs_the_credentials_dry_run_first_and_names_what_it_prints():
     step = _write_item("a. Write the answers without the maps", "b. Run `ccpr config propose-mappings")

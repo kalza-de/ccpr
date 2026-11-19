@@ -95,7 +95,12 @@ orchestrator directly.
    If `ccpr config show` already lists all three maps and the
    tracker and project are unchanged, restate those maps in the answers
    and skip a to c: a write without them would drop them, since
-   `work_items` is replaced as a whole.
+   `work_items` is replaced as a whole. On that path no credentials step
+   runs: if the answers still carry `youtrack_credentials`, the one real
+   `ccpr config write` files them, and the binding line, any `rebinding:`
+   line and the unencrypted-token warning come from the
+   `ccpr config write --dry-run` of item 2 and go into the closing summary,
+   whose one yes covers them; no yes is asked before the filing.
    a. Write the answers without the maps (maps are optional in the
       schema), with `youtrack_credentials` (its `base_url` too). Run
       `ccpr config credentials --project <root> --answers <file> --dry-run`.

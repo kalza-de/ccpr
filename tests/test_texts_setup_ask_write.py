@@ -287,10 +287,21 @@ def test_ask_part_4_says_a_rebinding_or_unencrypted_token_line_was_answered_befo
     paragraph = _slice(ASK, "**Part 4: one closing summary.**")
 
     assert (
-        "A rebinding or unencrypted-token line was already answered with a yes before the credentials were filed"
-        in paragraph
+        "Where the credentials step ran, a rebinding or unencrypted-token line was already answered with a yes "
+        "before the credentials were filed" in paragraph
     )
     assert "so the one yes covers them" not in paragraph
+
+
+def test_ask_part_4_says_the_skip_path_lines_come_from_the_dry_run_and_are_shown_in_the_closing_summary():
+    paragraph = _slice(ASK, "**Part 4: one closing summary.**")
+
+    assert "On the reconfigure path that skips the credentials step" in paragraph
+    assert (
+        "the binding, `rebinding:` and unencrypted-token lines come from the `ccpr config write --dry-run`" in paragraph
+    )
+    assert "and are shown in this summary" in paragraph
+    assert "no yes is asked before the filing" in paragraph
 
 
 def test_write_step_3_shows_the_binding_line_of_the_credentials_step_in_the_summary():
