@@ -1256,7 +1256,7 @@ def _dod_close_note(project_root, run_id, conditions):
     """The note a DoD close writes into the work item: how the run closed, and for a pass the review report if it exists."""
     if conditions:
         return f"Closed by run {run_id}: pass-with-conditions; items {', '.join(conditions)}."
-    report = f"docs/reviews/{run_id}-review.md"
+    report = f".ccpr-docs/reviews/{run_id}-review.md"
     clause = f"; review report {report}" if (project_root / report).is_file() else ""
     return f"Closed by run {run_id}: definition of done passed{clause}."
 

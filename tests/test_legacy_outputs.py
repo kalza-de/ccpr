@@ -194,3 +194,29 @@ def test_a_phase_that_declares_a_path_of_the_old_layout_is_not_checked(tmp_path)
 )
 def test_is_legacy_path(path, expected):
     assert is_legacy_path(path) is expected
+
+
+def test_a_document_under_ccpr_docs_is_committed_at_the_gate_pass(tmp_path):
+    project_root, run_id = _docs_project(tmp_path, ".ccpr-docs/reviews/{run}-review.md")
+    report = f".ccpr-docs/reviews/{run_id}-review.md"
+    _write(project_root, report)
+
+    passed = run_ccpr(project_root, "gate", "--json")
+
+    assert passed.returncode == 0, passed.stderr
+    tracked = subprocess.run(["git", "ls-files", report], cwd=project_root, capture_output=True, text=True).stdout
+    assert tracked.strip() == report
+
+
+def test_init_leaves_ccpr_docs_unignored_and_writes_no_ignore_for_it(tmp_path):
+    from ccpr.engine import gitops
+    from ccpr.install.run import EXIT_OK, run_init
+    from ccpr.paths import data_root
+
+    project_root = make_project(tmp_path)
+    assert run_init(data_root=data_root(), project=project_root, non_interactive=True).exit_code == EXIT_OK
+
+    assert not gitops.is_ignored(project_root, ".ccpr-docs/reviews/x-review.md")
+    assert not gitops.is_ignored(project_root, ".ccpr-docs/project/concept.md")
+    gitignore = project_root / ".gitignore"
+    assert ".ccpr-docs" not in (gitignore.read_text(encoding="utf-8") if gitignore.exists() else "")

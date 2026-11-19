@@ -20,11 +20,11 @@ from . import gitops, runs, sprintrun, worktrees
 
 _STATE_DIR = ".ccpr-state"
 # What other runs commit on the integration branch themselves: their review report, triage note and retro, and the
-# agents' memory. Exact patterns, not all of `docs/`: tests read other docs.
+# agents' memory. Exact patterns, not all of `.ccpr-docs/`: other documents there are no run's own output.
 OUTPUTS_OF_OTHER_RUNS = (
-    ":(glob)docs/reviews/*-review.md",
-    ":(glob)docs/bugfix/*-triage.md",
-    ":(glob)docs/retros/*-*.md",
+    ":(glob).ccpr-docs/reviews/*-review.md",
+    ":(glob).ccpr-docs/bugfix/*-triage.md",
+    ":(glob).ccpr-docs/retros/*-*.md",
     gitops.AGENT_MEMORY_DIR,
 )
 _SHORT_SHA = 7

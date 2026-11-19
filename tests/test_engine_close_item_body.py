@@ -261,7 +261,7 @@ def test_a_passed_dod_ticks_the_boxes_and_notes_the_run_without_a_review_report(
 
 def test_a_passed_dod_names_the_review_report_when_it_exists(project):
     resolution, config, state, item_id = _dod_run(project, BODY, [ManualCriterion(type="manual", check="ship it")])
-    reviews = project / "docs" / "reviews"
+    reviews = project / ".ccpr-docs" / "reviews"
     reviews.mkdir(parents=True)
     (reviews / f"{state.run}-review.md").write_text("review\n")
     commit_all(project, "add review")
@@ -272,7 +272,7 @@ def test_a_passed_dod_names_the_review_report_when_it_exists(project):
     assert FilesWorkItemProvider(project).get_item(item_id).body == (
         TICKED
         + f"\n- {TODAY}: Closed by run {state.run}: definition of done passed; "
-        + f"review report docs/reviews/{state.run}-review.md.\n"
+        + f"review report .ccpr-docs/reviews/{state.run}-review.md.\n"
     )
 
 

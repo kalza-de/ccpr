@@ -477,9 +477,9 @@ def test_landed_fails_for_a_commit_with_an_engine_subject_on_the_run_branch(proj
 @pytest.mark.parametrize(
     "path",
     [
-        "docs/reviews/other-run-review.md",
-        "docs/bugfix/other-run-triage.md",
-        "docs/retros/other-run-retro.md",
+        ".ccpr-docs/reviews/other-run-review.md",
+        ".ccpr-docs/bugfix/other-run-triage.md",
+        ".ccpr-docs/retros/other-run-retro.md",
         ".claude/agent-memory/senior-developer/note.md",
     ],
 )
@@ -494,9 +494,10 @@ def test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_
     "path",
     [
         "docs/handbook/x.md",
-        "docs/reviews/notes.md",
-        "docs/bugfix/other-run-notes.md",
-        "docs/retros/nested/deep-retro.md",
+        "docs/reviews/other-run-review.md",
+        ".ccpr-docs/reviews/notes.md",
+        ".ccpr-docs/bugfix/other-run-notes.md",
+        ".ccpr-docs/retros/nested/deep-retro.md",
         "src/code.py",
     ],
 )
@@ -509,8 +510,8 @@ def test_landed_still_fails_for_a_commit_that_changes_a_path_outside_the_list_of
 
 def test_landed_fails_for_a_commit_that_changes_an_output_and_a_code_file_together(project):
     result, _state = _landed_run(project)
-    (project / "docs" / "reviews").mkdir(parents=True)
-    (project / "docs" / "reviews" / "other-run-review.md").write_text("report\n")
+    (project / ".ccpr-docs" / "reviews").mkdir(parents=True)
+    (project / ".ccpr-docs" / "reviews" / "other-run-review.md").write_text("report\n")
     (project / "code.py").write_text("x = 1\n")
     commit_all(project, "report and code")
 
@@ -519,7 +520,7 @@ def test_landed_fails_for_a_commit_that_changes_an_output_and_a_code_file_togeth
 
 def test_landed_fails_for_a_code_commit_after_an_output_commit(project):
     result, _state = _landed_run(project)
-    _commit(project, "docs/reviews/other-run-review.md", "report\n")
+    _commit(project, ".ccpr-docs/reviews/other-run-review.md", "report\n")
     _commit(project, "code.py", "x = 1\n")
 
     assert result().status == "fail"
@@ -537,7 +538,7 @@ def _command_that_commits_on_main(project, tmp_path, name, text):
 
 def test_the_dod_passes_when_another_run_commits_its_review_report_on_main_while_the_suite_runs(project, tmp_path):
     resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
-    script = _command_that_commits_on_main(project, tmp_path, "docs/reviews/other-run-review.md", "report")
+    script = _command_that_commits_on_main(project, tmp_path, ".ccpr-docs/reviews/other-run-review.md", "report")
 
     # landed is looked at before the suite, so the commit made by the suite is not seen by it
     report = gate.evaluate(resolution, project, state.run, _config(tests=script)).report

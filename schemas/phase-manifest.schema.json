@@ -193,7 +193,7 @@
       "required": [
         "type"
       ],
-      "description": "Checks that an expected artifact (file/section) exists.\n\n`path` may reference the current run via the placeholders `{run}`,\n`{phase}` and `{iteration}` -- e.g. `docs/reviews/{run}-{phase}-{iteration}.md`\nfor an artifact produced fresh each time a phase/iteration runs.\n`ccpr.engine.gate` substitutes them with the run's actual values\nbefore resolving the path; nothing else in ccpr expands them, so a\nliteral `{run}` in a path checked outside a gate (e.g. `ccpr check`)\nis not an error, just not a real file."
+      "description": "Checks that an expected artifact (file/section) exists.\n\n`path` may reference the current run via the placeholders `{run}`,\n`{phase}` and `{iteration}` -- e.g. `.ccpr-docs/reviews/{run}-{phase}-{iteration}.md`\nfor an artifact produced fresh each time a phase/iteration runs.\n`ccpr.engine.gate` substitutes them with the run's actual values\nbefore resolving the path; nothing else in ccpr expands them, so a\nliteral `{run}` in a path checked outside a gate (e.g. `ccpr check`)\nis not an error, just not a real file."
     },
     "CommandCriterion": {
       "type": "object",
