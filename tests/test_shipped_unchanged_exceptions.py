@@ -36,6 +36,8 @@ def shipped_manifests():
         ("retro", {RULES}),
         ("inbox-sight", {RULES}),
         ("p4-planning", {CONFIG, RULES}),
+        ("test-env", {CONFIG}),
+        ("fix", {CONFIG}),
         ("p5-sprint", {RULES}),
         ("p6-qa", {RULES}),
     ],

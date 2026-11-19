@@ -93,8 +93,8 @@ def test_review_says_recipe_check_and_gate_reject_an_unfresh_team_judge() -> Non
 
 
 def test_setup_ask_says_ccpr_looks_up_the_missing_project_form() -> None:
-    paragraph = _flat("phases/setup/ask.md", "1. **Project type**")
-    assert "ccpr looks up whichever form is missing from the one given). For" in paragraph
+    paragraph = _flat("phases/setup/ask.md", "**Part 2: `youtrack` only, one free-text block.**")
+    assert "ccpr looks up whichever form is missing from the one given." in paragraph
     assert "short name shown in the tracker's UI" in paragraph
 
 

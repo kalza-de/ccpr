@@ -19,7 +19,7 @@ Related pages: [commands](../commands.md) (syntax, who may run what),
 | P3 architecture | How do we build it? | `system-architekt`, `devops`; `senior-developer` judges | architecture and key decisions; each agent's stack rules | `docs/project/architecture.md`, `docs/project/stack.md`, stack rules in the agents' project memory |
 | P3 ux | How is it used? | `ux-designer`; `konzeptor` judges | does the project have a UI; confirm the UX | `docs/project/ux.md` |
 | P3 security | What can go wrong? | `security-master`; `system-architekt` judges | accept the remaining risks | `docs/project/security.md` |
-| P4 planning | What do we build first? | `project-planner`, `devops`; `system-architekt` judges | backlog, order, build and test commands | `docs/project/plan.md`, the items, commands in `ccpr.config.yml` |
+| P4 planning | What do we build first? | `project-planner`, `devops`; `system-architekt` judges | backlog, order, build and test commands, a runnable test suite | `docs/project/plan.md`, the items, commands in `ccpr.config.yml` |
 | P5 sprint (once per sprint) | Build the next slice | `project-planner`, `senior-developer`, `code-reviewer`, `qa-tester` | sprint contents, answers, `ready`; sprint close; next sprint or move on | `docs/project/sprint.md`, merged code |
 | P6 qa | Is it stable enough to ship? | `qa-tester`, `senior-developer`, `code-reviewer` | which bugs block the release | `docs/project/qa.md` |
 
@@ -95,12 +95,19 @@ missing; you decide, it never writes them.
 The `project-planner` proposes the backlog from the MVP features, the UX
 flows and the security controls: stories sized for one sprint, each with
 acceptance criteria, plus the order. `devops` makes the project buildable
-and testable (layout, CI, test runner, linter) and proposes the `commands`
-for `ccpr.config.yml`; it does not edit the config itself.
+(layout, CI, linter) and proposes the `commands` for `ccpr.config.yml`; it
+does not edit the config itself.
 
-The orchestrator shows you both proposals. After your confirmation it writes
-the commands with `ccpr config write`, creates the items under the epic and
-records the decision in `docs/project/plan.md`. A retro closes the phase.
+Then two shared steps, `test-env/ensure` and `test-env/configure`, check that
+the project can run its tests. `devops` runs the proposed `tests` command and
+sets up a test runner and a smoke test when there is none. The orchestrator
+shows you the commands and, after your confirmation, writes them with
+`ccpr config write`. The record is `docs/test-env/<run>-test-env.md`.
+
+The orchestrator shows you the backlog proposal. After your confirmation it
+creates the items under the epic and records the decision in
+`docs/project/plan.md`. A retro closes the phase. A run started before the
+upgrade is offered the two shared steps as its remaining steps.
 
 Check the commands carefully: `commands.tests` is what the build later runs
 for every item. Each `commands` entry runs without a shell (no `&&`, pipes,

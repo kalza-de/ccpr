@@ -20,8 +20,8 @@ NAMED_REFERENCES = [
     ),
     ("phases/p3-architecture/manifest.md", "steps of the `specialize` phase (its manifest), last on"),
     (
-        "phases/p4-planning/create-items.md",
-        "2. Commands, with the reconfigure flow of the `write` step of the `setup` phase. Build",
+        "phases/test-env/configure.md",
+        "3. Commands, with the reconfigure flow of the `write` step of the `setup` phase. Build",
     ),
     ("phases/p4-planning/manifest.md", "phase (its manifest), last on purpose: the reflection"),
     ("phases/p6-qa/manifest.md", "`retro` phase (its manifest): the reflection on"),

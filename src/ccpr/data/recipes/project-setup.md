@@ -70,9 +70,12 @@ except `specialize/facts`, which the `system-architekt` runs:
 2. **ask** -- the human is asked only what detection couldn't
    determine (project type, work-item provider, companion level,
    regulatory, ...). See the `ask` step of the `setup` phase for the exact list and
-   the companion-level/plan-mode note.
+   the companion-level/plan-mode note. It asks in four parts: one selection round,
+   for `youtrack` one free-text block and then only the mapping gaps, and one
+   closing summary confirmed once.
 3. **write** -- `ccpr config write --answers <file>`, `--dry-run`
-   first to show the diff, then for real once confirmed.
+   first to show the diff in the closing summary, then for real once the
+   human confirmed that summary (once, not per write).
 4. **check** -- `ccpr config show` plus a full `ccpr init` self-test,
    and the human's confirmation of the summary.
 5. **specialize/ask** -- the orchestrator shows the human seven fixed points

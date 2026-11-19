@@ -14,6 +14,7 @@ inputs:
   - docs/project/validation.md
 outputs:
   - docs/project/plan.md
+  - docs/test-env/{run}-test-env.md
   - docs/retros/{run}-{phase}-{iteration}.md
 may_change:
   - ccpr.config.yml
@@ -21,6 +22,8 @@ may_change:
 steps:
   - backlog
   - setup
+  - test-env/ensure
+  - test-env/configure
   - create-items
   - retro/reflect
 exit:
@@ -84,12 +87,18 @@ risks).
   each with acceptance criteria, sized for one sprint, plus the order.
   `project-planner` has no shell, so it cannot create work items: it only
   proposes.
-- `setup` (`devops`) makes the project buildable and testable (layout, CI,
-  test runner, linter) and proposes the `commands` for `ccpr.config.yml`.
-  It does not edit the config itself.
-- `create-items` (orchestrator) shows both proposals to the human, applies
-  the commands with `ccpr config write`, creates the confirmed items under
-  the epic and records the decision. Re-running it skips what exists.
+- `setup` (`devops`) makes the project buildable (layout, CI, linter) and
+  proposes the `commands` for `ccpr.config.yml`. It does not edit the
+  config itself.
+- `test-env/ensure` (`devops`) and `test-env/configure` (orchestrator) are
+  the shared steps of the `test-env` phase (its manifest): `ensure` runs the
+  proposed `tests` command and sets up the test runner and a smoke test when
+  there is none, `configure` applies the commands with `ccpr config write`
+  after the human's confirmation. They run before the items exist, so a
+  project without a runnable test suite stops here.
+- `create-items` (orchestrator) shows the backlog proposal to the human,
+  creates the confirmed items under the epic and records the decision.
+  Re-running it skips what exists.
 - `retro/reflect` (orchestrator) is the shared step of the `retro`
   phase (its manifest), last on purpose: the reflection
   on this planning run, with the instincts written to the agents' memory or

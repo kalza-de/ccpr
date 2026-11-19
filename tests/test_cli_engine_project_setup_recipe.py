@@ -294,7 +294,8 @@ def _numbered_item(text, marker):
 
 
 def test_ask_step_skips_the_permission_mode_question_when_headless():
-    item = _numbered_item(_normalized_setup_step("ask"), "**Permission mode**")
+    text = _normalized_setup_step("ask")
+    item = text[text.index("**Permission mode**") : text.index("**Part 2")]
 
     assert "Headless, with no human to ask: `no change`, and the question is skipped." in item
 
@@ -309,3 +310,26 @@ def test_write_step_runs_permission_mode_only_for_a_chosen_mode_after_the_write(
     assert text.index(write_instruction) < text.index("ccpr config permission-mode <acceptEdits|auto>")
     assert item.startswith("**Permission mode.** After the write is done")
     assert "Headless, nothing is run" in item
+
+
+def _recipe_phases_item(number):
+    text = " ".join((data_root() / "recipes" / "project-setup.md").read_text(encoding="utf-8").split())
+    start = text.index(f" {number}. **")
+    following = re.search(r" \d+\. \*\*", text[start + 4 :])
+    return text[start : start + 4 + following.start()]
+
+
+def test_recipe_says_ask_has_four_parts_with_one_selection_round_and_one_closing_summary():
+    item = _recipe_phases_item(2)
+
+    assert "2. **ask** --" in item
+    assert "It asks in four parts: one selection round" in item
+    assert "for `youtrack` one free-text block and then only the mapping gaps" in item
+    assert "and one closing summary confirmed once" in item
+
+
+def test_recipe_says_write_shows_the_diff_in_the_closing_summary_and_writes_once_that_is_confirmed():
+    item = _recipe_phases_item(3)
+
+    assert "`--dry-run` first to show the diff in the closing summary" in item
+    assert "then for real once the human confirmed that summary (once, not per write)" in item
