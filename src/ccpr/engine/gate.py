@@ -461,6 +461,9 @@ def _evaluate_unchanged(
     hash, other than what equals `merged_from` (see `readonly.changed_paths`); `fail` names the changed
     paths; `error` when there is no base or git cannot do the comparison.
 
+    For an `unchanged` criterion a file that is the base's file moved from `.ccpr-local/` to `.ccpr-custom/`
+    does not count (see `readonly.layout_move_ids`).
+
     `accepted_by_others`, if given, is a function returning what other runs accepted (see
     `_accepted_by_other_runs()`); a changed path whose current content id is one of those does not count.
     """
@@ -470,6 +473,9 @@ def _evaluate_unchanged(
         )
     try:
         changed = readonly.changed_path_ids(project_root, base, paths, excluding=excluding, merged_from=merged_from)
+        if changed and criterion_type == "unchanged":
+            moved = readonly.layout_move_ids(project_root, base, changed)
+            changed = {path: id_ for path, id_ in changed.items() if path not in moved}
         if changed and accepted_by_others is not None:
             accepted = accepted_by_others()
             changed = {path: id_ for path, id_ in changed.items() if id_ not in accepted.get(path, ())}
