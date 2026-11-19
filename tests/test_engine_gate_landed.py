@@ -480,6 +480,7 @@ def test_landed_fails_for_a_commit_with_an_engine_subject_on_the_run_branch(proj
         ".ccpr-docs/reviews/other-run-review.md",
         ".ccpr-docs/bugfix/other-run-triage.md",
         ".ccpr-docs/retros/other-run-retro.md",
+        ".ccpr-docs/test-env/other-run-test-env.md",
         ".claude/agent-memory/senior-developer/note.md",
     ],
 )
@@ -497,6 +498,7 @@ def test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_
         ".ccpr-docs/reviews/notes.md",
         ".ccpr-docs/bugfix/other-run-notes.md",
         ".ccpr-docs/retros/nested/deep-retro.md",
+        ".ccpr-docs/test-env/notes.md",
         "src/code.py",
     ],
 )

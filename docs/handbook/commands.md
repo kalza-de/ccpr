@@ -884,8 +884,8 @@ tree its subject lives in:
   `.claude/agent-memory/` does not count), the integration branch has no change outside `.ccpr-state/` that the run
   branch lacks, no merge is in progress in the worktree and the branch diff holds no protected path, the checks of
   [`ccpr runs land`](#ccpr-runs-land). A commit on the integration branch that changes only `.ccpr-state/`, a review
-  report `.ccpr-docs/reviews/<run>-review.md`, a triage note `.ccpr-docs/bugfix/<run>-triage.md`, a retro `.ccpr-docs/retros/<run>-*.md`
-  or the agents' memory does not count as a change the run branch lacks; any other path in it does.
+  report `.ccpr-docs/reviews/<run>-review.md`, a triage note `.ccpr-docs/bugfix/<run>-triage.md`, a retro `.ccpr-docs/retros/<run>-*.md`,
+  a test environment record `.ccpr-docs/test-env/<run>-test-env.md` or the agents' memory does not count as a change the run branch lacks; any other path in it does.
   Otherwise it fails with the cause and the way out; for a moved integration
   branch the detail says to run `ccpr runs land`, then the gate again. If git cannot tell, the result is an `error`.
   It passes for a run without a worktree, with the detail `run <run id> has no worktree, so there is nothing to land`.

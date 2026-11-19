@@ -238,8 +238,8 @@ SECTIONS["gate"] = (
         (
             "A commit on the integration branch that changes only `.ccpr-state/`, a review report "
             "`.ccpr-docs/reviews/<run>-review.md`, a triage note `.ccpr-docs/bugfix/<run>-triage.md`, a retro "
-            "`.ccpr-docs/retros/<run>-*.md` or the agents' memory does not count as a change the run branch lacks; any other path "
-            "in it does.",
+            "`.ccpr-docs/retros/<run>-*.md`, a test environment record `.ccpr-docs/test-env/<run>-test-env.md` or the agents' "
+            "memory does not count as a change the run branch lacks; any other path in it does.",
             f"{GATE}::test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_output_of_ccpr"
             f" + {GATE}::test_landed_still_fails_for_a_commit_that_changes_a_path_outside_the_list_of_outputs"
             f" + {GATE}::test_landed_fails_for_a_commit_that_changes_an_output_and_a_code_file_together"
