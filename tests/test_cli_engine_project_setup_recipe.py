@@ -336,5 +336,6 @@ def test_recipe_says_ask_has_four_parts_with_one_selection_round_and_one_closing
 def test_recipe_says_write_shows_the_diff_in_the_closing_summary_and_writes_once_that_is_confirmed():
     item = _recipe_phases_item(3)
 
-    assert "`--dry-run` first to show the diff in the closing summary" in item
-    assert "then for real once the human confirmed that summary (once, not per write)" in item
+    assert "then one `ccpr config write --answers <file> --dry-run` shows the diff in the closing summary" in item
+    assert "once the human confirmed that summary (once, not per write)" in item
+    assert "exactly one real `ccpr config write` follows" in item

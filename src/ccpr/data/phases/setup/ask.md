@@ -81,6 +81,10 @@ write` sends to the user-local credentials file instead (see
 the repo config holds `instance`, `project`, the maps,
 `milestone_mode`, `milestone_field` and `sprint_field`, never the token source.
 
+Once this block is answered, the `write` step files the credentials with
+`ccpr config credentials --answers <file>`; the proposal of part 3 reads
+them from there.
+
 The block also asks for the human's own tracker login -- optional,
 so the human may skip it. Work items are assigned to it when a run
 starts with `--work-item` (`ccpr runs start`) and on `ccpr item set
@@ -97,15 +101,16 @@ when the project's milestone field is not named `Fix versions`, and leave it
 out of the answers otherwise.
 
 **Part 3: `youtrack` only, the mapping gaps.** The `write` step runs
-this part after `ccpr config propose-mappings`. Ask only about the gaps
+this part after the credentials are filed and
+`ccpr config propose-mappings --answers <file>` has proposed from them. Ask only about the gaps
 of the proposal, in one message: a ccpr value that has no entry in the
 proposal (`resolved`, which is never proposed, and `ready` when it has no
 name match) and each tracker value that a `# tracker values not placed
 in` line lists (the `unmatched` values). Do not ask about a ccpr value
 the proposal matched by name or filled with a default guess, and do not
 ask about the default guesses one by one: they are the `# default
-guesses, check them:` line (the `defaults` values), and the `write` step
-shows them marked "to check" with the maps in its second `--dry-run`.
+guesses, check them:` line (the `defaults` values), and the closing summary
+(part 4) shows them marked "to check" with the maps.
 
 Since IC-58, `youtrack` needs a `type_map`, `state_map` and
 `priority_map` (ccpr value -> tracker value) to construct:
@@ -123,10 +128,11 @@ work without it. `resolved` may be left out
 only until the sprint runner is used: `ccpr sprint run` refuses to start
 unless `open`, `in-progress`, `resolved` and `done` are all mapped, and
 `ccpr item set --state resolved` needs it too. The maps are gathered
-after the first write, so the token never passes through this
-conversation: the `write` step runs `ccpr config propose-mappings`
-(it resolves the token itself from the user-local credentials file)
-and writes again with the confirmed maps. Here, record
+before the one write, after the credentials are filed, so the token never
+passes through this conversation: the `write` step runs
+`ccpr config propose-mappings --answers <file>` (it resolves the token
+itself from the user-local credentials file) and writes once with the
+confirmed maps. Here, record
 `instance`, the base URL for the credentials file, `project`, the token
 source and `milestone_mode` (asked in part 1); the maps wait for that proposal, so the human does not type out
 all fourteen values by hand. It matches tracker names to ccpr values
@@ -148,18 +154,24 @@ but ccpr writes only the first one: `open: [Backlog, Parked, Blocked]`
 always writes Backlog, also when `ccpr item ask` parks an item. Put the
 value ccpr should write first.
 
-**Part 4: one closing summary.** After the first `ccpr config write
---dry-run` of the `write` step, show one summary, "I will write and
-commit this", and ask for one explicit yes to it. The summary lists the
-answers of parts 1 and 2 (never a token value), the binding line of that
-dry-run (`binding <source> to <url> ...`) when credentials are given,
-every `rebinding: <old> -> <new>` line of that dry-run (the instance name
-is already filed under another URL), the unencrypted-token warning line
-of that dry-run (a plain `http` URL), the diff of `ccpr.config.yml` (on a reconfigure the diff against the current
-file) and the setup paths the `commit` step will commit. Both lines are in the summary before the yes is asked, so the one yes covers them. That yes covers
-the writes of the `write` step; no write and no diff is confirmed again
-on its own. For `youtrack` the maps are not in it: they come from the
-proposal after the first write.
+**Part 4: one closing summary.** After the credentials are filed, the
+proposal is settled and the one `ccpr config write --dry-run` of the
+`write` step has run, show one summary, "I will write and commit this", and
+ask for one explicit yes to it. The summary lists the answers of parts 1
+and 2 (never a token value), for `youtrack` the type, state and priority
+maps with the default guesses marked "to check", the binding line of the
+credentials step (`binding <source> to <url> ...`) when credentials are
+given, every `rebinding: <old> -> <new>` line of the credentials step (the
+instance name was already filed under another URL), the unencrypted-token
+warning line of the credentials step (a plain `http` URL), the diff of
+`ccpr.config.yml` (on a reconfigure the diff against the current file) and
+the setup paths the `commit` step will commit (`ccpr.config.yml`,
+`.claude/settings.json`, `.gitignore`, `.ccpr-custom`,
+`.claude/agent-memory`; the engine commits `.ccpr-docs/project/stack.md`
+and `.claude/rules/constitution.md` itself when their steps finish). A
+rebinding or unencrypted-token line was already answered with a yes before
+the credentials were filed. That yes covers the one `ccpr config write` of the `write` step; no write
+and no diff is confirmed again on its own.
 
 Record the answers -- they become the `write` step's `--answers` file
 (`ccpr.schema.config.SetupAnswers`), not free text carried in

@@ -72,7 +72,7 @@ def test_write_says_a_base_url_in_the_config_and_a_url_keyed_credentials_entry_a
     assert "delete that entry, then write again with `instance`" in paragraph
 
 
-def test_write_first_youtrack_write_files_the_base_url_with_the_credentials():
+def test_write_credentials_step_files_the_base_url_with_the_credentials():
     item = _slice(WRITE, "a. Write the answers without the maps", end="b. Run `ccpr config propose-mappings")
 
     assert "with `youtrack_credentials` (its `base_url` too)" in item

@@ -14,8 +14,8 @@ orchestrator directly.
    names every key -- drop what the `ask` step did not settle (an
    omitted key keeps the existing value on a reconfigure, an explicit
    empty list or mapping clears it; `work_items` is replaced as a whole,
-   so restate its full block; for `youtrack` read item 2 first -- the
-   first answers file has no maps, a second write adds them):
+   so restate its full block; for `youtrack` read item 6 first -- the file
+   starts without the maps and gets them after the proposal):
 
    ```yaml
    # example values only, not defaults
@@ -63,48 +63,74 @@ orchestrator directly.
 
    A `git_host` or `project_key` needs `project_type` (given in the
    answers or already in the config); otherwise the write is rejected.
-2. Run `ccpr config write --project <root> --answers <file> --dry-run`
-   first. This shows a unified diff against any existing
+2. Once the answers are complete (for `youtrack` after item 6), run
+   `ccpr config write --project <root> --answers <file> --dry-run` once.
+   This shows a unified diff against any existing
    `ccpr.config.yml` (a reconfigure) or the full new content (a first
    write) without touching disk.
 3. Show the diff to the human inside the closing summary of the `ask`
    step (part 4) and get the one explicit yes there, not for the diff on
    its own. On a reconfigure the diff is the one against the current
-   `ccpr.config.yml`, so the summary shows what changes. The `rebinding:`
-   and unencrypted-token warning lines of the dry-run belong in it too.
+   `ccpr.config.yml`, so the summary shows what changes. The binding line
+   of the credentials step belongs in it too, with its `rebinding:` or
+   unencrypted-token warning line when it printed one. For `youtrack` the
+   summary also carries the type, state and priority maps, with the
+   default guesses marked "to check".
 4. Once the closing summary is confirmed, run the same command again
-   without `--dry-run` to write it for real.
+   without `--dry-run` to write it for real. A setup runs exactly one
+   `ccpr config write` without `--dry-run`: this one; the credentials step
+   and the proposal run no `ccpr config write` at all.
 5. A validation error (invalid answers, an unknown regulatory pack)
    exits non-zero and writes nothing. Fix the answers file and retry
-   -- never patch `ccpr.config.yml` directly to work around it.
-6. **`youtrack` needs two writes.** The type/state/priority maps come
-   from the tracker, which only `ccpr config` may talk to with the
-   token. Every `ccpr config write` below still runs `--dry-run` first
-   and shows its diff, plus the binding line when credentials are given.
-   The closing summary is shown and confirmed once, after the dry-run of
-   the first write (a); the second write (c) shows its dry-run diff and
-   is not confirmed again. If `ccpr config show` already lists all three maps and the
+   -- never patch `ccpr.config.yml` directly to work around it. The
+   answers file is kept for the retry.
+6. **`youtrack` files the credentials and proposes the maps before the one
+   write.** The type/state/priority maps come from the tracker, which only
+   `ccpr config` may talk to with the token. `ccpr config credentials` files
+   the token source and writes no `ccpr.config.yml`, so the maps and the
+   credentials are settled before the dry-run of item 2, and
+   `ccpr config write` runs only once. There is one closing summary and one
+   yes: none of a to c is a summary or a second yes, and besides the gaps of
+   b, the only question before the closing summary is the one in a.
+   If `ccpr config show` already lists all three maps and the
    tracker and project are unchanged, restate those maps in the answers
-   and skip a-c: a write without them would drop them, since
+   and skip a to c: a write without them would drop them, since
    `work_items` is replaced as a whole.
    a. Write the answers without the maps (maps are optional in the
-      schema), with `youtrack_credentials` (its `base_url` too), through
-      steps 2-4.
-   b. Run `ccpr config propose-mappings --project <root>`. It reads
-      `work_items.youtrack` from the written config, prints which token
-      source it uses for which host on stderr, and prints a proposal
-      (ASCII name matches ignoring case, hyphen, space and underscore,
-      plus marked default guesses; an unmatched ccpr value is left out). Ask the human only about its gaps (part 3 of the `ask` step);
+      schema), with `youtrack_credentials` (its `base_url` too). Run
+      `ccpr config credentials --project <root> --answers <file> --dry-run`.
+      It prints the binding line, a `rebinding:` line when the name is
+      filed under another URL and the unencrypted-token warning for a plain
+      `http` URL, and files nothing. Only when the dry run shows a
+      `rebinding:` line or the unencrypted-token warning, show those lines
+      to the human and ask for a yes before filing. On a no nothing is filed
+      and the setup stops. Otherwise, and after the yes, run
+      `ccpr config credentials --project <root> --answers <file>` at once.
+      Its binding line goes into the closing summary. If it exits non-zero,
+      nothing is filed: fix the answers file and run it again.
+   b. Run `ccpr config propose-mappings --project <root> --answers <file>`.
+      It reads `work_items.youtrack` from the answers file, so no
+      `ccpr.config.yml` is needed, prints which token source it uses for
+      which host on stderr, and prints a proposal (ASCII name matches
+      ignoring case, hyphen, space and underscore, plus marked default
+      guesses; an unmatched ccpr value is left out). Ask the human only
+      about its gaps (part 3 of the `ask` step);
       `milestone_mode` was asked in part 1, restate it in the answers.
       The default guesses are not asked: they stay in the maps and are
-      named as "to check" when the dry-run of the second write is shown.
+      marked "to check" in the closing summary.
    c. Add the confirmed maps to the same answers file (restate the whole
       `work_items` block, it is replaced as a whole), drop
       `youtrack_credentials` (the filed entry stays untouched when the
-      answers omit it) and write again through steps 2-4.
+      answers omit it), then continue with item 2.
 7. **Permission mode.** After the write is done, apply the `ask` step's
    permission-mode answer: `ccpr config permission-mode <acceptEdits|auto>`
    for `accept edits` (`acceptEdits`) or `auto`. On `no change` nothing is
    run. The command writes only the project's
    `.claude/settings.local.json`; it is a human-only action, so Claude
    Code asks the human to confirm it. Headless, nothing is run.
+8. **Delete the answers file.** The orchestrator deletes the answers file;
+   the engine deletes nothing. It deletes it after the one real
+   `ccpr config write` succeeded. It also deletes it when the human answers
+   no to the closing summary. It also deletes it when the setup stops
+   without a write, including a no to the question in item 6 a. After a
+   validation error (item 5) it keeps the file for the retry.

@@ -57,13 +57,18 @@ touched.
    40 lines, shorten it with the human before writing.
 4. Re-read each written file and show the human the result.
 5. Do not write anything else under `.claude/agent-memory/`.
-6. Commit the memory files that were written, by explicit path, never
-   `git add -A` or `git add .` (`.ccpr-docs/project/stack.md` is committed by
+6. In a run of the `p3-architecture` phase, commit the memory files that were
+   written, by explicit path, never `git add -A` or `git add .`
+   (`.ccpr-docs/project/stack.md` is committed by
    `ccpr step done specialize/facts`, not by you):
    - `git add -- .claude/agent-memory/<agent>/MEMORY.md`
    - `git commit -m "docs: give the agents stack rules" -- .claude/agent-memory/<agent>/MEMORY.md`
 
    with one `.claude/agent-memory/<agent>/MEMORY.md` per confirmed agent;
    if none was written, there is nothing to commit.
-7. Show `git status --short` as evidence: none of these paths may be
-   listed any more.
+
+   In a run of `project-setup`, do not commit them: the `commit` step of the
+   `setup` phase commits `.claude/agent-memory` with the setup.
+7. In a run of the `p3-architecture` phase, show `git status --short` as
+   evidence: none of these paths may be listed any more. In a setup run they
+   stay listed until the `commit` step.

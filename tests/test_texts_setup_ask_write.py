@@ -218,7 +218,8 @@ def test_ask_part_2_asks_the_login_inside_the_block():
 def test_ask_part_3_runs_after_the_proposal_and_asks_only_its_gaps_in_one_message():
     paragraph = _slice(ASK, "**Part 3: `youtrack` only, the mapping gaps.**")
 
-    assert "The `write` step runs this part after `ccpr config propose-mappings`" in paragraph
+    assert "The `write` step runs this part after the credentials are filed" in paragraph
+    assert "and `ccpr config propose-mappings --answers <file>` has proposed from them" in paragraph
     assert "Ask only about the gaps of the proposal, in one message" in paragraph
 
 
@@ -239,16 +240,19 @@ def test_ask_part_3_does_not_ask_about_matches_or_default_guesses():
     assert "they are the `# default guesses, check them:` line (the `defaults` values)" in paragraph
 
 
-def test_ask_part_3_shows_the_default_guesses_marked_to_check_in_the_second_dry_run():
+def test_ask_part_3_shows_the_default_guesses_marked_to_check_in_the_closing_summary():
     paragraph = _slice(ASK, "**Part 3: `youtrack` only, the mapping gaps.**")
 
-    assert 'the `write` step shows them marked "to check" with the maps in its second `--dry-run`' in paragraph
+    assert 'the closing summary (part 4) shows them marked "to check" with the maps' in paragraph
+    assert "second `--dry-run`" not in paragraph
 
 
-def test_ask_part_4_is_one_closing_summary_confirmed_once_after_the_first_dry_run():
+def test_ask_part_4_is_one_closing_summary_confirmed_once_after_the_one_dry_run():
     paragraph = _slice(ASK, "**Part 4: one closing summary.**")
 
-    assert "After the first `ccpr config write --dry-run` of the `write` step" in paragraph
+    assert "After the credentials are filed, the proposal is settled" in paragraph
+    assert "and the one `ccpr config write --dry-run` of the `write` step has run" in paragraph
+    assert "first" not in paragraph
     assert 'show one summary, "I will write and commit this", and ask for one explicit yes to it' in paragraph
 
 
@@ -256,7 +260,10 @@ def test_ask_part_4_summary_lists_answers_binding_line_diff_and_commit_paths():
     paragraph = _slice(ASK, "**Part 4: one closing summary.**")
 
     assert "the answers of parts 1 and 2 (never a token value)" in paragraph
-    assert "the binding line of that dry-run (`binding <source> to <url> ...`) when credentials are given" in paragraph
+    assert (
+        "the binding line of the credentials step (`binding <source> to <url> ...`) when credentials are given"
+        in paragraph
+    )
     assert "the diff of `ccpr.config.yml` (on a reconfigure the diff against the current file)" in paragraph
     assert "the setup paths the `commit` step will commit" in paragraph
 
@@ -265,7 +272,7 @@ def test_ask_part_4_summary_shows_every_rebinding_line_of_the_dry_run():
     paragraph = _slice(ASK, "**Part 4: one closing summary.**")
 
     assert (
-        "every `rebinding: <old> -> <new>` line of that dry-run (the instance name is already filed under another URL)"
+        "every `rebinding: <old> -> <new>` line of the credentials step (the instance name was already filed under another URL)"
         in paragraph
     )
 
@@ -273,38 +280,41 @@ def test_ask_part_4_summary_shows_every_rebinding_line_of_the_dry_run():
 def test_ask_part_4_summary_shows_the_unencrypted_token_warning_line_of_the_dry_run():
     paragraph = _slice(ASK, "**Part 4: one closing summary.**")
 
-    assert "the unencrypted-token warning line of that dry-run (a plain `http` URL)" in paragraph
+    assert "the unencrypted-token warning line of the credentials step (a plain `http` URL)" in paragraph
 
 
-def test_ask_part_4_shows_those_lines_in_the_summary_before_the_yes_is_asked():
+def test_ask_part_4_says_a_rebinding_or_unencrypted_token_line_was_answered_before_the_credentials_were_filed():
     paragraph = _slice(ASK, "**Part 4: one closing summary.**")
 
-    assert "Both lines are in the summary before the yes is asked, so the one yes covers them" in paragraph
-
-
-def test_write_step_3_shows_the_rebinding_and_unencrypted_token_lines_in_the_summary():
-    item = _write_step("3. Show the diff", end="4. Once")
-
-    assert "The `rebinding:` and unencrypted-token warning lines of the dry-run belong in it too" in item
-
-
-def test_handbook_says_the_summary_shows_the_rebinding_and_unencrypted_token_lines():
-    paragraph = _slice(HANDBOOK, "`ccpr config write` files that source outside the project")
-
     assert (
-        "The summary also shows a `rebinding: <old> -> <new>` line when the instance name was already filed under another URL"
+        "A rebinding or unencrypted-token line was already answered with a yes before the credentials were filed"
         in paragraph
     )
-    assert "and the unencrypted-token warning for a plain `http` URL" in paragraph
-    assert "so your one yes covers them" in paragraph
+    assert "so the one yes covers them" not in paragraph
+
+
+def test_write_step_3_shows_the_binding_line_of_the_credentials_step_in_the_summary():
+    item = _write_step("3. Show the diff", end="4. Once")
+
+    assert "The binding line of the credentials step belongs in it too" in item
+    assert "with its `rebinding:` or unencrypted-token warning line when it printed one" in item
+
+
+def test_handbook_says_the_orchestrator_asks_before_filing_only_for_a_rebinding_or_unencrypted_token_line():
+    paragraph = _slice(HANDBOOK, "`ccpr config credentials` files that source outside the project")
+
+    assert "asks you for a yes first only when the dry run shows" in paragraph
+    assert "a `rebinding: <old> -> <new>` line (the instance name was already filed under another URL)" in paragraph
+    assert "or the unencrypted-token warning (a plain `http` URL)" in paragraph
+    assert "so your one yes covers them" not in paragraph
 
 
 def test_ask_part_4_yes_covers_the_writes_and_leaves_no_write_to_be_confirmed_again():
     paragraph = _slice(ASK, "**Part 4: one closing summary.**")
 
-    assert "That yes covers the writes of the `write` step" in paragraph
+    assert "That yes covers the one `ccpr config write` of the `write` step" in paragraph
     assert "no write and no diff is confirmed again on its own" in paragraph
-    assert "For `youtrack` the maps are not in it: they come from the proposal after the first write" in paragraph
+    assert "they come from the proposal after the first write" not in paragraph
 
 
 def _write_step(start, end=None):
@@ -331,18 +341,20 @@ def test_write_applies_the_write_once_the_closing_summary_is_confirmed():
     assert "Once the closing summary is confirmed, run the same command again without `--dry-run`" in item
 
 
-def test_write_youtrack_writes_still_run_the_dry_run_first_and_show_the_diff_and_binding_line():
-    item = _write_step("6. **`youtrack` needs two writes.**", end="If `ccpr config show` already")
+def test_write_youtrack_runs_one_dry_run_of_the_config_write_after_the_credentials_and_the_maps():
+    item = _write_step("6. **`youtrack` files the credentials", end="If `ccpr config show` already")
 
-    assert "Every `ccpr config write` below still runs `--dry-run` first and shows its diff" in item
-    assert "plus the binding line when credentials are given" in item
+    assert "so the maps and the credentials are settled before the dry-run of item 2" in item
+    assert "and `ccpr config write` runs only once" in item
+    assert "two writes" not in item
 
 
-def test_write_youtrack_summary_is_confirmed_once_after_the_first_dry_run_and_not_for_the_second_write():
-    item = _write_step("6. **`youtrack` needs two writes.**", end="If `ccpr config show` already")
+def test_write_youtrack_has_one_closing_summary_and_one_yes_and_a_to_c_are_not_summaries():
+    item = _write_step("6. **`youtrack` files the credentials", end="If `ccpr config show` already")
 
-    assert "The closing summary is shown and confirmed once, after the dry-run of the first write (a)" in item
-    assert "the second write (c) shows its dry-run diff and is not confirmed again" in item
+    assert "There is one closing summary and one yes" in item
+    assert "none of a to c is a summary or a second yes" in item
+    assert "besides the gaps of b, the only question before the closing summary is the one in a" in item
 
 
 def test_write_youtrack_asks_only_the_gaps_of_the_proposal_after_the_first_write():
@@ -352,15 +364,16 @@ def test_write_youtrack_asks_only_the_gaps_of_the_proposal_after_the_first_write
     assert "`milestone_mode` was asked in part 1, restate it in the answers" in step
 
 
-def test_write_youtrack_names_the_default_guesses_as_to_check_in_the_second_dry_run_without_asking():
+def test_write_youtrack_names_the_default_guesses_as_to_check_in_the_closing_summary_without_asking():
     step = _write_step("b. Run `ccpr config propose-mappings", end="c. Add the confirmed maps")
 
     assert "The default guesses are not asked" in step
-    assert 'named as "to check" when the dry-run of the second write is shown' in step
+    assert 'marked "to check" in the closing summary' in step
+    assert "second write" not in step
 
 
 def test_write_has_no_confirmation_of_its_own_for_every_write():
-    text = _slice(WRITE, "2. Run `ccpr config write", end="7. **Permission mode.**")
+    text = _slice(WRITE, "2. Once the answers are complete", end="7. **Permission mode.**")
 
     assert "explicit confirmation" not in text
     assert "never run one without that" not in text
@@ -407,7 +420,8 @@ def test_handbook_step_table_says_ask_has_four_parts_and_write_is_confirmed_once
 
     assert "in four parts (see below)" in ask_row
     assert "| Answer; confirm the summary |" in ask_row
-    assert "shows the diff in the closing summary, then writes for real once you confirmed it" in write_row
+    assert "and shows the diff in the closing summary" in write_row
+    assert "writes for real, exactly once, after you confirmed it" in write_row
     assert "| Confirm the summary once |" in write_row
     assert "Confirm each diff" not in write_row
 
@@ -434,17 +448,18 @@ def test_handbook_youtrack_block_asks_the_login_with_the_other_values_and_milest
 
 
 def test_handbook_says_the_closing_summary_carries_the_binding_line():
-    paragraph = _slice(HANDBOOK, "`ccpr config write` files that source outside the project")
+    paragraph = _slice(HANDBOOK, "`ccpr config credentials` files that source outside the project")
 
-    assert "The dry run prints the binding line" in paragraph
-    assert "The closing summary carries it: read it there, before you confirm." in paragraph
+    assert "Its dry run prints the binding line" in paragraph
+    assert "The closing summary carries the binding line: read it there, before you confirm." in paragraph
 
 
 def test_handbook_says_default_guesses_are_not_asked_and_show_in_the_second_dry_run():
     paragraph = _slice(HANDBOOK, "The proposal matches names")
 
     assert "You are not asked about them one by one" in paragraph
-    assert "they show with the maps in the dry run of the second write" in paragraph
+    assert "they show with the maps in the closing summary" in paragraph
+    assert "second write" not in paragraph
 
 
 def test_ask_has_four_parts_in_order_and_asks_nothing_outside_them():

@@ -19,9 +19,13 @@ project file. Nothing has committed it yet.
    - `.ccpr-custom`: the project's own recipes and phases, tracked in the
      repository.
    - `.claude/agent-memory`: the agents' project memory, tracked project
-     content (never ignored). `specialize/apply` commits the stack rules it
-     wrote itself, so this path is listed only when something under it is
-     still uncommitted; name it then.
+     content (never ignored). In a setup run `specialize/apply` writes the
+     stack rules there and does not commit them, so this commit includes it
+     whenever something under it is uncommitted.
+   - `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md`: the
+     engine commits each one when its step finishes (`ccpr step done
+     specialize/facts`, `ccpr step done constitution`), in its own commit.
+     They are not part of the setup commit; do not commit them.
    - `.ccpr-state`: tracked too, it holds the run files, work items,
      sprints, inbox and the `.gitkeep` placeholders. The engine commits
      every write of it itself, at once; that is not your job.

@@ -42,13 +42,13 @@ The recipe has no work item (`work_item.mode: none`). It has one phase,
 | --- | --- | --- |
 | `detect` | `ccpr config detect`: languages, git host guess, greenfield or not, suggested test and lint commands, whether a config already exists. Local, no network. | Read the summary |
 | `ask` | Asks only what detection could not know, in four parts (see below). | Answer; confirm the summary |
-| `write` | Writes your answers to a scratch file outside the repo and runs `ccpr config write --dry-run`, shows the diff in the closing summary, then writes for real once you confirmed it. With `youtrack` it writes twice (see below). | Confirm the summary once |
+| `write` | Writes your answers to a scratch file outside the repo. With `youtrack` it first files the credentials with `ccpr config credentials` and proposes the maps with `ccpr config propose-mappings --answers` (see below). It then runs one `ccpr config write --dry-run` and shows the diff in the closing summary, and writes for real, exactly once, after you confirmed it. It deletes the scratch file when the write is done or the setup stops. | Confirm the summary once |
 | `check` | `ccpr config show` and a full `ccpr init` self-test. | Confirm the printed summary |
 | `specialize/ask` | Shows seven fixed points about the stack, prefilled with what detection found, in one round. Writes your answers as the `## Stated` section of `.ccpr-docs/project/stack.md`. | Confirm everything or correct single points; "don't know" is valid |
 | `specialize/facts` | The `system-architekt` reads the code and writes `.ccpr-docs/project/stack.md` around your stated answers. | Nothing |
-| `specialize/apply` | Shows each agent's stack rules draft and writes the confirmed ones into the agents' project memory. | Confirm or drop per agent |
+| `specialize/apply` | Shows each agent's stack rules draft and writes the confirmed ones into the agents' project memory. The `commit` step commits them. | Confirm or drop per agent |
 | `constitution` | Writes the project's rules with you. | Answer the public-repo question (unless already answered), optionally add rules, confirm each rule |
-| `commit` | Commits the setup paths by explicit path. | Confirm the list |
+| `commit` | Commits the setup paths by explicit path as one `chore: set up ccpr`: `ccpr.config.yml`, `.claude/settings.json`, `.gitignore`, `.ccpr-custom` and `.claude/agent-memory`. The engine commits `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md` itself when their steps finish. | Confirm the list |
 
 The orchestrator never edits `ccpr.config.yml` by hand. Every change goes
 through `ccpr config write`, which validates the result and refuses an invalid
@@ -61,7 +61,7 @@ one without writing anything.
 1. **One selection round.** Everything with a fixed set of values (the table below) is one interactive selection, and each option is named by the state it results in.
 2. **`youtrack` only: one free-text block** for the instance name, the tracker URL, the project key, the token source and your login.
 3. **`youtrack` only: the mapping gaps.** After the proposal (see [Tracker mappings](#tracker-mappings-youtrack-only)) only the values it could not place are asked.
-4. **One closing summary,** "I will write and commit this". You confirm it once; the diff and the binding line are shown in it, not asked about separately.
+4. **One closing summary,** "I will write and commit this". You confirm it once; the diff and the binding line are shown in it, not asked about separately; for `youtrack` it also lists the maps, with the default guesses marked to check.
 
 | Question | Notes |
 | --- | --- |
@@ -102,16 +102,16 @@ You name where it comes from:
 - `token_env`: the name of an environment variable that holds it, or
 - `token_file`: the path of a file that holds it. Give exactly one.
 
-`ccpr config write` files that source outside the project, under the instance
-name together with the tracker URL. The dry run prints the binding line
-(`binding <source> to <url> (instance '<name>') in <path>`) and writes nothing. The closing summary carries it: read it there, before you confirm. The summary also shows a `rebinding: <old> -> <new>` line when the instance name was already filed under another URL, and the unencrypted-token warning for a plain `http` URL, so your one yes covers them. A raw token in the answers is rejected. An optional `login` is your
+`ccpr config credentials` files that source outside the project, under the instance
+name together with the tracker URL; it writes no `ccpr.config.yml`. Its dry run prints the binding line
+(`binding <source> to <url> (instance '<name>') in <path>`) and writes nothing. The orchestrator files the credentials at once, and asks you for a yes first only when the dry run shows a `rebinding: <old> -> <new>` line (the instance name was already filed under another URL) or the unencrypted-token warning (a plain `http` URL). The closing summary carries the binding line: read it there, before you confirm. A raw token in the answers is rejected. An optional `login` is your
 tracker login, the person work items are assigned to.
 
 **The host stays out of the repo.** Tracker hosts are usually not public, so the
 config never holds the URL: it holds `instance: <name>`, and the credentials
 answer carries the URL next to the token source (`base_url:`). The URL is filed
 under that name in the credentials file and never reaches `ccpr.config.yml`; the
-dry run's binding line shows it together with the name. A `base_url` in the
+binding line of the credentials dry run shows it together with the name. A `base_url` in the
 config is refused, and so is a credentials file with an entry keyed by a URL
 (the old form): delete that entry, then write again with `instance`. The full `ccpr init` check later names the
 host it contacts.
@@ -127,15 +127,15 @@ so ccpr never types them for you.
 
 The flow, because the token may not pass through the conversation:
 
-1. The first write has no maps, but includes the credentials.
-2. The orchestrator runs `ccpr config propose-mappings`. It reads the
+1. The orchestrator files the credentials with `ccpr config credentials` (no config is written).
+2. The orchestrator runs `ccpr config propose-mappings --answers`. It reads the
    tracker's own values with your token and prints a proposal.
-3. You answer only the gaps. The orchestrator writes again with the confirmed
+3. You answer only the gaps. The orchestrator writes the config once, with the confirmed
    maps (and without the credentials, which stay filed).
 
 The proposal matches names ignoring case, hyphen, space and underscore
 (`In Progress` matches `in-progress`) and adds YouTrack's default values when
-the tracker has them; these are marked as default guesses to check. You are not asked about them one by one: they show with the maps in the dry run of the second write. Expect to
+the tracker has them; these are marked as default guesses to check. You are not asked about them one by one: they show with the maps in the closing summary. Expect to
 place some values yourself: `Won't fix` does not match `wont-do`, and a value
 such as `Parked` has no counterpart. Every tracker value must be mapped, or
 reading an item that has an unmapped value fails, so the command warns about
@@ -199,7 +199,8 @@ project is built on and hand the agents rules for it.
   `.claude/agent-memory/<agent>/MEMORY.md` between
   `<!-- ccpr:stack:begin -->` and `<!-- ccpr:stack:end -->`, at most 40 lines
   including the markers: inserted at the top of the file on first write,
-  replaced in place on a re-run. The step commits those files itself
+  replaced in place on a re-run. In this recipe the step does not commit them: the `commit` step does, with the setup.
+  In the architecture phase of `software-project` it commits them itself
   (`docs: give the agents stack rules`). `ccpr step done specialize/facts`
   commits `.ccpr-docs/project/stack.md`.
 - A declined draft is written nowhere; an existing block of that agent stays
@@ -282,7 +283,7 @@ to retry or abort.
 | Stack facts and rule drafts | `.ccpr-docs/project/stack.md` |
 | Stack rules per agent | `.claude/agent-memory/<agent>/MEMORY.md` |
 | Constitution | `.claude/rules/constitution.md` |
-| Setup commit | `chore: set up ccpr`, covering the setup paths the `commit` step lists (criterion 4 names them, plus `.claude/agent-memory` when something under it is still uncommitted) |
+| Setup commit | `chore: set up ccpr`, covering the setup paths the `commit` step lists (criterion 4 names them), including `.claude/agent-memory`. The engine commits `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md` itself, each in its own commit. |
 
 ## Re-running it to reconfigure
 
@@ -325,7 +326,7 @@ shows the diff against the current file before it changes anything.
 - **A token that may not list the project's custom fields does not fail the `check` step.**
   The provider health check stays ok and the `ccpr init` self-test warns, both
   saying the fields were not checked; any other failure of the listing still fails.
-- **Some commands are main-session only.** `config write` and
+- **Some commands are main-session only.** `config write`, `config credentials` and
   `config propose-mappings` are for the main session only (a request to
   subagents; a config change fails the gate criterion `unchanged`). See
   [who may run what](../commands.md#who-may-run-what).

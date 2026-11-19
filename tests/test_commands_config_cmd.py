@@ -3286,3 +3286,33 @@ def test_propose_mappings_with_answers_without_a_credentials_entry_fails_cleanly
     assert code == 1
     assert "no credentials" in err
     assert tracker == []
+
+
+# ------------------------------------------- the setup order: credentials, proposal, one write
+
+
+def test_the_setup_order_files_credentials_then_proposes_then_writes_the_config_once_without_them(
+    capsys, project, credentials_dir, tracker, monkeypatch
+):
+    monkeypatch.setenv("YOUTRACK_TOKEN", KNOWN_TOKEN)
+    first_answers = _write_answers(project, YOUTRACK_ANSWERS + YOUTRACK_CREDENTIALS)
+
+    assert _credentials_run(capsys, project, first_answers)[0] == 0
+    assert not (project / "ccpr.config.yml").exists()
+    code, out, err = _propose_with(capsys, project, first_answers)
+    assert code == 0, err
+    filed = credentials.credentials_path().read_text(encoding="utf-8")
+
+    completed = YOUTRACK_ANSWERS.replace(
+        "    project: DEMO\n",
+        "    project: DEMO\n    type_map: {epic: Epic}\n    state_map: {open: Open}\n    priority_map: {high: Major}\n",
+    )
+    final_answers = _write_answers(project, completed)
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(final_answers))
+
+    assert code == 0, err
+    config = (project / "ccpr.config.yml").read_text(encoding="utf-8")
+    assert "type_map" in config
+    assert "youtrack.invalid" not in config
+    assert credentials.credentials_path().read_text(encoding="utf-8") == filed
+    assert "binding" not in out

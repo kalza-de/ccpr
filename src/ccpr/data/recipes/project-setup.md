@@ -73,9 +73,14 @@ except `specialize/facts`, which the `system-architekt` runs:
    the companion-level/plan-mode note. It asks in four parts: one selection round,
    for `youtrack` one free-text block and then only the mapping gaps, and one
    closing summary confirmed once.
-3. **write** -- `ccpr config write --answers <file>`, `--dry-run`
-   first to show the diff in the closing summary, then for real once the
-   human confirmed that summary (once, not per write).
+3. **write** -- for `youtrack` the orchestrator first files the credentials
+   with `ccpr config credentials --answers <file>` (a `--dry-run` first, a
+   question only for a `rebinding:` line or the unencrypted-token warning)
+   and proposes the maps with `ccpr config propose-mappings --answers <file>`;
+   then one `ccpr config write --answers <file> --dry-run` shows the diff in
+   the closing summary, and once the human confirmed that summary (once, not
+   per write) exactly one real `ccpr config write` follows. The orchestrator
+   deletes the answers file afterwards.
 4. **check** -- `ccpr config show` plus a full `ccpr init` self-test,
    and the human's confirmation of the summary.
 5. **specialize/ask** -- the orchestrator shows the human seven fixed points
@@ -92,16 +97,22 @@ except `specialize/facts`, which the `system-architekt` runs:
    nothing else; one with stated answers gets rules marked as planned.
 7. **specialize/apply** -- the orchestrator shows the drafts, and the
    confirmed ones are written into the agents' own project memory
-   (`.claude/agent-memory/<agent>/MEMORY.md`, between markers), committed
-   by the step; `.ccpr-docs/project/stack.md` was committed by `specialize/facts`. Shared with `p3-architecture`,
+   (`.claude/agent-memory/<agent>/MEMORY.md`, between markers); in this
+   recipe the step does not commit them, the `commit` step does.
+   `.ccpr-docs/project/stack.md` was committed by `specialize/facts`. Shared
+   with `p3-architecture`, where the step commits the memory files itself,
    see the manifest of the `specialize` phase.
 8. **constitution** -- the orchestrator derives candidate rules from what
    exists (code, `.ccpr-docs/project/stack.md`, ADRs), takes the public-repo answer from `ask`, asks one optional extras question, and on a re-run proposes dropping rules that repeat the baseline, the human confirms each
    rule one by one, and `.claude/rules/constitution.md` is written and
    committed. A re-run revises it: ids stay, removed rules are deleted and
    their ids never reused. See the `constitution` step of the `setup` phase.
-9. **commit** -- the setup paths are committed by explicit path after
-   the human confirmed them, and `git status --short` is shown as
+9. **commit** -- the setup paths (`ccpr.config.yml`, `.claude/settings.json`,
+   `.gitignore`, `.ccpr-custom` and `.claude/agent-memory`) are committed by
+   explicit path after the human confirmed them, as one `chore: set up ccpr`.
+   `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md` are
+   committed by the engine when their steps finish, not here.
+   `git status --short` is shown as
    evidence. See the `commit` step of the `setup` phase.
 
 The phase's own `exit` criteria are empty; every real check lives in
