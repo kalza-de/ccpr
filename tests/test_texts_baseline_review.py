@@ -16,6 +16,14 @@ HANDBOOK = ROOT / "docs" / "handbook"
 CHECK_START = "no baseline rule (B<n>) and no Must rule of .claude/rules/constitution.md is broken by"
 NO_FILE = "a project with no such file is checked against the baseline rules only"
 HAND_OVER = "The baseline rules (`B<n>`) need no hand-over: they are in the judge's start context."
+NO_BASELINE_REVIEWER = (
+    "If your start context holds no baseline rules, or a line saying they are unavailable, say so in your report "
+    "and do not pass the baseline check."
+)
+NO_BASELINE_JUDGE = (
+    "If that judge's start context holds no baseline rules, or a line saying they are unavailable, it must say so "
+    "in its verdict and must not pass the baseline check."
+)
 START_CONTEXT = "The baseline rules are not handed over: `code-reviewer` has them in its start context."
 
 CLAIMS = [
@@ -111,6 +119,8 @@ CLAIMS = [
         "The baseline rules need no hand-over: that judge has them in its start context and checks them by id "
         "(`B<n>`), with or without a constitution file.",
     ),
+    (PHASES / "review/review.md", NO_BASELINE_REVIEWER),
+    (PHASES / "review/review.md", NO_BASELINE_JUDGE),
     # holistic-review/review.md
     (PHASES / "holistic-review/review.md", START_CONTEXT),
     (
@@ -127,6 +137,8 @@ CLAIMS = [
         "The baseline rules need no hand-over: that judge has them in its start context and checks them by id "
         "(`B<n>`).",
     ),
+    (PHASES / "holistic-review/review.md", NO_BASELINE_REVIEWER),
+    (PHASES / "holistic-review/review.md", NO_BASELINE_JUDGE),
     # address-findings.md
     (
         PHASES / "review/address-findings.md",

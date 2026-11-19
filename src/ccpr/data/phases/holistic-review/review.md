@@ -42,7 +42,7 @@ sentence. It does not count toward the verdict and is not an out-of-scope
 finding, so it is neither fixed nor filed. The baseline rules (`B<n>`) that
 ccpr ships are in your start context: check the diff and the commit messages
 against them too, with or without a constitution file; a broken baseline rule
-is a Critical finding naming the rule id (`B<n>`). Do not narrow the review to only
+is a Critical finding naming the rule id (`B<n>`). If your start context holds no baseline rules, or a line saying they are unavailable, say so in your report and do not pass the baseline check. Do not narrow the review to only
 the most recent commit. Your `### Verdict` line still ends the report:
 `Approve` or `Approve with notes` means nothing found that blocks the
 gate; `Changes required` means it does.
@@ -79,4 +79,4 @@ fresh judge with the diff and the `git log` messages of
 the range (`<base>..<head>`, read fresh), and say explicitly "no constitution
 file" or hand over the Must rules inline; it has no shell and must not guess
 which of the two is the case. The baseline rules need no hand-over: that judge
-has them in its start context and checks them by id (`B<n>`).
+has them in its start context and checks them by id (`B<n>`). If that judge's start context holds no baseline rules, or a line saying they are unavailable, it must say so in its verdict and must not pass the baseline check.

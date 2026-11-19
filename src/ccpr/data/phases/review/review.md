@@ -50,7 +50,7 @@ Output Format. In particular:
 - The baseline rules (`B<n>`) that ccpr ships are in your start context, and
   they apply with or without a constitution file: does the diff or a commit
   message break one of them? A broken baseline rule is a Critical finding
-  naming the rule id (`B<n>`).
+  naming the rule id (`B<n>`). If your start context holds no baseline rules, or a line saying they are unavailable, say so in your report and do not pass the baseline check.
 - If the project's constitution (`.claude/rules/constitution.md`) has a filter
   rule for findings about what an agent could do, judge each such finding
   against it; one that fails it is listed under Notes as wont-do with one
@@ -114,7 +114,7 @@ The phase's constitution criterion (exit[2]) is judged later by a fresh
 `git log` messages of the review range (read fresh from `ccpr status --json`,
 `address-findings`' own commits included), and say explicitly "no constitution file" or hand over the
 Must rules inline. The baseline rules need no hand-over: that judge has them in its start context
-and checks them by id (`B<n>`), with or without a constitution file.
+and checks them by id (`B<n>`), with or without a constitution file. If that judge's start context holds no baseline rules, or a line saying they are unavailable, it must say so in its verdict and must not pass the baseline check.
 
 This step produces the report; it does not judge it. Proceed to the
 `address-findings` step next regardless of the verdict -- its own
