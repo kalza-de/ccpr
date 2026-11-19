@@ -12,7 +12,7 @@ from ccpr.schema.criteria import CommandCriterion, ManualCriterion
 
 from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, init_repo, make_resolution, record_verdict
 from test_engine_gate import _config, _fail_three_times, _manifest, _open_item, _resolution
-from test_engine_workitems_youtrack import _FakeYouTrack, make_config
+from _youtrack_fake import _FakeYouTrack, make_config
 
 BODY = (
     "Intro line\n"

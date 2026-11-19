@@ -12,7 +12,7 @@ from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
 from ccpr.schema.sections import section_entries
 
-from test_engine_workitems_youtrack import _FakeYouTrack, make_config
+from _youtrack_fake import _FakeYouTrack, make_config
 
 TODAY = "2026-10-04"
 

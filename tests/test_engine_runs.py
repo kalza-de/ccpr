@@ -2156,7 +2156,7 @@ def test_start_sprint_that_cannot_record_or_remove_names_what_is_left_and_how_to
 
 
 def test_start_sprint_with_the_youtrack_provider_creates_the_worktree_and_records_its_base(project, monkeypatch):
-    from test_engine_workitems_youtrack import _FakeYouTrack, make_config
+    from _youtrack_fake import _FakeYouTrack, make_config
 
     tracker = _FakeYouTrack()
     monkeypatch.setattr(

@@ -278,7 +278,7 @@ def test_discard_sprint_lists_nothing_for_a_sprint_without_finished_items(projec
 def test_discard_sprint_lists_the_done_items_of_the_youtrack_provider(project, monkeypatch):
     from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
     from ccpr.schema.config import WorkItemsConfig
-    from test_engine_workitems_youtrack import _FakeYouTrack, make_config
+    from _youtrack_fake import _FakeYouTrack, make_config
 
     tracker = _FakeYouTrack()
     monkeypatch.setattr(
