@@ -25,6 +25,7 @@ from ccpr.engine.worktrees import worktrees_dir
 from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
 from ccpr.install import legacy as legacy_mod
+from ccpr.legacy_layout import legacy_local_dir_message
 from ccpr.install import projectfiles
 from ccpr.install import settings as settings_mod
 from ccpr.install.self_test import REGISTRY_MISSING_REASON, self_test
@@ -116,6 +117,10 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
     findings = legacy_mod.find_legacy_entries(project_root)
     if findings:
         return InitOutcome(EXIT_FAILURE, project_root, errors=[*findings, legacy_mod.PROCEDURE])
+
+    legacy_message = legacy_local_dir_message(project_root)
+    if legacy_message is not None:
+        return InitOutcome(EXIT_FAILURE, project_root, errors=[legacy_message])
 
     config_errors = _config_errors(project_root)
     if config_errors:

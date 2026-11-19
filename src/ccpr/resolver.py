@@ -27,6 +27,7 @@ from pathlib import Path
 from .schema import document
 from .schema.check import CONFIG_FILENAME
 from .schema.config import ProjectConfig
+from .legacy_layout import LEGACY_LOCAL_DIR, legacy_local_dir_message
 from .schema.criteria import (
     ReviewCriterion,
     WorkItemsCriterion,
@@ -225,6 +226,10 @@ def _discover_sources(data_root, project_root, config):
     local_dir = project_root / LOCAL_SOURCE_DIR
     if local_dir.is_dir():
         sources.append(Source(LOCAL_SOURCE_DIR, "local", local_dir))
+
+    legacy_message = legacy_local_dir_message(project_root)
+    if legacy_message is not None:
+        errors.append(Issue(str(project_root / LEGACY_LOCAL_DIR), LEGACY_LOCAL_DIR, legacy_message))
 
     old_local_dir = local_dir / _OLD_RECIPES_DIR
     if old_local_dir.is_dir():

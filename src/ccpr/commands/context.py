@@ -18,6 +18,7 @@ from ..engine import session as session_mod
 from ..engine.workitems import WorkItemError
 from ..errors import EngineError
 from ..paths import data_root as packaged_data_root
+from ..legacy_layout import refuse_legacy_local_dir
 from ..resolver import resolve_project
 from ..sessionid import UnsafeSessionId
 from ..text_safety import sanitize_for_terminal
@@ -120,6 +121,7 @@ def build_context(*, project=None, env=None, data_root=None):
     """
     env = os.environ if env is None else env
     project_root = gitops.project_root(project, env=env)
+    refuse_legacy_local_dir(project_root)
 
     config_load, resolution = resolve_project(data_root or packaged_data_root(), project_root)
     if config_load.error:
