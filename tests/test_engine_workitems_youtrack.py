@@ -2458,7 +2458,8 @@ def test_provider_with_an_unknown_instance_reports_not_ok_naming_the_instance(fa
 
     assert health.ok is False
     assert "tracker-1" in health.detail
-    assert "ccpr config write" in health.detail
+    assert "ccpr config credentials --answers <file>" in health.detail
+    assert "config write" not in health.detail
     assert fake.seen_urls == []
 
 
