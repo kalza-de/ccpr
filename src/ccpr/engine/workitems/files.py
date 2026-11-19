@@ -20,7 +20,7 @@ from ... import paths as ccpr_paths
 import yaml
 from ...schema import check as schema_check
 from ...schema.loader import dump_dataclass, load_dataclass
-from ...schema.workitem import Milestone, MilestonesFile, Sprint, SprintsFile, WorkItem
+from ...schema.workitem import Milestone, MilestonesFile, Sprint, SprintsFile
 from ... import atomic
 from .. import filelock, gitops
 from . import rules
@@ -105,28 +105,6 @@ def _allocate_item_id(existing_ids, max_attempts=50):
         if item_id not in existing_ids:
             return item_id
     raise WorkItemError(f"could not allocate a unique work-item id after {max_attempts} attempts")
-
-
-def _build_and_validate(item_id, *, title, type, state, priority, parent, milestone, sprint, source, depends_on=()):
-    """Round-trip the fields through the generic schema loader so an unknown
-    `type`/`state`/`priority` or an epic with a parent is caught like a
-    hand-edited file would be (a plain dataclass never validates itself).
-    """
-    data = {"id": item_id, "title": title, "type": type, "state": state, "priority": priority}
-    if parent is not None:
-        data["parent"] = parent
-    if milestone is not None:
-        data["milestone"] = milestone
-    if sprint is not None:
-        data["sprint"] = sprint
-    if source is not None:
-        data["source"] = source
-    if depends_on:
-        data["depends_on"] = list(depends_on)
-    instance, issues = load_dataclass(data, WorkItem)
-    if issues:
-        raise WorkItemValidationError("; ".join(f"{i.field_path}: {i.reason}" for i in issues))
-    return instance
 
 
 class FilesWorkItemProvider(WorkItemProvider):
@@ -301,7 +279,7 @@ class FilesWorkItemProvider(WorkItemProvider):
             # The real id up front: a stand-in id would take part in the
             # dependency check as the item itself.
             item_id = _allocate_item_id(universe.items)
-            candidate = _build_and_validate(
+            candidate = rules.validate_shape(
                 item_id,
                 title=title,
                 type=type,
@@ -338,7 +316,7 @@ class FilesWorkItemProvider(WorkItemProvider):
                 raise WorkItemNotFoundError(f"no work item {item_id!r}")
 
             body = fields.pop("body", universe.bodies[item_id])
-            candidate = _build_and_validate(
+            candidate = rules.validate_shape(
                 item_id,
                 title=fields.get("title", current.title),
                 type=fields.get("type", current.type),

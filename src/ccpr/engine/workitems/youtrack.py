@@ -808,29 +808,6 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
                 f"hold only part of the change; repair with `ccpr item set {item_id} {repair}`"
             ) from exc
 
-    def _validate_shape(
-        self, item_id, *, title, type, state, priority, parent, milestone, sprint, source, depends_on=()
-    ):
-        """Round-trip the fields through the generic schema loader (like the `files`
-        provider) so shape errors are caught identically for every provider, before
-        any network call.
-        """
-        data = {"id": item_id, "title": title, "type": type, "state": state, "priority": priority}
-        if parent is not None:
-            data["parent"] = parent
-        if milestone is not None:
-            data["milestone"] = milestone
-        if sprint is not None:
-            data["sprint"] = sprint
-        if source is not None:
-            data["source"] = source
-        if depends_on:
-            data["depends_on"] = list(depends_on)
-        instance, issues = load_dataclass(data, WorkItem)
-        if issues:
-            raise WorkItemValidationError("; ".join(f"{i.field_path}: {i.reason}" for i in issues))
-        return instance
-
     def create_item(
         self,
         *,
@@ -846,7 +823,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         body="",
     ):
         depends_on = list(depends_on or ())
-        self._validate_shape(
+        rules.validate_shape(
             "PENDING",
             title=title,
             type=type,
@@ -960,7 +937,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         depends_on = list(fields["depends_on"] or ()) if "depends_on" in fields else current_fields.depends_on
         body = fields.get("body", current.body)
 
-        self._validate_shape(
+        rules.validate_shape(
             item_id,
             title=title,
             type=item_type,
