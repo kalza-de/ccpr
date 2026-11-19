@@ -49,7 +49,7 @@ from .. import credentials, versioning
 import yaml
 from ..engine import gate, gitops
 from ..install import settings
-from ..engine.workitems import WorkItemValidationError, provider_class
+from ..engine.workitems import WorkItemError, WorkItemValidationError, provider_class
 from ..atomic import write_atomic
 from ..paths import data_root
 from ..resolver import load_config
@@ -274,43 +274,6 @@ def _run_propose_mappings(args):
     return context.EXIT_OK
 
 
-def _write_insecure_http_warning(work_items, answers_entry, credentials_file, dry_run, project_root):
-    """The warning for the credentials state after `config write`: the answers'
-    entry in a dry run (it is what would be written), else the filed entry.
-    """
-    if work_items.provider != "youtrack" or work_items.youtrack is None:
-        return None
-    instance = work_items.youtrack.instance
-    if dry_run and answers_entry is not None:
-        return credentials.entry_insecure_http_warning(instance, answers_entry, credentials_file)
-    return credentials.insecure_http_warning(instance, project_root=project_root)
-
-
-def _rebound_from(youtrack, new_base_url, project_root):
-    """The host an existing instance entry is bound to when this write binds it to
-    another one, else `None` (a new entry, or the same host).
-    """
-    try:
-        filed = credentials.filed_instance_base_url(youtrack.instance, project_root=project_root)
-    except credentials.CredentialsError:
-        return None
-    if filed is None:
-        return None
-    try:
-        same = credentials.normalize_base_url(filed) == credentials.normalize_base_url(new_base_url)
-    except ValueError:
-        same = filed == new_base_url
-    return None if same else filed
-
-
-def _filed_login(youtrack, project_root):
-    """The login already filed for the tracker, which a write without one keeps; `None` if there is none."""
-    try:
-        return credentials.resolve_login(youtrack.instance, project_root=project_root)
-    except credentials.CredentialsError:
-        return None
-
-
 # ----------------------------------------------------------------- write
 
 
@@ -341,7 +304,7 @@ def _run_write(args):
         return context.EXIT_ENGINE_ERROR
 
     answers = answers_result.document
-    if answers.youtrack_credentials is not None and answers.work_items.provider != "youtrack":
+    if answers.youtrack_credentials is not None and not provider_class(answers.work_items).takes_credentials:
         print(
             "ccpr config write: error: youtrack_credentials given but work_items.provider is not "
             "'youtrack' -- nothing written",
@@ -394,11 +357,12 @@ def _run_write(args):
         )
         return context.EXIT_ENGINE_ERROR
 
-    if merged.work_items.provider == "youtrack":
-        _, credentials_error = credentials.load_credentials_file(project_root=project_root)
-        if credentials_error is not None:
-            print(f"ccpr config write: error: {credentials_error} -- nothing written", file=sys.stderr)
-            return context.EXIT_ENGINE_ERROR
+    provider = provider_class(merged.work_items)
+    try:
+        provider.check_credentials_writable(project_root)
+    except WorkItemValidationError as exc:
+        print(f"ccpr config write: error: {exc} -- nothing written", file=sys.stderr)
+        return context.EXIT_ENGINE_ERROR
 
     new_text = render_config_yaml(merged)
     old_text = config_path.read_text(encoding="utf-8") if config_path.is_file() else ""
@@ -411,34 +375,23 @@ def _run_write(args):
 
     # A token source goes to the user-local credentials file, keyed by the
     # merged config's instance name (the entry holds the host).
-    credentials_path = None
-    credentials_written = False
-    credentials_source = None
-    credentials_base_url = None
-    credentials_instance = None
-    credentials_login = None
-    credentials_previous_base_url = None
+    filing = None
     if answers.youtrack_credentials is not None:
-        youtrack = merged.work_items.youtrack
-        credentials_path = credentials.credentials_path()
-        credentials_source = credentials.describe_credential_source(answers.youtrack_credentials)
-        credentials_instance = youtrack.instance
-        credentials_base_url = answers.youtrack_credentials.base_url
-        credentials_login = answers.youtrack_credentials.login or _filed_login(youtrack, project_root)
-        credentials_previous_base_url = _rebound_from(youtrack, credentials_base_url, project_root)
-        if not args.dry_run:
-            try:
-                credentials_path = credentials.upsert_credential(
-                    youtrack.instance, answers.youtrack_credentials, project_root=project_root
-                )
-            except credentials.CredentialsError as exc:
-                # config_path is already written here; don't claim "nothing written".
-                context.print_error("ccpr config write", f"{exc} -- credentials not written")
-                return context.EXIT_ENGINE_ERROR
-            credentials_written = True
+        try:
+            filing = provider.file_credentials(
+                project_root, merged.work_items, answers.youtrack_credentials, dry_run=args.dry_run
+            )
+        except WorkItemError as exc:
+            # config_path is already written here; don't claim "nothing written".
+            context.print_error("ccpr config write", f"{exc} -- credentials not written")
+            return context.EXIT_ENGINE_ERROR
+    credentials_path = filing.path if filing is not None else None
 
-    insecure_http_warning = _write_insecure_http_warning(
-        merged.work_items, answers.youtrack_credentials, credentials_path, args.dry_run, project_root
+    insecure_http_warning = provider.insecure_http_warning(
+        project_root,
+        merged.work_items,
+        entry=answers.youtrack_credentials if args.dry_run else None,
+        target=credentials_path,
     )
 
     if args.json:
@@ -447,13 +400,13 @@ def _run_write(args):
             "config": dump_dataclass(merged, drop_none=True),
             "diff": diff_text,
             "written": written,
-            "credentials_written": credentials_written,
+            "credentials_written": filing is not None and filing.written,
             "credentials_path": str(credentials_path) if credentials_path is not None else None,
-            "credentials_source": credentials_source,
-            "credentials_base_url": credentials_base_url,
-            "credentials_instance": credentials_instance,
-            "credentials_previous_base_url": credentials_previous_base_url,
-            "credentials_login": credentials_login,
+            "credentials_source": filing.source if filing is not None else None,
+            "credentials_base_url": filing.base_url if filing is not None else None,
+            "credentials_instance": filing.instance if filing is not None else None,
+            "credentials_previous_base_url": filing.previous_base_url if filing is not None else None,
+            "credentials_login": filing.login if filing is not None else None,
         }
         if insecure_http_warning is not None:
             payload["insecure_http_warning"] = insecure_http_warning
@@ -464,20 +417,20 @@ def _run_write(args):
             print(f"wrote {config_path}")
         elif args.dry_run:
             print(f"dry run -- {config_path} not written")
-        if credentials_path is not None:
+        if filing is not None:
             # Printed right after the config and the credentials file are
             # written; with `--dry-run` it is printed without writing either,
             # so the human reads which secret binds to which host before
             # confirming. Never the token value.
-            login_part = f" (login {credentials_login})" if credentials_login else ""
-            target = f"{credentials_base_url} (instance {credentials_instance!r})"
-            print(f"binding {credentials_source} to {target} in {credentials_path}{login_part}")
-            if credentials_previous_base_url is not None:
-                print(f"rebinding: {credentials_previous_base_url} -> {credentials_base_url}")
-            if credentials_written:
-                print(f"wrote {credentials_path}")
+            login_part = f" (login {filing.login})" if filing.login else ""
+            target = f"{filing.base_url} (instance {filing.instance!r})"
+            print(f"binding {filing.source} to {target} in {filing.path}{login_part}")
+            if filing.previous_base_url is not None:
+                print(f"rebinding: {filing.previous_base_url} -> {filing.base_url}")
+            if filing.written:
+                print(f"wrote {filing.path}")
             else:
-                print(f"dry run -- {credentials_path} not written")
+                print(f"dry run -- {filing.path} not written")
         if insecure_http_warning is not None:
             print(insecure_http_warning)
 

@@ -10,7 +10,7 @@ from ccpr.engine import workitems
 from ccpr.engine.workitems import files as workitems_files
 from ccpr.engine.workitems import youtrack as youtrack_module
 from ccpr.engine.workitems.files import FilesWorkItemProvider
-from ccpr.engine.workitems.provider import CredentialsStatus
+from ccpr.engine.workitems.provider import CredentialsFiling, CredentialsStatus
 from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
 from ccpr.schema.config import WorkItemsConfig, YouTrackConfig
 
@@ -160,3 +160,97 @@ def test_youtrack_propose_mappings_reads_the_configured_tracker(tmp_path, monkey
 
     assert proposal == {"type_map": {}}
     assert calls == [(tmp_path, work_items.youtrack)]
+
+
+# -- credentials filing (config write) ----------------------------------------
+
+
+def _entry(**kwargs):
+    return credentials.CredentialEntry(**{"token_env": "YT_TOKEN", "base_url": "https://yt.invalid", **kwargs})
+
+
+def test_only_youtrack_takes_credentials():
+    assert FilesWorkItemProvider.takes_credentials is False
+    assert YouTrackWorkItemProvider.takes_credentials is True
+
+
+def test_files_has_no_credentials_to_check_and_refuses_to_file_any(tmp_path, credentials_dir):
+    credentials_dir.mkdir()
+    (credentials_dir / "credentials.yml").write_text("{ not: [valid", encoding="utf-8")
+
+    FilesWorkItemProvider.check_credentials_writable(tmp_path)
+
+    with pytest.raises(workitems.WorkItemValidationError, match="takes no credentials"):
+        FilesWorkItemProvider.file_credentials(tmp_path, WorkItemsConfig(provider="files"), _entry(), dry_run=False)
+
+
+def test_youtrack_check_credentials_writable_passes_without_a_credentials_file(tmp_path, credentials_dir):
+    YouTrackWorkItemProvider.check_credentials_writable(tmp_path)
+
+
+def test_youtrack_check_credentials_writable_refuses_a_broken_credentials_file_with_its_error(
+    tmp_path, credentials_dir
+):
+    credentials_dir.mkdir()
+    (credentials_dir / "credentials.yml").write_text("{ not: [valid", encoding="utf-8")
+    _, expected = credentials.load_credentials_file(project_root=tmp_path)
+
+    with pytest.raises(workitems.WorkItemValidationError) as raised:
+        YouTrackWorkItemProvider.check_credentials_writable(tmp_path)
+
+    assert str(raised.value) == expected
+
+
+def test_youtrack_file_credentials_writes_the_entry_and_reports_the_binding(tmp_path, credentials_dir):
+    filing = YouTrackWorkItemProvider.file_credentials(tmp_path, _youtrack_config(), _entry(login="me"), dry_run=False)
+
+    assert filing == CredentialsFiling(
+        path=credentials.credentials_path(),
+        source="$YT_TOKEN",
+        instance="tracker-1",
+        base_url="https://yt.invalid",
+        login="me",
+        previous_base_url=None,
+        written=True,
+    )
+    assert credentials.filed_instance_base_url("tracker-1", project_root=tmp_path) == "https://yt.invalid"
+
+
+def test_youtrack_file_credentials_dry_run_reports_the_binding_and_writes_nothing(tmp_path, credentials_dir):
+    filing = YouTrackWorkItemProvider.file_credentials(tmp_path, _youtrack_config(), _entry(), dry_run=True)
+
+    assert filing.written is False
+    assert filing.path == credentials.credentials_path()
+    assert not credentials.credentials_path().exists()
+
+
+def test_youtrack_file_credentials_keeps_the_login_already_filed_when_the_answer_has_none(tmp_path, credentials_dir):
+    credentials.upsert_credential("tracker-1", _entry(login="filed-login"))
+
+    filing = YouTrackWorkItemProvider.file_credentials(tmp_path, _youtrack_config(), _entry(), dry_run=True)
+
+    assert filing.login == "filed-login"
+
+
+def test_youtrack_file_credentials_names_the_host_an_instance_is_rebound_from(tmp_path, credentials_dir):
+    credentials.upsert_credential("tracker-1", _entry(base_url="https://old.example.com"))
+
+    filing = YouTrackWorkItemProvider.file_credentials(tmp_path, _youtrack_config(), _entry(), dry_run=True)
+
+    assert filing.previous_base_url == "https://old.example.com"
+
+
+def test_youtrack_file_credentials_names_no_previous_host_for_the_same_host(tmp_path, credentials_dir):
+    credentials.upsert_credential("tracker-1", _entry())
+
+    filing = YouTrackWorkItemProvider.file_credentials(tmp_path, _youtrack_config(), _entry(), dry_run=False)
+
+    assert filing.previous_base_url is None
+
+
+def test_youtrack_file_credentials_turns_a_credentials_error_into_a_work_item_error(tmp_path, credentials_dir):
+    credentials_dir.mkdir()
+    (credentials_dir / "credentials.yml").write_text("{ not: [valid", encoding="utf-8")
+
+    with pytest.raises(workitems.WorkItemError):
+        YouTrackWorkItemProvider.file_credentials(tmp_path, _youtrack_config(), _entry(), dry_run=False)

@@ -143,6 +143,24 @@ class CredentialsStatus:
     tracker: str
 
 
+@dataclass
+class CredentialsFiling:
+    """What `file_credentials()` bound (or, in a dry run, would bind): the
+    credentials file `path`, the token `source` description (never the token),
+    the tracker `instance` name, its `base_url`, the `login` kept or given,
+    the host the instance was bound to before when this rebinds it, and whether
+    the file was `written`.
+    """
+
+    path: object
+    source: str
+    instance: str
+    base_url: str
+    login: str | None
+    previous_base_url: str | None
+    written: bool
+
+
 class WorkItemProvider(abc.ABC):
     """A work-item tracker: items (epics/stories/bugs/tasks) grouped under
     optional milestones. Failures are always a `WorkItemError` subclass, never
@@ -174,10 +192,26 @@ class WorkItemProvider(abc.ABC):
         """
         return None
 
+    takes_credentials = False  # whether a setup answers file may carry credentials for this provider
+
+    @classmethod
+    def check_credentials_writable(cls, project_root):
+        """Raise `WorkItemValidationError` if the local credentials cannot be
+        written to (a file that fails to load). The default has none.
+        """
+
+    @classmethod
+    def file_credentials(cls, project_root, work_items_config, entry, *, dry_run):
+        """File `entry` (the answers' credentials) for the configured tracker and
+        return a `CredentialsFiling`; nothing is written in a `dry_run`. Raises
+        `WorkItemError` if writing fails. Only for a provider with `takes_credentials`.
+        """
+        raise WorkItemValidationError("this work-item provider takes no credentials")
+
     @classmethod
     def propose_mappings(cls, project_root, work_items_config):
         """A proposal of the tracker's type/state/priority mappings (a dict, see
-        the youtrack implementation). The default has no tracker to read from and
+        the implementation that has a tracker). The default has no tracker to read from and
         raises `WorkItemValidationError`.
         """
         raise WorkItemValidationError("work_items.provider: there is no tracker to read mappings from")

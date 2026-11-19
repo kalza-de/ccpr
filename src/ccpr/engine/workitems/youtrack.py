@@ -26,6 +26,7 @@ by design, narrowed by sending only the changed delta.
 See docs/adr/0002-work-items-and-conditional-gate-passes.md.
 """
 
+import dataclasses
 import re
 from datetime import date, datetime, time, timezone
 from urllib.parse import quote, urlsplit
@@ -38,6 +39,7 @@ from ...schema.workitem import OPEN_STATES, TERMINAL_STATES, Milestone, Sprint, 
 from . import http as workitems_http
 from .sprints import next_sprint_name
 from .provider import (
+    CredentialsFiling,
     CredentialsStatus,
     HealthStatus,
     Item,
@@ -146,6 +148,31 @@ def _build_reverse_map(value_map):
         for tracker_value in _tracker_values(mapped_value):
             reverse[tracker_value] = ccpr_value
     return reverse
+
+
+def _rebound_from(youtrack, new_base_url, project_root):
+    """The host an existing instance entry is bound to when this write binds it to
+    another one, else `None` (a new entry, or the same host).
+    """
+    try:
+        filed = credentials.filed_instance_base_url(youtrack.instance, project_root=project_root)
+    except CredentialsError:
+        return None
+    if filed is None:
+        return None
+    try:
+        same = credentials.normalize_base_url(filed) == credentials.normalize_base_url(new_base_url)
+    except ValueError:
+        same = filed == new_base_url
+    return None if same else filed
+
+
+def _filed_login(youtrack, project_root):
+    """The login already filed for the tracker, which a write without one keeps; `None` if there is none."""
+    try:
+        return credentials.resolve_login(youtrack.instance, project_root=project_root)
+    except CredentialsError:
+        return None
 
 
 def _unexpected_shape(what):
@@ -342,6 +369,35 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         if entry is not None:
             return credentials.entry_insecure_http_warning(instance, entry, target)
         return credentials.insecure_http_warning(instance, project_root=project_root)
+
+    takes_credentials = True
+
+    @classmethod
+    def check_credentials_writable(cls, project_root):
+        _, error = credentials.load_credentials_file(project_root=project_root)
+        if error is not None:
+            raise WorkItemValidationError(error)
+
+    @classmethod
+    def file_credentials(cls, project_root, work_items_config, entry, *, dry_run):
+        youtrack = work_items_config.youtrack
+        path = credentials.credentials_path()
+        filing = CredentialsFiling(
+            path=path,
+            source=credentials.describe_credential_source(entry),
+            instance=youtrack.instance,
+            base_url=entry.base_url,
+            login=entry.login or _filed_login(youtrack, project_root),
+            previous_base_url=_rebound_from(youtrack, entry.base_url, project_root),
+            written=False,
+        )
+        if dry_run:
+            return filing
+        try:
+            written_path = credentials.upsert_credential(youtrack.instance, entry, project_root=project_root)
+        except CredentialsError as exc:
+            raise WorkItemError(str(exc)) from exc
+        return dataclasses.replace(filing, path=written_path, written=True)
 
     @classmethod
     def propose_mappings(cls, project_root, work_items_config):
