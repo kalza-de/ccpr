@@ -19,6 +19,7 @@ from ccpr.paths import data_root  # noqa: E402
 from ccpr.resolver import resolve  # noqa: E402
 
 GIT_MV = "git mv .ccpr-local .ccpr-custom"
+MV = "mv .ccpr-local .ccpr-custom"
 
 
 def _legacy_project(tmp_path):
@@ -69,6 +70,23 @@ def test_the_git_mv_of_the_message_makes_the_commands_work_again(tmp_path):
     assert (project_root / ".ccpr-custom" / "recipes" / ".gitkeep").is_file()
     assert not (project_root / ".ccpr-local").exists()
     assert run_ccpr(project_root, "runs", "start", "bugfix").returncode == 0
+
+
+def test_the_mv_of_the_message_moves_a_directory_git_does_not_track(tmp_path):
+    project_root = make_project(tmp_path)
+    (project_root / ".ccpr-local" / "recipes").mkdir(parents=True)
+    (project_root / ".ccpr-local" / "recipes" / ".gitkeep").write_text("", encoding="utf-8")
+    refused = run_ccpr(project_root, "status")
+
+    assert refused.returncode == 1
+    assert f"`{MV}`" in refused.stderr
+    assert f"or `{MV}` if git does not track it" in refused.stderr
+    moved = subprocess.run(shlex.split(MV), cwd=project_root, capture_output=True, text=True)
+
+    assert moved.returncode == 0, moved.stderr
+    assert (project_root / ".ccpr-custom" / "recipes" / ".gitkeep").is_file()
+    assert not (project_root / ".ccpr-local").exists()
+    assert run_ccpr(project_root, "status").returncode == 0
 
 
 def test_a_project_with_only_the_new_directory_is_not_refused(tmp_path):

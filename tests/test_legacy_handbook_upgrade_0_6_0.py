@@ -76,6 +76,9 @@ def test_the_section_exists_and_says_ccpr_moves_nothing_itself_but_names_the_com
 def test_the_old_directory_is_refused_by_recipe_commands_check_and_init_with_the_git_mv_of_the_handbook(tmp_path):
     assert _says(f"Rename the directory with `{GIT_MV}`.")
     assert _says(
+        "A directory git does not track is moved with `mv .ccpr-local .ccpr-custom`, and the message names both."
+    )
+    assert _says(
         "While `.ccpr-local/` exists, every command that loads the project's recipes, `ccpr check` and `ccpr init` "
         "stop with exit `1` and name this command, and `init` creates nothing."
     )
@@ -90,6 +93,12 @@ def test_the_old_directory_is_refused_by_recipe_commands_check_and_init_with_the
         assert f"`{GIT_MV}`" in result.stdout + result.stderr, command
     assert not (project_root / ".ccpr-custom").exists()
     assert git(project_root, "status", "--porcelain") == ""
+    untracked_root = make_project(tmp_path / "untracked")
+    _legacy_local(untracked_root)
+    untracked = run_ccpr(untracked_root, "status")
+    assert untracked.returncode == 1
+    assert f"`{GIT_MV}`" in untracked.stderr
+    assert "`mv .ccpr-local .ccpr-custom`" in untracked.stderr
 
 
 def test_with_both_directories_the_message_asks_for_a_move_of_the_files_and_the_removal(tmp_path):

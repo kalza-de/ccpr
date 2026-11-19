@@ -29,7 +29,7 @@ def legacy_local_dir_message(project_root):
         )
     return (
         f"{LEGACY_LOCAL_DIR} is the old name of the project's own recipes and phases, ccpr reads {CUSTOM_DIR} now "
-        f"-- run `git mv {LEGACY_LOCAL_DIR} {CUSTOM_DIR}`"
+        f"-- run `git mv {LEGACY_LOCAL_DIR} {CUSTOM_DIR}`, or `mv {LEGACY_LOCAL_DIR} {CUSTOM_DIR}` if git does not track it"
     )
 
 
