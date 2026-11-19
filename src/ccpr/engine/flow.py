@@ -28,7 +28,7 @@ from pathlib import Path
 
 from ..schema.run import Decision
 from ..text_safety import sanitize_for_terminal
-from . import artifact_paths, gitops, readonly, runs, worktrees
+from . import artifact_paths, gitops, legacy_outputs, readonly, runs, worktrees
 
 _REPEAT_OPTIONS = ("next-iteration", "phase-complete")
 DISCARD_SPRINT = "discard-sprint"  # offered besides `_REPEAT_OPTIONS` while the run has a sprint branch
@@ -296,6 +296,7 @@ def _commit_step_outputs(entry, project_root, run_state, step_id):
     the step. Committing first keeps a crash harmless: the step is then simply
     not recorded, and `step done` run again finds nothing left to commit.
     """
+    legacy_outputs.refuse_legacy_outputs(project_root, phase_outputs(entry, run_state))
     outputs = _declared_outputs(entry, run_state, step_id)
     problems = [problem for output in outputs if (problem := _output_problem(project_root, output))]
     if problems:
@@ -321,6 +322,7 @@ def phase_output_problems(entry, project_root, run_state):
 
 def require_usable_phase_outputs(entry, project_root, run_state):
     """Raise `IllegalTransitionError` naming the unusable declared outputs, if any."""
+    legacy_outputs.refuse_legacy_outputs(project_root, phase_outputs(entry, run_state))
     problems = phase_output_problems(entry, project_root, run_state)
     if problems:
         raise IllegalTransitionError(

@@ -45,7 +45,7 @@ from ..schema.regulatory import RegulatoryPack
 from ..schema.run import Decision, LastGate
 from ..schema.workitem import OPEN_STATES as _OPEN_WORKITEM_STATES
 from ..text_safety import sanitize_for_terminal
-from . import artifact_paths, flow, gitops, inbox, landing, readonly, runs, workitems, worktrees
+from . import artifact_paths, flow, gitops, inbox, landing, legacy_outputs, readonly, runs, workitems, worktrees
 from .commandrun import DEFAULT_COMMAND_TIMEOUT_SECONDS, CommandNotRunError, run_command_line
 
 _MAX_ARTIFACT_READ_SIZE = 1024 * 1024  # 1 MiB
@@ -301,6 +301,10 @@ def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, ru
         return CriterionResult(criterion_id, "artifact", "pending", detail=detail, judge=fallback_judge)
 
     display_path = artifact_paths.substitute_placeholders(criterion.path, run_state)
+
+    legacy_message = legacy_outputs.legacy_outputs_message(project_root, [display_path])
+    if legacy_message is not None:
+        return CriterionResult(criterion_id, "artifact", "error", detail=legacy_message)
 
     full_path, escape_issue = artifact_paths.resolve_project_path(project_root, display_path)
     if escape_issue:
