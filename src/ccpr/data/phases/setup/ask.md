@@ -104,7 +104,11 @@ Ask about, in one focused round rather than one message per field:
    `project_key`) answer needs `project_type`.
 6. **Test/lint commands** -- confirm or correct `detect`'s
    suggestions; ask outright if it found none for this project's
-   languages.
+   languages. For each `command_gaps` entry of `detect`, do not offer the
+   suggestion for confirmation: name the command and its reason, and ask
+   outright for a command to use or whether to leave that command out.
+   `ccpr config write` does not check a command the human gives, so a
+   corrected command is not checked again.
 7. **Permission mode** -- the Claude Code permission mode for this
    project, for you only: `no change` (the default; Claude Code's own
    default mode stays), `accept edits` (`acceptEdits`) or `auto`

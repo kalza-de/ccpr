@@ -47,11 +47,7 @@ such rule is tied to the stated point it rests on and ends with
 `(planned)`, because nothing in the project backs it yet. This paragraph overrides the `## Facts` section of the list
 below: the file then has no `## Facts` section, not even an empty one.
 
-**The file.** `docs/project/stack.md` is not recreated from scratch. Leave out rules on how an
-agent behaves under ccpr's guards or limits (for example 'Bash denied
-unexpectedly: drop the path word'). They are not knowledge about the
-project's code: they belong in ccpr's shipped agent definitions, or they
-are a ccpr defect to report, not a rule to draft. An
+**The file.** `docs/project/stack.md` is not recreated from scratch. An
 existing `## Stated` section is kept verbatim, byte for byte; `## Facts` and
 `## Agent Rules` are written around it. Otherwise create it with the
 heading `# Stack` and the sections:
@@ -64,6 +60,12 @@ heading `# Stack` and the sections:
   order, each a DRAFT of the rules that agent gets. Each rule is one short
   line, concrete, and either a stable idiom or tied to a fact above, or,
   without code, tied to a stated point:
+  Leave out rules on how an agent behaves under ccpr's guards or limits (for
+  example 'Bash denied unexpectedly: drop the path word'). They are not
+  knowledge about the project's code: they belong in ccpr's shipped agent
+  definitions, or they are a ccpr defect. Do not draft such a rule: name it in
+  your result, so that the orchestrator files it as a work item for ccpr (you
+  write only `docs/project/stack.md`).
   - `senior-developer`: idioms and pitfalls of this stack to write and test code in it.
   - `code-reviewer`: what to check in a diff of this stack.
   - `qa-tester`: test tooling, conventions, how tests are run and named.
