@@ -27,7 +27,8 @@ dod:
       decisions` section records as left unfixed on the human's explicit
       answer, with the reason verbatim, counts as resolved. A Critical
       finding that breaks a Must rule of the constitution is never
-      resolved that way.
+      resolved that way. A Critical finding that breaks a baseline rule
+      (`B<n>`) is never resolved that way either.
   - type: review
     by: qa-tester
     check: >-
@@ -52,7 +53,8 @@ the branch `run/<run-id>` (the session stays in the main checkout):
   diff against the item's acceptance criteria and scope.
 - `review` (shared with `bugfix`): `code-reviewer` reviews the run's
   review range, `senior-developer` addresses findings, a fresh
-  `code-reviewer` re-checks, including the project constitution.
+  `code-reviewer` re-checks, including the baseline rules and the project
+  constitution.
 - `retro` (shared): reflection and instincts.
 - `landing` (shared): `ccpr runs land` brings the integration branch into
   the run branch; a conflict is resolved by `senior-developer` and reviewed

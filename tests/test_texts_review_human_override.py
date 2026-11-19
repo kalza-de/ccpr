@@ -83,8 +83,8 @@ MANIFEST_CLAIMS = [
     "change. The orchestrator hands the fresh judge the whole report, that section included, and says so. A "
     "Critical finding without such a record that the diff still shows is unresolved. A Critical finding that breaks a Must rule of the constitution is never overruled: it stays "
     "unresolved for `exit[1]` and `exit[2]` while the diff shows it, whatever the report records.",
-    "The orchestrator then offers a Critical finding that does not break a Must rule of the constitution to the "
-    "human for overruling, as `review.md` says; otherwise it has `senior-developer` fix the finding test-first in "
+    "The orchestrator then offers a Critical finding that does not break a baseline rule or a Must rule of the "
+    "constitution to the human for overruling, as `review.md` says; otherwise it has `senior-developer` fix the finding test-first in "
     "follow-up commits outside any step. The report is not rewritten, except that an overrule is appended under "
     "`### Human decisions`, and `ccpr gate` runs again with fresh judges.",
 ]

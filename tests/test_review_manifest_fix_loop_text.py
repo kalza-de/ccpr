@@ -46,7 +46,7 @@ def test_loop_says_step_runs_once_before_first_gate_attempt() -> None:
 def test_loop_says_failed_gate_only_counts_and_step_done_refuses() -> None:
     loop = _loop()
     assert "unresolved Critical finding (`exit[1]`)" in loop
-    assert "broken Must rule (`exit[2]`)" in loop
+    assert "broken baseline or Must rule (`exit[2]`)" in loop
     assert "only counts the attempt" in loop
     assert "`step done` refuses the step again" in loop
 
@@ -54,8 +54,8 @@ def test_loop_says_failed_gate_only_counts_and_step_done_refuses() -> None:
 def test_loop_offers_overrule_first_else_fix_outside_any_step_and_report_not_rewritten() -> None:
     loop = _loop()
     assert (
-        "The orchestrator then offers a Critical finding that does not break a Must rule "
-        "of the constitution to the human for overruling" in loop
+        "The orchestrator then offers a Critical finding that does not break a baseline rule "
+        "or a Must rule of the constitution to the human for overruling" in loop
     )
     assert "otherwise it has `senior-developer` fix the finding" in loop
     assert "test-first in follow-up commits outside any step" in loop

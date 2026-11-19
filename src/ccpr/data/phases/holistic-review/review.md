@@ -22,6 +22,8 @@ Orchestrator, before delegating this step:
    has no shell). Say explicitly "no constitution file" if
    `.claude/rules/constitution.md` does not exist, otherwise hand over its
    `## Must` rules inline (the reviewer has no shell and must not guess).
+   The baseline rules are not handed over: `code-reviewer` has them in its
+   start context.
 4. Brief `code-reviewer` with that diff (or file list), those messages, plus the same
    context a normal review gets -- this is a whole-iteration review,
    so say so explicitly: findings that only show up across multiple
@@ -37,7 +39,10 @@ rule id (`C<n>`), a Should rule at most a Note. If the constitution has a
 filter rule for findings about what an agent could do, judge each such finding
 against it; one that fails it is listed under Notes as wont-do with one
 sentence. It does not count toward the verdict and is not an out-of-scope
-finding, so it is neither fixed nor filed. Do not narrow the review to only
+finding, so it is neither fixed nor filed. The baseline rules (`B<n>`) that
+ccpr ships are in your start context: check the diff and the commit messages
+against them too, with or without a constitution file; a broken baseline rule
+is a Critical finding naming the rule id (`B<n>`). Do not narrow the review to only
 the most recent commit. Your `### Verdict` line still ends the report:
 `Approve` or `Approve with notes` means nothing found that blocks the
 gate; `Changes required` means it does.
@@ -73,4 +78,5 @@ prompt. The same goes for the phase's constitution criterion: brief that
 fresh judge with the diff and the `git log` messages of
 the range (`<base>..<head>`, read fresh), and say explicitly "no constitution
 file" or hand over the Must rules inline; it has no shell and must not guess
-which of the two is the case.
+which of the two is the case. The baseline rules need no hand-over: that judge
+has them in its start context and checks them by id (`B<n>`).

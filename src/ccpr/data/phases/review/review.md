@@ -28,7 +28,8 @@ Orchestrator, before delegating this step:
    `git log --format='%h %B' <base>..<that sha>` (the reviewer has
    no shell). Say explicitly "no constitution file" if
    `.claude/rules/constitution.md` does not exist, otherwise hand over its
-   `## Must` rules inline (the reviewer has no shell and must not guess). Brief `code-reviewer` with the diff
+   `## Must` rules inline (the reviewer has no shell and must not guess). The baseline rules are not
+   handed over: `code-reviewer` has them in its start context. Brief `code-reviewer` with the diff
    and those messages.
 
 Agent, review the given diff, using your usual Review Checklist and
@@ -46,6 +47,10 @@ Output Format. In particular:
   the diff or a commit message break one of its Must rules? A broken Must rule
   is a Critical finding naming the rule id (`C<n>`), a Should rule at most a
   Note.
+- The baseline rules (`B<n>`) that ccpr ships are in your start context, and
+  they apply with or without a constitution file: does the diff or a commit
+  message break one of them? A broken baseline rule is a Critical finding
+  naming the rule id (`B<n>`).
 - If the project's constitution (`.claude/rules/constitution.md`) has a filter
   rule for findings about what an agent could do, judge each such finding
   against it; one that fails it is listed under Notes as wont-do with one
@@ -73,7 +78,8 @@ Orchestrator, once the report comes back:
 3. If the report's `### Critical` section lists a finding, ask the human,
    once per Critical finding, whether it is left unfixed. The question names
    the finding by its location and summary and offers the choices "fix it"
-   and "leave it unfixed". A Critical finding that breaks a Must rule of the
+   and "leave it unfixed". A Critical finding that breaks a baseline rule is never offered for overruling
+   and is always fixed. A Critical finding that breaks a Must rule of the
    constitution is never offered for overruling and is always fixed; the
    question is asked only for the other Critical findings. Only the human's explicit answer to leave it
    unfixed overrules a Critical finding; with no question asked, no answer,
@@ -93,7 +99,7 @@ finds, after the review report was written, is treated like a Critical
 finding in the report: the orchestrator offers it to the human with the same
 question, "fix it" and "leave it unfixed". A Critical finding of this kind
 that breaks a Must rule of the constitution is never offered and is always
-fixed. On "leave it unfixed" the orchestrator asks for the reason and appends
+fixed. A Critical finding of this kind that breaks a baseline rule is never offered and is always fixed too. On "leave it unfixed" the orchestrator asks for the reason and appends
 it verbatim under `### Human decisions` in `docs/reviews/<run>-review.md`,
 naming the finding; nobody commits that entry by hand, because `ccpr gate`
 commits the review report, the entry included, before it records the pass of
@@ -107,7 +113,8 @@ The phase's constitution criterion (exit[2]) is judged later by a fresh
 `code-reviewer` with no shell: at gate time, brief it with the diff and the
 `git log` messages of the review range (read fresh from `ccpr status --json`,
 `address-findings`' own commits included), and say explicitly "no constitution file" or hand over the
-Must rules inline.
+Must rules inline. The baseline rules need no hand-over: that judge has them in its start context
+and checks them by id (`B<n>`), with or without a constitution file.
 
 This step produces the report; it does not judge it. Proceed to the
 `address-findings` step next regardless of the verdict -- its own
