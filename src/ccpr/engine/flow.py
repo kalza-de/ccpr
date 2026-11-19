@@ -28,7 +28,7 @@ from pathlib import Path
 
 from ..schema.run import Decision
 from ..text_safety import sanitize_for_terminal
-from . import artifact_paths, gitops, readonly, runs, worktrees
+from . import artifact_paths, gitops, legacy_outputs, readonly, runs, worktrees
 
 _REPEAT_OPTIONS = ("next-iteration", "phase-complete")
 DISCARD_SPRINT = "discard-sprint"  # offered besides `_REPEAT_OPTIONS` while the run has a sprint branch
@@ -232,7 +232,7 @@ def _load_open(resolution, project_root, run_id):
 
 def step_done(resolution, project_root, run_id, step_id):
     """Mark `step_id` done in the current phase."""
-    _resolved, entry, run_state = _load_open(resolution, project_root, run_id)
+    resolved, entry, run_state = _load_open(resolution, project_root, run_id)
 
     if run_state.gate_passed:
         raise IllegalTransitionError(
@@ -243,7 +243,7 @@ def step_done(resolution, project_root, run_id, step_id):
     if step_id in run_state.steps_done:
         raise IllegalTransitionError(f"step {step_id!r} is already done")
 
-    _commit_step_outputs(entry, project_root, run_state, step_id)
+    _commit_step_outputs(entry, project_root, run_state, step_id, recipe_outputs(resolved, run_state))
     return runs.update(
         project_root, run_id, "step-done", f"step: {step_id}", steps_done=[*run_state.steps_done, step_id]
     )
@@ -261,12 +261,20 @@ def _declared_outputs(entry, run_state, step_id):
     return _expanded(declared, run_state)
 
 
+def _entry_declared_outputs(entry):
+    return [*entry.manifest.outputs, *(out for step in entry.steps for out in step.outputs or [])]
+
+
 def phase_outputs(entry, run_state):
     """What the phase produces: its manifest's `outputs:` plus those of its
     steps (a phase document is often declared at only one of the two levels), expanded.
     """
-    declared = [*entry.manifest.outputs, *(out for step in entry.steps for out in step.outputs or [])]
-    return _expanded(declared, run_state)
+    return _expanded(_entry_declared_outputs(entry), run_state)
+
+
+def recipe_outputs(resolved, run_state):
+    """What every phase of the recipe produces, expanded for the run's current phase."""
+    return _expanded([out for entry in resolved.phases for out in _entry_declared_outputs(entry)], run_state)
 
 
 def _output_problem(project_root, output):
@@ -289,13 +297,14 @@ def _output_problem(project_root, output):
     return None
 
 
-def _commit_step_outputs(entry, project_root, run_state, step_id):
+def _commit_step_outputs(entry, project_root, run_state, step_id, declared_in_recipe):
     """Commit the step's declared outputs (and nothing else the human has
     staged) before the step is recorded: the writers of these documents often
     have no shell, and no other command commits them. A missing output refuses
     the step. Committing first keeps a crash harmless: the step is then simply
     not recorded, and `step done` run again finds nothing left to commit.
     """
+    legacy_outputs.refuse_legacy_outputs(project_root, declared_in_recipe)
     outputs = _declared_outputs(entry, run_state, step_id)
     problems = [problem for output in outputs if (problem := _output_problem(project_root, output))]
     if problems:
@@ -319,8 +328,9 @@ def phase_output_problems(entry, project_root, run_state):
     return [problem for output in present if (problem := _output_problem(project_root, output))]
 
 
-def require_usable_phase_outputs(entry, project_root, run_state):
+def require_usable_phase_outputs(entry, project_root, run_state, declared_in_recipe):
     """Raise `IllegalTransitionError` naming the unusable declared outputs, if any."""
+    legacy_outputs.refuse_legacy_outputs(project_root, declared_in_recipe)
     problems = phase_output_problems(entry, project_root, run_state)
     if problems:
         raise IllegalTransitionError(
@@ -328,7 +338,7 @@ def require_usable_phase_outputs(entry, project_root, run_state):
         )
 
 
-def _commit_phase_outputs(entry, project_root, run_state):
+def _commit_phase_outputs(entry, project_root, run_state, declared_in_recipe):
     """Commit the phase's declared outputs that exist (and nothing else the
     human has staged) before its gate pass is recorded: a document edited after
     the phase's last `step done` (evidence the human brought later, the holistic
@@ -341,7 +351,7 @@ def _commit_phase_outputs(entry, project_root, run_state):
     gate with `fresh_head` is the exception: the documents commit then counts as
     a change after the review, so that retry needs a new review.
     """
-    require_usable_phase_outputs(entry, project_root, run_state)
+    require_usable_phase_outputs(entry, project_root, run_state, declared_in_recipe)
     present = _present_phase_outputs(entry, project_root, run_state)
 
     gitops.commit_changes(
@@ -473,7 +483,7 @@ def gate_passed(resolution, project_root, run_id, *, work_items_config=None, las
     if entry.outcomes and run_state.outcome is None:
         raise IllegalTransitionError(f"phase {run_state.phase!r} declares outcomes; record one before passing the gate")
 
-    _commit_phase_outputs(entry, project_root, run_state)
+    _commit_phase_outputs(entry, project_root, run_state, recipe_outputs(resolved, run_state))
     accepted_changes = _accepted_changes_after(entry, project_root, run_state)
 
     target = entry.outcomes[run_state.outcome] if entry.outcomes else "continue"

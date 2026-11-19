@@ -39,7 +39,7 @@ project: they are not asked here and not copied into the file.
    example.
 3. Derive candidates from what exists, and show each with its source path:
    the code and dependency manifests (licences, hosting hints such as
-   Dockerfiles or CI config), `docs/project/stack.md` if
+   Dockerfiles or CI config), `.ccpr-docs/project/stack.md` if
    present, existing ADRs and other documents under `docs/`. A project
    without any of this has no candidates: that is fine, go to step 4. A
    candidate is a suggestion, never a rule yet.

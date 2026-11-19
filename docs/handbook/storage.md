@@ -79,16 +79,16 @@ The layout of the ccpr source tree; the files under `src/ccpr/data/` ship inside
   [Updating ccpr](commands.md#updating-ccpr).
 - **By a recorded recipe version.** The run file also stores `recipe_version`.
   It is only written and displayed, never compared. Editing a recipe under
-  `.ccpr-local/` therefore changes no version and takes effect immediately.
+  `.ccpr-custom/` therefore changes no version and takes effect immediately.
 
 ### Where recipes, phases and agents are loaded from
 
 In this order: the installed package, every path under `recipe_sources` in
-`ccpr.config.yml` (relative to the project root), then `.ccpr-local/` in the
+`ccpr.config.yml` (relative to the project root), then `.ccpr-custom/` in the
 project. A project may add new recipe and phase ids but never redefine an
-existing one. Agents load only from the package's `src/ccpr/data/agents/`; `.ccpr-local/`
+existing one. Agents load only from the package's `src/ccpr/data/agents/`; `.ccpr-custom/`
 can refer to existing agents but cannot add new ones. Put process changes in
-`.ccpr-local/`, never inside the installed package: it is replaced on every
+`.ccpr-custom/`, never inside the installed package: it is replaced on every
 update.
 
 ## B. The project repo
@@ -140,7 +140,7 @@ Work item files have no tamper check; `ccpr check` reports a `ready` item with
 open questions and invalid `depends_on` entries.
 
 **Declared documents.** A step or phase can declare documents under
-`outputs:` (for example `docs/project/discovery.md`). Their writers often
+`outputs:` (for example `.ccpr-docs/project/discovery.md`). Their writers often
 have no shell, so the engine commits them, by explicit path only (anything
 else you staged stays staged):
 
@@ -158,12 +158,12 @@ else you staged stays staged):
 | Path | Content | Written by | Committed by |
 | --- | --- | --- | --- |
 | `ccpr.config.yml` | Project configuration, for example `work_items`, `companion_level`, `commands`, `regulatory`, `recipe_sources`, `project` | `ccpr config write` (main session; subagents are asked not to run it, and a config change fails the gate criterion `unchanged`). Do not write it by hand. | You. `config write` does not commit. In `project-setup` the `commit` step commits it with the setup (`chore: set up ccpr`); if it is still uncommitted when the setup gate passes, the engine commits it as a declared output of the setup phase. |
-| `.ccpr-local/recipes/`, `.ccpr-local/phases/<id>/` | The project's own recipes and phases | You and the main session (a change by a phase with subagents fails the gate criterion `unchanged`) | You. Despite the name this is committed project content. `init` creates `.ccpr-local/recipes/.gitkeep` but does not commit it. |
+| `.ccpr-custom/recipes/`, `.ccpr-custom/phases/<id>/` | The project's own recipes and phases | You and the main session (a change by a phase with subagents fails the gate criterion `unchanged`) | You. Despite the name this is committed project content. `init` creates `.ccpr-custom/recipes/.gitkeep` but does not commit it. |
 | `.claude/settings.json` | Hook registrations and ccpr's permission rules (`deny`, `ask`, `allow`), merged next to the project's own settings | `ccpr init` (idempotent). The `Edit(.claude/settings.json)` deny rule blocks edits in every session, the main session included. | You. `init` does not commit it. |
 | `.claude/rules/constitution.md` | The project's rules: `## Must` and `## Should`, one rule per bullet with a stable id | The main session, after you confirmed each rule | The engine, as a declared output of the `constitution` step |
 | `.claude/rules/<topic>.md` | Other rules for the orchestrator, for example from a retro | The main session | The main session, by explicit path |
 | `.claude/agent-memory/<agent>/MEMORY.md` | An agent's project memory. `specialize` inserts a delimited block of stack rules at the top on first write and replaces it in place on a re-run; the rest belongs to the agent and the retro. | The agent itself (asked to write only its own directory) or the main session | The main session, by explicit path: `specialize`, `retro` (one commit per instinct) and `close-stories`; the setup commit lists the path if anything is still uncommitted |
-| `docs/project/*.md`, `docs/reviews/*.md`, `docs/retros/*.md` | Recipe documents: discovery, concept, architecture, plan, review and retro reports; in the sprint phase also `docs/project/sprint.md` | Agents and the main session | The engine, as declared outputs. Exception: during the sprint build the main session commits `sprint.md` itself after each item (`docs: sprint record for <id>`). |
+| `.ccpr-docs/project/*.md`, `.ccpr-docs/reviews/*.md`, `.ccpr-docs/retros/*.md` | Recipe documents: discovery, concept, architecture, plan, review and retro reports; in the sprint phase also `.ccpr-docs/project/sprint.md` | Agents and the main session | The engine, as declared outputs. Exception: during the sprint build the main session commits `sprint.md` itself after each item (`docs: sprint record for <id>`). |
 | Item build output | Code and tests for one item on branch `item/<id>` | `senior-developer`, in the item worktree | The developer on the item branch. The main session merges with `git merge --no-ff -m "<type>: <title> (<id>)"`. |
 | `.ccpr-state/inbox/incoming/<name>.md` | A finding an agent files | An agent whose instructions let it write files creates a new `*.md` here (asked to create only, not to overwrite). An agent whose instructions say not to write files (a reviewer) reports it and the main session files it. | Not versioned. `ccpr inbox ingest` moves it into `entries/` or `rejected/`. |
 
@@ -303,7 +303,7 @@ Context hooks never block. Who may run which `ccpr` command is in
 `.claude/settings.local.json` of the project and nowhere else.
 
 Everything else in the project is not blocked by a hook. A change to
-`.ccpr-local/`, `ccpr.config.yml` or `.claude/rules/**` by a phase with
+`.ccpr-custom/`, `ccpr.config.yml` or `.claude/rules/**` by a phase with
 subagents is caught by the gate criterion `unchanged`; a run file that differs
 from `HEAD` only warns when it is read. Which role may run which `ccpr` command,
 and that nothing writes to `.git/`, are requests in the agent and step texts.
@@ -311,7 +311,7 @@ and that nothing writes to `.git/`, are requests in the agent and step texts.
 ### Item worktrees
 
 The build step tells the main session not to merge a branch that touches
-`.ccpr-state/`, `.claude/` (except `.claude/agent-memory/`), `.ccpr-local/`,
+`.ccpr-state/`, `.claude/` (except `.claude/agent-memory/`), `.ccpr-custom/`,
 `ccpr.config.yml`, and to ask a human instead. The
 sprint runner stops if a commit that is not an engine commit
 (`chore(ccpr): ...`) changed any of those paths. Agent memory is exempt and
@@ -394,6 +394,20 @@ with no `state_map` entry cannot be written. `ccpr sprint run` needs `open`,
 `in-progress`, `resolved` and `done` and refuses to start naming the missing
 ones. If an entry lists several tracker values, ccpr reads all of them but
 writes only the first.
+
+## Upgrading to 0.6.0
+
+Version 0.6.0 renames the directory of the project's own recipes and phases to `.ccpr-custom/` and moves ccpr's output documents from `docs/` to `.ccpr-docs/`. ccpr moves nothing itself: it refuses and names the commands.
+
+Rename the directory with `git mv .ccpr-local .ccpr-custom`. A directory git does not track is moved with `mv .ccpr-local .ccpr-custom`, and the message names both. While `.ccpr-local/` exists, every command that loads the project's recipes, `ccpr check` and `ccpr init` stop with exit `1` and name this command, and `init` creates nothing. If `.ccpr-custom/` exists as well, the message asks you to move the files of `.ccpr-local/` into it with `git mv` and to remove `.ccpr-local/`.
+
+The output documents of the directories `project`, `reviews`, `retros`, `bugfix` and `releases` move to `.ccpr-docs/<dir>/`. `ccpr step done` and the gate stop with exit `1` while one of them is still under `docs/`; the message lists the files and gives one command per directory, for example `mkdir -p .ccpr-docs/reviews && git mv docs/reviews/<run id>-review.md .ccpr-docs/reviews/`, with `mv` instead of `git mv` for a file git does not track. An `artifact` criterion that checks such a file reports `error` with the same message. A recipe of your own that declares a path under the old `docs/` directories is not checked.
+
+A run started before the upgrade needs no change to its run file: it gets these refusals at its next command, you run the commands the message names, and it goes on. Inbox entries written before the upgrade load as they are.
+
+Only ccpr's own files count: the project documents ccpr writes under `docs/project/`, and in the other four directories the files whose name starts with the id of a run in `.ccpr-state/runs/` followed by a dash. Any other file under `docs/` is yours and stays where it is.
+
+ccpr does not edit `.claude/rules/*.md`; change the lines there that name the old paths yourself.
 
 ## See also
 

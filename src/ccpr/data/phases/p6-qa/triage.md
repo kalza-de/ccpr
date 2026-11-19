@@ -2,9 +2,9 @@
 id: triage
 agent: orchestrator
 inputs:
-  - docs/project/qa.md
+  - .ccpr-docs/project/qa.md
 outputs:
-  - docs/project/qa.md
+  - .ccpr-docs/project/qa.md
 ---
 Turn the findings into bugs and decide with the human which ones block the
 release. Performed by the orchestrator directly; subagents cannot talk to
@@ -28,7 +28,7 @@ the human and must not create or change work items.
    <epic-id>, not release-blocking." Also decide with the human about any
    other item still open under the epic (see the manifest): finish it in
    `fix` or move it out the same way.
-4. Append `## QA Decision` to `docs/project/qa.md`: per finding its bug id
+4. Append `## QA Decision` to `.ccpr-docs/project/qa.md`: per finding its bug id
    and whether it is blocking, with the reason and the human's changes in
    their words, and the verbatim output of
    `ccpr item list --epic <epic-id>` in a fenced block. Moved items no

@@ -2,15 +2,15 @@
 id: assumptions
 agent: business-analyst
 inputs:
-  - docs/project/discovery.md
-  - docs/project/concept.md
+  - .ccpr-docs/project/discovery.md
+  - .ccpr-docs/project/concept.md
 outputs:
-  - docs/project/validation.md
+  - .ccpr-docs/project/validation.md
 constraints:
   - "Only the risky assumptions. Say which ones you left out as low-risk, in one line."
   - "Do not invent evidence or verdicts; this step only lists and plans the tests."
 ---
-Create `docs/project/validation.md` with the heading `# Validation` and a
+Create `.ccpr-docs/project/validation.md` with the heading `# Validation` and a
 `## Assumptions` section. List the critical assumptions the concept rests
 on, grouped as user/market, technical and business. For each one:
 

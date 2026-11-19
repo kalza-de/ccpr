@@ -7,17 +7,17 @@ tags:
 team:
   - security-master
 inputs:
-  - docs/project/concept.md
-  - docs/project/architecture.md
-  - docs/project/ux.md
+  - .ccpr-docs/project/concept.md
+  - .ccpr-docs/project/architecture.md
+  - .ccpr-docs/project/ux.md
 outputs:
-  - docs/project/security.md
+  - .ccpr-docs/project/security.md
 steps:
   - threats
   - controls
 exit:
   - type: artifact
-    path: docs/project/security.md
+    path: .ccpr-docs/project/security.md
     sections:
       - Assets
       - Threat Model
@@ -33,17 +33,17 @@ exit:
     check: >-
       every threat id from the Threat Model appears in `## Threat Coverage`,
       every high or critical threat there has a control or an accepted risk
-      with a reason, the controls fit the architecture in docs/project/architecture.md
+      with a reason, the controls fit the architecture in .ccpr-docs/project/architecture.md
       and are implementable with the chosen stack, and the threat model
       covers the components and interfaces of the architecture and the flows
-      of docs/project/ux.md (if it has a UI)
+      of .ccpr-docs/project/ux.md (if it has a UI)
   - type: manual
-    check: "The human confirmed the accepted risks as written in docs/project/security.md"
+    check: "The human confirmed the accepted risks as written in .ccpr-docs/project/security.md"
 ---
 # Security phase
 
 P3 of a software project, part three: "what can go wrong, and what do we do
-about it?" It produces one document, `docs/project/security.md` -- one per
+about it?" It produces one document, `.ccpr-docs/project/security.md` -- one per
 project, not per run. A follow-up run overwrites it; git keeps the history.
 It comes last in P3 so that it covers the UI flows too.
 

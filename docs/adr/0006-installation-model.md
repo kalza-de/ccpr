@@ -55,6 +55,8 @@ entry, never replaced:
 
 Details, writers and protection per place: [storage](../handbook/storage.md).
 
+*19.11.2026: superseded in part by [ADR 0014](0014-project-file-layout.md): the project's own recipes and phases are in `.ccpr-custom/` now.*
+
 - The checkout stays clean. No agent writes `.ccpr/**`. *Superseded: the state guard that denied it to everyone ([ADR 0001](0001-write-protection-layers.md)) is gone; this is a request now ([ADR 0010](0010-wall-check-request.md)).*
   Because the checkout is never modified inside the project, updating it is
   only a change of the submodule pointer.

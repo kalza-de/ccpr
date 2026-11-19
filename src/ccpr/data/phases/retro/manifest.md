@@ -6,14 +6,14 @@ tags:
 team: []
 inputs: []
 outputs:
-  - docs/retros/{run}-{phase}-{iteration}.md
+  - .ccpr-docs/retros/{run}-{phase}-{iteration}.md
 may_change:
   - .claude/rules/**
 steps:
   - reflect
 exit:
   - type: artifact
-    path: docs/retros/{run}-{phase}-{iteration}.md
+    path: .ccpr-docs/retros/{run}-{phase}-{iteration}.md
     sections:
       - What happened
       - Went well
@@ -59,13 +59,13 @@ one target:
   lines / 25 KB);
 - knowledge for the orchestrator itself goes into
   `.claude/rules/<topic>.md`;
-- a change to the process (a local recipe or phase under `.ccpr-local/`)
+- a change to the process (a local recipe or phase under `.ccpr-custom/`)
   is **not applied**: it changes what the engine enforces, so it is only
   proposed, in the report, for the human to decide. Never ccpr's own
   installed files: they are not project-owned state.
 
 Each applied instinct is its own commit with an `Instinct:` trailer. The
-report `docs/retros/{run}-{phase}-{iteration}.md` lists them under `## Instincts` and the
+report `.ccpr-docs/retros/{run}-{phase}-{iteration}.md` lists them under `## Instincts` and the
 proposals under `## Proposals`; `ccpr step done reflect` commits it last.
 
 ## Exit

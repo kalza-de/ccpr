@@ -182,7 +182,7 @@ def test_land_while_a_merge_is_in_progress_names_how_to_finish_or_give_it_up(tmp
         "ccpr.config.yml",
         ".claude/rules/mine.md",
         ".claude/settings.json",
-        ".ccpr-local/phases/x.md",
+        ".ccpr-custom/phases/x.md",
         ".ccpr-state/x.yml",
         ".ccpr-state/runs/bugfix-0000.md",
     ],

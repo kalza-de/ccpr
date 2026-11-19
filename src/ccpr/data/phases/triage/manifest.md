@@ -7,12 +7,12 @@ team:
   - debugger
 inputs: []
 outputs:
-  - docs/bugfix/{run}-triage.md
+  - .ccpr-docs/bugfix/{run}-triage.md
 steps:
   - reproduce
 exit:
   - type: artifact
-    path: docs/bugfix/{run}-triage.md
+    path: .ccpr-docs/bugfix/{run}-triage.md
     sections:
       - Reproduction
       - Root Cause

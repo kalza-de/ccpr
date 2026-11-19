@@ -27,7 +27,7 @@ def data_root():
 
 
 class UnsafeStatePathError(EngineError):
-    """A ccpr-managed directory (`.ccpr-state/...`, `.ccpr-local/...`) or
+    """A ccpr-managed directory (`.ccpr-state/...`, `.ccpr-custom/...`) or
     a leaf entry in one is a symlink, or a plain file where a directory
     is expected. Also used outside `.ccpr-state`, despite the name.
 
@@ -46,7 +46,7 @@ def verify_dir_chain(root, *parts, create=False):
     symlink at any step. `root` itself is never checked (see
     `verify_state_dir()`, which documents the rationale and `create`
     semantics). Generic form for managed directories outside
-    `.ccpr-state`, e.g. `ccpr.install.layout`'s `.ccpr-local/...`.
+    `.ccpr-state`, e.g. `ccpr.install.layout`'s `.ccpr-custom/...`.
     """
     root = Path(root)
     target = root.joinpath(*parts)

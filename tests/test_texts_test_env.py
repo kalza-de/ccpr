@@ -81,7 +81,7 @@ SECTIONS["ensure-body"] = (
         ("The run id is `ccpr status --json`'s `run` field.", None),
         ("Take the command to check: `commands.tests` of `ccpr config show --json`.", None),
         (
-            "A P4 run without one takes the `tests` command proposed in `## Setup` of `docs/project/plan.md`.",
+            "A P4 run without one takes the `tests` command proposed in `## Setup` of `.ccpr-docs/project/plan.md`.",
             None,
         ),
         ("Run it from the repository root.", None),
@@ -118,7 +118,7 @@ SECTIONS["ensure-body"] = (
         ("and the step finishes.", None),
         (
             "Set up: layout, test runner and one real smoke test that runs and passes, for the stack of "
-            "`docs/project/architecture.md` when the project has it.",
+            "`.ccpr-docs/project/architecture.md` when the project has it.",
             None,
         ),
         ("Do not rely on an empty suite.", None),
@@ -132,7 +132,7 @@ SECTIONS["ensure-body"] = (
             None,
         ),
         (
-            "Write the record file `docs/test-env/<run>-test-env.md` in the main checkout, also for a run with a "
+            "Write the record file `.ccpr-docs/test-env/<run>-test-env.md` in the main checkout, also for a run with a "
             "worktree.",
             f"{STRUCTURE}::test_the_test_env_container_declares_the_record_file_and_no_exit_criterion",
         ),
@@ -157,7 +157,7 @@ SECTIONS["configure"] = (
     None,
     [
         (
-            "docs/test-env/{run}-test-env.md",
+            ".ccpr-docs/test-env/{run}-test-env.md",
             f"{STRUCTURE}::test_the_test_env_container_declares_the_record_file_and_no_exit_criterion",
         ),
         (
@@ -170,13 +170,13 @@ SECTIONS["configure"] = (
             f"{STRUCTURE}::test_ensure_is_devops_work_and_configure_is_the_orchestrators",
         ),
         (
-            "Read the record file `docs/test-env/<run>-test-env.md` (the run id is `ccpr status --json`'s `run` field) "
+            "Read the record file `.ccpr-docs/test-env/<run>-test-env.md` (the run id is `ccpr status --json`'s `run` field) "
             "and `ccpr config show --json`.",
             None,
         ),
         (
             "The commands to compare are the record's `## Commands` and, in a P4 run, the `commands` proposed in "
-            "`## Setup` of `docs/project/plan.md`.",
+            "`## Setup` of `.ccpr-docs/project/plan.md`.",
             None,
         ),
         (
@@ -239,7 +239,7 @@ SECTIONS["p4-setup"] = (
             "record its exit code. Every command you ran must exit 0; the `test-env/ensure` step runs `tests`.",
             None,
         ),
-        ("Then add to `docs/project/plan.md`:", None),
+        ("Then add to `.ccpr-docs/project/plan.md`:", None),
         (
             "`## Setup`: what you set up and where, and the PROPOSED `commands` for `ccpr.config.yml` as a name -> "
             "command list. `tests` is always in the map; add `lint` etc. where they exist. Give the exit code each "
@@ -286,7 +286,7 @@ SECTIONS["p4-create-items"] = (
             P4_WALK,
         ),
         (
-            "Append `## Plan Decision` to `docs/project/plan.md`: what the human changed against the proposals (in "
+            "Append `## Plan Decision` to `.ccpr-docs/project/plan.md`: what the human changed against the proposals (in "
             "their words), the verbatim output of `ccpr item list --epic <epic-id>` and of `ccpr config show`, each in "
             "a fenced block, so a reviewer without Bash can check them. Keep `## Open Questions` (add it with "
             '"none" if empty).',
@@ -372,7 +372,7 @@ SECTIONS["test-env-manifest"] = (
             "`implement`).",
             f"{STRUCTURE}::test_the_bugfix_fix_phase_checks_the_test_environment_before_implement",
         ),
-        ("The record file `docs/test-env/{run}-test-env.md` is written by `ensure`.", None),
+        ("The record file `.ccpr-docs/test-env/{run}-test-env.md` is written by `ensure`.", None),
     ],
 )
 
@@ -410,7 +410,7 @@ SECTIONS["fix-implement"] = (
     [
         (
             "The `test-env/ensure` step before this one has checked that the tests can run; its record is "
-            "`docs/test-env/<run>-test-env.md`.",
+            "`.ccpr-docs/test-env/<run>-test-env.md`.",
             f"{STRUCTURE}::test_the_bugfix_fix_phase_checks_the_test_environment_before_implement",
         ),
         ("Do not set up a test runner here.", None),
@@ -492,7 +492,7 @@ SECTIONS["handbook-bugfix-fix"] = (
             "test_cli_engine_bugfix_recipe.py::test_bugfix_recipe_fix_phase_command_criterion_failing_blocks_progress",
         ),
         ("When there is nothing to change, you are asked nothing.", None),
-        ("The record is `docs/test-env/<run>-test-env.md`.", None),
+        ("The record is `.ccpr-docs/test-env/<run>-test-env.md`.", None),
         (
             "A run started before the upgrade is offered the two steps as its remaining steps, also when `implement` "
             "is done.",
@@ -576,10 +576,10 @@ SECTIONS["handbook-project-p4"] = (
             "write`.",
             None,
         ),
-        ("The record is `docs/test-env/<run>-test-env.md`.", None),
+        ("The record is `.ccpr-docs/test-env/<run>-test-env.md`.", None),
         (
             "The orchestrator shows you the backlog proposal. After your confirmation it creates the items under the "
-            "epic and records the decision in `docs/project/plan.md`. A retro closes the phase.",
+            "epic and records the decision in `.ccpr-docs/project/plan.md`. A retro closes the phase.",
             None,
         ),
         (

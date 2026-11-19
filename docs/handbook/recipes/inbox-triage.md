@@ -78,7 +78,7 @@ A resolved entry is final; see [commands](../commands.md#ccpr-inbox-resolve).
    nothing waiting in `incoming/`; it names the open ids and the number
    waiting) and a manual one, your confirmation that every decision was yours.
    The orchestrator asks you; see [`ccpr gate`](../commands.md#ccpr-gate).
-3. `retro` runs and writes `docs/retros/<run>-retro-0.md` with the
+3. `retro` runs and writes `.ccpr-docs/retros/<run>-retro-0.md` with the
    sections `What happened`, `Went well`, `Went wrong`, `Instincts` and
    `Proposals`. `ccpr step done reflect` commits it.
 4. The definition of done repeats the `inbox` check. A passing gate closes
@@ -92,7 +92,7 @@ entry: read it back with `ccpr inbox --all --json` (`reference` or `reason`).
 - Every entry resolved, one commit each (files: [storage](../storage.md)),
   plus what the targets above created: work items, instinct commits, rule
   commits.
-- The retro report under `docs/retros/`. Process changes it finds are only
+- The retro report under `.ccpr-docs/retros/`. Process changes it finds are only
   proposed there, never applied; you decide.
 
 ## Pitfalls

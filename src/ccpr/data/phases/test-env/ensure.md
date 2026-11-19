@@ -3,7 +3,7 @@ id: ensure
 agent: devops
 inputs: []
 outputs:
-  - docs/test-env/{run}-test-env.md
+  - .ccpr-docs/test-env/{run}-test-env.md
 constraints:
   - "Do not edit ccpr.config.yml: propose the `tests` command (and a `setup` command if the environment needs one) in the record file; the `configure` step applies them with the human."
   - "Each proposed command runs without a shell: a single program with arguments, from the repository root. No `&&`, `;`, pipes, redirects, `cd` or `VAR=value` prefixes; if more is needed, wrap it in a Makefile target or a script (`make test`, `./scripts/test.sh`)."
@@ -16,7 +16,7 @@ cannot. The run id is `ccpr status --json`'s `run` field.
 
 1. Take the command to check: `commands.tests` of `ccpr config show --json`.
    A P4 run without one takes the `tests` command proposed in `## Setup` of
-   `docs/project/plan.md`.
+   `.ccpr-docs/project/plan.md`.
 2. Run it from the repository root. In a run with a worktree (`ccpr status
    --json` has a `worktree` field) run it there, in a subshell,
    `(cd <worktree> && <tests command>)`, so the session stays in the main
@@ -37,13 +37,13 @@ cannot. The run id is `ccpr status --json`'s `run` field.
      **present, red before the fix** with the summary of the output, and the
      step finishes.
 4. Set up: layout, test runner and one real smoke test that runs and passes,
-   for the stack of `docs/project/architecture.md` when the project has it.
+   for the stack of `.ccpr-docs/project/architecture.md` when the project has it.
    Do not rely on an empty suite. Touch only what testing needs (runner,
    its configuration, the smoke test), nothing else. Run the proposed
    `tests` command exactly as you will propose it, from the repository root
    (in the worktree for a run with one), and record its exit code. It must
    exit 0.
-5. Write the record file `docs/test-env/<run>-test-env.md` in the main
+5. Write the record file `.ccpr-docs/test-env/<run>-test-env.md` in the main
    checkout, also for a run with a worktree. Headings and content:
    - `## Status`: exactly one of `present`, `present, red before the fix` or
      `set up`.

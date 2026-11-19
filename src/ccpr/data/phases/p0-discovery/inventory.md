@@ -2,7 +2,7 @@
 id: inventory
 agent: orchestrator
 outputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 constraints:
   - "Read only: list work items with `ccpr item list --json`, never change or create any here."
 ---
@@ -18,11 +18,11 @@ Determine the starting situation. Performed by the orchestrator directly.
    the repo root (list with Bash `ls` or `git ls-files`; then Read enough to say what each covers): file
    names containing discovery, concept, vision, requirements, PRD, brief
    or similar, and a README that describes purpose or goals. Skip
-   `docs/project/discovery.md` itself and ccpr's own files: leave out
-   `.ccpr-local/`, `.ccpr-state/` and `.claude/` explicitly: the listing shows them, so leave them out when reading it. A
-   document under `docs/project/` that an earlier run wrote is listed, and
+   `.ccpr-docs/project/discovery.md` itself and ccpr's own files: leave out
+   `.ccpr-custom/`, `.ccpr-state/` and `.claude/` explicitly: the listing shows them, so leave them out when reading it. A
+   document under `.ccpr-docs/project/` that an earlier run wrote is listed, and
    marked "from an earlier run". Do not import or convert anything.
-4. Create `docs/project/discovery.md` with the heading `# Discovery` and
+4. Create `.ccpr-docs/project/discovery.md` with the heading `# Discovery` and
    a `## Starting Point` section that says which situation applies
    (greenfield, existing code, existing work items, or a mix), lists
    each document found with its path and one line on what it covers

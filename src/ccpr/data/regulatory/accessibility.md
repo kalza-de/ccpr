@@ -7,7 +7,7 @@ criteria:
       type: review
       by: qa-tester
       check: >-
-        docs/project/ux.md `## Accessibility` names WCAG 2.2 AA as target and
+        .ccpr-docs/project/ux.md `## Accessibility` names WCAG 2.2 AA as target and
         covers per screen: keyboard operation, visible focus, accessible
         names/labels, contrast in light and dark mode, no information by colour
         alone, reflow at 320 px, error identification. Deviations are listed as
@@ -17,7 +17,7 @@ criteria:
       type: review
       by: ux-designer
       check: >-
-        UI changed by the diff meets the points of docs/project/ux.md
+        UI changed by the diff meets the points of .ccpr-docs/project/ux.md
         `## Accessibility` (WCAG 2.2 AA) or the deviation is documented there.
         Passes when the diff changes no UI.
   - tags: [qa]
@@ -25,7 +25,7 @@ criteria:
       type: review
       by: ux-designer
       check: >-
-        docs/project/qa.md shows an automated accessibility check (e.g. axe) in
+        .ccpr-docs/project/qa.md shows an automated accessibility check (e.g. axe) in
         light and dark mode and a keyboard-only walkthrough of the main flows,
         with findings and severity.
   - tags: [qa]

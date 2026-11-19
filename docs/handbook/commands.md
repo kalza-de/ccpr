@@ -186,7 +186,7 @@ configuration questions (that is the `project-setup` recipe). In order:
    and the submodule by hand, then run `init` again). A file it cannot read or
    parse yields no finding here. Then an existing `ccpr.config.yml` is checked;
    see the paragraph after this list.
-3. Creates `.ccpr-local/recipes/`, `.ccpr-state/runs/` and
+3. Creates `.ccpr-custom/recipes/`, `.ccpr-state/runs/` and
    `.ccpr-state/inbox/incoming/` (with `.gitkeep`) and the `.gitignore` files
    under `.ccpr-state/`; commits the new `.ccpr-state` files as
    `chore(ccpr): init state directories`.
@@ -255,7 +255,7 @@ conflict.
 
 Exit: `0` ok, `1` a step or the self-test failed, `2` no project root. Only the
 `.ccpr-state` scaffolding is committed; `.claude/settings.json`, `.gitignore`,
-`.gitattributes` and `.ccpr-local/` are left for you.
+`.gitattributes` and `.ccpr-custom/` are left for you.
 
 ### `ccpr check`
 
@@ -273,7 +273,7 @@ be in its own `team`).
   `based_on` copies as warnings) and work-item cross-checks (parent not an epic,
   unknown milestone or sprint, duplicates, a `ready` item with open questions,
   `depends_on` problems; `files` provider only). The resolver also checks the
-  project's `.ccpr-local/` (its recipes and phases) and each directory named in
+  project's `.ccpr-custom/` (its recipes and phases) and each directory named in
   `recipe_sources` of `ccpr.config.yml`: an error in their files is reported,
   but the files are not counted in `N file(s) checked`.
 - **Paths:** exactly those files, or every `.md` under a directory; resolver and
@@ -687,7 +687,7 @@ project's `ccpr_version` is refused with exit `4` at `runs start`, and a
 ccpr older than the version an open run started under is refused with exit `4`
 by every command that acts on that run. Install the newer tag again, or end
 the run with [`runs abandon`](#ccpr-runs-abandon). A change to a project recipe
-under `.ccpr-local/` is not a version change (`recipe_version` is recorded,
+under `.ccpr-custom/` is not a version change (`recipe_version` is recorded,
 never compared).
 
 ### `ccpr runs land`
@@ -717,7 +717,7 @@ git is busy in the main checkout.
   command exits `0`, changes nothing and prints `nothing to land: run <run id> has no worktree`; `--json` prints
   `merged` false, with `worktree`, `branch` and `integration_branch` set to `null`.
 - The branch diff may change nothing under `.ccpr-state/`, under `.claude/` apart from `.claude/agent-memory/`, under
-  `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit (a subject `chore(ccpr): ...` is no excuse, because the
+  `.ccpr-custom/` and not `ccpr.config.yml`, neither in a commit (a subject `chore(ccpr): ...` is no excuse, because the
   engine never commits on a run branch; a rename lists both its old and its new path) nor in the resolution of a merge;
   the message lists each `<short sha> <path>`. The check runs again after the merge, and a resolution that touches a
   protected path is refused with the merge commit left on the branch; the message names the `git reset --keep` that
@@ -884,8 +884,8 @@ tree its subject lives in:
   `.claude/agent-memory/` does not count), the integration branch has no change outside `.ccpr-state/` that the run
   branch lacks, no merge is in progress in the worktree and the branch diff holds no protected path, the checks of
   [`ccpr runs land`](#ccpr-runs-land). A commit on the integration branch that changes only `.ccpr-state/`, a review
-  report `docs/reviews/<run>-review.md`, a triage note `docs/bugfix/<run>-triage.md`, a retro `docs/retros/<run>-*.md`
-  or the agents' memory does not count as a change the run branch lacks; any other path in it does.
+  report `.ccpr-docs/reviews/<run>-review.md`, a triage note `.ccpr-docs/bugfix/<run>-triage.md`, a retro `.ccpr-docs/retros/<run>-*.md`,
+  a test environment record `.ccpr-docs/test-env/<run>-test-env.md` or the agents' memory does not count as a change the run branch lacks; any other path in it does.
   Otherwise it fails with the cause and the way out; for a moved integration
   branch the detail says to run `ccpr runs land`, then the gate again. If git cannot tell, the result is an `error`.
   It passes for a run without a worktree, with the detail `run <run id> has no worktree, so there is nothing to land`.
@@ -946,7 +946,7 @@ close, the worktree is still cleaned up and the error says what was done to the 
 #### The default `unchanged` check and `may_change`
 
 A phase with a non-empty effective team gets an `unchanged` criterion
-implicitly over `.ccpr-local/`, `ccpr.config.yml` and `.claude/rules/**`
+implicitly over `.ccpr-custom/`, `ccpr.config.yml` and `.claude/rules/**`
 (a `read_only` phase is the same check over the whole project). A phase that
 legitimately writes one of them lists it under `may_change:` in its
 `manifest.md`:
@@ -987,7 +987,7 @@ may_change:
   The recorded trees are kept reachable by refs under `refs/ccpr/baselines/<run>/`
   inside the git dir (so `git gc --prune` cannot remove them) until the run ends.
 - Files ignored by git are invisible to the check, so a project that
-  git-ignores e.g. `.ccpr-local/` gets no protection for it.
+  git-ignores e.g. `.ccpr-custom/` gets no protection for it.
 - If git cannot do the comparison (for example an unknown base commit), the
   criterion is an `error`, never a `pass`.
 

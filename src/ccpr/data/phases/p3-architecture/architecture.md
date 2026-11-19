@@ -2,17 +2,17 @@
 id: architecture
 agent: system-architekt
 inputs:
-  - docs/project/discovery.md
-  - docs/project/concept.md
-  - docs/project/validation.md
+  - .ccpr-docs/project/discovery.md
+  - .ccpr-docs/project/concept.md
+  - .ccpr-docs/project/validation.md
 outputs:
-  - docs/project/architecture.md
+  - .ccpr-docs/project/architecture.md
 constraints:
   - "Read the Starting Point in discovery.md first. If code exists, describe it and extend it; do not redesign from scratch."
   - "Do not invent requirements or numbers. Anything unknown goes into Open Questions."
   - "Add only your sections; the `## Infrastructure` section belongs to the next step."
 ---
-Create `docs/project/architecture.md` with the heading `# Architecture`
+Create `.ccpr-docs/project/architecture.md` with the heading `# Architecture`
 and these sections:
 
 - `## Stack`: languages, frameworks, storage; a reason for each choice.

@@ -27,7 +27,7 @@ from _cli_engine_test_helpers import (
 import yaml
 from ccpr.schema.frontmatter import extract_frontmatter
 
-DISCOVERY = "docs/project/discovery.md"
+DISCOVERY = ".ccpr-docs/project/discovery.md"
 DISCOVERY_SECTIONS = [
     "Starting Point",
     "Problem",
@@ -127,7 +127,7 @@ def test_software_project_no_go_outcome_ends_the_run_as_rejected(tmp_path):
 
 # --- P1: concept ---------------------------------------------------------
 
-CONCEPT = "docs/project/concept.md"
+CONCEPT = ".ccpr-docs/project/concept.md"
 CONCEPT_SECTIONS = ["Features", "User Journeys", "Out of Scope", "Business Case", "Open Questions", "Scope Decision"]
 P1_STEPS = ["features", "business-case", "scope"]
 
@@ -280,7 +280,7 @@ def test_software_project_full_flow_closes_at_the_dod_and_refuses_it_while_a_doc
 
 # --- P2: validation ------------------------------------------------------
 
-VALIDATION = "docs/project/validation.md"
+VALIDATION = ".ccpr-docs/project/validation.md"
 VALIDATION_SECTIONS = ["Assumptions", "Technical Checks", "Evidence", "Verdict", "Decision"]
 P2_STEPS = ["assumptions", "technical-check", "evidence", "verdict"]
 
@@ -354,7 +354,7 @@ def test_software_project_p2_stop_outcome_ends_the_run_as_rejected(tmp_path):
 
 # --- P3: architecture, ux, security -------------------------------------
 
-ARCHITECTURE = "docs/project/architecture.md"
+ARCHITECTURE = ".ccpr-docs/project/architecture.md"
 ARCHITECTURE_SECTIONS = [
     "Stack",
     "Components",
@@ -367,12 +367,12 @@ ARCHITECTURE_SECTIONS = [
     "Open Questions",
 ]
 P3_ARCHITECTURE_STEPS = ["architecture", "infrastructure", "specialize/ask", "specialize/facts", "specialize/apply"]
-STACK = "docs/project/stack.md"
+STACK = ".ccpr-docs/project/stack.md"
 STACK_SECTIONS = ["Facts", "Agent Rules"]
-UX = "docs/project/ux.md"
+UX = ".ccpr-docs/project/ux.md"
 UX_SECTIONS = ["Decision", "User Flows", "Screens", "Accessibility", "Dark Mode"]
 P3_UX_STEPS = ["need", "design"]
-SECURITY = "docs/project/security.md"
+SECURITY = ".ccpr-docs/project/security.md"
 SECURITY_SECTIONS = [
     "Assets",
     "Threat Model",
@@ -469,7 +469,7 @@ def _walk_p3_from_architecture(project_root):
 
 # --- P4: planning ---------------------------------------------------------
 
-PLAN = "docs/project/plan.md"
+PLAN = ".ccpr-docs/project/plan.md"
 PLAN_SECTIONS = ["Backlog", "Order", "Setup", "Plan Decision", "Open Questions"]
 P4_STEPS = ["backlog", "setup", "test-env/ensure", "test-env/configure", "create-items", "retro/reflect"]
 
@@ -478,7 +478,7 @@ RETRO_SECTIONS = ["What happened", "Went well", "Went wrong", "Instincts", "Prop
 
 
 def _retro_path(status):
-    return f"docs/retros/{status['run']}-{status['phase']}-{status['iteration']}.md"
+    return f".ccpr-docs/retros/{status['run']}-{status['phase']}-{status['iteration']}.md"
 
 
 def _write_retro(project_root):
@@ -558,7 +558,7 @@ def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
 
 # --- P5: sprint -----------------------------------------------------------
 
-SPRINT = "docs/project/sprint.md"
+SPRINT = ".ccpr-docs/project/sprint.md"
 SPRINT_SECTIONS = ["Sprint Goal", "Proposal", "Items", "Implementation", "Review", "Sprint Decision", "Open Questions"]
 P5_STEPS = ["plan", "start", "build", "close-stories", "retro/reflect", "holistic-review/review"]
 
@@ -600,7 +600,7 @@ def _write_holistic_report(project_root):
     else:
         head_ref, base = "HEAD", status["iteration_base"]
     head = _git_out(project_root, "rev-parse", head_ref)
-    path = project_root / f"docs/reviews/{status['run']}-{status['phase']}-{status['iteration']}.md"
+    path = project_root / f".ccpr-docs/reviews/{status['run']}-{status['phase']}-{status['iteration']}.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     sections = "\n\n".join(f"### {s}\n\ncontent." for s in ("Critical", "Important", "Notes", "Verdict"))
     path.write_text(
@@ -778,7 +778,7 @@ def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_rep
     assert after["phase"] == "p5-sprint"
     assert after["iteration"] == before["iteration"] + 1
     assert after["iteration_base"] != before["iteration_base"]
-    old_report = project_root / f"docs/reviews/{before['run']}-p5-sprint-{before['iteration']}.md"
+    old_report = project_root / f".ccpr-docs/reviews/{before['run']}-p5-sprint-{before['iteration']}.md"
     assert old_report.is_file()
     _steps_done(project_root, P5_STEPS)
     gate = json.loads(run_ccpr(project_root, "gate", "--non-interactive", "--json").stdout)
@@ -789,7 +789,7 @@ def test_software_project_p5_next_iteration_starts_a_new_sprint_with_its_own_rep
 
 # --- P6: quality assurance -----------------------------------------------
 
-QA = "docs/project/qa.md"
+QA = ".ccpr-docs/project/qa.md"
 QA_SECTIONS = ["Test Plan", "Results", "Findings", "Fixes", "QA Decision", "Open Questions"]
 P6_STEPS = ["plan", "test", "triage", "fix", "close-fixes", "retro/reflect", "holistic-review/review"]
 

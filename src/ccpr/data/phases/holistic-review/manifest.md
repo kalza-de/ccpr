@@ -7,12 +7,12 @@ team:
   - code-reviewer
 inputs: []
 outputs:
-  - docs/reviews/{run}-{phase}-{iteration}.md
+  - .ccpr-docs/reviews/{run}-{phase}-{iteration}.md
 steps:
   - review
 exit:
   - type: artifact
-    path: docs/reviews/{run}-{phase}-{iteration}.md
+    path: .ccpr-docs/reviews/{run}-{phase}-{iteration}.md
     sections:
       - Critical
       - Important
@@ -128,7 +128,7 @@ put.
 
 ## The report path: `{run}`/`{phase}`/`{iteration}` placeholders
 
-`docs/reviews/{run}-{phase}-{iteration}.md` is a path template, not a
+`.ccpr-docs/reviews/{run}-{phase}-{iteration}.md` is a path template, not a
 literal path -- `ccpr gate` substitutes the three placeholders
 with the run currently being judged right before resolving exit[0]'s
 `path`, so one manifest works for every run and every iteration

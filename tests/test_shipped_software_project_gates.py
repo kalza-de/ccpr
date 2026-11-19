@@ -21,8 +21,8 @@ from ccpr.resolver import resolve
 from ccpr.schema.criteria import ArtifactCriterion, SprintBranchCriterion
 
 
-RETRO_PATH = "docs/retros/{run}-{phase}-{iteration}.md"
-REVIEW_PATH = "docs/reviews/{run}-{phase}-{iteration}.md"
+RETRO_PATH = ".ccpr-docs/retros/{run}-{phase}-{iteration}.md"
+REVIEW_PATH = ".ccpr-docs/reviews/{run}-{phase}-{iteration}.md"
 
 
 @pytest.fixture(scope="module")
@@ -73,20 +73,20 @@ def _gate(shipped_phases, phase_id, project):
 
 
 MISSING_SECTION_CASES = [
-    ("p0-discovery", "docs/project/discovery.md", "Alternatives"),
-    ("p0-discovery", "docs/project/discovery.md", "Decision"),
-    ("p1-concept", "docs/project/concept.md", "Scope Decision"),
-    ("p2-validation", "docs/project/validation.md", "Evidence"),
-    ("p3-architecture", "docs/project/architecture.md", "Test Strategy"),
-    ("p3-architecture", "docs/project/stack.md", "Agent Rules"),
-    ("p3-ux", "docs/project/ux.md", "Dark Mode"),
-    ("p3-security", "docs/project/security.md", "Accepted Risks"),
-    ("p3-security", "docs/project/security.md", "Threat Coverage"),
-    ("p4-planning", "docs/project/plan.md", "Plan Decision"),
+    ("p0-discovery", ".ccpr-docs/project/discovery.md", "Alternatives"),
+    ("p0-discovery", ".ccpr-docs/project/discovery.md", "Decision"),
+    ("p1-concept", ".ccpr-docs/project/concept.md", "Scope Decision"),
+    ("p2-validation", ".ccpr-docs/project/validation.md", "Evidence"),
+    ("p3-architecture", ".ccpr-docs/project/architecture.md", "Test Strategy"),
+    ("p3-architecture", ".ccpr-docs/project/stack.md", "Agent Rules"),
+    ("p3-ux", ".ccpr-docs/project/ux.md", "Dark Mode"),
+    ("p3-security", ".ccpr-docs/project/security.md", "Accepted Risks"),
+    ("p3-security", ".ccpr-docs/project/security.md", "Threat Coverage"),
+    ("p4-planning", ".ccpr-docs/project/plan.md", "Plan Decision"),
     ("p4-planning", RETRO_PATH, "Instincts"),
-    ("p5-sprint", "docs/project/sprint.md", "Sprint Decision"),
+    ("p5-sprint", ".ccpr-docs/project/sprint.md", "Sprint Decision"),
     ("p5-sprint", RETRO_PATH, "Instincts"),
-    ("p6-qa", "docs/project/qa.md", "QA Decision"),
+    ("p6-qa", ".ccpr-docs/project/qa.md", "QA Decision"),
     ("p6-qa", RETRO_PATH, "Instincts"),
 ]
 

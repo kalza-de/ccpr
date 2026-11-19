@@ -81,7 +81,7 @@ TEXT_CLAIMS = [
     (RECIPE, "and the automatic close writes the state only."),
     (RECIPE, "- **No work item for the run itself.** `work_item.mode: none`:"),
     (RECIPE, "the items it closes are its output, not its subject."),
-    (RECIPE, "`backlog-apply` writes `docs/reviews/<run>-backlog.md`, named by run id."),
+    (RECIPE, "`backlog-apply` writes `.ccpr-docs/reviews/<run>-backlog.md`, named by run id."),
     (RECIPE, "It has one row per item with the verdict, the evidence, the previous state and the action"),
     (RECIPE, "every automatic close can be read and undone with `ccpr item set --state`."),
     (
@@ -693,7 +693,7 @@ TEXT_CLAIMS = [
         "Right after each write, record in `verdicts.md` the item, the field, the previous value, the new value and the result;",
     ),
     (ASSIGN, "an answer that leaves the items unchanged is recorded too."),
-    (REPORT, "Write `docs/reviews/<run>-backlog.md` (the run id is `ccpr status --json`'s `run` field)."),
+    (REPORT, "Write `.ccpr-docs/reviews/<run>-backlog.md` (the run id is `ccpr status --json`'s `run` field)."),
     (REPORT, "Performed by the orchestrator directly."),
     (REPORT, "Take the verdicts from `verdicts.md` as `close-clear` does;"),
     (REPORT, "if the file is gone, stop and tell the human as step 1 of `close-clear` says."),
@@ -1063,12 +1063,12 @@ def test_backlog_apply_gate_needs_the_report_and_the_humans_confirmation(backlog
     apply = _phase(backlog_review, "backlog-apply")
     artifact, manual = apply.manifest.exit
 
-    assert (artifact.type, artifact.path) == ("artifact", "docs/reviews/{run}-backlog.md")
+    assert (artifact.type, artifact.path) == ("artifact", ".ccpr-docs/reviews/{run}-backlog.md")
     assert manual.type == "manual"
     assert (
         manual.check == "The human confirmed that every collected item was decided by them, or that none was collected"
     )
-    assert list(apply.manifest.outputs) == ["docs/reviews/{run}-backlog.md"]
+    assert list(apply.manifest.outputs) == [".ccpr-docs/reviews/{run}-backlog.md"]
 
 
 def test_only_the_report_step_writes_a_project_file_and_it_writes_the_declared_output(backlog_review):
@@ -1080,7 +1080,7 @@ def test_only_the_report_step_writes_a_project_file_and_it_writes_the_declared_o
     }
 
     assert {key: value for key, value in written.items() if value} == {
-        ("backlog-apply", "report"): ["docs/reviews/{run}-backlog.md"]
+        ("backlog-apply", "report"): [".ccpr-docs/reviews/{run}-backlog.md"]
     }
 
 

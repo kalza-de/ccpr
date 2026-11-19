@@ -2,15 +2,15 @@
 id: business-case
 agent: business-analyst
 inputs:
-  - docs/project/discovery.md
-  - docs/project/concept.md
+  - .ccpr-docs/project/discovery.md
+  - .ccpr-docs/project/concept.md
 outputs:
-  - docs/project/concept.md
+  - .ccpr-docs/project/concept.md
 constraints:
   - "Add only the `## Business Case` section; leave the other sections untouched, except adding questions to Open Questions."
   - "No invented numbers. Where a figure is unknown, name it as an assumption or an open question."
 ---
-Add a `## Business Case` section to `docs/project/concept.md`. Keep it
+Add a `## Business Case` section to `.ccpr-docs/project/concept.md`. Keep it
 short; it replaces a full business model plus financial plan.
 
 - **Value** -- what the project is worth and to whom.

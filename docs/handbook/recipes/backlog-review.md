@@ -46,7 +46,7 @@ The recipe has three phases: `backlog-check`, `backlog-apply` and `retro`.
 | `close-clear` | Closes the clear items: those that are not epics first, then the epics. | Nothing |
 | `walk-through` | Goes through the collected items with you, one at a time, the items that are not epics first, then the epics, and carries out your answer. Besides closing or leaving an item, you can leave it open and have a note appended. It then offers the remaining points of each `PARTLY` item as a note. An item whose answer `verdicts.md` already records is not shown or asked again. | Decide each item |
 | `assign` | Finds the open items without an epic, under a closed epic, without a milestone and in a released milestone, and asks you one question per case, and per group for an epic case. It writes an epic or a milestone only on your answer. | Decide each case |
-| `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |
+| `report` | Writes `.ccpr-docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |
 | `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |
 
 In the walk-through, an epic is shown with the current states of its children. If the listing of its children fails, you see its message and are asked to repair it, and the orchestrator runs the listing again after the repair. The question on that epic comes only after the listing succeeds. If you decline to repair it, the epic stays unchanged and `verdicts.md` records that.
@@ -118,15 +118,15 @@ If either listing fails, the orchestrator tells you its message and writes nothi
 ## How it ends
 
 1. The `backlog-check` gate has only the `read-only` check: it fails if the working tree changed during the phase.
-2. The `backlog-apply` gate has two criteria: the report `docs/reviews/<run>-backlog.md` must exist, and a manual one, your confirmation that you decided every collected item, or that none was collected. The orchestrator asks you; see [`ccpr gate`](../commands.md#ccpr-gate).
-3. `retro` writes `docs/retros/<run>-retro-0.md`.
+2. The `backlog-apply` gate has two criteria: the report `.ccpr-docs/reviews/<run>-backlog.md` must exist, and a manual one, your confirmation that you decided every collected item, or that none was collected. The orchestrator asks you; see [`ccpr gate`](../commands.md#ccpr-gate).
+3. `retro` writes `.ccpr-docs/retros/<run>-retro-0.md`.
 
 ## What it leaves behind
 
 - The closed items, each in its new state.
-- The report `docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`. A row `left open, note appended` marks a note the walk-through wrote; undo it by editing the item body and removing the appended entry, the last dated line, for example with `ccpr item set <id> --body-file <file>`. An item with more than one recorded action shows the last one that wrote a state or a note; `no write, already <state>` and `no write, state could not be read` never replace an earlier write. An item that was not checked a second time has `none` in place of the second verdict.
+- The report `.ccpr-docs/reviews/<run>-backlog.md`: one row per item with the verdict, the evidence, the previous state and the action. Read it to see every automatic close and the state the item had before it, as in `closed as done, was resolved`, and undo one with `ccpr item set <id> --state <old state>`. A row `left open, note appended` marks a note the walk-through wrote; undo it by editing the item body and removing the appended entry, the last dated line, for example with `ccpr item set <id> --body-file <file>`. An item with more than one recorded action shows the last one that wrote a state or a note; `no write, already <state>` and `no write, state could not be read` never replace an earlier write. An item that was not checked a second time has `none` in place of the second verdict.
 - The four sections of the report for the epic and milestone cases: `## Without an epic`, `## Under a closed epic`, `## Without a milestone` and `## In a released milestone`. Each has one row per item with its previous value and the action, `set to <value>, was <previous>`, `left unchanged` or `not offered`. An empty case says `none`. The previous value of a `left unchanged` row is the value the item had when `assign` listed it. A case that was not offered still has one row per item, with the action `not offered`, next to the sentence that says why, and the previous value of such a row is the value the item had when `assign` listed it. `left unchanged` is only for an answer that left the items unchanged. Undo a `set to` row with `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`, and with `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.
-- The retro report under `docs/retros/`.
+- The retro report under `.ccpr-docs/retros/`.
 
 ## Pitfalls
 

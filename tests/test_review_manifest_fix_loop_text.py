@@ -95,4 +95,4 @@ def test_manifest_declares_the_review_report_as_an_output() -> None:
     """`ccpr gate` commits the `### Human decisions` entry in the review report, which rests on it being a declared output."""
     front_matter = MANIFEST.read_text(encoding="utf-8").split("\n---\n", 1)[0].removeprefix("---\n")
     outputs = yaml.safe_load(front_matter)["outputs"]
-    assert "docs/reviews/{run}-review.md" in outputs
+    assert ".ccpr-docs/reviews/{run}-review.md" in outputs

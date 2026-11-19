@@ -2,17 +2,17 @@
 id: controls
 agent: security-master
 inputs:
-  - docs/project/architecture.md
-  - docs/project/security.md
+  - .ccpr-docs/project/architecture.md
+  - .ccpr-docs/project/security.md
 outputs:
-  - docs/project/security.md
+  - .ccpr-docs/project/security.md
 constraints:
   - "Add only your sections; keep `## Assets` and `## Threat Model` untouched."
   - "Controls must be implementable with the stack in architecture.md."
   - "Never accept a risk on the human's behalf: propose it, with the reason, for the human to confirm."
   - "Do not invent answers. Unknowns go into `## Open Questions`."
 ---
-Add these sections to `docs/project/security.md`:
+Add these sections to `.ccpr-docs/project/security.md`:
 
 - `## Authentication`: how identities are established.
 - `## Authorization`: who may do what, and where it is enforced.

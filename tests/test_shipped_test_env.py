@@ -12,7 +12,7 @@ from ccpr.schema.document import load_markdown_document
 from ccpr.schema.phase import PhaseManifest
 
 PHASES_DIR = data_root() / "phases"
-RECORD_FILE = "docs/test-env/{run}-test-env.md"
+RECORD_FILE = ".ccpr-docs/test-env/{run}-test-env.md"
 
 
 @pytest.fixture(scope="module")

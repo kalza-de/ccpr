@@ -16,7 +16,7 @@ project file. Nothing has committed it yet.
      are not committed.
    - `.gitignore`: carries the managed block that ignores those agent
      copies.
-   - `.ccpr-local`: the project's own recipes and phases, tracked in the
+   - `.ccpr-custom`: the project's own recipes and phases, tracked in the
      repository.
    - `.claude/agent-memory`: the agents' project memory, tracked project
      content (never ignored). `specialize/apply` commits the stack rules it
@@ -35,7 +35,7 @@ project file. Nothing has committed it yet.
    - `git commit -m "chore: set up ccpr" -- <paths>`
 
    with `<paths>` drawn from `ccpr.config.yml`,
-   `.claude/settings.json`, `.gitignore`, `.ccpr-local`,
+   `.claude/settings.json`, `.gitignore`, `.ccpr-custom`,
    `.claude/agent-memory`. A path that is not in the status is left out.
 4. Do not commit anything under `.ccpr-state`: nothing under it needs your
    commit, the engine has already committed everything it wrote.

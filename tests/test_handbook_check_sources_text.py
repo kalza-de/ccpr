@@ -11,7 +11,7 @@ COMMANDS_HANDBOOK = Path(__file__).resolve().parent.parent / "docs" / "handbook"
 BULLET_START = "- **No paths:**"
 
 PINNED_PHRASES = [
-    "The resolver also checks the project's `.ccpr-local/`",
+    "The resolver also checks the project's `.ccpr-custom/`",
     "(its recipes and phases)",
     "and each directory named in `recipe_sources` of `ccpr.config.yml`:",
     "an error in their files is reported,",

@@ -2,9 +2,9 @@
 id: close-stories
 agent: orchestrator
 inputs:
-  - docs/project/sprint.md
+  - .ccpr-docs/project/sprint.md
 outputs:
-  - docs/project/sprint.md
+  - .ccpr-docs/project/sprint.md
 ---
 Close the sprint with the human. Performed by the orchestrator directly; the
 states of the tracker are the source of truth for the gate. `done` is set by
@@ -47,7 +47,7 @@ states of the tracker are the source of truth for the gate. `done` is set by
    backlog: `ccpr item set <id> --clear-sprint`. Keep its state and its
    questions: the next sprint plan reads them. A parked item's branch
    `item/<id>` and its worktree stay as they are.
-6. Append `## Sprint Decision` to `docs/project/sprint.md`: what was done
+6. Append `## Sprint Decision` to `.ccpr-docs/project/sprint.md`: what was done
    and what returned to the backlog, with the reason for each, the
    human's changes in their words, and the verbatim output of
    `ccpr item list --epic <epic-id> --sprint "<name>"` in a fenced block.
@@ -56,6 +56,6 @@ states of the tracker are the source of truth for the gate. `done` is set by
 7. Commit what the agents learned during the sprint (this step stays interactive): `git status` lists changes
    under `.claude/agent-memory/`; commit each by explicit path
    (`git add -- <path>`, then `git commit -m "docs: agent memory" -- <path>`).
-8. Do not commit `docs/project/sprint.md`: `ccpr step done close-stories`
+8. Do not commit `.ccpr-docs/project/sprint.md`: `ccpr step done close-stories`
    does. The sprint list and the tracker state files of the `files` provider
    are not yours to commit either: the engine commits them itself, at once.

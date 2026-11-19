@@ -1,4 +1,4 @@
-"""`ccpr check` (no paths) also reports errors from the project's `.ccpr-local/`
+"""`ccpr check` (no paths) also reports errors from the project's `.ccpr-custom/`
 and from the directories named in `recipe_sources`, and does not count their
 files in `N file(s) checked`. Each test works in a throwaway git project that
 is also the working directory.
@@ -46,13 +46,13 @@ def test_check_reports_an_invalid_recipe_in_a_recipe_sources_directory(project, 
 
 
 def test_check_reports_an_invalid_recipe_in_the_project_ccpr_local(project, capsys):
-    _write(project, ".ccpr-local/recipes/broken.md", INVALID_RECIPE)
+    _write(project, ".ccpr-custom/recipes/broken.md", INVALID_RECIPE)
 
     exit_code = cli.main(["check"])
 
     out = capsys.readouterr().out
     assert exit_code == 1
-    assert f"{project}/.ccpr-local/recipes/broken.md: title: missing required field" in out.splitlines()
+    assert f"{project}/.ccpr-custom/recipes/broken.md: title: missing required field" in out.splitlines()
 
 
 def test_check_does_not_count_the_files_of_ccpr_local_and_recipe_sources(project, capsys):
@@ -60,7 +60,7 @@ def test_check_does_not_count_the_files_of_ccpr_local_and_recipe_sources(project
     baseline = _checked_count(capsys.readouterr().out)
     _write(project, "ccpr.config.yml", CONFIG_WITH_SHARED_SOURCE)
     _write(project, "shared/recipes/broken.md", INVALID_RECIPE)
-    _write(project, ".ccpr-local/recipes/broken.md", INVALID_RECIPE)
+    _write(project, ".ccpr-custom/recipes/broken.md", INVALID_RECIPE)
 
     cli.main(["check"])
 
@@ -74,7 +74,7 @@ def test_check_help_names_ccpr_local_and_recipe_sources_and_the_count_rule(capsy
 
     help_text = " ".join(capsys.readouterr().out.split())
     assert stop.value.code == 0
-    assert "`.ccpr-local`" in help_text
+    assert "`.ccpr-custom`" in help_text
     assert "`recipe_sources`" in help_text
     assert "not counted" in help_text
 
@@ -103,10 +103,10 @@ def test_check_help_names_the_directory_of_the_work_item_files_and_the_files_pro
 
 
 def test_check_reports_an_invalid_phase_manifest_in_the_project_ccpr_local(project, capsys):
-    _write(project, ".ccpr-local/phases/broken/manifest.md", INVALID_PHASE_MANIFEST)
+    _write(project, ".ccpr-custom/phases/broken/manifest.md", INVALID_PHASE_MANIFEST)
 
     exit_code = cli.main(["check"])
 
     out = capsys.readouterr().out
     assert exit_code == 1
-    assert f"{project}/.ccpr-local/phases/broken/manifest.md: title: missing required field" in out.splitlines()
+    assert f"{project}/.ccpr-custom/phases/broken/manifest.md: title: missing required field" in out.splitlines()

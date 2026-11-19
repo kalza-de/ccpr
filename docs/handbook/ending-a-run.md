@@ -212,7 +212,7 @@ the sprint branch (on another branch or a detached HEAD; the message gives
 `git checkout sprint/<name>`, then decide again), is dirty (uncommitted agent memory under `.claude/agent-memory/` counts here, and the message names the files), git is busy, or the base branch is not merged into the
 sprint branch (`git merge --no-ff refs/heads/<base>`; `close-stories` does that, and the
 `sprint-branch` gate criterion fails until it is done). Merging the base into the
-sprint branch brings any change the base has made to `.ccpr-local/` or
+sprint branch brings any change the base has made to `.ccpr-custom/` or
 `ccpr.config.yml` into the sprint, and the default `unchanged` gate criterion,
 which compares those paths with the phase start (only `.claude/rules/**` is
 excluded by the sprint phase's `may_change`), then reports them as changed. Otherwise it records the
@@ -388,7 +388,7 @@ writes nothing, and neither does a `handoff:` outcome.
   inside code fences.
 - It then appends the close note as `ccpr item note` does (`- <today>: <text>`, under a new `## Notes` heading when the
   last heading is a managed section): `Closed by run <run id>: definition of done passed; review report
-  docs/reviews/<run id>-review.md.` The review report clause is left out when that file does not exist in the project.
+  .ccpr-docs/reviews/<run id>-review.md.` The review report clause is left out when that file does not exist in the project.
 - The item is read again before that write, as `ccpr item note` does, up to three attempts: if its body changed in the
   meantime, the ticking and the note are built from the fresh text, so a concurrent edit stays, and a box added
   concurrently is ticked as well. A change that lands after the last read and before the write can still be lost.
@@ -487,7 +487,7 @@ write.
 | the sprint worktree <path> does not exist -- a human must restore it | The sprint worktree is gone, at the start or after a session | Restore the sprint worktree on the sprint branch by hand, then start again |
 | the main checkout is on '<branch>', not on the sprint's base branch '<base>' | A start for a sprint in its own worktree found the main checkout on another branch than the run's `sprint_base`. Nothing was started. | Check out the base branch |
 | run '<run>' has its sprint in a worktree but records no sprint_base | The run file of a sprint in its own worktree lacks `sprint_base`. Nothing was started. | Look at the run file; a human decides |
-| a session changed protected paths (<paths>); a human must look | A non-engine commit touched `.ccpr-state/`, `.claude/` (not agent memory), `.ccpr-local/`, `ccpr.config.yml`, merged-in commits included | `git log -- <path>`, decide. Only a human changes these. |
+| a session changed protected paths (<paths>); a human must look | A non-engine commit touched `.ccpr-state/`, `.claude/` (not agent memory), `.ccpr-custom/`, `ccpr.config.yml`, merged-in commits included | `git log -- <path>`, decide. Only a human changes these. |
 | a session changed protected paths in the sprint worktree (<paths>); a human must look | The same for a commit on the sprint branch, where no commit counts as the engine's own because the engine commits only on the main checkout's branch | `git -C <sprint worktree> log -- <path>`, decide. Only a human changes these. |
 | a session of this run is still running (pid <pid>, item <id>) | A start found a marker whose process group is alive: a session of an earlier runner (killed) still runs. Nothing was started or changed. | Wait for it or stop it, then start again |
 | a previous session ended uncleanly and its re-check failed: <reason>; marker: <path> | A start found a marker whose session is gone, and the checks over `head_before..HEAD` (the reasons above and below) failed. Nothing was started; the marker stays. | Dirty or busy checkout: fix it and start again; the re-check runs again and passes, so do not remove the marker. Protected paths or done without a merge: after a human looked at the commits, remove the marker file by hand and start again |

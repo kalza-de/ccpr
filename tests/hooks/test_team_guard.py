@@ -2,7 +2,7 @@
 
 Runs `ccpr hook team-guard` as a subprocess (see tests/hooks/helpers.py)
 against real temp git projects, wired the same way `ccpr init` wires a
-consuming project: `.ccpr-local/recipes/` + `.ccpr-local/phases/`
+consuming project: `.ccpr-custom/recipes/` + `.ccpr-custom/phases/`
 fixture files, a run started via `ccpr.engine.runs.start()`, and a
 session bound to it via `ccpr.engine.session.bind()`. The data root is
 always this repo's own `src/ccpr/data`, so every fixture

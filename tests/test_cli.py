@@ -228,8 +228,8 @@ def test_help_flag_on_a_subcommand_group_lists_its_subcommands_and_exits_zero(gr
 def test_resolver_errors_find_ccpr_local_in_a_checkout_that_is_not_a_submodule(tmp_path):
     from ccpr.cli import _resolver_issues
 
-    (tmp_path / ".ccpr-local" / "playbooks").mkdir(parents=True)
+    (tmp_path / ".ccpr-custom" / "playbooks").mkdir(parents=True)
 
     errors, _ = _resolver_issues(tmp_path)
 
-    assert [e.file for e in errors] == [str(tmp_path / ".ccpr-local" / "playbooks")]
+    assert [e.file for e in errors] == [str(tmp_path / ".ccpr-custom" / "playbooks")]

@@ -27,7 +27,7 @@ prefilled, and the human answers once.
 - In `project-setup`, the prefill is what `ccpr config detect` found (the
   output of the setup phase's `detect` step). A point detection knows
   nothing about is shown as empty.
-- In `p3-architecture`, the prefill is what `docs/project/architecture.md`
+- In `p3-architecture`, the prefill is what `.ccpr-docs/project/architecture.md`
   states (its `## Stack`, `## Decisions`, `## Test Strategy` and
   `## Infrastructure`). A point it does not state is shown as empty.
 
@@ -37,7 +37,7 @@ answer and is recorded as "don't know", never filled in from a guess. Do not
 ask follow-up questions; the round is over after the answer.
 
 **Writing.** Write the answers as a `## Stated` section of
-`docs/project/stack.md`, with the heading `# Stack` if the file does not
+`.ccpr-docs/project/stack.md`, with the heading `# Stack` if the file does not
 exist yet. One bullet per point, in the order above, each bullet ends with
 `(stated by the human)`. Example:
 
@@ -50,4 +50,4 @@ If the file already has a `## Stated` section (a re-run), replace only that
 section with the new answers and leave every other section as it is.
 If the file exists without a `## Stated` section, insert it directly after the
 `# Stack` heading. Write no other file. `specialize/facts` commits
-`docs/project/stack.md`; this step commits nothing.
+`.ccpr-docs/project/stack.md`; this step commits nothing.

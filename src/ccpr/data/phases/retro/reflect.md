@@ -2,7 +2,7 @@
 id: reflect
 agent: orchestrator
 outputs:
-  - docs/retros/{run}-{phase}-{iteration}.md
+  - .ccpr-docs/retros/{run}-{phase}-{iteration}.md
 constraints:
   - "Never write into the installed ccpr package files. They are not project state."
   - "Never adapt an agent definition, neither the installed one nor its copy in `.claude/agents/`: `init` overwrites copies. What an agent should know goes into its agent memory."
@@ -20,7 +20,7 @@ directly, without asking the human about each instinct.
    the last gate verdict, but not the question, options and choice of a
    decision already taken: read those from the frontmatter of the run
    file `.ccpr-state/runs/<run>.md` with Read on that path. Also read the
-   review reports this run produced (`docs/reviews/`). Then look at this session: above all the corrections
+   review reports this run produced (`.ccpr-docs/reviews/`). Then look at this session: above all the corrections
    and instructions the human gave in the conversation, and anything an
    agent got wrong more than once. What the human had to correct is
    the strongest evidence there is.
@@ -33,7 +33,7 @@ directly, without asking the human about each instinct.
    - knowledge for the orchestrator itself: `.claude/rules/<topic>.md`,
      one topic per file (never `constitution.md`, see the constraints);
    - a change to the process, that is a local recipe or phase under
-     `.ccpr-local/`: not applied. It goes into `## Proposals` of the report
+     `.ccpr-custom/`: not applied. It goes into `## Proposals` of the report
      for the human, because it changes what the engine enforces. Never a
      file of the installed ccpr package;
    - a change to the project constitution (`.claude/rules/constitution.md`):
@@ -65,7 +65,7 @@ directly, without asking the human about each instinct.
    - An instinct that later turns out wrong is reversed by a commit with
      `Instinct-Revoked: <short description>` instead; that is a later
      run's business.
-4. Write `docs/retros/<run>-<phase>-<iteration>.md`, the three values
+4. Write `.ccpr-docs/retros/<run>-<phase>-<iteration>.md`, the three values
    from `ccpr status --json`. `phase` is the phase that uses this step
    (`p4-planning`, `p5-sprint`, `p6-qa`; `retro` in the standalone
    use of `bugfix`), not `retro/reflect`. Each phase and iteration
@@ -98,7 +98,7 @@ directly, without asking the human about each instinct.
    [Process changes for the human to decide, or "none".]
 
    ### Proposal N: <short title>
-   - **Target**: `.ccpr-local/<path>` | `.claude/rules/constitution.md`
+   - **Target**: `.ccpr-custom/<path>` | `.claude/rules/constitution.md`
    - **Change**: [the concrete addition or edit, written out]
    - **Why**: [the evidence]
    ```

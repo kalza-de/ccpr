@@ -85,6 +85,7 @@ the exception: it spans phases, so there is no single team and its
   listed under `recipe_sources` in `ccpr.config.yml`. A duplicate id is
   an error, never a merge, so a shipped recipe cannot be shadowed
   (`resolver.py`). Load order and agents: [storage](../handbook/storage.md).
+  *19.11.2026: superseded in part by [ADR 0014](0014-project-file-layout.md): the project's own recipes and phases are in `.ccpr-custom/` now.*
 - An adapted recipe is a renamed copy with `based_on: <recipe-id>@<version>`.
   `ccpr check` warns when the named recipe has a newer version and fails
   when it does not exist (`resolver.py`). Bringing the copy up to date is

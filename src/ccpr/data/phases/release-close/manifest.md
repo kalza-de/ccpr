@@ -6,15 +6,15 @@ tags:
 team:
   - devops
 inputs:
-  - docs/releases/{run}-deploy.md
+  - .ccpr-docs/releases/{run}-deploy.md
 outputs:
-  - docs/releases/{run}-close.md
+  - .ccpr-docs/releases/{run}-close.md
 steps:
   - monitoring
   - mark-released
 exit:
   - type: artifact
-    path: docs/releases/{run}-close.md
+    path: .ccpr-docs/releases/{run}-close.md
     sections:
       - Monitoring
       - Runbook

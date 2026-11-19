@@ -78,7 +78,7 @@ def test_source_order_is_ccpr_root_then_recipe_sources_then_local():
 
     assert [s.kind for s in resolution.sources] == ["ccpr", "shared", "local"]
     assert resolution.sources[1].root == root / "shared"
-    assert resolution.sources[2].root == root / ".ccpr-local"
+    assert resolution.sources[2].root == root / ".ccpr-custom"
 
 
 def test_recipes_from_every_source_are_loaded_and_resolve_cleanly():
@@ -103,7 +103,7 @@ def test_duplicate_recipe_id_across_sources_is_an_error_naming_both_paths():
 
     error = duplicate_errors[0]
     ccpr_copy = str(root / "recipes" / "foo.md")
-    local_copy = str(root / ".ccpr-local" / "recipes" / "foo.md")
+    local_copy = str(root / ".ccpr-custom" / "recipes" / "foo.md")
     # One location is the error's own file, the other is named in the reason.
     assert {error.file} <= {ccpr_copy, local_copy}
     assert ccpr_copy in error.reason or local_copy in error.reason
@@ -319,7 +319,7 @@ def test_two_step_files_declaring_the_same_id_are_an_error_not_a_silent_overwrit
 
 def test_resolver_resolves_a_fixture_recipe_using_both_library_phases(tmp_path):
     project_root = tmp_path / "project"
-    local_recipes = project_root / ".ccpr-local" / "recipes"
+    local_recipes = project_root / ".ccpr-custom" / "recipes"
     local_recipes.mkdir(parents=True)
     (local_recipes / "release-check.md").write_text(
         """---
@@ -362,7 +362,7 @@ def test_resolver_resolves_the_real_bugfix_recipe_from_the_repo_root():
     assert [entry.use for entry in recipe.phases] == ["triage", "fix", "review", "retro", "landing"]
 
 
-OLD_LOCAL_DIR = ".ccpr-local/playbooks"
+OLD_LOCAL_DIR = ".ccpr-custom/playbooks"
 
 
 def _old_layout_errors(resolution):
@@ -370,7 +370,7 @@ def _old_layout_errors(resolution):
 
 
 def test_old_playbooks_directory_in_ccpr_local_is_an_error_naming_the_path(tmp_path):
-    old_dir = tmp_path / ".ccpr-local" / "playbooks"
+    old_dir = tmp_path / ".ccpr-custom" / "playbooks"
     old_dir.mkdir(parents=True)
     (old_dir / "custom.md").write_text("---\nid: custom\n---\n")
 
@@ -382,8 +382,8 @@ def test_old_playbooks_directory_in_ccpr_local_is_an_error_naming_the_path(tmp_p
 
 
 def test_old_playbooks_directory_is_refused_even_next_to_a_recipes_directory(tmp_path):
-    (tmp_path / ".ccpr-local" / "playbooks").mkdir(parents=True)
-    (tmp_path / ".ccpr-local" / "recipes").mkdir()
+    (tmp_path / ".ccpr-custom" / "playbooks").mkdir(parents=True)
+    (tmp_path / ".ccpr-custom" / "recipes").mkdir()
 
     resolution = resolve(FIXTURES / "happy", project_root=tmp_path)
 
@@ -399,7 +399,7 @@ def test_playbooks_directory_in_a_recipe_source_is_not_an_error(tmp_path):
 
 
 def test_no_old_layout_error_without_a_playbooks_directory(tmp_path):
-    (tmp_path / ".ccpr-local" / "recipes").mkdir(parents=True)
+    (tmp_path / ".ccpr-custom" / "recipes").mkdir(parents=True)
 
     resolution = resolve(FIXTURES / "happy", project_root=tmp_path)
 
@@ -417,7 +417,7 @@ def test_resolved_recipe_entry_finds_a_phase_by_id_and_is_none_for_an_unknown_on
 def test_without_a_project_root_only_the_packaged_data_is_a_source(tmp_path):
     data = tmp_path / "data"
     shutil.copytree(FIXTURES / "happy", data)
-    (data / ".ccpr-local" / "playbooks").mkdir(parents=True)
+    (data / ".ccpr-custom" / "playbooks").mkdir(parents=True)
     (data / "shared").mkdir()
     config = _config(recipe_sources=["shared"])
 

@@ -17,7 +17,7 @@ from ccpr.schema.document import Issue
 from _cli_engine_test_helpers import init_repo
 
 SHIPPED_BUGFIX = Path(__file__).resolve().parent.parent / "src" / "ccpr" / "data" / "recipes" / "bugfix.md"
-STALE_COPY = ".ccpr-local/recipes/my-fix.md"
+STALE_COPY = ".ccpr-custom/recipes/my-fix.md"
 
 
 @pytest.fixture

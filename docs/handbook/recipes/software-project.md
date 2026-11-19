@@ -13,15 +13,15 @@ Related pages: [commands](../commands.md) (syntax, who may run what),
 
 | Phase | Question | Who works | You decide | Result |
 | --- | --- | --- | --- | --- |
-| P0 discovery | Is it worth doing? | `konzeptor`, `system-architekt`; `business-analyst` judges | go or no-go; confirm problem, goals, audience | `docs/project/discovery.md` |
-| P1 concept | What exactly do we build? | `konzeptor`, `business-analyst`; `system-architekt` judges | features and scope, milestones, epic contents | `docs/project/concept.md`, milestones, the epic |
-| P2 validation | Do the assumptions hold? | `business-analyst`, `senior-developer`; `konzeptor` judges | proceed or stop; confirm the verdicts | `docs/project/validation.md` |
-| P3 architecture | How do we build it? | `system-architekt`, `devops`; `senior-developer` judges | architecture and key decisions; each agent's stack rules | `docs/project/architecture.md`, `docs/project/stack.md`, stack rules in the agents' project memory |
-| P3 ux | How is it used? | `ux-designer`; `konzeptor` judges | does the project have a UI; confirm the UX | `docs/project/ux.md` |
-| P3 security | What can go wrong? | `security-master`; `system-architekt` judges | accept the remaining risks | `docs/project/security.md` |
-| P4 planning | What do we build first? | `project-planner`, `devops`; `system-architekt` judges | backlog, order, build and test commands, a runnable test suite | `docs/project/plan.md`, the items, commands in `ccpr.config.yml` |
-| P5 sprint (once per sprint) | Build the next slice | `project-planner`, `senior-developer`, `code-reviewer`, `qa-tester` | sprint contents, answers, `ready`; sprint close; next sprint or move on | `docs/project/sprint.md`, merged code |
-| P6 qa | Is it stable enough to ship? | `qa-tester`, `senior-developer`, `code-reviewer` | which bugs block the release | `docs/project/qa.md` |
+| P0 discovery | Is it worth doing? | `konzeptor`, `system-architekt`; `business-analyst` judges | go or no-go; confirm problem, goals, audience | `.ccpr-docs/project/discovery.md` |
+| P1 concept | What exactly do we build? | `konzeptor`, `business-analyst`; `system-architekt` judges | features and scope, milestones, epic contents | `.ccpr-docs/project/concept.md`, milestones, the epic |
+| P2 validation | Do the assumptions hold? | `business-analyst`, `senior-developer`; `konzeptor` judges | proceed or stop; confirm the verdicts | `.ccpr-docs/project/validation.md` |
+| P3 architecture | How do we build it? | `system-architekt`, `devops`; `senior-developer` judges | architecture and key decisions; each agent's stack rules | `.ccpr-docs/project/architecture.md`, `.ccpr-docs/project/stack.md`, stack rules in the agents' project memory |
+| P3 ux | How is it used? | `ux-designer`; `konzeptor` judges | does the project have a UI; confirm the UX | `.ccpr-docs/project/ux.md` |
+| P3 security | What can go wrong? | `security-master`; `system-architekt` judges | accept the remaining risks | `.ccpr-docs/project/security.md` |
+| P4 planning | What do we build first? | `project-planner`, `devops`; `system-architekt` judges | backlog, order, build and test commands, a runnable test suite | `.ccpr-docs/project/plan.md`, the items, commands in `ccpr.config.yml` |
+| P5 sprint (once per sprint) | Build the next slice | `project-planner`, `senior-developer`, `code-reviewer`, `qa-tester` | sprint contents, answers, `ready`; sprint close; next sprint or move on | `.ccpr-docs/project/sprint.md`, merged code |
+| P6 qa | Is it stable enough to ship? | `qa-tester`, `senior-developer`, `code-reviewer` | which bugs block the release | `.ccpr-docs/project/qa.md` |
 
 Every phase ends at a gate: the engine checks that the documents exist and
 have their sections, and a judge that is not the author reads the result.
@@ -76,7 +76,7 @@ the concept in a new run.
   stack in one round, prefilled from the architecture document, then shows
   each agent's draft of stack rules; you
   confirm or decline each one. Confirmed rules are written into the agent's
-  project memory and committed together with `docs/project/stack.md`.
+  project memory and committed together with `.ccpr-docs/project/stack.md`.
 - UX: the first question is whether there is a user interface. Without one
   the phase passes in minutes and `ux.md` says "not applicable".
 - Security: assets, threats, and a control or an accepted risk for each
@@ -102,11 +102,11 @@ Then two shared steps, `test-env/ensure` and `test-env/configure`, check that
 the project can run its tests. `devops` runs the proposed `tests` command and
 sets up a test runner and a smoke test when there is none. The orchestrator
 shows you the commands and, after your confirmation, writes them with
-`ccpr config write`. The record is `docs/test-env/<run>-test-env.md`.
+`ccpr config write`. The record is `.ccpr-docs/test-env/<run>-test-env.md`.
 
 The orchestrator shows you the backlog proposal. After your confirmation it
 creates the items under the epic and records the decision in
-`docs/project/plan.md`. A retro closes the phase. A run started before the
+`.ccpr-docs/project/plan.md`. A retro closes the phase. A run started before the
 upgrade is offered the two shared steps as its remaining steps.
 
 Check the commands carefully: `commands.tests` is what the build later runs
@@ -131,7 +131,7 @@ away (`discard-sprint`). The steps:
 | retro | no (you see the result) | reflection on the sprint |
 | holistic review | no (you see the result) | whole-sprint review, then the gate |
 
-`docs/project/sprint.md` collects the sprint. It is one file per project,
+`.ccpr-docs/project/sprint.md` collects the sprint. It is one file per project,
 overwritten by each sprint.
 
 ### 1. Plan
@@ -363,7 +363,7 @@ The sprints tested each story against its own criteria. P6 tests the whole.
 1. `qa-tester` derives test cases from the features, the test strategy and at
    least one case for every security control.
 2. `senior-developer` automates and runs them and writes each result into
-   `docs/project/qa.md`. Every failure becomes a finding.
+   `.ccpr-docs/project/qa.md`. Every failure becomes a finding.
 3. The orchestrator creates a bug under the epic for each finding and
    proposes whether it blocks the release. **You decide.** A blocking bug
    stays under the epic; a non-blocking one moves out of the epic into the

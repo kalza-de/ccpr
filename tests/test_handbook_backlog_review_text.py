@@ -76,7 +76,7 @@ PAGE_CLAIMS = [
     "If you decline to repair it, the epic stays unchanged and `verdicts.md` records that.",
     "| `assign` | Finds the open items without an epic, under a closed epic, without a milestone and in a released milestone, and asks you one question per case, and per group for an epic case.",
     "It writes an epic or a milestone only on your answer. | Decide each case |",
-    "| `report` | Writes `docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |",  # 29-report-writes-docs-reviews-run-backlog-m
+    "| `report` | Writes `.ccpr-docs/reviews/<run>-backlog.md` and checks it for addresses, hostnames, ports, tokens and logins. | Read it |",  # 29-report-writes-docs-reviews-run-backlog-m
     "| `retro` (own phase) | Reflects on the run and applies 0-3 instincts without asking you. | Read the list at the end |",  # 30-retro-own-phase-reflects-on-the-run-and
     "The `code-reviewer` has no shell and writes no file, by instruction.",  # 31-the-code-reviewer-has-no-shell-and-write
     "The orchestrator therefore writes the item bodies and the git evidence and records the returned verdicts, all in a directory outside the project.",  # 32-the-orchestrator-therefore-writes-the-it
@@ -159,14 +159,14 @@ PAGE_CLAIMS = [
     "1. The `backlog-check` gate has only the `read-only` check",  # 52-1-the-backlog-check-gate-has-only-the-re
     "it fails if the working tree changed during the phase.",  # 53-it-fails-if-the-working-tree-changed-dur
     "2. The `backlog-apply` gate has two criteria",  # 54-2-the-backlog-apply-gate-has-two-criteri
-    "the report `docs/reviews/<run>-backlog.md` must exist",  # 55-the-report-docs-reviews-run-backlog-md-m
+    "the report `.ccpr-docs/reviews/<run>-backlog.md` must exist",  # 55-the-report-docs-reviews-run-backlog-md-m
     "a manual one, your confirmation that you decided every collected item",  # 56-a-manual-one-your-confirmation-that-you
     "that none was collected.",  # 57-that-none-was-collected
     "The orchestrator asks you;",  # 58-the-orchestrator-asks-you
     "see [`ccpr gate`](../commands.md#ccpr-gate).",  # 59-see-ccpr-gate-commands-md-ccpr-gate
-    "3. `retro` writes `docs/retros/<run>-retro-0.md`.",  # 60-3-retro-writes-docs-retros-run-retro-0-m
+    "3. `retro` writes `.ccpr-docs/retros/<run>-retro-0.md`.",  # 60-3-retro-writes-docs-retros-run-retro-0-m
     "- The closed items, each in its new state.",  # 61-the-closed-items-each-in-its-new-state
-    "- The report `docs/reviews/<run>-backlog.md`",  # 62-the-report-docs-reviews-run-backlog-md
+    "- The report `.ccpr-docs/reviews/<run>-backlog.md`",  # 62-the-report-docs-reviews-run-backlog-md
     "one row per item with the verdict, the evidence, the previous state and the action.",
     "A row `left open, note appended` marks a note the walk-through wrote;",
     "undo it by editing the item body and removing the appended entry, the last dated line, for example with `ccpr item set <id> --body-file <file>`.",
@@ -184,7 +184,7 @@ PAGE_CLAIMS = [
     "`left unchanged` is only for an answer that left the items unchanged.",
     'Undo a `set to` row with `ccpr item set <id> --parent <previous>` or `ccpr item set <id> --milestone "<previous>"`,',
     "and with `ccpr item set <id> --clear-parent` or `ccpr item set <id> --clear-milestone` where the previous value was none.",
-    "- The retro report under `docs/retros/`.",  # 65-the-retro-report-under-docs-retros
+    "- The retro report under `.ccpr-docs/retros/`.",  # 65-the-retro-report-under-docs-retros
     "- **No inbox entry is resolved in this run.** Findings the reviewers report are filed as usual;",  # 66-no-inbox-entry-is-resolved-in-this-run-f
     "inbox triage decides them later.",  # 67-inbox-triage-decides-them-later
     "- **A defective item stops the run in `collect`.**",

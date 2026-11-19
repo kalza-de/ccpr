@@ -2,14 +2,14 @@
 id: security-check
 agent: security-master
 outputs:
-  - docs/releases/{run}-prepare.md
+  - .ccpr-docs/releases/{run}-prepare.md
 constraints:
   - "You have no shell: judge from the checklist, the release notes and the repository files you can read."
-  - "Add only the `## Security Check` section to docs/releases/<run>-prepare.md; keep the other sections untouched."
+  - "Add only the `## Security Check` section to .ccpr-docs/releases/<run>-prepare.md; keep the other sections untouched."
   - "Never write a secret value, token, or internal host name, address or URL into the document: name them by role (for example 'the production host'), not by what they are."
   - "Do not invent findings: what you could not check is listed as `Not checked:` with the reason."
 ---
-Add `## Security Check` as the last section of `docs/releases/<run>-prepare.md`.
+Add `## Security Check` as the last section of `.ccpr-docs/releases/<run>-prepare.md`.
 The orchestrator puts the run id and the document path into your briefing; you
 have no shell to look them up.
 

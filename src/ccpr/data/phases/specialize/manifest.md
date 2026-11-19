@@ -7,7 +7,7 @@ team:
   - system-architekt
 inputs: []
 outputs:
-  - docs/project/stack.md
+  - .ccpr-docs/project/stack.md
 steps:
   - ask
   - facts
@@ -36,15 +36,15 @@ The directory is tracked project content, committed with the project.
 
 - `ask` (orchestrator) asks the human seven fixed questions about the stack
   in one round, prefilled from what is already known, and writes the answers
-  as the `## Stated` section of `docs/project/stack.md`. Headless it asks
+  as the `## Stated` section of `.ccpr-docs/project/stack.md`. Headless it asks
   and writes nothing.
-- `facts` (`system-architekt`) writes the fact sheet `docs/project/stack.md`
+- `facts` (`system-architekt`) writes the fact sheet `.ccpr-docs/project/stack.md`
   around the `## Stated` section, which it keeps, and, per target agent, a draft block of rules in the same document. It
   writes no memory file.
 - `apply` (orchestrator) shows the drafts, gets the human's confirmation,
   writes each confirmed block into the agent's `MEMORY.md` between
   markers and commits those memory files (`ccpr step done facts` commits
-  `docs/project/stack.md`).
+  `.ccpr-docs/project/stack.md`).
 
 Targets: `senior-developer`, `code-reviewer`, `qa-tester`, `debugger`,
 `devops`, `security-master`. Concept and planning agents get nothing.

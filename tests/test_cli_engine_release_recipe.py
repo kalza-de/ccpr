@@ -58,8 +58,8 @@ def _start_release(project_root):
 
 
 def _prepare_documents(project_root, run_id):
-    write_sections(project_root, f"docs/releases/{run_id}-release-notes.md", NOTES_SECTIONS)
-    write_sections(project_root, f"docs/releases/{run_id}-prepare.md", PREPARE_SECTIONS)
+    write_sections(project_root, f".ccpr-docs/releases/{run_id}-release-notes.md", NOTES_SECTIONS)
+    write_sections(project_root, f".ccpr-docs/releases/{run_id}-prepare.md", PREPARE_SECTIONS)
     for step in ("notes", "checklist", "security-check"):
         assert run_step_done(project_root, step).returncode == 0
 
@@ -73,7 +73,7 @@ def _walk_prepare(project_root, run_id, open_item):
 
 
 def _deploy_documents(project_root, run_id, sections=DEPLOY_SECTIONS, steps=DEPLOY_STEPS):
-    write_sections(project_root, f"docs/releases/{run_id}-deploy.md", sections)
+    write_sections(project_root, f".ccpr-docs/releases/{run_id}-deploy.md", sections)
     for step in steps:
         assert run_step_done(project_root, step).returncode == 0
 
@@ -86,7 +86,7 @@ def _walk_deploy(project_root, run_id):
 
 
 def _close_documents(project_root, run_id):
-    write_sections(project_root, f"docs/releases/{run_id}-close.md", CLOSE_SECTIONS)
+    write_sections(project_root, f".ccpr-docs/releases/{run_id}-close.md", CLOSE_SECTIONS)
     for step in ("monitoring", "mark-released"):
         assert run_step_done(project_root, step).returncode == 0
 
@@ -175,7 +175,7 @@ def test_release_prepare_gate_fails_when_the_prepare_checklist_lacks_a_section(t
     project_root = make_real_project(tmp_path)
     run_id, open_item = _start_release(project_root)
     _prepare_documents(project_root, run_id)
-    write_sections(project_root, f"docs/releases/{run_id}-prepare.md", PREPARE_SECTIONS[:-1])
+    write_sections(project_root, f".ccpr-docs/releases/{run_id}-prepare.md", PREPARE_SECTIONS[:-1])
     _ok(project_root, "item", "set", open_item, "--state", "done")
 
     gate = _gate(project_root, "exit[3]=pass")
@@ -296,7 +296,7 @@ def test_release_recipe_walks_start_to_close_via_the_cli(tmp_path):
     _walk_deploy(project_root, run_id)
     _walk_close(project_root, run_id)
 
-    write_sections(project_root, f"docs/retros/{run_id}-retro-0.md", RETRO_SECTIONS)
+    write_sections(project_root, f".ccpr-docs/retros/{run_id}-retro-0.md", RETRO_SECTIONS)
     assert run_step_done(project_root, "reflect").returncode == 0
     assert _gate(project_root).returncode == 0
 

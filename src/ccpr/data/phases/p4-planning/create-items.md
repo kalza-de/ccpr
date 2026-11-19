@@ -2,9 +2,9 @@
 id: create-items
 agent: orchestrator
 inputs:
-  - docs/project/plan.md
+  - .ccpr-docs/project/plan.md
 outputs:
-  - docs/project/plan.md
+  - .ccpr-docs/project/plan.md
 ---
 Turn the proposals into work items with the human. Performed by
 the orchestrator directly; subagents cannot talk to the human and must not
@@ -27,7 +27,7 @@ create work items or edit `ccpr.config.yml`.
    child without a milestone (e.g. an existing item attached in P1) needs
    one: ask the human which, then
    `ccpr item set <id> --milestone "<name>"`.
-3. Append `## Plan Decision` to `docs/project/plan.md`: what the human
+3. Append `## Plan Decision` to `.ccpr-docs/project/plan.md`: what the human
    changed against the proposals (in their words), the verbatim output of
    `ccpr item list --epic <epic-id>` and of `ccpr config show`, each in a
    fenced block, so a reviewer without Bash can check them. Keep

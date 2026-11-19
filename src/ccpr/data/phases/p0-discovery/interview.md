@@ -2,9 +2,9 @@
 id: interview
 agent: orchestrator
 inputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 outputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 ---
 Interview the human. Performed by the orchestrator directly; subagents
 cannot talk to the human.
@@ -26,7 +26,7 @@ corrected version is what goes into the document. The documents
 put what they already say to the human to confirm, and ask only for what
 they leave open instead of collecting everything again.
 
-Record the answers in `docs/project/discovery.md` as plain notes (the
+Record the answers in `.ccpr-docs/project/discovery.md` as plain notes (the
 human's words, not yet structured) under a `## Interview` heading.
 Do not fill gaps with guesses: an unanswered question is written down as
 unanswered.
