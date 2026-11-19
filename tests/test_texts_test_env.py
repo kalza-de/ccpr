@@ -110,6 +110,13 @@ SECTIONS["ensure-body"] = (
             P4_WALK,
         ),
         (
+            "Any other outcome (a timeout, a collection or import error, a usage error such as pytest exit 2 or 4) "
+            "sets up nothing:",
+            None,
+        ),
+        ("it is recorded as **present, red before the fix** with the summary of the output,", None),
+        ("and the step finishes.", None),
+        (
             "Set up: layout, test runner and one real smoke test that runs and passes, for the stack of "
             "`docs/project/architecture.md` when the project has it.",
             None,

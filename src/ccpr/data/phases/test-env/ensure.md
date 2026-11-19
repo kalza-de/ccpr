@@ -32,6 +32,10 @@ cannot. The run id is `ccpr status --json`'s `run` field.
      runner, or nothing was collected (pytest exits 5 without tests, jest
      exits 1 without `--passWithNoTests`): **set up** the environment, see
      step 4.
+   - Any other outcome (a timeout, a collection or import error, a usage
+     error such as pytest exit 2 or 4) sets up nothing: it is recorded as
+     **present, red before the fix** with the summary of the output, and the
+     step finishes.
 4. Set up: layout, test runner and one real smoke test that runs and passes,
    for the stack of `docs/project/architecture.md` when the project has it.
    Do not rely on an empty suite. Touch only what testing needs (runner,
