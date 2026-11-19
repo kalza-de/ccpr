@@ -174,7 +174,9 @@ project is built on and hand the agents rules for it.
   rules for each of `senior-developer`, `code-reviewer`, `qa-tester`,
   `debugger`, `devops` and `security-master`. Anything it could not verify in a
   file is marked `verify`. An agent with nothing stack-specific gets the line
-  "nothing stack-specific for this agent". Your stated answers stay as they are
+  "nothing stack-specific for this agent". Rules on how agents live with ccpr's
+  guards or limits are not knowledge about your code and are left out of the
+  drafts. Your stated answers stay as they are
   (the `## Stated` section is kept); a found fact that contradicts one is
   marked `contradicts stated: ...`.
 - **Greenfield.** A project with no code, no architecture document and
