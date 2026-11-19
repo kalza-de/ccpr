@@ -23,7 +23,6 @@ ALLOWED_FILES = frozenset(
         "src/ccpr/engine/legacy_outputs.py",
         "tests/test_no_legacy_layout_references.py",
         "tests/test_engine_inbox.py",
-        "tests/test_docs_dev_setup_install_line.py",
     }
 )
 ALLOWED_PREFIXES = ("tests/test_legacy_",)
