@@ -689,19 +689,16 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
 
     def _check_parent_is_epic(self, parent):
         try:
-            parent_item = self.get_item(parent)
-        except WorkItemNotFoundError as exc:
-            raise WorkItemValidationError(f"parent: unknown work item {parent!r}") from exc
-        if parent_item.fields.type != "epic":
-            raise WorkItemValidationError(f"parent: {parent!r} is not an epic (type={parent_item.fields.type!r})")
+            parent_type = self.get_item(parent).fields.type
+        except WorkItemNotFoundError:
+            parent_type = None
+        rules.check_parent(parent, parent_type)
 
     def _check_milestone_exists(self, milestone):
-        if not any(m.name == milestone for m in self.list_milestones()):
-            raise WorkItemValidationError(f"milestone: unknown milestone {milestone!r}")
+        rules.check_milestone_known(milestone, known=any(m.name == milestone for m in self.list_milestones()))
 
     def _check_sprint_exists(self, sprint):
-        if not any(s.name == sprint for s in self.list_sprints()):
-            raise WorkItemValidationError(f"sprint: unknown sprint {sprint!r}")
+        rules.check_sprint_known(sprint, known=any(s.name == sprint for s in self.list_sprints()))
 
     def _sprint_custom_field(self, sprint):
         return {
@@ -1091,8 +1088,7 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         values_path = self._milestone_values_path()
         values = self._request(f"{values_path}?fields=id,name,description,releaseDate,released")
         current = next((v for v in self._milestone_entries(values) if v["name"] == name), None)
-        if current is None:
-            raise WorkItemValidationError(f"milestone: unknown milestone {name!r}")
+        rules.check_milestone_known(name, known=current is not None)
         if current.get("released") is True:
             raise WorkItemValidationError(f"milestone {name!r} is already released")
 

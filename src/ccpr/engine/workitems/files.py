@@ -211,14 +211,11 @@ class FilesWorkItemProvider(WorkItemProvider):
     def _check_cross_references(self, item, universe):
         if item.parent is not None:
             parent = universe.items.get(item.parent)
-            if parent is None:
-                raise WorkItemValidationError(f"parent: unknown work item {item.parent!r}")
-            if parent.type != "epic":
-                raise WorkItemValidationError(f"parent: {item.parent!r} is not an epic (type={parent.type!r})")
-        if item.milestone is not None and item.milestone not in universe.milestone_names:
-            raise WorkItemValidationError(f"milestone: unknown milestone {item.milestone!r}")
-        if item.sprint is not None and item.sprint not in universe.sprint_names:
-            raise WorkItemValidationError(f"sprint: unknown sprint {item.sprint!r}")
+            rules.check_parent(item.parent, parent.type if parent is not None else None)
+        if item.milestone is not None:
+            rules.check_milestone_known(item.milestone, known=item.milestone in universe.milestone_names)
+        if item.sprint is not None:
+            rules.check_sprint_known(item.sprint, known=item.sprint in universe.sprint_names)
         others = {other.id: other.depends_on for other in universe.items.values() if other.id != item.id}
         check_dependency_graph(item.id, item.depends_on, others)
 
@@ -341,8 +338,7 @@ class FilesWorkItemProvider(WorkItemProvider):
         with self._locked():
             universe = self._load_universe()
             current = next((m for m in universe.milestones if m.name == name), None)
-            if current is None:
-                raise WorkItemValidationError(f"milestone: unknown milestone {name!r}")
+            rules.check_milestone_known(name, known=current is not None)
             if current.released:
                 raise WorkItemValidationError(f"milestone {name!r} is already released")
 

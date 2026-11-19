@@ -171,3 +171,36 @@ def test_filter_items_matches_each_filter_by_exact_value_and_all_of_them_togethe
     assert _ids(rules.filter_items(items, sprint="S 1")) == ["wi-1", "wi-2"]
     assert _ids(rules.filter_items(items, epic="wi-e", state="done", sprint="S 1", milestone="v1")) == ["wi-1"]
     assert _ids(rules.filter_items(items, epic="wi-f", state="open")) == []
+
+
+# -- cross references ---------------------------------------------------------
+
+
+def test_a_parent_must_exist_and_be_an_epic():
+    rules.check_parent("wi-e", "epic")
+
+    with pytest.raises(WorkItemValidationError) as unknown:
+        rules.check_parent("wi-x", None)
+    with pytest.raises(WorkItemValidationError) as not_an_epic:
+        rules.check_parent("wi-s", "story")
+
+    assert str(unknown.value) == "parent: unknown work item 'wi-x'"
+    assert str(not_an_epic.value) == "parent: 'wi-s' is not an epic (type='story')"
+
+
+def test_a_milestone_must_exist():
+    rules.check_milestone_known("v1", known=True)
+
+    with pytest.raises(WorkItemValidationError) as raised:
+        rules.check_milestone_known("v9", known=False)
+
+    assert str(raised.value) == "milestone: unknown milestone 'v9'"
+
+
+def test_a_sprint_must_exist():
+    rules.check_sprint_known("S 1", known=True)
+
+    with pytest.raises(WorkItemValidationError) as raised:
+        rules.check_sprint_known("S 9", known=False)
+
+    assert str(raised.value) == "sprint: unknown sprint 'S 9'"

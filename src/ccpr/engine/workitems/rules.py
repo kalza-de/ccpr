@@ -95,3 +95,26 @@ def filter_items(items, *, epic=None, milestone=None, state=None, sprint=None):
         ),
         key=lambda item: item.fields.id,
     )
+
+
+def check_parent(parent_id, parent_type):
+    """Raise `WorkItemValidationError` unless `parent_id` names an epic;
+    `parent_type` is the type of the item the provider found for it, `None` when
+    there is none.
+    """
+    if parent_type is None:
+        raise WorkItemValidationError(f"parent: unknown work item {parent_id!r}")
+    if parent_type != "epic":
+        raise WorkItemValidationError(f"parent: {parent_id!r} is not an epic (type={parent_type!r})")
+
+
+def check_milestone_known(milestone, *, known):
+    """Raise `WorkItemValidationError` unless the provider found the milestone (`known`)."""
+    if not known:
+        raise WorkItemValidationError(f"milestone: unknown milestone {milestone!r}")
+
+
+def check_sprint_known(sprint, *, known):
+    """Raise `WorkItemValidationError` unless the provider found the sprint (`known`)."""
+    if not known:
+        raise WorkItemValidationError(f"sprint: unknown sprint {sprint!r}")
