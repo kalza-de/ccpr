@@ -118,13 +118,13 @@ def test_landed_counts_a_commit_that_changes_code_and_state_together_as_moved(pr
 
 def test_landed_fails_for_a_protected_path_in_the_branch_diff_naming_commit_and_path(project):
     result, state = _landed_run(project)
-    _commit(_wt(project, state.run), ".ccpr-local/recipes/x.md", "x\n", "touch it")
+    _commit(_wt(project, state.run), ".ccpr-custom/recipes/x.md", "x\n", "touch it")
     sha = git(_wt(project, state.run), "rev-parse", "HEAD").strip()
 
     outcome = result()
 
     assert outcome.status == "fail"
-    assert f"{sha[:7]} .ccpr-local/recipes/x.md" in outcome.detail
+    assert f"{sha[:7]} .ccpr-custom/recipes/x.md" in outcome.detail
     assert "only a human changes" in outcome.detail
 
 

@@ -121,7 +121,7 @@ Fixture recipe with a DoD judge.
 
 
 def write_fixture_recipes(project_root, *, include_dod=False):
-    local = project_root / ".ccpr-local"
+    local = project_root / ".ccpr-custom"
     (local / "recipes").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "impl-phase").mkdir(parents=True, exist_ok=True)
 

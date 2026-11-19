@@ -94,7 +94,7 @@ Do the step.
 def _new_project(tmp_path, steps=(("draft", "debugger"),), *, plain=False, parallel=False):
     project = tmp_path / "project"
     init_repo(project)
-    local = project / ".ccpr-local"
+    local = project / ".ccpr-custom"
     phase_dir = local / "phases" / "impl-phase"
     phase_dir.mkdir(parents=True)
     (local / "recipes").mkdir(parents=True)
@@ -161,7 +161,7 @@ def test_normal_payload_prints_the_hook_envelope_with_the_step_document(tmp_path
     assert run_state.run in additional
     assert "impl-phase" in additional
     assert "draft" in additional
-    assert ".ccpr-local/phases/impl-phase/draft.md" in additional
+    assert ".ccpr-custom/phases/impl-phase/draft.md" in additional
 
 
 def test_context_tells_the_subagent_to_read_the_document_first_and_that_it_overrides(tmp_path):
@@ -183,7 +183,7 @@ def test_context_labels_the_text_as_coming_from_the_project_recipe(tmp_path):
     additional = _additional_context(_build(project))
 
     assert additional.splitlines()[len(BASELINE_LINES)] == f"[ccpr] run {run_state.run}, phase impl-phase."
-    assert "Project recipe step draft (debugger), from .ccpr-local/phases/impl-phase/draft.md:" in additional
+    assert "Project recipe step draft (debugger), from .ccpr-custom/phases/impl-phase/draft.md:" in additional
 
 
 def test_context_lists_outputs_and_constraints_the_step_declares(tmp_path):
@@ -214,7 +214,7 @@ def test_context_does_not_invent_constraints_for_a_step_without_any(tmp_path):
 
     assert "onstraints:" not in additional
     assert "utputs:" not in additional
-    assert ".ccpr-local/phases/impl-phase/draft.md" in additional
+    assert ".ccpr-custom/phases/impl-phase/draft.md" in additional
 
 
 def test_context_is_baseline_only_when_the_session_is_not_bound_to_a_run(tmp_path):
@@ -287,7 +287,7 @@ def test_outputs_beyond_the_cap_are_summarised_as_a_count(tmp_path):
     project = _new_project(tmp_path)
     _start_bound_run(project)
     outputs = "".join(f"  - docs/o{i}.md\n" for i in range(9))
-    (project / ".ccpr-local" / "phases" / "impl-phase" / "draft.md").write_text(
+    (project / ".ccpr-custom" / "phases" / "impl-phase" / "draft.md").write_text(
         f"---\nid: draft\nagent: debugger\noutputs:\n{outputs}---\nbody\n", encoding="utf-8"
     )
 
@@ -302,7 +302,7 @@ def test_constraints_beyond_the_cap_are_summarised_as_a_count(tmp_path):
     project = _new_project(tmp_path)
     _start_bound_run(project)
     constraints = "".join(f"  - rule {i}\n" for i in range(8))
-    (project / ".ccpr-local" / "phases" / "impl-phase" / "draft.md").write_text(
+    (project / ".ccpr-custom" / "phases" / "impl-phase" / "draft.md").write_text(
         f"---\nid: draft\nagent: debugger\nconstraints:\n{constraints}---\nbody\n", encoding="utf-8"
     )
 
@@ -319,7 +319,7 @@ def test_invisible_and_direction_control_characters_in_the_document_path_are_rem
     remaining way for such characters to reach the output.
     """
     project = _new_project(tmp_path)
-    phases = project / ".ccpr-local" / "phases"
+    phases = project / ".ccpr-custom" / "phases"
     (phases / "impl-phase").rename(phases / "a\u009bb\u202ec\U000e0041d")
     _start_bound_run(project)
 
@@ -333,7 +333,7 @@ def test_invisible_and_direction_control_characters_in_the_document_path_are_rem
 def test_text_from_step_files_is_sanitized(tmp_path):
     project = _new_project(tmp_path)
     _start_bound_run(project)
-    step = project / ".ccpr-local" / "phases" / "impl-phase" / "draft.md"
+    step = project / ".ccpr-custom" / "phases" / "impl-phase" / "draft.md"
     step.write_text(
         '---\nid: draft\nagent: debugger\nconstraints:\n  - "evil\\x1b[31m\\x07 line\\nbreak"\n---\nbody\n',
         encoding="utf-8",
@@ -375,7 +375,7 @@ def test_an_unresolvable_project_degrades_to_no_context(tmp_path):
 def _project_with_referenced_step(tmp_path, *, agent="debugger"):
     """impl-phase's only step is a reference to `audit-phase/check`."""
     project = _new_project(tmp_path)
-    local = project / ".ccpr-local" / "phases"
+    local = project / ".ccpr-custom" / "phases"
     (local / "impl-phase" / "draft.md").unlink()
     (local / "impl-phase" / "manifest.md").write_text(
         PHASE_MANIFEST_MD.replace("{steps}\n", "  - audit-phase/check\n"), encoding="utf-8"
@@ -396,7 +396,7 @@ def test_context_hands_a_referenced_step_document_to_the_matching_agent(tmp_path
     additional = _additional_context(_build(project))
 
     assert (
-        "Project recipe step audit-phase/check (debugger), from .ccpr-local/phases/audit-phase/check.md:"
+        "Project recipe step audit-phase/check (debugger), from .ccpr-custom/phases/audit-phase/check.md:"
     ) in additional
 
 
@@ -442,7 +442,7 @@ def test_context_carries_the_constitution_rules_next_to_the_step_document(tmp_pa
     assert "Must: C1: No personal data leaves the EU. | C2: Every dependency has an OSI-approved licence." in additional
     assert "Should: C3: Prefer boring technology." in additional
     assert "Prose that is not a rule." not in additional
-    assert ".ccpr-local/phases/impl-phase/draft.md" in additional
+    assert ".ccpr-custom/phases/impl-phase/draft.md" in additional
 
 
 def test_context_carries_the_constitution_for_any_subagent_even_without_a_bound_run_or_step(tmp_path):

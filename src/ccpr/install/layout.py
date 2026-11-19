@@ -21,7 +21,7 @@ STATE_GITIGNORE = "*.lock\n*.tmp\n"
 INCOMING_GITIGNORE = "*\n!.gitkeep\n!.gitignore\n"
 
 DIRECTORIES = (
-    ".ccpr-local/recipes",
+    ".ccpr-custom/recipes",
     ".ccpr-state/runs",
     ".ccpr-state/inbox/incoming",
 )

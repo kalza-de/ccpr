@@ -3272,8 +3272,8 @@ def test_unchanged_criterion_in_the_dod_is_measured_from_the_run_base(project):
 
 
 def _default_unchanged_run(project, *, team=("senior-developer",), read_only=False, may_change=None):
-    (project / ".ccpr-local").mkdir()
-    (project / ".ccpr-local" / "recipe.md").write_text("recipe\n")
+    (project / ".ccpr-custom").mkdir()
+    (project / ".ccpr-custom" / "recipe.md").write_text("recipe\n")
     (project / ".claude" / "rules").mkdir(parents=True)
     (project / ".claude" / "rules" / "one.md").write_text("one\n")
     (project / "ccpr.config.yml").write_text("version: 1\n")
@@ -3297,8 +3297,8 @@ def test_a_phase_with_subagents_passes_the_default_check_when_the_protected_path
 @pytest.mark.parametrize(
     "relative_path",
     [
-        ".ccpr-local/recipe.md",
-        ".ccpr-local/new/phase.md",
+        ".ccpr-custom/recipe.md",
+        ".ccpr-custom/new/phase.md",
         "ccpr.config.yml",
         ".claude/rules/one.md",
         ".claude/rules/deep/new.md",

@@ -30,8 +30,8 @@ def project(tmp_path):
     (root / "README.md").write_text("project\n")
     (root / "guarded").mkdir()
     (root / "guarded" / "keep.md").write_text("keep\n")
-    (root / ".ccpr-local").mkdir()
-    (root / ".ccpr-local" / "recipe.md").write_text("recipe\n")
+    (root / ".ccpr-custom").mkdir()
+    (root / ".ccpr-custom" / "recipe.md").write_text("recipe\n")
     (root / "ccpr.config.yml").write_text("version: 1\n")
     commit_all(root, "initial project state")
     return root
@@ -382,7 +382,7 @@ def test_the_dod_unchanged_fails_closed_when_the_worktree_run_base_is_missing(pr
     assert f"{WORKTREE}: no base recorded" in outcome.detail
 
 
-@pytest.mark.parametrize("relative_path", [".ccpr-local/new.md", "ccpr.config.yml", ".claude/rules/new.md"])
+@pytest.mark.parametrize("relative_path", [".ccpr-custom/new.md", "ccpr.config.yml", ".claude/rules/new.md"])
 def test_the_default_unchanged_of_a_phase_with_a_team_fails_on_a_protected_path_in_either_tree(project, relative_path):
     resolution, state = _start(project, team=["senior-developer"])
     unchanged = lambda: _result(resolution, project, state.run, "unchanged")  # noqa: E731
@@ -401,9 +401,9 @@ def test_the_default_unchanged_of_a_phase_with_a_team_fails_on_a_protected_path_
 
 
 def test_the_default_unchanged_leaves_what_the_phase_may_change_alone_in_both_trees(project):
-    resolution, state = _start(project, team=["senior-developer"], may_change=[".ccpr-local/"])
-    (project / ".ccpr-local" / "new.md").write_text("x\n")
-    (_wt(project, state.run) / ".ccpr-local" / "new.md").write_text("x\n")
+    resolution, state = _start(project, team=["senior-developer"], may_change=[".ccpr-custom/"])
+    (project / ".ccpr-custom" / "new.md").write_text("x\n")
+    (_wt(project, state.run) / ".ccpr-custom" / "new.md").write_text("x\n")
 
     assert _result(resolution, project, state.run, "unchanged").status == "pass"
 

@@ -5,12 +5,12 @@ references, duplicate ids across sources, missing or orphan step files,
 `based_on` staleness.
 
 Source order is fixed: ccpr's own data root, each `recipe_sources` entry
-(config order), then the project's `.ccpr-local/`. Sources may only
+(config order), then the project's `.ccpr-custom/`. Sources may only
 *add* recipe/phase ids, never redefine one, so a duplicate id is an
 error, not a merge.
 
 Agents are loaded only from ccpr's own `agents/` (in the data root): shared sources and
-`.ccpr-local` can reference existing agents but not add new ones.
+`.ccpr-custom` can reference existing agents but not add new ones.
 
 `resolve()` takes an already-parsed `ProjectConfig` (or `None`); `load_config()`
 is the one lookup that produces it; the config only adds `recipe_sources`.
@@ -38,7 +38,7 @@ from .schema.phase import ParallelStep, PhaseManifest, split_step_reference
 from .schema.recipe import BASED_ON_PATTERN, Recipe
 from .schema.step import ORCHESTRATOR_AGENT, Step
 
-LOCAL_SOURCE_DIR = ".ccpr-local"
+LOCAL_SOURCE_DIR = ".ccpr-custom"
 _OLD_RECIPES_DIR = "playbooks"  # pre-rename directory name, refused with a pointer
 
 
@@ -89,7 +89,7 @@ def load_config(project_root):
 class Source:
     """One location recipes/phases are loaded from."""
 
-    name: str  # "ccpr", the configured recipe_sources entry, or ".ccpr-local"
+    name: str  # "ccpr", the configured recipe_sources entry, or ".ccpr-custom"
     kind: str  # "ccpr" | "shared" | "local"
     root: Path
 
@@ -158,7 +158,7 @@ def resolve(data_root, project_root=None, config=None):
 
     `data_root` is the directory holding ccpr's own `agents/`, `recipes/` and
     `phases/` (`ccpr.paths.data_root()`). `config` is an already-parsed
-    `ProjectConfig` or `None`. `recipe_sources` and `.ccpr-local/` are read
+    `ProjectConfig` or `None`. `recipe_sources` and `.ccpr-custom/` are read
     from `project_root` only; without one only the packaged data is a source.
     Returns a `Resolution`.
     """

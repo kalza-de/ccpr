@@ -78,7 +78,7 @@ def test_fresh_project_init_succeeds_with_real_shipped_content(tmp_path):
     )
 
     for rel in (
-        ".ccpr-local/recipes/.gitkeep",
+        ".ccpr-custom/recipes/.gitkeep",
         ".ccpr-state/runs/.gitkeep",
         ".ccpr-state/inbox/incoming/.gitignore",
         ".ccpr-state/inbox/incoming/.gitkeep",

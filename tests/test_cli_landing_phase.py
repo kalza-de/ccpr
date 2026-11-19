@@ -64,13 +64,13 @@ def test_a_protected_path_change_a_human_committed_on_main_does_not_fail_unchang
     root = landing_project(tmp_path)
 
     def humans_commit_while_preparing(_run_id):
-        for path in (".ccpr-local/phases/x.md", ".claude/rules/new-rule.md", "ccpr.config.yml"):
+        for path in (".ccpr-custom/phases/x.md", ".claude/rules/new-rule.md", "ccpr.config.yml"):
             _human_commit_on_main(root, path)
 
     run_id = reach_landing(root, humans_commit_while_preparing)
     commit_file(_wt(root, run_id), "feature.txt", "feature\n")
     assert land(root).returncode == 0
-    assert (_wt(root, run_id) / ".ccpr-local" / "phases" / "x.md").is_file()
+    assert (_wt(root, run_id) / ".ccpr-custom" / "phases" / "x.md").is_file()
     assert run_ccpr(root, "step", "done", "land").returncode == 0
 
     result = _gate(root, "exit[1]=pass")
@@ -83,30 +83,30 @@ def test_a_protected_path_edit_in_the_main_checkout_during_the_landing_phase_sti
     root, _run_id = _landing(tmp_path)
     assert land(root).returncode == 0
     assert run_ccpr(root, "step", "done", "land").returncode == 0
-    (root / ".ccpr-local").mkdir()
-    (root / ".ccpr-local" / "sneaked.md").write_text("by an agent\n", encoding="utf-8")
+    (root / ".ccpr-custom").mkdir()
+    (root / ".ccpr-custom" / "sneaked.md").write_text("by an agent\n", encoding="utf-8")
 
     result = _gate(root, "exit[1]=pass")
 
     assert result.returncode == 1
     unchanged = _criteria(result)["unchanged"]
     assert unchanged["status"] == "fail"
-    assert unchanged["detail"] == "main checkout: changed since the phase began: .ccpr-local/sneaked.md"
+    assert unchanged["detail"] == "main checkout: changed since the phase began: .ccpr-custom/sneaked.md"
 
 
 def test_a_protected_path_edit_in_the_worktree_during_the_landing_phase_still_fails_the_gate(tmp_path):
     root = landing_project(tmp_path)
-    run_id = reach_landing(root, lambda _run_id: _human_commit_on_main(root, ".ccpr-local/phases/x.md"))
+    run_id = reach_landing(root, lambda _run_id: _human_commit_on_main(root, ".ccpr-custom/phases/x.md"))
     assert land(root).returncode == 0
     assert run_ccpr(root, "step", "done", "land").returncode == 0
-    (_wt(root, run_id) / ".ccpr-local" / "phases" / "x.md").write_text("changed by the resolver\n", encoding="utf-8")
+    (_wt(root, run_id) / ".ccpr-custom" / "phases" / "x.md").write_text("changed by the resolver\n", encoding="utf-8")
     (_wt(root, run_id) / "ccpr.config.yml").write_text("version: 1\nextra: 1\n", encoding="utf-8")
 
     result = _gate(root, "exit[1]=pass")
 
     unchanged = _criteria(result)["unchanged"]
     assert unchanged["status"] == "fail"
-    assert unchanged["detail"] == "worktree: changed since the phase began: .ccpr-local/phases/x.md, ccpr.config.yml"
+    assert unchanged["detail"] == "worktree: changed since the phase began: .ccpr-custom/phases/x.md, ccpr.config.yml"
 
 
 def test_a_protected_path_change_of_the_run_itself_still_fails_the_landing_gate_by_landed(tmp_path):

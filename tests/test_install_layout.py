@@ -59,7 +59,7 @@ def test_a_symlinked_ccpr_state_subdir_raises_instead_of_creating_outside(tmp_pa
     assert list(outside_target.iterdir()) == []
 
 
-# -- symlinked .gitkeep leaf / .ccpr-local (IC-61 residual) ------------------
+# -- symlinked .gitkeep leaf / .ccpr-custom (IC-61 residual) ------------------
 
 
 def test_a_dangling_gitkeep_symlink_is_refused_not_created_through(tmp_path):
@@ -93,7 +93,7 @@ def test_a_gitkeep_symlink_to_an_existing_outside_file_is_refused_not_unchanged(
 def test_a_symlinked_ccpr_local_raises_instead_of_creating_outside(tmp_path):
     outside_target = tmp_path.parent / f"{tmp_path.name}-outside"
     outside_target.mkdir()
-    (tmp_path / ".ccpr-local").symlink_to(outside_target)
+    (tmp_path / ".ccpr-custom").symlink_to(outside_target)
 
     with pytest.raises(UnsafeStatePathError, match="symlink"):
         ensure_layout(tmp_path)
@@ -104,8 +104,8 @@ def test_a_symlinked_ccpr_local_raises_instead_of_creating_outside(tmp_path):
 def test_a_symlinked_ccpr_local_recipes_raises_instead_of_creating_outside(tmp_path):
     outside_target = tmp_path.parent / f"{tmp_path.name}-outside"
     outside_target.mkdir()
-    (tmp_path / ".ccpr-local").mkdir()
-    (tmp_path / ".ccpr-local" / "recipes").symlink_to(outside_target)
+    (tmp_path / ".ccpr-custom").mkdir()
+    (tmp_path / ".ccpr-custom" / "recipes").symlink_to(outside_target)
 
     with pytest.raises(UnsafeStatePathError, match="symlink"):
         ensure_layout(tmp_path)

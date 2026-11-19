@@ -280,7 +280,7 @@ PINS = [
     (HANDBOOK, "`ccpr check` reports `duplicate recipe id 'change', also defined at` the shipped path."),
     (
         HANDBOOK,
-        "the shipped data is loaded before `.ccpr-local/` (`resolve()` and `_dedupe()` in `src/ccpr/resolver.py`)",
+        "the shipped data is loaded before `.ccpr-custom/` (`resolve()` and `_dedupe()` in `src/ccpr/resolver.py`)",
     ),
     (HANDBOOK, "so a run uses the shipped copy and the local one is ignored."),
     (HANDBOOK, "Remove the local `change` recipe and `change-build` phase after upgrading."),
@@ -426,7 +426,7 @@ PINS = [
     (HANDBOOK, "The ways a run ends without that, and the item reset, are the same as for `bugfix`:"),
     (
         HANDBOOK,
-        "Before ccpr shipped `change`, a project could carry its own recipe `change` and phase `change-build` in `.ccpr-local/`.",
+        "Before ccpr shipped `change`, a project could carry its own recipe `change` and phase `change-build` in `.ccpr-custom/`.",
     ),
     (HANDBOOK, "| The change and its tests | the merge commit of `run/<run id>` on the integration branch |"),
     (HANDBOOK, "| Review report | `docs/reviews/<run>-review.md` |"),

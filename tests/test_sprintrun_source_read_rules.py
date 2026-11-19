@@ -36,7 +36,7 @@ def test_a_data_root_outside_the_project_gets_one_read_rule_with_a_double_slash(
 
 def test_a_source_inside_the_project_gets_no_rule(tmp_path):
     project = _project(tmp_path)
-    local = project / ".ccpr-local"
+    local = project / ".ccpr-custom"
     local.mkdir()
 
     assert sprintrun.source_read_rules(_resolution(local, project), project) == []
@@ -83,7 +83,7 @@ def test_the_rules_follow_the_source_order(tmp_path):
     dirs = [tmp_path / name for name in ("zeta", "alpha", "mid")]
     for directory in dirs:
         directory.mkdir()
-    local = project / ".ccpr-local"
+    local = project / ".ccpr-custom"
     local.mkdir()
 
     rules = sprintrun.source_read_rules(_resolution(dirs[0], local, dirs[1], dirs[2]), project)

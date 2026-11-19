@@ -108,8 +108,8 @@ def test_the_data_path_pattern_matches_a_data_relative_path(text):
 @pytest.mark.parametrize(
     "text",
     [
-        ".ccpr-local/recipes/change.md",
-        ".ccpr-local/phases/change-build/build.md",
+        ".ccpr-custom/recipes/change.md",
+        ".ccpr-custom/phases/change-build/build.md",
         "src/ccpr/data/phases/fix/implement.md",
     ],
 )

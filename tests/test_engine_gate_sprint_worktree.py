@@ -23,8 +23,8 @@ def project(tmp_path):
     (root / "README.md").write_text("project\n")
     (root / "guarded").mkdir()
     (root / "guarded" / "keep.md").write_text("keep\n")
-    (root / ".ccpr-local").mkdir()
-    (root / ".ccpr-local" / "recipe.md").write_text("recipe\n")
+    (root / ".ccpr-custom").mkdir()
+    (root / ".ccpr-custom" / "recipe.md").write_text("recipe\n")
     (root / ".gitignore").write_text(".ccpr-state/workitems.lock\n")
     commit_all(root, "initial project state")
     return root
@@ -163,16 +163,18 @@ def test_unchanged_passes_when_neither_tree_changed(project):
 
 def test_the_default_unchanged_fails_on_a_protected_path_written_into_the_sprint_worktree(project):
     resolution, state = _sprint(project)
-    (_wt(project, state.run) / ".ccpr-local" / "recipe.md").write_text("edited\n")
+    (_wt(project, state.run) / ".ccpr-custom" / "recipe.md").write_text("edited\n")
 
     result = _result(resolution, project, state.run, "unchanged")
 
-    assert result.status == "fail" and "worktree: changed since the phase began: .ccpr-local/recipe.md" in result.detail
+    assert (
+        result.status == "fail" and "worktree: changed since the phase began: .ccpr-custom/recipe.md" in result.detail
+    )
 
 
 def test_the_default_unchanged_does_not_count_a_protected_path_the_landing_brought_into_the_sprint_branch(project):
     resolution, state = _sprint(project)
-    _commit(project, ".ccpr-local/recipe.md", "changed by a human on the base branch\n")
+    _commit(project, ".ccpr-custom/recipe.md", "changed by a human on the base branch\n")
     landing.land(project, runs.load_run(project, state.run))
 
     result = _result(resolution, project, state.run, "unchanged")

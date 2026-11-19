@@ -181,7 +181,7 @@ def test_open_runs_overview_handles_an_unresolvable_recipe_gracefully(tmp_path):
     resolution, project = _resolution_and_project(tmp_path)
     run_state = runs.start(resolution, "fixture-recipe", project)
     # A resolution that no longer knows this run's recipe (e.g. it
-    # was removed from .ccpr-local since the run started).
+    # was removed from .ccpr-custom since the run started).
     empty_resolution = make_resolution("some-other-recipe", ["impl"])
 
     lines = context.open_runs_overview(empty_resolution, project)
@@ -791,7 +791,7 @@ Fixture phase.
 
 
 def _write_fixture_recipe(project_root):
-    local = project_root / ".ccpr-local"
+    local = project_root / ".ccpr-custom"
     (local / "recipes").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "impl-phase").mkdir(parents=True, exist_ok=True)
     (local / "recipes" / "guard-test.md").write_text(RECIPE_MD, encoding="utf-8")
@@ -854,7 +854,7 @@ def test_build_session_start_context_lists_available_recipes(tmp_path):
     )
 
     assert "Available recipes:" in result.text
-    # The fixture recipe from .ccpr-local, plus ccpr's own shipped ones.
+    # The fixture recipe from .ccpr-custom, plus ccpr's own shipped ones.
     assert "guard-test -- fixture recipe for the context hooks' integration tests." in result.text
     assert "bugfix" in result.text
     assert "tutor" in result.text

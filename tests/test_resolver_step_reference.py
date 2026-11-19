@@ -49,7 +49,7 @@ def test_the_referenced_phases_own_steps_stay_unchanged():
 
 def test_a_qualified_step_is_found_in_a_later_source(tmp_path):
     root = _copy(tmp_path)
-    local = tmp_path / ".ccpr-local"
+    local = tmp_path / ".ccpr-custom"
     (local / "phases").mkdir(parents=True)
     shutil.move(str(root / "phases" / "audit"), str(local / "phases" / "audit"))
     # the recipe still lists the audit phase, which now lives in the local source
@@ -256,7 +256,7 @@ def test_a_core_agent_that_may_be_spawned_still_needs_team_membership_to_own_a_s
 
 def test_the_same_phase_id_in_two_sources_is_a_duplicate_id_error(tmp_path):
     root = _copy(tmp_path)
-    local = tmp_path / ".ccpr-local"
+    local = tmp_path / ".ccpr-custom"
     shutil.copytree(root / "phases" / "audit", local / "phases" / "audit")
 
     resolution = resolve(root, project_root=tmp_path)
