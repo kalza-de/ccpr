@@ -139,6 +139,7 @@ request in the agent and step texts, not enforced:
 | `item resolve` | `senior-developer` and the main session | request |
 | `item accept`, `item reject` | main session | request |
 | `config write`, `config propose-mappings` | main session | request; a config change fails the gate criterion `unchanged` |
+| `config credentials` | main session | request |
 | `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rule), see the first row |
 | `status`, `next`, `roadmap`, `runs` (list), `inbox` (list), `item show\|list`, `milestone list`, `sprint list\|next-item`, `config detect\|show`, `check`, `init`, `start` | everyone | open |
 
@@ -314,7 +315,7 @@ makes the orchestrator report where the project stands. Extra arguments go to
 
 ## Configuration: `ccpr config`
 
-`ccpr config <detect|write|show|propose-mappings|pin-version|permission-mode>`. Root as for `init`; no
+`ccpr config <detect|write|credentials|show|propose-mappings|pin-version|permission-mode>`. Root as for `init`; no
 `--run`. Credentials: see [storage](storage.md).
 
 ### `ccpr config detect`
@@ -396,6 +397,30 @@ could not be written (the config is then already written); `2` answers file
 missing, no project root or `--project` not a directory. The config is written,
 not committed.
 
+### `ccpr config credentials`
+
+```
+ccpr config credentials [--project <dir>] --answers <file.yml> [--dry-run] [--json]
+```
+
+Files the `youtrack_credentials` of an answers file (the file `config write` takes)
+in the user-local credentials file. It writes no `ccpr.config.yml`.
+
+- It prints the binding line, as `config write` does. If the name is already
+  filed under another host, it adds `rebinding: <old> -> <new>`. When the
+  entry is plain http to a literal private IP with `allow_insecure_http: true`,
+  it prints the unencrypted-token warning after the binding lines.
+- `--dry-run` prints the binding and writes nothing.
+- `--json` prints the `credentials_*` keys of `config write`, and
+  `insecure_http_warning` only when set.
+- It never reads or prints a token value.
+- It refuses with exit `1` and writes nothing when the answers are invalid,
+  `work_items.provider` is not `youtrack`, the answers have no
+  `youtrack_credentials`, or the credentials file is invalid. It also exits `1`
+  when the credentials file cannot be written.
+- It exits `2` when the answers file is missing.
+- It is refused while git is busy, like `config write`.
+
 ### `ccpr config show`
 
 ```
@@ -410,7 +435,7 @@ exists and where from, never the token, and warns about plain `http`. With an
 ### `ccpr config propose-mappings`
 
 ```
-ccpr config propose-mappings [--project <dir>]
+ccpr config propose-mappings [--project <dir>] [--answers <file.yml>]
 ```
 
 For `youtrack`: reads `work_items.youtrack`, resolves the token from the
@@ -437,8 +462,15 @@ tracker's own values.
   terminal, while ccpr's `resolved` is non-terminal ("waiting for acceptance"),
   so you place it yourself. It does propose `ready` when the tracker has such a
   state.
-- No token or URL argument, writes nothing, exit `1` without a config or with
-  another provider, no `--json`.
+- `--answers <file.yml>` reads `work_items` from that answers file instead of
+  `ccpr.config.yml`. The answers win over an existing config, and a config
+  that is missing or invalid is not read. A setup run can so propose mappings
+  before `config write`; the token comes from the credentials file, so file it
+  first with `config credentials`.
+- With `--answers`, a missing answers file exits `2`, and invalid answers or the
+  `files` provider exit `1`.
+- No token or URL argument, writes nothing, exit `1` without a config and
+  without `--answers`, or with another provider, no `--json`.
 
 ### `ccpr config pin-version`
 
