@@ -21,3 +21,4 @@ not, they still describe the current code.
 - [0011](0011-less-engine-machinery.md): no claiming, unconditional resets, conditional passes only with an existing item, soft run-file trust, provider interface in the core
 - [0012](0012-sprint-item-worktrees.md): sprint build: one linked git worktree per item on `item/<id>`, the main checkout stays on the integration branch, merge commits only
 - [0013](0013-one-worktree-per-run.md): accepted: every code-building run (recipe field `worktree: true`) and the sprint in its own worktree, landing through a merge commit after `main` is merged in; run state stays on `main`; changes 0012 (IC-204)
+- [0014](0014-project-file-layout.md): accepted: `.ccpr-custom/` for the project's recipes and phases, `.ccpr-docs/` (tracked, never ignored) for ccpr's output documents, `.ccpr-state/` for state; no automatic migration, a loud refusal names the `git mv` (IC-228)

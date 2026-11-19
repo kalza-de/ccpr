@@ -61,7 +61,7 @@ writes anything (`runs.refuse_on_ccpr_drift()`). A human then runs `ccpr runs
 upgrade`, which re-pins `ccpr_ref` and `recipe_version` in one commit, or
 abandons the run and restarts it at a phase when its recipe or phase is gone
 from the new checkout. A closed run never drifts. Project-local recipes under
-`.ccpr-local/` are not pinned: editing one is not drift and applies at once.
+`.ccpr-local/` are not pinned: editing one is not drift and applies at once. *19.11.2026: superseded in part by [ADR 0014](0014-project-file-layout.md): the project's own recipes and phases are in `.ccpr-custom/` now.*
 `recipe_version` is stored and shown; it never triggers drift or a refusal. How the checkout itself
 is pinned (the submodule pointer) is [ADR 0006](0006-installation-model.md);
 the commands are in the [handbook](../handbook/commands.md#ccpr-runs-upgrade).
