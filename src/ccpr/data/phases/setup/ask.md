@@ -152,9 +152,11 @@ value ccpr should write first.
 --dry-run` of the `write` step, show one summary, "I will write and
 commit this", and ask for one explicit yes to it. The summary lists the
 answers of parts 1 and 2 (never a token value), the binding line of that
-dry-run (`binding <source> to <url> ...`) when credentials are given, the
-diff of `ccpr.config.yml` (on a reconfigure the diff against the current
-file) and the setup paths the `commit` step will commit. That yes covers
+dry-run (`binding <source> to <url> ...`) when credentials are given,
+every `rebinding: <old> -> <new>` line of that dry-run (the instance name
+is already filed under another URL), the unencrypted-token warning line
+of that dry-run (a plain `http` URL), the diff of `ccpr.config.yml` (on a reconfigure the diff against the current
+file) and the setup paths the `commit` step will commit. Both lines are in the summary before the yes is asked, so the one yes covers them. That yes covers
 the writes of the `write` step; no write and no diff is confirmed again
 on its own. For `youtrack` the maps are not in it: they come from the
 proposal after the first write.

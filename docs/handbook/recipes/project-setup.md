@@ -104,7 +104,7 @@ You name where it comes from:
 
 `ccpr config write` files that source outside the project, under the instance
 name together with the tracker URL. The dry run prints the binding line
-(`binding <source> to <url> (instance '<name>') in <path>`) and writes nothing. The closing summary carries it: read it there, before you confirm. A raw token in the answers is rejected. An optional `login` is your
+(`binding <source> to <url> (instance '<name>') in <path>`) and writes nothing. The closing summary carries it: read it there, before you confirm. The summary also shows a `rebinding: <old> -> <new>` line when the instance name was already filed under another URL, and the unencrypted-token warning for a plain `http` URL, so your one yes covers them. A raw token in the answers is rejected. An optional `login` is your
 tracker login, the person work items are assigned to.
 
 **The host stays out of the repo.** Tracker hosts are usually not public, so the

@@ -70,7 +70,8 @@ orchestrator directly.
 3. Show the diff to the human inside the closing summary of the `ask`
    step (part 4) and get the one explicit yes there, not for the diff on
    its own. On a reconfigure the diff is the one against the current
-   `ccpr.config.yml`, so the summary shows what changes.
+   `ccpr.config.yml`, so the summary shows what changes. The `rebinding:`
+   and unencrypted-token warning lines of the dry-run belong in it too.
 4. Once the closing summary is confirmed, run the same command again
    without `--dry-run` to write it for real.
 5. A validation error (invalid answers, an unknown regulatory pack)
