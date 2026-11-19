@@ -28,6 +28,8 @@ See docs/adr/0002-work-items-and-conditional-gate-passes.md.
 
 import dataclasses
 import re
+import urllib.error
+import urllib.request
 from datetime import date, datetime, time, timezone
 from urllib.parse import quote, urlsplit
 
@@ -371,6 +373,35 @@ class YouTrackWorkItemProvider(_YouTrackClient, WorkItemProvider):
         return credentials.insecure_http_warning(instance, project_root=project_root)
 
     takes_credentials = True
+
+    @classmethod
+    def self_test_checks(cls, project_root, work_items_config):
+        youtrack = work_items_config.youtrack
+        try:
+            resolved, token_error = credentials.resolve_token(youtrack.instance, project_root=project_root)
+        except CredentialsError as exc:
+            # resolve_token() raises for plain http to a non-loopback host without
+            # the allow_insecure_http opt-in; report it as an ordinary failing check.
+            return [("workitems-youtrack-token", "fail", str(exc))]
+        if token_error is not None:
+            return [("workitems-youtrack-token", "fail", token_error)]
+
+        # The transparency line is a check (not a bare print) so it goes through
+        # the same rendering as every other check, including `--json`; its position
+        # ahead of "...-reachable" means "before the live request".
+        checks = [
+            (
+                "workitems-youtrack-checking",
+                "info",
+                f"checking {youtrack.label} ({resolved.base_url}) with {resolved.source_description}",
+            ),
+            ("workitems-youtrack-token", "ok", "youtrack token resolved"),
+        ]
+        reachable = _check_reachable(youtrack.label, resolved.base_url, resolved.value)
+        checks.append(reachable)
+        if reachable[1] == "ok":
+            checks.append(_check_fields(youtrack, project_root))
+        return checks
 
     @classmethod
     def check_credentials_writable(cls, project_root):
@@ -1313,3 +1344,62 @@ def propose_mappings(project_root, config, *, request_json=None):
         "unmatched": unmatched,
         "defaults": defaults_used,
     }
+
+
+_PING_TIMEOUT_SECONDS = 5
+_PING_PATH = "/api/users/me?fields=login"
+
+
+def _check_fields(youtrack, project_root):
+    """The project lacks a required field (fail), only the milestone or sprint
+    field (warn), or none (ok). A failing listing is a fail with its message."""
+    check_id = "workitems-youtrack-fields"
+    try:
+        required, optional = missing_project_fields(project_root, youtrack)
+    except WorkItemAuthError:
+        return (check_id, "warn", f"{youtrack.label}: {FIELDS_NOT_CHECKED}")
+    except WorkItemError as exc:
+        return (check_id, "fail", f"{youtrack.label}: {exc}")
+    problems = []
+    if required:
+        problems.append(required_field_gap(youtrack.project, required))
+    problems.extend(optional_field_gap(name, key) for name, key in optional)
+    if not problems:
+        return (check_id, "ok", f"{youtrack.label}: project fields present")
+    return (check_id, "fail" if required else "warn", f"{youtrack.label}: " + "; ".join(problems))
+
+
+def _check_reachable(label, base_url, token):
+    check_id = "workitems-youtrack-reachable"
+    url = base_url.rstrip("/") + _PING_PATH
+    request = urllib.request.Request(
+        url,
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+    )
+    opener = urllib.request.build_opener(workitems_http.NoRedirectHandler)
+
+    try:
+        with opener.open(request, timeout=_PING_TIMEOUT_SECONDS):
+            pass
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            message = f"{label}: authentication failed (HTTP {exc.code}) -- check the token"
+        elif exc.code == 404:
+            message = f"{label}: not found (HTTP 404) -- check base_url"
+        else:
+            message = f"{label}: HTTP {exc.code}"
+        return (check_id, "fail", message)
+    except urllib.error.URLError as exc:
+        return (check_id, "fail", f"{label}: unreachable -- {exc.reason} (check host/VPN)")
+    except OSError as exc:
+        return (check_id, "fail", f"{label}: unreachable -- {exc}")
+    except ValueError:
+        # http.client's header-injection guard raises a ValueError whose message
+        # embeds the raw header value, i.e. the token. Never surface its text.
+        return (
+            check_id,
+            "fail",
+            f"{label}: the resolved token contains a character that isn't valid in an HTTP header",
+        )
+
+    return (check_id, "ok", f"{label}: reachable")

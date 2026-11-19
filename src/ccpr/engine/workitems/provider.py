@@ -192,6 +192,15 @@ class WorkItemProvider(abc.ABC):
         """
         return None
 
+    @classmethod
+    @abc.abstractmethod
+    def self_test_checks(cls, project_root, work_items_config):
+        """The `ccpr init` self-test's checks of this provider: a list of
+        `(check_id, status, detail)` with status `ok`/`warn`/`fail`/`info`, in
+        the order they ran. Reaches the tracker when it has one, so it is left
+        out of the quick (session-start) run.
+        """
+
     takes_credentials = False  # whether a setup answers file may carry credentials for this provider
 
     @classmethod

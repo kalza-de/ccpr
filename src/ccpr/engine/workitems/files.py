@@ -150,6 +150,24 @@ class FilesWorkItemProvider(WorkItemProvider):
             commit=lambda relative_path, message: gitops.commit_changes(project_root, [relative_path], message),
         )
 
+    @classmethod
+    def self_test_checks(cls, project_root, work_items_config):
+        try:
+            workitems_dir = ccpr_paths.verify_state_dir(project_root, "workitems")
+        except ccpr_paths.UnsafeStatePathError as exc:
+            # A symlinked .ccpr-state/workitems should fail loudly here, not later as
+            # a WorkItemValidationError on the first `ccpr item` call.
+            return [("workitems-files", "fail", str(exc))]
+        if workitems_dir.is_dir():
+            return [("workitems-files", "ok", f"{workitems_dir}: present")]
+        return [
+            (
+                "workitems-files",
+                "warn",
+                f"{workitems_dir}: not created yet -- the files provider creates it lazily on first work-item write",
+            )
+        ]
+
     def _write(self, path, text, message):
         """Write `path` and, when a commit callback is wired, commit it as `message`."""
         if self._commit is None:

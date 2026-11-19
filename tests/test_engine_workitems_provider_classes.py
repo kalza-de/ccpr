@@ -254,3 +254,60 @@ def test_youtrack_file_credentials_turns_a_credentials_error_into_a_work_item_er
 
     with pytest.raises(workitems.WorkItemError):
         YouTrackWorkItemProvider.file_credentials(tmp_path, _youtrack_config(), _entry(), dry_run=False)
+
+
+# -- self_test_checks ----------------------------------------------------------
+
+
+def test_files_self_test_check_warns_while_the_workitems_dir_is_not_created_yet(tmp_path):
+    checks = FilesWorkItemProvider.self_test_checks(tmp_path, WorkItemsConfig(provider="files"))
+
+    [(check_id, status, detail)] = checks
+    assert (check_id, status) == ("workitems-files", "warn")
+    assert "not created yet" in detail
+
+
+def test_files_self_test_check_is_ok_when_the_workitems_dir_exists(tmp_path):
+    (tmp_path / ".ccpr-state" / "workitems").mkdir(parents=True)
+
+    checks = FilesWorkItemProvider.self_test_checks(tmp_path, WorkItemsConfig(provider="files"))
+
+    assert [(check_id, status) for check_id, status, _ in checks] == [("workitems-files", "ok")]
+
+
+def test_files_self_test_check_fails_for_a_symlinked_state_dir(tmp_path):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / ".ccpr-state").symlink_to(elsewhere)
+
+    checks = FilesWorkItemProvider.self_test_checks(project, WorkItemsConfig(provider="files"))
+
+    assert [(check_id, status) for check_id, status, _ in checks] == [("workitems-files", "fail")]
+
+
+def test_youtrack_self_test_checks_fail_on_the_token_when_no_entry_is_filed(tmp_path, credentials_dir):
+    checks = YouTrackWorkItemProvider.self_test_checks(tmp_path, _youtrack_config())
+
+    assert [(check_id, status) for check_id, status, _ in checks] == [("workitems-youtrack-token", "fail")]
+
+
+def test_youtrack_self_test_checks_name_the_target_before_the_request_and_fail_when_unreachable(
+    tmp_path, credentials_dir, monkeypatch
+):
+    monkeypatch.setenv("YT_SELF_TEST_TOKEN", "secret-value")
+    credentials.upsert_credential(
+        "tracker-1",
+        credentials.CredentialEntry(token_env="YT_SELF_TEST_TOKEN", base_url="http://127.0.0.1:1"),
+    )
+
+    checks = YouTrackWorkItemProvider.self_test_checks(tmp_path, _youtrack_config())
+
+    assert [(check_id, status) for check_id, status, _ in checks] == [
+        ("workitems-youtrack-checking", "info"),
+        ("workitems-youtrack-token", "ok"),
+        ("workitems-youtrack-reachable", "fail"),
+    ]
+    assert "instance 'tracker-1' (http://127.0.0.1:1) with $YT_SELF_TEST_TOKEN" in checks[0][2]
+    assert all("secret-value" not in detail for _, _, detail in checks)
