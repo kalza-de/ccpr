@@ -1017,7 +1017,7 @@ def test_youtrack_instance_without_a_local_entry_is_a_fail_naming_the_instance(c
     token_result = _result(results, "workitems-youtrack-token")
     assert token_result.status == "fail"
     assert "tracker-1" in token_result.message
-    assert "ccpr config write" in token_result.message
+    assert "ccpr config credentials --answers <file>" in token_result.message
     assert _result(results, "workitems-youtrack-reachable") is None
 
 

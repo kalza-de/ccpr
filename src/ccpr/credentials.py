@@ -203,7 +203,7 @@ def resolve_token(instance, *, path=None, project_root=None):
     if entry is None:
         return (
             None,
-            f"no credentials for {label}; run `ccpr config write --answers <file>` to add them (checked {target})",
+            f"no credentials for {label}; run `ccpr config credentials --answers <file>` to add them (checked {target})",
         )
 
     base_url = entry.base_url

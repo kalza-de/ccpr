@@ -1775,7 +1775,8 @@ def test_show_with_an_instance_without_a_local_entry_names_the_instance(capsys, 
 
     assert code == 0, err
     assert "not found for instance 'tracker-1'" in out
-    assert "ccpr config write" in out
+    assert "run `ccpr config credentials --answers <file>` (checked " in out
+    assert "config write" not in out.split("credentials: not found")[1]
 
 
 def test_show_json_with_an_instance_reports_credentials_existence_and_the_instance(capsys, project, credentials_dir):
@@ -3285,6 +3286,8 @@ def test_propose_mappings_with_answers_without_a_credentials_entry_fails_cleanly
 
     assert code == 1
     assert "no credentials" in err
+    assert "run `ccpr config credentials --answers <file>` to add them" in err
+    assert "config write" not in err
     assert tracker == []
 
 

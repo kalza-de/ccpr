@@ -196,7 +196,7 @@ def _run_show(args):
             elif credentials_status.kind == "missing":
                 print(
                     f"{prefix}: not found for {credentials_status.label} -- "
-                    f"run `ccpr config write --answers <file>` (checked {credentials.credentials_path()})"
+                    f"run `ccpr config credentials --answers <file>` (checked {credentials.credentials_path()})"
                 )
             else:
                 print(f"{prefix}: error reading {credentials.credentials_path()}: {credentials_status.detail}")

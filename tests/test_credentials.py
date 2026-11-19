@@ -639,7 +639,7 @@ def test_resolve_token_with_an_unknown_instance_names_the_instance_and_the_setup
 
     assert resolved is None
     assert "tracker-1" in error
-    assert "ccpr config write" in error
+    assert "ccpr config credentials --answers <file>" in error
     assert str(path) in error
 
 
