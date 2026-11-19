@@ -94,6 +94,31 @@ def test_decide_discard_sprint_with_the_youtrack_provider_says_the_items_stay_do
     assert report["provider"] == "youtrack"
 
 
+def test_decide_entry_point_reports_the_youtrack_provider_of_the_config(monkeypatch, capsys):
+    from _youtrack_fake import make_config
+    from ccpr.schema.config import WorkItemsConfig
+
+    done = SimpleNamespace(fields=SimpleNamespace(id="TESTPROJ-7", title="finished"))
+    discarded = SimpleNamespace(
+        sprint="TESTPROJ Sprint 1", branch="sprint/TESTPROJ-Sprint-1", base="main", done_items=[done]
+    )
+    outcome = SimpleNamespace(run_state=None, sprint_close=None, worktree_close=None, discarded=discarded)
+    config = SimpleNamespace(work_items=WorkItemsConfig(provider="youtrack", youtrack=make_config()))
+    ctx = SimpleNamespace(resolution=None, project_root=Path("."), config=config)
+    monkeypatch.setattr(decide_cmd.context, "build_context", lambda project=None: ctx)
+    monkeypatch.setattr(decide_cmd.context, "resolve_run_id_for_change", lambda ctx, explicit: "run-1")
+    monkeypatch.setattr(decide_cmd.gate_mod, "decide", lambda *args, **kwargs: outcome)
+    monkeypatch.setattr(decide_cmd, "_closed_and_phase", lambda *args: (False, "p5"))
+
+    exit_code = decide_cmd.run(["dec-1", "discard-sprint", "--json"])
+
+    assert exit_code == 0
+    report = json.loads(capsys.readouterr().out)["discarded"]
+    assert report["provider"] == "youtrack"
+    assert any("with the youtrack provider these items stay done in the tracker" in note for note in report["notes"])
+    assert not any("keep their state" in note for note in report["notes"])
+
+
 def test_decide_discard_sprint_without_finished_items_says_so():
     discarded = SimpleNamespace(sprint="S", branch="sprint/S", base="main", done_items=[])
 
