@@ -109,14 +109,14 @@ PARAGRAPH_SENTENCES = [
         REVIEW,
         "You do not write files",
         "You do not write files, by instruction: return the full report as your result. "
-        "Do not attempt to write docs/reviews/ yourself.",
+        "Do not attempt to write .ccpr-docs/reviews/ yourself.",
         id="review-constraint",
     ),
     pytest.param(
         HOLISTIC_REVIEW,
         "You do not write files",
         "You do not write files, by instruction: return the full report as your result. "
-        "Do not attempt to write docs/reviews/ yourself.",
+        "Do not attempt to write .ccpr-docs/reviews/ yourself.",
         id="holistic-review-constraint",
     ),
     pytest.param(

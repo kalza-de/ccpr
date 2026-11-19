@@ -114,7 +114,7 @@ SECTIONS["land"] = (
         ),
         (
             "- The branch diff may change nothing under `.ccpr-state/`, under `.claude/` apart from `.claude/agent-memory/`, "
-            "under `.ccpr-local/` and not `ccpr.config.yml`, neither in a commit (a subject `chore(ccpr): ...` is no "
+            "under `.ccpr-custom/` and not `ccpr.config.yml`, neither in a commit (a subject `chore(ccpr): ...` is no "
             "excuse, because the engine never commits on a run branch; a rename lists both its old and its new path) nor in "
             "the resolution of a merge; the message lists each `<short sha> <path>`.",
             f"{LAND}::test_land_refuses_a_branch_that_changes_a_protected_path_naming_commit_and_path"
@@ -237,9 +237,9 @@ SECTIONS["gate"] = (
         ),
         (
             "A commit on the integration branch that changes only `.ccpr-state/`, a review report "
-            "`docs/reviews/<run>-review.md`, a triage note `docs/bugfix/<run>-triage.md`, a retro "
-            "`docs/retros/<run>-*.md` or the agents' memory does not count as a change the run branch lacks; any other path "
-            "in it does.",
+            "`.ccpr-docs/reviews/<run>-review.md`, a triage note `.ccpr-docs/bugfix/<run>-triage.md`, a retro "
+            "`.ccpr-docs/retros/<run>-*.md`, a test environment record `.ccpr-docs/test-env/<run>-test-env.md` or the agents' "
+            "memory does not count as a change the run branch lacks; any other path in it does.",
             f"{GATE}::test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_output_of_ccpr"
             f" + {GATE}::test_landed_still_fails_for_a_commit_that_changes_a_path_outside_the_list_of_outputs"
             f" + {GATE}::test_landed_fails_for_a_commit_that_changes_an_output_and_a_code_file_together"

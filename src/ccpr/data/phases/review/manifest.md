@@ -9,13 +9,13 @@ team:
   - senior-developer
 inputs: []
 outputs:
-  - docs/reviews/{run}-review.md
+  - .ccpr-docs/reviews/{run}-review.md
 steps:
   - review
   - address-findings
 exit:
   - type: artifact
-    path: docs/reviews/{run}-review.md
+    path: .ccpr-docs/reviews/{run}-review.md
     sections:
       - Critical
       - Important
@@ -24,7 +24,7 @@ exit:
   - type: review
     by: code-reviewer
     check: >-
-      docs/reviews/{run}-review.md's base_commit correctly identifies
+      .ccpr-docs/reviews/{run}-review.md's base_commit correctly identifies
       the base of this run's review range (see "Determining the diff
       range" below; `base_commit` is the output of
       `git merge-base <base> <head>`: the run base for a run without a
@@ -104,7 +104,7 @@ The review range reviews the whole bugfix run, not just the fix
 phase's own diff -- and that is exactly right here, not a
 simplification that loses precision: `triage` (the only phase before
 `fix`) writes nothing but a documentation note,
-`docs/bugfix/{run}-triage.md` (see the manifest of the `triage` phase), never
+`.ccpr-docs/bugfix/{run}-triage.md` (see the manifest of the `triage` phase), never
 production code, so the review range and "the fix phase's own base
 commit..HEAD" cover the identical set of production-code changes.
 

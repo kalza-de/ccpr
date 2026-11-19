@@ -2,15 +2,15 @@
 id: analyse-code
 agent: system-architekt
 inputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 outputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 constraints:
-  - "Read-only analysis: use Read, Glob and Grep on the code; change nothing except your own addition to docs/project/discovery.md."
+  - "Read-only analysis: use Read, Glob and Grep on the code; change nothing except your own addition to .ccpr-docs/project/discovery.md."
   - "Describe only what you actually saw in the code. Where purpose or state is not visible, say so instead of guessing."
 ---
 Describe what already exists in the repository, under the
-`## Starting Point` section of `docs/project/discovery.md` (created by
+`## Starting Point` section of `.ccpr-docs/project/discovery.md` (created by
 `inventory`).
 
 - **Greenfield** (no code): write exactly one line,

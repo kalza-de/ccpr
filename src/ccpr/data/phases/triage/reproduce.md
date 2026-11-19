@@ -2,7 +2,7 @@
 id: reproduce
 agent: debugger
 constraints:
-  - "Write docs/bugfix/<run>-triage.md yourself (you carry the Write tool) -- this phase's only output. The run id is `ccpr status --json`'s `run` field."
+  - "Write .ccpr-docs/bugfix/<run>-triage.md yourself (you carry the Write tool) -- this phase's only output. The run id is `ccpr status --json`'s `run` field."
   - "Do not implement a fix here. Triage reproduces, diagnoses and classifies; the `implement` step of the `fix` phase is where the actual change happens, in a later phase, by a different agent."
   - "Do not guess at a root cause you have not verified. If reproduction fails after a genuine attempt, that is the not_reproducible outcome, not a hunch written up as if it were confirmed."
 ---
@@ -33,7 +33,7 @@ Reproduce, diagnose the root cause of, and classify the reported bug.
      what you tried and why it didn't reproduce, so whoever looks at
      this later (a human, or a fresh run with better repro steps) does
      not repeat the same dead end.
-6. Write `docs/bugfix/<run>-triage.md`:
+6. Write `.ccpr-docs/bugfix/<run>-triage.md`:
 
    ```markdown
    # Triage: <run>

@@ -7,7 +7,7 @@ team:
   - devops
 inputs: []
 outputs:
-  - docs/test-env/{run}-test-env.md
+  - .ccpr-docs/test-env/{run}-test-env.md
 may_change:
   - ccpr.config.yml
 steps:
@@ -44,4 +44,4 @@ of its own: the using phase's exit decides.
 
 `p4-planning` (after `setup`, before `create-items`) and the `fix` phase
 of the `bugfix` recipe (before `implement`). The record file
-`docs/test-env/{run}-test-env.md` is written by `ensure`.
+`.ccpr-docs/test-env/{run}-test-env.md` is written by `ensure`.

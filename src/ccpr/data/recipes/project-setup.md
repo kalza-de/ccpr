@@ -26,11 +26,11 @@ dod:
       The setup is committed: the human confirmed from the pasted
       `git status --short` output that none of
       `ccpr.config.yml`, `.claude/settings.json`, `.gitignore` or
-      `.ccpr-local` is listed as untracked or modified. Entries under
+      `.ccpr-custom` is listed as untracked or modified. Entries under
       `.ccpr-state/` are expected and do not count.
   - type: manual
     check: >-
-      The stack step is settled: `docs/project/stack.md` is committed and
+      The stack step is settled: `.ccpr-docs/project/stack.md` is committed and
       either records a greenfield project, or the human confirmed or
       declined each agent's rule draft and every confirmed one is in
       `.claude/agent-memory/<agent>/MEMORY.md`, committed, with none of
@@ -83,21 +83,20 @@ except `specialize/facts`, which the `system-architekt` runs:
    hosting, conventions, legacy versus target) in one round, prefilled with
    what detection found. The human confirms or corrects; "don't know" is
    valid. The answers become the `## Stated` section of
-   `docs/project/stack.md`. Headless, nothing is asked.
+   `.ccpr-docs/project/stack.md`. Headless, nothing is asked.
 6. **specialize/facts** -- the `system-architekt` reads the code
    (dependency manifests, language-version files, build/CI/linter
-   configuration) and writes `docs/project/stack.md`: the facts with their
+   configuration) and writes `.ccpr-docs/project/stack.md`: the facts with their
    source paths and a draft of stack rules per agent. The stated section is kept and a contradiction with it is marked. A
    project with no code and nothing stated gets one greenfield line and
    nothing else; one with stated answers gets rules marked as planned.
 7. **specialize/apply** -- the orchestrator shows the drafts, and the
    confirmed ones are written into the agents' own project memory
    (`.claude/agent-memory/<agent>/MEMORY.md`, between markers), committed
-   by the step; `docs/project/stack.md` was committed by `specialize/facts`. Shared with `p3-architecture`,
+   by the step; `.ccpr-docs/project/stack.md` was committed by `specialize/facts`. Shared with `p3-architecture`,
    see the manifest of the `specialize` phase.
 8. **constitution** -- the orchestrator derives candidate rules from what
-   exists (code, `docs/project/stack.md`, ADRs), asks three fixed questions
-   (hosting, licensing, security; the baseline rules already apply and are not asked), the human confirms each
+   exists (code, `.ccpr-docs/project/stack.md`, ADRs), takes the public-repo answer from `ask`, asks one optional extras question, and on a re-run proposes dropping rules that repeat the baseline, the human confirms each
    rule one by one, and `.claude/rules/constitution.md` is written and
    committed. A re-run revises it: ids stay, removed rules are deleted and
    their ids never reused. See the `constitution` step of the `setup` phase.
@@ -143,7 +142,7 @@ ccpr's own tooling. Instead:
   `.ccpr-state/` is, because the engine commits each of its writes at once.
 
 - A fourth `manual` criterion, again appended so the others keep their
-  ids, is that the stack step is settled: `docs/project/stack.md` is
+  ids, is that the stack step is settled: `.ccpr-docs/project/stack.md` is
   committed and either says greenfield or the human decided on each
   agent's draft. It is `manual` because whether a rule belongs in an
   agent's memory is the human's call, and a file check could not tell a
@@ -184,7 +183,7 @@ from the project's own config.
   file lives. A `base_url` in the `youtrack` block is refused, so the
   committed config never names the tracker host.
   `ccpr.config.yml` is versioned and reviewed like code -- whoever can
-  edit it can also change `.ccpr-local/` and `.claude/` (settings, hooks,
+  edit it can also change `.ccpr-custom/` and `.claude/` (settings, hooks,
   rules), so it must never be able to name an arbitrary secret and host
   pair on its own.
 - **A reconfigure always shows a diff before writing.** `write`'s
@@ -192,7 +191,7 @@ from the project's own config.
 - **One subagent, once.** Same as `tutor` otherwise: the orchestrator does
   the detecting, asking, writing and checking itself. Only
   `specialize/facts` is the `system-architekt`'s, and it writes nothing but
-  `docs/project/stack.md`.
+  `.ccpr-docs/project/stack.md`.
 - **The constitution holds only what the human confirmed.** The orchestrator
   proposes, never decides; a legal regime goes to `regulatory:` in
   `ccpr.config.yml`, not into a rule.

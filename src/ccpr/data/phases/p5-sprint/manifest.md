@@ -9,12 +9,12 @@ team:
   - code-reviewer
   - qa-tester
 inputs:
-  - docs/project/plan.md
-  - docs/project/architecture.md
+  - .ccpr-docs/project/plan.md
+  - .ccpr-docs/project/architecture.md
 outputs:
-  - docs/project/sprint.md
-  - docs/reviews/{run}-{phase}-{iteration}.md
-  - docs/retros/{run}-{phase}-{iteration}.md
+  - .ccpr-docs/project/sprint.md
+  - .ccpr-docs/reviews/{run}-{phase}-{iteration}.md
+  - .ccpr-docs/retros/{run}-{phase}-{iteration}.md
 may_change:
   - .claude/rules/**
 steps:
@@ -26,7 +26,7 @@ steps:
   - holistic-review/review
 exit:
   - type: artifact
-    path: docs/project/sprint.md
+    path: .ccpr-docs/project/sprint.md
     sections:
       - Sprint Goal
       - Proposal
@@ -42,7 +42,7 @@ exit:
   - type: command
     run: tests
   - type: artifact
-    path: docs/retros/{run}-{phase}-{iteration}.md
+    path: .ccpr-docs/retros/{run}-{phase}-{iteration}.md
     sections:
       - What happened
       - Went well
@@ -50,7 +50,7 @@ exit:
       - Instincts
       - Proposals
   - type: artifact
-    path: docs/reviews/{run}-{phase}-{iteration}.md
+    path: .ccpr-docs/reviews/{run}-{phase}-{iteration}.md
     sections:
       - Critical
       - Important
@@ -71,7 +71,7 @@ exit:
     by: qa-tester
     check: >-
       judging by `## Items`, `## Implementation` and `## Sprint Decision` of
-      docs/project/sprint.md, every item of the sprint that is listed as done
+      .ccpr-docs/project/sprint.md, every item of the sprint that is listed as done
       meets its acceptance criteria: for each one the document names the
       tests that show it and their result, and no criterion is left without
       evidence; every item that is not done is listed as returned to the
@@ -98,9 +98,9 @@ moves on, `discard-sprint` throws the sprint away. Only the human decides
 that. The first two also merge the sprint into the branch it started from;
 `discard-sprint` merges nothing (see "The sprint worktree").
 
-It produces `docs/project/sprint.md` -- one per project, overwritten by
+It produces `.ccpr-docs/project/sprint.md` -- one per project, overwritten by
 each sprint; git keeps the history of earlier sprints. The retro
-(`docs/retros/{run}-p5-sprint-<iteration>.md`) is written per sprint, so
+(`.ccpr-docs/retros/{run}-p5-sprint-<iteration>.md`) is written per sprint, so
 an earlier sprint's or phase's report never satisfies the gate.
 
 ## Input

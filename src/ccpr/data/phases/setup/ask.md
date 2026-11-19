@@ -29,8 +29,8 @@ under `.ccpr-state/workitems/`"), not only as an action. The fields:
 - **Public repo** -- `yes` or `no`: whether the repository will be
   public. It is not a field of the answers file and never goes into
   `ccpr.config.yml`; it is kept only in this conversation. It is asked
-  once here, so that the `constitution` step can use it later; this run
-  does not act on it.
+  once here, so that the `constitution` step can use it later; the
+  `constitution` step uses it.
 - **Regulatory** -- the shipped packs are `gdpr` and `accessibility`;
   the human may select none, one or both.
   Only pack names that `ccpr config write` can actually find under the

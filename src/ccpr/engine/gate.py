@@ -45,7 +45,7 @@ from ..schema.regulatory import RegulatoryPack
 from ..schema.run import Decision, LastGate
 from ..schema.workitem import OPEN_STATES as _OPEN_WORKITEM_STATES
 from ..text_safety import sanitize_for_terminal
-from . import artifact_paths, flow, gitops, inbox, landing, readonly, runs, workitems, worktrees
+from . import artifact_paths, flow, gitops, inbox, landing, legacy_outputs, readonly, runs, workitems, worktrees
 from .commandrun import DEFAULT_COMMAND_TIMEOUT_SECONDS, CommandNotRunError, run_command_line
 
 _MAX_ARTIFACT_READ_SIZE = 1024 * 1024  # 1 MiB
@@ -294,13 +294,17 @@ def _check_fresh_head(text, project_root, report_path, run_state=None):
     return None
 
 
-def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=None):
+def _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=None, recipe_outputs=()):
     if criterion.path is None:
         # No path: a free-form `check`, judged via the phase's gate_by.
         detail = criterion.check or "no path given; not machine-checkable"
         return CriterionResult(criterion_id, "artifact", "pending", detail=detail, judge=fallback_judge)
 
     display_path = artifact_paths.substitute_placeholders(criterion.path, run_state)
+
+    legacy_message = legacy_outputs.legacy_outputs_message(project_root, [display_path, *recipe_outputs])
+    if legacy_message is not None:
+        return CriterionResult(criterion_id, "artifact", "error", detail=legacy_message)
 
     full_path, escape_issue = artifact_paths.resolve_project_path(project_root, display_path)
     if escape_issue:
@@ -393,9 +397,12 @@ def _evaluate_criterion(
     workitems_provider=None,
     scope=None,
     entry=None,
+    recipe_outputs=(),
 ):
     if isinstance(criterion, ArtifactCriterion):
-        return _evaluate_artifact(criterion_id, criterion, project_root, fallback_judge, run_state=run_state)
+        return _evaluate_artifact(
+            criterion_id, criterion, project_root, fallback_judge, run_state=run_state, recipe_outputs=recipe_outputs
+        )
     if isinstance(criterion, CommandCriterion):
         return _evaluate_command(
             criterion_id,
@@ -1117,6 +1124,7 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
                 workitems_provider=workitems_provider,
                 scope=scope,
                 entry=entry,
+                recipe_outputs=flow.recipe_outputs(resolved, run_state),
             )
         )
     if landed is not None and landed.status == "pass":
@@ -1252,7 +1260,7 @@ def _dod_close_note(project_root, run_id, conditions):
     """The note a DoD close writes into the work item: how the run closed, and for a pass the review report if it exists."""
     if conditions:
         return f"Closed by run {run_id}: pass-with-conditions; items {', '.join(conditions)}."
-    report = f"docs/reviews/{run_id}-review.md"
+    report = f".ccpr-docs/reviews/{run_id}-review.md"
     clause = f"; review report {report}" if (project_root / report).is_file() else ""
     return f"Closed by run {run_id}: definition of done passed{clause}."
 
@@ -1661,7 +1669,9 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
                 )
         if entry is not None:
             # `flow.gate_passed()` refuses these after the decision is written.
-            flow.require_usable_phase_outputs(entry, project_root, run_state)
+            flow.require_usable_phase_outputs(
+                entry, project_root, run_state, flow.recipe_outputs(resolved_recipe, run_state)
+            )
 
     # Resolved and health-checked once, before any write.
     provider = _workitems_provider(project_root, config)

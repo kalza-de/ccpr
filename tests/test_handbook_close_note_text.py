@@ -24,7 +24,7 @@ PINNED = (
     "It then appends the close note as `ccpr item note` does (`- <today>: <text>`,",
     "under a new `## Notes` heading when the last heading is a managed section):",
     # test_the_note_goes_under_a_notes_heading_when_the_body_ends_in_a_managed_section
-    "`Closed by run <run id>: definition of done passed; review report docs/reviews/<run id>-review.md.`",
+    "`Closed by run <run id>: definition of done passed; review report .ccpr-docs/reviews/<run id>-review.md.`",
     # test_a_passed_dod_names_the_review_report_when_it_exists
     "The review report clause is left out when that file does not exist in the project.",
     # test_a_passed_dod_ticks_the_boxes_and_notes_the_run_without_a_review_report

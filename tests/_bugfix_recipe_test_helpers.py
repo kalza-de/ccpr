@@ -51,7 +51,9 @@ def current_phase(project_root):
 
 def reach_fix_phase(project_root, run_id):
     """Walk the `triage` phase to a `bug` outcome, landing on `fix`."""
-    write_sections(project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
+    write_sections(
+        project_root, f".ccpr-docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
+    )
     assert run_step_done(project_root, "reproduce").returncode == 0
     assert run_ccpr(project_root, "outcome", "bug").returncode == 0
 
@@ -65,7 +67,7 @@ def do_test_env_steps(project_root, run_id, record="present\n"):
     """Run the two shared `test-env` steps that open the `fix` phase: `ensure` leaves its record file in
     the main checkout, `configure` has nothing to write.
     """
-    record_file = project_root / f"docs/test-env/{run_id}-test-env.md"
+    record_file = project_root / f".ccpr-docs/test-env/{run_id}-test-env.md"
     record_file.parent.mkdir(parents=True, exist_ok=True)
     record_file.write_text(record, encoding="utf-8")
     assert run_step_done(project_root, "test-env/ensure").returncode == 0
@@ -91,7 +93,9 @@ def reach_retro_phase(project_root, run_id):
     # written with all four required sections, and the fresh
     # code-reviewer re-check (exit[1]) and the constitution check (exit[2])
     # are judged. --
-    write_sections(project_root, f"docs/reviews/{run_id}-review.md", ["Critical", "Important", "Notes", "Verdict"])
+    write_sections(
+        project_root, f".ccpr-docs/reviews/{run_id}-review.md", ["Critical", "Important", "Notes", "Verdict"]
+    )
     assert run_step_done(project_root, "review").returncode == 0
     assert run_step_done(project_root, "address-findings").returncode == 0
 
@@ -110,7 +114,7 @@ def finish_retro_phase(project_root, run_id, instinct_commit=None):
     assert status["phase"] == "retro"
     write_sections(
         project_root,
-        f"docs/retros/{run_id}-retro-{status['iteration']}.md",
+        f".ccpr-docs/retros/{run_id}-retro-{status['iteration']}.md",
         ["What happened", "Went well", "Went wrong", "Instincts", "Proposals"],
     )
     if instinct_commit is not None:

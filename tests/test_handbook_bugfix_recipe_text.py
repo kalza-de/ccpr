@@ -84,7 +84,7 @@ SECTIONS["phases"] = (
     "The orchestrator (your main",
     [
         (
-            "| `retro` | the orchestrator | none (the report is checked by the engine) | `docs/retros/<run>-retro-0.md`, 0 "
+            "| `retro` | the orchestrator | none (the report is checked by the engine) | `.ccpr-docs/retros/<run>-retro-0.md`, 0 "
             "to 3 instincts | | `landing` | `senior-developer` | a fresh `code-reviewer` | the integration branch merged "
             "into the run's branch, in the worktree |",
             f"{LANDING_MANIFEST} + {LANDING}::test_the_landing_phase_without_a_conflict_passes_its_gate_with_a_review_verdict",
@@ -160,7 +160,7 @@ SECTIONS["review"] = (
             "The reviewer checks, among other things, that the test really reproduces the bug, that nothing rides "
             "along that the fix did not need, and whether the texts that describe the changed behaviour (orchestrator "
             "brief, handbook, step texts) were updated in the run; a text left describing the old behaviour is a "
-            "finding. The orchestrator writes the report to `docs/reviews/<run>-review.md` "
+            "finding. The orchestrator writes the report to `.ccpr-docs/reviews/<run>-review.md` "
             "(sections `Critical`, `Important`, `Notes`, `Verdict`, with the start commit and the verdict in the "
             "frontmatter)",
             None,

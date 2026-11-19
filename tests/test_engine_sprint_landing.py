@@ -135,22 +135,23 @@ def test_a_run_branch_keeps_the_way_out_of_the_gate_only(tmp_path):
 
 def test_paths_given_to_ignore_do_not_count_as_the_base_branch_having_moved(tmp_path):
     root, _run_id, _wt, run_state = _sprint(tmp_path)
-    commit_file(root, "docs/project/sprint.md", "the sprint document\n")
+    commit_file(root, ".ccpr-docs/project/sprint.md", "the sprint document\n")
     commit_file(root, ".claude/rules/new.md", "a rule\n")
 
     assert landing.not_landed_reason(root, run_state) is not None
-    assert landing.not_landed_reason(root, run_state, ignore_paths=("docs/project/sprint.md",)) is not None
+    assert landing.not_landed_reason(root, run_state, ignore_paths=(".ccpr-docs/project/sprint.md",)) is not None
     assert (
-        landing.not_landed_reason(root, run_state, ignore_paths=("docs/project/sprint.md", ".claude/rules/**")) is None
+        landing.not_landed_reason(root, run_state, ignore_paths=(".ccpr-docs/project/sprint.md", ".claude/rules/**"))
+        is None
     )
 
 
 def test_a_code_change_next_to_ignored_paths_still_counts(tmp_path):
     root, _run_id, _wt, run_state = _sprint(tmp_path)
-    commit_file(root, "docs/project/sprint.md", "the sprint document\n")
+    commit_file(root, ".ccpr-docs/project/sprint.md", "the sprint document\n")
     commit_file(root, "src/code.py", "x = 1\n")
 
-    assert landing.not_landed_reason(root, run_state, ignore_paths=("docs/project/sprint.md",)) is not None
+    assert landing.not_landed_reason(root, run_state, ignore_paths=(".ccpr-docs/project/sprint.md",)) is not None
 
 
 def test_not_landed_refuses_an_uncommitted_change_in_the_sprint_worktree(tmp_path):

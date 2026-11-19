@@ -43,7 +43,7 @@ def _do_all_phase_steps(project_root):
 def _write_retro_report_and_reflect(project_root):
     status = json.loads(run_ccpr(project_root, "status", "--json").stdout)
     assert status["phase"] == "retro"
-    report = project_root / "docs" / "retros" / f"{status['run']}-retro-{status['iteration']}.md"
+    report = project_root / ".ccpr-docs" / "retros" / f"{status['run']}-retro-{status['iteration']}.md"
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text("\n\n".join(f"## {s}\n\ncontent." for s in _RETRO_SECTIONS) + "\n", encoding="utf-8")
     assert run_ccpr(project_root, "step", "done", "reflect").returncode == 0

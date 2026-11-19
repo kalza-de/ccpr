@@ -2,15 +2,15 @@
 id: technical-check
 agent: senior-developer
 inputs:
-  - docs/project/validation.md
+  - .ccpr-docs/project/validation.md
 outputs:
-  - docs/project/validation.md
+  - .ccpr-docs/project/validation.md
 constraints:
   - "Work only in a fresh directory outside the repo (e.g. `mktemp -d`); copy code there if needed. Before finishing, confirm `git status` shows no changes from you. Only findings go into the document."
   - "If a check cannot be run (no network, missing tool, no permission), write `not tested: <why>`. Never report it as confirmed."
   - "Touch only the `## Technical Checks` section of the document."
 ---
-Add a `## Technical Checks` section to `docs/project/validation.md`.
+Add a `## Technical Checks` section to `.ccpr-docs/project/validation.md`.
 
 For each high-risk technical assumption, run a throwaway spike or a
 focused analysis. Per assumption write: what was tried, the result, and the

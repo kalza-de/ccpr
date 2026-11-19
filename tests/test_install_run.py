@@ -44,7 +44,7 @@ def test_fresh_init_succeeds_and_writes_the_expected_layout(ccpr_root, git_proje
     outcome = run_init(data_root=ccpr_root, project=git_project_root, non_interactive=True)
 
     assert outcome.exit_code == EXIT_OK, outcome.errors
-    assert (git_project_root / ".ccpr-local" / "recipes" / ".gitkeep").is_file()
+    assert (git_project_root / ".ccpr-custom" / "recipes" / ".gitkeep").is_file()
     assert (git_project_root / ".ccpr-state" / "runs" / ".gitkeep").is_file()
     assert (git_project_root / ".ccpr-state" / "inbox" / "incoming" / ".gitkeep").is_file()
     assert (git_project_root / ".claude" / "agents" / "agent-one.md").is_file()
@@ -278,14 +278,14 @@ def test_a_symlinked_ccpr_state_subdir_fails_init_with_a_clean_message(ccpr_root
 
 def test_a_symlinked_ccpr_local_fails_init_with_a_clean_message(ccpr_root, git_project_root):
     """Same refusal as the `.ccpr-state/runs` case above, for the other
-    directory `ensure_layout()` scaffolds (`.ccpr-local/recipes`,
+    directory `ensure_layout()` scaffolds (`.ccpr-custom/recipes`,
     IC-61 residual) -- routed through the same generic
     `ccpr_paths.UnsafeStatePathError`, so no separate `except` clause
     was needed in `run_init()` to surface it cleanly.
     """
-    outside_target = git_project_root.parent / "ccpr-local-outside-target"
+    outside_target = git_project_root.parent / "ccpr-custom-outside-target"
     outside_target.mkdir()
-    (git_project_root / ".ccpr-local").symlink_to(outside_target)
+    (git_project_root / ".ccpr-custom").symlink_to(outside_target)
 
     outcome = run_init(data_root=ccpr_root, project=git_project_root, non_interactive=True)
 

@@ -203,9 +203,9 @@ Missing the required `summary` field.
 
 def test_check_finds_the_project_root_from_a_subdirectory_of_the_project():
     # The project root is found from the working directory (here a
-    # subdirectory), not from where ccpr's code lives; `.ccpr-local/` is
+    # subdirectory), not from where ccpr's code lives; `.ccpr-custom/` is
     # project-root-relative -- proven here by an error that only surfaces if
-    # a recipe from the project root's `.ccpr-local/` was actually loaded and
+    # a recipe from the project root's `.ccpr-custom/` was actually loaded and
     # cross-checked.
     import tempfile
 
@@ -231,14 +231,14 @@ exit: []
 """,
         )
 
-        local_recipe = project_root / ".ccpr-local" / "recipes" / "local-pb.md"
+        local_recipe = project_root / ".ccpr-custom" / "recipes" / "local-pb.md"
         _write(
             local_recipe,
             """---
 id: local-pb
 version: 1
 title: Local PB
-summary: Fixture recipe added via the project's .ccpr-local override.
+summary: Fixture recipe added via the project's .ccpr-custom override.
 work_item:
   mode: none
 phases:

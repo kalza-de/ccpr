@@ -2,17 +2,17 @@
 id: configure
 agent: orchestrator
 inputs:
-  - docs/test-env/{run}-test-env.md
+  - .ccpr-docs/test-env/{run}-test-env.md
 outputs: []
 ---
 Put the commands the `ensure` step proposed into `ccpr.config.yml` with the
 human. Performed by the orchestrator directly; subagents cannot talk to the
 human and must not edit `ccpr.config.yml`.
 
-1. Read the record file `docs/test-env/<run>-test-env.md` (the run id is
+1. Read the record file `.ccpr-docs/test-env/<run>-test-env.md` (the run id is
    `ccpr status --json`'s `run` field) and `ccpr config show --json`. The
    commands to compare are the record's `## Commands` and, in a P4 run, the
-   `commands` proposed in `## Setup` of `docs/project/plan.md`. When none of
+   `commands` proposed in `## Setup` of `.ccpr-docs/project/plan.md`. When none of
    them differs from `commands` of the config (always so for the status
    `present` or `present, red before the fix`, unless P4 proposes more),
    there is nothing to change: ask nothing and mark the step done.

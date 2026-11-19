@@ -80,7 +80,7 @@ def test_retro_exit_is_a_machine_checked_report_and_nothing_manual():
     exit_criteria = _frontmatter("retro", "manifest.md")["exit"]
 
     assert [c["type"] for c in exit_criteria] == ["artifact"]
-    assert exit_criteria[0]["path"] == "docs/retros/{run}-{phase}-{iteration}.md"
+    assert exit_criteria[0]["path"] == ".ccpr-docs/retros/{run}-{phase}-{iteration}.md"
     assert exit_criteria[0]["sections"] == [
         "What happened",
         "Went well",
@@ -124,8 +124,8 @@ def test_retro_report_is_per_phase_and_iteration_in_every_trigger():
         ("p6-qa", "manifest.md"),
     ):
         criteria = _frontmatter(*parts)["exit"]
-        paths = [c["path"] for c in criteria if c.get("path", "").startswith("docs/retros/")]
-        assert paths == ["docs/retros/{run}-{phase}-{iteration}.md"], parts
+        paths = [c["path"] for c in criteria if c.get("path", "").startswith(".ccpr-docs/retros/")]
+        assert paths == [".ccpr-docs/retros/{run}-{phase}-{iteration}.md"], parts
 
 
 def test_retro_step_reports_an_instinct_it_could_not_write_with_its_intended_text():
@@ -154,7 +154,7 @@ def test_the_holistic_review_loops_do_not_repeat_the_retro_step():
 def test_retro_step_does_not_apply_a_process_change_itself():
     text = " ".join(_read("retro", "reflect.md").split())
 
-    assert ".ccpr-local/" in text
+    assert ".ccpr-custom/" in text
     assert "not applied" in text
 
 
@@ -249,7 +249,7 @@ def test_the_judge_that_must_be_fresh_is_a_fresh_instance():
 def test_the_architecture_criterion_may_only_propose_missing_must_rules():
     check = " ".join(_constitution_criteria("p3-architecture")[0]["check"].split())
 
-    assert "docs/project/architecture.md" in check
+    assert ".ccpr-docs/project/architecture.md" in check
     assert "proposal" in check
     assert "never writes" in check
 

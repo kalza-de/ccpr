@@ -67,6 +67,8 @@ in that project:
 | Schemas, regulatory packs, baseline rules | Own recipes `.ccpr-local/` |
 | | State `.ccpr-state/` (runs, inbox, work items of the `files` provider) |
 
+*19.11.2026: superseded in part by [ADR 0014](0014-project-file-layout.md): the project's own recipes and phases are in `.ccpr-custom/` now.*
+
 ccpr still writes nothing into `~/.claude`. The only file outside the
 project is the user-local credentials file
 ([ADR 0003](0003-credentials-outside-the-repository.md)), plus the sibling
@@ -75,6 +77,7 @@ project is the user-local credentials file
 **Agent definitions are never adapted in a project.** Agent knowledge goes
 into agent memory, rules into `.claude/rules/`, processes into
 `.ccpr-local/`.
+*19.11.2026: superseded in part by [ADR 0014](0014-project-file-layout.md): the project's own recipes and phases are in `.ccpr-custom/` now.*
 
 **`ccpr init` stays technical**: no questions, idempotent, safe on every
 clone and in CI. It creates the directories, copies the agents into

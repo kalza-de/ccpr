@@ -181,14 +181,15 @@ def test_ask_part_1_asks_the_milestone_mode_only_for_youtrack():
     assert "asked in the same selection after the provider" in bullet
 
 
-def test_ask_public_repo_is_a_yes_or_no_kept_only_in_the_conversation_and_not_acted_on():
+def test_ask_public_repo_is_a_yes_or_no_kept_only_in_the_conversation_for_the_constitution_step():
     bullet = _slice(ASK, "- **Public repo**")
 
     assert "`yes` or `no`" in bullet
     assert "It is not a field of the answers file and never goes into `ccpr.config.yml`" in bullet
     assert "it is kept only in this conversation" in bullet
     assert "It is asked once here, so that the `constitution` step can use it later" in bullet
-    assert "this run does not act on it" in bullet
+    assert "the `constitution` step uses it" in bullet
+    assert "does not act on it" not in bullet
 
 
 def test_the_answers_file_has_no_public_repo_field():
@@ -415,7 +416,8 @@ def test_handbook_lists_the_public_repo_answer_as_kept_out_of_the_config():
     row = _slice(HANDBOOK, "| Public repo |", end="\n| Regulatory |")
 
     assert "Yes or no" in row
-    assert "not written to the config and not acted on in this run" in row
+    assert "not written to the config" in row
+    assert "used by the `constitution` step" in row
 
 
 def test_handbook_test_and_lint_commands_are_a_confirm_correct_or_leave_out_selection():

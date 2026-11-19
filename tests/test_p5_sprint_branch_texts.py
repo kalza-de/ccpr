@@ -75,7 +75,7 @@ def test_close_stories_keeps_its_agent_memory_commit_and_sprint_document_rule():
     paragraphs = _paragraphs("close-stories")
 
     assert "docs: agent memory" in paragraphs[7]
-    assert "Do not commit `docs/project/sprint.md`" in paragraphs[8]
+    assert "Do not commit `.ccpr-docs/project/sprint.md`" in paragraphs[8]
 
 
 def test_start_commits_the_sprint_document_before_the_sprint_worktree_is_created():
@@ -83,7 +83,7 @@ def test_start_commits_the_sprint_document_before_the_sprint_worktree_is_created
     started = paragraphs[3]
 
     assert "The main checkout must be clean first, because `ccpr sprint start` refuses a dirty checkout" in started
-    assert "git commit" in started and "docs/project/sprint.md" in started
+    assert "git commit" in started and ".ccpr-docs/project/sprint.md" in started
     assert "read the `sprint` and `sprint_worktree` fields" in started
     assert (
         "It creates the sprint and its worktree `../<project-folder>.worktrees/<run-id>` on a new branch "
@@ -125,7 +125,7 @@ def test_build_merges_into_the_sprint_branch_in_the_sprint_worktree_not_into_the
         "worktree, never into the base branch: the base branch receives the whole sprint only when `ccpr decide` "
         "merges it." in text
     )
-    assert "The sprint document `docs/project/sprint.md` and every state commit stay on the base branch." in text
+    assert "The sprint document `.ccpr-docs/project/sprint.md` and every state commit stay on the base branch." in text
 
 
 def test_build_reads_a_sprint_started_before_the_sprint_worktree_as_its_sprint_worktree_being_the_main_checkout():

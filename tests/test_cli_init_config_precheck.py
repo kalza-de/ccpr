@@ -12,7 +12,7 @@ from _cli_engine_test_helpers import DEFAULT_CONFIG, ccpr_argv, ccpr_env, git, i
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CCPR_ENV = ccpr_env(REPO_ROOT / "src")
 HINT = "nothing was written except a git init accepted in this run; repair ccpr.config.yml and run ccpr init again"
-WRITTEN_BY_INIT = (".ccpr-state", ".ccpr-local", ".claude", ".gitattributes")
+WRITTEN_BY_INIT = (".ccpr-state", ".ccpr-custom", ".claude", ".gitattributes")
 
 
 def _run_init(project):

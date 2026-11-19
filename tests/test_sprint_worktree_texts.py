@@ -237,10 +237,10 @@ def test_build_step_7_removes_the_item_worktree_from_the_project_root_and_delete
 def test_build_step_9_commits_the_sprint_document_on_the_base_branch_with_git_c_project_root():
     step = _build_step(9)
 
-    assert "Then commit `docs/project/sprint.md` on the base branch by explicit path" in step
+    assert "Then commit `.ccpr-docs/project/sprint.md` on the base branch by explicit path" in step
     assert (
-        "(`git -C <project root> add docs/project/sprint.md`, then "
-        '`git -C <project root> commit -m "docs: sprint record for <id>" -- docs/project/sprint.md`)' in step
+        "(`git -C <project root> add .ccpr-docs/project/sprint.md`, then "
+        '`git -C <project root> commit -m "docs: sprint record for <id>" -- .ccpr-docs/project/sprint.md`)' in step
     )
 
 

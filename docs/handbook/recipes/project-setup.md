@@ -44,10 +44,10 @@ The recipe has no work item (`work_item.mode: none`). It has one phase,
 | `ask` | Asks only what detection could not know, in four parts (see below). | Answer; confirm the summary |
 | `write` | Writes your answers to a scratch file outside the repo and runs `ccpr config write --dry-run`, shows the diff in the closing summary, then writes for real once you confirmed it. With `youtrack` it writes twice (see below). | Confirm the summary once |
 | `check` | `ccpr config show` and a full `ccpr init` self-test. | Confirm the printed summary |
-| `specialize/ask` | Shows seven fixed points about the stack, prefilled with what detection found, in one round. Writes your answers as the `## Stated` section of `docs/project/stack.md`. | Confirm everything or correct single points; "don't know" is valid |
-| `specialize/facts` | The `system-architekt` reads the code and writes `docs/project/stack.md` around your stated answers. | Nothing |
+| `specialize/ask` | Shows seven fixed points about the stack, prefilled with what detection found, in one round. Writes your answers as the `## Stated` section of `.ccpr-docs/project/stack.md`. | Confirm everything or correct single points; "don't know" is valid |
+| `specialize/facts` | The `system-architekt` reads the code and writes `.ccpr-docs/project/stack.md` around your stated answers. | Nothing |
 | `specialize/apply` | Shows each agent's stack rules draft and writes the confirmed ones into the agents' project memory. | Confirm or drop per agent |
-| `constitution` | Writes the project's rules with you. | Answer three questions, confirm each rule |
+| `constitution` | Writes the project's rules with you. | Answer the public-repo question (unless already answered), optionally add rules, confirm each rule |
 | `commit` | Commits the setup paths by explicit path. | Confirm the list |
 
 The orchestrator never edits `ccpr.config.yml` by hand. Every change goes
@@ -69,7 +69,7 @@ one without writing anything.
 | Work-item provider | `files` (items under `.ccpr-state/workitems/`, nothing to configure) or `youtrack`. |
 | Companion level | `step`, `phase` or `exceptions`: how often the orchestrator checks in with you. Unrelated to Claude Code's own plan mode, which ccpr never sets. |
 | Permission mode | `no change` (default), `accept edits` or `auto`, for you only. A choice is written by `ccpr config permission-mode` into `.claude/settings.local.json` after the config write; Claude Code asks you to confirm it. Asked only in a session with a human, never headless. |
-| Public repo | Yes or no. Asked once for the `constitution` step; not written to the config and not acted on in this run. |
+| Public repo | Yes or no. Asked once for the `constitution` step; not written to the config; used by the `constitution` step. |
 | Regulatory | Names of packs shipped in the package under `src/ccpr/data/regulatory/` (`gdpr` and `accessibility`). A name with no pack file is refused at write time. Leave it empty if no regime applies. |
 | Git host | Only if detection found no remote or an unknown one. Needs the project type. |
 | Test and lint commands | A selection of confirm, correct or leave out per command; asked outright if there are none. |
@@ -173,12 +173,12 @@ project is built on and hand the agents rules for it.
   what is target. All seven are shown at once, prefilled with what
   `ccpr config detect` found. You confirm everything with one answer or
   correct single points; "don't know" is a valid answer and is recorded as
-  such. The answers go into `docs/project/stack.md` as the `## Stated`
+  such. The answers go into `.ccpr-docs/project/stack.md` as the `## Stated`
   section, each marked "stated by the human". A run without a human (headless)
   asks and writes nothing.
 - **Facts.** The `system-architekt` reads dependency manifests, language
   version files and build, CI and linter configuration, and writes
-  `docs/project/stack.md`: every fact with its source path, and a draft of
+  `.ccpr-docs/project/stack.md`: every fact with its source path, and a draft of
   rules for each of `senior-developer`, `code-reviewer`, `qa-tester`,
   `debugger`, `devops` and `security-master`. Anything it could not verify in a
   file is marked `verify`. An agent with nothing stack-specific gets the line
@@ -201,32 +201,32 @@ project is built on and hand the agents rules for it.
   including the markers: inserted at the top of the file on first write,
   replaced in place on a re-run. The step commits those files itself
   (`docs: give the agents stack rules`). `ccpr step done specialize/facts`
-  commits `docs/project/stack.md`.
+  commits `.ccpr-docs/project/stack.md`.
 - A declined draft is written nowhere; an existing block of that agent stays
   untouched. If a memory file has only one of the two markers, or a second
   pair, the orchestrator stops and asks you rather than guess.
 
 The same three steps run again in the architecture phase of `software-project`,
 from the architecture document instead of the code: the round of seven points
-is then prefilled from `docs/project/architecture.md`.
+is then prefilled from `.ccpr-docs/project/architecture.md`.
 
 ## The constitution step
 
 The constitution is the short list of rules **this project** decides on top of
-the law: where data may live, what it may run on, which licences are
-acceptable, which security practices are non-negotiable. A legal regime such
+the law: the answer to whether the repository is public, and any rules of
+your own. A legal regime such
 as GDPR is not a rule; it belongs under `regulatory:` in the configuration
 (the package ships the packs `gdpr` and `accessibility`).
 
 - **Must** rules are never broken; a review that finds one broken fails.
   **Should** rules are advice a review may note.
 - The orchestrator derives candidates from the code, dependency manifests,
-  `docs/project/stack.md` and existing ADRs, and shows each with its source.
+  `.ccpr-docs/project/stack.md` and existing ADRs, and shows each with its source.
   A candidate is a suggestion, never a rule.
-- It then asks three fixed questions, one at a time: hosting, licensing,
-  security ("is there anything this project must or should always
-  or never do about this, beyond what the law requires?"). "Nothing" is a valid
-  answer to each.
+- It then takes your answer to "Public repo" from the `ask` step, and asks it only if there is none.
+  A yes proposes the rule "No hostname, IP address, URL or port of internal infrastructure appears in a committed file or commit message." as Must; a no proposes none.
+- It asks one optional question for rules of your own: "No extra rules" is the default.
+- On a re-run it proposes dropping a rule that only repeats a baseline rule; you decide, and the id is never reused.
 - You confirm each rule one by one as one sentence (at most 200 characters,
   checkable by reading a diff or a commit message): Must, Should, edit or drop
   (on a re-run, for each existing rule too).
@@ -259,10 +259,10 @@ six criteria, which you meet or confirm:
 3. You confirmed that the printed configuration summary is what you want
    (manual).
 4. The setup is committed: none of `ccpr.config.yml`,
-   `.claude/settings.json`, `.gitignore` or `.ccpr-local` is listed as
+   `.claude/settings.json`, `.gitignore` or `.ccpr-custom` is listed as
    untracked or modified in the `git status --short` the orchestrator pasted.
    Entries under `.ccpr-state/` are expected and do not count (manual).
-5. The stack step is settled: `docs/project/stack.md` is committed and either
+5. The stack step is settled: `.ccpr-docs/project/stack.md` is committed and either
    records a greenfield project, or you confirmed or declined each agent's
    draft and every confirmed one is committed (manual).
 6. `.claude/rules/constitution.md` exists with both headings (checked by the
@@ -279,7 +279,7 @@ to retry or abort.
 | --- | --- |
 | Project configuration | `ccpr.config.yml` |
 | Tracker token source | The user-local credentials file, outside the repo |
-| Stack facts and rule drafts | `docs/project/stack.md` |
+| Stack facts and rule drafts | `.ccpr-docs/project/stack.md` |
 | Stack rules per agent | `.claude/agent-memory/<agent>/MEMORY.md` |
 | Constitution | `.claude/rules/constitution.md` |
 | Setup commit | `chore: set up ccpr`, covering the setup paths the `commit` step lists (criterion 4 names them, plus `.claude/agent-memory` when something under it is still uncommitted) |
@@ -305,7 +305,7 @@ shows the diff against the current file before it changes anything.
 - The stack step writes the stack file again and replaces the managed block in
   each confirmed agent's memory. Text outside the markers stays as it is.
 - The constitution step shows the current rules, keeps their ids and asks you
-  about each one again. A rule you remove is deleted from the file.
+  about each one again. A rule you remove is deleted from the file. A rule that only repeats a baseline rule is proposed for removal, never removed by itself.
 - A config with a `default_recipe` line is refused; delete the line.
 
 ## Pitfalls

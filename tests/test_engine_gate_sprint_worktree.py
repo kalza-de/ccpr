@@ -23,8 +23,8 @@ def project(tmp_path):
     (root / "README.md").write_text("project\n")
     (root / "guarded").mkdir()
     (root / "guarded" / "keep.md").write_text("keep\n")
-    (root / ".ccpr-local").mkdir()
-    (root / ".ccpr-local" / "recipe.md").write_text("recipe\n")
+    (root / ".ccpr-custom").mkdir()
+    (root / ".ccpr-custom" / "recipe.md").write_text("recipe\n")
     (root / ".gitignore").write_text(".ccpr-state/workitems.lock\n")
     commit_all(root, "initial project state")
     return root
@@ -163,16 +163,18 @@ def test_unchanged_passes_when_neither_tree_changed(project):
 
 def test_the_default_unchanged_fails_on_a_protected_path_written_into_the_sprint_worktree(project):
     resolution, state = _sprint(project)
-    (_wt(project, state.run) / ".ccpr-local" / "recipe.md").write_text("edited\n")
+    (_wt(project, state.run) / ".ccpr-custom" / "recipe.md").write_text("edited\n")
 
     result = _result(resolution, project, state.run, "unchanged")
 
-    assert result.status == "fail" and "worktree: changed since the phase began: .ccpr-local/recipe.md" in result.detail
+    assert (
+        result.status == "fail" and "worktree: changed since the phase began: .ccpr-custom/recipe.md" in result.detail
+    )
 
 
 def test_the_default_unchanged_does_not_count_a_protected_path_the_landing_brought_into_the_sprint_branch(project):
     resolution, state = _sprint(project)
-    _commit(project, ".ccpr-local/recipe.md", "changed by a human on the base branch\n")
+    _commit(project, ".ccpr-custom/recipe.md", "changed by a human on the base branch\n")
     landing.land(project, runs.load_run(project, state.run))
 
     result = _result(resolution, project, state.run, "unchanged")
@@ -243,10 +245,10 @@ def test_the_sprint_branch_criterion_passes_once_the_landing_brought_the_move_in
 
 def test_the_sprint_branch_criterion_ignores_what_the_phase_commits_on_the_base_branch_itself(project):
     _resolution_, state, result = _sprint_branch(
-        project, outputs=["docs/project/sprint.md", "docs/reviews/{run}-{phase}-{iteration}.md"]
+        project, outputs=[".ccpr-docs/project/sprint.md", ".ccpr-docs/reviews/{run}-{phase}-{iteration}.md"]
     )
-    _commit(project, "docs/project/sprint.md")
-    _commit(project, f"docs/reviews/{state.run}-sprint-0.md")
+    _commit(project, ".ccpr-docs/project/sprint.md")
+    _commit(project, f".ccpr-docs/reviews/{state.run}-sprint-0.md")
 
     assert result().status == "pass"
 
@@ -266,16 +268,16 @@ def test_the_sprint_branch_criterion_ignores_the_agent_memory_committed_on_the_b
 
 
 def test_the_sprint_branch_criterion_still_fails_for_a_code_change_next_to_the_phases_own_paths(project):
-    _resolution_, _state, result = _sprint_branch(project, outputs=["docs/project/sprint.md"])
-    _commit(project, "docs/project/sprint.md")
+    _resolution_, _state, result = _sprint_branch(project, outputs=[".ccpr-docs/project/sprint.md"])
+    _commit(project, ".ccpr-docs/project/sprint.md")
     _commit(project, "src/code.py")
 
     assert result().status == "fail"
 
 
 def test_the_sprint_branch_criterion_fails_for_a_report_path_of_another_run_on_the_base_branch(project):
-    _resolution_, _state, result = _sprint_branch(project, outputs=["docs/reviews/{run}-{phase}-{iteration}.md"])
-    _commit(project, "docs/reviews/another-run-sprint-0.md")
+    _resolution_, _state, result = _sprint_branch(project, outputs=[".ccpr-docs/reviews/{run}-{phase}-{iteration}.md"])
+    _commit(project, ".ccpr-docs/reviews/another-run-sprint-0.md")
 
     assert result().status == "fail"
 
@@ -324,7 +326,7 @@ def test_the_sprint_branch_criterion_without_a_phase_entry_ignores_no_path(proje
     from ccpr.engine import gate
 
     _resolution_, state = _sprint(project)
-    _commit(project, "docs/project/sprint.md")
+    _commit(project, ".ccpr-docs/project/sprint.md")
 
     result = gate._evaluate_sprint_branch("exit[0]", project, runs.load_run(project, state.run))
 

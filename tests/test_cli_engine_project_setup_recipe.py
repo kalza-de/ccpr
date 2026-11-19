@@ -144,7 +144,7 @@ def test_commit_step_names_every_tracked_setup_path_and_uses_only_explicit_paths
         "ccpr.config.yml",
         ".claude/settings.json",
         ".gitignore",
-        ".ccpr-local",
+        ".ccpr-custom",
         ".ccpr-state",
     ):
         assert path in step_text
@@ -202,14 +202,19 @@ def test_constitution_step_is_the_orchestrators_and_writes_only_the_constitution
     assert f"- {CONSTITUTION}" in text  # the declared output
 
 
-def test_constitution_step_asks_the_three_fixed_questions_and_confirms_rule_by_rule():
+def test_constitution_step_confirms_rule_by_rule_from_the_derived_candidates():
+    text = _constitution_step_text()
+
+    assert "one by one" in text
+    assert ".ccpr-docs/project/stack.md" in text
+
+
+def test_constitution_step_no_longer_names_the_hosting_licensing_security_topics():
     text = _constitution_step_text().lower()
 
-    for topic in ("hosting", "licensing", "security"):
-        assert topic in text
-    assert "data protection" not in text
-    assert "one by one" in text
-    assert "docs/project/stack.md" in text
+    assert "- hosting" not in text
+    assert "licensing" not in text
+    assert "security" not in text
 
 
 def test_constitution_step_keeps_legal_regimes_out_of_the_rules():
@@ -268,7 +273,7 @@ def test_step_done_of_a_step_referenced_from_another_phase_commits_its_outputs(t
     subjects = git(project_root, "log", "--format=%s").splitlines()
 
     assert any(s.startswith("docs(ccpr):") and "specialize/facts" in s for s in subjects)
-    assert git(project_root, "ls-files", "docs/project/stack.md").strip() == "docs/project/stack.md"
+    assert git(project_root, "ls-files", ".ccpr-docs/project/stack.md").strip() == ".ccpr-docs/project/stack.md"
 
 
 def _normalized_setup_step(step_id):

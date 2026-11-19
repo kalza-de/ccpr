@@ -63,7 +63,7 @@ Fixture phase.
 def _new_project(tmp_path, name="project"):
     project = tmp_path / name
     init_repo(project)
-    local = project / ".ccpr-local"
+    local = project / ".ccpr-custom"
     (local / "recipes").mkdir(parents=True, exist_ok=True)
     (local / "phases" / "impl-phase").mkdir(parents=True, exist_ok=True)
     (local / "recipes" / "guard-test.md").write_text(RECIPE_MD, encoding="utf-8")

@@ -43,7 +43,7 @@ def test_the_phase_has_an_ask_step_for_the_orchestrator_and_a_facts_step_for_the
 def test_facts_writes_the_stack_sheet_with_both_sections_and_a_source_per_fact():
     text = _text("phases", "specialize", "facts.md")
 
-    assert "docs/project/stack.md" in text
+    assert ".ccpr-docs/project/stack.md" in text
     assert "## Facts" in text and "## Agent Rules" in text
     assert "source" in text.lower()
     for agent in TARGET_AGENTS:
@@ -53,7 +53,7 @@ def test_facts_writes_the_stack_sheet_with_both_sections_and_a_source_per_fact()
 def test_facts_reads_the_code_in_setup_and_the_architecture_in_the_architecture_phase():
     text = _text("phases", "specialize", "facts.md")
 
-    assert "docs/project/architecture.md" in text
+    assert ".ccpr-docs/project/architecture.md" in text
     assert "## Stack" in text
     assert "greenfield" in text
 
@@ -88,7 +88,7 @@ def test_apply_commits_by_explicit_path_and_never_names_the_state_dir():
 
     assert "git add --" in text
     assert "git commit" in text
-    assert "docs/project/stack.md" in text
+    assert ".ccpr-docs/project/stack.md" in text
     without_prohibition = re.sub(r"never[^:]*:", "", text)
     assert "git add -A" not in without_prohibition and "git add ." not in without_prohibition
     assert ".ccpr-state" not in text
@@ -125,7 +125,7 @@ def test_apply_in_the_architecture_phase_confirms_the_stack_before_writing_anyth
     apply = _flat("phases", "specialize", "apply.md")
     manifest = _flat("phases", "p3-architecture", "manifest.md")
 
-    assert "confirm the stack in `docs/project/architecture.md`" in apply
+    assert "confirm the stack in `.ccpr-docs/project/architecture.md`" in apply
     assert "before it writes" in apply
     assert "repeated" in manifest and "failed gate" in manifest
 
@@ -169,10 +169,10 @@ def test_the_recipe_entry_of_the_setup_phase_carries_the_architect_in_its_team()
 def test_the_architecture_phase_requires_the_stack_sheet_and_the_humans_confirmation():
     exit_criteria = _frontmatter("phases", "p3-architecture", "manifest.md")["exit"]
 
-    assert exit_criteria[3]["path"] == "docs/project/stack.md"
+    assert exit_criteria[3]["path"] == ".ccpr-docs/project/stack.md"
     assert exit_criteria[3]["sections"] == ["Facts", "Agent Rules"]
     assert exit_criteria[4]["type"] == "manual"
-    assert "docs/project/stack.md" in exit_criteria[4]["check"]
+    assert ".ccpr-docs/project/stack.md" in exit_criteria[4]["check"]
 
 
 def test_the_setup_recipe_asks_the_human_to_confirm_the_memory_blocks_in_its_definition_of_done():
@@ -225,8 +225,8 @@ def test_ask_is_one_round_prefilled_from_detect_in_setup_and_from_the_architectu
     setup = text[text.index("- In `project-setup`") : text.index("- In `p3-architecture`")]
     architecture = text[text.index("- In `p3-architecture`") : text.index("The human confirms")]
     assert "`ccpr config detect`" in setup
-    assert "`docs/project/architecture.md`" not in setup
-    assert "`docs/project/architecture.md`" in architecture
+    assert "`.ccpr-docs/project/architecture.md`" not in setup
+    assert "`.ccpr-docs/project/architecture.md`" in architecture
     assert "`ccpr config detect`" not in architecture
     assert "confirms everything with one answer or corrects single points" in text
 
@@ -240,7 +240,7 @@ def test_ask_records_dont_know_as_such():
 def test_ask_writes_a_stated_section_of_the_stack_sheet_with_the_source_marker():
     text = _ask()
 
-    assert "`## Stated` section of `docs/project/stack.md`" in text
+    assert "`## Stated` section of `.ccpr-docs/project/stack.md`" in text
     assert "heading `# Stack` if the file does not exist yet" in text
     assert "each bullet ends with `(stated by the human)`" in text
 
@@ -319,7 +319,7 @@ def test_apply_shows_stated_points_as_the_basis_of_a_draft_when_there_are_no_fac
 
 def test_apply_skips_a_greenfield_sheet_also_when_it_keeps_a_stated_section():
     text = _flat("phases", "specialize", "apply.md")
-    step = text[text.index("1. Read `docs/project/stack.md`") : text.index("2. Show the human")]
+    step = text[text.index("1. Read `.ccpr-docs/project/stack.md`") : text.index("2. Show the human")]
     skip = step[: step.index("In a run of the")]
 
     assert 'the line "greenfield -- no existing code"' in skip
@@ -337,7 +337,7 @@ def test_facts_reads_the_stated_section_as_a_third_source_but_not_as_a_verified_
     paragraph = _facts_paragraph("**Source.**", "**Contradictions.**")
 
     assert "There are three sources." in paragraph
-    assert "The third source is the `## Stated` section of `docs/project/stack.md`" in paragraph
+    assert "The third source is the `## Stated` section of `.ccpr-docs/project/stack.md`" in paragraph
     assert 'A stated point is a statement, not a verified fact; "don\'t know" is not a fact either' in paragraph
 
 
@@ -457,7 +457,7 @@ def test_a_stack_change_in_the_architecture_phase_repeats_ask_facts_and_apply():
     assert (
         "After a failed gate that changes the stack, `specialize/ask`, `specialize/facts` and "
         "`specialize/apply` are repeated, `specialize/ask` prefilled from the changed "
-        "`docs/project/architecture.md`."
+        "`.ccpr-docs/project/architecture.md`."
     ) in sentence
 
 
@@ -480,7 +480,7 @@ def test_facts_leaves_out_rules_on_how_an_agent_behaves_under_ccpr_guards():
         "or they are a ccpr defect. Do not draft such a rule: name it in your result, "
         "so that the orchestrator files it as a work item for ccpr"
     ) in bullet
-    assert "(you write only `docs/project/stack.md`)" in bullet
+    assert "(you write only `.ccpr-docs/project/stack.md`)" in bullet
 
 
 def test_facts_does_not_hold_the_guard_leave_out_sentence_in_the_file_paragraph():

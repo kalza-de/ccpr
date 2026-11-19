@@ -12,6 +12,7 @@ guards decide what unbound means; this module never deletes a stale binding.
 from dataclasses import dataclass
 
 from ..engine import gitops, runs, session
+from ..legacy_layout import legacy_local_dir_message
 from ..resolver import ResolvedPhaseEntry, ResolvedRecipe, resolve_project
 from ..schema.run import RunState
 from ..sessionid import UnsafeSessionId, sanitize_session_id
@@ -50,6 +51,10 @@ def load_bound_phase(payload, *, data_root, env):
     if run_state is None:
         return None
     run_id = run_state.run
+
+    legacy_message = legacy_local_dir_message(project_root)
+    if legacy_message is not None:
+        raise BoundPhaseBlock(legacy_message)
 
     config_load, resolution = resolve_project(data_root, project_root)
     resolved = resolution.recipe(run_state.recipe)

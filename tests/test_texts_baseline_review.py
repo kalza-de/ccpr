@@ -168,27 +168,11 @@ CLAIMS = [
         "user-local files only) already apply to every project:",
     ),
     (PHASES / "setup/constitution.md", "they are not asked here and not copied into the file."),
-    (PHASES / "setup/constitution.md", "4. Ask the three fixed questions, one at a time,"),
     (
         PHASES / "setup/constitution.md",
-        "- security (practices every change must keep, e.g. input handling, dependencies)",
-    ),
-    (
-        PHASES / "setup/constitution.md",
-        "Do not ask about secrets or personal data: the baseline rules already cover them.",
-    ),
-    # recipes/project-setup.md
-    (
-        DATA / "recipes/project-setup.md",
-        "asks three fixed questions (hosting, licensing, security; the baseline rules already apply and are not "
-        "asked), the human",
+        "the review phases check that no baseline rule and no Must rule is broken.",
     ),
     # handbook: project-setup
-    (HANDBOOK / "recipes/project-setup.md", "| Answer three questions, confirm each rule |"),
-    (
-        HANDBOOK / "recipes/project-setup.md",
-        "- It then asks three fixed questions, one at a time: hosting, licensing, security (",
-    ),
     (
         HANDBOOK / "recipes/project-setup.md",
         "- The baseline rules that ccpr ships already apply to every project: no secret in a committed file or "
@@ -250,6 +234,11 @@ GONE = [
     (DATA / "recipes/project-setup.md", "four fixed questions"),
     (HANDBOOK / "recipes/project-setup.md", "four fixed questions"),
     (HANDBOOK / "recipes/project-setup.md", "Answer four questions"),
+    (PHASES / "setup/constitution.md", "three fixed questions"),
+    (DATA / "recipes/project-setup.md", "three fixed questions"),
+    (HANDBOOK / "recipes/project-setup.md", "three fixed questions"),
+    (HANDBOOK / "recipes/project-setup.md", "Answer three questions"),
+    (PHASES / "setup/constitution.md", "Do not ask about secrets"),
 ]
 
 

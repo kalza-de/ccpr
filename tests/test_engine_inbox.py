@@ -1063,3 +1063,17 @@ def test_readers_name_an_unsearchable_inbox_instead_of_raising(project):
         )
     finally:
         base.chmod(0o755)
+
+
+def test_an_entry_located_in_the_old_docs_layout_ingests_and_loads_with_its_fingerprint(project):
+    import hashlib
+
+    summary = "The review report names a stale path."
+    _write_incoming(project, "old.md", location="docs/reviews/x-review.md:3", summary=summary)
+    expected = hashlib.sha256(f"bug\ndocs/reviews/x-review.md:3\n{summary}".encode()).hexdigest()[:16]
+
+    result = inbox.ingest(project)
+
+    assert [outcome.entry_id for outcome in result.created] == [expected]
+    loaded = inbox.list_entries(project)
+    assert [(e.fingerprint, e.location) for e in loaded] == [(expected, "docs/reviews/x-review.md:3")]

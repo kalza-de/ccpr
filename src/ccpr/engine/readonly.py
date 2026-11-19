@@ -156,7 +156,7 @@ _NO_BLOB = "0" * 40
 # What a phase with subagents must leave alone unless its manifest's `may_change`
 # says otherwise: the project-local recipes and phases, the project config and
 # the rules. A read-only phase leaves the whole project alone and needs no extra check.
-DEFAULT_UNCHANGED_PATHS = (".ccpr-local/", "ccpr.config.yml", ".claude/rules/**")
+DEFAULT_UNCHANGED_PATHS = (".ccpr-custom/", "ccpr.config.yml", ".claude/rules/**")
 
 
 def changed_path_ids(project_root, base, paths, *, excluding=(), merged_from=None):

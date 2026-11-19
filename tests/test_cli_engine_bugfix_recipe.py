@@ -128,7 +128,7 @@ def test_bugfix_recipe_retro_gate_fails_without_the_report(tmp_path):
     reach_fix_phase(project_root, run_id)
     reach_retro_phase(project_root, run_id)
     assert run_step_done(project_root, "reflect").returncode == 0
-    report = f"docs/retros/{run_id}-retro-0.md"
+    report = f".ccpr-docs/retros/{run_id}-retro-0.md"
     git(project_root, "rm", "-q", report)
     git(project_root, "commit", "-q", "-m", "remove the report")
 
@@ -153,7 +153,9 @@ def test_bugfix_recipe_change_request_outcome_ends_the_run(tmp_path):
     started = run_ccpr(project_root, "runs", "start", "bugfix", "--json")
     run_id = json.loads(started.stdout)["run"]
 
-    write_sections(project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
+    write_sections(
+        project_root, f".ccpr-docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
+    )
     run_step_done(project_root, "reproduce")
     assert run_ccpr(project_root, "outcome", "change_request").returncode == 0
 
@@ -185,7 +187,9 @@ def test_bugfix_recipe_not_reproducible_outcome_ends_the_run(tmp_path):
     started = run_ccpr(project_root, "runs", "start", "bugfix", "--json")
     run_id = json.loads(started.stdout)["run"]
 
-    write_sections(project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
+    write_sections(
+        project_root, f".ccpr-docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
+    )
     run_step_done(project_root, "reproduce")
     assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
 
@@ -318,7 +322,9 @@ def test_bugfix_recipe_mirrors_the_work_item_to_open_on_an_end_outcome(tmp_path)
     started = run_ccpr(project_root, "runs", "start", "bugfix", "--work-item", item_id, "--json")
     run_id = json.loads(started.stdout)["run"]
 
-    write_sections(project_root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
+    write_sections(
+        project_root, f".ccpr-docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"]
+    )
     assert run_step_done(project_root, "reproduce").returncode == 0
     assert run_ccpr(project_root, "outcome", "not_reproducible").returncode == 0
     gate = judge(project_root, "exit[1]")

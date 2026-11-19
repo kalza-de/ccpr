@@ -2,9 +2,9 @@
 id: start
 agent: orchestrator
 inputs:
-  - docs/project/sprint.md
+  - .ccpr-docs/project/sprint.md
 outputs:
-  - docs/project/sprint.md
+  - .ccpr-docs/project/sprint.md
 ---
 Start the sprint with the human. Performed by the orchestrator directly;
 subagents must not run `ccpr sprint start`, set an item `ready` or give an
@@ -29,8 +29,8 @@ item any state but `open`.
 3. The main checkout must be clean first, because `ccpr sprint start`
    refuses a dirty checkout: commit
    what step 1 changed in the sprint document by explicit path
-   (`git add docs/project/sprint.md`, then
-   `git commit -m "docs: sprint proposal" -- docs/project/sprint.md`).
+   (`git add .ccpr-docs/project/sprint.md`, then
+   `git commit -m "docs: sprint proposal" -- .ccpr-docs/project/sprint.md`).
    Then run `ccpr sprint start --json` and read the `sprint` and `sprint_worktree` fields.
    It creates the sprint and its worktree `../<project-folder>.worktrees/<run-id>` on a new branch
    `sprint/<name>`, started from the branch that is checked out (the base branch,
@@ -47,12 +47,12 @@ item any state but `open`.
    dependencies set). Only then `ccpr item set <id> --state ready`. An item
    that is not ready stays `open` and is not built; `ccpr sprint next-item`
    says why.
-6. Append `## Items` to `docs/project/sprint.md`: the verbatim output of
+6. Append `## Items` to `.ccpr-docs/project/sprint.md`: the verbatim output of
    `ccpr item list --epic <epic-id> --sprint "<name>"` in a fenced block
    (the epic id is the run's bound work item, see `ccpr runs --json`), so
    a reviewer without a shell can check it. The sprint list that
    `ccpr sprint start` writes is committed by the engine itself; do not
-   commit it by hand. `ccpr step done start` commits `docs/project/sprint.md`.
+   commit it by hand. `ccpr step done start` commits `.ccpr-docs/project/sprint.md`.
 7. Hand-off: tell the human they may now run ccpr sprint run in a terminal (it
    cannot be started from a Claude Code session; do not run it yourself), and that nobody should work
    in the main checkout or in the sprint worktree while it runs.

@@ -8,14 +8,14 @@ team:
   - senior-developer
   - code-reviewer
 inputs:
-  - docs/project/concept.md
-  - docs/project/architecture.md
-  - docs/project/security.md
-  - docs/project/plan.md
+  - .ccpr-docs/project/concept.md
+  - .ccpr-docs/project/architecture.md
+  - .ccpr-docs/project/security.md
+  - .ccpr-docs/project/plan.md
 outputs:
-  - docs/project/qa.md
-  - docs/reviews/{run}-{phase}-{iteration}.md
-  - docs/retros/{run}-{phase}-{iteration}.md
+  - .ccpr-docs/project/qa.md
+  - .ccpr-docs/reviews/{run}-{phase}-{iteration}.md
+  - .ccpr-docs/retros/{run}-{phase}-{iteration}.md
 may_change:
   - .claude/rules/**
 steps:
@@ -28,7 +28,7 @@ steps:
   - holistic-review/review
 exit:
   - type: artifact
-    path: docs/project/qa.md
+    path: .ccpr-docs/project/qa.md
     sections:
       - Test Plan
       - Results
@@ -41,7 +41,7 @@ exit:
   - type: workitems
     check: epic-done
   - type: artifact
-    path: docs/retros/{run}-{phase}-{iteration}.md
+    path: .ccpr-docs/retros/{run}-{phase}-{iteration}.md
     sections:
       - What happened
       - Went well
@@ -49,7 +49,7 @@ exit:
       - Instincts
       - Proposals
   - type: artifact
-    path: docs/reviews/{run}-{phase}-{iteration}.md
+    path: .ccpr-docs/reviews/{run}-{phase}-{iteration}.md
     sections:
       - Critical
       - Important
@@ -67,16 +67,16 @@ exit:
     by: qa-tester
     check: >-
       judging by `## Test Plan`, `## Results`, `## Findings`, `## Fixes` and
-      `## QA Decision` of docs/project/qa.md, every control listed in
-      docs/project/security.md and every must-have feature of
-      docs/project/concept.md has a case in `## Test Plan`, and every such
+      `## QA Decision` of .ccpr-docs/project/qa.md, every control listed in
+      .ccpr-docs/project/security.md and every must-have feature of
+      .ccpr-docs/project/concept.md has a case in `## Test Plan`, and every such
       case counts as covered: it passes in `## Results`, or it failed and
       its finding in `## Findings` is either fixed (named in `## Fixes`
       with the re-run test and a passing result) or recorded in
       `## QA Decision` as not release-blocking, confirmed by the human
     fresh: true
   - type: manual
-    check: "The human confirmed for each finding in docs/project/qa.md whether it is release-blocking"
+    check: "The human confirmed for each finding in .ccpr-docs/project/qa.md whether it is release-blocking"
   - type: review
     by: code-reviewer
     check: >-
@@ -90,7 +90,7 @@ exit:
 # Quality assurance phase
 
 P6 of a software project: "is it stable enough to ship?" It produces one
-document, `docs/project/qa.md` -- one per project, not per run. A follow-up
+document, `.ccpr-docs/project/qa.md` -- one per project, not per run. A follow-up
 run overwrites it; git keeps the history.
 
 The sprints built the stories and tested each against its own acceptance
@@ -122,11 +122,11 @@ strategy), `security.md` (the controls) and `plan.md` (the commands).
   item of the epic, to `done` after the human confirms, pastes the final
   `ccpr item list --epic <epic-id>` into `## Fixes` (the end state; the
   listing in `## QA Decision` is the state before fixing) and commits
-  `docs/project/qa.md`.
+  `.ccpr-docs/project/qa.md`.
 - `retro/reflect` (orchestrator) is the shared step of the
   `retro` phase (its manifest): the reflection on
   this phase, with each instinct committed on its own, then the report
-  `docs/retros/{run}-{phase}-{iteration}.md`. The report is per phase and iteration
+  `.ccpr-docs/retros/{run}-{phase}-{iteration}.md`. The report is per phase and iteration
   (`{run}-p6-qa-<iteration>`): an earlier phase's or sprint's report never
   satisfies this gate.
 - `holistic-review/review` is the shared step of the `holistic-review`
@@ -146,7 +146,7 @@ deliberately moves it out of the epic.
 
 ## Commit order
 
-The tests and the fixes are committed by `fix` and `test`, `docs/project/qa.md`
+The tests and the fixes are committed by `fix` and `test`, `.ccpr-docs/project/qa.md`
 by `ccpr step done` of each step that writes it (the last one is `close-fixes`),
 then the retro's instincts and its report (`retro/reflect`: each instinct
 is its own commit, the report is committed by `ccpr step done reflect`), all
@@ -163,7 +163,7 @@ stale.
 
 The gate's `code-reviewer` criterion fails. Go back: `senior-developer`
 fixes the findings in follow-up commits, the orchestrator updates
-`## Fixes` and commits `docs/project/qa.md` by explicit path, then re-run `holistic-review/review` for a new
+`## Fixes` and commits `.ccpr-docs/project/qa.md` by explicit path, then re-run `holistic-review/review` for a new
 report at the new `HEAD` (the report file is overwritten) and retry the
 gate. Do NOT repeat `retro/reflect` in this loop: its commits would
 land after the holistic review and make that report stale.

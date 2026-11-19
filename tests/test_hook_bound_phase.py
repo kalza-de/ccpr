@@ -49,7 +49,7 @@ Fixture phase.
 
 
 def _write_recipe(project, phases):
-    local = project / ".ccpr-local"
+    local = project / ".ccpr-custom"
     (local / "recipes").mkdir(parents=True, exist_ok=True)
     for phase in ("p1", "p2"):
         (local / "phases" / phase).mkdir(parents=True, exist_ok=True)

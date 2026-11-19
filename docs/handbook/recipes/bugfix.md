@@ -15,10 +15,10 @@ Related pages: [commands](../commands.md) (syntax, who may run what),
 
 | Phase | Who works | Gate judge | Result |
 | --- | --- | --- | --- |
-| `triage` | `debugger` | `senior-developer` | `docs/bugfix/<run>-triage.md`, an outcome: `bug`, `change_request` or `not_reproducible` |
+| `triage` | `debugger` | `senior-developer` | `.ccpr-docs/bugfix/<run>-triage.md`, an outcome: `bug`, `change_request` or `not_reproducible` |
 | `fix` | `devops`, then `senior-developer` | `debugger` | the test environment, a regression test and the minimal fix, committed |
-| `review` | `code-reviewer`, then `senior-developer` | a fresh `code-reviewer` (twice) | `docs/reviews/<run>-review.md`, fix commits for the findings |
-| `retro` | the orchestrator | none (the report is checked by the engine) | `docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
+| `review` | `code-reviewer`, then `senior-developer` | a fresh `code-reviewer` (twice) | `.ccpr-docs/reviews/<run>-review.md`, fix commits for the findings |
+| `retro` | the orchestrator | none (the report is checked by the engine) | `.ccpr-docs/retros/<run>-retro-0.md`, 0 to 3 instincts |
 | `landing` | `senior-developer` | a fresh `code-reviewer` | the integration branch merged into the run's branch, in the worktree |
 
 After `landing`, the definition of done is checked once (see
@@ -92,7 +92,7 @@ land.
 ## Triage
 
 `debugger` reads the report, reproduces it, finds the root cause and classifies
-it. It writes `docs/bugfix/<run>-triage.md` with the sections `Reproduction`,
+it. It writes `.ccpr-docs/bugfix/<run>-triage.md` with the sections `Reproduction`,
 `Root Cause` and `Classification`. It does not fix anything and does not
 guess: a root cause is only written down once reproduction worked.
 Next to the root cause it reports the open decisions the fix needs, each with a
@@ -131,7 +131,7 @@ the tests run and some fail, the step records "present, red before the fix"
 with the failing summary and the phase goes on, because the bug is the reason
 for the run; the `fix` gate still needs the suite green. When there is
 nothing to change, you are asked nothing. The record is
-`docs/test-env/<run>-test-env.md`. A run started before the upgrade is offered
+`.ccpr-docs/test-env/<run>-test-env.md`. A run started before the upgrade is offered
 the two steps as its remaining steps, also when `implement` is done.
 
 `senior-developer` reads the triage note and works test-first:
@@ -168,7 +168,7 @@ Two steps, then the gate.
    texts that describe the changed behaviour (orchestrator brief, handbook,
    step texts) were updated in the run; a text left describing the old
    behaviour is a finding. The orchestrator
-   writes the report to `docs/reviews/<run>-review.md` (sections `Critical`,
+   writes the report to `.ccpr-docs/reviews/<run>-review.md` (sections `Critical`,
    `Important`, `Notes`, `Verdict`, with the start commit and the verdict in the
    frontmatter) and files any out-of-scope findings to the inbox.
 2. **Address findings.** The `senior-developer` fixes every Critical and
@@ -215,7 +215,7 @@ rule `.claude/rules/<topic>.md`, one commit each with an `Instinct:` trailer.
 A change to a recipe or to the constitution is only proposed in the report, for
 you to decide. "Nothing learned" is a valid result.
 
-The report is `docs/retros/<run>-retro-0.md` with the sections `What happened`,
+The report is `.ccpr-docs/retros/<run>-retro-0.md` with the sections `What happened`,
 `Went well`, `Went wrong`, `Instincts` and `Proposals`. Nothing waits for your
 answer; you get a short list at the end and can revert any instinct commit.
 
@@ -273,10 +273,10 @@ The decision that opens after three failed gate attempts:
 
 | What | Where |
 | --- | --- |
-| Triage note | `docs/bugfix/<run>-triage.md` |
+| Triage note | `.ccpr-docs/bugfix/<run>-triage.md` |
 | Regression test and fix | the merge commit of `run/<run id>` on the integration branch; after abort, abandon or a triage ending the kept branch `run/<run id>` |
-| Review report | `docs/reviews/<run>-review.md` |
-| Retro report and instincts | `docs/retros/<run>-retro-0.md`; instinct commits on agent memory or `.claude/rules/` |
+| Review report | `.ccpr-docs/reviews/<run>-review.md` |
+| Retro report and instincts | `.ccpr-docs/retros/<run>-retro-0.md`; instinct commits on agent memory or `.claude/rules/` |
 | Run state | `.ccpr-state/runs/bugfix-<4 hex>.md` with `status: closed`, plus the `chore(ccpr)` commits |
 | Work item | `in-progress` during the run, then `done` or `open` as above |
 

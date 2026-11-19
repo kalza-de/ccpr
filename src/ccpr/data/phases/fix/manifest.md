@@ -7,9 +7,9 @@ team:
   - senior-developer
   - devops
 inputs:
-  - docs/bugfix/{run}-triage.md
+  - .ccpr-docs/bugfix/{run}-triage.md
 outputs:
-  - docs/test-env/{run}-test-env.md
+  - .ccpr-docs/test-env/{run}-test-env.md
 may_change:
   - ccpr.config.yml
 steps:

@@ -119,7 +119,7 @@ def test_a_bugfix_run_ended_at_triage_with_uncommitted_work_in_the_worktree_leav
     run_id = _start(root)
     tree = worktree_of(root, run_id)
     (tree / "scratch.txt").write_text("not committed\n", encoding="utf-8")
-    write_sections(root, f"docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
+    write_sections(root, f".ccpr-docs/bugfix/{run_id}-triage.md", ["Reproduction", "Root Cause", "Classification"])
     assert run_step_done(root, "reproduce").returncode == 0
     assert run_ccpr(root, "outcome", "not_reproducible").returncode == 0
 

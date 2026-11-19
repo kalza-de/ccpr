@@ -108,12 +108,12 @@ TEXT_CLAIMS = {
     ),
     "page-notes-step-and-sections": (
         PAGE,
-        "`notes`: `tech-writer` writes `docs/releases/<run>-release-notes.md` with the sections `Changes`, "
+        "`notes`: `tech-writer` writes `.ccpr-docs/releases/<run>-release-notes.md` with the sections `Changes`, "
         "`Upgrade Notes` and `Known Issues`.",
     ),
     "page-checklist-step-and-sections": (
         PAGE,
-        "`checklist`: `devops` writes `docs/releases/<run>-prepare.md` with the sections `Config and Secrets`, "
+        "`checklist`: `devops` writes `.ccpr-docs/releases/<run>-prepare.md` with the sections `Config and Secrets`, "
         "`Data Changes`, `Rollback Plan` and `Version Tag and CI`.",
     ),
     "page-checklist-items-are-checkable-and-hold-no-secret": (
@@ -162,11 +162,11 @@ TEXT_CLAIMS = {
     ),
     "page-glance-row-deploy": (
         PAGE,
-        "| `release-deploy` | `devops` (staging), the orchestrator (asks you), `devops` (production), then `qa-tester` | a fresh `qa-tester`, and you | `docs/releases/<run>-deploy.md` |",
+        "| `release-deploy` | `devops` (staging), the orchestrator (asks you), `devops` (production), then `qa-tester` | a fresh `qa-tester`, and you | `.ccpr-docs/releases/<run>-deploy.md` |",
     ),
     "page-deploy-staging-step": (
         PAGE,
-        "`deploy-staging`: `devops` deploys the project's own way to staging, where the project has one, runs the smoke tests there and starts `docs/releases/<run>-deploy.md` with the section `Staging`.",
+        "`deploy-staging`: `devops` deploys the project's own way to staging, where the project has one, runs the smoke tests there and starts `.ccpr-docs/releases/<run>-deploy.md` with the section `Staging`.",
     ),
     "page-deploy-staging-without-a-staging-environment": (
         PAGE,
@@ -240,7 +240,7 @@ TEXT_CLAIMS = {
     ),
     "page-monitoring-step": (
         PAGE,
-        "`monitoring`: `devops` writes `docs/releases/<run>-close.md` with `Monitoring` and `Runbook`; a section "
+        "`monitoring`: `devops` writes `.ccpr-docs/releases/<run>-close.md` with `Monitoring` and `Runbook`; a section "
         "the project does not need says `not applicable` with the reason.",
     ),
     "page-mark-released-runs-in-the-main-session": (
@@ -258,17 +258,17 @@ TEXT_CLAIMS = {
     "page-glance-row-prepare": (
         PAGE,
         "| `release-prepare` | `tech-writer`, `devops`, `security-master` | a fresh `security-master`; the engine "
-        "checks the milestone | `docs/releases/<run>-release-notes.md`, `docs/releases/<run>-prepare.md` |",
+        "checks the milestone | `.ccpr-docs/releases/<run>-release-notes.md`, `.ccpr-docs/releases/<run>-prepare.md` |",
     ),
     "page-glance-row-close": (
         PAGE,
-        "| `release-close` | `devops`, then the orchestrator | the engine | `docs/releases/<run>-close.md`, the "
+        "| `release-close` | `devops`, then the orchestrator | the engine | `.ccpr-docs/releases/<run>-close.md`, the "
         "milestone marked released |",
     ),
     "page-glance-row-retro": (
         PAGE,
         "| `retro` | the orchestrator | none (the report is checked by the engine) | "
-        "`docs/retros/<run>-retro-0.md`, 0 to 3 instincts |",
+        "`.ccpr-docs/retros/<run>-retro-0.md`, 0 to 3 instincts |",
     ),
     "page-use-something-else-when-items-are-open": (
         PAGE,

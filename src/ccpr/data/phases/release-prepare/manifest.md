@@ -9,8 +9,8 @@ team:
   - security-master
 inputs: []
 outputs:
-  - docs/releases/{run}-release-notes.md
-  - docs/releases/{run}-prepare.md
+  - .ccpr-docs/releases/{run}-release-notes.md
+  - .ccpr-docs/releases/{run}-prepare.md
 steps:
   - notes
   - checklist
@@ -19,13 +19,13 @@ exit:
   - type: workitems
     check: milestone-done
   - type: artifact
-    path: docs/releases/{run}-release-notes.md
+    path: .ccpr-docs/releases/{run}-release-notes.md
     sections:
       - Changes
       - Upgrade Notes
       - Known Issues
   - type: artifact
-    path: docs/releases/{run}-prepare.md
+    path: .ccpr-docs/releases/{run}-prepare.md
     sections:
       - Config and Secrets
       - Data Changes
@@ -35,7 +35,7 @@ exit:
   - type: review
     by: security-master
     check: >-
-      judging by docs/releases/{run}-prepare.md, the release security check
+      judging by .ccpr-docs/releases/{run}-prepare.md, the release security check
       names what was checked and what it found, every checklist item is
       checked or marked not applicable with a reason, the rollback plan names
       concrete steps, and no secret value, token or internal host name, address or

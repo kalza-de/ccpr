@@ -7,16 +7,16 @@ tags:
 team:
   - ux-designer
 inputs:
-  - docs/project/concept.md
-  - docs/project/architecture.md
+  - .ccpr-docs/project/concept.md
+  - .ccpr-docs/project/architecture.md
 outputs:
-  - docs/project/ux.md
+  - .ccpr-docs/project/ux.md
 steps:
   - need
   - design
 exit:
   - type: artifact
-    path: docs/project/ux.md
+    path: .ccpr-docs/project/ux.md
     sections:
       - Decision
       - User Flows
@@ -27,20 +27,20 @@ exit:
     by: konzeptor
     check: >-
       for a project with a UI: the user flows cover the MVP features and user
-      journeys of docs/project/concept.md, every screen belongs to a flow, and
+      journeys of .ccpr-docs/project/concept.md, every screen belongs to a flow, and
       accessibility and dark mode are addressed concretely; for a project
       without a UI (`## Decision` starts with `no-ui`): fail if
-      docs/project/concept.md mentions screens, pages, forms, dashboards, an
+      .ccpr-docs/project/concept.md mentions screens, pages, forms, dashboards, an
       app or any interactive interface in its features or journeys;
       otherwise the reason must be plausible (e.g. a library, a service or a
       non-interactive CLI), and every other section says "not applicable"
   - type: manual
-    check: "The human confirmed the UX (or the no-UI decision) as written in docs/project/ux.md"
+    check: "The human confirmed the UX (or the no-UI decision) as written in .ccpr-docs/project/ux.md"
 ---
 # UX phase
 
 P3 of a software project, part two: "how does it look and feel to use?"
-It produces one document, `docs/project/ux.md` -- one per project, not per
+It produces one document, `.ccpr-docs/project/ux.md` -- one per project, not per
 run. A follow-up run overwrites it; git keeps the history.
 
 ## Optional by design, without a format change

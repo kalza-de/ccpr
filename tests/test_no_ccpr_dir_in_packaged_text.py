@@ -2,7 +2,7 @@
 
 ccpr is installed as a Python package, not as a `.ccpr` submodule, so a
 `.ccpr` path in code, a step document, recipe or brief would send an agent or a
-reader to a directory that does not exist. `.ccpr-local` and `.ccpr-state` are
+reader to a directory that does not exist. `.ccpr-custom` and `.ccpr-state` are
 real project directories and do not match.
 """
 

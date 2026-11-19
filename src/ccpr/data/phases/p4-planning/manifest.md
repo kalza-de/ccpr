@@ -7,15 +7,15 @@ team:
   - project-planner
   - devops
 inputs:
-  - docs/project/concept.md
-  - docs/project/architecture.md
-  - docs/project/ux.md
-  - docs/project/security.md
-  - docs/project/validation.md
+  - .ccpr-docs/project/concept.md
+  - .ccpr-docs/project/architecture.md
+  - .ccpr-docs/project/ux.md
+  - .ccpr-docs/project/security.md
+  - .ccpr-docs/project/validation.md
 outputs:
-  - docs/project/plan.md
-  - docs/test-env/{run}-test-env.md
-  - docs/retros/{run}-{phase}-{iteration}.md
+  - .ccpr-docs/project/plan.md
+  - .ccpr-docs/test-env/{run}-test-env.md
+  - .ccpr-docs/retros/{run}-{phase}-{iteration}.md
 may_change:
   - ccpr.config.yml
   - .claude/rules/**
@@ -28,7 +28,7 @@ steps:
   - retro/reflect
 exit:
   - type: artifact
-    path: docs/project/plan.md
+    path: .ccpr-docs/project/plan.md
     sections:
       - Backlog
       - Order
@@ -40,7 +40,7 @@ exit:
   - type: command
     run: tests
   - type: artifact
-    path: docs/retros/{run}-{phase}-{iteration}.md
+    path: .ccpr-docs/retros/{run}-{phase}-{iteration}.md
     sections:
       - What happened
       - Went well
@@ -51,21 +51,21 @@ exit:
     by: system-architekt
     check: >-
       judging by the item listing pasted into `## Plan Decision`, the created
-      items cover the MVP features of docs/project/concept.md, the flows of
-      docs/project/ux.md (if it has a UI) and every security control of
-      docs/project/security.md that needs implementation (each as a story or
+      items cover the MVP features of .ccpr-docs/project/concept.md, the flows of
+      .ccpr-docs/project/ux.md (if it has a UI) and every security control of
+      .ccpr-docs/project/security.md that needs implementation (each as a story or
       as an acceptance criterion of one, as `## Backlog` says); each item has
       testable acceptance criteria and fits one sprint; the order in
-      `## Order` respects the dependencies of docs/project/architecture.md;
+      `## Order` respects the dependencies of .ccpr-docs/project/architecture.md;
       the commands shown in `## Plan Decision` fit the stack and the test
       strategy
   - type: manual
-    check: "The human accepted the backlog, the order and the commands as written in docs/project/plan.md"
+    check: "The human accepted the backlog, the order and the commands as written in .ccpr-docs/project/plan.md"
 ---
 # Planning phase
 
 P4 of a software project: "what do we build first, and can we build it at
-all?" It produces one document, `docs/project/plan.md` -- one per project,
+all?" It produces one document, `.ccpr-docs/project/plan.md` -- one per project,
 not per run. A follow-up run overwrites it; git keeps the history. It also
 creates the backlog items under the run's epic and puts the project's
 build and test commands into `ccpr.config.yml`.
@@ -103,7 +103,7 @@ risks).
   phase (its manifest), last on purpose: the reflection
   on this planning run, with the instincts written to the agents' memory or
   the orchestrator's rules and committed one by one, and the report
-  `docs/retros/{run}-{phase}-{iteration}.md`. The report is per phase and iteration
+  `.ccpr-docs/retros/{run}-{phase}-{iteration}.md`. The report is per phase and iteration
   (`{run}-p4-planning-<iteration>`): an earlier phase's report never
   satisfies this gate.
 

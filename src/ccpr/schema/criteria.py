@@ -11,7 +11,7 @@ class ArtifactCriterion:
     """Checks that an expected artifact (file/section) exists.
 
     `path` may reference the current run via the placeholders `{run}`,
-    `{phase}` and `{iteration}` -- e.g. `docs/reviews/{run}-{phase}-{iteration}.md`
+    `{phase}` and `{iteration}` -- e.g. `.ccpr-docs/reviews/{run}-{phase}-{iteration}.md`
     for an artifact produced fresh each time a phase/iteration runs.
     `ccpr.engine.gate` substitutes them with the run's actual values
     before resolving the path; nothing else in ccpr expands them, so a

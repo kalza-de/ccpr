@@ -8,7 +8,7 @@ import json
 
 from _cli_engine_test_helpers import ccpr_data_dir, git, make_project, run_ccpr
 
-_DOC = "docs/bugfix/{run}-triage.md"
+_DOC = ".ccpr-docs/bugfix/{run}-triage.md"
 
 
 def _declare_phase_output(project_root, output):
@@ -51,7 +51,7 @@ def _pass_gate(project_root):
 
 def test_gate_pass_commits_a_phase_document_edited_after_the_last_step_done(tmp_path):
     project_root, run_id = _run_at_triage_gate(tmp_path)
-    doc = f"docs/bugfix/{run_id}-triage.md"
+    doc = f".ccpr-docs/bugfix/{run_id}-triage.md"
     _write(project_root, doc, "evidence the human brought after the verdict\n")
     _write(project_root, "mine.txt")
     git(project_root, "add", "mine.txt")
@@ -77,7 +77,7 @@ def test_gate_pass_with_a_missing_declared_output_commits_nothing_and_still_pass
 
 def test_gate_pass_with_an_unchanged_tracked_output_makes_no_doc_commit(tmp_path):
     project_root, run_id = _run_at_triage_gate(tmp_path)
-    doc = f"docs/bugfix/{run_id}-triage.md"
+    doc = f".ccpr-docs/bugfix/{run_id}-triage.md"
     _write(project_root, doc)
     git(project_root, "add", doc)
     git(project_root, "commit", "-q", "-m", "docs: triage")
@@ -94,7 +94,7 @@ def test_gate_pass_commits_the_document_before_a_run_close_by_outcome(tmp_path):
     run_id = _start_run(project_root)
     run_ccpr(project_root, "step", "done", "investigate")
     run_ccpr(project_root, "outcome", "not_reproducible")
-    doc = f"docs/bugfix/{run_id}-triage.md"
+    doc = f".ccpr-docs/bugfix/{run_id}-triage.md"
     _write(project_root, doc)
 
     result = _pass_gate(project_root)

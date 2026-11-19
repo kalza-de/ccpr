@@ -57,7 +57,7 @@ def test_holistic_review_says_ccpr_gate_keeps_fresh_head_generic() -> None:
 
 
 def test_holistic_review_says_ccpr_gate_substitutes_the_path_placeholders() -> None:
-    paragraph = _flat(HOLISTIC, "`docs/reviews/{run}-{phase}-{iteration}.md`")
+    paragraph = _flat(HOLISTIC, "`.ccpr-docs/reviews/{run}-{phase}-{iteration}.md`")
     assert "`ccpr gate` substitutes the three placeholders with the run currently being judged" in paragraph
     assert "right before resolving exit[0]'s `path`" in paragraph
 

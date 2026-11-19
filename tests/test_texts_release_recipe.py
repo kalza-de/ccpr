@@ -90,7 +90,7 @@ TEXT_CLAIMS = {
     "recipe-leaves-out-operations-after-the-release": (RECIPE, "- Operations after the release."),
     "recipe-documents-live-under-docs-releases": (
         RECIPE,
-        "Every run writes its documents under `docs/releases/`, named by run id: "
+        "Every run writes its documents under `.ccpr-docs/releases/`, named by run id: "
         "`<run>-release-notes.md`, `<run>-prepare.md`, `<run>-deploy.md` and `<run>-close.md`.",
     ),
     "recipe-no-secret-value-in-a-document": (
@@ -185,7 +185,7 @@ TEXT_CLAIMS = {
     ),
     "security-check-adds-only-its-section": (
         "phases/release-prepare/security-check.md",
-        "Add only the `## Security Check` section to docs/releases/<run>-prepare.md; keep the other sections untouched.",
+        "Add only the `## Security Check` section to .ccpr-docs/releases/<run>-prepare.md; keep the other sections untouched.",
     ),
     "security-check-never-holds-a-secret": (
         "phases/release-prepare/security-check.md",
@@ -213,7 +213,7 @@ TEXT_CLAIMS = {
     "deploy-gate-fails-without-success-smoke-tests-or-rollback-plan": (
         D_MANIFEST,
         "`exit[1]` fails when the deployment did not succeed, a smoke test is not green, the rollback plan of "
-        "`docs/releases/{run}-prepare.md` is missing, or the log holds a secret value, token or internal host "
+        "`.ccpr-docs/releases/{run}-prepare.md` is missing, or the log holds a secret value, token or internal host "
         "name, address or URL.",
     ),
     "deploy-failure-uses-the-ordinary-gate-path": (
@@ -237,7 +237,7 @@ TEXT_CLAIMS = {
     ),
     "second-opinion-adds-only-its-section": (
         "phases/release-deploy/second-opinion.md",
-        "Add only the `## Second Opinion` section to docs/releases/<run>-deploy.md; keep the other sections untouched.",
+        "Add only the `## Second Opinion` section to .ccpr-docs/releases/<run>-deploy.md; keep the other sections untouched.",
     ),
     "second-opinion-does-not-edit-the-results": (
         "phases/release-deploy/second-opinion.md",
@@ -344,7 +344,7 @@ TEXT_CLAIMS = {
     # -- release-prepare steps
     "notes-intro-names-the-document": (
         "phases/release-prepare/notes.md",
-        "Write `docs/releases/<run>-release-notes.md` for the milestone of this run.",
+        "Write `.ccpr-docs/releases/<run>-release-notes.md` for the milestone of this run.",
     ),
     "notes-run-id-and-path-come-from-the-briefing": (
         "phases/release-prepare/notes.md",
@@ -372,7 +372,7 @@ TEXT_CLAIMS = {
     ),
     "checklist-intro-names-the-document-and-says-not-to-assume": (
         "phases/release-prepare/checklist.md",
-        "Write `docs/releases/<run>-prepare.md` (the run id is `ccpr status --json`'s `run` field). Check each "
+        "Write `.ccpr-docs/releases/<run>-prepare.md` (the run id is `ccpr status --json`'s `run` field). Check each "
         "item against the project as it is; do not assume.",
     ),
     "checklist-template": (
@@ -391,7 +391,7 @@ TEXT_CLAIMS = {
     ),
     "security-check-intro-adds-the-last-section-of-the-prepare-document": (
         "phases/release-prepare/security-check.md",
-        "Add `## Security Check` as the last section of `docs/releases/<run>-prepare.md`.",
+        "Add `## Security Check` as the last section of `.ccpr-docs/releases/<run>-prepare.md`.",
     ),
     "security-check-run-id-and-path-come-from-the-briefing": (
         "phases/release-prepare/security-check.md",
@@ -416,7 +416,7 @@ TEXT_CLAIMS = {
     # -- release-deploy steps
     "second-opinion-intro-adds-its-section-last": (
         "phases/release-deploy/second-opinion.md",
-        "Read `docs/releases/<run>-deploy.md` against the rollback plan of `docs/releases/<run>-prepare.md` and "
+        "Read `.ccpr-docs/releases/<run>-deploy.md` against the rollback plan of `.ccpr-docs/releases/<run>-prepare.md` and "
         "add `## Second Opinion` as the last section.",
     ),
     "second-opinion-run-id-and-path-come-from-the-briefing": (
@@ -509,7 +509,7 @@ TEXT_CLAIMS = {
     ),
     "staging-step-rolls-back-a-failed-smoke-test": (
         "phases/release-deploy/deploy-staging.md",
-        "If a smoke test fails on staging, roll back as the rollback plan in docs/releases/<run>-prepare.md says, and record the failure and the rollback in `## Status`.",
+        "If a smoke test fails on staging, roll back as the rollback plan in .ccpr-docs/releases/<run>-prepare.md says, and record the failure and the rollback in `## Status`.",
     ),
     "staging-step-never-holds-a-secret-token-or-internal-address": (
         "phases/release-deploy/deploy-staging.md",
@@ -525,11 +525,11 @@ TEXT_CLAIMS = {
     ),
     "staging-intro-names-the-document-and-the-run-id-source": (
         "phases/release-deploy/deploy-staging.md",
-        "Deploy the release to staging and write `docs/releases/<run>-deploy.md` (the run id is `ccpr status --json`'s `run` field).",
+        "Deploy the release to staging and write `.ccpr-docs/releases/<run>-deploy.md` (the run id is `ccpr status --json`'s `run` field).",
     ),
     "staging-step-1-reads-tag-checklist-and-rollback-plan": (
         "phases/release-deploy/deploy-staging.md",
-        "1. Read `docs/releases/<run>-prepare.md`: the version tag, the checklist and the rollback plan.",
+        "1. Read `.ccpr-docs/releases/<run>-prepare.md`: the version tag, the checklist and the rollback plan.",
     ),
     "staging-step-1-stops-when-the-rollback-plan-is-missing": (
         "phases/release-deploy/deploy-staging.md",
@@ -565,7 +565,7 @@ TEXT_CLAIMS = {
     ),
     "go-ahead-asks-through-the-interactive-selection-in-the-main-session": (
         "phases/release-deploy/go-ahead.md",
-        "Ask the human in the main session through the interactive selection, with `## Staging` of docs/releases/<run>-deploy.md in front of them; a subagent does not ask.",
+        "Ask the human in the main session through the interactive selection, with `## Staging` of .ccpr-docs/releases/<run>-deploy.md in front of them; a subagent does not ask.",
     ),
     "go-ahead-only-an-explicit-go-counts": (
         "phases/release-deploy/go-ahead.md",
@@ -581,7 +581,7 @@ TEXT_CLAIMS = {
     ),
     "go-ahead-step-1-reads-staging-and-status": (
         "phases/release-deploy/go-ahead.md",
-        "1. Read `## Staging` of `docs/releases/<run>-deploy.md`, and `## Status` if it is there.",
+        "1. Read `## Staging` of `.ccpr-docs/releases/<run>-deploy.md`, and `## Status` if it is there.",
     ),
     "go-ahead-step-2-does-not-ask-after-a-failed-staging": (
         "phases/release-deploy/go-ahead.md",
@@ -609,7 +609,7 @@ TEXT_CLAIMS = {
     ),
     "production-step-rolls-back-a-failed-smoke-test": (
         "phases/release-deploy/deploy-production.md",
-        "If a smoke test fails, roll back as the rollback plan in docs/releases/<run>-prepare.md says, and record the failure and the rollback in `## Status`.",
+        "If a smoke test fails, roll back as the rollback plan in .ccpr-docs/releases/<run>-prepare.md says, and record the failure and the rollback in `## Status`.",
     ),
     "production-step-never-holds-a-secret-token-or-internal-address": (
         "phases/release-deploy/deploy-production.md",
@@ -625,11 +625,11 @@ TEXT_CLAIMS = {
     ),
     "production-intro-names-the-document-and-the-run-id-source": (
         "phases/release-deploy/deploy-production.md",
-        "Deploy the release to production and complete `docs/releases/<run>-deploy.md` (the run id is `ccpr status --json`'s `run` field).",
+        "Deploy the release to production and complete `.ccpr-docs/releases/<run>-deploy.md` (the run id is `ccpr status --json`'s `run` field).",
     ),
     "production-step-1-reads-staging-and-the-rollback-plan": (
         "phases/release-deploy/deploy-production.md",
-        "1. Read `## Staging` of the log and the rollback plan of `docs/releases/<run>-prepare.md`. Stop and say so if the rollback plan is missing.",
+        "1. Read `## Staging` of the log and the rollback plan of `.ccpr-docs/releases/<run>-prepare.md`. Stop and say so if the rollback plan is missing.",
     ),
     "production-step-2-deploys-step-by-step-and-logs-each-step": (
         "phases/release-deploy/deploy-production.md",
@@ -688,7 +688,7 @@ TEXT_CLAIMS = {
     ),
     "monitoring-intro-names-the-document-and-the-run-id-source": (
         "phases/release-close/monitoring.md",
-        "Write `docs/releases/<run>-close.md` (the run id is `ccpr status --json`'s `run` field) from the "
+        "Write `.ccpr-docs/releases/<run>-close.md` (the run id is `ccpr status --json`'s `run` field) from the "
         "deployment log.",
     ),
     "monitoring-template": (
@@ -838,9 +838,9 @@ def test_release_prepare_gate_starts_with_milestone_done_then_both_documents_the
 
     assert [c.type for c in criteria] == ["workitems", "artifact", "artifact", "review"]
     assert criteria[0].check == "milestone-done"
-    assert criteria[1].path == "docs/releases/{run}-release-notes.md"
+    assert criteria[1].path == ".ccpr-docs/releases/{run}-release-notes.md"
     assert criteria[1].sections == ["Changes", "Upgrade Notes", "Known Issues"]
-    assert criteria[2].path == "docs/releases/{run}-prepare.md"
+    assert criteria[2].path == ".ccpr-docs/releases/{run}-prepare.md"
     assert criteria[2].sections == [
         "Config and Secrets",
         "Data Changes",
@@ -865,7 +865,7 @@ def test_release_deploy_gate_has_the_log_sections_a_fresh_qa_review_and_the_manu
     criteria = _exit(release, "release-deploy")
 
     assert [c.type for c in criteria] == ["artifact", "review", "manual"]
-    assert criteria[0].path == "docs/releases/{run}-deploy.md"
+    assert criteria[0].path == ".ccpr-docs/releases/{run}-deploy.md"
     assert criteria[0].sections == ["Staging", "Production", "Status", "Second Opinion"]
     assert (criteria[1].by, criteria[1].fresh) == ("qa-tester", True)
     assert criteria[2].check == "The human confirmed the go-live of this release"
@@ -879,14 +879,14 @@ def test_release_deploy_review_demands_success_green_smoke_tests_and_a_rollback_
         "value, token or internal host name, address or URL appears in the log; a deployment that was rolled "
         "back, or a smoke test that failed, does not pass"
     ) in check
-    assert "docs/releases/{run}-prepare.md" in check
+    assert ".ccpr-docs/releases/{run}-prepare.md" in check
 
 
 def test_release_close_gate_needs_the_close_document_and_the_released_milestone(release):
     criteria = _exit(release, "release-close")
 
     assert [c.type for c in criteria] == ["artifact", "workitems"]
-    assert criteria[0].path == "docs/releases/{run}-close.md"
+    assert criteria[0].path == ".ccpr-docs/releases/{run}-close.md"
     assert criteria[0].sections == ["Monitoring", "Runbook"]
     assert criteria[1].check == "milestone-released"
 
@@ -895,11 +895,11 @@ def test_release_phases_declare_the_documents_they_write_under_docs_releases(rel
     outputs = {entry.use: list(entry.manifest.outputs) for entry in release.phases}
 
     assert outputs["release-prepare"] == [
-        "docs/releases/{run}-release-notes.md",
-        "docs/releases/{run}-prepare.md",
+        ".ccpr-docs/releases/{run}-release-notes.md",
+        ".ccpr-docs/releases/{run}-prepare.md",
     ]
-    assert outputs["release-deploy"] == ["docs/releases/{run}-deploy.md"]
-    assert outputs["release-close"] == ["docs/releases/{run}-close.md"]
+    assert outputs["release-deploy"] == [".ccpr-docs/releases/{run}-deploy.md"]
+    assert outputs["release-close"] == [".ccpr-docs/releases/{run}-close.md"]
 
 
 def test_every_release_step_writes_into_a_declared_output_of_its_phase(release):
@@ -917,4 +917,4 @@ def test_release_retro_is_the_orchestrators_and_its_gate_is_only_an_engine_check
 
     assert [(step.id, step.agent) for step in retro.steps] == [("reflect", "orchestrator")]
     assert [criterion.type for criterion in retro.manifest.exit] == ["artifact"]
-    assert retro.manifest.exit[0].path == "docs/retros/{run}-{phase}-{iteration}.md"
+    assert retro.manifest.exit[0].path == ".ccpr-docs/retros/{run}-{phase}-{iteration}.md"

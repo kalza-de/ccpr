@@ -2,10 +2,10 @@
 id: plan
 agent: project-planner
 inputs:
-  - docs/project/plan.md
-  - docs/project/architecture.md
+  - .ccpr-docs/project/plan.md
+  - .ccpr-docs/project/architecture.md
 outputs:
-  - docs/project/sprint.md
+  - .ccpr-docs/project/sprint.md
 constraints:
   - "Propose only open, ready or in-progress items that appear in the pasted `ccpr item list` output, by their id and title. Do not invent items or scope, and do not create or change work items; you have no shell."
   - "Respect the dependencies and order rationale of plan.md; keep the sprint small enough to finish."
@@ -22,7 +22,7 @@ has `## Open Questions` entries, paste those entries too (`ccpr item show <id>`)
 Items left over from an earlier sprint appear there with their state and
 their questions; that is expected.
 
-Agent: create `docs/project/sprint.md` with the heading `# Sprint` (overwrite the
+Agent: create `.ccpr-docs/project/sprint.md` with the heading `# Sprint` (overwrite the
 file of an earlier sprint) and:
 
 - `## Sprint Goal`: one or two sentences: what is usable or true at the end

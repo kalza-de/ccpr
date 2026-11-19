@@ -74,7 +74,7 @@ def _walk_check(project_root):
 
 def _walk_apply(project_root, run_id, *, close=None):
     """The apply steps; with `close`, that item is closed with the command close-clear names, before they are done."""
-    write_sections(project_root, f"docs/reviews/{run_id}-backlog.md", ["Items"])
+    write_sections(project_root, f".ccpr-docs/reviews/{run_id}-backlog.md", ["Items"])
     if close:
         _ok(project_root, *_command_in("phases/backlog-apply/close-clear.md", r"item set <id> --state done", id=close))
     _steps_done(project_root, APPLY_STEPS)
@@ -340,7 +340,7 @@ def test_backlog_apply_gate_fails_without_the_report_and_waits_for_the_humans_co
     assert no_report.returncode == 1
     assert "next action is RunSteps" in no_report.stderr
 
-    write_sections(project_root, f"docs/reviews/{run_id}-backlog.md", ["Items"])
+    write_sections(project_root, f".ccpr-docs/reviews/{run_id}-backlog.md", ["Items"])
     assert run_step_done(project_root, "report").returncode == 0
     pending = _gate(project_root)
     refused = _gate(project_root, "exit[1]=pass")
@@ -357,7 +357,7 @@ def test_backlog_apply_gate_has_no_read_only_or_unchanged_criterion_so_a_repair_
     project_root = make_real_project(tmp_path)
     run_id = _start(project_root)
     _walk_check(project_root)
-    write_sections(project_root, f"docs/reviews/{run_id}-backlog.md", ["Items"])
+    write_sections(project_root, f".ccpr-docs/reviews/{run_id}-backlog.md", ["Items"])
     _steps_done(project_root, APPLY_STEPS)
 
     criteria = _criteria(_gate(project_root))
@@ -526,7 +526,7 @@ def test_backlog_review_recipe_walks_start_to_close_via_the_cli(tmp_path):
     _walk_apply(project_root, run_id, close=item)
     assert _state(project_root, item) == "done"
 
-    write_sections(project_root, f"docs/retros/{run_id}-retro-0.md", RETRO_SECTIONS)
+    write_sections(project_root, f".ccpr-docs/retros/{run_id}-retro-0.md", RETRO_SECTIONS)
     assert run_step_done(project_root, "reflect").returncode == 0
     assert _gate(project_root).returncode == 0
 

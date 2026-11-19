@@ -8,7 +8,7 @@ team:
   - system-architekt
 inputs: []
 outputs:
-  - docs/project/discovery.md
+  - .ccpr-docs/project/discovery.md
 steps:
   - inventory
   - analyse-code
@@ -17,7 +17,7 @@ steps:
   - decide
 exit:
   - type: artifact
-    path: docs/project/discovery.md
+    path: .ccpr-docs/project/discovery.md
     sections:
       - Starting Point
       - Problem
@@ -37,12 +37,12 @@ exit:
       rest of the document -- not a rubber stamp of whatever `konzeptor`
       wrote
   - type: manual
-    check: "The human confirmed the problem, the goals and the target audience as written in docs/project/discovery.md"
+    check: "The human confirmed the problem, the goals and the target audience as written in .ccpr-docs/project/discovery.md"
 ---
 # Discovery phase
 
 P0 of a software project: "is this worth doing?" It produces one
-document, `docs/project/discovery.md` -- one per project, not per run. A
+document, `.ccpr-docs/project/discovery.md` -- one per project, not per run. A
 later follow-up run overwrites it; git keeps the history.
 
 ## Three starting situations, one artifact

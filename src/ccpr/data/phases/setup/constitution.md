@@ -13,16 +13,16 @@ project decides on top of the law, which every agent works under and which
 reviews check. Performed by the orchestrator directly. The file is
 `.claude/rules/constitution.md`; Claude Code loads it into the orchestrator
 by itself, the `SubagentStart` hook hands its rules to every subagent, and
-the review phases check that no Must rule is broken. Only the human changes
+the review phases check that no baseline rule and no Must rule is broken. Only the human changes
 it; a subagent is asked not to write it, and a change by a phase with subagents fails the gate criterion `unchanged`.
 The baseline rules ccpr ships (no secret in a committed file or commit
 message; personal data in user-local files only) already apply to every
 project: they are not asked here and not copied into the file.
 
 1. Say what this is, in two sentences, before asking anything:
-   - The constitution holds what **this project** decides: where data may
-     live, what it may be hosted on, which licences are acceptable, which
-     security practices are non-negotiable. A legal regime that applies
+   - The constitution holds what **this project** decides on top of the
+     baseline: the answer to whether the repository is public, and any
+     rules of its own. A legal regime that applies
      (e.g. GDPR) is not a rule: it goes to `regulatory:` in
      `ccpr.config.yml`, which the `ask` step already settled, and the gates
      check it from there. A Must rule says what the project does beyond that.
@@ -31,26 +31,43 @@ project: they are not asked here and not copied into the file.
      beat many vague ones.
 2. Read `.claude/rules/constitution.md` if it exists. This is a re-run of
    project-setup then: show the human the current rules and keep their ids.
+   Compare each existing Must rule with the baseline rules B1 and B2 in
+   `src/ccpr/data/baseline/rules.md`. A rule that only repeats a baseline
+   rule is shown with the proposal "drop it, the baseline already covers
+   it". This step never drops a rule by itself: the human decides in step 5.
+   A dropped id is never reused. This repository's C1 and C5 are the
+   example.
 3. Derive candidates from what exists, and show each with its source path:
    the code and dependency manifests (licences, hosting hints such as
-   Dockerfiles or CI config), `docs/project/stack.md` if
+   Dockerfiles or CI config), `.ccpr-docs/project/stack.md` if
    present, existing ADRs and other documents under `docs/`. A project
    without any of this has no candidates: that is fine, go to step 4. A
    candidate is a suggestion, never a rule yet.
-4. Ask the three fixed questions, one at a time, each as "Is there anything
-   this project must or should always or never do about <topic>, beyond what
-   the law requires?", with the matching candidates from step 3 beside it:
-   - hosting (where and on what the project runs, what is off limits)
-   - licensing (what the project's own licence is, which dependency
-     licences are acceptable)
-   - security (practices every change must keep, e.g. input handling,
-     dependencies)
-   "Nothing" is a valid answer to each. Do not ask about secrets or personal
-   data: the baseline rules already cover them.
+4. Ask two things, in this order, with the matching candidates from step 3
+   beside them:
+   - 4a. **Public repo.** Take the answer from the `ask` step's selection
+     round (its "Public repo" answer, kept only in this conversation). Only
+     if the conversation holds none (a re-run, or this step run alone), ask
+     it here as an interactive selection. Offer it with the options "Public
+     repository" and "Not public". Yes proposes one candidate rule, as Must:
+     "No hostname, IP address, URL or port of internal infrastructure
+     appears in a committed file or commit message." It is confirmed in
+     step 5 like any other rule. No proposes no rule: an internal project
+     may configure internal URLs. On a re-run, if an existing Must rule
+     already covers internal hostnames, IP addresses, URLs or ports, show it
+     and propose no second rule.
+   - 4b. **Extras.** One optional question: whether this project needs rules
+     of its own beyond the baseline and the public-repo answer, as a
+     selection with "No extra rules" (the default, one click) and "Add a
+     rule". "Add a rule" is followed by the rule as free text. Show the
+     candidates from step 3 beside it. Each rule the human names goes into
+     step 5. Nothing is written that the human did not confirm.
 5. Confirm each rule one by one, like the stack rules in
    the `apply` step of the `specialize` phase: show the rule as one sentence (at most 200
    characters, checkable by reading a diff or a commit message), ask Must,
    Should, edit or drop. Nothing the human did not confirm is written.
+   This covers the rule proposed in 4a, the rules named in 4b and the drop
+   proposals of step 2.
    On a re-run, ask the same for each existing rule; a removed rule is
    deleted from the file.
 6. Number the new rules `C<n>`. An id is never reused: take one more than

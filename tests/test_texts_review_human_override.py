@@ -37,7 +37,7 @@ REVIEW_CLAIMS = [
     # the reason is asked for before it is recorded
     'When the human answers "leave it unfixed", ask for the reason (free text) before recording it.',
     # where the reason is recorded
-    "Record the human's reason verbatim in two places: append it to `docs/reviews/<run>-review.md` after the "
+    "Record the human's reason verbatim in two places: append it to `.ccpr-docs/reviews/<run>-review.md` after the "
     "reviewer's report, under a `### Human decisions` heading that names the finding, so the review gate's judges "
     "see it, and put the finding and the reason in the briefing of `address-findings`.",
     # the exit[1] judge gets the whole report
@@ -49,7 +49,7 @@ REVIEW_CLAIMS = [
     'same question, "fix it" and "leave it unfixed".',
     "A Critical finding of this kind that breaks a Must rule of the constitution is never offered and is always fixed.",
     'On "leave it unfixed" the orchestrator asks for the reason and appends it verbatim under `### Human decisions` '
-    "in `docs/reviews/<run>-review.md`, naming the finding;",
+    "in `.ccpr-docs/reviews/<run>-review.md`, naming the finding;",
     "nobody commits that entry by hand, because `ccpr gate` commits the review report, the entry included, before it "
     "records the pass of the review gate, so an uncommitted report does not block the landing.",
     "With no answer or the answer to fix it, the `senior-developer` fixes the finding test-first in follow-up commits "

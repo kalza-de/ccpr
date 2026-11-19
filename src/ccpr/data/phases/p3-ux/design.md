@@ -2,16 +2,16 @@
 id: design
 agent: ux-designer
 inputs:
-  - docs/project/concept.md
-  - docs/project/architecture.md
-  - docs/project/ux.md
+  - .ccpr-docs/project/concept.md
+  - .ccpr-docs/project/architecture.md
+  - .ccpr-docs/project/ux.md
 outputs:
-  - docs/project/ux.md
+  - .ccpr-docs/project/ux.md
 constraints:
   - "Add only your sections; keep `## Decision` untouched."
   - "Do not invent requirements. Anything unknown goes into a line starting `Open question:` inside the relevant section."
 ---
-Read `## Decision` in `docs/project/ux.md` and branch on its first word.
+Read `## Decision` in `.ccpr-docs/project/ux.md` and branch on its first word.
 
 **If `ui`**, add these sections:
 
