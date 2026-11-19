@@ -27,8 +27,8 @@ def _detect_check_paragraph():
 
 def _ask_item_6():
     text = ASK.read_text(encoding="utf-8")
-    start = text.index("6. **Test/lint commands**")
-    return _fold(text[start : text.index("\n7. ", start)])
+    start = text.index("- **Test/lint commands**")
+    return _fold(text[start : text.index("\n- **Milestone mode**", start)])
 
 
 def _handbook_paragraph():

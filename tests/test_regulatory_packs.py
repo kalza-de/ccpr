@@ -132,8 +132,8 @@ def _shipped_pack_stems():
 
 def _setup_ask_regulatory_item():
     lines = (SETUP_DIR / "ask.md").read_text(encoding="utf-8").splitlines()
-    starts = [i for i, line in enumerate(lines) if line.startswith("4. **Regulatory**")]
-    ends = [i for i, line in enumerate(lines) if line.startswith("5. **Git host**")]
+    starts = [i for i, line in enumerate(lines) if line.startswith("- **Regulatory**")]
+    ends = [i for i, line in enumerate(lines) if line.startswith("- **Git host**")]
     assert len(starts) == 1 and len(ends) == 1
     assert starts[0] < ends[0]
     return "\n".join(lines[starts[0] : ends[0]])
