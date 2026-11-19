@@ -205,6 +205,17 @@ CLAIMS = [
         HANDBOOK / "recipes/bugfix.md",
         "(without a constitution file it checks the baseline rules only).",
     ),
+    # handbook: software-project
+    (
+        HANDBOOK / "recipes/software-project.md",
+        "The architecture gate and the gates of P5 and P6 check that no baseline rule is broken.",
+    ),
+    (
+        HANDBOOK / "recipes/software-project.md",
+        "If the project has a constitution in `.claude/rules/constitution.md` (written by you), they check that no "
+        "**Must** rule is broken too;",
+    ),
+    (HANDBOOK / "recipes/software-project.md", "without the file only the baseline rules are checked."),
     # handbook: storage
     (
         HANDBOOK / "storage.md",
@@ -219,6 +230,7 @@ CLAIMS = [
 ]
 
 GONE = [
+    (HANDBOOK / "recipes/software-project.md", "Without the file that check passes"),
     (PHASES / "setup/constitution.md", "data protection"),
     (PHASES / "setup/constitution.md", "four fixed questions"),
     (PHASES / "setup/constitution.md", "secret handling"),
