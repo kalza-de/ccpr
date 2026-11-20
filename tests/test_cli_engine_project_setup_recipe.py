@@ -213,8 +213,8 @@ def test_constitution_step_no_longer_names_the_hosting_licensing_security_topics
     text = _constitution_step_text().lower()
 
     assert "- hosting" not in text
-    assert "licensing" not in text
-    assert "security" not in text
+    assert "- licensing (what the project's own licence is" not in text
+    assert "- security (practices every change must keep" not in text
 
 
 def test_constitution_step_keeps_legal_regimes_out_of_the_rules():

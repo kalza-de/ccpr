@@ -1082,9 +1082,9 @@ _LANDED_ID = "landed"
 
 
 def _implicit_criterion_id(scope, entry, run_state):
-    """The id of the criterion a gate adds after its declared ones, or `None`; its type is its id: for a
-    phase gate `read-only` or the default `unchanged`, for the definition of done of a run in a worktree
-    `landed`.
+    """The id of the criterion a gate adds to its declared ones, or `None`; its type is its id: for a
+    phase gate `read-only` or the default `unchanged` (after them), for the definition of done of a run in a
+    worktree `landed` (before them).
     """
     if scope == "dod":
         return _LANDED_ID if run_state.worktree else None
@@ -1097,8 +1097,8 @@ def _implicit_criterion_id(scope, entry, run_state):
 
 def _not_run_after_landed(criterion_id):
     detail = (
-        "not run: `landed` did not pass, so the suite would run on a tree that lacks what the integration branch has"
-        " -- run `ccpr runs land`, then the gate again"
+        "not run: `landed` did not pass, so the suite would run on a tree that is not ready to merge"
+        " -- fix what `landed` reports, then run the gate again"
     )
     return CriterionResult(criterion_id, "command", "fail", detail=detail)
 
@@ -1212,9 +1212,10 @@ def list_criteria(resolution, project_root, run_id, config):
         for criterion_id, criterion, _ in _scoped_criteria(resolution, resolved, scope, entry, config)
     ]
     implicit = _implicit_criterion_id(scope, entry, run_state)
-    if implicit is not None:
-        refs.append(CriterionRef(implicit, implicit))
-    return refs
+    if implicit is None:
+        return refs
+    implicit_ref = CriterionRef(implicit, implicit)
+    return [implicit_ref, *refs] if implicit == _LANDED_ID else [*refs, implicit_ref]
 
 
 def _last_gate(run_state, verdict, attempt, failed_ids):

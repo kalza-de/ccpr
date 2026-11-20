@@ -96,7 +96,7 @@ by the shell fallback of the hook command and not covered here.
   Roughly 110 characters (~28 tokens) and under 150 ms; the session
   brief is ~2.5-3 KB once per session.
 
-- `SubagentStart` gives a new subagent the project constitution's rules (every subagent, read from `.claude/rules/constitution.md` at run time) and points it at the current step document.
+- `SubagentStart` gives a new subagent the baseline rules (every subagent, read from the package's data root, so the project cannot weaken them), the project constitution's rules (every subagent, read from `.claude/rules/constitution.md` at run time) and points it at the current step document.
   A live run showed the orchestrator briefing a debugger from habit while
   the step document said the triage note was the only output; every rule
   that only lived in prose wobbled, every hook-enforced one held. Context
@@ -116,9 +116,14 @@ by the shell fallback of the hook command and not covered here.
   declared outputs and constraints (at most six each, with a count of what
   was left out). Only steps whose `agent` equals the spawned `agent_type`
   are listed; a helper no step names, or a payload without `agent_type`,
-  gets nothing. No bound run, closed run, no current step or any failure:
-  nothing on stdout (the failure line goes to stderr, since stdout must be
-  valid JSON or empty). Limits: the event cannot block a subagent, and a
+  gets no step pointer. No bound run, closed run or no current step: no
+  step pointer, but the baseline rules and the constitution rules still
+  come. A baseline file that cannot be read or holds no rule, or a failing
+  step lookup, is named in the context as `<part> unavailable: <reason>`
+  and does not remove the other parts; an unreadable constitution file adds
+  nothing, and an unsafe session id only drops the step pointer; a
+  failure of the whole hook leaves stdout empty (the failure line goes to
+  stderr, since stdout must be valid JSON or empty). Limits: the event cannot block a subagent, and a
   subagent can still ignore the context; it raises the odds, it does not
   enforce. `ccpr next --json` carries the same `documents`/`constraints`,
   and the orchestrator brief asks for the path at the start of every
@@ -135,7 +140,7 @@ stays, and the session must not be locked out. Per reader:
 - Team guard: core pack only (blocks other agents: "no run is bound").
 - MCP guard: unrestricted. There is no phase to restrict by; deliberate. *Superseded: the MCP guard is removed.*
 - `gate-manual`: an `ask` rule, so a human always confirms, bound or not.
-- Status line and `SessionStart`: shown as unbound; `SubagentStart`: nothing.
+- Status line and `SessionStart`: shown as unbound; `SubagentStart`: the baseline and constitution rules only, no step pointer.
 
 Only a close in this checkout deletes bindings (every session's binding to
 that run); a close elsewhere (a teammate's, then a pull) leaves yours

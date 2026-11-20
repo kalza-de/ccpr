@@ -29,8 +29,7 @@ under `.ccpr-state/workitems/`"), not only as an action. The fields:
 - **Public repo** -- `yes` or `no`: whether the repository will be
   public. It is not a field of the answers file and never goes into
   `ccpr.config.yml`; it is kept only in this conversation. It is asked
-  once here, so that the `constitution` step can use it later; the
-  `constitution` step uses it.
+  once here, and the `constitution` step uses it.
 - **Regulatory** -- the shipped packs are `gdpr` and `accessibility`;
   the human may select none, one or both.
   Only pack names that `ccpr config write` can actually find under the
@@ -167,7 +166,7 @@ warning line of the credentials step (a plain `http` URL), the diff of
 `ccpr.config.yml` (on a reconfigure the diff against the current file) and
 the setup paths the `commit` step will commit (`ccpr.config.yml`,
 `.claude/settings.json`, `.gitignore`, `.ccpr-custom`,
-`.claude/agent-memory`; the engine commits `.ccpr-docs/project/stack.md`
+`.claude/agent-memory` if anything is there by then; the engine commits `.ccpr-docs/project/stack.md`
 and `.claude/rules/constitution.md` itself when their steps finish). Where
 the credentials step ran, a rebinding or unencrypted-token line was already
 answered with a yes before the credentials were filed. On the reconfigure
