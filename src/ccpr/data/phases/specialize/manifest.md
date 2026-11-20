@@ -43,7 +43,9 @@ The directory is tracked project content, committed with the project.
   writes no memory file.
 - `apply` (orchestrator) shows the drafts, gets the human's confirmation,
   writes each confirmed block into the agent's `MEMORY.md` between
-  markers and commits those memory files (`ccpr step done facts` commits
+  markers and, in the architecture phase of `software-project`, commits
+  those memory files; in a `project-setup` run the `commit` step of the
+  `setup` phase commits them (`ccpr step done facts` commits
   `.ccpr-docs/project/stack.md`).
 
 Targets: `senior-developer`, `code-reviewer`, `qa-tester`, `debugger`,

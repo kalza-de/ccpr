@@ -28,6 +28,13 @@ project files, stays available).
    `suggested_commands` and listed under `command_gaps` with its reason;
    name each such command and its reason to the human. Only the first word
    is checked, so the inner command of an `sh -c` wrapper is not.
+
+   A suggestion such as `.venv/bin/pytest -q` points into a tool directory
+   of the project that git ignores and does not copy into a run's
+   worktree; if a command uses such a path, the project needs
+   `commands.setup` to create that directory in the worktree, otherwise
+   the gate's command fails there. Name this to the human; it is not a
+   question of its own.
 3. Note whether `existing_config` is true -- if it is, this run is a
    **reconfigure**: the `write` step will show a diff against the
    current `ccpr.config.yml` rather than creating a brand-new file.
