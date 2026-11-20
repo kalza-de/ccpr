@@ -128,8 +128,10 @@ SECTIONS["starting"] = (
         ),
         (
             "`commands.tests`, `commands.lint` and `commands.setup` must leave only git-ignored output in the worktree: "
-            "any other new file makes the definition of done fail at its `landed` check.",
-            f"{OUTPUT}does_not_ignore_fails_the_dod_by_landed + {OUTPUT}ignores_leaves_the_dod_passing",
+            "any other new file makes the definition of done fail at its `landed` check, which is checked before the suite and again after it.",
+            f"{OUTPUT}does_not_ignore_fails_the_dod_by_landed + {OUTPUT}ignores_leaves_the_dod_passing"
+            f" + {GATE}::test_a_failing_landed_comes_first_and_the_command_criteria_are_recorded_without_running"
+            f" + {GATE}::test_landed_is_checked_again_after_the_suite_and_fails_for_a_code_commit_made_while_it_ran",
         ),
         (
             "After upgrading ccpr, run `ccpr init` once in an existing project: it grants the worktrees directory in "

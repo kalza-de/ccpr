@@ -238,7 +238,7 @@ SECTIONS["gate"] = (
         (
             "A commit on the integration branch that changes only `.ccpr-state/`, a review report "
             "`.ccpr-docs/reviews/<run>-review.md`, a triage note `.ccpr-docs/bugfix/<run>-triage.md`, a retro "
-            "`.ccpr-docs/retros/<run>-*.md`, a test environment record `.ccpr-docs/test-env/<run>-test-env.md` or the agents' "
+            "`.ccpr-docs/retros/<run>-<phase>-<n>.md`, a test environment record `.ccpr-docs/test-env/<run>-test-env.md` or the agents' "
             "memory does not count as a change the run branch lacks; any other path in it does.",
             f"{GATE}::test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_output_of_ccpr"
             f" + {GATE}::test_landed_still_fails_for_a_commit_that_changes_a_path_outside_the_list_of_outputs"
@@ -517,8 +517,12 @@ def test_the_table_cell_says(path, cell, _refs):
     assert cell in " ".join(path.read_text(encoding="utf-8").split())
 
 
-def test_the_machine_checkable_list_of_the_gate_names_landed():
-    assert "`unchanged`, `read-only`, `landed`) run once;" in " ".join(COMMANDS.read_text(encoding="utf-8").split())
+def test_the_machine_checkable_list_of_the_gate_names_landed_and_says_when_the_dod_checks_it():
+    text = " ".join(COMMANDS.read_text(encoding="utf-8").split())
+    assert (
+        "`unchanged`, `read-only`, `landed`) run once, except the implicit `landed` of a definition of done: "
+        "it is checked before the `command` criteria and again after them." in text
+    )
 
 
 def test_nothing_but_the_pinned_sentences_remains():
