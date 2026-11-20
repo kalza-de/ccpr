@@ -32,7 +32,7 @@ project: they are not asked here and not copied into the file.
 2. Read `.claude/rules/constitution.md` if it exists. This is a re-run of
    project-setup then: show the human the current rules and keep their ids.
    Compare each existing Must rule with the baseline rules B1 and B2 in
-   `src/ccpr/data/baseline/rules.md`. A rule that only repeats a baseline
+   the package's `src/ccpr/data/baseline/rules.md`. A rule that only repeats a baseline
    rule is shown with the proposal "drop it, the baseline already covers
    it". This step never drops a rule by itself: the human decides in step 5.
    A dropped id is never reused. This repository's C1 and C5 are the

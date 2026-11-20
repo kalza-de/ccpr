@@ -53,7 +53,8 @@ def test_step_1_no_longer_lists_hosting_licence_and_security_topics():
 
 def test_step_2_compares_existing_must_rules_with_the_baseline_file():
     assert (
-        "Compare each existing Must rule with the baseline rules B1 and B2 in `src/ccpr/data/baseline/rules.md`."
+        "Compare each existing Must rule with the baseline rules B1 and B2 in the package's "
+        "`src/ccpr/data/baseline/rules.md`."
     ) in _step2()
 
 
