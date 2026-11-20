@@ -220,9 +220,9 @@ def _configure_propose_mappings(parser):
 
 def _run_propose_mappings(args):
     """Print a type/state/priority mapping proposal from the configured
-    tracker. Reads `work_items.youtrack` from the validated config and
-    resolves the token through `ccpr.credentials` -- no token or URL comes
-    from an argument or an answers file.
+    tracker. Reads `work_items.youtrack` from the validated config, or from
+    the answers file with `--answers`, and resolves the token and host by
+    instance through `ccpr.credentials`; neither comes from an argument.
     """
     prog = "ccpr config propose-mappings"
     project_root = gitops.project_root(args.project)
