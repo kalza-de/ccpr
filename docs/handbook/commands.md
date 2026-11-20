@@ -490,6 +490,7 @@ Code prompt for it.
 - It needs an existing, valid config and keeps its other settings: no
   config, a symlinked or an invalid one is refused.
 - It rewrites the whole file from the loaded config, so YAML comments in `ccpr.config.yml` are dropped.
+- A pin during an open run is allowed: the gate's `unchanged` criterion ignores a `ccpr.config.yml` change that only sets `ccpr_version`.
 - Prints `pinned ccpr_version <version> in <path>`. The file is written, not
   committed.
 
