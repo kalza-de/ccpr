@@ -35,7 +35,7 @@ def _slice(path, start, end=None):
 
 
 def test_ask_says_what_the_provider_needs_to_construct_and_that_a_missing_value_fails_on_use():
-    paragraph = _slice(ASK, "Since IC-58", end="`state_map` may")
+    paragraph = _slice(ASK, "`youtrack` needs a `type_map`", end="`state_map` may")
 
     assert "needs a `type_map`, `state_map` and `priority_map` (ccpr value -> tracker value) to construct" in paragraph
     assert (
@@ -50,7 +50,7 @@ def test_ask_says_what_the_provider_needs_to_construct_and_that_a_missing_value_
 
 
 def test_ask_maps_paragraph_still_lets_ready_and_resolved_be_missing():
-    paragraph = _slice(ASK, "Since IC-58")
+    paragraph = _slice(ASK, "`youtrack` needs a `type_map`")
 
     assert "`state_map` may leave `ready` out" in paragraph
     assert "`resolved` may be left out only until the sprint runner is used" in paragraph

@@ -182,8 +182,8 @@ from the project's own config.
   or `token_file` (a path) are ever recorded; both
   `ccpr.schema.config.SetupAnswers` and the credentials file's own
   schema reject a literal `token` field outright.
-- **A youtrack token source never goes into `ccpr.config.yml`.** Since
-  IC-45, `ccpr.config.yml`'s `youtrack` block carries `instance`,
+- **A youtrack token source never goes into `ccpr.config.yml`.**
+  `ccpr.config.yml`'s `youtrack` block carries `instance`,
   `project`, the maps, `milestone_mode`, `milestone_field` and `sprint_field`, never a token
   source -- a `token_env`/`token_file` there is rejected
   hard, with no compatibility shim. The token source instead goes to
