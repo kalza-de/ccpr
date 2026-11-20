@@ -65,3 +65,4 @@ def test_the_handbook_says_a_pin_during_an_open_run_is_allowed_for_the_unchanged
     assert "A pin during an open run is allowed" in section
     assert "the gate's `unchanged` criterion ignores a `ccpr.config.yml` change" in section
     assert "that only sets `ccpr_version`" in section
+    assert "a `read_only` phase still fails on it" in section
