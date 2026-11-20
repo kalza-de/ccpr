@@ -497,3 +497,13 @@ def test_project_setup_handbook_facts_bullet_says_guard_rules_are_left_out_of_th
         "Rules on how agents live with ccpr's guards or limits are not knowledge about your code "
         "and are left out of the drafts."
     ) in bullet
+
+
+def test_manifest_says_apply_commits_the_memory_files_only_in_the_architecture_phase():
+    manifest = _flat("phases", "specialize", "manifest.md")
+    bullet = manifest[manifest.index("- `apply` (orchestrator)") : manifest.index("Targets:")]
+
+    assert "writes each confirmed block into the agent's `MEMORY.md` between markers" in bullet
+    assert "in the architecture phase of `software-project`, commits those memory files" in bullet
+    assert "in a `project-setup` run the `commit` step of the `setup` phase commits them" in bullet
+    assert "markers and commits those memory files" not in bullet

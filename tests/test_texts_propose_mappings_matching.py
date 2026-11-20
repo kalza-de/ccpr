@@ -115,8 +115,11 @@ def test_setup_recipe_says_how_the_proposal_matches_and_warns():
 
 
 def test_ask_step_says_how_the_proposal_matches_and_what_it_warns():
-    text = _flat(ASK, "all fourteen values by hand.", "makes the command fail naming the field")
+    text = _flat(ASK, "confirmed maps. Here, record", "makes the command fail naming the field")
 
+    assert "Here, record `instance`, the base URL for the credentials file, `project`, the token source" in text
+    assert "and `milestone_mode` (asked in part 1)" in text
+    assert "the maps wait for that proposal, so the human does not type out all fourteen values by hand" in text
     assert "by an ASCII name equal ignoring case, hyphen, space and underscore" in text
     assert "then adds the YouTrack default values the tracker has" in text
     assert "marks them as default guesses to check" in text

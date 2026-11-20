@@ -339,6 +339,95 @@ def test_write_takes_no_command_over_for_a_suggestion_that_is_not_runnable(capsy
     assert "ruff check ." in text
 
 
+def _project_with_missing_pytest(project, fake_tools):
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
+    os.remove(fake_tools.directory / "pytest")
+
+
+_TESTS_GAP_LINE = (
+    "  tests: pytest -q -- pytest not found in .venv/bin, venv/bin, node_modules/.bin, vendor/bin or on PATH"
+)
+
+
+def test_write_names_a_command_gap_the_written_config_does_not_carry(capsys, project, fake_tools):
+    _project_with_missing_pytest(project, fake_tools)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "command gaps:" in out
+    assert _TESTS_GAP_LINE in out
+    assert out.index(f"wrote {project / 'ccpr.config.yml'}") < out.index("command gaps:")
+    assert "tests:" not in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+def test_write_dry_run_names_a_command_gap(capsys, project, fake_tools):
+    _project_with_missing_pytest(project, fake_tools)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--dry-run")
+
+    assert code == 0, err
+    assert "dry run" in out
+    assert "command gaps:" in out
+    assert _TESTS_GAP_LINE in out
+    assert out.index("dry run") < out.index("command gaps:")
+    assert not (project / "ccpr.config.yml").exists()
+
+
+def test_write_json_carries_the_command_gaps(capsys, project, fake_tools):
+    _project_with_missing_pytest(project, fake_tools)
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json")
+
+    assert code == 0, err
+    gap = json.loads(out)["command_gaps"]["tests"]
+    assert gap["command"] == "pytest -q"
+    assert "pytest not found" in gap["reason"]
+
+
+def test_write_names_no_command_gap_when_every_suggestion_is_runnable(capsys, project):
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers), "--json")
+    assert code == 0, err
+    assert "command_gaps" not in json.loads(out)
+    (project / "ccpr.config.yml").unlink()
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+    assert code == 0, err
+    assert "command gaps" not in out
+
+
+def test_write_names_no_command_gap_for_a_command_the_answers_give(capsys, project, fake_tools):
+    _project_with_missing_pytest(project, fake_tools)
+    answers = _write_answers(project, MINIMAL_ANSWERS + "commands:\n  tests: make test\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "command gaps" not in out
+    assert "tests: make test" in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+def test_write_names_no_command_gap_for_a_command_the_existing_config_carries(capsys, project, fake_tools):
+    _project_with_missing_pytest(project, fake_tools)
+    (project / "ccpr.config.yml").write_text(
+        "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
+        "commands:\n  tests: my-custom-test-runner\n",
+        encoding="utf-8",
+    )
+    answers = _write_answers(project, MINIMAL_ANSWERS)
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "command gaps" not in out
+
+
 def test_write_takes_a_project_local_tool_over_by_its_relative_path(capsys, project, fake_tools):
     (project / "pyproject.toml").write_text("[project]\nname = 'x'\n[tool.pytest.ini_options]\n", encoding="utf-8")
     os.remove(fake_tools.directory / "pytest")
@@ -3319,3 +3408,12 @@ def test_the_setup_order_files_credentials_then_proposes_then_writes_the_config_
     assert "youtrack.invalid" not in config
     assert credentials.credentials_path().read_text(encoding="utf-8") == filed
     assert "binding" not in out
+
+
+def test_propose_mappings_docstring_says_work_items_come_from_config_or_answers_and_credentials_by_instance():
+    doc = " ".join(config_cmd._run_propose_mappings.__doc__.split())
+
+    assert "Reads `work_items.youtrack` from the validated config, or from the answers file with `--answers`" in doc
+    assert "resolves the token and host by instance through `ccpr.credentials`" in doc
+    assert "neither comes from an argument" in doc
+    assert "no token or URL comes from an argument or an answers file" not in doc
