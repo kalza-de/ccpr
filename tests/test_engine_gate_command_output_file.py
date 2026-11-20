@@ -255,12 +255,14 @@ def umask_022():
     os.umask(previous)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file mode bits, not meaningful on Windows")
 def test_the_file_is_readable_only_by_its_owner(project, umask_022):
     _state, result = _first_result(project, "true")
 
     assert stat.S_IMODE(_named_file(result).stat().st_mode) == 0o600
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file mode bits, not meaningful on Windows")
 def test_a_file_replaced_by_a_second_evaluation_is_readable_only_by_its_owner(project, umask_022):
     resolution = _resolution()
     state = runs.start(resolution, "pb", project)
@@ -270,3 +272,20 @@ def test_a_file_replaced_by_a_second_evaluation_is_readable_only_by_its_owner(pr
     second = evaluate_report(resolution, project, state.run, config).criteria[0]
 
     assert stat.S_IMODE(_named_file(second).stat().st_mode) == 0o600
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file mode bits, not meaningful on Windows")
+def test_an_older_log_with_mode_0644_is_replaced_by_one_readable_only_by_its_owner(project, umask_022):
+    resolution = _resolution()
+    state = runs.start(resolution, "pb", project)
+    log = gitops.common_dir(project) / "ccpr" / "gate" / state.run / "exit_0_.log"
+    log.parent.mkdir(parents=True)
+    log.write_text("old output\n")
+    log.chmod(0o644)
+    assert stat.S_IMODE(log.stat().st_mode) == 0o644
+
+    result = evaluate_report(resolution, project, state.run, _config("echo new output")).criteria[0]
+
+    assert _named_file(result) == log
+    assert stat.S_IMODE(log.stat().st_mode) == 0o600
+    assert log.read_text() == "new output\n"
