@@ -202,6 +202,13 @@ def test_write_item_8_deletes_also_after_a_no_to_the_summary_and_after_a_stop_wi
     assert "It also deletes it when the setup stops without a write, including a no to the question in item 6 a" in item
 
 
+def test_write_item_8_says_a_no_to_the_summary_leaves_the_filed_credentials_filed_and_the_human_is_told():
+    item = _write_item("8. **Delete the answers file.**")
+
+    assert "A no to the closing summary does not undo the credentials that `ccpr config credentials` already filed" in item
+    assert "they stay filed, and the orchestrator tells the human so" in item
+
+
 def test_write_item_8_keeps_the_file_after_a_validation_error_for_the_retry():
     item = _write_item("8. **Delete the answers file.**")
 
@@ -389,6 +396,13 @@ def test_handbook_write_row_deletes_the_scratch_file_when_the_write_is_done_or_t
     assert "It deletes the scratch file when the write is done or the setup stops" in row
 
 
+def test_handbook_write_row_says_filed_credentials_stay_filed_after_a_no_and_the_orchestrator_tells_you():
+    row = _slice(HANDBOOK, "| `write` |", end="\n| `check` |")
+
+    assert "After a no to the closing summary the credentials already filed stay filed" in row
+    assert "the orchestrator tells you so" in row
+
+
 def test_handbook_apply_row_says_the_commit_step_commits_the_memory():
     row = _slice(HANDBOOK, "| `specialize/apply` |", end="\n| `constitution` |")
 
@@ -418,7 +432,6 @@ def test_handbook_part_4_says_the_summary_lists_the_maps_with_the_default_guesse
 def test_handbook_credentials_paragraph_says_credentials_writes_no_config_and_config_write_files_nothing():
     paragraph = _slice(HANDBOOK, "`ccpr config credentials` files that source outside the project")
 
-    assert "`ccpr config credentials` files that source outside the project" in paragraph
     assert "it writes no `ccpr.config.yml`" in paragraph
     assert "`ccpr config write` files that source" not in paragraph
 
@@ -452,7 +465,8 @@ def test_handbook_setup_commit_row_names_the_paths_and_the_engine_commits():
     row = text[text.index("| Setup commit |") : text.index("## Re-running it to reconfigure")]
 
     assert "`chore: set up ccpr`, covering the setup paths the `commit` step lists" in row
-    assert "(criterion 4 names them), including `.claude/agent-memory`" in row
+    assert "(criterion 4 names the setup paths, criterion 5 the agent memory)" in row
+    assert "(criterion 4 names them)" not in row
     assert (
         "The engine commits `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md` itself, "
         "each in its own commit" in row

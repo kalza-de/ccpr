@@ -457,6 +457,7 @@ def test_handbook_test_and_lint_commands_are_a_confirm_correct_or_leave_out_sele
 def test_handbook_youtrack_block_asks_the_login_with_the_other_values_and_milestone_mode_in_the_selection():
     text = _slice(HANDBOOK, "For `youtrack` the orchestrator asks one free-text block", end="The milestone field is")
 
+    assert "the project key (the short name, for example `CT`, or the internal id), where the token comes from" in text
     assert "an optional login" in text
     assert "`milestone_mode` is part of the selection round" in text
 

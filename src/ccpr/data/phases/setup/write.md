@@ -139,3 +139,6 @@ orchestrator directly.
    no to the closing summary. It also deletes it when the setup stops
    without a write, including a no to the question in item 6 a. After a
    validation error (item 5) it keeps the file for the retry.
+   A no to the closing summary does not undo the credentials that
+   `ccpr config credentials` already filed: they stay filed, and the
+   orchestrator tells the human so.

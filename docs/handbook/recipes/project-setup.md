@@ -42,7 +42,7 @@ The recipe has no work item (`work_item.mode: none`). It has one phase,
 | --- | --- | --- |
 | `detect` | `ccpr config detect`: languages, git host guess, greenfield or not, suggested test and lint commands, whether a config already exists. Local, no network. | Read the summary |
 | `ask` | Asks only what detection could not know, in four parts (see below). | Answer; confirm the summary |
-| `write` | Writes your answers to a scratch file outside the repo. With `youtrack` it first files the credentials with `ccpr config credentials` and proposes the maps with `ccpr config propose-mappings --answers` (see below). It then runs one `ccpr config write --dry-run` and shows the diff in the closing summary, and writes for real, exactly once, after you confirmed it. It deletes the scratch file when the write is done or the setup stops. | Confirm the summary once |
+| `write` | Writes your answers to a scratch file outside the repo. With `youtrack` it first files the credentials with `ccpr config credentials` and proposes the maps with `ccpr config propose-mappings --answers` (see below). It then runs one `ccpr config write --dry-run` and shows the diff in the closing summary, and writes for real, exactly once, after you confirmed it. It deletes the scratch file when the write is done or the setup stops. After a no to the closing summary the credentials already filed stay filed, and the orchestrator tells you so. | Confirm the summary once |
 | `check` | `ccpr config show` and a full `ccpr init` self-test. | Confirm the printed summary |
 | `specialize/ask` | Shows seven fixed points about the stack, prefilled with what detection found, in one round. Writes your answers as the `## Stated` section of `.ccpr-docs/project/stack.md`. | Confirm everything or correct single points; "don't know" is valid |
 | `specialize/facts` | The `system-architekt` reads the code and writes `.ccpr-docs/project/stack.md` around your stated answers. | Nothing |
@@ -283,7 +283,7 @@ to retry or abort.
 | Stack facts and rule drafts | `.ccpr-docs/project/stack.md` |
 | Stack rules per agent | `.claude/agent-memory/<agent>/MEMORY.md` |
 | Constitution | `.claude/rules/constitution.md` |
-| Setup commit | `chore: set up ccpr`, covering the setup paths the `commit` step lists (criterion 4 names them), including `.claude/agent-memory`. The engine commits `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md` itself, each in its own commit. |
+| Setup commit | `chore: set up ccpr`, covering the setup paths the `commit` step lists (criterion 4 names the setup paths, criterion 5 the agent memory). The engine commits `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md` itself, each in its own commit. |
 
 ## Re-running it to reconfigure
 
