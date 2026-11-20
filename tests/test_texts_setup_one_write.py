@@ -244,7 +244,7 @@ def test_ask_part_4_summary_names_the_setup_commit_paths_and_the_engine_commits(
 
     assert (
         "the setup paths the `commit` step will commit (`ccpr.config.yml`, `.claude/settings.json`, "
-        "`.gitignore`, `.ccpr-custom`, `.claude/agent-memory`" in paragraph
+        "`.gitignore`, `.ccpr-custom`, `.claude/agent-memory` if anything is there by then" in paragraph
     )
     assert (
         "the engine commits `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md` itself "

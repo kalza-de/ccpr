@@ -187,8 +187,8 @@ def test_ask_public_repo_is_a_yes_or_no_kept_only_in_the_conversation_for_the_co
     assert "`yes` or `no`" in bullet
     assert "It is not a field of the answers file and never goes into `ccpr.config.yml`" in bullet
     assert "it is kept only in this conversation" in bullet
-    assert "It is asked once here, so that the `constitution` step can use it later" in bullet
-    assert "the `constitution` step uses it" in bullet
+    assert "It is asked once here, and the `constitution` step uses it." in bullet
+    assert "can use it later" not in bullet
     assert "does not act on it" not in bullet
 
 
