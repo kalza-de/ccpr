@@ -211,6 +211,14 @@ PINS = [
         "The orchestrator always puts these open decisions to you before `fix`, whatever the companion level.",
     ),
     (HANDBOOK_BUGFIX, "It writes your answers into the note under `Human Decisions`."),
+    (HANDBOOK_BUGFIX, "If the triage gate fails and the note is rewritten,"),
+    (
+        HANDBOOK_BUGFIX,
+        "the orchestrator asks you again for every decision whose options or recommendation changed",
+    ),
+    (HANDBOOK_BUGFIX, "and for every new one, and replaces your answer under `Human Decisions`."),
+    (HANDBOOK_BUGFIX, "Your answer to a decision that is unchanged stays,"),
+    (HANDBOOK_BUGFIX, "and the answer to a decision the rewritten note no longer lists is removed."),
     (
         HANDBOOK_BUGFIX,
         "In a session without a human the run waits at `triage`, and the orchestrator notes each open decision on the work item, if there is one, one note per decision.",
@@ -447,7 +455,7 @@ def test_the_text_says(path, sentence):
     assert sentence in _flat(path)
 
 
-@pytest.mark.parametrize("path", [PLAN, HANDBOOK], ids=["plan", "handbook"])
+@pytest.mark.parametrize("path", [PLAN, HANDBOOK, REPRODUCE], ids=["plan", "handbook", "reproduce"])
 @pytest.mark.parametrize("claim", ["so no note exceeds", "so that no note exceeds"])
 def test_no_text_claims_that_one_note_per_decision_fits_the_limit(path, claim):
     assert claim not in _flat(path)
