@@ -108,7 +108,7 @@ matches what it claims.
 
 The project's constitution (`.claude/rules/constitution.md`, `## Must` and
 `## Should` bullets `- C<n>: <sentence>`, written by the human) binds the
-whole range, so a judged criterion checks that no **Must** rule is broken:
+whole range, so a judged criterion checks that no baseline rule (`B<n>`) and no **Must** rule is broken:
 by the diff, and by the commit messages of the same range (a rule such as "no
 internal information in commits" lives in the messages, not the diff). The
 judge has no shell, so the orchestrator hands over `git log` messages next to

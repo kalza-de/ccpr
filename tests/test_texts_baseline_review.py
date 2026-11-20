@@ -225,7 +225,69 @@ CLAIMS = [
     ),
 ]
 
+INTRO_BOTH = "no baseline rule (`B<n>`) and no **Must** rule"
+
+CLAIMS += [
+    (PHASES / phase / "manifest.md", INTRO_BOTH)
+    for phase in ("holistic-review", "p3-architecture", "p5-sprint", "p6-qa")
+]
+CLAIMS += [
+    (
+        PHASES / "review/manifest.md",
+        "over the review range: no baseline rule (`B<n>`) and no **Must** rule of the project's "
+        "`.claude/rules/constitution.md` is broken",
+    ),
+]
+GONE_INTRO = [
+    (PHASES / phase / "manifest.md", "that no **Must** rule is broken")
+    for phase in ("holistic-review", "p3-architecture", "p5-sprint", "p6-qa")
+]
+
+ADR_0005 = HANDBOOK.parent / "adr" / "0005-team-mcp-guards-and-context-hooks.md"
+
+CLAIMS += [
+    (
+        ADR_0005,
+        "`SubagentStart` gives a new subagent the baseline rules (every subagent, read from the package's data root, "
+        "so the project cannot weaken them), the project constitution's rules",
+    ),
+    (
+        ADR_0005,
+        "No bound run, closed run or no current step: no step pointer, but the baseline rules and the constitution "
+        "rules still come.",
+    ),
+    (
+        ADR_0005,
+        "a payload without `agent_type`, gets no step pointer.",
+    ),
+    (
+        ADR_0005,
+        "A baseline file that cannot be read or holds no rule, or a failing step lookup, is named in the context as "
+        "`<part> unavailable: <reason>`",
+    ),
+    (
+        ADR_0005,
+        "and does not remove the other parts;",
+    ),
+    (
+        ADR_0005,
+        "an unreadable constitution file adds nothing, and an unsafe session id only drops the step pointer;",
+    ),
+    (
+        ADR_0005,
+        "a failure of the whole hook leaves stdout empty (the failure line goes to stderr, since stdout must be "
+        "valid JSON or empty).",
+    ),
+    (
+        ADR_0005,
+        "`SubagentStart`: the baseline and constitution rules only, no step pointer.",
+    ),
+]
+
 GONE = [
+    (ADR_0005, "`SubagentStart`: nothing."),
+    (ADR_0005, "or any failure: nothing on stdout"),
+    (ADR_0005, "A failure in one part is named in the context as"),
     (HANDBOOK / "recipes/software-project.md", "Without the file that check passes"),
     (PHASES / "setup/constitution.md", "data protection"),
     (PHASES / "setup/constitution.md", "four fixed questions"),
@@ -240,6 +302,9 @@ GONE = [
     (HANDBOOK / "recipes/project-setup.md", "Answer three questions"),
     (PHASES / "setup/constitution.md", "Do not ask about secrets"),
 ]
+
+
+GONE += GONE_INTRO
 
 
 def _flat(path):
