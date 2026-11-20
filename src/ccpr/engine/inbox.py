@@ -219,7 +219,7 @@ def _ingest_one(path, entries_dir, rejected_dir):
 
     # Isolated so an unexpected error rejects this file, not the whole batch.
     try:
-        result = document.load_markdown_text(raw, InboxEntry, file=str(path))
+        result = document.load_markdown_text(raw, InboxEntry, file=path.name)
     except Exception as exc:  # deliberately broad: per-file isolation
         return _reject(path, rejected_dir, f"unexpected error while parsing: {exc}")
 
