@@ -205,7 +205,9 @@ def test_write_item_8_deletes_also_after_a_no_to_the_summary_and_after_a_stop_wi
 def test_write_item_8_says_a_no_to_the_summary_leaves_the_filed_credentials_filed_and_the_human_is_told():
     item = _write_item("8. **Delete the answers file.**")
 
-    assert "A no to the closing summary does not undo the credentials that `ccpr config credentials` already filed" in item
+    assert (
+        "A no to the closing summary does not undo the credentials that `ccpr config credentials` already filed" in item
+    )
     assert "they stay filed, and the orchestrator tells the human so" in item
 
 
