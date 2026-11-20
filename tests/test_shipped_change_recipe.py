@@ -453,7 +453,7 @@ def test_the_text_says(path, sentence):
     assert sentence in _flat(path)
 
 
-@pytest.mark.parametrize("path", [PLAN, HANDBOOK], ids=["plan", "handbook"])
+@pytest.mark.parametrize("path", [PLAN, HANDBOOK, REPRODUCE], ids=["plan", "handbook", "reproduce"])
 @pytest.mark.parametrize("claim", ["so no note exceeds", "so that no note exceeds"])
 def test_no_text_claims_that_one_note_per_decision_fits_the_limit(path, claim):
     assert claim not in _flat(path)
