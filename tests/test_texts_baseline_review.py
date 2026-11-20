@@ -258,6 +258,20 @@ CLAIMS += [
     ),
     (
         ADR_0005,
+        "a payload without `agent_type`, gets no step pointer.",
+    ),
+    (
+        ADR_0005,
+        "A failure in one part is named in the context as `<part> unavailable: <reason>` and does not remove the "
+        "other parts;",
+    ),
+    (
+        ADR_0005,
+        "a failure of the whole hook leaves stdout empty (the failure line goes to stderr, since stdout must be "
+        "valid JSON or empty).",
+    ),
+    (
+        ADR_0005,
         "`SubagentStart`: the baseline and constitution rules only, no step pointer.",
     ),
 ]
