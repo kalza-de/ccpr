@@ -35,7 +35,7 @@ def _slice(path, start, end=None):
 
 
 def test_ask_says_what_the_provider_needs_to_construct_and_that_a_missing_value_fails_on_use():
-    paragraph = _slice(ASK, "Since IC-58", end="`state_map` may")
+    paragraph = _slice(ASK, "`youtrack` needs a `type_map`", end="`state_map` may")
 
     assert "needs a `type_map`, `state_map` and `priority_map` (ccpr value -> tracker value) to construct" in paragraph
     assert (
@@ -50,7 +50,7 @@ def test_ask_says_what_the_provider_needs_to_construct_and_that_a_missing_value_
 
 
 def test_ask_maps_paragraph_still_lets_ready_and_resolved_be_missing():
-    paragraph = _slice(ASK, "Since IC-58")
+    paragraph = _slice(ASK, "`youtrack` needs a `type_map`")
 
     assert "`state_map` may leave `ready` out" in paragraph
     assert "`resolved` may be left out only until the sprint runner is used" in paragraph
@@ -187,8 +187,8 @@ def test_ask_public_repo_is_a_yes_or_no_kept_only_in_the_conversation_for_the_co
     assert "`yes` or `no`" in bullet
     assert "It is not a field of the answers file and never goes into `ccpr.config.yml`" in bullet
     assert "it is kept only in this conversation" in bullet
-    assert "It is asked once here, so that the `constitution` step can use it later" in bullet
-    assert "the `constitution` step uses it" in bullet
+    assert "It is asked once here, and the `constitution` step uses it." in bullet
+    assert "can use it later" not in bullet
     assert "does not act on it" not in bullet
 
 
@@ -457,6 +457,7 @@ def test_handbook_test_and_lint_commands_are_a_confirm_correct_or_leave_out_sele
 def test_handbook_youtrack_block_asks_the_login_with_the_other_values_and_milestone_mode_in_the_selection():
     text = _slice(HANDBOOK, "For `youtrack` the orchestrator asks one free-text block", end="The milestone field is")
 
+    assert "the project key (the short name, for example `CT`, or the internal id), where the token comes from" in text
     assert "an optional login" in text
     assert "`milestone_mode` is part of the selection round" in text
 

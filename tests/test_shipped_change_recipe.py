@@ -87,12 +87,13 @@ PINS = [
     (PLAN, "If one cannot be met within the item's scope, say so now rather than at the end."),
     (
         PLAN,
-        "End this part with **Unmet criteria:** a list of each criterion that cannot be met within the item's scope"
-        " with the reason, or `all met`.",
+        "End this part with an **Unmet criteria:** entry, a list of each criterion that cannot be met within the item's"
+        " scope with the reason, or `all met`.",
     ),
     (
         PLAN,
-        "Read the `Unmet criteria` line of the plan; anything but `all met` counts as a criterion that cannot be met.",
+        "Read the **Unmet criteria:** entry at the end of part 1 of the plan; anything but `all met` counts as a"
+        " criterion that cannot be met.",
     ),
     (PLAN, "**What changes.**"),
     (PLAN, "**What stays.** What you deliberately leave as it is, although it lies near the change."),
@@ -188,7 +189,7 @@ PINS = [
     ),
     (REPRODUCE, "and replace its answer under `Human Decisions`;"),
     (REPRODUCE, "an answer to a decision that is unchanged stays."),
-    (REPRODUCE, "the answer to a decision the rewritten note no longer lists is removed."),
+    (REPRODUCE, "The answer to a decision the rewritten note no longer lists is removed."),
     (REPRODUCE, "Orchestrator: once this step is marked done, record the classification"),
     (
         TRIAGE_MANIFEST,
@@ -210,6 +211,14 @@ PINS = [
         "The orchestrator always puts these open decisions to you before `fix`, whatever the companion level.",
     ),
     (HANDBOOK_BUGFIX, "It writes your answers into the note under `Human Decisions`."),
+    (HANDBOOK_BUGFIX, "If the triage gate fails and the note is rewritten,"),
+    (
+        HANDBOOK_BUGFIX,
+        "the orchestrator asks you again for every decision whose options or recommendation changed",
+    ),
+    (HANDBOOK_BUGFIX, "and for every new one, and replaces your answer under `Human Decisions`."),
+    (HANDBOOK_BUGFIX, "Your answer to a decision that is unchanged stays,"),
+    (HANDBOOK_BUGFIX, "and the answer to a decision the rewritten note no longer lists is removed."),
     (
         HANDBOOK_BUGFIX,
         "In a session without a human the run waits at `triage`, and the orchestrator notes each open decision on the work item, if there is one, one note per decision.",
@@ -253,11 +262,12 @@ PINS = [
         HANDBOOK,
         "the orchestrator records each such decision and each criterion that cannot be met as its own note on the item",
     ),
-    (HANDBOOK, "with `ccpr item note` and stops,"),
-    (HANDBOOK, "each note is kept short, since an item note is limited to 2000 characters."),
+    (HANDBOOK, "with `ccpr item note` and stops."),
+    (HANDBOOK, "Each note is kept short, since an item note is limited to 2000 characters."),
     (
         HANDBOOK,
-        "The plan ends with an `Unmet criteria` line, a list of each criterion that cannot be met, or `all met`.",
+        "Part 1 of the plan, the acceptance criteria, ends with an `Unmet criteria` entry,"
+        " a list of each criterion that cannot be met, or `all met`; parts 2 to 4 follow it.",
     ),
     (
         HANDBOOK,
@@ -445,7 +455,7 @@ def test_the_text_says(path, sentence):
     assert sentence in _flat(path)
 
 
-@pytest.mark.parametrize("path", [PLAN, HANDBOOK], ids=["plan", "handbook"])
+@pytest.mark.parametrize("path", [PLAN, HANDBOOK, REPRODUCE], ids=["plan", "handbook", "reproduce"])
 @pytest.mark.parametrize("claim", ["so no note exceeds", "so that no note exceeds"])
 def test_no_text_claims_that_one_note_per_decision_fits_the_limit(path, claim):
     assert claim not in _flat(path)
@@ -476,3 +486,12 @@ def test_the_triage_note_template_has_no_human_decisions_section():
     assert template is not None
     assert "## Open Decisions" in template.group(1)
     assert "## Human Decisions" not in template.group(1)
+
+
+def test_the_unmet_criteria_form_is_an_entry_at_the_end_of_part_one_not_a_line_of_the_plan():
+    assert "`Unmet criteria` line" not in _flat(PLAN)
+    assert "plan ends with an `Unmet criteria`" not in _flat(HANDBOOK)
+
+
+def test_the_unattended_sentence_of_the_change_handbook_is_not_a_comma_splice():
+    assert "and stops, each note is kept short" not in _flat(HANDBOOK)

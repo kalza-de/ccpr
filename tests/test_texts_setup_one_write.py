@@ -202,6 +202,15 @@ def test_write_item_8_deletes_also_after_a_no_to_the_summary_and_after_a_stop_wi
     assert "It also deletes it when the setup stops without a write, including a no to the question in item 6 a" in item
 
 
+def test_write_item_8_says_a_no_to_the_summary_leaves_the_filed_credentials_filed_and_the_human_is_told():
+    item = _write_item("8. **Delete the answers file.**")
+
+    assert (
+        "A no to the closing summary does not undo the credentials that `ccpr config credentials` already filed" in item
+    )
+    assert "they stay filed, and the orchestrator tells the human so" in item
+
+
 def test_write_item_8_keeps_the_file_after_a_validation_error_for_the_retry():
     item = _write_item("8. **Delete the answers file.**")
 
@@ -220,7 +229,7 @@ def test_ask_part_2_says_the_write_step_files_the_credentials_and_part_3_reads_t
 
 # behaviour: tests/test_commands_config_cmd.py::test_propose_mappings_with_answers_needs_no_config_and_uses_the_filed_credentials
 def test_ask_part_3_says_the_maps_are_gathered_before_the_one_write_after_the_credentials_are_filed():
-    paragraph = _slice(ASK, "Since IC-58")
+    paragraph = _slice(ASK, "`youtrack` needs a `type_map`")
 
     assert "The maps are gathered before the one write, after the credentials are filed" in paragraph
     assert "so the token never passes through this conversation" in paragraph
@@ -244,7 +253,7 @@ def test_ask_part_4_summary_names_the_setup_commit_paths_and_the_engine_commits(
 
     assert (
         "the setup paths the `commit` step will commit (`ccpr.config.yml`, `.claude/settings.json`, "
-        "`.gitignore`, `.ccpr-custom`, `.claude/agent-memory`" in paragraph
+        "`.gitignore`, `.ccpr-custom`, `.claude/agent-memory` if anything is there by then" in paragraph
     )
     assert (
         "the engine commits `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md` itself "
@@ -389,6 +398,13 @@ def test_handbook_write_row_deletes_the_scratch_file_when_the_write_is_done_or_t
     assert "It deletes the scratch file when the write is done or the setup stops" in row
 
 
+def test_handbook_write_row_says_filed_credentials_stay_filed_after_a_no_and_the_orchestrator_tells_you():
+    row = _slice(HANDBOOK, "| `write` |", end="\n| `check` |")
+
+    assert "After a no to the closing summary the credentials already filed stay filed" in row
+    assert "the orchestrator tells you so" in row
+
+
 def test_handbook_apply_row_says_the_commit_step_commits_the_memory():
     row = _slice(HANDBOOK, "| `specialize/apply` |", end="\n| `constitution` |")
 
@@ -418,7 +434,6 @@ def test_handbook_part_4_says_the_summary_lists_the_maps_with_the_default_guesse
 def test_handbook_credentials_paragraph_says_credentials_writes_no_config_and_config_write_files_nothing():
     paragraph = _slice(HANDBOOK, "`ccpr config credentials` files that source outside the project")
 
-    assert "`ccpr config credentials` files that source outside the project" in paragraph
     assert "it writes no `ccpr.config.yml`" in paragraph
     assert "`ccpr config write` files that source" not in paragraph
 
@@ -452,7 +467,8 @@ def test_handbook_setup_commit_row_names_the_paths_and_the_engine_commits():
     row = text[text.index("| Setup commit |") : text.index("## Re-running it to reconfigure")]
 
     assert "`chore: set up ccpr`, covering the setup paths the `commit` step lists" in row
-    assert "(criterion 4 names them), including `.claude/agent-memory`" in row
+    assert "(criterion 4 names the setup paths, criterion 5 the agent memory)" in row
+    assert "(criterion 4 names them)" not in row
     assert (
         "The engine commits `.ccpr-docs/project/stack.md` and `.claude/rules/constitution.md` itself, "
         "each in its own commit" in row
@@ -470,3 +486,22 @@ def test_handbook_host_paragraph_says_the_binding_line_of_the_credentials_dry_ru
     paragraph = _slice(HANDBOOK, "**The host stays out of the repo.**")
 
     assert "the binding line of the credentials dry run shows it together with the name" in paragraph
+
+
+def test_ask_names_no_internal_ticket_id_and_keeps_the_token_source_rule():
+    paragraph = _slice(ASK, "itself doesn't go into `ccpr.config.yml` either")
+
+    assert "record it as the answers file's `youtrack_credentials` field" in paragraph
+    assert "which `ccpr config write` sends to the user-local credentials file instead" in paragraph
+    assert "Since IC-" not in ASK.read_text(encoding="utf-8")
+    assert "IC-45" not in RECIPE.read_text(encoding="utf-8")
+
+
+def test_storage_handbook_agent_memory_row_says_who_commits_it_in_each_recipe():
+    storage = REPO_ROOT / "docs" / "handbook" / "storage.md"
+    row = _slice(storage, "| `.claude/agent-memory/<agent>/MEMORY.md` |", end="\n| `.ccpr-docs/project/*.md`")
+
+    assert "`specialize/apply` in the architecture phase of `software-project`" in row
+    assert "in a `project-setup` run the `commit` step, with the setup commit" in row
+    assert "`retro` (one commit per instinct) and `close-stories`" in row
+    assert "lists the path if anything is still uncommitted" not in row

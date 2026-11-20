@@ -24,7 +24,7 @@ _STATE_DIR = ".ccpr-state"
 OUTPUTS_OF_OTHER_RUNS = (
     ":(glob).ccpr-docs/reviews/*-review.md",
     ":(glob).ccpr-docs/bugfix/*-triage.md",
-    ":(glob).ccpr-docs/retros/*-*.md",
+    ":(glob).ccpr-docs/retros/*-*-[0-9]*.md",
     ":(glob).ccpr-docs/test-env/*-test-env.md",
     gitops.AGENT_MEMORY_DIR,
 )

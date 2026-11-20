@@ -107,7 +107,8 @@ shows you the commands and, after your confirmation, writes them with
 The orchestrator shows you the backlog proposal. After your confirmation it
 creates the items under the epic and records the decision in
 `.ccpr-docs/project/plan.md`. A retro closes the phase. A run started before the
-upgrade is offered the two shared steps as its remaining steps.
+upgrade is offered `test-env/ensure` and, after it, `test-env/configure` as its
+remaining steps.
 
 Check the commands carefully: `commands.tests` is what the build later runs
 for every item. Each `commands` entry runs without a shell (no `&&`, pipes,

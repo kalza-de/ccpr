@@ -36,7 +36,7 @@ NAMED_REFERENCES = [
     ),
     (
         "phases/review/manifest.md",
-        'Same check as in the manifest of the `holistic-review` phase ("The constitution check"), over the review range: no **Must** rule of the',
+        'Same check as in the manifest of the `holistic-review` phase ("The constitution check"), over the review range: no baseline rule (`B<n>`) and no **Must** rule of the',
     ),
     ("phases/review/manifest.md", "the manifest of the `holistic-review` phase): the point isn't a different"),
     ("phases/setup/check.md", "definition of done -- see the `project-setup` recipe's \"Definition"),

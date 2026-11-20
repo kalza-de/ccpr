@@ -60,7 +60,7 @@ MANIFEST_CLAIMS = [
     "by a commit message of the review range, address-findings' own commits included",
     # intro and constitution paragraphs
     "`code-reviewer` reviews the run's diff (the review range, effectively the fix phase's own work",
-    "over the review range: no **Must** rule of the project's",
+    "over the review range: no baseline rule (`B<n>`) and no **Must** rule of the project's",
     # Determining the diff range
     "Use the review range the engine states instead: `ccpr status --json`'s `review_range` field has `base` and `head`.",
     "The review reads the commits `<base>..<head>` and the diff `<base>...<head>`.",

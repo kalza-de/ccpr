@@ -53,7 +53,8 @@ def test_step_1_no_longer_lists_hosting_licence_and_security_topics():
 
 def test_step_2_compares_existing_must_rules_with_the_baseline_file():
     assert (
-        "Compare each existing Must rule with the baseline rules B1 and B2 in `src/ccpr/data/baseline/rules.md`."
+        "Compare each existing Must rule with the baseline rules B1 and B2 in the package's "
+        "`src/ccpr/data/baseline/rules.md`."
     ) in _step2()
 
 
@@ -87,7 +88,7 @@ def test_step_4_takes_the_public_repo_answer_from_the_ask_selection_round():
 
 def test_step_4_asks_the_public_repo_question_only_when_the_conversation_has_no_answer():
     assert (
-        "Only if the conversation holds none (a re-run, or this step run alone), ask it here as an interactive "
+        "Only if the conversation holds none (this step run alone, or a re-run in a new conversation), ask it here as an interactive "
         "selection."
     ) in _step4()
 
@@ -210,8 +211,10 @@ def test_handbook_public_repo_row_says_the_constitution_step_uses_it():
     assert "not acted on" not in row
 
 
-def test_step_2_names_this_repositorys_c1_and_c5_as_the_example():
-    assert "This repository's C1 and C5 are the example." in _step2()
+def test_step_2_names_no_rule_ids_of_this_repository_as_an_example():
+    assert "This repository's" not in _step2()
+    assert "C1 and C5" not in _step2()
+    assert "are the example" not in _step2()
 
 
 def test_step_4_asks_the_public_repo_question_as_an_interactive_selection():

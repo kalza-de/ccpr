@@ -24,8 +24,11 @@ decision.
    characters, checkable by reading a diff or a commit message) and whether it
    is a Must or Should rule: a rule is what the project decides on top of the law
    (see the `constitution` step of the `setup` phase), not a legal regime and not a
-   one-off fix. Read `.claude/rules/constitution.md` first so a rule that
-   exists already is not proposed again. If it has a filter rule for
+   one-off fix. Read `.claude/rules/constitution.md` and the package's
+   `src/ccpr/data/baseline/rules.md` first so a rule that
+   exists already is not proposed again. A rule that only repeats a baseline rule
+   is not proposed as a constitution rule; the entry is proposed as rejected with
+   the reason "the baseline covers it". If it has a filter rule for
    findings about what an agent could do, judge each such entry against it
    first; one that fails it is proposed as rejected with one sentence, not
    as a work item.
