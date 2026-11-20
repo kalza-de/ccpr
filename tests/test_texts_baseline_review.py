@@ -225,7 +225,28 @@ CLAIMS = [
     ),
 ]
 
+ADR_0005 = HANDBOOK.parent / "adr" / "0005-team-mcp-guards-and-context-hooks.md"
+
+CLAIMS += [
+    (
+        ADR_0005,
+        "`SubagentStart` gives a new subagent the baseline rules (every subagent, read from the package's data root, "
+        "so the project cannot weaken them), the project constitution's rules",
+    ),
+    (
+        ADR_0005,
+        "No bound run, closed run or no current step: no step pointer, but the baseline rules and the constitution "
+        "rules still come.",
+    ),
+    (
+        ADR_0005,
+        "`SubagentStart`: the baseline and constitution rules only, no step pointer.",
+    ),
+]
+
 GONE = [
+    (ADR_0005, "`SubagentStart`: nothing."),
+    (ADR_0005, "or any failure: nothing on stdout"),
     (HANDBOOK / "recipes/software-project.md", "Without the file that check passes"),
     (PHASES / "setup/constitution.md", "data protection"),
     (PHASES / "setup/constitution.md", "four fixed questions"),
