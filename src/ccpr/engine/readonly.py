@@ -16,6 +16,8 @@ import os
 import uuid
 from pathlib import Path
 
+import yaml
+
 from .. import legacy_layout
 from ..schema.run import ReadOnlyBaseline
 from . import gitops
@@ -151,6 +153,7 @@ def _content_tree_hash(project_root, paths=(".",)):
 
 # What a protected path's content id is when the file is gone.
 DELETED = "deleted"
+CONFIG_PATH = "ccpr.config.yml"
 
 _NO_BLOB = "0" * 40
 
@@ -220,6 +223,36 @@ def layout_move_ids(project_root, base, changed):
             if blob == empty_blob:
                 moved[path] = blob
     return moved
+
+
+def _config_mapping(text):
+    """`text` loaded as a YAML mapping without its top-level `ccpr_version`, or `None` when it is not a mapping."""
+    loaded = yaml.safe_load(text)
+    return loaded if isinstance(loaded, dict) else None
+
+
+def config_pin_only_ids(project_root, base, changed):
+    """The part of `changed` (`changed_path_ids()`'s result) that is `ccpr.config.yml` differing from `base`
+    only in its top-level `ccpr_version` (what `ccpr config pin-version` writes). Both versions are read as
+    YAML mappings, so comments and formatting do not count; the key added or given a new value passes, the
+    key removed does not. A file that cannot be read or parsed, or is not a mapping, is not in the result.
+    """
+    blob = changed.get(CONFIG_PATH)
+    if blob is None or blob == DELETED:
+        return {}
+    try:
+        base_blob = _blob_in_tree(project_root, base, CONFIG_PATH)
+        if base_blob is None:
+            return {}
+        current = _config_mapping(gitops.run(project_root, ["cat-file", "blob", blob]))
+        before = _config_mapping(gitops.run(project_root, ["cat-file", "blob", base_blob]))
+        if current is None or before is None or "ccpr_version" not in current:
+            return {}
+        current.pop("ccpr_version")
+        before.pop("ccpr_version", None)
+        return {CONFIG_PATH: blob} if current == before else {}
+    except (gitops.GitError, yaml.YAMLError, UnicodeError):
+        return {}
 
 
 def changed_paths(project_root, base, paths, *, excluding=(), merged_from=None):
