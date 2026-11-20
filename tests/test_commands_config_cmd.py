@@ -3408,3 +3408,12 @@ def test_the_setup_order_files_credentials_then_proposes_then_writes_the_config_
     assert "youtrack.invalid" not in config
     assert credentials.credentials_path().read_text(encoding="utf-8") == filed
     assert "binding" not in out
+
+
+def test_propose_mappings_docstring_says_work_items_come_from_config_or_answers_and_credentials_by_instance():
+    doc = " ".join(config_cmd._run_propose_mappings.__doc__.split())
+
+    assert "Reads `work_items.youtrack` from the validated config, or from the answers file with `--answers`" in doc
+    assert "resolves the token and host by instance through `ccpr.credentials`" in doc
+    assert "neither comes from an argument" in doc
+    assert "no token or URL comes from an argument or an answers file" not in doc

@@ -165,6 +165,29 @@ def test_installed_wheel_passes_ccpr_check(installed_venv, tmp_path):
     assert f"{shipped} file(s) checked, 0 error(s)" in result.stdout
 
 
+def test_installed_wheel_delivers_the_baseline_rules_to_a_subagent(installed_venv, tmp_path):
+    project = init_repo(tmp_path / "project")
+    env = dict(os.environ, CLAUDE_PROJECT_DIR=str(project))
+
+    result = subprocess.run(
+        [str(installed_venv / "bin" / "ccpr"), "hook", "subagent-start"],
+        cwd=str(project),
+        input=json.dumps({"session_id": "s1", "hook_event_name": "SubagentStart"}),
+        env=env,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    additional = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert "B1: No token, token source or other secret appears in a committed file or commit message." in additional
+    assert (
+        "B2: Personal data such as tracker logins stays in user-local files, never in committed config or state."
+        in additional
+    )
+    assert "baseline rules unavailable" not in additional
+
+
 def _put_fake_uv_on_path(monkeypatch, tmp_path):
     shim = tmp_path / "bin" / "uv"
     shim.parent.mkdir()

@@ -14,8 +14,8 @@ Return a plan with these parts:
 
 1. **Acceptance criteria.** The criteria you will meet in this run. If one
    cannot be met within the item's scope, say so now rather than at the end.
-   End this part with **Unmet criteria:** a list of each criterion that cannot
-   be met within the item's scope with the reason, or `all met`.
+   End this part with an **Unmet criteria:** entry, a list of each criterion that
+   cannot be met within the item's scope with the reason, or `all met`.
 2. **What changes.** The files, behaviours and tests this run changes, and
    how you will build it test-first.
 3. **What stays.** What you deliberately leave as it is, although it lies near
@@ -28,8 +28,8 @@ Orchestrator, once the plan comes back:
 
 1. Show the plan to the human. It is not committed and no file is written
    for it.
-2. Read the `Unmet criteria` line of the plan; anything but `all met` counts as
-   a criterion that cannot be met. The step always stops for the human,
+2. Read the **Unmet criteria:** entry at the end of part 1 of the plan; anything
+   but `all met` counts as a criterion that cannot be met. The step always stops for the human,
    whatever the companion level, in two cases: the plan lists an open
    decision, or the plan says an acceptance criterion cannot be met within the
    item's scope. Otherwise stop for the

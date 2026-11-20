@@ -601,7 +601,7 @@ def _baseline_lines(data_root):
     """
     try:
         text = saferead.read_text(Path(data_root) / BASELINE_RULES_PATH, max_size=_CONSTITUTION_MAX_BYTES)
-    except (saferead.UnsafeFileReadError, UnicodeDecodeError) as exc:
+    except saferead.UnsafeFileReadError as exc:
         return [_degrade("baseline rules", exc)]
     rules, _ = _scan_rules(text, _BASELINE_RULE_RE)
     if not rules["Must"]:

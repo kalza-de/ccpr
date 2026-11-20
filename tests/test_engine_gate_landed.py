@@ -333,7 +333,7 @@ def _dod_run(project, *, worktree=True, dod=None):
     return resolution, state
 
 
-def test_the_dod_of_a_run_in_a_worktree_gets_landed_after_its_declared_criteria(project):
+def test_the_dod_of_a_run_in_a_worktree_gets_landed_before_its_declared_criteria(project):
     resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
 
     report = gate.evaluate(resolution, project, state.run, _config(tests="true")).report
@@ -373,7 +373,17 @@ def test_list_criteria_names_landed_for_the_dod_of_a_run_in_a_worktree_only(proj
 
     listed = gate.list_criteria(resolution, project, state.run, _config(tests="true"))
 
-    assert [(c.id, c.type) for c in listed] == [("dod[0]", "command"), ("landed", "landed")]
+    assert [(c.id, c.type) for c in listed] == [("landed", "landed"), ("dod[0]", "command")]
+
+
+def test_list_criteria_agrees_with_what_evaluate_reports_for_the_dod_of_a_run_in_a_worktree(project):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+    config = _config(tests="true")
+
+    listed = gate.list_criteria(resolution, project, state.run, config)
+    report = gate.evaluate(resolution, project, state.run, config).report
+
+    assert [(c.id, c.type) for c in listed] == [(c.id, c.type) for c in report.criteria]
 
 
 def test_landed_detail_is_free_of_terminal_escapes_whether_it_fails_or_errors(project, monkeypatch):
@@ -479,7 +489,10 @@ def test_landed_fails_for_a_commit_with_an_engine_subject_on_the_run_branch(proj
     [
         ".ccpr-docs/reviews/other-run-review.md",
         ".ccpr-docs/bugfix/other-run-triage.md",
-        ".ccpr-docs/retros/other-run-retro.md",
+        ".ccpr-docs/retros/other-run-retro-0.md",
+        ".ccpr-docs/retros/other-run-retro-1.md",
+        ".ccpr-docs/retros/bugfix-ab12-retro-0.md",
+        ".ccpr-docs/retros/other-run-reflect-0.md",
         ".ccpr-docs/test-env/other-run-test-env.md",
         ".claude/agent-memory/senior-developer/note.md",
     ],
@@ -497,7 +510,9 @@ def test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_
         "docs/handbook/x.md",
         ".ccpr-docs/reviews/notes.md",
         ".ccpr-docs/bugfix/other-run-notes.md",
-        ".ccpr-docs/retros/nested/deep-retro.md",
+        ".ccpr-docs/retros/notes-draft.md",
+        ".ccpr-docs/retros/x-notes.md",
+        ".ccpr-docs/retros/nested/deep-retro-0.md",
         ".ccpr-docs/test-env/notes.md",
         "src/code.py",
     ],
@@ -558,10 +573,35 @@ def test_a_failing_landed_comes_first_and_the_command_criteria_are_recorded_with
     assert [(c.id, c.status) for c in report.criteria] == [("landed", "fail"), ("dod[0]", "fail")]
     assert report.verdict == "failed"
     assert report.criteria[1].detail == (
-        "not run: `landed` did not pass, so the suite would run on a tree that lacks what the integration branch has"
-        " -- run `ccpr runs land`, then the gate again"
+        "not run: `landed` did not pass, so the suite would run on a tree that is not ready to merge"
+        " -- fix what `landed` reports, then run the gate again"
     )
     assert not marker.exists()
+
+
+def test_the_not_run_detail_does_not_send_a_dirty_worktree_to_ccpr_runs_land(project, tmp_path):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+    worktree = _wt(project, state.run)
+    (worktree / "scratch.txt").write_text("loose\n")
+
+    report = gate.evaluate(resolution, project, state.run, _config(tests="true")).report
+
+    landed, not_run = report.criteria
+    assert "has uncommitted changes: scratch.txt -- commit them" in landed.detail
+    assert "ccpr runs land" not in not_run.detail
+    assert "fix what `landed` reports" in not_run.detail
+
+
+def test_the_not_run_detail_does_not_send_a_wrong_checkout_to_ccpr_runs_land(project, tmp_path):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+    git(_wt(project, state.run), "switch", "-q", "--detach")
+
+    report = gate.evaluate(resolution, project, state.run, _config(tests="true")).report
+
+    landed, not_run = report.criteria
+    assert "a detached HEAD checked out, not run/" in landed.detail
+    assert "ccpr runs land" not in not_run.detail
+    assert "fix what `landed` reports" in not_run.detail
 
 
 def test_a_failing_landed_does_not_stop_a_declared_criterion_that_is_no_command(project):

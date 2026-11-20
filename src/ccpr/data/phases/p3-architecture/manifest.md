@@ -109,7 +109,7 @@ Both steps write into the same document; each adds only its own section.
 
 The project's constitution (`.claude/rules/constitution.md`, written by the
 human) binds the design too: the last criterion has `senior-developer` check
-that no **Must** rule is broken by a decision in `architecture.md` (hosting,
+that no baseline rule (`B<n>`) and no **Must** rule is broken by a decision in `architecture.md` (hosting,
 data location, licences, security choices). Where the architecture shows a
 rule to be missing (a decision the constitution should have an opinion on),
 the judge lists it as a proposal for the human in its verdict; it never writes

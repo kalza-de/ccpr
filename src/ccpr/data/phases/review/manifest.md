@@ -115,7 +115,7 @@ phase.
 ## The constitution check (exit[2])
 
 Same check as in the manifest of the `holistic-review` phase
-("The constitution check"), over the review range: no **Must** rule of the
+("The constitution check"), over the review range: no baseline rule (`B<n>`) and no **Must** rule of the
 project's `.claude/rules/constitution.md` is broken, by the diff or by a commit
 message. The judge is a fresh `code-reviewer` for the same reason as exit[1];
 it has no shell, so the orchestrator hands over the commit messages
