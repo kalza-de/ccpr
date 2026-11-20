@@ -563,10 +563,35 @@ def test_a_failing_landed_comes_first_and_the_command_criteria_are_recorded_with
     assert [(c.id, c.status) for c in report.criteria] == [("landed", "fail"), ("dod[0]", "fail")]
     assert report.verdict == "failed"
     assert report.criteria[1].detail == (
-        "not run: `landed` did not pass, so the suite would run on a tree that lacks what the integration branch has"
-        " -- run `ccpr runs land`, then the gate again"
+        "not run: `landed` did not pass, so the suite would run on a tree that is not ready to merge"
+        " -- fix what `landed` reports, then run the gate again"
     )
     assert not marker.exists()
+
+
+def test_the_not_run_detail_does_not_send_a_dirty_worktree_to_ccpr_runs_land(project, tmp_path):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+    worktree = _wt(project, state.run)
+    (worktree / "scratch.txt").write_text("loose\n")
+
+    report = gate.evaluate(resolution, project, state.run, _config(tests="true")).report
+
+    landed, not_run = report.criteria
+    assert "has uncommitted changes: scratch.txt -- commit them" in landed.detail
+    assert "ccpr runs land" not in not_run.detail
+    assert "fix what `landed` reports" in not_run.detail
+
+
+def test_the_not_run_detail_does_not_send_a_wrong_checkout_to_ccpr_runs_land(project, tmp_path):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+    git(_wt(project, state.run), "switch", "-q", "--detach")
+
+    report = gate.evaluate(resolution, project, state.run, _config(tests="true")).report
+
+    landed, not_run = report.criteria
+    assert "a detached HEAD checked out, not run/" in landed.detail
+    assert "ccpr runs land" not in not_run.detail
+    assert "fix what `landed` reports" in not_run.detail
 
 
 def test_a_failing_landed_does_not_stop_a_declared_criterion_that_is_no_command(project):

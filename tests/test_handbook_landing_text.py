@@ -268,8 +268,10 @@ SECTIONS["gate"] = (
         ),
         (
             "When `landed` does not pass, the `command` criteria of the definition of done are not run: each is recorded as "
-            "`fail`, with a detail that starts `not run` and names the way out.",
+            "`fail`, with a detail that starts `not run` and sends to the `landed` result for the way out.",
             f"{GATE}::test_a_failing_landed_comes_first_and_the_command_criteria_are_recorded_without_running"
+            f" + {GATE}::test_the_not_run_detail_does_not_send_a_dirty_worktree_to_ccpr_runs_land"
+            f" + {GATE}::test_the_not_run_detail_does_not_send_a_wrong_checkout_to_ccpr_runs_land"
             f" + {GATE}::test_a_failing_landed_does_not_stop_a_declared_criterion_that_is_no_command",
         ),
         (

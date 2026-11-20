@@ -1097,8 +1097,8 @@ def _implicit_criterion_id(scope, entry, run_state):
 
 def _not_run_after_landed(criterion_id):
     detail = (
-        "not run: `landed` did not pass, so the suite would run on a tree that lacks what the integration branch has"
-        " -- run `ccpr runs land`, then the gate again"
+        "not run: `landed` did not pass, so the suite would run on a tree that is not ready to merge"
+        " -- fix what `landed` reports, then run the gate again"
     )
     return CriterionResult(criterion_id, "command", "fail", detail=detail)
 

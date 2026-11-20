@@ -924,7 +924,7 @@ tree its subject lives in:
   The shipped `landing` phase lists it as an exit criterion, and the definition
   of done of every run in a worktree gets it implicitly, with the id `landed` before its declared criteria.
   When `landed` does not pass, the `command` criteria of the definition of done are not run: each is recorded as
-  `fail`, with a detail that starts `not run` and names the way out.
+  `fail`, with a detail that starts `not run` and sends to the `landed` result for the way out.
   When it passed, it is checked once more after the command criteria, and that result is the one recorded.
   The definition of done of a run without a worktree is unchanged.
 - In the worktree the default `unchanged` check of a phase does not count a protected path as changed when the run
