@@ -16,6 +16,9 @@ human and must not edit `ccpr.config.yml`.
    them differs from `commands` of the config (always so for the status
    `present` or `present, red before the fix`, unless P4 proposes more),
    there is nothing to change: ask nothing and mark the step done.
+   When the record and `plan.md` give a command under the same name, the record's
+   command is the one in the map; name the differing `plan.md` command when you
+   show the map.
 2. Otherwise show the human the commands that differ. Collect corrections
    and confirm. Check every confirmed command: it runs without a shell
    (`shlex.split`, from the repository root), so it must be a single program
