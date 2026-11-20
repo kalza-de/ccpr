@@ -333,7 +333,7 @@ def _dod_run(project, *, worktree=True, dod=None):
     return resolution, state
 
 
-def test_the_dod_of_a_run_in_a_worktree_gets_landed_after_its_declared_criteria(project):
+def test_the_dod_of_a_run_in_a_worktree_gets_landed_before_its_declared_criteria(project):
     resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
 
     report = gate.evaluate(resolution, project, state.run, _config(tests="true")).report
@@ -373,7 +373,17 @@ def test_list_criteria_names_landed_for_the_dod_of_a_run_in_a_worktree_only(proj
 
     listed = gate.list_criteria(resolution, project, state.run, _config(tests="true"))
 
-    assert [(c.id, c.type) for c in listed] == [("dod[0]", "command"), ("landed", "landed")]
+    assert [(c.id, c.type) for c in listed] == [("landed", "landed"), ("dod[0]", "command")]
+
+
+def test_list_criteria_agrees_with_what_evaluate_reports_for_the_dod_of_a_run_in_a_worktree(project):
+    resolution, state = _dod_run(project, dod=[CommandCriterion(type="command", run="tests")])
+    config = _config(tests="true")
+
+    listed = gate.list_criteria(resolution, project, state.run, config)
+    report = gate.evaluate(resolution, project, state.run, config).report
+
+    assert [(c.id, c.type) for c in listed] == [(c.id, c.type) for c in report.criteria]
 
 
 def test_landed_detail_is_free_of_terminal_escapes_whether_it_fails_or_errors(project, monkeypatch):

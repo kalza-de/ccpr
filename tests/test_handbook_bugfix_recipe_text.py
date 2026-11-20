@@ -226,7 +226,7 @@ SECTIONS["ends"] = (
         ),
         (
             "| The run is landed (implicit, for a run in a worktree) | the engine checks it |",
-            f"{GATE}::test_the_dod_of_a_run_in_a_worktree_gets_landed_after_its_declared_criteria",
+            f"{GATE}::test_the_dod_of_a_run_in_a_worktree_gets_landed_before_its_declared_criteria",
         ),
         ("Both pending checks are judged in one `ccpr gate --judge` call.", None),
         (

@@ -263,7 +263,7 @@ SECTIONS["gate"] = (
             "The shipped `landing` phase lists it as an exit criterion, and the definition of done of every run in a "
             "worktree gets it implicitly, with the id `landed` before its declared criteria.",
             f"test_texts_landing_phase.py::test_the_manifest_has_senior_developer_on_the_team_and_a_fresh_code_reviewer_check_of_the_merge_commits"
-            f" + {GATE}::test_the_dod_of_a_run_in_a_worktree_gets_landed_after_its_declared_criteria"
+            f" + {GATE}::test_the_dod_of_a_run_in_a_worktree_gets_landed_before_its_declared_criteria"
             f" + {GATE}::test_the_dod_of_a_run_in_a_worktree_without_declared_criteria_has_landed_alone",
         ),
         (
