@@ -4,6 +4,9 @@ Criteria are shared by recipes (`dod`) and phase manifests (`exit`),
 each a document check of one of four kinds.
 """
 
+import json
+from pathlib import Path
+
 import pytest
 
 from ccpr.schema.criteria import (
@@ -159,6 +162,31 @@ def test_landed_criterion_loads_with_nothing_but_its_type():
 
     assert issues == []
     assert instance == LandedCriterion(type="landed")
+
+
+LANDED_DOC_CLAIMS = [
+    "A commit on the integration branch that only changes another run's outputs "
+    "(review report, triage note, retro, test environment record, agent memory) "
+    "does not count as a change the run branch lacks.",
+    "In a definition of done the criterion is checked before the suite and again after it,",
+    "and the second result is the one recorded.",
+]
+
+
+def _landed_schema_description():
+    schema_path = Path(__file__).resolve().parent.parent / "schemas" / "recipe.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    return " ".join(schema["$defs"]["LandedCriterion"]["description"].split())
+
+
+@pytest.mark.parametrize("claim", LANDED_DOC_CLAIMS)
+def test_landed_criterion_docstring_states_each_claim(claim):
+    assert claim in " ".join(LandedCriterion.__doc__.split())
+
+
+@pytest.mark.parametrize("claim", LANDED_DOC_CLAIMS)
+def test_landed_criterion_schema_description_states_each_claim(claim):
+    assert claim in _landed_schema_description()
 
 
 def test_criterion_union_dispatches_on_type_field():
