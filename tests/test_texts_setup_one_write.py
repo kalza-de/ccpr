@@ -486,3 +486,13 @@ def test_handbook_host_paragraph_says_the_binding_line_of_the_credentials_dry_ru
     paragraph = _slice(HANDBOOK, "**The host stays out of the repo.**")
 
     assert "the binding line of the credentials dry run shows it together with the name" in paragraph
+
+
+def test_storage_handbook_agent_memory_row_says_who_commits_it_in_each_recipe():
+    storage = REPO_ROOT / "docs" / "handbook" / "storage.md"
+    row = _slice(storage, "| `.claude/agent-memory/<agent>/MEMORY.md` |", end="\n| `.ccpr-docs/project/*.md`")
+
+    assert "`specialize/apply` in the architecture phase of `software-project`" in row
+    assert "in a `project-setup` run the `commit` step, with the setup commit" in row
+    assert "`retro` (one commit per instinct) and `close-stories`" in row
+    assert "lists the path if anything is still uncommitted" not in row
