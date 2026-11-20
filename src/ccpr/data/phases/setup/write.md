@@ -67,7 +67,9 @@ orchestrator directly.
    `ccpr config write --project <root> --answers <file> --dry-run` once.
    This shows a unified diff against any existing
    `ccpr.config.yml` (a reconfigure) or the full new content (a first
-   write) without touching disk.
+   write) without touching disk. A `command gaps:` block in this output
+   names a command the config will not carry; put it into the closing
+   summary.
 3. Show the diff to the human inside the closing summary of the `ask`
    step (part 4) and get the one explicit yes there, not for the diff on
    its own. On a reconfigure the diff is the one against the current

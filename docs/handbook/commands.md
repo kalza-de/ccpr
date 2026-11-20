@@ -389,6 +389,7 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
   warning as `config show` after the binding lines (`insecure_http_warning` in
   `--json`, only when set); a dry run judges the `youtrack_credentials` in the
   answers file, otherwise the credentials file after the write is judged.
+- `config write` prints a `command gaps:` block (`command_gaps` in `--json`, only when there is one) for each command `config detect` could not find that the written config does not carry; a command given in the answers or already in the config is not listed. It is a notice, not an error: the exit code stays `0`.
 - `config write` rewrites the whole file from the merged config, so YAML comments in an existing `ccpr.config.yml` are dropped.
 - `--dry-run` writes nothing but is still refused while git is busy.
 
