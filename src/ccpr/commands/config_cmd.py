@@ -122,12 +122,17 @@ def _run_detect(args):
             print("suggested commands:")
             for name, command in result.suggested_commands.items():
                 print(f"  {name}: {command}")
-        if result.command_gaps:
-            print("command gaps:")
-            for name, gap in result.command_gaps.items():
-                print(sanitize_for_terminal(f"  {name}: {gap['command']} -- {gap['reason']}"))
+        _print_command_gaps(result.command_gaps)
 
     return context.EXIT_OK
+
+
+def _print_command_gaps(gaps):
+    if not gaps:
+        return
+    print("command gaps:")
+    for name, gap in gaps.items():
+        print(sanitize_for_terminal(f"  {name}: {gap['command']} -- {gap['reason']}"))
 
 
 # ------------------------------------------------------------------ show
@@ -403,6 +408,8 @@ def _run_write(args):
     if kept_pin is not None:
         merged = dataclasses.replace(merged, ccpr_version=kept_pin)
 
+    uncarried_gaps = {name: gap for name, gap in detected.command_gaps.items() if name not in (merged.commands or {})}
+
     validation_issues = _validate_merged_config(merged)
     if validation_issues:
         for issue in validation_issues:
@@ -459,6 +466,8 @@ def _run_write(args):
             "written": written,
             **_filing_json_fields(filing),
         }
+        if uncarried_gaps:
+            payload["command_gaps"] = uncarried_gaps
         if insecure_http_warning is not None:
             payload["insecure_http_warning"] = insecure_http_warning
         print(json.dumps(payload, indent=2))
@@ -468,6 +477,7 @@ def _run_write(args):
             print(f"wrote {config_path}")
         elif args.dry_run:
             print(f"dry run -- {config_path} not written")
+        _print_command_gaps(uncarried_gaps)
         if filing is not None:
             _print_filing(filing)
         if insecure_http_warning is not None:
