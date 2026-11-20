@@ -72,7 +72,7 @@ human's own tracker login (next paragraph).
 **Never** ask for or record the token value itself -- it must never
 appear in `ccpr.config.yml` or in this conversation;
 `ccpr.schema.config.SetupAnswers` rejects a raw `token` field
-outright if one slips in anyway. Since IC-45, the token source
+outright if one slips in anyway. The token source
 itself doesn't go into `ccpr.config.yml` either: record it as the
 answers file's `youtrack_credentials` field, which `ccpr config
 write` sends to the user-local credentials file instead (see
@@ -111,7 +111,7 @@ ask about the default guesses one by one: they are the `# default
 guesses, check them:` line (the `defaults` values), and the closing summary
 (part 4) shows them marked "to check" with the maps.
 
-Since IC-58, `youtrack` needs a `type_map`, `state_map` and
+`youtrack` needs a `type_map`, `state_map` and
 `priority_map` (ccpr value -> tracker value) to construct:
 `YouTrackWorkItemProvider` refuses a missing map, an empty tracker value
 or empty list, and a tracker value under two ccpr values, loudly

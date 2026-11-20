@@ -229,7 +229,7 @@ def test_ask_part_2_says_the_write_step_files_the_credentials_and_part_3_reads_t
 
 # behaviour: tests/test_commands_config_cmd.py::test_propose_mappings_with_answers_needs_no_config_and_uses_the_filed_credentials
 def test_ask_part_3_says_the_maps_are_gathered_before_the_one_write_after_the_credentials_are_filed():
-    paragraph = _slice(ASK, "Since IC-58")
+    paragraph = _slice(ASK, "`youtrack` needs a `type_map`")
 
     assert "The maps are gathered before the one write, after the credentials are filed" in paragraph
     assert "so the token never passes through this conversation" in paragraph
@@ -486,6 +486,15 @@ def test_handbook_host_paragraph_says_the_binding_line_of_the_credentials_dry_ru
     paragraph = _slice(HANDBOOK, "**The host stays out of the repo.**")
 
     assert "the binding line of the credentials dry run shows it together with the name" in paragraph
+
+
+def test_ask_names_no_internal_ticket_id_and_keeps_the_token_source_rule():
+    paragraph = _slice(ASK, "itself doesn't go into `ccpr.config.yml` either")
+
+    assert "record it as the answers file's `youtrack_credentials` field" in paragraph
+    assert "which `ccpr config write` sends to the user-local credentials file instead" in paragraph
+    assert "Since IC-" not in ASK.read_text(encoding="utf-8")
+    assert "IC-45" not in RECIPE.read_text(encoding="utf-8")
 
 
 def test_storage_handbook_agent_memory_row_says_who_commits_it_in_each_recipe():

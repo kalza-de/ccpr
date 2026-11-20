@@ -50,7 +50,7 @@ def test_ask_says_the_repo_config_holds_the_instance_not_a_base_url():
 
 
 def test_ask_records_the_instance_and_the_credentials_base_url():
-    paragraph = _slice(ASK, "Since IC-58")
+    paragraph = _slice(ASK, "`youtrack` needs a `type_map`")
 
     assert "record `instance`, the base URL for the credentials file, `project`, the token source" in paragraph
     assert "(or `instance`" not in paragraph
