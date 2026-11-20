@@ -27,7 +27,11 @@ fails for the reason triage names, and the suite is green at step 4.
 A failure the record lists that your bug did not cause is not fixed in this run.
 Do not skip, delete, mark xfail or loosen such a test.
 Stop instead, and say which tests fail and why they are unrelated to the bug.
-The orchestrator files them as their own work item.
+The orchestrator files them as their own work item in the main session with
+`ccpr item add --type bug --title "<summary>" --priority <priority> --body-file <file>`,
+naming the failing tests in the body, and tells the human where it landed.
+The run does not go on: the `fix` gate needs the suite green,
+so the human decides whether that item is built first or the run ends with `ccpr runs abandon`.
 
 For a run in a worktree (`ccpr status --json` has a `worktree` field),
 write the code and the tests in that worktree and commit there with

@@ -78,6 +78,12 @@ SECTIONS["ensure-body"] = (
             "Find out whether the project can run its tests, and make it able to when it cannot.",
             None,
         ),
+        (
+            "Run it in the foreground with a tool timeout that covers the whole suite with headroom (the maximum the "
+            "tool allows);",
+            None,
+        ),
+        ("never start it in the background and wait for it.", None),
         ("The run id is `ccpr status --json`'s `run` field.", None),
         ("Take the command to check: `commands.tests` of `ccpr config show --json`.", None),
         (
@@ -184,6 +190,12 @@ SECTIONS["configure"] = (
             "red before the fix`, unless P4 proposes more), there is nothing to change: ask nothing and mark the step done.",
             f"{WALK}::test_a_run_whose_implement_step_is_done_is_offered_the_test_env_steps",
         ),
+        (
+            "When the record and `plan.md` give a command under the same name, the record's command is the one in the "
+            "map;",
+            None,
+        ),
+        ("name the differing `plan.md` command when you show the map.", None),
         ("Otherwise show the human the commands that differ. Collect corrections and confirm.", None),
         (
             "Check every confirmed command: it runs without a shell (`shlex.split`, from the repository root), so it "
@@ -422,7 +434,18 @@ SECTIONS["fix-implement"] = (
         ("A failure the record lists that your bug did not cause is not fixed in this run.", None),
         ("Do not skip, delete, mark xfail or loosen such a test.", None),
         ("Stop instead, and say which tests fail and why they are unrelated to the bug.", None),
-        ("The orchestrator files them as their own work item.", None),
+        (
+            "The orchestrator files them as their own work item in the main session with `ccpr item add --type bug "
+            '--title "<summary>" --priority <priority> --body-file <file>`,',
+            None,
+        ),
+        ("naming the failing tests in the body,", None),
+        ("and tells the human where it landed.", None),
+        ("The run does not go on: the `fix` gate needs the suite green,", None),
+        (
+            "so the human decides whether that item is built first or the run ends with `ccpr runs abandon`.",
+            None,
+        ),
     ],
 )
 
@@ -494,8 +517,8 @@ SECTIONS["handbook-bugfix-fix"] = (
         ("When there is nothing to change, you are asked nothing.", None),
         ("The record is `.ccpr-docs/test-env/<run>-test-env.md`.", None),
         (
-            "A run started before the upgrade is offered the two steps as its remaining steps, also when `implement` "
-            "is done.",
+            "A run started before the upgrade is offered `test-env/ensure` and, after it, `test-env/configure` as its "
+            "remaining steps, also when `implement` is done.",
             f"{WALK}::test_a_run_whose_implement_step_is_done_is_offered_the_test_env_steps",
         ),
     ],
@@ -540,9 +563,9 @@ SECTIONS["handbook-bugfix-pitfall"] = (
     "- **Wrong classification.**",
     [
         (
-            "**No runnable tests.** The run does not start without a test environment: `devops` sets one up in the "
-            "`fix` phase before the fix, and does not ask you to skip it.",
-            None,
+            "**No runnable tests.** The `fix` phase does not go on without a runnable test suite: `devops` sets a test "
+            "environment up before `implement` and does not ask you to skip it.",
+            f"{STRUCTURE}::test_the_bugfix_fix_phase_checks_the_test_environment_before_implement",
         ),
         (
             "A red suite alone does not stop the phase, but the `fix` gate and the definition of done fail until it is "
@@ -583,7 +606,8 @@ SECTIONS["handbook-project-p4"] = (
             None,
         ),
         (
-            "A run started before the upgrade is offered the two shared steps as its remaining steps.",
+            "A run started before the upgrade is offered `test-env/ensure` and, after it, `test-env/configure` as its "
+            "remaining steps.",
             f"{WALK}::test_a_run_whose_implement_step_is_done_is_offered_the_test_env_steps",
         ),
     ],

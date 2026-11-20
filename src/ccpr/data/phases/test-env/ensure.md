@@ -20,7 +20,10 @@ cannot. The run id is `ccpr status --json`'s `run` field.
 2. Run it from the repository root. In a run with a worktree (`ccpr status
    --json` has a `worktree` field) run it there, in a subshell,
    `(cd <worktree> && <tests command>)`, so the session stays in the main
-   checkout. Note its exit code and the last lines of its output.
+   checkout. Run it in the foreground with a tool timeout that covers the whole suite
+   with headroom (the maximum the tool allows); never start it in the
+   background and wait for it. Note its exit code and the last lines of its
+   output.
 3. Sort the result:
    - It exits 0: the test environment is **present**. Set up nothing.
    - It ran tests and some failed: the environment is **present, red before

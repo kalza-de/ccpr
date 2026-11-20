@@ -132,7 +132,8 @@ with the failing summary and the phase goes on, because the bug is the reason
 for the run; the `fix` gate still needs the suite green. When there is
 nothing to change, you are asked nothing. The record is
 `.ccpr-docs/test-env/<run>-test-env.md`. A run started before the upgrade is offered
-the two steps as its remaining steps, also when `implement` is done.
+`test-env/ensure` and, after it, `test-env/configure` as its remaining steps,
+also when `implement` is done.
 
 `senior-developer` reads the triage note and works test-first:
 
@@ -288,9 +289,9 @@ The decision that opens after three failed gate attempts:
 - **The review covers the run branch.** It reviews every commit on
   `run/<run id>`, also ones someone else made in the worktree. Commits that
   land on the integration branch in the meantime are not in it.
-- **No runnable tests.** The run does not start without a test environment:
-  `devops` sets one up in the `fix` phase before the fix, and does not ask you
-  to skip it. A red suite alone does not stop the phase, but the `fix` gate and
+- **No runnable tests.** The `fix` phase does not go on without a runnable test
+  suite: `devops` sets a test environment up before `implement` and does not ask
+  you to skip it. A red suite alone does not stop the phase, but the `fix` gate and
   the definition of done fail until it is green.
 - **Wrong classification.** `change_request` and `not_reproducible` end the
   run for good. The triage gate has a judge for this reason: read the note
