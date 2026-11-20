@@ -82,7 +82,7 @@ no environment of its own, on stderr; with `--json` the warning is in the field
 `warning` instead, where the orchestrator must read it. `commands.tests`,
 `commands.lint` and `commands.setup` must leave only git-ignored output in the
 worktree: any other new file makes the definition of done fail at its `landed`
-check.
+check, which is checked before the suite and again after it.
 
 After upgrading ccpr, run `ccpr init` once in an existing project: it grants the
 worktrees directory in `.claude/settings.local.json`. A run started before the
