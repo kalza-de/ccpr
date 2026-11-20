@@ -225,6 +225,24 @@ CLAIMS = [
     ),
 ]
 
+INTRO_BOTH = "no baseline rule (`B<n>`) and no **Must** rule"
+
+CLAIMS += [
+    (PHASES / phase / "manifest.md", INTRO_BOTH)
+    for phase in ("holistic-review", "p3-architecture", "p5-sprint", "p6-qa")
+]
+CLAIMS += [
+    (
+        PHASES / "review/manifest.md",
+        "over the review range: no baseline rule (`B<n>`) and no **Must** rule of the project's "
+        "`.claude/rules/constitution.md` is broken",
+    ),
+]
+GONE_INTRO = [
+    (PHASES / phase / "manifest.md", "that no **Must** rule is broken")
+    for phase in ("holistic-review", "p3-architecture", "p5-sprint", "p6-qa")
+]
+
 ADR_0005 = HANDBOOK.parent / "adr" / "0005-team-mcp-guards-and-context-hooks.md"
 
 CLAIMS += [
@@ -261,6 +279,9 @@ GONE = [
     (HANDBOOK / "recipes/project-setup.md", "Answer three questions"),
     (PHASES / "setup/constitution.md", "Do not ask about secrets"),
 ]
+
+
+GONE += GONE_INTRO
 
 
 def _flat(path):

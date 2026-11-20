@@ -186,7 +186,7 @@ an agent judge.
 
 The project's constitution (`.claude/rules/constitution.md`, written by the
 human) binds the whole iteration: the last criterion has a fresh
-`code-reviewer` check that no **Must** rule is broken, by the diff or by a
+`code-reviewer` check that no baseline rule (`B<n>`) and no **Must** rule is broken, by the diff or by a
 commit message of `iteration_base..HEAD` (see "The constitution check" in
 the manifest of the `holistic-review` phase). The judge has no shell, so at gate time
 the orchestrator briefs it with the diff, the `git log` messages of the range
