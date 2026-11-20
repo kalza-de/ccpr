@@ -77,6 +77,12 @@ one without writing anything.
 The test and lint answers become the `commands` mapping (name to shell
 command), which the sprint runner and gate checks use by name.
 
+A suggestion such as `.venv/bin/pytest -q` points into a tool directory of the
+project that git ignores and does not copy into a run's worktree; if a command
+uses such a path, the project needs `commands.setup` to create that directory in
+the worktree, otherwise the gate's command fails there (see
+[`ccpr sprint worktree`](../commands.md#ccpr-sprint-worktree)).
+
 For `youtrack` the orchestrator asks one free-text block: an instance name and
 the tracker URL (the URL goes to your credentials file only, see
 [Credentials](#credentials)), the project key
