@@ -67,7 +67,9 @@ orchestrator directly.
    `ccpr config write --project <root> --answers <file> --dry-run` once.
    This shows a unified diff against any existing
    `ccpr.config.yml` (a reconfigure) or the full new content (a first
-   write) without touching disk.
+   write) without touching disk. A `command gaps:` block in this output
+   names a command the config will not carry; put it into the closing
+   summary.
 3. Show the diff to the human inside the closing summary of the `ask`
    step (part 4) and get the one explicit yes there, not for the diff on
    its own. On a reconfigure the diff is the one against the current
@@ -139,3 +141,6 @@ orchestrator directly.
    no to the closing summary. It also deletes it when the setup stops
    without a write, including a no to the question in item 6 a. After a
    validation error (item 5) it keeps the file for the retry.
+   A no to the closing summary does not undo the credentials that
+   `ccpr config credentials` already filed: they stay filed, and the
+   orchestrator tells the human so.

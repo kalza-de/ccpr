@@ -118,3 +118,52 @@ HANDBOOK_CLAIMS = [
 @pytest.mark.parametrize("claim", HANDBOOK_CLAIMS)
 def test_handbook_config_detect_states_the_command_check(claim):
     assert claim in _handbook_paragraph()
+
+
+PROJECT_SETUP_HANDBOOK = Path(__file__).resolve().parent.parent / "docs" / "handbook" / "recipes" / "project-setup.md"
+
+TOOL_DIRECTORY_CLAIMS = [
+    pytest.param("A suggestion such as `.venv/bin/pytest -q`", id="example-suggestion"),
+    pytest.param("points into a tool directory of the project", id="points-into-tool-directory"),
+    pytest.param("that git ignores and does not copy into a run's worktree;", id="not-copied-into-worktree"),
+    pytest.param("if a command uses such a path,", id="when-a-command-uses-such-a-path"),
+    pytest.param(
+        "the project needs `commands.setup` to create that directory in the worktree,", id="needs-commands-setup"
+    ),
+    pytest.param("otherwise the gate's command fails there", id="gate-command-fails-otherwise"),
+]
+
+
+def _detect_tool_directory_paragraph():
+    text = DETECT.read_text(encoding="utf-8")
+    start = text.index("   A suggestion such as `.venv/bin/pytest -q`")
+    return _fold(text[start : text.index("\n3. ", start)])
+
+
+def _handbook_tool_directory_paragraph():
+    text = PROJECT_SETUP_HANDBOOK.read_text(encoding="utf-8")
+    start = text.index("A suggestion such as `.venv/bin/pytest -q`")
+    return _fold(text[start : text.index("\n\n", start)])
+
+
+@pytest.mark.parametrize("claim", TOOL_DIRECTORY_CLAIMS)
+def test_detect_step_2_states_the_tool_directory_need(claim):
+    assert claim in _detect_tool_directory_paragraph()
+
+
+def test_detect_step_2_has_the_human_told_without_a_question_of_its_own():
+    paragraph = _detect_tool_directory_paragraph()
+    assert "Name this to the human;" in paragraph
+    assert "it is not a question of its own." in paragraph
+
+
+@pytest.mark.parametrize("claim", TOOL_DIRECTORY_CLAIMS)
+def test_project_setup_handbook_states_the_tool_directory_need(claim):
+    assert claim in _handbook_tool_directory_paragraph()
+
+
+def test_project_setup_handbook_links_the_tool_directory_need_to_the_sprint_worktree_command():
+    paragraph = _handbook_tool_directory_paragraph()
+    assert "[`ccpr sprint worktree`](../commands.md#ccpr-sprint-worktree)" in paragraph
+    commands = COMMANDS_HANDBOOK.read_text(encoding="utf-8")
+    assert "\n### `ccpr sprint worktree`\n" in commands
