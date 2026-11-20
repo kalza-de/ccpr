@@ -118,8 +118,10 @@ by the shell fallback of the hook command and not covered here.
   are listed; a helper no step names, or a payload without `agent_type`,
   gets no step pointer. No bound run, closed run or no current step: no
   step pointer, but the baseline rules and the constitution rules still
-  come. A failure in one part is named in the context as
-  `<part> unavailable: <reason>` and does not remove the other parts; a
+  come. A baseline file that cannot be read or holds no rule, or a failing
+  step lookup, is named in the context as `<part> unavailable: <reason>`
+  and does not remove the other parts; an unreadable constitution file adds
+  nothing, and an unsafe session id only drops the step pointer; a
   failure of the whole hook leaves stdout empty (the failure line goes to
   stderr, since stdout must be valid JSON or empty). Limits: the event cannot block a subagent, and a
   subagent can still ignore the context; it raises the odds, it does not

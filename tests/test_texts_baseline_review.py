@@ -262,8 +262,16 @@ CLAIMS += [
     ),
     (
         ADR_0005,
-        "A failure in one part is named in the context as `<part> unavailable: <reason>` and does not remove the "
-        "other parts;",
+        "A baseline file that cannot be read or holds no rule, or a failing step lookup, is named in the context as "
+        "`<part> unavailable: <reason>`",
+    ),
+    (
+        ADR_0005,
+        "and does not remove the other parts;",
+    ),
+    (
+        ADR_0005,
+        "an unreadable constitution file adds nothing, and an unsafe session id only drops the step pointer;",
     ),
     (
         ADR_0005,
@@ -279,6 +287,7 @@ CLAIMS += [
 GONE = [
     (ADR_0005, "`SubagentStart`: nothing."),
     (ADR_0005, "or any failure: nothing on stdout"),
+    (ADR_0005, "A failure in one part is named in the context as"),
     (HANDBOOK / "recipes/software-project.md", "Without the file that check passes"),
     (PHASES / "setup/constitution.md", "data protection"),
     (PHASES / "setup/constitution.md", "four fixed questions"),
