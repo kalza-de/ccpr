@@ -375,7 +375,7 @@
       "required": [
         "type"
       ],
-      "description": "Checks that a run in a worktree is ready to merge into the integration branch: the integration branch\nhas no change outside `.ccpr-state/` that the run branch lacks, no merge is in progress in the worktree\nand the branch diff holds no protected path (see `ccpr.engine.landing`; `ccpr runs land` brings it about).\nFails, never passes, for a run without a worktree. Needs no work-item provider."
+      "description": "Checks that a run in a worktree is ready to merge into the integration branch: the integration branch\nhas no change outside `.ccpr-state/` that the run branch lacks, no merge is in progress in the worktree\nand the branch diff holds no protected path (see `ccpr.engine.landing`; `ccpr runs land` brings it about).\nA commit on the integration branch that only changes another run's outputs (review report, triage note,\nretro, test environment record, agent memory) does not count as a change the run branch lacks. In a\ndefinition of done the criterion is checked before the suite and again after it, and the second result\nis the one recorded.\nFails, never passes, for a run without a worktree. Needs no work-item provider."
     }
   }
 }
