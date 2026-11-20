@@ -71,7 +71,7 @@ If the triage gate fails and the note is rewritten, ask the human again for ever
 whose options or recommendation changed or that is new,
 and replace its answer under `Human Decisions`;
 an answer to a decision that is unchanged stays.
-the answer to a decision the rewritten note no longer lists is removed.
+The answer to a decision the rewritten note no longer lists is removed.
 
 A session in which no human can answer a question, such as a headless `claude -p` session, is unattended.
 In it an open decision is not guessed:

@@ -32,11 +32,10 @@ project: they are not asked here and not copied into the file.
 2. Read `.claude/rules/constitution.md` if it exists. This is a re-run of
    project-setup then: show the human the current rules and keep their ids.
    Compare each existing Must rule with the baseline rules B1 and B2 in
-   `src/ccpr/data/baseline/rules.md`. A rule that only repeats a baseline
+   the package's `src/ccpr/data/baseline/rules.md`. A rule that only repeats a baseline
    rule is shown with the proposal "drop it, the baseline already covers
    it". This step never drops a rule by itself: the human decides in step 5.
-   A dropped id is never reused. This repository's C1 and C5 are the
-   example.
+   A dropped id is never reused.
 3. Derive candidates from what exists, and show each with its source path:
    the code and dependency manifests (licences, hosting hints such as
    Dockerfiles or CI config), `.ccpr-docs/project/stack.md` if
@@ -47,7 +46,7 @@ project: they are not asked here and not copied into the file.
    beside them:
    - 4a. **Public repo.** Take the answer from the `ask` step's selection
      round (its "Public repo" answer, kept only in this conversation). Only
-     if the conversation holds none (a re-run, or this step run alone), ask
+     if the conversation holds none (this step run alone, or a re-run in a new conversation), ask
      it here as an interactive selection. Offer it with the options "Public
      repository" and "Not public". Yes proposes one candidate rule, as Must:
      "No hostname, IP address, URL or port of internal infrastructure

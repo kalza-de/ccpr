@@ -82,7 +82,7 @@ no environment of its own, on stderr; with `--json` the warning is in the field
 `warning` instead, where the orchestrator must read it. `commands.tests`,
 `commands.lint` and `commands.setup` must leave only git-ignored output in the
 worktree: any other new file makes the definition of done fail at its `landed`
-check.
+check, which is checked before the suite and again after it.
 
 After upgrading ccpr, run `ccpr init` once in an existing project: it grants the
 worktrees directory in `.claude/settings.local.json`. A run started before the
@@ -100,6 +100,10 @@ recommendation, in a section `Open Decisions` (the gate does not check that
 section); `bugfix` has no plan step.
 The orchestrator always puts these open decisions to you before `fix`, whatever the companion level.
 It writes your answers into the note under `Human Decisions`.
+If the triage gate fails and the note is rewritten, the orchestrator asks you again
+for every decision whose options or recommendation changed and for every new one,
+and replaces your answer under `Human Decisions`. Your answer to a decision that is
+unchanged stays, and the answer to a decision the rewritten note no longer lists is removed.
 In a session without a human the run waits at `triage`, and the orchestrator notes each open decision on the work item, if there is one, one note per decision.
 
 The orchestrator records the classification with `ccpr outcome`. The outcome

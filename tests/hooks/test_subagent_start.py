@@ -751,6 +751,19 @@ def test_a_symlinked_baseline_file_is_named_and_not_read(tmp_path):
     assert "Evil" not in additional
 
 
+def test_a_baseline_file_that_is_not_utf8_is_named_and_the_constitution_is_still_delivered(tmp_path):
+    project = _new_project(tmp_path)
+    _write_constitution(project)
+    root = _data_root_with_baseline(tmp_path, None)
+    (root / "baseline" / "rules.md").write_bytes(b"## Must\n\n- B1: \xff\xfe\xfa.\n")
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert any(line.startswith("baseline rules unavailable: ") for line in additional.splitlines())
+    assert "C1: No personal data leaves the EU." in additional
+    assert BASELINE_HEADER not in additional
+
+
 def test_a_baseline_file_without_rules_is_named_as_unavailable(tmp_path):
     project = _new_project(tmp_path)
     root = _data_root_with_baseline(tmp_path, "# Baseline\n\nno rules here\n")

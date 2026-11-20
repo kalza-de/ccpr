@@ -158,6 +158,10 @@ class LandedCriterion:
     """Checks that a run in a worktree is ready to merge into the integration branch: the integration branch
     has no change outside `.ccpr-state/` that the run branch lacks, no merge is in progress in the worktree
     and the branch diff holds no protected path (see `ccpr.engine.landing`; `ccpr runs land` brings it about).
+    A commit on the integration branch that only changes another run's outputs (review report, triage note,
+    retro, test environment record, agent memory) does not count as a change the run branch lacks. In a
+    definition of done the criterion is checked before the suite and again after it, and the second result
+    is the one recorded.
     Fails, never passes, for a run without a worktree. Needs no work-item provider.
     """
 

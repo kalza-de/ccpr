@@ -238,7 +238,7 @@ SECTIONS["gate"] = (
         (
             "A commit on the integration branch that changes only `.ccpr-state/`, a review report "
             "`.ccpr-docs/reviews/<run>-review.md`, a triage note `.ccpr-docs/bugfix/<run>-triage.md`, a retro "
-            "`.ccpr-docs/retros/<run>-*.md`, a test environment record `.ccpr-docs/test-env/<run>-test-env.md` or the agents' "
+            "`.ccpr-docs/retros/<run>-<phase>-<n>.md`, a test environment record `.ccpr-docs/test-env/<run>-test-env.md` or the agents' "
             "memory does not count as a change the run branch lacks; any other path in it does.",
             f"{GATE}::test_landed_ignores_a_commit_on_the_integration_branch_that_changes_only_an_output_of_ccpr"
             f" + {GATE}::test_landed_still_fails_for_a_commit_that_changes_a_path_outside_the_list_of_outputs"
@@ -263,13 +263,15 @@ SECTIONS["gate"] = (
             "The shipped `landing` phase lists it as an exit criterion, and the definition of done of every run in a "
             "worktree gets it implicitly, with the id `landed` before its declared criteria.",
             f"test_texts_landing_phase.py::test_the_manifest_has_senior_developer_on_the_team_and_a_fresh_code_reviewer_check_of_the_merge_commits"
-            f" + {GATE}::test_the_dod_of_a_run_in_a_worktree_gets_landed_after_its_declared_criteria"
+            f" + {GATE}::test_the_dod_of_a_run_in_a_worktree_gets_landed_before_its_declared_criteria"
             f" + {GATE}::test_the_dod_of_a_run_in_a_worktree_without_declared_criteria_has_landed_alone",
         ),
         (
             "When `landed` does not pass, the `command` criteria of the definition of done are not run: each is recorded as "
-            "`fail`, with a detail that starts `not run` and names the way out.",
+            "`fail`, with a detail that starts `not run` and sends to the `landed` result for the way out.",
             f"{GATE}::test_a_failing_landed_comes_first_and_the_command_criteria_are_recorded_without_running"
+            f" + {GATE}::test_the_not_run_detail_does_not_send_a_dirty_worktree_to_ccpr_runs_land"
+            f" + {GATE}::test_the_not_run_detail_does_not_send_a_wrong_checkout_to_ccpr_runs_land"
             f" + {GATE}::test_a_failing_landed_does_not_stop_a_declared_criterion_that_is_no_command",
         ),
         (
@@ -515,8 +517,12 @@ def test_the_table_cell_says(path, cell, _refs):
     assert cell in " ".join(path.read_text(encoding="utf-8").split())
 
 
-def test_the_machine_checkable_list_of_the_gate_names_landed():
-    assert "`unchanged`, `read-only`, `landed`) run once;" in " ".join(COMMANDS.read_text(encoding="utf-8").split())
+def test_the_machine_checkable_list_of_the_gate_names_landed_and_says_when_the_dod_checks_it():
+    text = " ".join(COMMANDS.read_text(encoding="utf-8").split())
+    assert (
+        "`unchanged`, `read-only`, `landed`) run once, except the implicit `landed` of a definition of done: "
+        "it is checked before the `command` criteria and again after them." in text
+    )
 
 
 def test_nothing_but_the_pinned_sentences_remains():

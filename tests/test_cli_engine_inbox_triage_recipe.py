@@ -137,6 +137,15 @@ def test_sight_proposes_the_constitution_rule_as_one_of_four_targets():
     assert "Must or Should" in text
 
 
+def test_sight_reads_the_packages_baseline_rules_and_does_not_propose_a_rule_that_only_repeats_one():
+    text = _doc("phases", "inbox-sight", "sight.md")
+
+    assert "Read `.claude/rules/constitution.md` and the package's `src/ccpr/data/baseline/rules.md` first" in text
+    assert "so a rule that exists already is not proposed again" in text
+    assert "A rule that only repeats a baseline rule is not proposed as a constitution rule" in text
+    assert 'the entry is proposed as rejected with the reason "the baseline covers it"' in text
+
+
 def test_decide_notes_the_rule_sentence_and_level_for_a_constitution_rule():
     text = _doc("phases", "inbox-sight", "decide.md")
 

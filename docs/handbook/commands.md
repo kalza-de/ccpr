@@ -843,8 +843,8 @@ ccpr gate [--run <run-id>] [--json]
 
 Evaluates the due gate: the phase's exit criteria or, after the last phase, the
 definition of done. Machine-checkable criteria (artifacts, `command`,
-`workitems`, `inbox`, `sprint-branch`, `unchanged`, `read-only`, `landed`) run once; `review` and `manual` criteria are
-`pending`, each with its judge.
+`workitems`, `inbox`, `sprint-branch`, `unchanged`, `read-only`, `landed`) run once, except the implicit `landed` of a definition of done: it is checked before the
+`command` criteria and again after them. `review` and `manual` criteria are `pending`, each with its judge.
 
 | Flag | Meaning |
 | --- | --- |
@@ -917,7 +917,7 @@ tree its subject lives in:
   `.claude/agent-memory/` does not count), the integration branch has no change outside `.ccpr-state/` that the run
   branch lacks, no merge is in progress in the worktree and the branch diff holds no protected path, the checks of
   [`ccpr runs land`](#ccpr-runs-land). A commit on the integration branch that changes only `.ccpr-state/`, a review
-  report `.ccpr-docs/reviews/<run>-review.md`, a triage note `.ccpr-docs/bugfix/<run>-triage.md`, a retro `.ccpr-docs/retros/<run>-*.md`,
+  report `.ccpr-docs/reviews/<run>-review.md`, a triage note `.ccpr-docs/bugfix/<run>-triage.md`, a retro `.ccpr-docs/retros/<run>-<phase>-<n>.md`,
   a test environment record `.ccpr-docs/test-env/<run>-test-env.md` or the agents' memory does not count as a change the run branch lacks; any other path in it does.
   Otherwise it fails with the cause and the way out; for a moved integration
   branch the detail says to run `ccpr runs land`, then the gate again. If git cannot tell, the result is an `error`.
@@ -925,7 +925,7 @@ tree its subject lives in:
   The shipped `landing` phase lists it as an exit criterion, and the definition
   of done of every run in a worktree gets it implicitly, with the id `landed` before its declared criteria.
   When `landed` does not pass, the `command` criteria of the definition of done are not run: each is recorded as
-  `fail`, with a detail that starts `not run` and names the way out.
+  `fail`, with a detail that starts `not run` and sends to the `landed` result for the way out.
   When it passed, it is checked once more after the command criteria, and that result is the one recorded.
   The definition of done of a run without a worktree is unchanged.
 - In the worktree the default `unchanged` check of a phase does not count a protected path as changed when the run
