@@ -254,8 +254,8 @@ def test_the_sprint_branch_criterion_ignores_what_the_phase_commits_on_the_base_
 
 
 def test_the_sprint_branch_criterion_ignores_what_the_phase_may_change_on_the_base_branch(project):
-    _resolution_, _state, result = _sprint_branch(project, may_change=[".claude/rules/**"])
-    _commit(project, ".claude/rules/instinct.md")
+    _resolution_, _state, result = _sprint_branch(project, may_change=[".claude/rules/constitution.md"])
+    _commit(project, ".claude/rules/constitution.md")
 
     assert result().status == "pass"
 

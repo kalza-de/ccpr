@@ -3276,6 +3276,7 @@ def _default_unchanged_run(project, *, team=("senior-developer",), read_only=Fal
     (project / ".ccpr-custom" / "recipe.md").write_text("recipe\n")
     (project / ".claude" / "rules").mkdir(parents=True)
     (project / ".claude" / "rules" / "one.md").write_text("one\n")
+    (project / ".claude" / "rules" / "constitution.md").write_text("constitution\n")
     (project / "ccpr.config.yml").write_text("version: 1\n")
     commit_all(project, "protected fixtures")
     manifest = _manifest("build", team=list(team), read_only=read_only, may_change=may_change)
@@ -3300,8 +3301,7 @@ def test_a_phase_with_subagents_passes_the_default_check_when_the_protected_path
         ".ccpr-custom/recipe.md",
         ".ccpr-custom/new/phase.md",
         "ccpr.config.yml",
-        ".claude/rules/one.md",
-        ".claude/rules/deep/new.md",
+        ".claude/rules/constitution.md",
     ],
 )
 def test_a_phase_with_subagents_fails_the_default_check_when_a_protected_path_changes(project, relative_path):
@@ -3314,6 +3314,16 @@ def test_a_phase_with_subagents_fails_the_default_check_when_a_protected_path_ch
 
     assert result.status == "fail"
     assert relative_path in result.detail
+
+
+@pytest.mark.parametrize("relative_path", [".claude/rules/one.md", ".claude/rules/deep/new.md"])
+def test_a_phase_with_subagents_may_change_a_rule_other_than_the_constitution(project, relative_path):
+    resolution, state = _default_unchanged_run(project)
+    target = project / relative_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("changed\n")
+
+    assert _default_result(resolution, project, state.run).status == "pass"
 
 
 def test_the_default_check_does_not_cover_other_files(project):
@@ -3350,7 +3360,7 @@ def test_an_exception_for_one_file_keeps_its_siblings_protected(project):
     (project / ".claude" / "rules" / "constitution.md").write_text("rules\n")
     assert _default_result(resolution, project, state.run).status == "pass"
 
-    (project / ".claude" / "rules" / "one.md").write_text("one, edited\n")
+    (project / ".ccpr-custom" / "recipe.md").write_text("recipe, edited\n")
 
     assert _default_result(resolution, project, state.run).status == "fail"
 
@@ -3361,7 +3371,7 @@ def _start_with_edits_before_entry(project, **kwargs):
     commit_all(project, "config")
     (project / "ccpr.config.yml").write_text("version: 1\nedited: before entry\n")
     (project / ".claude" / "rules").mkdir(parents=True)
-    (project / ".claude" / "rules" / "x.md").write_text("untracked before entry\n")
+    (project / ".claude" / "rules" / "constitution.md").write_text("untracked before entry\n")
     manifest = _manifest("build", team=["senior-developer"], **kwargs)
     resolution = _resolution("pb", ["build"], {"build": manifest})
     return resolution, runs.start(resolution, "pb", project)
@@ -3375,12 +3385,12 @@ def test_edits_already_present_at_phase_entry_do_not_fail_the_default_check(proj
 
 def test_a_further_edit_after_phase_entry_still_fails_the_default_check(project):
     resolution, state = _start_with_edits_before_entry(project)
-    (project / ".claude" / "rules" / "x.md").write_text("edited during the phase\n")
+    (project / ".claude" / "rules" / "constitution.md").write_text("edited during the phase\n")
 
     result = _default_result(resolution, project, state.run)
 
     assert result.status == "fail"
-    assert ".claude/rules/x.md" in result.detail
+    assert ".claude/rules/constitution.md" in result.detail
 
 
 def test_committing_an_edit_present_at_entry_does_not_fail_the_default_check(project):
@@ -3448,7 +3458,7 @@ def test_a_glob_exception_lets_the_phase_add_a_nested_file_but_keeps_the_other_p
     resolution, state = _default_unchanged_run(project, may_change=[".claude/rules/**"])
     (project / ".claude" / "rules" / "deep").mkdir()
     (project / ".claude" / "rules" / "deep" / "new.md").write_text("new nested rule\n")
-    (project / ".claude" / "rules" / "one.md").write_text("one, edited\n")
+    (project / ".claude" / "rules" / "constitution.md").write_text("constitution, edited\n")
     assert _default_result(resolution, project, state.run).status == "pass"
 
     (project / "ccpr.config.yml").write_text("version: 2\n")

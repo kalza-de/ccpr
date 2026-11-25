@@ -11,7 +11,7 @@ from ccpr.engine import runs
 
 from _cli_engine_test_helpers import make_project, run_ccpr
 
-ACCEPTED = {".claude/rules/a.md": ["0123456789abcdef0123456789abcdef01234567"]}
+ACCEPTED = {".claude/rules/constitution.md": ["0123456789abcdef0123456789abcdef01234567"]}
 
 
 def _json(root, *args):

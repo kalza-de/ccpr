@@ -157,10 +157,12 @@ CONFIG_PATH = "ccpr.config.yml"
 
 _NO_BLOB = "0" * 40
 
-# What a phase with subagents must leave alone unless its manifest's `may_change`
-# says otherwise: the project-local recipes and phases, the project config and
-# the rules. A read-only phase leaves the whole project alone and needs no extra check.
-DEFAULT_UNCHANGED_PATHS = (".ccpr-custom/", "ccpr.config.yml", ".claude/rules/**")
+# What sets the measure of a run, the one list every protection starts from: the project-local
+# recipes and phases, the project config and the constitution. A phase with subagents must leave
+# it alone unless its manifest's `may_change` says otherwise (a read-only phase leaves the whole
+# project alone and needs no extra check); landing and the sprint runner refuse it, plus more
+# (`sprintrun.is_protected_path`).
+DEFAULT_UNCHANGED_PATHS = (".ccpr-custom/", "ccpr.config.yml", ".claude/rules/constitution.md")
 
 
 def changed_path_ids(project_root, base, paths, *, excluding=(), merged_from=None):

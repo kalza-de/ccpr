@@ -16,7 +16,7 @@ from ccpr.schema.recipe import MilestonePolicy, PhaseEntry, Recipe, WorkItemPoli
 
 from _engine_test_helpers import commit_all, evaluate_report, init_repo
 
-RULE = ".claude/rules/a.md"
+RULE = ".claude/rules/constitution.md"
 
 
 def _recipe(recipe_id, *, worktree, may_change=(), exit=(), read_only=False):
@@ -196,12 +196,13 @@ def test_the_runs_own_change_outside_its_may_change_still_fails(project, worktre
     resolution, retro, other = _two_runs(project, worktree, other_may_change=["ccpr.config.yml"])
     _edit_and_commit_rule(project)
     flow.gate_passed(resolution, project, retro)
-    (project / ".claude" / "rules" / "new.md").write_text("mine\n")
+    (project / ".ccpr-custom").mkdir()
+    (project / ".ccpr-custom" / "new.md").write_text("mine\n")
 
     outcome = _criterion(resolution, project, other)
 
     assert outcome.status == "fail"
-    assert ".claude/rules/new.md" in outcome.detail
+    assert ".ccpr-custom/new.md" in outcome.detail
 
 
 def test_a_change_outside_the_accepting_phases_may_change_is_never_recorded(project, worktree):

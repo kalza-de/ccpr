@@ -382,7 +382,7 @@ def test_the_dod_unchanged_fails_closed_when_the_worktree_run_base_is_missing(pr
     assert f"{WORKTREE}: no base recorded" in outcome.detail
 
 
-@pytest.mark.parametrize("relative_path", [".ccpr-custom/new.md", "ccpr.config.yml", ".claude/rules/new.md"])
+@pytest.mark.parametrize("relative_path", [".ccpr-custom/new.md", "ccpr.config.yml", ".claude/rules/constitution.md"])
 def test_the_default_unchanged_of_a_phase_with_a_team_fails_on_a_protected_path_in_either_tree(project, relative_path):
     resolution, state = _start(project, team=["senior-developer"])
     unchanged = lambda: _result(resolution, project, state.run, "unchanged")  # noqa: E731
@@ -397,6 +397,18 @@ def test_the_default_unchanged_of_a_phase_with_a_team_fails_on_a_protected_path_
 
         assert outcome.status == "fail", label
         assert f"{label}: changed since the phase began: {relative_path}" in outcome.detail
+        target.unlink()
+
+
+def test_the_default_unchanged_of_a_phase_with_a_team_passes_a_rule_change_in_either_tree(project):
+    resolution, state = _start(project, team=["senior-developer"])
+
+    for root in (project, _wt(project, state.run)):
+        target = root / ".claude" / "rules" / "new.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("a rule\n")
+
+        assert _result(resolution, project, state.run, "unchanged").status == "pass"
         target.unlink()
 
 
