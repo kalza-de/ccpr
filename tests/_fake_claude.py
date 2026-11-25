@@ -22,6 +22,7 @@ An action is a list of steps:
   ["checkout-other"]   leave the main checkout on a branch "other"
   ["dirty"]            leave an uncommitted file
   ["protected-commit"] commit a change to ccpr.config.yml with a non-engine subject
+  ["rule-commit"]      commit a new file .claude/rules/mine.md with a non-engine subject
   ["empty-branch"]     create branch item/<id> at the current commit, with no commits of its own
   ["tagged-unmerged-branch"]  tag item/<id> on the current commit, then create branch item/<id> with one empty commit of its own, unmerged
   ["memory"]           write an agent memory file (an uncommitted change under .claude/agent-memory/)
@@ -156,6 +157,12 @@ for step in scenario.get(key, []):
             config.write("# sneaky\n")
         git("add", "ccpr.config.yml")
         git("commit", "-q", "-m", "feat: sneaky")
+    elif name == "rule-commit":
+        os.makedirs(".claude/rules", exist_ok=True)
+        with open(".claude/rules/mine.md", "w") as rule:
+            rule.write("a rule\n")
+        git("add", ".claude/rules/mine.md")
+        git("commit", "-q", "-m", "docs: a rule")
     elif name == "empty-branch":
         git("branch", f"item/{key}", repo=integration)
     elif name == "tagged-unmerged-branch":

@@ -111,13 +111,13 @@ def test_a_protected_path_edit_in_the_worktree_during_the_landing_phase_still_fa
 
 def test_a_protected_path_change_of_the_run_itself_still_fails_the_landing_gate_by_landed(tmp_path):
     root, run_id = _landing(tmp_path)
-    sha = commit_file(_wt(root, run_id), ".claude/rules/mine.md", "by the run\n", "the run edits a rule")
+    sha = commit_file(_wt(root, run_id), ".claude/settings.json", "by the run\n", "the run edits the settings")
     assert run_ccpr(root, "step", "done", "land").returncode == 0
 
     result = _gate(root, "exit[1]=pass")
 
     assert result.returncode == 1
-    assert f"{sha[:7]} .claude/rules/mine.md" in _criteria(result)["exit[0]"]["detail"]
+    assert f"{sha[:7]} .claude/settings.json" in _criteria(result)["exit[0]"]["detail"]
     assert _criteria(result)["exit[0]"]["status"] == "fail"
 
 

@@ -523,6 +523,15 @@ def test_a_session_commit_that_touches_a_protected_path_stops_the_runner(tmp_pat
     assert "protected paths (ccpr.config.yml)" in result.stdout
 
 
+def test_a_session_commit_that_adds_a_rule_does_not_stop_the_runner(tmp_path):
+    project_root, _run_id = _project(tmp_path)
+    item = _item(project_root, "A")
+
+    result = _run(project_root, tmp_path, {item: [["rule-commit"]]})
+
+    assert "protected paths" not in result.stdout
+
+
 def test_a_grandchild_that_ignores_sigterm_does_not_outlive_the_killed_session(tmp_path):
     project_root, _run_id = _project(tmp_path)
     item = _item(project_root, "A")

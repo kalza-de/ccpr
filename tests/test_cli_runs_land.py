@@ -180,8 +180,9 @@ def test_land_while_a_merge_is_in_progress_names_how_to_finish_or_give_it_up(tmp
     "path",
     [
         "ccpr.config.yml",
-        ".claude/rules/mine.md",
+        ".claude/rules/constitution.md",
         ".claude/settings.json",
+        ".claude/agents/x.md",
         ".ccpr-custom/phases/x.md",
         ".ccpr-state/x.yml",
         ".ccpr-state/runs/bugfix-0000.md",
@@ -200,6 +201,15 @@ def test_land_refuses_a_branch_that_changes_a_protected_path_naming_commit_and_p
     assert _head(_wt(root, run_id)) == tip
 
 
+def test_land_lets_a_change_to_a_rule_other_than_the_constitution_pass(tmp_path):
+    root, run_id = _started(tmp_path)
+    commit_file(_wt(root, run_id), ".claude/rules/mine.md", "a rule\n")
+
+    result = land(root)
+
+    assert result.returncode == 0, result.stderr
+
+
 def test_land_does_not_see_a_git_ignored_settings_local_file_in_the_worktree(tmp_path):
     root, run_id = _started(tmp_path)
     tree = _wt(root, run_id)
@@ -216,11 +226,13 @@ def test_land_does_not_see_a_git_ignored_settings_local_file_in_the_worktree(tmp
 def test_land_lists_every_protected_commit_and_path(tmp_path):
     root, run_id = _started(tmp_path)
     first = commit_file(_wt(root, run_id), "ccpr.config.yml", "a\n")
-    second = commit_file(_wt(root, run_id), ".claude/rules/x.md", "b\n")
+    second = commit_file(_wt(root, run_id), ".claude/settings.json", "b\n")
 
     result = land(root)
 
-    assert f"{second[:7]} .claude/rules/x.md, {first[:7]} ccpr.config.yml" in result.stderr  # newest first, as git logs
+    assert (
+        f"{second[:7]} .claude/settings.json, {first[:7]} ccpr.config.yml" in result.stderr
+    )  # newest first, as git logs
     assert "reset --keep" not in result.stderr  # no merge commit among them
 
 
@@ -510,23 +522,23 @@ def _move(tree, source, target, message="move it"):
 
 
 def test_land_refuses_a_rename_out_of_a_protected_directory_naming_the_old_path(tmp_path):
-    root, run_id = _started_with_file(tmp_path, ".claude/rules/a.md")
-    sha = _move(_wt(root, run_id), ".claude/rules/a.md", "docs/a.md")
+    root, run_id = _started_with_file(tmp_path, ".claude/agents/a.md")
+    sha = _move(_wt(root, run_id), ".claude/agents/a.md", "docs/a.md")
 
     result = land(root)
 
     assert result.returncode == 1
-    assert f"{sha[:7]} .claude/rules/a.md" in result.stderr
+    assert f"{sha[:7]} .claude/agents/a.md" in result.stderr
 
 
 def test_land_refuses_a_rename_into_a_protected_directory_naming_the_new_path(tmp_path):
     root, run_id = _started_with_file(tmp_path, "docs/a.md")
-    sha = _move(_wt(root, run_id), "docs/a.md", ".claude/rules/a.md")
+    sha = _move(_wt(root, run_id), "docs/a.md", ".claude/agents/a.md")
 
     result = land(root)
 
     assert result.returncode == 1
-    assert f"{sha[:7]} .claude/rules/a.md" in result.stderr
+    assert f"{sha[:7]} .claude/agents/a.md" in result.stderr
 
 
 def test_land_refuses_a_commit_with_an_engine_subject_on_the_run_branch(tmp_path):

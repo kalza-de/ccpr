@@ -38,7 +38,7 @@ from ..errors import EngineError
 from ..readrules import read_rules_for_root
 from ..saferead import UnsafeFileReadError, read_text
 from ..schema.workitem import TERMINAL_STATES
-from . import flow, gitops, itemflow, runs, session, sprintitems, stepdocs
+from . import flow, gitops, itemflow, readonly, runs, session, sprintitems, stepdocs
 from .worktrees import run_branch, run_worktree_path, worktrees_dir
 
 CLAUDE_BIN_ENV = "CCPR_CLAUDE_BIN"  # a test hook: the binary to run instead of `claude`
@@ -140,22 +140,31 @@ def check_checkouts(project_root, main_branch, sprint_worktree=None):
     return branch
 
 
-# What only a human changes (ADR 0001): a commit that is not the engine's own must not touch it.
-_PROTECTED_PREFIXES = (".ccpr-state/", ".claude/", ".ccpr-custom/")
-_PROTECTED_FILES = ("ccpr.config.yml",)
+# What only a human changes (ADR 0001): a commit that is not the engine's own must not touch it. The
+# one list of `readonly.DEFAULT_UNCHANGED_PATHS` (config, recipes, constitution), plus the engine's
+# state and everything under `.claude/` (permissions, agents, hooks) except the rules, which land in git
+# like any other file.
+_ALSO_PROTECTED_PREFIXES = (".ccpr-state/", ".claude/")
+_NOT_PROTECTED_PREFIXES = (".claude/rules/", f"{gitops.AGENT_MEMORY_DIR}/")
 _ENGINE_COMMIT_PREFIX = "chore(ccpr):"
+
+
+def _in_core_list(path):
+    return any(
+        path == entry or (entry.endswith("/") and path.startswith(entry)) for entry in readonly.DEFAULT_UNCHANGED_PATHS
+    )
 
 
 def is_protected_path(path):
     """Whether only a human changes `path` (see `protected_path_changes`)."""
-    return (path in _PROTECTED_FILES or path.startswith(_PROTECTED_PREFIXES)) and not path.startswith(
-        f"{gitops.AGENT_MEMORY_DIR}/"
-    )
+    if _in_core_list(path):
+        return True
+    return path.startswith(_ALSO_PROTECTED_PREFIXES) and not path.startswith(_NOT_PROTECTED_PREFIXES)
 
 
 def protected_path_changes(project_root, base, head="HEAD", *, skip_engine_commits=True):
-    """`[(sha, path)]` of protected paths (`.ccpr-state/`, `.claude/`, `.ccpr-custom/`,
-    `ccpr.config.yml`; not the agents' memory under
+    """`[(sha, path)]` of protected paths (`.ccpr-state/`, `.ccpr-custom/`, `ccpr.config.yml`, the
+    constitution and `.claude/` except the other rules and the agents' memory under
     `.claude/agent-memory/`) changed in `base..head` by any commit, merged-in ones included. An engine
     commit (`chore(ccpr): ...`) is skipped unless `skip_engine_commits` is false, which is for a range
     the engine never commits in.
