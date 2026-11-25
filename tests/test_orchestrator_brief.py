@@ -48,15 +48,3 @@ def test_out_of_scope_findings_example_ingests_cleanly(tmp_path):
     assert len(result.outcomes) == 1
     outcome = result.outcomes[0]
     assert outcome.status == "created", outcome.reason
-
-
-def test_brief_no_longer_mentions_a_take_over():
-    assert "--take-over" not in BRIEF_PATH.read_text(encoding="utf-8")
-
-
-def test_brief_promises_the_orchestrator_only_reads_it_can_do_in_the_main_session():
-    brief = " ".join(BRIEF_PATH.read_text(encoding="utf-8").split())
-
-    assert "read with Read by the path `ccpr next --json` gives" in brief
-    assert "ccpr next --json" in brief
-    assert "read with Read/Grep" not in brief

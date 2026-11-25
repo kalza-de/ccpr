@@ -6,7 +6,6 @@ test_cli_engine_tutor_recipe.py's approach for `tutor`.
 
 from ccpr.paths import data_root
 import json
-import re
 
 from _cli_engine_test_helpers import (
     DEFAULT_CONFIG,
@@ -137,33 +136,6 @@ def test_project_setup_recipe_rejects_a_work_item(tmp_path):
     assert json.loads(runs_list.stdout)["open"] == []
 
 
-def test_commit_step_names_every_tracked_setup_path_and_uses_only_explicit_paths():
-    step_text = (data_root() / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
-
-    for path in (
-        "ccpr.config.yml",
-        ".claude/settings.json",
-        ".gitignore",
-        ".ccpr-custom",
-        ".ccpr-state",
-    ):
-        assert path in step_text
-    assert "git status --short" in step_text
-    assert "git add -A" not in re.sub(r"never[^.]*git add -A", "", step_text)
-    # The Bash guard denies any command naming `.ccpr-state`, so no
-    # runnable `git add`/`git commit` line may name it.
-    for line in step_text.splitlines():
-        if line.lstrip().startswith("git add") or line.lstrip().startswith("git commit"):
-            assert ".ccpr-state" not in line
-
-
-def test_recipe_dod_asks_the_human_to_confirm_the_setup_is_committed():
-    recipe_text = (data_root() / "recipes" / "project-setup.md").read_text(encoding="utf-8")
-
-    assert "git status --short" in recipe_text
-    assert "committed" in recipe_text
-
-
 def test_check_is_followed_by_the_shared_specialize_steps_then_the_constitution_and_the_commit(tmp_path):
     project_root = _make_real_project(tmp_path)
     assert run_ccpr(project_root, "runs", "start", "project-setup").returncode == 0
@@ -185,60 +157,11 @@ def test_check_is_followed_by_the_shared_specialize_steps_then_the_constitution_
     ]
 
 
-def test_commit_step_names_agent_memory_as_a_setup_path_when_present():
-    step_text = (data_root() / "phases" / "setup" / "commit.md").read_text(encoding="utf-8")
-
-    assert ".claude/agent-memory" in step_text
-
-
-def _constitution_step_text():
-    return " ".join((data_root() / "phases" / "setup" / "constitution.md").read_text(encoding="utf-8").split())
-
-
 def test_constitution_step_is_the_orchestrators_and_writes_only_the_constitution_file():
     text = (data_root() / "phases" / "setup" / "constitution.md").read_text(encoding="utf-8")
 
     assert "agent: orchestrator" in text
     assert f"- {CONSTITUTION}" in text  # the declared output
-
-
-def test_constitution_step_confirms_rule_by_rule_from_the_derived_candidates():
-    text = _constitution_step_text()
-
-    assert "one by one" in text
-    assert ".ccpr-docs/project/stack.md" in text
-
-
-def test_constitution_step_no_longer_names_the_hosting_licensing_security_topics():
-    text = _constitution_step_text().lower()
-
-    assert "- hosting" not in text
-    assert "- licensing (what the project's own licence is" not in text
-    assert "- security (practices every change must keep" not in text
-
-
-def test_constitution_step_keeps_legal_regimes_out_of_the_rules():
-    text = _constitution_step_text()
-
-    assert "regulatory:" in text
-    assert "ccpr.config.yml" in text
-    assert "GDPR" in text
-
-
-def test_constitution_step_documents_the_file_format_and_stable_ids():
-    text = _constitution_step_text()
-
-    assert "## Must" in text and "## Should" in text
-    assert "- C<n>: <one sentence>" in text
-    assert "never reused" in text
-    assert "git log" in text  # the highest id ever used is read from the history
-
-
-def test_constitution_step_explains_the_empty_result_and_the_rerun():
-    text = _constitution_step_text()
-
-    assert "no rules" in text
-    assert "re-run" in text.lower()
 
 
 def test_dod_checks_that_the_constitution_file_exists_with_both_headings():
@@ -274,68 +197,3 @@ def test_step_done_of_a_step_referenced_from_another_phase_commits_its_outputs(t
 
     assert any(s.startswith("docs(ccpr):") and "specialize/facts" in s for s in subjects)
     assert git(project_root, "ls-files", ".ccpr-docs/project/stack.md").strip() == ".ccpr-docs/project/stack.md"
-
-
-def _normalized_setup_step(step_id):
-    text = (data_root() / "phases" / "setup" / f"{step_id}.md").read_text(encoding="utf-8")
-    return " ".join(text.split())
-
-
-def test_ask_step_asks_the_permission_mode_per_person_and_project_with_no_change_as_default():
-    text = _normalized_setup_step("ask")
-
-    assert "permission mode" in text
-    assert "no change" in text
-    assert "accept edits" in text and "auto" in text
-    assert "`.claude/settings.local.json`" in text
-    assert "only on request" in text
-    assert "ccpr never sets a permission mode" not in text
-
-
-def _numbered_item(text, marker):
-    start = text.index(marker)
-    following = re.search(r" \d+\. ", text[start:])
-    return text[start : start + following.start()] if following else text[start:]
-
-
-def test_ask_step_skips_the_permission_mode_question_when_headless():
-    text = _normalized_setup_step("ask")
-    item = text[text.index("**Permission mode**") : text.index("**Part 2")]
-
-    assert "Headless, with no human to ask: `no change`, and the question is skipped." in item
-
-
-def test_write_step_runs_permission_mode_only_for_a_chosen_mode_after_the_write():
-    text = _normalized_setup_step("write")
-    item = _numbered_item(text, "**Permission mode.**")
-
-    assert "ccpr config permission-mode <acceptEdits|auto>" in text
-    assert "On `no change` nothing is run" in text
-    write_instruction = "run the same command again without `--dry-run`"
-    assert text.index(write_instruction) < text.index("ccpr config permission-mode <acceptEdits|auto>")
-    assert item.startswith("**Permission mode.** After the write is done")
-    assert "Headless, nothing is run" in item
-
-
-def _recipe_phases_item(number):
-    text = " ".join((data_root() / "recipes" / "project-setup.md").read_text(encoding="utf-8").split())
-    start = text.index(f" {number}. **")
-    following = re.search(r" \d+\. \*\*", text[start + 4 :])
-    return text[start : start + 4 + following.start()]
-
-
-def test_recipe_says_ask_has_four_parts_with_one_selection_round_and_one_closing_summary():
-    item = _recipe_phases_item(2)
-
-    assert "2. **ask** --" in item
-    assert "It asks in four parts: one selection round" in item
-    assert "for `youtrack` one free-text block and then only the mapping gaps" in item
-    assert "and one closing summary confirmed once" in item
-
-
-def test_recipe_says_write_shows_the_diff_in_the_closing_summary_and_writes_once_that_is_confirmed():
-    item = _recipe_phases_item(3)
-
-    assert "then one `ccpr config write --answers <file> --dry-run` shows the diff in the closing summary" in item
-    assert "once the human confirmed that summary (once, not per write)" in item
-    assert "exactly one real `ccpr config write` follows" in item

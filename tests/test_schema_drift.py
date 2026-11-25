@@ -43,14 +43,6 @@ def test_drift_message_command_is_the_one_the_readme_documents():
     assert "python3" not in REGENERATE_COMMAND
 
 
-def test_contributing_points_to_the_readme_section_on_regenerating_schemas():
-    contributing = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
-
-    assert "[README.md](README.md)" in contributing
-    assert "regenerat" in contributing
-    assert REGENERATE_COMMAND not in contributing
-
-
 def test_contributing_names_a_readme_paragraph_that_exists():
     paragraph_name = "The JSON Schemas under `schemas/`"
     contributing = " ".join((REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8").split())

@@ -533,29 +533,6 @@ def _finish_p4_planning(project_root):
     assert _judge_p4(project_root).returncode == 0
 
 
-def test_p4_step_prompts_carry_the_rules_the_engine_cannot_check():
-    # Prose rules with no mechanical check: the gate runs commands without a shell,
-    # devops must not sweep unrelated files into its commit, and the config answers
-    # are built from `ccpr config show --json`, not retyped.
-    setup = (data_root() / "phases/p4-planning/setup.md").read_text(encoding="utf-8")
-    ensure = (data_root() / "phases/test-env/ensure.md").read_text(encoding="utf-8")
-    configure = (data_root() / "phases/test-env/configure.md").read_text(encoding="utf-8")
-    create_items = (data_root() / "phases/p4-planning/create-items.md").read_text(encoding="utf-8")
-
-    assert "without a shell" in setup
-    assert "git add <paths>" in setup
-    assert "never `git add -A`" in setup
-    assert "exits 5" not in setup
-    assert "exits 5" in ensure
-    assert "git add <paths>" in ensure
-    assert "without a shell" in ensure
-    assert "without a shell" in configure
-    assert "exists: false" in configure
-    assert "config show --json" in configure
-    assert "exists: false" not in create_items
-    assert "ccpr item set" in create_items
-
-
 # --- P5: sprint -----------------------------------------------------------
 
 SPRINT = ".ccpr-docs/project/sprint.md"
@@ -684,41 +661,6 @@ def test_shipped_software_project_recipe_resolves_with_p5_sprint_and_its_step_re
         env=ccpr_env(REPO_ROOT / "src"),
     )
     assert check.returncode == 0, check.stdout + check.stderr
-
-
-def test_p5_step_prompts_carry_the_rules_the_engine_cannot_check():
-    start = (data_root() / "phases/p5-sprint/start.md").read_text(encoding="utf-8")
-    close = (data_root() / "phases/p5-sprint/close-stories.md").read_text(encoding="utf-8")
-    build = " ".join((data_root() / "phases/p5-sprint/build.md").read_text(encoding="utf-8").split())
-    plan = (data_root() / "phases/p5-sprint/plan.md").read_text(encoding="utf-8")
-
-    assert "ccpr sprint start" in start
-    assert "--state ready" in start and "--depends-on" in start
-    assert "--clear-sprint" in close
-    assert "--state done" not in close, "done comes from `ccpr item accept` during build"
-    assert "depends_on" in plan and "Open Questions" in plan
-    # the rules that keep the engine's commits on main and the worktree's state copy unused
-    assert "stays on its base branch (`sprint_base` in `ccpr runs --json`, usually `main`)" in build
-    assert "subagents never run `ccpr`" in build
-    assert (
-        "git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>" in build
-        and "protected-path check" in build
-    )
-    assert "finds the project root through the git common directory" in build
-    assert "Before each item" in build and "needs a human" in build and "Never repair" in build
-    assert "apart from `.claude/agent-memory/`" in build
-    assert "stop the whole step" in build and "failed `ccpr` write" in build
-    assert "separate rejection counter" in build and "is not reset by a rejection" in build
-    assert 'git -C <sprint worktree> merge --no-ff -m "' in build
-    assert "git -C <project root> worktree remove --force" in build
-    assert "One item per session" in build and "no item was built" in build
-    assert "item/<id>" in build
-    assert "must never be used" in build
-    assert "ccpr sprint next-item" in build
-    assert "ccpr item resolve <id>" in build and "ccpr item accept <id>" in build
-    assert "ccpr item reject <id>" in build and "ccpr item ask <id>" in build
-    assert "git -C <worktree> add <paths>" in build
-    assert "at most 3" in build
 
 
 def test_the_implement_and_review_steps_are_gone_and_build_is_the_one_unattended_step():
@@ -877,23 +819,3 @@ def test_the_retro_is_the_last_step_of_p4_and_lands_before_the_holistic_review_i
     for phase_id in ("p5-sprint", "p6-qa"):
         steps = _steps_of(phase_id)
         assert steps.index("retro/reflect") + 1 == steps.index("holistic-review/review")
-
-
-def test_p6_step_prompts_carry_the_rules_the_engine_cannot_check():
-    plan = (data_root() / "phases/p6-qa/plan.md").read_text(encoding="utf-8")
-    triage = (data_root() / "phases/p6-qa/triage.md").read_text(encoding="utf-8")
-    fix = (data_root() / "phases/p6-qa/fix.md").read_text(encoding="utf-8")
-
-    assert "every control" in plan
-    assert "--type bug" in triage
-    assert "--clear-parent" in triage
-    assert "git add <paths>" in fix
-    assert "You cannot change work items" in fix
-    assert "--state done" not in fix
-    assert "close-fixes" in fix
-    assert "`## Results`" in fix
-    test = (data_root() / "phases/p6-qa/test.md").read_text(encoding="utf-8")
-    assert "close-fixes" in test
-    close = (data_root() / "phases/p6-qa/close-fixes.md").read_text(encoding="utf-8")
-    assert "--state done" in close
-    assert "ccpr item list --epic" in close

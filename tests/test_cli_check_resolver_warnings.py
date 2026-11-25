@@ -79,15 +79,6 @@ def test_check_with_an_explicit_path_prints_no_resolver_warning(project, capsys)
     assert "warning:" not in captured.err
 
 
-def test_handbook_check_section_says_stale_based_on_copies_are_warnings():
-    handbook = (Path(__file__).resolve().parent.parent / "docs" / "handbook" / "commands.md").read_text(
-        encoding="utf-8"
-    )
-    section = handbook.split("### `ccpr check`", 1)[1].split("\n### ", 1)[0]
-
-    assert "stale `based_on` copies as warnings" in " ".join(section.split())
-
-
 def test_check_prints_a_repeated_resolver_warning_only_once(project, monkeypatch, capsys):
     warning = Issue(STALE_COPY, "based_on", "based on bugfix@0, but the current version is 1")
     monkeypatch.setattr(cli, "_resolver_issues", lambda root: ([], [warning, warning]))

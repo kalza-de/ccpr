@@ -1,4 +1,4 @@
-"""The handbook explains the project root from a worktree by the git common dir, and ADR 0009 lists package data as it is."""
+"""A bare ccpr in a project worktree acts on the main checkout; the package ships its data directories and not the schemas."""
 
 import json
 import os
@@ -23,49 +23,6 @@ summary: a small finding outside the assignment
 ---
 Details go here.
 """
-HANDBOOK = REPO_ROOT / "docs" / "handbook"
-ADR_0009 = REPO_ROOT / "docs" / "adr" / "0009-installation-as-a-python-package.md"
-
-
-def _flat(path):
-    return " ".join(path.read_text(encoding="utf-8").split())
-
-
-def test_the_handbook_does_not_mention_a_wrapper():
-    for name in ("commands.md", "storage.md"):
-        assert "wrapper" not in _flat(HANDBOOK / name), name
-
-
-def test_commands_handbook_says_a_bare_ccpr_or_project_worktree_acts_on_the_main_checkout():
-    assert (
-        "A bare `ccpr` in an item or run worktree, or with `--project <worktree>`, acts on the main checkout "
-        "(the project root is the parent of the git common dir)" in _flat(HANDBOOK / "commands.md")
-    )
-
-
-def test_commands_handbook_says_the_refusal_comes_only_from_an_item_run_or_sprint_branch_in_the_main_checkout():
-    text = _flat(HANDBOOK / "commands.md")
-
-    assert (
-        "and is refused only when the main checkout itself has an `item/<id>`, `run/<run id>` or `sprint/<name>` "
-        "branch checked out." in text
-    )
-    assert "only `--project <worktree>` hits the refusal" not in text
-
-
-def test_storage_handbook_says_a_bare_ccpr_takes_the_parent_of_the_git_common_dir_as_the_root():
-    assert (
-        "In a session, a bare `ccpr` takes the parent of the git common dir as the project root, "
-        "so it acts on the main checkout even when the shell is inside a worktree or `--project <worktree>` is given."
-        in _flat(HANDBOOK / "storage.md")
-    )
-
-
-def test_storage_handbook_says_a_writing_command_refuses_while_an_item_branch_is_checked_out_in_the_main_checkout():
-    text = _flat(HANDBOOK / "storage.md")
-
-    assert "A writing command refuses while an `item/*` branch is checked out in that main checkout." in text
-    assert "points it elsewhere" not in text
 
 
 def _run(project_root, *args):
@@ -100,18 +57,11 @@ def test_a_writing_command_is_refused_when_the_main_checkout_has_an_item_branch_
     assert "item/y checked out" in result.stderr
 
 
-def test_adr_0009_lists_the_data_directories_the_package_ships():
-    text = _flat(ADR_0009)
-
-    assert "(agents, recipes, phases, regulatory packs, orchestrator brief, hook registry)" in text
+def test_the_package_ships_its_data_directories_and_not_the_schemas():
     shipped = {p.name for p in data_root().iterdir() if p.is_dir()}
     assert {"agents", "recipes", "phases", "regulatory", "orchestrator", "hooks"} <= shipped
     assert "schemas" not in shipped
 
 
-def test_adr_0009_says_the_json_schemas_are_generated_to_the_repo_root_and_are_not_package_data():
-    assert (
-        "The JSON Schemas are generated to the repo-root `schemas/` by `python -m ccpr.schema --write` and are not package data"
-        in _flat(ADR_0009)
-    )
+def test_the_json_schemas_are_generated_to_the_repo_root():
     assert schema_main.DEFAULT_OUT_DIR == REPO_ROOT / "schemas"

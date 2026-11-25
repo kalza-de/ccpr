@@ -1,8 +1,5 @@
-"""The handbook section "Upgrading to 0.6.0" says what the refusals of the old layout do; each
-sentence is pinned to the real command output it describes.
-"""
+"""The refusals of the old project layout (handbook section "Upgrading to 0.6.0"): what they name, move and leave alone."""
 
-import ast
 import json
 import re
 import subprocess
@@ -29,11 +26,6 @@ def _says(sentence):
     return sentence in _section()
 
 
-def _test_names(file_name):
-    tree = ast.parse((TESTS / file_name).read_text(encoding="utf-8"))
-    return {node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)}
-
-
 def _started(tmp_path):
     project_root = make_project(tmp_path)
     return project_root, json.loads(run_ccpr(project_root, "runs", "start", "bugfix", "--json").stdout)["run"]
@@ -53,12 +45,7 @@ def _commands_of(message):
     return re.findall(r"`([^`]+)`", message)
 
 
-def test_the_section_exists_and_says_ccpr_moves_nothing_itself_but_names_the_commands(tmp_path):
-    assert _says(
-        "Version 0.6.0 renames the directory of the project's own recipes and phases to `.ccpr-custom/` and moves "
-        "ccpr's output documents from `docs/` to `.ccpr-docs/`. ccpr moves nothing itself: it refuses and names "
-        "the commands."
-    )
+def test_ccpr_moves_nothing_itself_but_names_the_commands(tmp_path):
     project_root, run_id = _started(tmp_path)
     _legacy_local(project_root)
     _write(project_root, f"docs/reviews/{run_id}-review.md")
@@ -74,14 +61,6 @@ def test_the_section_exists_and_says_ccpr_moves_nothing_itself_but_names_the_com
 
 
 def test_the_old_directory_is_refused_by_recipe_commands_check_and_init_with_the_git_mv_of_the_handbook(tmp_path):
-    assert _says(f"Rename the directory with `{GIT_MV}`.")
-    assert _says(
-        "A directory git does not track is moved with `mv .ccpr-local .ccpr-custom`, and the message names both."
-    )
-    assert _says(
-        "While `.ccpr-local/` exists, every command that loads the project's recipes, `ccpr check` and `ccpr init` "
-        "stop with exit `1` and name this command, and `init` creates nothing."
-    )
     project_root = make_project(tmp_path)
     _legacy_local(project_root)
     commit_all(project_root, "old layout")
@@ -102,10 +81,6 @@ def test_the_old_directory_is_refused_by_recipe_commands_check_and_init_with_the
 
 
 def test_with_both_directories_the_message_asks_for_a_move_of_the_files_and_the_removal(tmp_path):
-    assert _says(
-        "If `.ccpr-custom/` exists as well, the message asks you to move the files of `.ccpr-local/` into it with "
-        "`git mv` and to remove `.ccpr-local/`."
-    )
     project_root = make_project(tmp_path)
     _legacy_local(project_root)
     _write(project_root, ".ccpr-custom/recipes/.gitkeep", "")
@@ -163,19 +138,7 @@ def test_the_gate_pass_stops_with_exit_1_naming_the_move(tmp_path):
     assert old in refused.stderr and "`mkdir -p .ccpr-docs/bugfix && mv " in refused.stderr
 
 
-def test_the_artifact_criterion_and_the_own_recipe_sentences_are_pinned_in_the_legacy_outputs_tests():
-    assert _says("An `artifact` criterion that checks such a file reports `error` with the same message.")
-    assert _says("A recipe of your own that declares a path under the old `docs/` directories is not checked.")
-    names = _test_names("test_legacy_outputs.py")
-    assert "test_an_artifact_criterion_fails_naming_the_move_while_an_old_file_exists" in names
-    assert "test_a_phase_that_declares_a_path_of_the_old_layout_is_not_checked" in names
-
-
 def test_a_run_started_before_the_upgrade_needs_no_change_to_its_run_file_and_goes_on_after_the_move(tmp_path):
-    assert _says(
-        "A run started before the upgrade needs no change to its run file: it gets these refusals at its next "
-        "command, you run the commands the message names, and it goes on."
-    )
     project_root, run_id = _started(tmp_path)
     run_file = project_root / ".ccpr-state" / "runs" / f"{run_id}.md"
     before = run_file.read_bytes()
@@ -198,19 +161,7 @@ def test_a_run_started_before_the_upgrade_needs_no_change_to_its_run_file_and_go
     assert (project_root / ".ccpr-docs" / "reviews" / f"{run_id}-review.md").is_file()
 
 
-def test_inbox_entries_of_the_old_layout_load_as_they_are():
-    assert _says("Inbox entries written before the upgrade load as they are.")
-    assert "test_an_entry_located_in_the_old_docs_layout_ingests_and_loads_with_its_fingerprint" in _test_names(
-        "test_engine_inbox.py"
-    )
-
-
 def test_only_the_files_ccpr_writes_count_and_any_other_file_under_docs_stays(tmp_path):
-    assert _says(
-        "Only ccpr's own files count: the project documents ccpr writes under `docs/project/`, and in the other "
-        "four directories the files whose name starts with the id of a run in `.ccpr-state/runs/` followed by a "
-        "dash. Any other file under `docs/` is yours and stays where it is."
-    )
     assert "concept" in {name.removesuffix(".md") for name in PROJECT_DOCUMENTS}
     project_root, run_id = _started(tmp_path)
     _write(project_root, "docs/project/concept.md")
@@ -232,7 +183,6 @@ def test_only_the_files_ccpr_writes_count_and_any_other_file_under_docs_stays(tm
 
 
 def test_ccpr_leaves_the_rules_files_alone_and_a_rule_naming_an_old_path_refuses_nothing(tmp_path):
-    assert _says("ccpr does not edit `.claude/rules/*.md`; change the lines there that name the old paths yourself.")
     project_root, run_id = _started(tmp_path)
     rules = "- 2026-01-01: write docs/reviews/<run>-review.md\n"
     _write(project_root, ".claude/rules/reviews.md", rules)

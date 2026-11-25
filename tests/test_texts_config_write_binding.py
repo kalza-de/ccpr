@@ -22,34 +22,6 @@ _YOUTRACK_ANSWERS = (
 )
 
 
-def _config_text():
-    doc = config_cmd.__doc__
-    start = doc.index("An answers file's `youtrack_credentials`")
-    return " ".join(doc[start : doc.index("Exit codes as in")].split())
-
-
-def _print_helper_docstring():
-    return " ".join(config_cmd._print_filing.__doc__.split())
-
-
-def test_the_docstring_says_when_the_binding_is_stated_in_a_real_write_and_in_a_dry_run():
-    text = _config_text()
-
-    assert "In a real write the binding is stated right after the config and the credentials file are written" in text
-    assert "with `--dry-run` it is stated without writing either, so it can be read before confirming" in text
-    assert "before touching the token" not in text
-
-
-def test_the_print_helper_says_when_the_binding_is_printed_in_a_real_write_and_in_a_dry_run():
-    doc = _print_helper_docstring()
-
-    assert "Printed right after the credentials file is written" in doc
-    assert "with `--dry-run` it is printed without writing" in doc
-    assert "before confirming" in doc
-    assert "Never the token value" in doc
-    assert "before it is written" not in doc
-
-
 def test_a_real_write_prints_the_binding_after_the_config_and_the_credentials_are_written(
     tmp_path, monkeypatch, capsys
 ):

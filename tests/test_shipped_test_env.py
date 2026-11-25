@@ -1,7 +1,6 @@
 """The shared `test-env` steps and the phases and recipes that use them: the
 structure that makes P4 and the bugfix `fix` phase check for a test environment
-before they need one. What the step documents say is pinned in
-`test_texts_test_env.py`.
+before they need one.
 """
 
 import pytest

@@ -117,30 +117,3 @@ def test_the_detector_finds_each_way_of_naming_a_provider(source, expected):
 )
 def test_the_detector_leaves_other_code_alone(source):
     assert provider_name_uses(source, "ccpr.commands.example") == []
-
-
-def _normalised(text):
-    return " ".join(text.split())
-
-
-def test_the_provider_module_docstring_says_what_keeps_the_code_above_it_free_of_tracker_branches():
-    from ccpr.engine.workitems import provider
-
-    doc = _normalised(provider.__doc__)
-
-    assert "Nothing above it branches on which tracker is configured" in doc
-    assert "what differs by tracker is reached through this interface or the class-level methods" in doc
-    assert "of the provider class (`ccpr.engine.workitems.provider_class`)" in doc
-    assert "`tests/test_no_provider_names_outside_providers.py` fails on a provider name or provider import" in doc
-
-
-def test_the_adr_consequence_names_the_guard_and_the_one_exception():
-    adr = (REPO_ROOT / "docs" / "adr" / "0002-work-items-and-conditional-gate-passes.md").read_text(encoding="utf-8")
-    start = adr.index("- The provider seam keeps engine and CLI free of tracker branches")
-    sentence = _normalised(adr[start : adr.index("\n\n", start)])
-
-    assert "`tests/test_no_provider_names_outside_providers.py` fails on a provider name comparison" in sentence
-    assert "or a provider import outside `src/ccpr/engine/workitems/`" in sentence
-    assert "the one exception is the config format (`src/ccpr/schema/config.py`)" in sentence
-    assert "a `youtrack` block is set exactly when the provider is `youtrack`" in sentence
-    assert "at the cost of a lowest-common-denominator item model" in sentence

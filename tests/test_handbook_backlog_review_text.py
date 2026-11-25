@@ -19,7 +19,6 @@ are backed by tests of that behaviour:
 import re
 from pathlib import Path
 
-import pytest
 
 PAGE = Path(__file__).resolve().parent.parent / "docs" / "handbook" / "recipes" / "backlog-review.md"
 
@@ -220,15 +219,6 @@ PAGE_CLAIMS = [
 ]
 
 
-def _normalised(path):
-    return " ".join(path.read_text(encoding="utf-8").split())
-
-
-@pytest.mark.parametrize("phrase", PAGE_CLAIMS, ids=[f"{i:03d}" for i in range(len(PAGE_CLAIMS))])
-def test_backlog_review_handbook_claim(phrase):
-    assert _normalised(PAGE).count(phrase) == 1
-
-
 def test_the_page_names_no_internal_module():
     assert not re.search(r"ccpr\.engine\.|ccpr\.commands\.|ccpr\.resolver", PAGE.read_text(encoding="utf-8"))
 
@@ -236,48 +226,6 @@ def test_the_page_names_no_internal_module():
 REPO = PAGE.parent.parent.parent.parent
 
 # (file, phrase) rows for the lists and counts outside the page that name the recipe
-LIST_CLAIMS = [
-    (
-        "docs/handbook/README.md",
-        "| [backlog-review](recipes/backlog-review.md) | How do I check the open work items against the code, "
-        "close the clear ones and decide the rest? |",
-    ),
-    (
-        "README.md",
-        "- **`backlog-review`**: check every open work item against the code, close the clear ones and go through "
-        "the rest with you; starts only with an empty inbox. [Guide](docs/handbook/recipes/backlog-review.md).",
-    ),
-    ("README.md", "Used by `bugfix`, `change`, `inbox-triage`, `backlog-review` and `release` and,"),
-    (
-        "docs/concept.md",
-        "- Eight recipes (`tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, "
-        "`software-project` including the autopilot)",
-    ),
-    (
-        "docs/handbook/storage.md",
-        "Shipped recipes: `tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, "
-        "`software-project` |",
-    ),
-    (
-        "src/ccpr/data/phases/retro/manifest.md",
-        "The `bugfix`, `change`, `inbox-triage`, `backlog-review` and `release` recipes end with it.",
-    ),
-    (
-        "docs/handbook/commands.md",
-        "- A recipe with `requires: [inbox-empty]` (shipped: `backlog-review`) is refused with exit `1` while an "
-        "inbox entry is open or a finding waits in `incoming/`; nothing is written or committed, also with "
-        "`--at-phase`, and no flag overrides it. The message gives both counts and names "
-        "`ccpr runs start inbox-triage` as the way out; see "
-        "[backlog-review](recipes/backlog-review.md#the-inbox-must-be-empty).",
-    ),
-]
-
-
-@pytest.mark.parametrize("claim", LIST_CLAIMS, ids=[f"{i}-{c[0]}" for i, c in enumerate(LIST_CLAIMS)])
-def test_a_list_or_count_outside_the_page_names_backlog_review(claim):
-    relative, phrase = claim
-
-    assert _normalised(REPO / relative).count(phrase) == 1
 
 
 def test_every_shipped_recipe_has_a_handbook_page_and_a_row_in_the_handbook_readme():

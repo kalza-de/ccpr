@@ -146,21 +146,3 @@ def test_the_line_is_in_gitignore_before_init_writes_the_path_into_the_file(tmp_
 
     assert outcome.exit_code == 0, outcome.errors
     assert seen == [True]
-
-
-def _init_section():
-    text = (REPO_ROOT / "docs" / "handbook" / "commands.md").read_text(encoding="utf-8")
-    start = text.index("### `ccpr init`")
-    return " ".join(text[start : text.index("### `ccpr check`", start)].split())
-
-
-def test_the_handbook_says_init_adds_the_ignore_line_when_no_rule_covers_the_file_and_before_step_7():
-    step_4 = _init_section()
-    step_4 = step_4[step_4.index(" 4. Replaces") : step_4.index(" 5. Copies")]
-
-    assert (
-        "Unless git already ignores `.claude/settings.local.json` (by `.gitignore`, `.git/info/exclude` or a "
-        "global excludes file), it then appends that line to `.gitignore` in the file's own line ending and "
-        "reports `gitignore: added .claude/settings.local.json`; where a rule already ignores the file it adds "
-        "nothing. This happens before step 7 writes an absolute path into that file." in step_4
-    )

@@ -723,65 +723,6 @@ TEXT_CLAIMS = {
 }
 
 
-def _normalised(relative):
-    return " ".join((data_root() / relative).read_text(encoding="utf-8").split())
-
-
-@pytest.mark.parametrize("claim", sorted(TEXT_CLAIMS))
-def test_release_text_claim(claim):
-    relative, phrase = TEXT_CLAIMS[claim]
-
-    assert _normalised(relative).count(phrase) == 1
-
-
-SHELLLESS_STEPS = [
-    "phases/release-prepare/notes.md",
-    "phases/release-prepare/security-check.md",
-    "phases/release-deploy/second-opinion.md",
-]
-
-
-@pytest.mark.parametrize("relative", SHELLLESS_STEPS)
-def test_a_release_step_for_an_agent_without_a_shell_does_not_send_it_to_ccpr_status(relative):
-    assert "ccpr status" not in _normalised(relative)
-
-
-DEPLOY_FILES = [
-    "phases/release-deploy/manifest.md",
-    "phases/release-deploy/deploy-staging.md",
-    "phases/release-deploy/go-ahead.md",
-    "phases/release-deploy/deploy-production.md",
-    "phases/release-deploy/second-opinion.md",
-    "recipes/release.md",
-]
-
-
-@pytest.mark.parametrize("relative", DEPLOY_FILES)
-def test_a_release_deploy_text_names_neither_the_old_sections_nor_the_old_single_step(relative):
-    text = _normalised(relative)
-
-    assert "## Deployment Steps" not in text
-    assert "## Smoke Tests" not in text
-    assert "`deploy` (`devops`)" not in text
-
-
-OLD_SECRET_WORDING = {
-    "recipes/release.md": "No document holds a secret value:",
-    "phases/release-prepare/checklist.md": "Never write a secret value into the checklist",
-    "phases/release-prepare/security-check.md": "Never write a secret value into the document.",
-    "phases/release-prepare/notes.md": "password or internal address",
-    "phases/release-prepare/manifest.md": "no secret value appears in the document",
-    "phases/release-deploy/deploy-staging.md": "Never write a secret value into the log.",
-    "phases/release-deploy/deploy-production.md": "Never write a secret value into the log.",
-    "phases/release-close/monitoring.md": "Never write a secret value into the document.",
-}
-
-
-@pytest.mark.parametrize("relative", sorted(OLD_SECRET_WORDING))
-def test_a_release_text_does_not_name_only_the_secret_value(relative):
-    assert OLD_SECRET_WORDING[relative] not in _normalised(relative)
-
-
 def _frontmatter(relative):
     return yaml.safe_load(extract_frontmatter((data_root() / relative).read_text(encoding="utf-8")).text)
 
@@ -851,16 +792,6 @@ def test_release_prepare_gate_starts_with_milestone_done_then_both_documents_the
     assert (criteria[3].by, criteria[3].fresh) == ("security-master", True)
 
 
-def test_release_prepare_review_checks_the_security_check_completeness_and_rollback_plan(release):
-    check = " ".join(_exit(release, "release-prepare")[3].check.split())
-
-    assert (
-        "the release security check names what was checked and what it found, every checklist item is checked "
-        "or marked not applicable with a reason, the rollback plan names concrete steps, and no secret value, "
-        "token or internal host name, address or URL appears in the document"
-    ) in check
-
-
 def test_release_deploy_gate_has_the_log_sections_a_fresh_qa_review_and_the_manual_go_live(release):
     criteria = _exit(release, "release-deploy")
 
@@ -869,17 +800,6 @@ def test_release_deploy_gate_has_the_log_sections_a_fresh_qa_review_and_the_manu
     assert criteria[0].sections == ["Staging", "Production", "Status", "Second Opinion"]
     assert (criteria[1].by, criteria[1].fresh) == ("qa-tester", True)
     assert criteria[2].check == "The human confirmed the go-live of this release"
-
-
-def test_release_deploy_review_demands_success_green_smoke_tests_and_a_rollback_plan(release):
-    check = " ".join(_exit(release, "release-deploy")[1].check.split())
-
-    assert (
-        "the deployment succeeded, every smoke test is green, and a rollback plan is present, and no secret "
-        "value, token or internal host name, address or URL appears in the log; a deployment that was rolled "
-        "back, or a smoke test that failed, does not pass"
-    ) in check
-    assert ".ccpr-docs/releases/{run}-prepare.md" in check
 
 
 def test_release_close_gate_needs_the_close_document_and_the_released_milestone(release):

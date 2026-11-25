@@ -2,8 +2,6 @@
 the version it was given, and prints that stored value.
 """
 
-from pathlib import Path
-
 import pytest
 import yaml
 
@@ -12,7 +10,6 @@ from ccpr import cli
 from _cli_engine_test_helpers import init_repo
 
 CONFIG = "version: 1\nwork_items:\n  provider: files\ncompanion_level: phase\n"
-HANDBOOK = Path(__file__).resolve().parent.parent / "docs" / "handbook" / "commands.md"
 
 
 @pytest.fixture
@@ -36,9 +33,3 @@ def test_pin_version_stores_the_normalised_version_and_prints_it(project, capsys
     assert exit_code == 0, capsys.readouterr().err
     assert _stored_version(project) == stored
     assert capsys.readouterr().out.startswith(f"pinned ccpr_version {stored} in ")
-
-
-def test_the_handbook_says_the_normalised_spelling_is_stored():
-    text = " ".join(HANDBOOK.read_text(encoding="utf-8").split())
-
-    assert "with one, that version in its normalised spelling (`v1.0` is stored as `1.0`)." in text

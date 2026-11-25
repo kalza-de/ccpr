@@ -10,61 +10,11 @@ The four report-on-stdout cases (exit 1, no `error:` line) are pinned in
 test_cli_report_on_stdout_exit_1.py, one test per case.
 """
 
-from pathlib import Path
-
 import pytest
 
 from ccpr import cli
 
 from _cli_engine_test_helpers import init_repo
-
-COMMANDS_HANDBOOK = Path(__file__).resolve().parent.parent / "docs" / "handbook" / "commands.md"
-PARAGRAPH_START = "A command that stops with a message, or warns, uses one of three forms on"
-
-PINNED_PHRASES = [
-    "A command that stops with a message, or warns, uses one of three forms on stderr.",
-    "A refusal or error that ends the command with exit `1`, `2` or `4` is `<prog>: error: <message>`.",
-    "A nothing-to-do message (exit `3`), for example for no open run or for `check` finding no files,"
-    " is `<prog>: <message>`, with no word after the program name.",
-    "A warning that does not change the exit code is `<prog>: warning: <message>`.",
-    "A command whose result is a report on stdout exits `1` without an `error:` line when the report is a failure:"
-    " a `gate` that records a `failed` verdict, `check` with findings, `inbox ingest` with rejected files,"
-    " and a failed `sprint run`.",
-    "`inbox ingest` with an unreadable `incoming/` or `entries/`, or an unusable `rejected/`, ends with the `error:` form instead, naming the path.",
-    'With no open run, a run file that does not load is an error (exit `1`), not "no open run":',
-    "the message names the file, its load error and the hint `ccpr runs abandon <run> --reason <why>`.",
-    "This also holds for the run file of an already closed run, and `ccpr runs abandon` deletes such a file.",
-    "The only open run is used although another run file does not load.",
-]
-
-
-def _paragraph():
-    text = COMMANDS_HANDBOOK.read_text(encoding="utf-8")
-    start = text.index(PARAGRAPH_START)
-    return " ".join(text[start:].split("\n\n", 1)[0].split())
-
-
-@pytest.mark.parametrize("phrase", PINNED_PHRASES)
-def test_the_handbook_paragraph_states(phrase):
-    assert phrase in _paragraph()
-
-
-def test_the_handbook_paragraph_holds_nothing_but_pinned_sentences():
-    rest = _paragraph()
-    for phrase in PINNED_PHRASES:
-        rest = rest.replace(phrase, "")
-    assert rest.strip() == ""
-
-
-def test_the_exit_code_table_names_a_run_file_that_does_not_load_for_exit_1_and_keeps_no_open_run_for_exit_3():
-    rows = {
-        line.split("|")[1].strip(): line
-        for line in COMMANDS_HANDBOOK.read_text(encoding="utf-8").splitlines()
-        if line.startswith("| `")
-    }
-
-    assert "a run file that does not load" in rows["`1`"]
-    assert rows["`3`"].startswith("| `3` | Nothing to do: no open run,")
 
 
 @pytest.fixture

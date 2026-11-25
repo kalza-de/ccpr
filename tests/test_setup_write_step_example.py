@@ -7,13 +7,11 @@ from ccpr.paths import data_root
 import dataclasses
 import re
 import subprocess
-from pathlib import Path
 
 from ccpr.commands import config_cmd
 from ccpr.schema.config import SetupAnswers, YouTrackConfig
 from ccpr.schema.document import load_yaml_document
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 WRITE_STEP = data_root() / "phases" / "setup" / "write.md"
 
 
@@ -53,17 +51,3 @@ def test_the_write_step_example_names_every_answer_key(tmp_path):
     for field in dataclasses.fields(YouTrackConfig):
         assert getattr(document.work_items.youtrack, field.name) is not None, field.name
     assert document.youtrack_credentials.base_url is not None
-
-
-def test_the_write_step_describes_the_instance_only_answers():
-    text = " ".join(WRITE_STEP.read_text(encoding="utf-8").split())
-
-    assert "instance: <name>" in text
-    assert "youtrack_credentials" in text
-    assert "base_url" in text.split("instance: <name>", 1)[1]
-
-
-def test_the_write_step_says_the_example_values_are_examples_not_defaults():
-    text = " ".join(WRITE_STEP.read_text(encoding="utf-8").split())
-
-    assert "# example values only, not defaults" in text

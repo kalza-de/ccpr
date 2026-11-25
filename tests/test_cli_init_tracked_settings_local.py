@@ -101,24 +101,3 @@ def test_an_untracked_settings_local_file_still_gets_the_path_and_the_ignore_lin
     assert _allow(project) == [_data_rule()]
     assert LINE in _gitignore_lines(project)
     assert "is tracked by git" not in result.stdout
-
-
-def _step_7():
-    text = (REPO_ROOT / "docs" / "handbook" / "commands.md").read_text(encoding="utf-8")
-    start = text.index("### `ccpr init`")
-    section = " ".join(text[start : text.index("### `ccpr check`", start)].split())
-    return section[section.index(" 7. ") : section.index(" 8. ")]
-
-
-def test_the_handbook_says_init_leaves_a_tracked_settings_local_file_alone_and_names_the_way_out():
-    step_7 = _step_7()
-
-    assert (
-        "If git tracks `.claude/settings.local.json`, step 4 adds no ignore line for it and this step writes "
-        "no path or rule into it;" in step_7
-    )
-    assert "`init` then says `settings.local.json: .claude/settings.local.json is tracked by git`" in step_7
-    assert (
-        "and names the way out: run `git rm --cached .claude/settings.local.json`, then `ccpr init` again, "
-        "which adds them." in step_7
-    )

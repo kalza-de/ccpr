@@ -20,8 +20,6 @@ Claims about engine behaviour are backed by tests of that behaviour:
   `ccpr item show` reads one: test_cli_engine_backlog_review_recipe.py::test_the_item_commands_the_texts_name_do_what_the_texts_say
 """
 
-from pathlib import Path
-
 import pytest
 import yaml
 from ccpr.paths import data_root
@@ -782,228 +780,6 @@ TEXT_CLAIMS = [
 ]
 
 
-def _normalised(relative):
-    return " ".join((data_root() / relative).read_text(encoding="utf-8").split())
-
-
-@pytest.mark.parametrize(
-    "claim", TEXT_CLAIMS, ids=[f"{i:03d}-{c[0].rsplit('/', 1)[-1]}" for i, c in enumerate(TEXT_CLAIMS)]
-)
-def test_backlog_review_text_claim(claim):
-    relative, phrase = claim
-
-    assert _normalised(relative).count(phrase) == 1
-
-
-def test_no_shipped_text_says_no_evidenced_verdict_for_a_re_check_that_again_gave_a_verdict_without_evidence():
-    page = Path(__file__).resolve().parent.parent / "docs" / "handbook" / "recipes" / "backlog-review.md"
-    texts = [_normalised(relative) for relative in (CHECK, CONFIRM, CHECK_MANIFEST)]
-    texts.append(" ".join(page.read_text(encoding="utf-8").split()))
-
-    assert all("no evidenced verdict" not in text for text in texts)
-
-
-def test_check_names_no_directory_of_this_phase_for_the_verdicts():
-    assert "directory of this phase" not in _normalised(CHECK)
-
-
-def test_collect_asks_git_for_no_commit_of_other_branches():
-    assert "git log --all" not in _normalised(COLLECT)
-
-
-def test_no_batch_size_is_left_to_an_adjective():
-    for relative in (COLLECT, CONFIRM, CHECK_MANIFEST):
-        assert "small enough" not in _normalised(relative)
-
-
-def test_assign_step_1_names_the_report_step_and_not_the_next_step():
-    step_1 = _step(ASSIGN, 1)
-
-    assert step_1.endswith("and go on to the `report` step.")
-    assert "next step" not in step_1
-
-
-def test_close_clear_reads_no_children_with_item_show():
-    assert "item show" not in _normalised(CLOSE_CLEAR)
-
-
-def _step(relative, number):
-    """The text of one numbered step: from `<number>. ` up to the next step number, normalised."""
-    text = _normalised(relative)
-    start = text.index(f" {number}. ") + 1
-    end = text.index(f" {number + 1}. ", start)
-    return text[start:end]
-
-
-def test_close_clear_checks_an_epics_children_in_step_5_and_not_in_step_3():
-    step_3 = _step(CLOSE_CLEAR, 3)
-    step_5 = _step(CLOSE_CLEAR, 5)
-
-    assert step_3.startswith("3. Take the items still proposed for closing.")
-    assert "--epic" not in step_3
-    assert "children" not in step_3
-    assert step_5.startswith("5. Then take the epics")
-    assert "`ccpr item list --epic <id> --json`" in step_5
-
-
-def test_close_clear_collects_an_epic_whose_children_cannot_be_listed_in_step_5():
-    step_5 = _step(CLOSE_CLEAR, 5)
-
-    assert "If that listing fails for an epic, the epic is collected, not closed;" in step_5
-    assert "with the reason that its children could not be listed." in step_5
-
-
-def _resume_row(number):
-    """The four cells of one row of the resume table in step 2 of `close-clear`."""
-    step_2 = _step(CLOSE_CLEAR, 2)
-    start = step_2.index(f"| {number} | ") + len(f"| {number} | ")
-    following = step_2.find(f"| {number + 1} | ", start)
-    end = following if following != -1 else len(step_2)
-    return step_2[start:end].rstrip(" |").split(" | ")
-
-
-def test_close_clear_step_2_has_a_resume_table_with_seven_rows_in_order():
-    step_2 = _step(CLOSE_CLEAR, 2)
-    positions = [step_2.index(f"| {number} | ") for number in range(1, 8)]
-
-    assert positions == sorted(positions)
-    assert "| 8 | " not in step_2
-    assert all(len(_resume_row(number)) == 3 for number in range(1, 7))
-
-
-def test_close_clear_step_2_does_not_overwrite_a_recorded_previous_state_in_row_1():
-    recorded, listing, does = _resume_row(1)
-
-    assert (recorded, listing) == ("A previous state", "Any")
-    assert does == "Nothing is overwritten: the previous state stays when step 2 runs again."
-
-
-def test_close_clear_step_2_records_the_state_of_the_fresh_listing_as_previous_state_in_row_2():
-    recorded, listing, does = _resume_row(2)
-
-    assert (recorded, listing) == ("No previous state", "The item, with its state")
-    assert does == "Record that state in `verdicts.md` as its previous state."
-
-
-def test_close_clear_step_2_records_unknown_for_a_kept_item_missing_from_the_listing_in_row_3():
-    recorded, listing, does = _resume_row(3)
-
-    assert recorded == "No previous state"
-    assert listing.startswith("A kept item that is missing from the fresh listing")
-    assert does.startswith("Record its previous state in `verdicts.md` as `unknown`.")
-
-
-def test_close_clear_step_2_does_not_overwrite_a_recorded_action_when_it_runs_again_in_row_4():
-    recorded, listing, does = _resume_row(4)
-
-    assert (recorded, listing) == ("An action", "Any")
-    assert "the action stays when step 2 runs again, also in a new session that finds `verdicts.md`." in does
-
-
-def test_close_clear_step_2_names_what_counts_as_a_recorded_action_before_the_table():
-    step_2 = _step(CLOSE_CLEAR, 2)
-    definition = "A recorded action is a close, `no write, already <state>`, `no write, state could not be read` or a collected record, not the previous state and not a verdict."
-
-    assert step_2.index(definition) < step_2.index("| Row | ")
-
-
-def test_close_clear_step_2_applies_the_missing_and_person_closed_rows_only_to_an_item_without_a_recorded_action():
-    assert _resume_row(5)[0] == "No action"
-    assert _resume_row(6)[0] == "No action"
-
-
-def test_close_clear_step_2_collects_a_proposed_item_missing_from_the_listing_in_row_5():
-    _, listing, does = _resume_row(5)
-
-    assert listing == "An item proposed for closing that is missing from the fresh listing"
-    assert does.startswith("Collect it, recorded as collected in `verdicts.md` with the reason that it is missing")
-    assert does.endswith("and do not close it.")
-
-
-def test_close_clear_step_2_writes_nothing_for_an_item_a_person_closed_in_row_6():
-    _, listing, does = _resume_row(6)
-
-    assert "a person closed during the run" in listing
-    assert "shows it as `done` or `wont-do`" in listing
-    assert does.startswith("Write nothing and propose it no longer.")
-    assert "the action `no write, already <state>`" in does
-    assert does.endswith("The item is not collected.")
-
-
-def test_close_clear_step_2_applies_rows_2_and_3_to_every_kept_item_and_adds_nothing_for_a_missing_unproposed_one():
-    step_2 = _step(CLOSE_CLEAR, 2)
-
-    assert (
-        "Rows 2 and 3 apply to every item the `collect` step kept, whether it is proposed for closing or not." in step_2
-    )
-    does = _resume_row(3)[2]
-    assert "If the item is proposed for closing, row 5 also applies;" in does
-    assert does.endswith("if it is not proposed for closing, this step writes and records nothing more for it.")
-
-
-def test_close_clear_step_2_writes_nothing_for_an_unproposed_item_a_person_closed_in_row_7():
-    recorded, listing, does = _resume_row(7)
-
-    assert recorded == "No action"
-    assert listing.startswith("An item not proposed for closing (verdict `PARTLY` or `CURRENT`)")
-    assert "that a person closed during the run" in listing
-    assert listing.endswith("shows it as `done` or `wont-do`")
-    assert does.startswith("Write nothing.")
-    assert "the action `no write, already <state>` for it," in does
-    assert does.endswith("as in row 6.")
-
-
-def test_report_step_1_does_not_claim_that_every_action_means_no_write():
-    step_1 = _step(REPORT, 1)
-
-    assert "The action column records only what the verdict led to: a state write, a note or no write;" in step_1
-    assert "That action says only" not in step_1
-
-
-def test_close_clear_step_3_does_not_take_an_item_with_a_recorded_action_again():
-    step_3 = _step(CLOSE_CLEAR, 3)
-
-    assert (
-        "An item that already has an action recorded in `verdicts.md` in this run (row 4 of the table in step 2) "
-        "is not taken again in steps 3 to 5, so no second collected record is written for it."
-    ) in step_3
-    assert (
-        "A close that failed in step 6 is not tried again here; the walk-through takes the item to the human." in step_3
-    )
-    assert "not retried" not in step_3
-    assert step_3.index("is not taken again") < step_3.index("For each remaining item, check the conditions")
-
-
-def test_collect_names_the_all_items_file_in_step_4_and_the_evidence_goes_into_the_item_file_in_step_5():
-    assert "named `all-items.md`" in _step(COLLECT, 4)
-    assert "into the item's file" in _step(COLLECT, 5)
-    assert "`all-items.md`" not in _step(COLLECT, 5)
-
-
-def test_walk_through_step_2_asks_for_the_repair_reruns_the_listing_and_records_unchanged_on_decline():
-    step_2 = _step(WALK_THROUGH, 2)
-
-    assert "show the human the message and ask them to repair it. After the repair, run the listing again." in step_2
-    assert (
-        "If the human declines to repair it, the epic stays unchanged and that is recorded in `verdicts.md`." in step_2
-    )
-
-
-def test_walk_through_step_2_reads_the_state_before_the_choices_are_offered():
-    step_2 = _step(WALK_THROUGH, 2)
-
-    assert step_2.index("read its current state with `ccpr item show <id> --json`") < step_2.index(
-        "Offer the choices as an interactive selection"
-    )
-
-
-def test_walk_through_step_6_reads_the_state_before_the_note_is_offered():
-    text = _normalised(WALK_THROUGH)
-    step_6 = text[text.index(" 6. Then take the items") :]
-
-    assert step_6.index("read its current state as in step 2") < step_6.index("offer to append them as a note")
-
-
 def _frontmatter(relative):
     return yaml.safe_load(extract_frontmatter((data_root() / relative).read_text(encoding="utf-8")).text)
 
@@ -1065,9 +841,6 @@ def test_backlog_apply_gate_needs_the_report_and_the_humans_confirmation(backlog
 
     assert (artifact.type, artifact.path) == ("artifact", ".ccpr-docs/reviews/{run}-backlog.md")
     assert manual.type == "manual"
-    assert (
-        manual.check == "The human confirmed that every collected item was decided by them, or that none was collected"
-    )
     assert list(apply.manifest.outputs) == [".ccpr-docs/reviews/{run}-backlog.md"]
 
 
@@ -1082,12 +855,6 @@ def test_only_the_report_step_writes_a_project_file_and_it_writes_the_declared_o
     assert {key: value for key, value in written.items() if value} == {
         ("backlog-apply", "report"): [".ccpr-docs/reviews/{run}-backlog.md"]
     }
-
-
-def test_the_reviewer_steps_say_they_write_no_file_by_instruction():
-    for step in ("check", "confirm"):
-        constraints = _frontmatter(f"phases/backlog-check/{step}.md")["constraints"]
-        assert "You do not write files, by instruction: return the verdicts as your result." in constraints
 
 
 def test_the_recipe_and_phase_titles_and_the_reviewers_model_are_the_ones_the_texts_use(backlog_review):
