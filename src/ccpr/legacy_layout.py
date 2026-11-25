@@ -11,15 +11,6 @@ from .errors import EngineError
 
 LEGACY_LOCAL_DIR = ".ccpr-local"
 CUSTOM_DIR = ".ccpr-custom"
-EMPTY_PLACEHOLDER = f"{CUSTOM_DIR}/recipes/.gitkeep"
-
-
-def legacy_counterpart(path):
-    """The `.ccpr-local/` path a `.ccpr-custom/` path was moved from, or `None` for any other path."""
-    prefix = CUSTOM_DIR + "/"
-    if not path.startswith(prefix):
-        return None
-    return f"{LEGACY_LOCAL_DIR}/{path[len(prefix) :]}"
 
 
 class LegacyLayoutError(EngineError):

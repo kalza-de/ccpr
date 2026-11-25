@@ -18,7 +18,6 @@ from pathlib import Path
 
 import yaml
 
-from .. import legacy_layout
 from ..schema.run import ReadOnlyBaseline
 from . import gitops
 
@@ -203,28 +202,6 @@ def _blob_in_tree(project_root, tree, path):
     """The blob id of `path` in `tree`, `None` when the tree has no such file."""
     entries = gitops.run_nul(project_root, ["ls-tree", "-z", tree, "--", path], literal=True)
     return entries[0].split()[2] if entries else None
-
-
-def layout_move_ids(project_root, base, changed):
-    """The part of `changed` (`changed_path_ids()`'s result) that only follows the move of the project's
-    the old project directory to `.ccpr-custom/`: a file whose content is the base's file at the old path, and the
-    empty `.ccpr-custom/recipes/.gitkeep`. Any other change under `.ccpr-custom/` is not in the result.
-    """
-    empty_blob = None
-    moved = {}
-    for path, blob in changed.items():
-        if blob == DELETED:
-            continue
-        old_path = legacy_layout.legacy_counterpart(path)
-        if old_path is None:
-            continue
-        if _blob_in_tree(project_root, base, old_path) == blob:
-            moved[path] = blob
-        elif path == legacy_layout.EMPTY_PLACEHOLDER:
-            empty_blob = empty_blob or gitops.run(project_root, ["hash-object", "--stdin"], input="")
-            if blob == empty_blob:
-                moved[path] = blob
-    return moved
 
 
 def _config_mapping(text):
