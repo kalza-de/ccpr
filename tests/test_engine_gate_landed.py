@@ -431,27 +431,27 @@ def test_landed_checks_the_checked_out_branch_before_a_merge_in_progress(project
 
 
 def test_landed_fails_for_a_rename_out_of_a_protected_directory_naming_the_old_path(project):
-    _commit(project, ".claude/rules/a.md", "kept\n", "a rule")
+    _commit(project, ".claude/agents/a.md", "kept\n", "a rule")
     result, state = _landed_run(project)
     tree = _wt(project, state.run)
     (tree / "docs").mkdir()
-    git(tree, "mv", ".claude/rules/a.md", "docs/a.md")
+    git(tree, "mv", ".claude/agents/a.md", "docs/a.md")
     git(tree, "commit", "-q", "-m", "move it out")
     sha = git(tree, "rev-parse", "HEAD").strip()
 
-    assert f"{sha[:7]} .claude/rules/a.md" in result().detail
+    assert f"{sha[:7]} .claude/agents/a.md" in result().detail
 
 
 def test_landed_fails_for_a_rename_into_a_protected_directory_naming_the_new_path(project):
     _commit(project, "docs/a.md", "kept\n", "a doc")
     result, state = _landed_run(project)
     tree = _wt(project, state.run)
-    (tree / ".claude" / "rules").mkdir(parents=True)
-    git(tree, "mv", "docs/a.md", ".claude/rules/a.md")
+    (tree / ".claude" / "agents").mkdir(parents=True)
+    git(tree, "mv", "docs/a.md", ".claude/agents/a.md")
     git(tree, "commit", "-q", "-m", "move it in")
     sha = git(tree, "rev-parse", "HEAD").strip()
 
-    assert f"{sha[:7]} .claude/rules/a.md" in result().detail
+    assert f"{sha[:7]} .claude/agents/a.md" in result().detail
 
 
 def test_landed_fails_for_a_change_under_the_runs_directory_of_the_state_and_ignores_an_ignored_settings_local_file(
