@@ -1529,10 +1529,11 @@ ccpr item list [--epic <id>] [--milestone <name>] [--sprint <name>]
                [--state <state>] [--json]
 ```
 
-`show` prints one item including `depends on:`. `list` combines its filters
+`show` prints one item including `depends on:` and, when the tracker has one, `assignee:`. `list` combines its filters
 (`--epic`: items whose parent is that epic) and prints `N item(s)` and one line
-per item with type, state, priority and whatever of parent, milestone, sprint
-and depends-on is set. Read-only.
+per item with type, state, priority and whatever of parent, milestone, sprint,
+depends-on and assignee is set. `--json` adds a top-level `assignee` key
+(`null` when unassigned). Read-only.
 
 ### `ccpr item set`
 

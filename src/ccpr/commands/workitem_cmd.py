@@ -58,7 +58,7 @@ def _setup(args):
 
 
 def _item_to_dict(item):
-    return {"fields": dataclasses.asdict(item.fields), "body": item.body}
+    return {"fields": dataclasses.asdict(item.fields), "body": item.body, "assignee": item.assignee}
 
 
 def _print_item(item):
@@ -74,6 +74,8 @@ def _print_item(item):
         print(f"  milestone: {sanitize_for_terminal(fields.milestone)}")
     if fields.sprint:
         print(f"  sprint: {sanitize_for_terminal(fields.sprint)}")
+    if item.assignee:
+        print(f"  assignee: {sanitize_for_terminal(item.assignee)}")
     if fields.depends_on:
         print(f"  depends on: {', '.join(sanitize_for_terminal(dep) for dep in fields.depends_on)}")
     if fields.source:
@@ -95,6 +97,8 @@ def _print_item_summary_line(item):
         extra.append(f"sprint={sanitize_for_terminal(fields.sprint)}")
     if fields.depends_on:
         extra.append(f"depends-on={','.join(sanitize_for_terminal(dep) for dep in fields.depends_on)}")
+    if item.assignee:
+        extra.append(f"assignee={sanitize_for_terminal(item.assignee)}")
     suffix = f" ({', '.join(extra)})" if extra else ""
     title = sanitize_for_terminal(fields.title)
     print(f"{sanitize_for_terminal(fields.id)} [{fields.type}/{fields.state}/{fields.priority}] {title}{suffix}")

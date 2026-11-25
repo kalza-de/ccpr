@@ -5,14 +5,17 @@ in-process against `--project <tmp_path>`, mirroring
 these commands never touch a run.
 """
 
+import dataclasses
 import json
 import os
 import sys
 
 import pytest
 
+from _claiming_test_helpers import AssigneeProvider
 from _sprint_test_helpers import add_sprint
 from ccpr.commands import workitem_cmd
+from ccpr.engine import workitems
 
 from _cli_engine_test_helpers import init_repo
 
@@ -1373,3 +1376,91 @@ def test_item_list_under_the_youtrack_provider_fails_and_names_the_unreadable_is
     captured = capsys.readouterr()
     assert "'TEST-900'" in captured.err
     assert cause in captured.err
+
+
+# ------------------------------------------------- assignee in item show/list (IC-396)
+
+
+class _ListingAssigneeProvider(AssigneeProvider):
+    """The shared double only applies assignees in `get_item`; `list_items` needs them too."""
+
+    def list_items(self, **filters):
+        return [
+            dataclasses.replace(item, assignee=self.assignees.get(item.fields.id))
+            for item in super().list_items(**filters)
+        ]
+
+
+@pytest.fixture
+def tracker(project, monkeypatch):
+    provider = _ListingAssigneeProvider(project)
+    monkeypatch.setattr(workitems, "get_provider", lambda project_root, config, **_: provider)
+    return provider
+
+
+def _add_tracked_item(tracker, *, assignee=None):
+    item_id = tracker.create_item(title="an item", type="bug", priority="medium").fields.id
+    if assignee is not None:
+        tracker.assignees[item_id] = assignee
+    return item_id
+
+
+def test_item_show_prints_the_assignee_when_set(project, tracker, capsys):
+    item_id = _add_tracked_item(tracker, assignee="jdoe")
+
+    assert run_item(project, "show", item_id) == 0
+
+    assert "  assignee: jdoe\n" in capsys.readouterr().out
+
+
+def test_item_show_prints_nothing_about_assignee_when_unassigned(project, capsys):
+    run_item(project, "add", "--title", "an item", "--type", "bug", "--priority", "medium", "--json")
+    item_id = json.loads(capsys.readouterr().out)["fields"]["id"]
+
+    assert run_item(project, "show", item_id) == 0
+
+    assert "assignee" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("assignee", ["jdoe", None])
+def test_item_show_json_carries_assignee_key(project, tracker, capsys, assignee):
+    item_id = _add_tracked_item(tracker, assignee=assignee)
+
+    assert run_item(project, "show", item_id, "--json") == 0
+
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["assignee"] == assignee
+
+
+def test_item_list_json_carries_assignee_key(project, tracker, capsys):
+    assigned = _add_tracked_item(tracker, assignee="jdoe")
+    unassigned = _add_tracked_item(tracker)
+
+    assert run_item(project, "list", "--json") == 0
+
+    by_id = {entry["fields"]["id"]: entry for entry in json.loads(capsys.readouterr().out)}
+    assert by_id[assigned]["assignee"] == "jdoe"
+    assert by_id[unassigned]["assignee"] is None
+
+
+def test_item_list_summary_line_shows_assignee_when_set(project, tracker, capsys):
+    assigned = _add_tracked_item(tracker, assignee="jdoe")
+    unassigned = _add_tracked_item(tracker)
+
+    assert run_item(project, "list") == 0
+
+    lines = {line.split()[0]: line for line in capsys.readouterr().out.splitlines()[1:]}
+    assert "assignee=jdoe" in lines[assigned]
+    assert "assignee" not in lines[unassigned]
+
+
+@pytest.mark.parametrize("subcommand", ["show", "list"])
+def test_item_show_and_list_sanitize_a_hostile_assignee(project, tracker, capsys, subcommand):
+    item_id = _add_tracked_item(tracker, assignee="evil\x1b[31mred")
+    args = [item_id] if subcommand == "show" else []
+
+    assert run_item(project, subcommand, *args) == 0
+
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert "assignee" in out
