@@ -111,7 +111,9 @@ before the content bases existed falls back to the commit it records
 - **Scope:** the difference between that tree and the working tree now,
   including new untracked files under the paths and changes committed since.
 - **Default paths** for every phase that has subagents: `.ccpr-local/`,
-  `ccpr.config.yml`, `.claude/rules/**`.
+  `ccpr.config.yml`, `.claude/rules/**`. *Since 25.11.2026 (IC-395) the list
+  is `.ccpr-custom/`, `ccpr.config.yml` and `.claude/rules/constitution.md`;
+  see the addendum at the end.*
 - **Exceptions are declared by the phase in its manifest (`may_change`).**
   `project-setup` writes the config and the constitution, `retro` writes
   instincts into `.claude/rules/`; such phases name the paths they may change.
@@ -195,3 +197,34 @@ the project lands in git, where it is visible and repairable.
 - **Claude Code sandboxing for Bash.** Postponed: new prerequisites (on Linux
   bubblewrap and socat) and an open question about worktrees. Reconsidered
   when the runner's allow-list no longer suffices.
+
+## Addendum 25.11.2026 (IC-395): one list, protected only what sets the measure
+
+**Principle.** Protected is only what sets the measure of a run (config,
+recipes, the constitution, the permissions) or holds engine data. Everything
+else an agent changes lands in git, where the diff shows it and git reverts it
+(constitution C6). A later exception to the protection is measured against
+this.
+
+**One list.** The gate's default `unchanged` criterion protects
+`.ccpr-custom/`, `ccpr.config.yml` and `.claude/rules/constitution.md`
+(`readonly.DEFAULT_UNCHANGED_PATHS`); the other files under `.claude/rules/`
+are no longer part of it. `ccpr runs land` and the sprint runner's check after
+each item start from the same list and add the engine state `.ccpr-state/` and
+everything under `.claude/` (permissions in `settings.json`, agents, hooks)
+except `.claude/rules/**`; the agents' memory stays exempt as before. A run
+branch that adds or changes a rule other than the constitution lands, one that
+changes the constitution, the settings, an agent, `.ccpr-state/`,
+`.ccpr-custom/` or the config is refused.
+
+**Removed filter.** The filter of IC-390, which let the move of
+`.ccpr-local/` to `.ccpr-custom/` pass the default `unchanged` criterion, is
+gone, with its helpers. From the version with IC-395 on, move that layout only
+with no run open: close an open run first (no minimum version).
+The filters of IC-366 (a path another run's passed gate accepted), IC-392
+(`ccpr.config.yml` changed only in `ccpr_version`) and `merged_from` (what the
+landing merge brings in) stay.
+
+**`may_change`.** The `may_change: .claude/rules/**` of `retro`, `p5-sprint`
+and `p6-qa` (and of `inbox-sight` and `p4-planning`) stays. It now only
+exempts the constitution, as in practice before; it protects nothing else.

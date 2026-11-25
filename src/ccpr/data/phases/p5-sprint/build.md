@@ -149,7 +149,8 @@ the item would be picked again in the same state.
    per criterion.
    - Accepted: first the protected-path check: `git -C <sprint worktree> diff --name-only refs/heads/<sprint-branch>...refs/heads/item/<id>`
      must list nothing under `.ccpr-state/`, `.claude/` or `.ccpr-custom/`
-     (`.claude/agent-memory/` is no protected path: the agents write it), and
+     (`.claude/agent-memory/` is no protected path: the agents write it; nor
+     is a rule under `.claude/rules/` other than `constitution.md`), and
      not `ccpr.config.yml`. If it
      does, do not merge: ask (step 8) and stop with this item; a human decides.
      Phrase the question as "the branch touches protected paths; see

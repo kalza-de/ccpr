@@ -242,7 +242,7 @@ authors:
   DoD criterion uses `run_base`): modified, deleted and new untracked files
   all count, and a failure names them. Every phase with a non-empty effective
   team gets it implicitly over `.ccpr-custom/`, `ccpr.config.yml` and
-  `.claude/rules/**`; a phase that legitimately writes one of them lists it
+  `.claude/rules/constitution.md`; a phase that legitimately writes one of them lists it
   under `may_change:` in its manifest. A `read_only` phase is the same check
   over the whole project. Files ignored by git are invisible to the check, so
   a project that git-ignores e.g. `.ccpr-custom/` gets no protection for it.

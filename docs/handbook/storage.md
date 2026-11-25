@@ -161,7 +161,7 @@ else you staged stays staged):
 | `.ccpr-custom/recipes/`, `.ccpr-custom/phases/<id>/` | The project's own recipes and phases | You and the main session (a change by a phase with subagents fails the gate criterion `unchanged`) | You. Despite the name this is committed project content. `init` creates `.ccpr-custom/recipes/.gitkeep` but does not commit it. |
 | `.claude/settings.json` | Hook registrations and ccpr's permission rules (`deny`, `ask`, `allow`), merged next to the project's own settings | `ccpr init` (idempotent). The `Edit(.claude/settings.json)` deny rule blocks edits in every session, the main session included. | You. `init` does not commit it. |
 | `.claude/rules/constitution.md` | The project's rules: `## Must` and `## Should`, one rule per bullet with a stable id | The main session, after you confirmed each rule | The engine, as a declared output of the `constitution` step |
-| `.claude/rules/<topic>.md` | Other rules for the orchestrator, for example from a retro | The main session | The main session, by explicit path |
+| `.claude/rules/<topic>.md` | Other rules for the orchestrator, for example from a retro. Not protected: a change lands in git like any other file (only the constitution is protected) | The main session | The main session, by explicit path |
 | `.claude/agent-memory/<agent>/MEMORY.md` | An agent's project memory. `specialize` inserts a delimited block of stack rules at the top on first write and replaces it in place on a re-run; the rest belongs to the agent and the retro. | The agent itself (asked to write only its own directory) or the main session | The main session, by explicit path: `specialize/apply` in the architecture phase of `software-project`, `retro` (one commit per instinct) and `close-stories`; in a `project-setup` run the `commit` step, with the setup commit |
 | `.ccpr-docs/project/*.md`, `.ccpr-docs/reviews/*.md`, `.ccpr-docs/retros/*.md` | Recipe documents: discovery, concept, architecture, plan, review and retro reports; in the sprint phase also `.ccpr-docs/project/sprint.md` | Agents and the main session | The engine, as declared outputs. Exception: during the sprint build the main session commits `sprint.md` itself after each item (`docs: sprint record for <id>`). |
 | Item build output | Code and tests for one item on branch `item/<id>` | `senior-developer`, in the item worktree | The developer on the item branch. The main session merges with `git merge --no-ff -m "<type>: <title> (<id>)"`. |
@@ -303,7 +303,7 @@ Context hooks never block. Who may run which `ccpr` command is in
 `.claude/settings.local.json` of the project and nowhere else.
 
 Everything else in the project is not blocked by a hook. A change to
-`.ccpr-custom/`, `ccpr.config.yml` or `.claude/rules/**` by a phase with
+`.ccpr-custom/`, `ccpr.config.yml` or `.claude/rules/constitution.md` by a phase with
 subagents is caught by the gate criterion `unchanged`; a run file that differs
 from `HEAD` only warns when it is read. Which role may run which `ccpr` command,
 and that nothing writes to `.git/`, are requests in the agent and step texts.

@@ -750,7 +750,8 @@ git is busy in the main checkout.
 - A run without a worktree, such as one started before its recipe set `worktree: true`, has nothing to land: the
   command exits `0`, changes nothing and prints `nothing to land: run <run id> has no worktree`; `--json` prints
   `merged` false, with `worktree`, `branch` and `integration_branch` set to `null`.
-- The branch diff may change nothing under `.ccpr-state/`, under `.claude/` apart from `.claude/agent-memory/`, under
+- The branch diff may change nothing under `.ccpr-state/`, under `.claude/` apart from `.claude/agent-memory/` and
+  `.claude/rules/` (the constitution `.claude/rules/constitution.md` stays protected), under
   `.ccpr-custom/` and not `ccpr.config.yml`, neither in a commit (a subject `chore(ccpr): ...` is no excuse, because the
   engine never commits on a run branch; a rename lists both its old and its new path) nor in the resolution of a merge;
   the message lists each `<short sha> <path>`. The check runs again after the merge, and a resolution that touches a
@@ -980,14 +981,14 @@ close, the worktree is still cleaned up and the error says what was done to the 
 #### The default `unchanged` check and `may_change`
 
 A phase with a non-empty effective team gets an `unchanged` criterion
-implicitly over `.ccpr-custom/`, `ccpr.config.yml` and `.claude/rules/**`
+implicitly over `.ccpr-custom/`, `ccpr.config.yml` and `.claude/rules/constitution.md`
 (a `read_only` phase is the same check over the whole project). A phase that
 legitimately writes one of them lists it under `may_change:` in its
 `manifest.md`:
 
 ```yaml
 may_change:
-  - .claude/rules/**
+  - .claude/rules/constitution.md
 ```
 
 - Entries are project-relative git pathspecs, excluded from the default

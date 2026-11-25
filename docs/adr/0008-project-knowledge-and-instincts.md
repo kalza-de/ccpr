@@ -58,7 +58,7 @@ instinct the human decided on follows the same rules and commit form
 (`phases/inbox-sight/transfer.md`).
 
 **Write protection.** *Superseded by [ADR 0010](0010-wall-check-request.md): the state guard that covered `.claude/agent-memory/**` and
-`.claude/rules/**` ([0001](0001-write-protection-layers.md)) is gone. The gate criterion `unchanged` flags a change to `.claude/rules/**` outside a phase that declares it in `may_change` (`retro` does), and agent memory is a request.* The reflect step adds its own:
+`.claude/rules/**` ([0001](0001-write-protection-layers.md)) is gone. The gate criterion `unchanged` flags a change to `.claude/rules/**` outside a phase that declares it in `may_change` (`retro` does), and agent memory is a request. Since 25.11.2026 (IC-395) only the constitution is protected among the rules; see the addendum at the end.* The reflect step adds its own:
 no writing into the managed stack block or any other file of a memory
 directory, and no writing `.claude/rules/constitution.md` (only the human
 changes the constitution).
@@ -117,3 +117,15 @@ requirements stay Python and git ([README](../../README.md), Requirements).
   [0001](0001-write-protection-layers.md)) is gone ([ADR 0010](0010-wall-check-request.md)).
 - An instinct that is wrong or too narrow is caught only when a human reads
   the retro list or a later run revokes it.
+
+## Addendum 25.11.2026 (IC-395): rules are no longer protected paths
+
+Protected is only what sets the measure of a run or holds engine data;
+everything else an agent changes lands in git, where the diff shows it and git
+reverts it (constitution C6). Among `.claude/rules/**` that is the
+constitution alone: the default `unchanged` criterion, `ccpr runs land` and the
+sprint runner no longer stop on an instinct or another rule file. The
+`may_change: .claude/rules/**` of `retro` and the other phases stays and now
+only exempts the constitution. The one list, and the removed IC-390 filter with
+what a project must do before moving its layout, are in the addendum of
+[ADR 0010](0010-wall-check-request.md).
