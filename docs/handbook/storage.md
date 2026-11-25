@@ -311,7 +311,8 @@ and that nothing writes to `.git/`, are requests in the agent and step texts.
 ### Item worktrees
 
 The build step tells the main session not to merge a branch that touches
-`.ccpr-state/`, `.claude/` (except `.claude/agent-memory/`), `.ccpr-custom/`,
+`.ccpr-state/`, `.claude/` (except `.claude/agent-memory/` and a rule under
+`.claude/rules/` other than `constitution.md`), `.ccpr-custom/`,
 `ccpr.config.yml`, and to ask a human instead. The
 sprint runner stops if a commit that is not an engine commit
 (`chore(ccpr): ...`) changed any of those paths. Agent memory is exempt and
@@ -403,7 +404,7 @@ Rename the directory with `git mv .ccpr-local .ccpr-custom`. A directory git doe
 
 The output documents of the directories `project`, `reviews`, `retros`, `bugfix` and `releases` move to `.ccpr-docs/<dir>/`. `ccpr step done` and the gate stop with exit `1` while one of them is still under `docs/`; the message lists the files and gives one command per directory, for example `mkdir -p .ccpr-docs/reviews && git mv docs/reviews/<run id>-review.md .ccpr-docs/reviews/`, with `mv` instead of `git mv` for a file git does not track. An `artifact` criterion that checks such a file reports `error` with the same message. A recipe of your own that declares a path under the old `docs/` directories is not checked.
 
-A run started before the upgrade needs no change to its run file: it gets these refusals at its next command, you run the commands the message names, and it goes on. Inbox entries written before the upgrade load as they are.
+The move of the output documents does not touch a protected path, so a run open during that move still goes on. The move of `.ccpr-local/` does not work that way: while it exists every command that loads the project, also `ccpr runs abandon`, refuses, and after the move an open run's next gate fails the default `unchanged` criterion, because the moved files under `.ccpr-custom/` count as a change. If the project still has `.ccpr-local/`, close its open runs with the ccpr version you have before you install this one; if a run is still open, end it with `ccpr runs abandon` after the move. Inbox entries written before the upgrade load as they are.
 
 Only ccpr's own files count: the project documents ccpr writes under `docs/project/`, and in the other four directories the files whose name starts with the id of a run in `.ccpr-state/runs/` followed by a dash. Any other file under `docs/` is yours and stays where it is.
 

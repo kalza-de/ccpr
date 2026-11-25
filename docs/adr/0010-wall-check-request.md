@@ -220,7 +220,7 @@ changes the constitution, the settings, an agent, `.ccpr-state/`,
 **Removed filter.** The filter of IC-390, which let the move of
 `.ccpr-local/` to `.ccpr-custom/` pass the default `unchanged` criterion, is
 gone, with its helpers. From the version with IC-395 on, move that layout only
-with no run open: close an open run first (no minimum version).
+with no run open: close open runs with the old version before installing; otherwise end them with `ccpr runs abandon` after the move (no minimum version).
 The filters of IC-366 (a path another run's passed gate accepted), IC-392
 (`ccpr.config.yml` changed only in `ccpr_version`) and `merged_from` (what the
 landing merge brings in) stay.
