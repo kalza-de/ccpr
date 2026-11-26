@@ -184,7 +184,8 @@ configuration questions (that is the `project-setup` recipe). In order:
    `.gitmodules`. Any finding stops `init` with exit `1` before step 3, so
    nothing is created in the project (a `git init` from step 1 is the only
    possible exception); it names each entry and the manual procedure (remove the entries
-   and the submodule by hand, then run `init` again). A file it cannot read or
+   and the submodule by hand, then run `init` again; see
+   [Migrating from the submodule installation](#migrating-from-the-submodule-installation)). A file it cannot read or
    parse yields no finding here. Then an existing `ccpr.config.yml` is checked;
    see the paragraph after this list.
 3. Creates `.ccpr-custom/recipes/`, `.ccpr-state/runs/` and
@@ -257,6 +258,37 @@ conflict.
 Exit: `0` ok, `1` a step or the self-test failed, `2` no project root. Only the
 `.ccpr-state` scaffolding is committed; `.claude/settings.json`, `.gitignore`,
 `.gitattributes` and `.ccpr-custom/` are left for you.
+
+### Migrating from the submodule installation
+
+For a project that has ccpr as a `.ccpr` submodule. Do it in a terminal,
+with no Claude session running in the project, and in this order:
+
+1. Close or abandon every open run.
+2. Install the package ([README](../../README.md#install)) and check `ccpr --version`.
+3. Remove the old hook entries (commands that point into `.ccpr/hooks/`) and
+   the `Bash(.ccpr/bin/ccpr ...)` permission rules from
+   `.claude/settings.json`. Commit.
+4. Only then remove the submodule, and commit:
+
+   ```sh
+   git submodule deinit -f .ccpr
+   git rm -f .ccpr
+   rm -rf .git/modules/.ccpr
+   ```
+
+5. `ccpr init`, review `git diff .claude/settings.json`, then
+   `ccpr config pin-version` (human), and commit.
+
+Never the other way round: with the submodule gone and the old hook entries
+still in place, every hook command fails and blocks each prompt. `ccpr init`
+also stops while any of these entries is left
+([`ccpr init`](#ccpr-init), step 2).
+
+If a session is already locked up that way, start it once with
+`claude --settings '{"disableAllHooks": true}'` and repair the settings
+file. This switches off the team guard too: use it only to repair. Without
+a session, edit `.claude/settings.json` in a terminal.
 
 ### `ccpr check`
 

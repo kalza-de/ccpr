@@ -68,37 +68,6 @@ Install the new tag with the same `uv tool install` command, then run
 `ccpr init` and, as a human, `ccpr config pin-version`. What happens to open
 runs: [Updating ccpr](docs/handbook/commands.md#updating-ccpr).
 
-### Migrating from the submodule installation
-
-For a project that has ccpr as a `.ccpr` submodule. Do it in a terminal,
-with no Claude session running in the project, and in this order:
-
-1. Close or abandon every open run.
-2. Install the package (above) and check `ccpr --version`.
-3. Remove the old hook entries (commands that point into `.ccpr/hooks/`) and
-   the `Bash(.ccpr/bin/ccpr ...)` permission rules from
-   `.claude/settings.json`. Commit.
-4. Only then remove the submodule, and commit:
-
-   ```sh
-   git submodule deinit -f .ccpr
-   git rm -f .ccpr
-   rm -rf .git/modules/.ccpr
-   ```
-
-5. `ccpr init`, review `git diff .claude/settings.json`, then
-   `ccpr config pin-version` (human), and commit.
-
-Never the other way round: with the submodule gone and the old hook entries
-still in place, every hook command fails and blocks each prompt. `ccpr init`
-also stops while any of these entries is left
-([`ccpr init`](docs/handbook/commands.md#ccpr-init), step 2).
-
-If a session is already locked up that way, start it once with
-`claude --settings '{"disableAllHooks": true}'` and repair the settings
-file. This switches off the team guard too: use it only to repair. Without
-a session, edit `.claude/settings.json` in a terminal.
-
 ## Starting a session
 
 Plain `claude` works as before. `ccpr start [claude-args...]`

@@ -16,7 +16,7 @@ Three steps for a new project:
    installed `ccpr` must be on the `PATH` of every Claude Code launch. See
    "Install" in the [repository README](../../README.md#install) and
    [`ccpr init`](commands.md#ccpr-init). Coming from the submodule: the
-   [migration](../../README.md#migrating-from-the-submodule-installation).
+   [migration](commands.md#migrating-from-the-submodule-installation).
 2. **Configure.** Start a run of the `project-setup` recipe. It writes
    `ccpr.config.yml`, records the stack and writes the project's rules with
    you: [project-setup](recipes/project-setup.md).
