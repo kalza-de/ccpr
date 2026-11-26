@@ -122,6 +122,7 @@ def _archive_entries(sdist, below=""):
 def test_sdist_contains_only_the_allowlisted_top_level_entries(sdist):
     assert _archive_entries(sdist) == {
         ".gitignore",
+        "LICENSE",
         "PKG-INFO",
         "pyproject.toml",
         "README.md",
@@ -130,6 +131,21 @@ def test_sdist_contains_only_the_allowlisted_top_level_entries(sdist):
         "docs",
     }
     assert _archive_entries(sdist, "docs") == {"adr", "handbook", "concept.md"}
+
+
+def _wheel_metadata(wheel):
+    archive = zipfile.ZipFile(wheel)
+    dist_info = next(name.split("/")[0] for name in archive.namelist() if name.endswith(".dist-info/METADATA"))
+    return archive, dist_info, archive.read(f"{dist_info}/METADATA").decode("utf-8")
+
+
+def test_wheel_ships_the_licence_and_declares_it_in_the_metadata(wheel):
+    archive, dist_info, metadata = _wheel_metadata(wheel)
+
+    assert f"{dist_info}/licenses/LICENSE" in archive.namelist()
+    assert archive.read(f"{dist_info}/licenses/LICENSE").decode("utf-8").startswith("MIT License")
+    assert "License-Expression: MIT" in metadata.splitlines()
+    assert "License-File: LICENSE" in metadata.splitlines()
 
 
 def test_wheel_contains_the_orchestrator_brief_and_the_hook_registry(wheel):
