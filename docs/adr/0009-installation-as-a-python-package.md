@@ -234,7 +234,7 @@ virtual environment.
   instance owns the ccpr version; operators update `ccpr_version` in the
   project configs when they update the instance.
 
-## Addendum 26.11.2026 (IC-400)
+## Addendum 26.11.2026 (IC-400, IC-402)
 
 - **Minimum Python version (replaces "Python 3.10 or newer" under
   Decision).** The minimum is now Python 3.12. Reason: Python 3.10 has had
@@ -242,3 +242,7 @@ virtual environment.
   October 2028. `uv tool install` fetches a matching interpreter, so
   installing with uv is unaffected; a system Python 3.11 (for example on
   Debian 12) is no longer enough.
+- **Install source (replaces the example lines under Decision).** ccpr is
+  published from the public GitHub repository and installed from a git tag:
+  `uv tool install "git+https://github.com/jonase47/ccpr@<tag>"`. It is not on
+  PyPI; publishing there would be its own decision (IC-402, IC-376).
