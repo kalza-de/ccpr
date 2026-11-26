@@ -230,6 +230,6 @@ virtual environment.
   `.ccpr/bin/ccpr` prefix was dropped before K3. Since IC-192 and IC-198 the
   ask rules also cover `config pin-version` and `config permission-mode`
   (five rules in all).
-- **Autonomous operation (Kalza).** The instance owns the ccpr version;
-  operators update `ccpr_version` in the project configs when they update
-  the instance.
+- **Autonomous operation (an instance that runs ccpr on its own).** The
+  instance owns the ccpr version; operators update `ccpr_version` in the
+  project configs when they update the instance.
