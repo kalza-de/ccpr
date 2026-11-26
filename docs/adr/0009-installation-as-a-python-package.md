@@ -233,3 +233,12 @@ virtual environment.
 - **Autonomous operation (an instance that runs ccpr on its own).** The
   instance owns the ccpr version; operators update `ccpr_version` in the
   project configs when they update the instance.
+
+## Addendum 26.11.2026 (IC-400)
+
+- **Minimum Python version (replaces "Python 3.10 or newer" under
+  Decision).** The minimum is now Python 3.12. Reason: Python 3.10 has had
+  no security updates since October 2026, and 3.12 is supported until about
+  October 2028. `uv tool install` fetches a matching interpreter, so
+  installing with uv is unaffected; a system Python 3.11 (for example on
+  Debian 12) is no longer enough.

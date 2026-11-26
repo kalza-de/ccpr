@@ -330,9 +330,9 @@ def _fingerprint(normalized):
 
 def _parse_iso8601(timestamp):
     """`datetime.fromisoformat()` accepting the `Z` UTC shorthand: native support
-    only arrived in 3.11 and this project targets >=3.10. A quoted `timestamp`
-    reaches here as text (unquoted ones are coerced by `ccpr.schema.loader`), so
-    both forms must parse alike.
+    only arrived in 3.11; the replace stays harmless on newer versions. A quoted
+    `timestamp` reaches here as text (unquoted ones are coerced by
+    `ccpr.schema.loader`), so both forms must parse alike.
     """
     return datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
 
