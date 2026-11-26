@@ -156,6 +156,12 @@ def test_wheel_metadata_carries_the_readme_as_long_description(wheel):
     assert "ccpr is a process framework for Claude Code." in metadata
 
 
+def test_wheel_metadata_requires_python_3_12_or_newer(wheel):
+    _, _, metadata = _wheel_metadata(wheel)
+
+    assert "Requires-Python: >=3.12" in metadata.splitlines()
+
+
 def test_wheel_contains_the_orchestrator_brief_and_the_hook_registry(wheel):
     names = zipfile.ZipFile(wheel).namelist()
 
