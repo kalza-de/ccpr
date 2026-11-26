@@ -735,7 +735,7 @@ installed version (checked with `uv tool install` 0.12 against a local git
 URL, `git+file://`, not against a remote):
 
 ```sh
-uv tool install "git+ssh://git@<git-host>/<org>/ccpr.git@<new-tag>"
+uv tool install "git+https://github.com/jonase47/ccpr@<new-tag>"
 ccpr --version
 ```
 

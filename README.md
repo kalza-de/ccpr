@@ -16,11 +16,11 @@ and terms: [concept](docs/concept.md). Design decisions:
 
 ## Install
 
-One install per machine, from a git tag while ccpr is not published
-(`pipx install` works the same way):
+One install per machine, from a git tag (`pipx install` works the same way).
+See [Requirements](#requirements) for supported systems and prerequisites:
 
 ```sh
-uv tool install "git+ssh://git@<git-host>/<org>/ccpr.git@<tag>"
+uv tool install "git+https://github.com/jonase47/ccpr@<tag>"
 ccpr --version
 ```
 
@@ -220,7 +220,8 @@ authors:
 
 ## Requirements
 
-- Linux or macOS (Windows is not supported)
+- macOS or Linux; Windows is not supported
+- Claude Code (the `claude` CLI), which runs the sessions and hooks ccpr drives
 - Python >= 3.12
 - PyYAML and packaging (declared in `pyproject.toml`, installed with the package)
 - git
