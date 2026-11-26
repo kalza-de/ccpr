@@ -163,7 +163,7 @@ this measurement): in headless
 `claude -p` sessions 16 of 16 cases were refused (the eight `ask` entries in
 `auto` and `manual` mode); in an
 interactive session in auto mode all 8 `ask` entries raised the permission
-prompt ([live checks](../../tools/live-checks/README.md)). Ask in the ticket with `ccpr item ask` and stop with the item.
+prompt (internal live checks). Ask in the ticket with `ccpr item ask` and stop with the item.
 
 ## Setup and validation
 
@@ -514,7 +514,7 @@ unseen. The `project-setup` recipe runs it when you ask for a mode.
   `defaultMode` in `.claude/settings.local.json`, and in auto mode the `ask`
   rule for `ccpr decide` still raised the permission prompt (checked by hand
   on 2026-11-02 on macOS with the interactive
-  [live checks](../../tools/live-checks/README.md)). The `ask` rule for
+  internal live checks). The `ask` rule for
   `ccpr config permission-mode` itself was not part of this check.
 - A missing file is created with just that key. In an existing file every
   other entry stays as it is; an existing `permissions.defaultMode` is
