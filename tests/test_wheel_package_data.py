@@ -148,6 +148,14 @@ def test_wheel_ships_the_licence_and_declares_it_in_the_metadata(wheel):
     assert "License-File: LICENSE" in metadata.splitlines()
 
 
+def test_wheel_metadata_carries_the_readme_as_long_description(wheel):
+    _, _, metadata = _wheel_metadata(wheel)
+
+    assert "Description-Content-Type: text/markdown" in metadata.splitlines()
+    assert "\n# ccpr\n" in metadata
+    assert "ccpr is a process framework for Claude Code." in metadata
+
+
 def test_wheel_contains_the_orchestrator_brief_and_the_hook_registry(wheel):
     names = zipfile.ZipFile(wheel).namelist()
 
