@@ -33,7 +33,7 @@ starts Claude Code: the editable install creates `.venv/bin/ccpr` (the console
 script in `pyproject.toml`), which then shadows the installed tool. The editable
 install in `.venv` below exists only so the tests run against the working
 tree. A change becomes active for sessions through a new tag, a reinstall
-and `ccpr init` in the project, see README "### Update".
+and `ccpr init` in the project, see [README](README.md#update).
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff==0.17.5
@@ -42,8 +42,16 @@ python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff==0.
 
 The ruff version is pinned: a ruff upgrade can change the format style and turn the lint gate red, so it is a deliberate commit that changes this line and `commands.setup` together.
 
-After changing a schema dataclass, regenerate the JSON Schemas as described in
-[README.md](README.md) (the paragraph "The JSON Schemas under `schemas/`").
+The JSON Schemas under `schemas/` are generated from the dataclasses in
+`src/ccpr/schema/`. After changing one, regenerate them (development
+only); `test_schema_drift.py` fails if the committed files drift:
+
+```sh
+PYTHONPATH=src .venv/bin/python -m ccpr.schema --write
+```
+
+Every hook guard needs a test module under `tests/hooks/`
+(`tests/test_hook_guard_coverage.py` enforces it).
 
 The suite runs in parallel by default (`-n auto` in `pyproject.toml`); pass
 `-n0` to run it serially, e.g. when debugging a single test. The ruff lint
