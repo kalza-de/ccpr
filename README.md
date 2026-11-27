@@ -98,4 +98,4 @@ MIT, see [LICENSE](LICENSE).
 
 ## Contributing
 
-Tests and contribution rules: [CONTRIBUTING.md](CONTRIBUTING.md).
+How to propose a change, development setup and tests: [CONTRIBUTING.md](CONTRIBUTING.md).
