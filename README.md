@@ -20,9 +20,41 @@ ccpr makes Claude Code follow a fixed process instead of improvising. A recipe (
 
 It is for developers and small teams who let Claude Code build or change real projects and want a reviewed, repeatable process.
 
-Early (0.x): interfaces change between releases. `software-project` covers P0 to P6 so far.
+Early (0.x): interfaces change between releases. `software-project` runs from discovery through QA; shipping is the separate `release` recipe, and operations after a release are not built.
 
 You talk to Claude in natural language; a small `ccpr` CLI exists for setup and as an escape hatch. Documentation: the [handbook](docs/handbook/README.md) (storage, commands, one guide per recipe), the [concept](docs/concept.md) and the [design decisions](docs/adr/README.md).
+
+## Getting started
+
+1. Install ccpr (see [Install](#install)).
+2. Run `ccpr init` in your project (it needs a git repository).
+3. Start `claude` in the project and run the `project-setup` recipe; the orchestrator offers it when there is no `ccpr.config.yml`. `ccpr start` opens `claude` with the orchestrator greeting first. Then pick a recipe for your job.
+
+## Requirements
+
+- macOS or Linux; Windows is not supported
+- Claude Code (the `claude` CLI), which runs the sessions and hooks ccpr drives
+- Python >= 3.12
+- PyYAML and packaging (declared in `pyproject.toml`, installed with the package)
+- git
+- A run starts several subagents and review judges, so it uses noticeably more tokens than a plain Claude Code session; the subagents run on Sonnet, the orchestrator on your session's model.
+
+## Install
+
+One install per machine, from a git tag:
+
+```sh
+uv tool install "git+https://github.com/kalza-de/ccpr@<tag>"
+ccpr --version
+```
+
+Then run `ccpr init` in each project and in each clone of it. It is technical setup only and safe to run again, see [`ccpr init`](docs/handbook/commands.md#ccpr-init).
+
+The installed `ccpr` must be on the `PATH` of every Claude Code launch, because the hooks that `init` registers call `ccpr hook <name>`. If `uv` put it somewhere your launcher does not see, run `uv tool update-shell` and start a new shell.
+
+### Update
+
+Install the new tag with the same `uv tool install` command, then run `ccpr init` and, as a human, `ccpr config pin-version`. What happens to open runs: [Updating ccpr](docs/handbook/commands.md#updating-ccpr).
 
 ## How it works
 
@@ -53,38 +85,7 @@ Each recipe has a guide that walks through the flow and what you decide when.
 
 ## Phases
 
-A phase is the unit a recipe is built from: its own team of subagents, steps, expected documents and an exit gate. Some phases, such as `holistic-review` and `retro`, are shared by several recipes. They and the notes for writing your own recipe or phase are in [Phases and recipe authoring](docs/handbook/phases.md); `ccpr check` validates your own recipes, see [Authoring recipes](docs/handbook/phases.md#authoring-recipes).
-
-## Getting started
-
-1. Install ccpr (see [Install](#install)).
-2. Run `ccpr init` in your project (it needs a git repository).
-3. Start `claude` in the project and run the `project-setup` recipe; the orchestrator offers it when there is no `ccpr.config.yml`. `ccpr start` opens `claude` with the orchestrator greeting first. Then pick a recipe for your job.
-
-## Requirements
-
-- macOS or Linux; Windows is not supported
-- Claude Code (the `claude` CLI), which runs the sessions and hooks ccpr drives
-- Python >= 3.12
-- PyYAML and packaging (declared in `pyproject.toml`, installed with the package)
-- git
-
-## Install
-
-One install per machine, from a git tag (`pipx install` works the same way):
-
-```sh
-uv tool install "git+https://github.com/kalza-de/ccpr@<tag>"
-ccpr --version
-```
-
-Then run `ccpr init` in each project and in each clone of it. It is technical setup only and safe to run again, see [`ccpr init`](docs/handbook/commands.md#ccpr-init).
-
-The installed `ccpr` must be on the `PATH` of every Claude Code launch, because the hooks that `init` registers call `ccpr hook <name>`. If `uv` put it somewhere your launcher does not see, run `uv tool update-shell` and start a new shell.
-
-### Update
-
-Install the new tag with the same `uv tool install` command, then run `ccpr init` and, as a human, `ccpr config pin-version`. What happens to open runs: [Updating ccpr](docs/handbook/commands.md#updating-ccpr).
+Phases, including those shared by several recipes such as `holistic-review` and `retro`, and the notes for writing your own recipe or phase are in [Phases and recipe authoring](docs/handbook/phases.md); `ccpr check` validates your own recipes, see [Authoring recipes](docs/handbook/phases.md#authoring-recipes).
 
 ## Configuration
 
