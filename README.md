@@ -18,7 +18,7 @@
 
 ccpr makes Claude Code follow a fixed process instead of improvising. A recipe (a bugfix, a planned change, a full software project) defines phases, a team of subagents per phase, reviews, exit gates and a definition of done, and a deterministic engine tells Claude the next step from a state file that lives in your git history.
 
-It is for developers and small teams who let Claude Code build or change real projects and want a reviewed, repeatable process whose state lives in git.
+It is for developers and small teams who let Claude Code build or change real projects and want a reviewed, repeatable process.
 
 Early (0.x): interfaces change between releases. `software-project` covers P0 to P6 so far.
 
