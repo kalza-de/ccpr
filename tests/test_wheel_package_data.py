@@ -152,8 +152,7 @@ def test_wheel_metadata_carries_the_readme_as_long_description(wheel):
     _, _, metadata = _wheel_metadata(wheel)
 
     assert "Description-Content-Type: text/markdown" in metadata.splitlines()
-    assert "\n# ccpr\n" in metadata
-    assert "ccpr is a process framework for Claude Code." in metadata
+    assert (REPO_ROOT / "README.md").read_text(encoding="utf-8").strip() in metadata
 
 
 def test_wheel_metadata_requires_python_3_12_or_newer(wheel):
