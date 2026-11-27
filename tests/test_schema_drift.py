@@ -36,17 +36,15 @@ def test_committed_schemas_match_freshly_generated_ones():
     )
 
 
-def test_drift_message_command_is_the_one_the_readme_documents():
-    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+def test_drift_message_command_is_the_one_the_contributing_guide_documents():
+    contributing = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
 
-    assert REGENERATE_COMMAND in readme
+    assert REGENERATE_COMMAND in contributing
     assert "python3" not in REGENERATE_COMMAND
 
 
-def test_contributing_names_a_readme_paragraph_that_exists():
+def test_contributing_has_the_schema_regeneration_paragraph():
     paragraph_name = "The JSON Schemas under `schemas/`"
-    contributing = " ".join((REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8").split())
-    readme_paragraphs = (REPO_ROOT / "README.md").read_text(encoding="utf-8").split("\n\n")
+    paragraphs = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8").split("\n\n")
 
-    assert f'the paragraph "{paragraph_name}"' in contributing
-    assert any(p.startswith(paragraph_name) for p in readme_paragraphs)
+    assert any(p.startswith(paragraph_name) for p in paragraphs)
