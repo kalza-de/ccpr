@@ -21,11 +21,11 @@ Describe current behaviour and why it is that way. Keep history out of productio
 You need Python 3.12 or newer.
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff==0.17.5
+python3 -m venv .venv && .venv/bin/pip install --upgrade pip && .venv/bin/pip install -e . --group dev
 .venv/bin/python -m pytest
 ```
 
-The ruff version is pinned because a ruff upgrade can change the format style and turn the lint check red; changing the pin is a deliberate commit of its own.
+The dev tools (pytest, pytest-xdist, ruff) are the `dev` dependency group in `pyproject.toml`. The pip upgrade is needed because pip installs a dependency group only from version 25.1 on, and the pip bundled with Python 3.12 is older. The ruff version is pinned there because a ruff upgrade can change the format style and turn the lint check red; changing the pin is a deliberate commit of its own.
 
 If you use ccpr on a ccpr checkout, do not put `.venv/bin` on your PATH or install the working tree as your `ccpr`: a guard broken in the working tree fails closed and blocks the session that should repair it. See [ADR 0009](docs/adr/0009-installation-as-a-python-package.md).
 

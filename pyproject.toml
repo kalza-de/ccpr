@@ -11,6 +11,9 @@ license-files = ["LICENSE"]
 readme = "README.md"
 dependencies = ["PyYAML>=6.0.2,<7", "packaging>=22"]
 
+[dependency-groups]
+dev = ["pytest", "pytest-xdist", "ruff==0.17.5"]
+
 [project.scripts]
 ccpr = "ccpr.cli:main"
 
