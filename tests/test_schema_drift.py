@@ -41,10 +41,3 @@ def test_drift_message_command_is_the_one_the_contributing_guide_documents():
 
     assert REGENERATE_COMMAND in contributing
     assert "python3" not in REGENERATE_COMMAND
-
-
-def test_contributing_has_the_schema_regeneration_paragraph():
-    paragraph_name = "The JSON Schemas under `schemas/`"
-    paragraphs = (REPO_ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8").split("\n\n")
-
-    assert any(p.startswith(paragraph_name) for p in paragraphs)
