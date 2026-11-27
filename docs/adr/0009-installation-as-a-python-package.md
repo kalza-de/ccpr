@@ -244,5 +244,5 @@ virtual environment.
   Debian 12) is no longer enough.
 - **Install source (replaces the example lines under Decision).** ccpr is
   published from the public GitHub repository and installed from a git tag:
-  `uv tool install "git+https://github.com/jonase47/ccpr@<tag>"`. It is not on
+  `uv tool install "git+https://github.com/kalza-de/ccpr@<tag>"`. It is not on
   PyPI; publishing there would be its own decision (IC-402, IC-376).

@@ -74,7 +74,7 @@ A phase is the unit a recipe is built from: its own team of subagents, steps, ex
 One install per machine, from a git tag (`pipx install` works the same way):
 
 ```sh
-uv tool install "git+https://github.com/jonase47/ccpr@<tag>"
+uv tool install "git+https://github.com/kalza-de/ccpr@<tag>"
 ccpr --version
 ```
 

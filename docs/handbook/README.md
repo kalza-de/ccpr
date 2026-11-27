@@ -11,7 +11,7 @@ see the [concept](../concept.md).
 Three steps for a new project:
 
 1. **Install.** Install the package once per machine
-   (`uv tool install "git+https://github.com/jonase47/ccpr@<tag>"`, check
+   (`uv tool install "git+https://github.com/kalza-de/ccpr@<tag>"`, check
    with `ccpr --version`), then run `ccpr init` in each project and clone. The
    installed `ccpr` must be on the `PATH` of every Claude Code launch. See
    "Install" in the [repository README](../../README.md#install) and
