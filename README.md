@@ -41,10 +41,10 @@ You talk to Claude in natural language; a small `ccpr` CLI exists for setup and 
 
 ## Install
 
-One install per machine, from a git tag:
+One install per machine, from the `stable` branch, which always points at the latest release (a concrete tag works too, `@<tag>`):
 
 ```sh
-uv tool install "git+https://github.com/kalza-de/ccpr@<tag>"
+uv tool install "git+https://github.com/kalza-de/ccpr@stable"
 ccpr --version
 ```
 
@@ -54,7 +54,7 @@ The installed `ccpr` must be on the `PATH` of every Claude Code launch, because 
 
 ### Update
 
-Install the new tag with the same `uv tool install` command, then run `ccpr init` and, as a human, `ccpr config pin-version`. What happens to open runs: [Updating ccpr](docs/handbook/commands.md#updating-ccpr).
+Run `uv tool upgrade ccpr`, then `ccpr init` and, as a human, `ccpr config pin-version`. If you installed a concrete tag, install the new tag with the same `uv tool install` command instead. What happens to open runs: [Updating ccpr](docs/handbook/commands.md#updating-ccpr).
 
 ## How it works
 
