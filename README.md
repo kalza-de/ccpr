@@ -1,222 +1,65 @@
+<p align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/ccpr-wordmark-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/logo/ccpr-wordmark-light.png">
+    <img alt="ccpr, Claude Code project runner" src="docs/logo/ccpr-wordmark-light.png" width="440">
+  </picture>
+</p>
+
+<p>
+  <img src="docs/logo/badge-license.svg" alt="license: MIT" height="20">
+  <img src="docs/logo/badge-python.svg" alt="python: &gt;= 3.12" height="20">
+  <img src="docs/logo/badge-platform.svg" alt="platform: macOS | Linux" height="20">
+  <img src="docs/logo/badge-requires.svg" alt="requires: Claude Code" height="20">
+  <img src="docs/logo/badge-status.svg" alt="status: early (0.x)" height="20">
+</p>
+
 # ccpr
 
-ccpr is a process framework for Claude Code. Recipes (a bugfix, a
-tutor session, a full software project) define phases, teams of
-subagents, exit criteria and a definition of done. A deterministic
-engine computes the next step from a per-run state file, and hooks
-enforce the rules. It is a Python package, installed once per machine,
-and never writes to your Claude Code configuration beyond what `init`
-merges (below). You talk to Claude in natural language; a small `ccpr`
-CLI exists for setup and as an escape hatch.
+ccpr makes Claude Code follow a fixed process instead of improvising. A recipe (a bugfix, a planned change, a full software project) defines phases, a team of subagents per phase, reviews, exit gates and a definition of done, and a deterministic engine tells Claude the next step from a state file that lives in your git history.
 
-**Full documentation: the [handbook](docs/handbook/README.md)** (storage,
-command reference, ending a run, one guide per recipe). Vision, principles
-and terms: [concept](docs/concept.md). Design decisions:
-[docs/adr](docs/adr/README.md).
+It is for developers and small teams who let Claude Code build or change real projects and want a reviewed, repeatable process whose state lives in git.
 
-## Install
+Early (0.x): interfaces change between releases. `software-project` covers P0 to P6 so far.
 
-One install per machine, from a git tag (`pipx install` works the same way).
-See [Requirements](#requirements) for supported systems and prerequisites:
-
-```sh
-uv tool install "git+https://github.com/jonase47/ccpr@<tag>"
-ccpr --version
-```
-
-Then, in each project and in each clone of it:
-
-```sh
-ccpr init
-```
-
-The installed `ccpr` must be on the `PATH` of every Claude Code launch:
-the hooks that `init` registers call `ccpr hook <name>`. If `uv` put it
-somewhere your launcher does not see, run `uv tool update-shell` and
-start a new shell. Where the package comes from is a user-local matter and
-never appears in a project file.
-
-`init` is technical setup only, safe to run on every clone and in CI:
-
-- copies `agents/*.md` into `.claude/agents/` (plain files, never
-  symlinks, each listed in a managed `.gitignore` block so they are not
-  committed and every clone re-creates them with `init`; a file that
-  isn't a previous `init` copy is reported as a conflict, not
-  overwritten),
-- creates `.ccpr-custom/recipes/` and `.ccpr-state/{runs,inbox/incoming}/`,
-- merges its hook registrations plus the deny, ask and allow rules of
-  `PERMISSION_RULES` into `.claude/settings.json`, appending only what is
-  missing and keeping every existing entry; it never touches a project's
-  own hooks (a hook counts as ccpr's only if its command exactly matches
-  the generated form) or any other existing entry, and never sets
-  `permissions.defaultMode` (only `ccpr config permission-mode`, run by the
-  human on request, sets it, and only in `.claude/settings.local.json`),
-- ends with a self-test of its own writes and exits non-zero if
-  anything looks off.
-
-A second run is idempotent. A project's own agents in `.claude/agents/` stay
-untouched, but ccpr cannot use them: recipes can only name ccpr's own
-agents, and the team guard blocks any other subagent. Flags, exit codes and
-every check: [`ccpr init`](docs/handbook/commands.md#ccpr-init).
-
-Interactive configuration is a separate recipe (`project-setup`), not part
-of `init`.
-
-### Update
-
-Install the new tag with the same `uv tool install` command, then run
-`ccpr init` and, as a human, `ccpr config pin-version`. What happens to open
-runs: [Updating ccpr](docs/handbook/commands.md#updating-ccpr).
-
-## Starting a session
-
-Plain `claude` works as before. `ccpr start [claude-args...]`
-is the optional way to have the orchestrator greet first: it replaces
-itself with an interactive `claude` in the project root, whose first
-message asks for the project state. It needs a terminal.
+You talk to Claude in natural language; a small `ccpr` CLI exists for setup and as an escape hatch. Documentation: the [handbook](docs/handbook/README.md) (storage, commands, one guide per recipe), the [concept](docs/concept.md) and the [design decisions](docs/adr/README.md).
 
 ## How it works
 
-- **Run.** One pass through a recipe. Its whole state is one file under
-  `.ccpr-state/runs/`, written only by the engine and committed with the
-  project, so git history is the audit trail.
-- **Recipe.** An ordered list of phases for one kind of job. The
-  orchestrator (the main Claude session) works through it; the engine tells
-  it the next action.
-- **Phase.** A unit of work with its own team of subagents, steps, expected
-  documents and an exit gate. A phase can repeat, for example once per
-  sprint.
-- **Gate.** The check at the end of a phase, and the definition of done at
-  the end of a run. A gate lists criteria (a command that must pass, a file
-  that must exist, a review by another agent, a confirmation by the human)
-  and passes only when all hold. After three failures the human decides:
-  retry, pass with conditions, or abort.
-- **Guards.** One hook blocks what a recipe does not allow: a subagent
-  outside the phase's team. A decision only the human may take (a gate
-  decision, abandoning a run, confirming a manual criterion) raises a
-  permission prompt through an `ask` rule. Permission rules deny writes to
-  the run files and the settings; the gate checks that rules, config and
-  local recipes stay unchanged. They are guard rails against mistakes, not a sandbox against a
-  hostile agent. See [protection](docs/handbook/storage.md#protection).
+- **Run.** One pass through a recipe. Its whole state is one file under `.ccpr-state/runs/`, written only by the engine and committed with the project, so git history is the audit trail.
+- **Recipe.** An ordered list of phases for one kind of job. The orchestrator (the main Claude session) works through it; the engine tells it the next action.
+- **Phase.** A unit of work with its own team of subagents, steps, expected documents and an exit gate. A phase can repeat, for example once per sprint.
+- **Gate.** The check at the end of a phase, and the definition of done at the end of a run. A gate lists criteria (a command that must pass, a file that must exist, a review by another agent, a confirmation by the human) and passes only when all hold. After three failures the human decides: retry, pass with conditions, or abort.
+- **Guards.** One hook blocks a subagent outside the phase's team. Permission rules deny edits to the run files, `.claude/settings.json`, `.claude/settings.local.json` and `ccpr.config.yml`, and ask before a decision only the human takes (a gate decision, abandoning a run, confirming a manual criterion). In a phase with subagents the gate checks that `.ccpr-custom/`, `ccpr.config.yml` and `.claude/rules/constitution.md` stay unchanged. These are guard rails against mistakes, not a sandbox against a hostile agent, see [protection](docs/handbook/storage.md#protection).
 
-You rarely type `ccpr` commands yourself: the orchestrator drives the
-engine. The terminal is for when a run is stuck, for debugging and for
-headless use. Reference: [commands](docs/handbook/commands.md).
-
-## Shipped recipes
-
-Each links to its guide, which walks through the flow and what you decide
-when.
-
-- **`tutor`**: explain code or concepts, read-only.
-  [Guide](docs/handbook/recipes/tutor.md).
-- **`backlog-review`**: check every open work item against the code, close
-  the clear ones and go through the rest with you; starts only with an empty
-  inbox. [Guide](docs/handbook/recipes/backlog-review.md).
-- **`bugfix`**: fix one known bug test-first: triage, fix, review, retro.
-  [Guide](docs/handbook/recipes/bugfix.md).
-- **`change`**: build one planned story or task test-first: plan, build,
-  review, retro. [Guide](docs/handbook/recipes/change.md).
-- **`inbox-triage`**: work off the findings agents filed in the inbox.
-  [Guide](docs/handbook/recipes/inbox-triage.md).
-- **`project-setup`**: configure `ccpr.config.yml`, the stack notes and the
-  project constitution with you.
-  [Guide](docs/handbook/recipes/project-setup.md).
-- **`release`**: ship one milestone: prepare, deploy, mark it released.
-  [Guide](docs/handbook/recipes/release.md).
-- **`software-project`**: from discovery to a finished epic; P0 to P6 exist
-  so far (discovery, concept, validation, architecture, planning, sprints,
-  QA). [Guide](docs/handbook/recipes/software-project.md).
-
-## Shared phases
-
-Phases in `src/ccpr/data/phases/*/manifest.md`, usable by any recipe:
-
-- **`holistic-review`**: reviews everything a phase or iteration changed as
-  one range (`iteration_base..HEAD`) with `code-reviewer` on `opus`, writing
-  `.ccpr-docs/reviews/<run>-<phase>-<iteration>.md`. The orchestrator writes the
-  file, since the reviewer has no `Write`. Its exit criterion is a
-  `fresh: true` review, because the phase's only agent cannot be its own
-  `gate_by`.
-- **`retro`**: the orchestrator reflects on the run's record and on the
-  session (above all the human's corrections) and applies 0 to 3 instincts
-  without asking per instinct; "nothing learned" is valid.
-  - Knowledge an agent needs goes under `## Instincts` in its
-    `.claude/agent-memory/<agent>/MEMORY.md`, below the managed stack block.
-    Knowledge for the orchestrator goes into `.claude/rules/<topic>.md`.
-  - Each instinct is its own commit with an `Instinct:` trailer
-    (`Instinct-Revoked:` reverses one).
-  - A change to the process under `.ccpr-custom/` is only proposed in the
-    report for the human to decide; never a file of the installed package.
-  - It writes `.ccpr-docs/retros/<run>-<phase>-<iteration>.md`, whose sections are
-    the phase's exit check, and shows the human a short list of what was
-    written.
-  - Used by `bugfix`, `change`, `inbox-triage`, `backlog-review` and `release` and, as the shared step
-    `retro/reflect`, by `p4-planning`, `p5-sprint` and `p6-qa`.
+You rarely type `ccpr` commands yourself: the orchestrator drives the engine. The terminal is for when a run is stuck, for debugging and for headless use. Reference: [commands](docs/handbook/commands.md).
 
 ## Project constitution
 
-The rules a project decides on top of the law live in
-`.claude/rules/constitution.md`, in the project: a `## Must` section (never
-broken) and a `## Should` section (advice), one rule per bullet with a stable
-id such as `C1`. The orchestrator and every subagent read it; review criteria
-check that no Must rule is broken. The human decides, the orchestrator
-writes, in the `constitution` step of `project-setup`
-([details](docs/handbook/recipes/project-setup.md#the-constitution-step)).
-A legal regime such as GDPR is not a rule; it goes to `regulatory:` in
-`ccpr.config.yml`.
+The rules a project decides on top of the law live in `.claude/rules/constitution.md`: a `## Must` section that is never broken and a `## Should` section of advice. The orchestrator and every subagent read it, and review criteria check that no Must rule is broken. The human decides, the orchestrator writes it in the `constitution` step of `project-setup` ([details](docs/handbook/recipes/project-setup.md#the-constitution-step)).
 
-## Configuration
+## Recipes
 
-`ccpr.config.yml` holds the project's settings: work-item provider,
-commands the gates run, recipe sources, regulatory packs. Do not write it by
-hand: run the `project-setup` recipe, which drives `ccpr config`
-([reference](docs/handbook/commands.md#configuration-ccpr-config)). The
-file is versioned and reviewed like code and never holds a secret; tokens
-live in a user-local credentials file, see
-[credentials and security](docs/handbook/storage.md#credentials-and-security).
-The editor schemas in `schemas/*.schema.json` cover it; editors apply them to
-plain YAML such as this file, not to frontmatter inside Markdown, which
-`ccpr check` validates.
+Each recipe has a guide that walks through the flow and what you decide when.
 
-## Authoring recipes
+- **`project-setup`**: configure `ccpr.config.yml`, the stack notes and the project constitution with you. [Guide](docs/handbook/recipes/project-setup.md).
+- **`software-project`**: from discovery to a finished epic. [Guide](docs/handbook/recipes/software-project.md).
+- **`release`**: ship one milestone: prepare, deploy, mark it released. [Guide](docs/handbook/recipes/release.md).
+- **`change`**: build one planned story or task test-first: plan, build, review, retro. [Guide](docs/handbook/recipes/change.md).
+- **`bugfix`**: fix one known bug test-first: triage, fix, review, retro. [Guide](docs/handbook/recipes/bugfix.md).
+- **`backlog-review`**: check every open work item against the code and close the clear ones. [Guide](docs/handbook/recipes/backlog-review.md).
+- **`inbox-triage`**: work off the findings agents filed in the inbox. [Guide](docs/handbook/recipes/inbox-triage.md).
+- **`tutor`**: explain code or concepts, read-only. [Guide](docs/handbook/recipes/tutor.md).
 
-`ccpr check [PATH...]` validates recipes, phases, steps, agents and (when
-named) `ccpr.config.yml`; see
-[`ccpr check`](docs/handbook/commands.md#ccpr-check). Notes for recipe
-authors:
+## Phases
 
-- A phase's `steps` entry may be written `<phase-id>/<step-id>`, for example
-  `holistic-review/review`, to reuse a step file of another phase. Only the
-  step file is taken over, not that phase's manifest, so its exit criteria
-  stay the referencing phase's business. One level only; the qualified string
-  is the step's id inside the referencing phase (`ccpr step done
-  holistic-review/review`). A local step `review` and a reused
-  `holistic-review/review` are two independent steps.
-- A step file's frontmatter `id` must equal its file name without `.md`.
-- A step's agent must be `orchestrator` or a member of the phase's
-  effective team; `ccpr check` reports the phase, step and agent otherwise.
-  This is stricter than the run-time team guard, which also admits core
-  agents, the `gate_by` agent and review judges.
-- A step may declare `unattended: true` (only an `orchestrator` step may;
-  recipes cannot): it needs no human while it runs, as one headless session
-  per unit of work. Today only `p5-sprint/build` does.
-- The `inbox` gate criterion (`- type: inbox`, no other fields) passes when
-  no inbox entry is `open` and no finding waits in `incoming/` (not yet
-  ingested), and otherwise lists the open entry ids and the number waiting.
-  It reads only the inbox, so it needs no work-item provider.
-- The `unchanged` gate criterion (`- type: unchanged`, `paths: [...]` as git
-  pathspecs relative to the project root) passes when nothing under those
-  paths differs from the phase's start (`iteration_base` in the run file; a
-  DoD criterion uses `run_base`): modified, deleted and new untracked files
-  all count, and a failure names them. Every phase with a non-empty effective
-  team gets it implicitly over `.ccpr-custom/`, `ccpr.config.yml` and
-  `.claude/rules/constitution.md`; a phase that legitimately writes one of them lists it
-  under `may_change:` in its manifest. A `read_only` phase is the same check
-  over the whole project. Files ignored by git are invisible to the check, so
-  a project that git-ignores e.g. `.ccpr-custom/` gets no protection for it.
-- Only `senior-developer`, `debugger`, `devops` and `pentester` carry `Bash`;
-  other agents rely on the engine to run checks as `command` criteria.
+A phase is the unit a recipe is built from: its own team of subagents, steps, expected documents and an exit gate. Some phases, such as `holistic-review` and `retro`, are shared by several recipes. They and the notes for writing your own recipe or phase are in [Phases and recipe authoring](docs/handbook/phases.md); `ccpr check` validates your own recipes, see [Authoring recipes](docs/handbook/phases.md#authoring-recipes).
+
+## Getting started
+
+1. Install ccpr (see [Install](#install)).
+2. Run `ccpr init` in your project (it needs a git repository).
+3. Start `claude` in the project and run the `project-setup` recipe; the orchestrator offers it when there is no `ccpr.config.yml`. `ccpr start` opens `claude` with the orchestrator greeting first. Then pick a recipe for your job.
 
 ## Requirements
 
@@ -226,30 +69,33 @@ authors:
 - PyYAML and packaging (declared in `pyproject.toml`, installed with the package)
 - git
 
-Set `CCPR_DEBUG=1` to print a full traceback when a command hits an unexpected (non-engine) error; the one-line message and exit code `1` stay the same.
+## Install
 
-## Tests
-
-In this repository the `ccpr` on PATH is always the installed, tagged package, never an editable install of the working tree. The editable install in `.venv` below is for the tests only; see [CONTRIBUTING.md](CONTRIBUTING.md#running-tests).
-
-Dev dependencies: `pytest` (test runner), `pytest-xdist` (runs the suite in parallel by default) and `ruff` (lint check, run as part of the suite; pinned to the version in `CONTRIBUTING.md`).
+One install per machine, from a git tag (`pipx install` works the same way):
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -e . pytest pytest-xdist ruff==0.17.5
-.venv/bin/python -m pytest
+uv tool install "git+https://github.com/jonase47/ccpr@<tag>"
+ccpr --version
 ```
 
-Running the suite from the `v0.4.0` tree in a checkout that has the tag `v0.4.0` fails three `build` tests: the fix that clones with `--no-tags` (`tests/_uv_isolation.py`) came after that tag. Later tags are not affected.
+Then run `ccpr init` in each project and in each clone of it. It is technical setup only and safe to run again, see [`ccpr init`](docs/handbook/commands.md#ccpr-init).
 
-The JSON Schemas under `schemas/` are generated from the dataclasses in
-`src/ccpr/schema/`. After changing one, regenerate them (development
-only); `test_schema_drift.py` fails if the committed files drift:
+The installed `ccpr` must be on the `PATH` of every Claude Code launch, because the hooks that `init` registers call `ccpr hook <name>`. If `uv` put it somewhere your launcher does not see, run `uv tool update-shell` and start a new shell.
 
-```sh
-PYTHONPATH=src .venv/bin/python -m ccpr.schema --write
-```
+### Update
 
-Every hook guard needs a test module under `tests/hooks/`
-(`tests/test_hook_guard_coverage.py` enforces it).
+Install the new tag with the same `uv tool install` command, then run `ccpr init` and, as a human, `ccpr config pin-version`. What happens to open runs: [Updating ccpr](docs/handbook/commands.md#updating-ccpr).
 
-Contribution rules (TDD, commits, docstring conventions): see [CONTRIBUTING.md](CONTRIBUTING.md).
+## Configuration
+
+`ccpr.config.yml` holds the project's settings: work-item provider, the commands the gates run, recipe sources and regulatory packs. Do not write it by hand: run the `project-setup` recipe, which drives `ccpr config` ([reference](docs/handbook/commands.md#configuration-ccpr-config)).
+
+Work items live either in YouTrack (`youtrack`, the token sits in a user-local credentials file) or as Markdown files in the repository under `.ccpr-state/workitems/` (`files`), so no tracker is required. The file never holds a secret, see [credentials and security](docs/handbook/storage.md#credentials-and-security).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+## Contributing
+
+Tests and contribution rules: [CONTRIBUTING.md](CONTRIBUTING.md).
