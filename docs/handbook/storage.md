@@ -292,7 +292,8 @@ Context hooks never block. Who may run which `ccpr` command is in
 `init` merges these rules into `.claude/settings.json`:
 
 - deny: `SendMessage`, `Edit(.ccpr-state/runs/**)`,
-  `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)` (an
+  `Edit(.claude/settings.json)`, `Edit(.claude/settings.local.json)`,
+  `Edit(ccpr.config.yml)` (an
   `Edit` rule also stops the Write tool and a Bash redirect into the path);
 - ask: `decide`, `runs abandon`, `gate-manual`, `config pin-version` and
   `config permission-mode`, each as `Bash(ccpr <action>:*)` (five rules);

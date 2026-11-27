@@ -321,7 +321,7 @@ is files in the project's git repository and, for work items, the tracker.
 
 ## Where to read more
 
-- [README](../README.md): pitch, install, session start, shipped recipes.
+- [README](../README.md): pitch, how it works, recipes, getting started, install.
 - [Handbook](handbook/README.md): storage, commands, ending a run, one guide
   per recipe.
 - [ADR index](adr/README.md): why each part is built the way it is.

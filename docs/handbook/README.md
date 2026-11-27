@@ -35,6 +35,7 @@ Three steps for a new project:
 | [storage](storage.md) | Where do files live, who writes and commits them, what protects them, and what do I do on a merge conflict? |
 | [commands](commands.md) | Which `ccpr` command does what, which flags and exit codes does it have, and who may run it? |
 | [ending a run](ending-a-run.md) | What happens when a run is interrupted, how does a run end or get abandoned, and which message needs which repair? |
+| [phases](phases.md) | Which phases can any recipe reuse, and what must I know to write my own recipe or phase? |
 
 ### Recipe guides
 
