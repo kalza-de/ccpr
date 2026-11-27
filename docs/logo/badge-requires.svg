@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="20" role="img" aria-label="requires: Claude Code">
+  <title>requires: Claude Code</title>
+  <rect width="62" height="20" fill="#555"/>
+  <rect x="62" width="82" height="20" fill="#0969da"/>
+  <g fill="#fff" font-family="Verdana, DejaVu Sans, sans-serif" font-size="11" text-anchor="middle">
+    <text x="31.0" y="14" textLength="53">requires</text>
+    <text x="103.0" y="14" textLength="73">Claude Code</text>
+  </g>
+</svg>
