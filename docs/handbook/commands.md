@@ -730,9 +730,18 @@ your tracker login; repeating with the same item completes a failed mirror.
 ### Updating ccpr
 
 There is no `ccpr update`: ccpr is a package, so you update it with the
-installer. Run the install command again with the new tag; it replaces the
-installed version (checked with `uv tool install` 0.12 against a local git
-URL, `git+file://`, not against a remote):
+installer. If you installed from the `stable` branch (the README install),
+`uv tool upgrade ccpr` fetches the branch again and installs the latest
+release:
+
+```sh
+uv tool upgrade ccpr
+ccpr --version
+```
+
+If you installed a concrete tag (`@<tag>`), `uv tool upgrade` does not move
+it. Run the install command again with the new tag; it replaces the installed
+version:
 
 ```sh
 uv tool install "git+https://github.com/kalza-de/ccpr@<new-tag>"
@@ -751,8 +760,8 @@ Open runs keep the version they started under. A ccpr newer than the project's
 `ccpr_version` only warns (session start, `runs start`). A ccpr older than the
 project's `ccpr_version` is refused with exit `4` at `runs start`, and a
 ccpr older than the version an open run started under is refused with exit `4`
-by every command that acts on that run. Install the newer tag again, or end
-the run with [`runs abandon`](#ccpr-runs-abandon). A change to a project recipe
+by every command that acts on that run. Upgrade ccpr (or install the newer tag
+again, if you installed a concrete tag), or end the run with [`runs abandon`](#ccpr-runs-abandon). A change to a project recipe
 under `.ccpr-custom/` is not a version change (`recipe_version` is recorded,
 never compared).
 
