@@ -21,7 +21,7 @@ and repairing a run see [ending a run](ending-a-run.md).
 
 | Place | What lives there | In git? | Written by |
 | --- | --- | --- | --- |
-| **A. The installed package** (`ccpr`, once per machine) | The framework: engine, hooks, recipes, phases, agents, schemas | Not in your project; installed with `uv tool` (or `pipx`) | Nobody inside your project. You update it by installing a new tag ([updating ccpr](commands.md#updating-ccpr)). |
+| **A. The installed package** (`ccpr`, once per machine) | The framework: engine, hooks, recipes, phases, agents, schemas | Not in your project; installed with `uv tool` | Nobody inside your project. You update it with `uv tool upgrade ccpr`, or by installing a new tag if you pinned a concrete tag ([updating ccpr](commands.md#updating-ccpr)). |
 | **B. The project repo** | Run state, work items, inbox, configuration, the project's own recipes, agent memory, rules, documents | Yes, the project's own repo | The engine, you, the main session, subagents |
 | **C. Local only** | Session bindings, the inbox "seen" marker, sprint runner logs, credentials, lock and temp files | Never committed | The engine |
 | **D. Item worktrees** | One linked git worktree per item built in the sprint build | Linked worktrees of the project repo, outside the project folder | Orchestrator and `senior-developer` (plain git) |
