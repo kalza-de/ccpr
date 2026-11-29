@@ -91,7 +91,8 @@ The installed ccpr is older than the version the run started under:
 run '<id>' needs ccpr >= <run-version>, installed is <installed>; a human ends it with `ccpr runs abandon <id> --reason <why>`
 ```
 
-- **Continue:** install the newer tag again (see
+- **Continue:** upgrade ccpr with `uv tool upgrade ccpr` (or install the newer
+  tag, if you installed a concrete tag; see
   [Updating ccpr](commands.md#updating-ccpr)). Nothing in the run changes.
 - **Give up:** abandon, then `ccpr runs start <recipe> --work-item <id>
   --at-phase <phase> --reason <why>` (also `--iteration` for a
@@ -534,7 +535,7 @@ error (exit 2).
 | closed, but writing the close note into work item | Fix the cause, then `ccpr item note <id> '<note>'` as the message says; if it says someone edited the item at the same time, run that command again (3.6) |
 | is closed on sprint/..., but checking out / closing the run on ... failed | `git checkout <base>`, then `ccpr runs abandon <run> --reason <why>` on the base branch; with an unloadable base copy also `ccpr item set <id> --state open` (3.3) |
 | the base branch ... no longer exists -- recreate it | Run the `git branch <base> <commit>` it names, then repeat the command (3.2.3) |
-| run ... needs ccpr >= ..., installed is ... | Install the newer tag, or abandon and `runs start --at-phase` |
+| run ... needs ccpr >= ..., installed is ... | Run `uv tool upgrade ccpr` (or install the newer tag), or abandon and `runs start --at-phase` |
 | no longer has the recipe / phase ... that run ... needs | `ccpr runs abandon`, then `runs start --at-phase` |
 | is checked out in ... never in an item's worktree | Check out the integration branch in the main checkout |
 | is already closed / not open | The run has ended; start a new one (3.5) |

@@ -78,14 +78,16 @@ Exit `4` means the installed ccpr and the project or run do not match:
 
 - **Older than the project's pin.** `runs start` refuses when the installed
   version is older than `ccpr_version` in `ccpr.config.yml`
-  (`check_installed_version_against_pin`). Install the newer tag, or have a
-  human set the pin with `ccpr config pin-version`.
+  (`check_installed_version_against_pin`). Run `uv tool upgrade ccpr` (or
+  install the newer tag, if you installed a concrete tag), or have a human set
+  the pin with `ccpr config pin-version`.
 - **Older than the run.** A run records the installed version as `ccpr_version`
   when it starts. `step done`, `outcome`, `gate`, `gate-manual`, `decide`,
   `runs bind`, `sprint start` and `sprint run` refuse before writing anything
   when the installed version is older than that
-  (`refuse_when_run_cannot_continue`). Install the newer tag again, or end the
-  run with [`runs abandon`](#ccpr-runs-abandon).
+  (`refuse_when_run_cannot_continue`). Run `uv tool upgrade ccpr` again (or
+  install the newer tag, if you installed a concrete tag), or end the run with
+  [`runs abandon`](#ccpr-runs-abandon).
 - **Recipe or phase gone.** The same commands, and `next`, refuse when the
   installed ccpr no longer has the run's recipe or current phase
   (`recipe_or_phase_gone`). The message names `runs abandon` and a restart with

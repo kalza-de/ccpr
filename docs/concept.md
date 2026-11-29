@@ -139,8 +139,8 @@ is a warning only, with no gate check and no stop of every command
 
 Summary of [ADR 0009](adr/0009-installation-as-a-python-package.md).
 
-- One install per machine (`uv tool install`, from a git tag of the public
-  repository). Both work-item providers ship in the package.
+- One install per machine (`uv tool install`, from the `stable` branch of
+  the public repository, or from a concrete git tag). Both work-item providers ship in the package.
 - `ccpr init` per project and clone: technical, no questions, idempotent.
   It creates the directories, copies the agents (gitignored, always
   overwritten), merges hook registrations and permission rules into
