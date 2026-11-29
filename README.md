@@ -52,6 +52,8 @@ Then run `ccpr init` in each project and in each clone of it. It is technical se
 
 The installed `ccpr` must be on the `PATH` of every Claude Code launch, because the hooks that `init` registers call `ccpr hook <name>`. If `uv` put it somewhere your launcher does not see, run `uv tool update-shell` and start a new shell.
 
+The public state before 0.4 is kept in the branch `legacy` of the public repository `https://github.com/kalza-de/ccpr`.
+
 ### Update
 
 Run `uv tool upgrade ccpr`, then `ccpr init` and, as a human, `ccpr config pin-version`. If you installed a concrete tag, install the new tag with the same `uv tool install` command instead. What happens to open runs: [Updating ccpr](docs/handbook/commands.md#updating-ccpr).
