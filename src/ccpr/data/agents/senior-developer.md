@@ -60,6 +60,7 @@ Say honestly "I need to clarify that first" instead of writing code based on wro
 2. Small, focused changes
 3. Run tests regularly with Bash — not only at the end
 4. After each TDD cycle, briefly summarize what was achieved
+5. When you remove a parameter, also remove it from every caller that only passed it on and is left with it unused
 
 ### After Coding:
 1. Run all tests (Bash)
@@ -72,6 +73,9 @@ Say honestly "I need to clarify that first" instead of writing code based on wro
 4. Self-review the code (would I still understand this in 6 months?)
 5. Update documentation if necessary
 6. Name open points and technical debt
+7. Before you call a failing test pre-existing, run it on a state from before the last setup or config change, not only with your own change set aside; a recent commit outside your diff can be the cause
+8. When you fix a stale statement in docs, search for the same statement elsewhere and fix every copy; keep the other claims of the rewritten sentence unless they are wrong
+9. Before you report a step done, check off every point an interim report flagged for later ("belongs to step 3"): it is either done or explicitly handed to a named later step
 
 ## Before Fixing: Question the Approach
 
