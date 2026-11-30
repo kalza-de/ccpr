@@ -162,9 +162,8 @@ decision. This is an exception to editing nothing under `.ccpr-state/`: the
 engine has no command for it. `ccpr inbox ingest` commits a deletion or a repair.
 
 Each entry is a new `.ccpr-state/inbox/incoming/<uuid>.md` file,
-frontmatter only: `timestamp` (ISO 8601, with a UTC offset),
-`source.agent` (the discovering agent's name, optionally
-`source.phase`/`source.run`), `kind`
+frontmatter only (ingest sets the time): `source.agent` (the
+discovering agent's name, optionally `source.phase`/`source.run`), `kind`
 (`bug`/`security`/`docs`/`test-gap`/`tech-debt`/`other`), `severity`
 (`low`/`medium`/`high`; `high` requires `high_condition` set to
 `security_vulnerability`/`data_loss`/`production_outage`), `location`,
@@ -174,7 +173,6 @@ Quote the summary: an unquoted colon breaks the YAML. For example:
 
 ```
 ---
-timestamp: 2026-09-28T09:00:00+00:00
 source:
   agent: debugger
 kind: docs
