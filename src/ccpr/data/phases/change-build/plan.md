@@ -18,6 +18,12 @@ Return a plan with these parts:
    cannot be met within the item's scope with the reason, or `all met`.
 2. **What changes.** The files, behaviours and tests this run changes, and
    how you will build it test-first.
+   - When the item removes a leaked value (an address, key or name), the plan
+     covers every copy in the project directory, untracked and ignored files
+     included, not only the tracked hit.
+   - When the item removes a mechanism, the plan surveys its leftovers by the
+     names of its fields and by the concept in prose (docs, comments, texts),
+     not only by symbol names, and says which part of the run removes each.
 3. **What stays.** What you deliberately leave as it is, although it lies near
    the change.
 4. **Open decisions.** Every decision the item does not make and the build
