@@ -51,7 +51,7 @@ PAGE_CLAIMS = [
     "An item that got no verdict, or whose reviewer says it did not read it, is checked once more by a new `code-reviewer`.",
     "If it still gets no verdict, it is recorded as `DECISION`",
     "and the report names that reason.",
-    "`collect` also writes a file that lists every item of the listing, in every state, with its id, state and title.",
+    "`collect` also writes a file that lists every item of the listing, in every state, with its id, state, parent and title, and an item without a parent shows `none` as its parent.",
     "A reviewer reads it for the states of items named in `depends_on` or in the item text,",
     "and the orchestrator gives its path to each reviewer of `check` and of `confirm`.",
     "Each reviewer of `check` and of `confirm` also reports an open decision or a note in the item text that it waits for a person,",

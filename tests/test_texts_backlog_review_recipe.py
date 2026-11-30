@@ -191,7 +191,7 @@ TEXT_CLAIMS = [
     (COLLECT, "Write one more file named `all-items.md` into the same directory"),
     (COLLECT, "that lists every item of the listing,"),
     (COLLECT, "in every state,"),
-    (COLLECT, "with its id, state and title."),
+    (COLLECT, "with its id, state, parent and title, and an item without a parent shows `none` as its parent."),
     (COLLECT, "5. Write the git evidence per item into the item's file"),
     (COLLECT, "the commits that name the whole item id (`git log --format='%h %s' -E --grep='<id>($|[^0-9])'`,"),
     (COLLECT, "so that `IC-25` does not match `IC-257`),"),
