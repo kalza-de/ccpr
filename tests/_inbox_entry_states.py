@@ -120,6 +120,14 @@ STATES = [
     State("fifo", _fifo, "not a regular file"),
     State("no-fingerprint", _write(_without_line(valid_text(), "fingerprint:")), "fingerprint: required"),
     State(
+        "missing-timestamp", _write(_without_line(valid_text(), "timestamp:")), "timestamp: required in an entry file"
+    ),
+    State(
+        "timestamp-without-offset",
+        _write(valid_text().replace("2026-01-01T00:00:00+00:00", "2026-01-01T00:00:00")),
+        "timestamp: '2026-01-01T00:00:00' must include a UTC offset",
+    ),
+    State(
         "fingerprint-differs-from-the-name",
         _write(valid_text("aaaaaaaaaaaaaaaa")),
         "fingerprint: must equal the file name 'badbadbadbadbad0', got 'aaaaaaaaaaaaaaaa'",

@@ -233,7 +233,8 @@ def load_step_document(path):
 
 def load_inbox_entry_document(path):
     """Load a file of `.ccpr-state/inbox/entries/`, also enforcing that the
-    filename stem is an entry id and that `fingerprint` equals it.
+    filename stem is an entry id, that `fingerprint` equals it and that
+    `timestamp` is present, ISO 8601 and has a UTC offset.
 
     This is the one definition of an invalid entry file: `ccpr.engine.inbox`
     lists only files that pass it and `ccpr check` reports the rest. The id an
@@ -247,7 +248,8 @@ def load_inbox_entry_document(path):
     result = load_markdown_document(path, InboxEntry, no_follow_symlink=True)
     if not result.ok:
         return result
-    reason = invalid_timestamp_reason(result.document.timestamp)
+    timestamp = result.document.timestamp
+    reason = "timestamp: required in an entry file" if timestamp is None else invalid_timestamp_reason(timestamp)
     if reason:
         return LoadResult(None, result.body, [Issue(str(path), "timestamp", reason.removeprefix("timestamp: "))])
     fingerprint = result.document.fingerprint

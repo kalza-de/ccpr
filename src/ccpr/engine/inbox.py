@@ -404,7 +404,8 @@ def _scan_entries(project_root):
 
     A name matching `*.md` is invalid when `document.load_inbox_entry_document`
     refuses it (unreadable, not UTF-8, bad frontmatter, bad YAML, schema, a
-    `fingerprint` that is missing or differs from the file name, a symlink, a
+    `fingerprint` that is missing or differs from the file name, a `timestamp` that
+    is missing, unparseable or without an offset, a symlink, a
     FIFO, a directory) and is never read through a symlink. Other names are not
     entries and are ignored. A missing directory is empty; an unreadable one
     (`unreadable_paths()` names it) yields nothing, as its files would all fail
@@ -442,7 +443,7 @@ def counts(project_root):
     the valid `entries/*.md`; 'incoming' counts the `.md` regular files still waiting in
     `incoming/` that `ingest` can open (read-only: nothing is moved).
 
-    'open'/'high' count open entries only. 'new' counts open entries filed after
+    'open'/'high' count open entries only. 'new' counts open entries ingested after
     the last-seen marker (`mark_seen()`); with no marker, every open entry is
     new. Raises `InboxEntryError` for an unparseable or offset-less marker.
 
