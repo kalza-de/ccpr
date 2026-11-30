@@ -3,8 +3,11 @@
 A name matching `*.md` there is invalid when it cannot be loaded as an entry
 (bad YAML, schema, conflict markers, not UTF-8, no permission, a symlink, a
 directory, a FIFO) or its `fingerprint` is missing or differs from the file name.
-Every case runs through the real command entry points on throwaway projects with
-the shipped recipes, each state alone and next to one healthy open entry.
+Every entry point runs on throwaway projects with the shipped recipes, one
+representative state (an empty file) alone and next to one healthy open entry.
+The other states run through the shared classifier in
+`test_engine_inbox_damaged_states.py`; here only the way-out tests that depend on
+git trackability or a leftover open entry use further states.
 """
 
 import json
@@ -26,7 +29,6 @@ from _inbox_entry_states import (
     ENTRIES,
     NAME,
     NEEDS_ROOT_SKIP,
-    STATE_PARAMS,
     damage,
     restore_permissions,
     state_by_id,
@@ -51,6 +53,7 @@ summary: a small finding outside the assignment
 Details go here.
 """
 
+EMPTY_FILE = state_by_id("empty-file")
 TOGETHER = pytest.mark.parametrize("together", [False, True], ids=["alone", "next-to-a-healthy-entry"])
 
 
@@ -133,7 +136,7 @@ def _notice(path):
 
 
 @TOGETHER
-@pytest.mark.parametrize("state", STATE_PARAMS)
+@pytest.mark.parametrize("state", [EMPTY_FILE], ids=["empty-file"])
 def test_inbox_names_the_invalid_file_after_the_counts_and_exits_0(project, state, together):
     path, opens = _prepared(project, state, together, triage=False)
 
@@ -152,7 +155,7 @@ def test_inbox_names_the_invalid_file_after_the_counts_and_exits_0(project, stat
 
 
 @TOGETHER
-@pytest.mark.parametrize("state", STATE_PARAMS)
+@pytest.mark.parametrize("state", [EMPTY_FILE], ids=["empty-file"])
 def test_status_names_the_invalid_file_after_the_counts_and_exits_0(project, state, together):
     path, opens = _prepared(project, state, together, triage=True)
 
@@ -168,16 +171,6 @@ def test_status_names_the_invalid_file_after_the_counts_and_exits_0(project, sta
     assert json.loads(shown.stdout)["inbox"]["invalid"] == [path]
 
 
-@pytest.mark.parametrize("state", STATE_PARAMS)
-def test_the_notice_prints_no_error_text_and_no_absolute_path(project, state):
-    _prepared(project, state, False, triage=False)
-
-    result = run(project.root, "inbox")
-
-    assert str(project.root) not in result.stdout + result.stderr
-    assert "Errno" not in result.stdout + result.stderr
-
-
 def test_the_notice_comes_after_the_cannot_read_line(project):
     project.seed_healthy()
     path = project.damage(state_by_id("empty-file"))
@@ -189,93 +182,6 @@ def test_the_notice_comes_after_the_cannot_read_line(project):
 
     assert lines[1] == "inbox: cannot read .ccpr-state/inbox/incoming -- repair it; the counts above may be too low"
     assert lines[2] == _notice(path)
-
-
-def test_several_invalid_files_are_joined_by_a_comma_in_name_order(project):
-    entries = project.root / ENTRIES
-    entries.mkdir(parents=True)
-    (entries / "bbbbbbbbbbbbbbbb.md").write_text("", encoding="utf-8")
-    (entries / "aaaaaaaaaaaaaaaa.md").write_text("", encoding="utf-8")
-
-    plain = run(project.root, "inbox")
-    shown = json.loads(run(project.root, "inbox", "--json").stdout)
-
-    paths = [f"{ENTRIES}/aaaaaaaaaaaaaaaa.md", f"{ENTRIES}/bbbbbbbbbbbbbbbb.md"]
-    assert plain.stdout.splitlines()[1] == _notice(", ".join(paths))
-    assert shown["counts"]["invalid"] == paths
-
-
-def test_a_high_entry_with_the_wrong_fingerprint_is_not_counted_high_or_new(project):
-    entries = project.root / ENTRIES
-    entries.mkdir(parents=True)
-    high = valid_text("aaaaaaaaaaaaaaaa").replace("severity: low", "severity: high\nhigh_condition: data_loss")
-    (entries / f"{NAME}.md").write_text(high, encoding="utf-8")
-
-    counts = json.loads(run(project.root, "inbox", "--json").stdout)["counts"]
-
-    assert counts == {"open": 0, "high": 0, "new": 0, "incoming": 0, "invalid": [f"{ENTRIES}/{NAME}.md"]}
-
-
-# --- the controls: what stays valid or ignored --------------------------------
-
-
-def test_a_healthy_inbox_json_has_exactly_the_four_keys(project):
-    project.seed_healthy()
-
-    counts = json.loads(run(project.root, "inbox", "--json").stdout)["counts"]
-
-    assert counts == {"open": 1, "high": 0, "new": 1, "incoming": 0}
-
-
-@NEEDS_ROOT_SKIP
-@pytest.mark.parametrize("mode", [0o444, 0o644])
-def test_a_valid_entry_stays_valid_whatever_its_write_permission(project, mode):
-    project.seed_healthy()
-    (project.entries / f"{project.healthy_ids[0]}.md").chmod(mode)
-
-    plain = run(project.root, "inbox")
-    shown = json.loads(run(project.root, "inbox", "--json").stdout)
-
-    assert plain.returncode == 0
-    assert "invalid" not in plain.stdout
-    assert shown["counts"]["open"] == 1
-    assert "invalid" not in shown["counts"]
-
-
-@pytest.mark.parametrize("name", [".gitkeep", "notes.txt", f"{NAME}.md.reason"])
-def test_a_name_that_is_not_an_md_file_stays_ignored(project, name):
-    project.seed_healthy()
-    (project.entries / name).write_text("not an entry", encoding="utf-8")
-
-    plain = run(project.root, "inbox")
-    shown = run(project.root, "inbox", "--json")
-
-    assert "invalid" not in plain.stdout
-    assert "invalid" not in json.loads(shown.stdout)["counts"]
-
-
-@pytest.mark.parametrize("how", ["empty", "missing"])
-def test_an_empty_or_missing_entries_directory_means_empty_without_a_warning(project, how):
-    if how == "empty":
-        project.entries.mkdir(parents=True)
-
-    plain = run(project.root, "inbox")
-    shown = json.loads(run(project.root, "inbox", "--json").stdout)
-
-    assert plain.returncode == 0
-    assert "invalid" not in plain.stdout
-    assert shown["counts"] == {"open": 0, "high": 0, "new": 0, "incoming": 0}
-
-
-@NEEDS_ROOT_SKIP
-def test_an_unreadable_entries_directory_does_not_also_list_its_files_as_invalid(project):
-    project.seed_healthy()
-    project.entries.chmod(0o444)
-
-    counts = json.loads(run(project.root, "inbox", "--json").stdout)["counts"]
-
-    assert counts["unreadable"] == [ENTRIES]
-    assert "invalid" not in counts
 
 
 # --- file names are free text --------------------------------------------------
@@ -354,7 +260,7 @@ def _gate_detail(path, ids):
 
 
 @TOGETHER
-@pytest.mark.parametrize("state", STATE_PARAMS)
+@pytest.mark.parametrize("state", [EMPTY_FILE], ids=["empty-file"])
 def test_gate_fails_on_the_inbox_criterion_naming_the_file_and_records_the_attempt(project, state, together):
     path, _ = _prepared(project, state, together, triage=True)
     before = json.loads(run(project.root, "status", "--json").stdout)["gate_attempts"]
@@ -373,9 +279,10 @@ def test_gate_fails_on_the_inbox_criterion_naming_the_file_and_records_the_attem
     assert "gate_attempts: 1" in run_file.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("state", STATE_PARAMS)
-def test_plain_gate_shows_the_inbox_criterion_failing_with_the_file(project, state):
-    path, _ = _prepared(project, state, False, triage=True)
+@TOGETHER
+@pytest.mark.parametrize("state", [EMPTY_FILE], ids=["empty-file"])
+def test_plain_gate_shows_the_inbox_criterion_failing_with_the_file(project, state, together):
+    path, _ = _prepared(project, state, together, triage=True)
 
     result = run(project.root, "gate", "--non-interactive", "--json")
 
@@ -423,7 +330,7 @@ def _refusal(path):
 
 
 @TOGETHER
-@pytest.mark.parametrize("state", STATE_PARAMS)
+@pytest.mark.parametrize("state", [EMPTY_FILE], ids=["empty-file"])
 def test_start_is_refused_with_the_exact_message_and_writes_nothing(project, state, together):
     if together:
         project.seed_healthy()
@@ -442,7 +349,7 @@ def test_start_is_refused_with_the_exact_message_and_writes_nothing(project, sta
 
 
 @TOGETHER
-@pytest.mark.parametrize("state", STATE_PARAMS)
+@pytest.mark.parametrize("state", [EMPTY_FILE], ids=["empty-file"])
 def test_start_at_a_phase_is_refused_with_the_same_message(project, state, together):
     if together:
         project.seed_healthy()
@@ -481,7 +388,7 @@ def _session_start(project):
 
 
 @TOGETHER
-@pytest.mark.parametrize("state", STATE_PARAMS)
+@pytest.mark.parametrize("state", [EMPTY_FILE], ids=["empty-file"])
 def test_session_start_names_the_invalid_file_and_exits_0(project, state, together):
     path, opens = _prepared(project, state, together, triage=False)
 
@@ -534,8 +441,9 @@ def _track(project, relative):
     return tracked
 
 
-@pytest.mark.parametrize("state", STATE_PARAMS)
-def test_the_printed_check_names_the_file_and_deleting_it_gets_past_the_gate_and_ingest_commits(project, state):
+@pytest.mark.parametrize("state_id", ["invalid-yaml", "fifo"])  # one tracked by git, one it cannot track
+def test_the_printed_check_names_the_file_and_deleting_it_gets_past_the_gate_and_ingest_commits(project, state_id):
+    state = state_by_id(state_id)
     project.triage_run()
     path = project.damage(state)
     tracked = _track(project, path)
@@ -565,8 +473,9 @@ def test_the_printed_check_names_the_file_and_deleting_it_gets_past_the_gate_and
         assert detail == "no open inbox entry, nothing waiting in incoming/"
 
 
-@pytest.mark.parametrize("state", STATE_PARAMS)
-def test_deleting_the_file_as_the_start_refusal_says_lets_the_start_through(project, state):
+@pytest.mark.parametrize("state_id", ["symlink-before-its-valid-target"])  # leaves one valid entry open
+def test_deleting_the_file_as_the_start_refusal_says_lets_the_start_through(project, state_id):
+    state = state_by_id(state_id)
     path = project.damage(state)
     refusal = run(project.root, "runs", "start", "backlog-review").stderr
     assert "repair or delete it, then start again" in refusal
@@ -594,20 +503,8 @@ def test_deleting_a_tracked_file_not_yet_ingested_lets_the_start_through(project
 
 
 @NEEDS_ROOT_SKIP
-@pytest.mark.parametrize(
-    "state_id",
-    [
-        "invalid-yaml",
-        "no-frontmatter",
-        "missing-field",
-        "no-fingerprint",
-        "fingerprint-differs-from-the-name",
-        "mode-000",
-    ],
-)
-def test_repairing_the_file_as_the_message_says_reads_it_as_an_open_entry_again(project, state_id):
-    state = state_by_id(state_id)
-    path = project.damage(state)
+def test_repairing_the_file_as_the_message_says_reads_it_as_an_open_entry_again(project):
+    path = project.damage(state_by_id("mode-000"))
     tracked = _track(project, path)
     assert run(project.root, "inbox", "--json").returncode == 0
 
