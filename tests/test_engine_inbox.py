@@ -5,8 +5,10 @@ files, per recipe.
 """
 
 import os
+import re
 import shutil
 import signal
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
@@ -227,27 +229,70 @@ def test_invisible_character_is_rejected(project):
     assert (_rejected_dir(project) / "finding-1.md").is_file()
 
 
-def test_invalid_timestamp_is_rejected_not_invented(project):
-    incoming = _write_incoming(project, "finding-1.md", timestamp="not-a-timestamp")
-
-    result = inbox.ingest(project)
-
-    assert not incoming.exists()
-    assert len(result.rejected) == 1
-    assert "timestamp" in result.rejected[0].reason
-    assert not list(_entries_dir(project).glob("*.md"))
+def _freeze_clock(monkeypatch, *moments):
+    """Make `inbox._now()` return the given datetimes in turn (the last one repeats)."""
+    queue = list(moments)
+    monkeypatch.setattr(inbox, "_now", lambda: queue.pop(0) if len(queue) > 1 else queue[0])
 
 
-def test_missing_timestamp_is_rejected(project):
+def _utc(text):
+    return datetime.fromisoformat(text).astimezone(timezone.utc)
+
+
+def test_ingest_sets_the_timestamp_itself_whatever_the_file_says(project, monkeypatch):
+    now = _utc("2026-12-01T09:30:00.123456+00:00")
+    _freeze_clock(monkeypatch, now)
+    _write_incoming(project, "finding-1.md", timestamp="1999-01-01T00:00:00+00:00")
+
+    inbox.ingest(project)
+
+    assert inbox.list_entries(project)[0].timestamp == now.isoformat()
+
+
+def test_entry_without_timestamp_is_ingested_with_the_ingest_time(project, monkeypatch):
+    now = _utc("2026-12-01T09:30:00.123456+00:00")
+    _freeze_clock(monkeypatch, now)
     fields = dict(VALID_FIELDS)
     del fields["timestamp"]
     yaml_text = yaml.safe_dump(fields, sort_keys=False, default_flow_style=False)
-    path = _incoming_dir(project) / "finding-1.md"
-    path.write_text(f"---\n{yaml_text}---\n", encoding="utf-8")
+    (_incoming_dir(project) / "finding-1.md").write_text(f"---\n{yaml_text}---\n", encoding="utf-8")
 
     result = inbox.ingest(project)
 
-    assert len(result.rejected) == 1
+    assert len(result.created) == 1
+    assert not _rejected_dir(project).exists() or not list(_rejected_dir(project).glob("*"))
+    assert inbox.list_entries(project)[0].timestamp == now.isoformat()
+
+
+def test_unparseable_timestamp_in_incoming_file_does_not_reject_the_entry(project, monkeypatch):
+    now = _utc("2026-12-01T09:30:00.123456+00:00")
+    _freeze_clock(monkeypatch, now)
+    _write_incoming(project, "finding-1.md", timestamp="not-a-timestamp")
+
+    result = inbox.ingest(project)
+
+    assert len(result.created) == 1
+    assert not _rejected_dir(project).exists() or not list(_rejected_dir(project).glob("*"))
+    assert inbox.list_entries(project)[0].timestamp == now.isoformat()
+
+
+def test_scan_still_rejects_entry_file_without_valid_timestamp(project):
+    _write_incoming(project, "f1.md")
+    inbox.ingest(project)
+    entry_file = next(_entries_dir(project).glob("*.md"))
+    original = entry_file.read_text(encoding="utf-8")
+    timestamp_line = re.search(r"^timestamp: .*\n", original, re.MULTILINE).group(0)
+
+    for broken in (
+        original.replace(timestamp_line, ""),
+        original.replace(timestamp_line, "timestamp: not-a-timestamp\n"),
+        original.replace(timestamp_line, "timestamp: 2026-09-24T10:00:00\n"),
+    ):
+        assert broken != original
+        entry_file.write_text(broken, encoding="utf-8")
+        entries, invalid = inbox._scan_entries(project)
+        assert entries == []
+        assert invalid == [f".ccpr-state/inbox/entries/{entry_file.name}"]
 
 
 def test_oversized_incoming_file_is_rejected(project):
@@ -357,17 +402,35 @@ def test_counts_new_defaults_to_open_count_with_no_marker(project):
     assert counts["new"] == 1
 
 
-def test_mark_seen_then_counts_new_excludes_already_seen_entries(project):
-    _write_incoming(project, "f1.md", location="a.py:1", summary="First.", timestamp="2020-01-01T00:00:00+00:00")
+def test_mark_seen_then_counts_new_excludes_already_seen_entries(project, monkeypatch):
+    t1 = _utc("2026-12-01T09:00:00+00:00")
+    t2 = _utc("2026-12-01T10:00:00+00:00")
+    t3 = _utc("2026-12-01T11:00:00+00:00")
+    _freeze_clock(monkeypatch, t1)
+    _write_incoming(project, "f1.md", location="a.py:1", summary="First.")
     inbox.ingest(project)
+    _freeze_clock(monkeypatch, t2)
     inbox.mark_seen(project)
 
-    _write_incoming(project, "f2.md", location="b.py:2", summary="Second.", timestamp="2099-01-01T00:00:00+00:00")
+    _freeze_clock(monkeypatch, t3)
+    _write_incoming(project, "f2.md", location="b.py:2", summary="Second.")
     inbox.ingest(project)
 
     counts = inbox.counts(project)
     assert counts["open"] == 2
     assert counts["new"] == 1
+
+
+def test_entry_ingested_after_marker_counts_as_new_even_if_filed_before(project, monkeypatch):
+    t1 = _utc("2026-12-01T09:00:00+00:00")
+    t2 = _utc("2026-12-01T10:00:00+00:00")
+    _freeze_clock(monkeypatch, t1)
+    inbox.mark_seen(project)
+    _freeze_clock(monkeypatch, t2)
+    _write_incoming(project, "f1.md", timestamp="2020-01-01T00:00:00+00:00")
+    inbox.ingest(project)
+
+    assert inbox.counts(project)["new"] == 1
 
 
 def test_mark_seen_marker_lives_under_git_common_dir_not_working_tree(project):
@@ -817,17 +880,32 @@ def test_a_lost_creation_race_is_treated_as_a_duplicate_not_a_lost_write(project
     assert [p.name for p in entries_dir.iterdir()] == [f"{entries[0].fingerprint}.md"]  # no temp file left
 
 
-def test_timestamp_with_z_suffix_is_accepted_and_kept_as_given(project):
-    # "keep timestamp as given, don't invent" (design decision) --
-    # 'Z' is valid ISO 8601 UTC shorthand and must be accepted, but the
-    # stored value is the literal text an agent wrote, not a
-    # reformatted one.
+def test_timestamp_with_z_suffix_is_replaced_by_the_engine_value(project, monkeypatch):
+    now = _utc("2026-12-01T09:30:00.123456+00:00")
+    _freeze_clock(monkeypatch, now)
     _write_incoming(project, "f1.md", timestamp="2026-09-24T10:00:00Z")
 
     result = inbox.ingest(project)
 
     assert len(result.created) == 1
-    assert inbox.list_entries(project)[0].timestamp == "2026-09-24T10:00:00Z"
+    assert inbox.list_entries(project)[0].timestamp == now.isoformat()
+
+
+def test_duplicate_keeps_the_first_entry_timestamp(project, monkeypatch):
+    first = _utc("2026-12-01T09:00:00+00:00")
+    second = _utc("2026-12-01T10:00:00+00:00")
+    _freeze_clock(monkeypatch, first)
+    _write_incoming(project, "f1.md")
+    inbox.ingest(project)
+    _freeze_clock(monkeypatch, second)
+    _write_incoming(project, "f2.md")
+
+    result = inbox.ingest(project)
+
+    assert len(result.duplicates) == 1
+    entries = inbox.list_entries(project)
+    assert entries[0].occurrences == 2
+    assert entries[0].timestamp == first.isoformat()
 
 
 # -- commits (IC-122) -------------------------------------------------------------

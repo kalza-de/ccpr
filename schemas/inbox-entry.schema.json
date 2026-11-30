@@ -3,8 +3,15 @@
   "type": "object",
   "properties": {
     "timestamp": {
-      "type": "string",
-      "description": "ISO 8601 with timezone"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "ISO 8601 with offset, set by ingest"
     },
     "source": {
       "$ref": "#/$defs/Source"
@@ -102,7 +109,6 @@
   },
   "additionalProperties": false,
   "required": [
-    "timestamp",
     "source",
     "kind",
     "severity",

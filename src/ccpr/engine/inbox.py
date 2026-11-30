@@ -51,7 +51,14 @@ from .. import paths as ccpr_paths
 from .. import saferead
 import yaml
 from ..schema import document
-from ..schema.inbox import ENTRY_ID_RE, FINGERPRINT_LENGTH, SUMMARY_MAX_LENGTH, InboxEntry
+from ..schema.inbox import (
+    ENTRY_ID_RE,
+    FINGERPRINT_LENGTH,
+    SUMMARY_MAX_LENGTH,
+    InboxEntry,
+    invalid_timestamp_reason,
+    parse_iso8601,
+)
 from ..schema.loader import dump_dataclass
 from .. import atomic
 from ..text_safety import sanitize_for_terminal
@@ -228,10 +235,6 @@ def _ingest_one(path, entries_dir, rejected_dir):
         return _reject(path, rejected_dir, reason)
 
     entry = result.document
-    timestamp_issue = _invalid_timestamp_reason(entry.timestamp)
-    if timestamp_issue:
-        return _reject(path, rejected_dir, timestamp_issue)
-
     return _accept(path, entry, result.body or "", entries_dir, rejected_dir)
 
 
@@ -297,10 +300,12 @@ def _remove_incoming(path):
 
 def _normalize(entry):
     """Trim whitespace, collapse the summary to one line, and force the fields a
-    new entry always starts with, whatever the incoming file carried.
+    new entry always starts with, whatever the incoming file carried. The
+    timestamp is the ingest time: the agent's value, if any, is dropped.
     """
     return dataclasses.replace(
         entry,
+        timestamp=_now().isoformat(),
         location=entry.location.strip(),
         summary=" ".join(entry.summary.split()),
         status="open",
@@ -326,25 +331,6 @@ def _fingerprint(normalized):
     payload = f"{normalized.kind}\n{normalized.location}\n{normalized.summary}"
     digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     return digest[:FINGERPRINT_LENGTH]
-
-
-def _parse_iso8601(timestamp):
-    """`datetime.fromisoformat()` accepting the `Z` UTC shorthand: native support
-    only arrived in 3.11; the replace stays harmless on newer versions. A quoted
-    `timestamp` reaches here as text (unquoted ones are coerced by
-    `ccpr.schema.loader`), so both forms must parse alike.
-    """
-    return datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-
-
-def _invalid_timestamp_reason(timestamp):
-    try:
-        parsed = _parse_iso8601(timestamp)
-    except (TypeError, ValueError):
-        return f"timestamp: {timestamp!r} is not a valid ISO 8601 timestamp"
-    if parsed.tzinfo is None:
-        return f"timestamp: {timestamp!r} must include a UTC offset"
-    return None
 
 
 def _render(entry, body):
@@ -479,11 +465,11 @@ def _counts(project_root, entries, invalid):
     if marker is None:
         new_count = len(open_entries)
     else:
-        issue = _invalid_timestamp_reason(marker)
+        issue = invalid_timestamp_reason(marker)
         if issue:
             raise InboxEntryError(f"last-seen marker: {issue}")
-        marker_ts = _parse_iso8601(marker)
-        new_count = sum(1 for e in open_entries if _parse_iso8601(e.timestamp) > marker_ts)
+        marker_ts = parse_iso8601(marker)
+        new_count = sum(1 for e in open_entries if parse_iso8601(e.timestamp) > marker_ts)
 
     result = {
         "open": len(open_entries),
@@ -630,9 +616,14 @@ def _read_last_seen(project_root):
     return path.read_text(encoding="utf-8").strip()
 
 
+def _now():
+    """The clock of this module: ingest stamps entries with it and `mark_seen` records it."""
+    return datetime.now(timezone.utc)
+
+
 def mark_seen(project_root):
     """Record 'now' as the last time inbox counts were shown (local, never committed)."""
-    atomic.write_atomic(_last_seen_path(project_root), datetime.now(timezone.utc).isoformat())
+    atomic.write_atomic(_last_seen_path(project_root), _now().isoformat())
 
 
 def _entry_path(project_root, entry_id):

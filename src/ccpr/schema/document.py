@@ -10,7 +10,7 @@ from .. import saferead
 import yaml
 from .agent import Agent
 from .frontmatter import FrontmatterError, extract_frontmatter
-from .inbox import ENTRY_ID_RE, FINGERPRINT_LENGTH, InboxEntry
+from .inbox import ENTRY_ID_RE, FINGERPRINT_LENGTH, InboxEntry, invalid_timestamp_reason
 from .invisible import find_invisible_characters
 from .loader import FieldIssue, load_dataclass
 from .step import Step
@@ -247,6 +247,9 @@ def load_inbox_entry_document(path):
     result = load_markdown_document(path, InboxEntry, no_follow_symlink=True)
     if not result.ok:
         return result
+    reason = invalid_timestamp_reason(result.document.timestamp)
+    if reason:
+        return LoadResult(None, result.body, [Issue(str(path), "timestamp", reason.removeprefix("timestamp: "))])
     fingerprint = result.document.fingerprint
     if fingerprint == path.stem:
         return result

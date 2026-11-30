@@ -1,7 +1,8 @@
 """Inbox entry schema: a finding outside an agent's own assignment."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Annotated, Literal
 
 from .jsonschema_annotations import MaxLength
@@ -12,6 +13,26 @@ SUMMARY_MAX_LENGTH = 200
 # The id form of an entry: its file name stem, which `ccpr inbox resolve` accepts.
 FINGERPRINT_LENGTH = 16
 ENTRY_ID_RE = re.compile(rf"^[0-9a-f]{{{FINGERPRINT_LENGTH}}}$")
+
+
+def parse_iso8601(timestamp):
+    """`datetime.fromisoformat()` accepting the `Z` UTC shorthand: native support
+    only arrived in 3.11; the replace stays harmless on newer versions. A quoted
+    `timestamp` reaches here as text (unquoted ones are coerced by
+    `ccpr.schema.loader`), so both forms must parse alike.
+    """
+    return datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+
+
+def invalid_timestamp_reason(timestamp):
+    """Why `timestamp` is not an ISO 8601 timestamp with a UTC offset, or `None`."""
+    try:
+        parsed = parse_iso8601(timestamp)
+    except (TypeError, ValueError, AttributeError):
+        return f"timestamp: {timestamp!r} is not a valid ISO 8601 timestamp"
+    if parsed.tzinfo is None:
+        return f"timestamp: {timestamp!r} must include a UTC offset"
+    return None
 
 
 @dataclass
@@ -27,7 +48,7 @@ class Source:
 class InboxEntry:
     """One finding filed outside its discovering agent's assignment."""
 
-    timestamp: str  # ISO 8601 with timezone
+    timestamp: str | None = field(default=None, kw_only=True)  # ISO 8601 with offset, set by ingest
     source: Source
     kind: Literal["bug", "security", "docs", "test-gap", "tech-debt", "other"]  # category of this finding
     severity: Literal["low", "medium", "high"]  # how urgent this finding is
