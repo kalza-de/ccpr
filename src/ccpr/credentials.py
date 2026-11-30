@@ -278,25 +278,42 @@ def describe_credential_source(entry):
 
 
 def _resolve_entry(entry):
+    token, _kind, reason = _resolve_entry_with_kind(entry)
+    return token, reason
+
+
+def _resolve_entry_with_kind(entry):
+    """`(token, kind, reason)`: `kind` is a fixed word for why a token source
+    did not resolve and names no source, so it is safe to print; `reason` names
+    the source and is not.
+    """
     if entry.token_env is not None:
         value = os.environ.get(entry.token_env)
         value = value.strip() if value else value
         if not value:
-            return None, f"environment variable '{entry.token_env}' (token_env) is not set or empty"
-        return ResolvedToken(value, describe_credential_source(entry)), None
+            return (
+                None,
+                "env not set or empty",
+                f"environment variable '{entry.token_env}' (token_env) is not set or empty",
+            )
+        return ResolvedToken(value, describe_credential_source(entry)), None, None
 
     token_path = Path(entry.token_file).expanduser()
     try:
         if token_path.stat().st_size > MAX_TOKEN_FILE_BYTES:
-            return None, (
-                f"token_file '{entry.token_file}' is larger than {MAX_TOKEN_FILE_BYTES} bytes -- refusing to read"
+            return (
+                None,
+                "file too large",
+                (f"token_file '{entry.token_file}' is larger than {MAX_TOKEN_FILE_BYTES} bytes -- refusing to read"),
             )
         value = token_path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError as exc:
+        return None, "file missing", f"could not read token_file '{entry.token_file}': {exc}"
     except OSError as exc:
-        return None, f"could not read token_file '{entry.token_file}': {exc}"
+        return None, "file unreadable", f"could not read token_file '{entry.token_file}': {exc}"
     if not value:
-        return None, f"token_file '{entry.token_file}' is empty"
-    return ResolvedToken(value, describe_credential_source(entry)), None
+        return None, "file empty", f"token_file '{entry.token_file}' is empty"
+    return ResolvedToken(value, describe_credential_source(entry)), None, None
 
 
 def _load_or_raise(path, project_root):
