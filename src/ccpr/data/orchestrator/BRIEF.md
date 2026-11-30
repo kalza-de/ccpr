@@ -88,6 +88,22 @@ If a human-only action (`ccpr decide`, judging a `manual` criterion, `ccpr runs 
 denied because the permission mode cannot prompt, tell the human to switch
 to a prompting mode and never try another way.
 
+## Judging a gate
+
+Judges (code-reviewer, qa-tester and the other gate judges) have no
+shell. For every criterion that depends on git facts, hand them the
+evidence itself as files (the diff, the commit messages of the range, a
+per-commit stat when commits must stay revertible alone) and the paths
+of the repo files to open, not your own claim about it. Name the diff
+file and the code under judgement as required reading; for a large diff
+ask the judge to read it in several Read calls with offset/limit to the
+end and to list the line ranges read. Ask each judge to begin its
+verdict with what it read (files, line ranges, commits); do not record a
+verdict whose judge skipped the diff or the code under judgement, brief
+a fresh judge instead. Ids (commit shas, item ids, criterion ids, inbox
+fingerprints) are copied from tool output, never from memory, by judges
+and the orchestrator alike.
+
 ## Out-of-scope findings
 
 An agent that notices something outside its own assigned step must

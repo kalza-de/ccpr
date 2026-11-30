@@ -32,7 +32,7 @@ Say "I don't understand the intent behind this approach — can you explain it?"
 
 So the diff has to reach you another way, in this order:
 1. **From your briefing.** Whoever delegates the review should name the changed files, and ideally paste or point at the diff. If they did, work from that.
-2. **From a file.** A large diff is often written to a path — read it with offset/limit rather than whole, and skip to the changed regions.
+2. **From a file.** A large diff is often written to a path. When judging a gate, read it completely, in several Read calls with offset/limit up to its end, and list the line ranges you read; only in a review without a gate may you skip to the changed regions.
 3. **From the current file state**, read directly. This is the weakest form: you see what the code *is*, not what *changed*, so you cannot tell a new defect from a pre-existing one. **Say so in the report** when you fall back to it.
 
 If none of the three gives you the scope, ask which files or changes to review rather than guessing.
