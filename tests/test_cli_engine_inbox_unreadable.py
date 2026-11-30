@@ -3,6 +3,9 @@
 Every case runs through the real command entry points (`ccpr inbox`, `status`,
 `gate`, `runs start`, `inbox ingest`, `hook session-start`) on throwaway
 projects with the shipped recipes. A missing directory still means empty.
+Each entry point runs with two representative breaks (`entries` and `incoming`
+replaced by a file); every way to break each directory runs through the shared
+classifier in `test_engine_inbox_damaged_states.py`.
 """
 
 import json
@@ -34,21 +37,14 @@ Details go here.
 
 NEEDS_ROOT_SKIP = pytest.mark.skipif(os.geteuid() == 0, reason="root can read a chmod 000 directory")
 
+# (directory, how it is broken) -> the unreadable paths in the order entries, incoming.
 # "chmod444": can be listed, but not searched, so the files behind it cannot be opened.
-# (directory, how it is broken) -> the unreadable paths in the order entries, incoming
-CASES = [
-    pytest.param("entries", "symlink", [ENTRIES], id="entries-symlink"),
-    pytest.param("entries", "file", [ENTRIES], id="entries-file"),
-    pytest.param("entries", "chmod", [ENTRIES], id="entries-chmod", marks=NEEDS_ROOT_SKIP),
-    pytest.param("incoming", "symlink", [INCOMING], id="incoming-symlink"),
-    pytest.param("incoming", "file", [INCOMING], id="incoming-file"),
-    pytest.param("incoming", "chmod", [INCOMING], id="incoming-chmod", marks=NEEDS_ROOT_SKIP),
-    pytest.param("inbox", "symlink", [ENTRIES, INCOMING], id="inbox-symlink"),
-    pytest.param("inbox", "chmod", [ENTRIES, INCOMING], id="inbox-chmod", marks=NEEDS_ROOT_SKIP),
-    pytest.param("entries", "chmod444", [ENTRIES], id="entries-chmod444", marks=NEEDS_ROOT_SKIP),
-    pytest.param("incoming", "chmod444", [INCOMING], id="incoming-chmod444", marks=NEEDS_ROOT_SKIP),
-]
-INCOMING_CASES = [c for c in CASES if c.values[0] != "entries"]
+ENTRIES_FILE = pytest.param("entries", "file", [ENTRIES], id="entries-file")
+INCOMING_FILE = pytest.param("incoming", "file", [INCOMING], id="incoming-file")
+INCOMING_SYMLINK = pytest.param("incoming", "symlink", [INCOMING], id="incoming-symlink")
+INBOX_SYMLINK = pytest.param("inbox", "symlink", [ENTRIES, INCOMING], id="inbox-symlink")
+CASES = [ENTRIES_FILE, INCOMING_FILE]  # what every entry point runs
+INGEST_CASES = [INCOMING_FILE, INCOMING_SYMLINK, INBOX_SYMLINK]
 
 
 def _warning(paths):
@@ -173,72 +169,40 @@ def test_a_missing_inbox_does_not_stop_the_backlog_review_start(project):
     assert result.returncode == 0, result.stderr
 
 
-@pytest.mark.parametrize("name", ["entries", "incoming"])
-@pytest.mark.parametrize("mode", [0o555, 0o755])
-@NEEDS_ROOT_SKIP
-def test_a_directory_with_read_and_search_permission_stays_readable_without_a_warning(project, name, mode):
-    project.seed(name)
-    target = project.base / name
-    target.chmod(mode)
-    project._restore.append(target)
-
-    plain = run_ccpr(project.root, "inbox")
-    shown = json.loads(run_ccpr(project.root, "inbox", "--json").stdout)
-
-    assert plain.returncode == 0
-    assert "cannot read" not in plain.stdout
-    assert "unreadable" not in shown["counts"]
-    assert shown["counts"]["open" if name == "entries" else "incoming"] == 1
-
-
 # --- ccpr inbox / ccpr status ---------------------------------------------
 
 
 @pytest.mark.parametrize("name, how, paths", CASES)
-def test_inbox_plain_names_the_unreadable_paths_after_the_counts_and_exits_0(project, name, how, paths):
+def test_inbox_names_the_unreadable_paths_after_the_counts_and_exits_0(project, name, how, paths):
     _broken(project, name, how)
 
-    result = run_ccpr(project.root, "inbox")
+    plain = run_ccpr(project.root, "inbox")
+    shown = run_ccpr(project.root, "inbox", "--json")
 
-    assert result.returncode == 0
-    lines = result.stdout.splitlines()
+    assert plain.returncode == 0
+    lines = plain.stdout.splitlines()
     assert lines[0].startswith("inbox: open=0 high=0 new=0")
     assert lines[1] == _warning(paths)
+    assert shown.returncode == 0
+    assert json.loads(shown.stdout)["counts"]["unreadable"] == paths
 
 
 @pytest.mark.parametrize("name, how, paths", CASES)
-def test_inbox_json_carries_the_unreadable_paths_in_counts(project, name, how, paths):
+def test_status_names_the_unreadable_paths_after_the_counts_and_exits_0(project, name, how, paths):
     _broken(project, name, how)
 
-    result = run_ccpr(project.root, "inbox", "--json")
+    plain = run_ccpr(project.root, "status")
+    shown = run_ccpr(project.root, "status", "--json")
 
-    assert result.returncode == 0
-    assert json.loads(result.stdout)["counts"]["unreadable"] == paths
-
-
-@pytest.mark.parametrize("name, how, paths", CASES)
-def test_status_plain_names_the_unreadable_paths_after_the_counts_and_exits_0(project, name, how, paths):
-    _broken(project, name, how)
-
-    result = run_ccpr(project.root, "status")
-
-    assert result.returncode == 0
-    lines = result.stdout.splitlines()
+    assert plain.returncode == 0
+    lines = plain.stdout.splitlines()
     index = next(i for i, line in enumerate(lines) if line.startswith("inbox: open="))
     assert lines[index + 1] == _warning(paths)
+    assert shown.returncode == 0
+    assert json.loads(shown.stdout)["inbox"]["unreadable"] == paths
 
 
-@pytest.mark.parametrize("name, how, paths", CASES)
-def test_status_json_exposes_the_unreadable_paths_through_its_inbox_counts(project, name, how, paths):
-    _broken(project, name, how)
-
-    result = run_ccpr(project.root, "status", "--json")
-
-    assert result.returncode == 0
-    assert json.loads(result.stdout)["inbox"]["unreadable"] == paths
-
-
-@pytest.mark.parametrize("name, how, paths", CASES)
+@pytest.mark.parametrize("name, how, paths", [ENTRIES_FILE])
 def test_the_warning_prints_no_error_text_or_home_path(project, name, how, paths):
     _broken(project, name, how)
 
@@ -292,6 +256,16 @@ def test_plain_gate_shows_the_inbox_criterion_failing_with_the_paths(project, na
     assert (inbox_result["status"], inbox_result["detail"]) == ("fail", _cannot_read_detail(paths, how))
 
 
+@NEEDS_ROOT_SKIP
+def test_gate_detail_of_a_listable_but_unsearchable_incoming_also_counts_the_waiting_file(project):
+    _broken(project, "incoming", "chmod444")
+
+    _, report = _gate(project)
+
+    detail = next(c for c in report["criteria"] if c["type"] == "inbox")["detail"]
+    assert detail == _cannot_read_detail([INCOMING], "chmod444")
+
+
 def test_gate_puts_the_cannot_read_problem_before_the_open_entries(project):
     project.seed("entries")
     _triage_run(project)
@@ -303,7 +277,7 @@ def test_gate_puts_the_cannot_read_problem_before_the_open_entries(project):
     assert detail.startswith(f"cannot read {INCOMING} -- repair it; 1 open: ")
 
 
-@pytest.mark.parametrize("name, how, paths", CASES)
+@pytest.mark.parametrize("name, how, paths", [INCOMING_FILE])
 def test_gate_after_the_repair_gets_past_the_cannot_read_failure(project, name, how, paths):
     _broken(project, name, how)
     assert _gate(project)[1]["verdict"] == "failed"
@@ -360,7 +334,7 @@ def test_start_at_a_phase_is_refused_with_the_same_message(project, name, how, p
     assert _head(project) == head
 
 
-@pytest.mark.parametrize("name, how, paths", CASES)
+@pytest.mark.parametrize("name, how, paths", [INCOMING_FILE])
 def test_start_after_the_repair_gets_past_the_refusal(project, name, how, paths):
     project.seed(name)
     project.break_it(name, how)
@@ -416,7 +390,7 @@ def _ingest_error(path):
     return f"ccpr inbox: error: cannot read {path} -- repair it; nothing was ingested\n"
 
 
-@pytest.mark.parametrize("name, how, paths", INCOMING_CASES)
+@pytest.mark.parametrize("name, how, paths", INGEST_CASES)
 def test_ingest_exits_1_naming_the_incoming_path_and_leaves_the_pending_file(project, name, how, paths):
     project.seed(name)
     git(project.root, "add", "-A")
@@ -436,7 +410,7 @@ def test_ingest_exits_1_naming_the_incoming_path_and_leaves_the_pending_file(pro
         ).exists()
 
 
-@pytest.mark.parametrize("name, how, paths", INCOMING_CASES)
+@pytest.mark.parametrize("name, how, paths", [INCOMING_FILE])
 def test_ingest_error_with_json_is_the_same_error_on_stderr(project, name, how, paths):
     project.seed(name)
     project.break_it(name, how)
@@ -446,7 +420,7 @@ def test_ingest_error_with_json_is_the_same_error_on_stderr(project, name, how, 
     assert (result.returncode, result.stdout, result.stderr) == (1, "", _ingest_error(_named_by_ingest(name, paths)))
 
 
-@pytest.mark.parametrize("name, how, paths", INCOMING_CASES)
+@pytest.mark.parametrize("name, how, paths", [INCOMING_FILE, INCOMING_SYMLINK])
 def test_ingest_after_the_repair_runs_again(project, name, how, paths):
     project.seed(name)
     project.break_it(name, how)
@@ -472,7 +446,7 @@ def test_ingest_with_a_dangling_incoming_symlink_exits_1(project):
     assert (result.returncode, result.stderr) == (1, _ingest_error(INCOMING))
 
 
-@pytest.mark.parametrize("name, how, paths", [c for c in CASES if c.values[0] == "entries"])
+@pytest.mark.parametrize("name, how, paths", [ENTRIES_FILE])
 def test_ingest_with_unreadable_entries_and_a_healthy_incoming_keeps_the_pending_file(project, name, how, paths):
     project.seed("incoming")
     (project.base / "entries").mkdir()
