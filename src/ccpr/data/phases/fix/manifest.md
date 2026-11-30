@@ -39,7 +39,8 @@ when there is none, and the orchestrator puts the proposed commands into
 unfixed tree does not stop them, because the bug is the reason for the run:
 `ensure` records `present, red before the fix` and `implement` starts.
 A suite that hits the tool timeout is recorded as `present, timed out`, with
-no baseline, and `implement` starts.
+no baseline, and `implement` starts; failures of `exit[0]` that were red on
+the unfixed tree are filed, the others are fixed.
 `exit[0]` of this phase still needs the suite green.
 
 `senior-developer` builds the fix, test-first: a regression test that

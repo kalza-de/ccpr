@@ -28,7 +28,13 @@ When the `## Status` is `present, timed out`, no baseline is known and no
 test counts as red before the fix. The regression test still must fail alone
 for the reason triage names. Whether the whole suite is green is decided by
 the `exit[0]` of the fix gate, which ccpr runs outside the tool's time limit.
-The stop-and-file path below applies only to `present, red before the fix`.
+If that gate's suite fails on tests the fix does not touch, run them on the
+unfixed tree: the main checkout, or for a run without a worktree the run's
+base commit. If they fail there too, they were red before the fix, and the
+stop-and-file path below applies to them. If they pass there, the fix caused
+them, and you fix them within the root cause.
+The stop-and-file path below applies to the failures the record lists under
+`present, red before the fix` and to such tests.
 A failure the record lists that your bug did not cause is not fixed in this run.
 Do not skip, delete, mark xfail or loosen such a test.
 Stop instead, and say which tests fail and why they are unrelated to the bug.
