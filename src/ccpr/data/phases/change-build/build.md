@@ -6,7 +6,7 @@ constraints:
   - "Build what the agreed plan says. If the item turns out to need more than the plan or a decision nobody made, stop and say so; file what you found outside the item as an inbox entry."
   - "Test-first for new or changed behaviour: a failing test first, confirmed red for the right reason, then the change. For a removal, delete the removed mechanism's tests with it instead of adapting them."
   - "One commit per TDD cycle, Conventional Commits; reference the work item id in the commit body."
-  - "Run the project's configured tests and lint commands yourself before considering the step done."
+  - "Run the project's configured tests and lint commands yourself before considering the step done. If the full run hits the tool timeout, report it as a timeout, never as red or green, and name the touched test files that ran green."
 ---
 Read the work item and the agreed plan (the `plan` step's result with the
 human's changes and answers to its open decisions, handed to you in your
@@ -31,7 +31,7 @@ main checkout tests the code without this run's changes.
 2. Run the full configured `tests` and `lint` commands. Everything green.
    Run them in the foreground with a tool timeout that covers the whole
    suite with headroom (the maximum the tool allows); never start them in
-   the background and wait for them.
+   the background and wait for them. If the full run hits the tool timeout, report it as a timeout, never as red or green, and name the touched test files that ran green.
 3. Commit per cycle as the constraints say.
 
 Report back: which acceptance criteria are met, by which commits and tests,
