@@ -6,7 +6,7 @@ constraints:
   - "Minimal fix only: address exactly the root cause .ccpr-docs/bugfix/<run>-triage.md names. A broader refactoring becomes its own, separate work item -- do not fold it in here, even if you notice something else worth cleaning up along the way."
   - "One commit per TDD cycle (Conventional Commits: fix: <description>). If this run has a work item (check `ccpr runs --json`'s work_item field for this run id), reference it in the commit body."
   - "Do not settle an open decision alone: build what the `Human Decisions` section of .ccpr-docs/bugfix/<run>-triage.md answers; if a decision listed under `Open Decisions` has no answer there, or the fix needs a decision the note does not list, stop and say so."
-  - "Run this project's configured tests command yourself before considering the step done. The phase's exit[0] re-runs it, but handing back a red suite wastes that gate attempt."
+  - "Run this project's configured tests command yourself before considering the step done. The phase's exit[0] re-runs it, but handing back a red suite wastes that gate attempt. If the full run hits the tool timeout, report it as a timeout, never as red or green, and name the touched test files that ran green."
 ---
 Read `.ccpr-docs/bugfix/<run>-triage.md` (the run id is `ccpr status --json`'s
 `run` field) for the root cause and reproduction steps triage already
@@ -24,6 +24,11 @@ run; its record is `.ccpr-docs/test-env/<run>-test-env.md`. Do not set up a test
 runner here. When the record's `## Status` is `present, red before the fix`,
 the failures it lists were there before your change: the regression test
 fails for the reason triage names, and the suite is green at step 4.
+When the `## Status` is `present, timed out`, no baseline is known and no
+test counts as red before the fix. The regression test still must fail alone
+for the reason triage names. Whether the whole suite is green is decided by
+the `exit[0]` of the fix gate, which ccpr runs outside the tool's time limit.
+The stop-and-file path below applies only to `present, red before the fix`.
 A failure the record lists that your bug did not cause is not fixed in this run.
 Do not skip, delete, mark xfail or loosen such a test.
 Stop instead, and say which tests fail and why they are unrelated to the bug.
@@ -49,7 +54,9 @@ main checkout tests the code without this run's changes.
    name the fix itself touches, not an unrelated cleanup elsewhere in
    the file.
 4. Run the project's full configured `tests` command. Everything green,
-   including the new regression test.
+   including the new regression test. If the full run hits the tool timeout,
+   report it as a timeout, never as red or green, and name the touched test
+   files that ran green.
 5. Commit (one commit per TDD cycle you actually needed, not
    necessarily exactly three -- see the constraints above for message
    form).

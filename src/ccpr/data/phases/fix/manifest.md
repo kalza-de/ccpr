@@ -38,6 +38,8 @@ when there is none, and the orchestrator puts the proposed commands into
 `ccpr.config.yml` with the human. A suite that runs and is red on the
 unfixed tree does not stop them, because the bug is the reason for the run:
 `ensure` records `present, red before the fix` and `implement` starts.
+A suite that hits the tool timeout is recorded as `present, timed out`, with
+no baseline, and `implement` starts.
 `exit[0]` of this phase still needs the suite green.
 
 `senior-developer` builds the fix, test-first: a regression test that

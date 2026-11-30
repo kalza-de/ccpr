@@ -22,8 +22,13 @@ cannot. The run id is `ccpr status --json`'s `run` field.
    `(cd <worktree> && <tests command>)`, so the session stays in the main
    checkout. Run it in the foreground with a tool timeout that covers the whole suite
    with headroom (the maximum the tool allows); never start it in the
-   background and wait for it. Note its exit code and the last lines of its
-   output.
+   background and wait for it. Note the timeout you used, its exit code and
+   the last lines of its output.
+   A timeout is when the tool reports that the command hit its time limit
+   (timed out, or was stopped at the limit) and the suite printed no final
+   summary of its own. A suite that ended with its own non-zero exit code and
+   summary is not a timeout. When in doubt between a timeout and a red suite,
+   treat it as a timeout.
 3. Sort the result:
    - It exits 0: the test environment is **present**. Set up nothing.
    - It ran tests and some failed: the environment is **present, red before
@@ -35,7 +40,10 @@ cannot. The run id is `ccpr status --json`'s `run` field.
      runner, or nothing was collected (pytest exits 5 without tests, jest
      exits 1 without `--passWithNoTests`): **set up** the environment, see
      step 4.
-   - Any other outcome (a timeout, a collection or import error, a usage
+   - The run hit the tool timeout: the environment is **present, timed
+     out**. A timeout is not a failing suite and is never recorded as
+     `present, red before the fix`. Set up nothing and finish this step.
+   - Any other outcome (a collection or import error, a usage
      error such as pytest exit 2 or 4) sets up nothing: it is recorded as
      **present, red before the fix** with the summary of the output, and the
      step finishes.
@@ -48,10 +56,12 @@ cannot. The run id is `ccpr status --json`'s `run` field.
    exit 0.
 5. Write the record file `.ccpr-docs/test-env/<run>-test-env.md` in the main
    checkout, also for a run with a worktree. Headings and content:
-   - `## Status`: exactly one of `present`, `present, red before the fix` or
-     `set up`.
+   - `## Status`: exactly one of `present`, `present, red before the fix`,
+     `present, timed out` or `set up`.
    - `## Commands`: one line per command, `` - `<name>`: `<command>` (exit
      <code>) ``, `tests` always in it; for `set up` these are the PROPOSED
      commands, otherwise the configured `tests` command.
    - `## Failing summary`: only for `present, red before the fix`, the
      failing tests from step 3 in a fenced block.
+   - `## Timeout`: only for `present, timed out`, the timeout used and the
+     last lines of the output in a fenced block.

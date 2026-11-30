@@ -133,7 +133,9 @@ the orchestrator shows them to you and, after your yes, writes them into
 `ccpr.config.yml` (a dry run first, whose diff changes `commands` only). When
 the tests run and some fail, the step records "present, red before the fix"
 with the failing summary and the phase goes on, because the bug is the reason
-for the run; the `fix` gate still needs the suite green. When there is
+for the run; the `fix` gate still needs the suite green. When the suite hits
+the tool timeout, the step records "present, timed out" with no baseline and
+the phase goes on; the full suite of the `fix` gate then decides green. When there is
 nothing to change, you are asked nothing. The record is
 `.ccpr-docs/test-env/<run>-test-env.md`. A run started before the upgrade is offered
 `test-env/ensure` and, after it, `test-env/configure` as its remaining steps,
