@@ -1429,7 +1429,8 @@ after any `cannot read` line:
 `` inbox: invalid entry <paths> -- see why with `ccpr check .ccpr-state/inbox/entries`, then repair or delete it; the counts above may be too low ``.
 The exit code stays `0`, and `counts` in `--json` then has an `invalid` list of the paths, only when there are some.
 A name matching `*.md` is invalid when it cannot be loaded as an entry (a symlink, a directory and a FIFO included),
-or its name is not 16 lowercase hex characters, or its `fingerprint` is missing or differs from the file name. Other names such as `.gitkeep` are ignored. Repairing
+or its name is not 16 lowercase hex characters, or its `fingerprint` is missing or differs from the file name,
+or its `timestamp` is missing or not ISO 8601 with an offset. Other names such as `.gitkeep` are ignored. Repairing
 or deleting the file is an exception to editing nothing under `.ccpr-state/` by hand: `ccpr check .ccpr-state/inbox/entries` says why
 it is invalid, and there is no command for the repair.
 
@@ -1449,6 +1450,7 @@ Turns each `*.md` file in `incoming/` into an entry in one commit
 - Deduplicated by a fingerprint of kind, location and summary; a duplicate raises
   `occurrences`. A summary over 200 characters is cut with an ellipsis (the full
   text stays in the body).
+- Sets `timestamp` to the ingest time (UTC); a `timestamp` in the incoming file is ignored.
 
 Exits `1` if any file was rejected (each named with its reason). If the commit
 fails, repeat the command. The commit also takes a deletion or a repair under `entries/`, so deleting or repairing an invalid
