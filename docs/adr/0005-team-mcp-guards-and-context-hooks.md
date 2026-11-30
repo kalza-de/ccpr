@@ -116,7 +116,10 @@ by the shell fallback of the hook command and not covered here.
   declared outputs and constraints (at most six each, with a count of what
   was left out). Only steps whose `agent` equals the spawned `agent_type`
   are listed; a helper no step names, or a payload without `agent_type`,
-  gets no step pointer. No bound run, closed run or no current step: no
+  gets no step pointer. With more than one open run the payload names none
+  of them, so no subagent gets a pointer, not even one of the bound run; one
+  notice line names the open run ids and says the briefing must name the run
+  and its step document. No bound run, closed run or no current step: no
   step pointer, but the baseline rules and the constitution rules still
   come. A baseline file that cannot be read or holds no rule, or a failing
   step lookup, is named in the context as `<part> unavailable: <reason>`
