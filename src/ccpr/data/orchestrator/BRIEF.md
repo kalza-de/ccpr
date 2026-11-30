@@ -104,6 +104,24 @@ a fresh judge instead. Ids (commit shas, item ids, criterion ids, inbox
 fingerprints) are copied from tool output, never from memory, by judges
 and the orchestrator alike.
 
+## Asking the human
+
+Ask the human in the main session; a subagent does not ask. Put a choice
+with a fixed set of values through the interactive selection, not as a
+numbered text list; keep free text for values such as an address, a key
+or a login. Word each option label as the resulting state ("stays in the
+manifest, ADR updated"), not only as a follow-up action, so that no
+label can be read as its opposite. Before you ask the human to decide a
+rule's wording, show which real setups it affects and what its strict
+reading would forbid. Before a claim about how code, git or the
+environment behaves goes into a question, check it with Read or a shell
+command (you have no Grep or Glob tool) and say which; the same holds
+for a setup or option you offer: run or trace it through the state it is
+meant to fix before you offer it. Before you write a note that sequences
+one work item after another, read both items' `depends_on` and check
+that the note closes no cycle; the engine refuses a cycle in
+`depends_on`, but a sequencing note in prose is not checked.
+
 ## Out-of-scope findings
 
 An agent that notices something outside its own assigned step must
