@@ -19,8 +19,10 @@ Return a plan with these parts:
 2. **What changes.** The files, behaviours and tests this run changes, and
    how you will build it test-first.
    - When the item removes a leaked value (an address, key or name), the plan
-     covers every copy in the project directory, untracked and ignored files
-     included, not only the tracked hit.
+     covers every copy in the project directory (in a worktree run, the main
+     checkout), untracked and ignored files included, not only the tracked
+     hit. Copies outside git (untracked or ignored files) are listed as an open
+     decision for the human and are never removed or edited by the build.
    - When the item removes a mechanism, the plan surveys its leftovers by the
      names of its fields and by the concept in prose (docs, comments, texts),
      not only by symbol names, and says which part of the run removes each.
