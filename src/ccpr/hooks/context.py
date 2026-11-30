@@ -610,14 +610,30 @@ def _baseline_lines(data_root):
     return [_BASELINE_HEADER, "Must: " + " | ".join(shown)]
 
 
+def _several_runs_notice(open_runs):
+    """The one line that replaces the step pointer when several runs are open: the
+    SubagentStart payload names no run, so ccpr cannot tell which one the subagent is for.
+    """
+    ids = ", ".join(_sanitize_id(run.run) for run in open_runs)
+    return (
+        f"[ccpr] several runs are open ({ids}); ccpr cannot tell which one this subagent is for, "
+        "so the briefing must name the run and its step document."
+    )
+
+
 def _step_context_lines(payload, project_root, *, data_root):
-    """The run/step part of the subagent context, `[]` when nothing applies (no
+    """The run/step part of the subagent context: the notice when several runs are
+    open, else the pointer of the bound run, `[]` when nothing applies (no
     bound run, run closed, no step current for this agent, unsafe session id).
     """
     try:
         safe_session_id = sanitize_session_id(get_session_id(payload))
     except UnsafeSessionId:
         return []
+
+    open_runs = runs.list_open(project_root).runs
+    if len(open_runs) > 1:
+        return [_several_runs_notice(open_runs)]
 
     run_state = session.bound_open_run(project_root, safe_session_id)
     if run_state is None:
@@ -645,7 +661,8 @@ def build_subagent_start_context(payload, *, data_root, env):
     for every spawned subagent -- both bind all work in the project, whether or
     not a run is open or a step names the agent -- and (3) a pointer to the step
     document of the run bound to the spawning session, for an agent a current
-    step names. The baseline is read from `data_root` and never merged with the
+    step names. With several runs open the pointer is replaced by a
+    notice, since the payload names no run. The baseline is read from `data_root` and never merged with the
     constitution, so a project cannot weaken it. `""` only without a project.
 
     `session_id` is the main session's id (verified against the Claude Code

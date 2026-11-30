@@ -791,3 +791,126 @@ def test_hook_prints_the_baseline_and_exits_zero(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert B1_TEXT in json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+
+
+# --- several open runs: the payload names no run, so no pointer -------------
+
+
+def _start_second_run(project):
+    resolution = resolve(data_root(), project_root=project, config=None)
+    return runs.start(resolution, "guard-test", project)
+
+
+def _several_runs_notice_lines(additional):
+    return [line for line in additional.splitlines() if "several runs are open" in line]
+
+
+def test_two_open_runs_bound_session_gets_a_notice_and_no_pointer_of_either_run(tmp_path):
+    project = _new_project(tmp_path)
+    first = _start_bound_run(project)
+    second = _start_second_run(project)
+
+    additional = _additional_context(_build(project))
+
+    assert "[ccpr] run " not in additional
+    assert "draft.md" not in additional
+    notice = _several_runs_notice_lines(additional)
+    assert len(notice) == 1
+    assert first.run in notice[0] and second.run in notice[0]
+    assert "briefing must name the run and its step document" in notice[0]
+    assert BASELINE_HEADER in additional
+    assert B1_TEXT in additional
+
+
+def test_two_open_runs_unbound_session_gets_the_notice_and_no_pointer(tmp_path):
+    project = _new_project(tmp_path)
+    first = _start_bound_run(project)
+    second = _start_second_run(project)
+
+    additional = _additional_context(_build(project, _payload("sess-unbound")))
+
+    assert "[ccpr] run " not in additional
+    notice = _several_runs_notice_lines(additional)
+    assert len(notice) == 1
+    assert first.run in notice[0] and second.run in notice[0]
+
+
+def test_the_notice_names_the_run_ids_sanitised(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+    _start_second_run(project)
+    real = runs.list_open(project)
+    for run_state in real.runs:
+        run_state.run = run_state.run + "\x1b[31m"
+    monkeypatch.setattr(runs, "list_open", lambda root: real)
+
+    additional = _additional_context(_build(project))
+
+    assert "\x1b" not in additional
+    assert _several_runs_notice_lines(additional)
+
+
+def test_one_open_bound_run_keeps_its_pointer_and_gets_no_notice(tmp_path):
+    project = _new_project(tmp_path)
+    run_state = _start_bound_run(project)
+
+    additional = _additional_context(_build(project))
+
+    assert f"[ccpr] run {run_state.run}, phase impl-phase." in additional
+    assert _several_runs_notice_lines(additional) == []
+
+
+def test_a_closed_second_run_does_not_count_as_open(tmp_path):
+    project = _new_project(tmp_path)
+    first = _start_bound_run(project)
+    second = _start_second_run(project)
+    runs.abandon(project, second.run, "test")
+
+    additional = _additional_context(_build(project))
+
+    assert f"[ccpr] run {first.run}, phase impl-phase." in additional
+
+
+def test_an_unloadable_run_file_is_not_counted_as_an_open_run(tmp_path):
+    project = _new_project(tmp_path)
+    run_state = _start_bound_run(project)
+    runs_dir = project / ".ccpr-state" / "runs"
+    (runs_dir / "broken-0000.md").write_text("not a run file", encoding="utf-8")
+
+    additional = _additional_context(_build(project))
+
+    assert f"[ccpr] run {run_state.run}, phase impl-phase." in additional
+
+
+def test_listing_open_runs_that_raises_degrades_without_a_pointer_or_exception(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+    _start_bound_run(project)
+
+    def _boom(root):
+        raise RuntimeError("listing broke")
+
+    monkeypatch.setattr(runs, "list_open", _boom)
+
+    additional = _additional_context(_build(project))
+
+    assert "step document unavailable: listing broke" in additional
+    assert "[ccpr] run " not in additional
+    assert B1_TEXT in additional
+
+
+def test_the_open_run_check_sits_on_the_path_of_build_subagent_start_context(tmp_path, monkeypatch):
+    project = _new_project(tmp_path)
+    run_state = _start_bound_run(project)
+    calls = []
+    real = runs.list_open
+
+    def _spy(root):
+        calls.append(root)
+        return real(root)
+
+    monkeypatch.setattr(runs, "list_open", _spy)
+
+    additional = _additional_context(_build(project))
+
+    assert len(calls) == 1
+    assert run_state.run in additional
