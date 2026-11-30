@@ -10,7 +10,18 @@ orchestrator; the proposal is input for the human's decision, not a
 decision.
 
 1. Group entries that belong together (same location, same cause).
-2. Propose per entry one target -- work item, instinct, constitution
+2. Before proposing a target, check each entry against the current code at
+   its `location`: an entry filed during a run may already be fixed by a
+   later change in that run. Read the file at the `location` path (with or
+   without `:line`) with Read, or use `git log` / `git grep` on it through
+   Bash. When the `location` is not a path or the path no longer exists, no
+   check is possible: propose from the summary and say so in the reason (a
+   missing file is not treated as fixed, it may have moved). Propose an entry
+   as rejected, with the reason "already fixed by <commit or file>", only
+   when the current code clearly no longer shows the finding; in doubt
+   propose the target you would otherwise propose and name the doubt in the
+   reason. Say in each reason what you checked.
+3. Propose per entry one target -- work item, instinct, constitution
    rule or rejected -- with a one-line reason. For a work item also propose
    type, priority and, for a deferred one, priority `low`.
    For a work item also propose an epic and a milestone, or `none` for either.
@@ -32,7 +43,7 @@ decision.
    findings about what an agent could do, judge each such entry against it
    first; one that fails it is proposed as rejected with one sentence, not
    as a work item.
-3. Ask `security-master` about every entry of kind `security` or severity
+4. Ask `security-master` about every entry of kind `security` or severity
    `high`: is it real, and how urgent. Ask `project-planner` to cut the
    work items (title, type, priority) for the entries proposed as one.
    Their answers adjust the proposal; they do not settle it.
