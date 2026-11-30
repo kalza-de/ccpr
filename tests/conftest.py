@@ -43,6 +43,25 @@ def _isolate_ccpr_config_dir(monkeypatch, tmp_path):
     monkeypatch.delenv("CCPR_SESSION_ID", raising=False)
 
 
+@pytest.fixture(scope="session")
+def _pinned_git_config_file(tmp_path_factory):
+    """One git config file per xdist worker: default branch and an invented
+    identity, nothing else."""
+    path = tmp_path_factory.mktemp("git-config") / "gitconfig"
+    path.write_text("[init]\n\tdefaultBranch = main\n[user]\n\tname = Test User\n\temail = test-user@example.invalid\n")
+    return path
+
+
+@pytest.fixture(autouse=True)
+def _pin_global_git_config(monkeypatch, _pinned_git_config_file):
+    """Makes every test see the same global git config instead of the
+    machine's own, so a test passes on a box with no git identity and on one
+    with commit signing or another default branch. Local repository config a
+    test sets itself still wins."""
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(_pinned_git_config_file))
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+
+
 @pytest.fixture(autouse=True)
 def _isolate_project_root_sources(monkeypatch, tmp_path):
     """Starts every test in an empty, non-git tmp directory with no
