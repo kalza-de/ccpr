@@ -44,6 +44,20 @@ def _write_constitution(project_root, text=EMPTY_CONSTITUTION):
     path.write_text(text, encoding="utf-8")
 
 
+def test_project_setup_starts_when_a_committed_file_sits_under_an_ignored_directory(tmp_path):
+    project_root = _make_real_project(tmp_path)
+    (project_root / ".gitignore").write_text("tmp/\n", encoding="utf-8")
+    (project_root / "tmp").mkdir()
+    (project_root / "tmp" / "kept.txt").write_text("one\n", encoding="utf-8")
+    git(project_root, "add", "-f", ".gitignore", "tmp/kept.txt")
+    git(project_root, "commit", "-q", "-m", "track a file under an ignored directory")
+
+    started = run_ccpr(project_root, "runs", "start", "project-setup", "--json")
+
+    assert started.returncode == 0, started.stderr
+    assert json.loads(started.stdout)["recipe"] == "project-setup"
+
+
 def test_project_setup_recipe_walks_start_to_close_via_the_cli(tmp_path):
     project_root = _make_real_project(tmp_path)
 

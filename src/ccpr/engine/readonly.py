@@ -44,13 +44,21 @@ def _stage_working_tree(project_root, paths, env):
     has no argument limit, and is taken literally (`[`, `*`, a leading `:` in a
     file name). Listing also keeps `git add` from seeing an exclude pathspec,
     which it refuses when it names an ignored directory that exists.
+
+    The files `HEAD` holds that `.gitignore` matches are left out of that list:
+    `add -A` refuses one under an ignored directory, and
+    `_stage_ignored_files_the_real_index_tracks` owns them. So one of them that
+    is deleted in the working tree stays as `HEAD` has it (a deletion is not seen).
     """
     exclusions = [":(exclude)" + d for d in _EXCLUDED_DIRS]
+    scope = ["--", *paths, *exclusions]
     names = gitops.run_nul(
-        project_root,
-        ["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *paths, *exclusions],
-        env=env,
+        project_root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard", *scope], env=env
     )
+    tracked_but_ignored = set(
+        gitops.run_nul(project_root, ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard", *scope], env=env)
+    )
+    names = [name for name in names if name not in tracked_but_ignored]
     if names:
         gitops.run_nul(
             project_root,

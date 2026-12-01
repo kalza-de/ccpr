@@ -559,6 +559,88 @@ def test_a_symlink_at_the_name_of_a_tracked_ignored_file_is_still_staged(project
     assert readonly.changed_paths(project, base, ["."]) == ["keep.log"]
 
 
+def _ignore_tmp_directory(project):
+    (project / ".gitignore").write_text("tmp/\n")
+    commit_all(project, "ignore tmp")
+
+
+def _commit_ignored_file_under_tmp(project):
+    _ignore_tmp_directory(project)
+    (project / "tmp").mkdir()
+    (project / "tmp" / "kept.txt").write_text("one\n")
+    git(project, "add", "-f", "tmp/kept.txt")
+    commit_all(project, "track a file under an ignored directory")
+    return project / "tmp" / "kept.txt"
+
+
+def test_a_file_in_head_under_an_ignored_directory_gives_a_tree_hash(project):
+    _commit_ignored_file_under_tmp(project)
+
+    tree = readonly.compute_content_base(project)
+
+    assert len(tree) == 40
+
+
+def test_a_file_in_head_under_an_ignored_directory_is_seen_when_it_changes_and_stays_in_the_tree(project):
+    tracked = _commit_ignored_file_under_tmp(project)
+    base = readonly.compute_content_base(project)
+    assert readonly.changed_paths(project, base, ["."]) == []
+
+    tracked.write_text("two\n")
+
+    assert readonly.changed_paths(project, base, ["."]) == ["tmp/kept.txt"]
+    assert readonly.compute_content_base(project) != base
+
+
+def test_an_untracked_file_under_an_ignored_directory_stays_out_beside_a_tracked_one(project):
+    _commit_ignored_file_under_tmp(project)
+    base = readonly.compute_content_base(project)
+
+    (project / "tmp" / "scratch.txt").write_text("x\n")
+
+    assert readonly.compute_content_base(project) == base
+    assert readonly.changed_paths(project, base, ["."]) == []
+
+
+def test_a_scoped_call_over_an_ignored_directory_with_a_file_in_head_works(project):
+    tracked = _commit_ignored_file_under_tmp(project)
+    base = readonly.compute_content_base(project)
+
+    tracked.write_text("two\n")
+
+    assert len(readonly._content_tree_hash(project, ("tmp",))) == 40
+    assert readonly.changed_paths(project, base, ["tmp"]) == ["tmp/kept.txt"]
+
+
+def test_a_force_staged_file_under_an_ignored_directory_that_is_not_committed_is_in_the_tree(project):
+    # Already passed before the fix: HEAD does not hold the file, the real-index helper stages it.
+    _ignore_tmp_directory(project)
+    (project / "tmp").mkdir()
+    staged = project / "tmp" / "staged.txt"
+    staged.write_text("one\n")
+    git(project, "add", "-f", "tmp/staged.txt")
+    base = readonly.compute_content_base(project)
+
+    staged.write_text("two\n")
+
+    assert readonly.changed_paths(project, base, ["."]) == ["tmp/staged.txt"]
+
+
+def test_a_force_staged_file_under_an_ignored_directory_on_an_unborn_branch_is_in_the_tree(tmp_path):
+    # Already passed before the fix: no HEAD tree, only the real-index helper stages the file.
+    root = init_repo(tmp_path / "fresh")
+    (root / ".gitignore").write_text("tmp/\n")
+    (root / "tmp").mkdir()
+    staged = root / "tmp" / "staged.txt"
+    staged.write_text("one\n")
+    git(root, "add", "-f", "tmp/staged.txt")
+    base = readonly.compute_content_base(root)
+
+    staged.write_text("two\n")
+
+    assert readonly.changed_paths(root, base, ["tmp"]) == ["tmp/staged.txt"]
+
+
 def test_changed_paths_leaves_out_a_path_whose_content_is_the_merged_from_tree_s(project):
     base = readonly.compute_content_base(project)
     (project / "merged-in.txt").write_text("from the other branch\n")
