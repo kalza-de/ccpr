@@ -297,6 +297,11 @@ def set_auto_compact_window(project_root, value):
     return True
 
 
+def read_auto_compact_window(project_root):
+    """The `autoCompactWindow` value in `settings.local.json` (`None` if absent)."""
+    return _load_local_settings(_local_settings_path(project_root)).get("autoCompactWindow")
+
+
 def _local_settings_path(project_root):
     local_path = Path(project_root) / ".claude" / "settings.local.json"
     if local_path.is_symlink():

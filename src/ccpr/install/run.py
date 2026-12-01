@@ -41,6 +41,8 @@ EXIT_OK = 0
 EXIT_FAILURE = 1
 EXIT_USAGE_ERROR = 2
 
+AUTO_COMPACT_WINDOW = 500000
+
 
 @dataclass
 class InitOutcome:
@@ -218,6 +220,15 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
                 messages.append(f"settings.local.json: added {rule} to permissions.allow")
             else:
                 messages.append(f"settings.local.json: {rule} is already in permissions.allow")
+        try:
+            window_set = settings_mod.set_auto_compact_window(project_root, AUTO_COMPACT_WINDOW)
+        except settings_mod.InvalidSettingsError as exc:
+            return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[str(exc)])
+        if window_set:
+            messages.append(f"settings.local.json: set autoCompactWindow to {AUTO_COMPACT_WINDOW}")
+        else:
+            existing = settings_mod.read_auto_compact_window(project_root)
+            messages.append(f"settings.local.json: autoCompactWindow is already set ({existing}), left as it is")
 
     self_test_results = self_test(project_root, data_root)
     self_test_dicts = [{"id": r.id, "status": r.status, "message": r.message} for r in self_test_results]
