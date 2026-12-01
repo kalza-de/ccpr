@@ -5,6 +5,7 @@ merge of a finished item in the sprint worktree.
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -23,7 +24,7 @@ from _cli_engine_test_helpers import (
     run_ccpr,
 )
 from ccpr.commands import context
-from ccpr.engine import gitops, sprintrun, worktrees, workitems
+from ccpr.engine import gitops, runs, sprintrun, worktrees, workitems
 
 FAKE_CLAUDE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_fake_claude.py")
 SPRINT_NAME = "project Sprint 1"
@@ -666,3 +667,43 @@ def test_the_recheck_refuses_a_dirty_sprint_worktree_and_keeps_the_marker(tmp_pa
     assert "sprint worktree" in str(raised.value) and "uncommitted changes" in str(raised.value)
     assert str(marker) in str(raised.value)
     assert marker.exists() and said == []
+
+
+# --- a run whose sprint has no sprint worktree -------------------------------------------------------------------
+
+
+def _without_sprint_worktree(project_root, run_id):
+    assert runs.load_run(project_root, run_id).sprint_worktree is True
+    runs.update(project_root, run_id, "leftover", sprint_worktree=False)
+
+
+def test_a_run_whose_sprint_has_no_worktree_refuses_the_start_naming_runs_abandon(tmp_path):
+    project_root, run_id, _sprint_worktree = _project(tmp_path)
+    item = _item(project_root, "A")
+    _without_sprint_worktree(project_root, run_id)
+    head = _head(project_root)
+
+    result = _run(project_root, tmp_path, {item: BUILT})
+
+    assert result.returncode == 1
+    assert "ccpr runs abandon" in result.stderr and run_id in result.stderr
+    assert "Traceback" not in result.stderr
+    assert _calls(tmp_path) == []
+    assert not _marker_path(project_root, run_id).exists()
+    assert _head(project_root) == head
+
+
+def test_the_way_out_the_no_worktree_refusal_names_ends_the_run(tmp_path):
+    project_root, run_id, _sprint_worktree = _project(tmp_path)
+    item = _item(project_root, "A")
+    _without_sprint_worktree(project_root, run_id)
+    refused = _run(project_root, tmp_path, {item: BUILT})
+    match = re.search(r"`(ccpr runs abandon [^`]+)`", refused.stderr)
+    assert match, refused.stderr
+    command = match.group(1).replace("<why>", "leftover").split()[1:]
+
+    ended = run_ccpr(project_root, *command)
+
+    assert ended.returncode == 0, ended.stderr
+    again = _run(project_root, tmp_path, {item: BUILT})
+    assert again.returncode != 0 and "no open run" in again.stderr.lower()

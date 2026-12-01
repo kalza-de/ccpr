@@ -614,7 +614,10 @@ def _sprint_checkout(project_root, run_state):
     `sprint_base`: the main checkout has nothing to be checked against.
     """
     if not run_state.sprint_worktree:
-        return None
+        raise RunnerRefusedError(
+            f"run {run_state.run!r} has its sprint in the main checkout, which ccpr no longer runs or finishes -- "
+            f"end the run with `{runs.abandon_command(run_state.run)}`"
+        )
     if not run_state.sprint_base:
         raise RunnerRefusedError(
             f"run {run_state.run!r} has its sprint in a worktree but records no sprint_base -- "
