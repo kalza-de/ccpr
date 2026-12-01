@@ -47,8 +47,7 @@ def _stage_working_tree(project_root, paths, env):
 
     The files `HEAD` holds that `.gitignore` matches are left out of that list:
     `add -A` refuses one under an ignored directory, and
-    `_stage_ignored_files_the_real_index_tracks` owns them. So one of them that
-    is deleted in the working tree stays as `HEAD` has it (a deletion is not seen).
+    `_stage_ignored_files_the_real_index_tracks` owns them, deletions included.
     """
     exclusions = [":(exclude)" + d for d in _EXCLUDED_DIRS]
     scope = ["--", *paths, *exclusions]
@@ -80,8 +79,10 @@ def _stage_ignored_files_the_real_index_tracks(project_root, paths, env):
     """Stage the files the real index lists although `.gitignore` matches them
     (force-added, maybe never committed): `HEAD` does not hold them and
     `add -A` skips them. Only the names are taken from the real index, never
-    its stat data; one that is not a file or link in the working tree (missing, or a
-    directory now) stays absent.
+    its stat data. One that is not a file or link in the working tree (missing, or a
+    directory now) is dropped from the throwaway index, so `HEAD`'s copy does not
+    stay in the tree: its deletion is seen, and a directory at its name counts as
+    that deletion without taking in the ignored files inside.
     """
     exclusions = [":(exclude)" + d for d in _EXCLUDED_DIRS]
     listing = gitops.run_nul(
@@ -89,6 +90,10 @@ def _stage_ignored_files_the_real_index_tracks(project_root, paths, env):
         ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard", "--", *paths, *exclusions],
     )
     files = [name for name in listing if _is_file_or_link(Path(project_root) / name)]
+    present = set(files)
+    gone = [name for name in listing if name not in present]
+    if gone:
+        gitops.run(project_root, ["update-index", "--force-remove", "--", *gone], env=env)
     if files:
         gitops.run(project_root, ["add", "-f", "--", *files], literal=True, env=env)
 

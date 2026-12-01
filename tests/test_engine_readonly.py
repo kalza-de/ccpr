@@ -641,6 +641,75 @@ def test_a_force_staged_file_under_an_ignored_directory_on_an_unborn_branch_is_i
     assert readonly.changed_paths(root, base, ["tmp"]) == ["tmp/staged.txt"]
 
 
+def test_a_deleted_tracked_file_under_a_file_level_ignore_rule_is_seen(project):
+    (project / ".gitignore").write_text("*.log\n")
+    (project / "keep.log").write_text("one\n")
+    git(project, "add", "-f", ".gitignore", "keep.log")
+    commit_all(project, "track an ignored file")
+    base = readonly.compute_content_base(project)
+
+    (project / "keep.log").unlink()
+
+    assert readonly.changed_paths(project, base, ["."]) == ["keep.log"]
+
+
+def test_a_deleted_tracked_file_under_an_ignored_directory_is_seen(project):
+    tracked = _commit_ignored_file_under_tmp(project)
+    base = readonly.compute_content_base(project)
+
+    tracked.unlink()
+
+    assert readonly.changed_paths(project, base, ["."]) == ["tmp/kept.txt"]
+
+
+def test_a_deleted_tracked_file_under_an_ignored_directory_is_seen_by_a_scoped_call(project):
+    tracked = _commit_ignored_file_under_tmp(project)
+    base = readonly.compute_content_base(project)
+
+    tracked.unlink()
+
+    assert readonly.changed_paths(project, base, ["tmp"]) == ["tmp/kept.txt"]
+
+
+def test_a_deleted_tracked_file_leaves_a_tracked_sibling_under_the_same_ignored_directory_alone(project):
+    tracked = _commit_ignored_file_under_tmp(project)
+    (project / "tmp" / "other.txt").write_text("two\n")
+    git(project, "add", "-f", "tmp/other.txt")
+    commit_all(project, "track a second file")
+    base = readonly.compute_content_base(project)
+
+    tracked.unlink()
+
+    assert readonly.changed_paths(project, base, ["."]) == ["tmp/kept.txt"]
+
+
+def test_a_deleted_force_staged_file_that_is_not_committed_is_seen_and_raises_nothing(project):
+    _ignore_tmp_directory(project)
+    (project / "tmp").mkdir()
+    staged = project / "tmp" / "staged.txt"
+    staged.write_text("one\n")
+    git(project, "add", "-f", "tmp/staged.txt")
+    base = readonly.compute_content_base(project)
+
+    staged.unlink()
+
+    assert readonly.changed_paths(project, base, ["."]) == ["tmp/staged.txt"]
+
+
+def test_a_tracked_ignored_file_replaced_by_a_directory_counts_as_deleted_and_the_directory_stays_out(project):
+    (project / ".gitignore").write_text("*.log\n")
+    (project / "keep.log").write_text("one\n")
+    git(project, "add", "-f", ".gitignore", "keep.log")
+    commit_all(project, "track an ignored file")
+    base = readonly.compute_content_base(project)
+
+    (project / "keep.log").unlink()
+    (project / "keep.log").mkdir()
+    (project / "keep.log" / "inner.log").write_text("a\n")
+
+    assert readonly.changed_paths(project, base, ["."]) == ["keep.log"]
+
+
 def test_changed_paths_leaves_out_a_path_whose_content_is_the_merged_from_tree_s(project):
     base = readonly.compute_content_base(project)
     (project / "merged-in.txt").write_text("from the other branch\n")
