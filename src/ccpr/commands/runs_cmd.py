@@ -219,12 +219,6 @@ def _run_abandon(args):
         print(f"abandoned {args.target}")
         if outcome.worktree_close is not None:
             print("\n".join(landing.closure_lines(outcome.worktree_close)))
-        if outcome.sprint_close is not None:
-            print(render.sprint_close_line(outcome.sprint_close))
-        if outcome.sprint_branches_open:
-            print(render.open_sprint_branches_line(args.target, outcome.sprint_branches_open))
-        if outcome.sprint_branches_error is not None:
-            print(render.unchecked_sprint_branches_line(args.target, outcome.sprint_branches_error))
     else:
         print(f"deleted the run file of {args.target}")
     if not outcome.closed and outcome.work_item is not None:
@@ -241,10 +235,6 @@ def _abandon_payload(run_id, outcome):
     if outcome.closed:
         if outcome.worktree_close is not None:
             payload["worktree_close"] = outcome.worktree_close
-        payload["sprint_close"] = render.sprint_close_payload(outcome.sprint_close)
-        payload["sprint_branches_open"] = outcome.sprint_branches_open
-        if outcome.sprint_branches_error is not None:
-            payload["sprint_branches_error"] = outcome.sprint_branches_error
     else:
         payload["work_item"] = outcome.work_item
     return payload
@@ -264,7 +254,7 @@ SUBCOMMANDS = (
     ),
     context.Subcommand(
         "abandon",
-        "end a run without completing it (human only): an open run is closed like an abort and its work item goes back to open (on a sprint branch it is closed on the base branch too, which is checked out then, and the work item is reset there last), a run file that no longer loads is deleted",
+        "end a run without completing it (human only): an open run is closed like an abort and its work item goes back to open, a run file that no longer loads is deleted",
         _configure_abandon,
         _run_abandon,
     ),

@@ -96,22 +96,3 @@ def test_criterion_line_prints_a_command_detail_one_row_per_line_without_an_empt
 
     assert lines[0] == "[fail] exit[0] (command): exit 3"
     assert lines[1:] == ["    full output: /x/exit_0.log", "    boom one", "    boom two\\x1b[2J"]
-
-
-def test_the_sprint_branch_lines_make_control_characters_in_a_branch_name_visible():
-    from ccpr.engine.flow import SprintClose
-
-    closed = render.sprint_close_line(SprintClose(branch="sprint/a\x1b[2Jb", base="main"))
-    still_open = render.open_sprint_branches_line("bugfix-1", ["sprint/a\x1b[2Jb"])
-
-    assert "\x1b" not in closed and "sprint/a\\x1b[2Jb" in closed
-    assert "\x1b" not in still_open and "sprint/a\\x1b[2Jb" in still_open
-
-
-def test_the_unchecked_sprint_branches_line_makes_control_characters_visible():
-    line = render.unchecked_sprint_branches_line("bugfix-1", "git failed\x1b[2J\nsecond line")
-
-    assert (
-        line
-        == "could not check the sprint branches for an open copy of run bugfix-1: git failed\\x1b[2J\\x0asecond line"
-    )

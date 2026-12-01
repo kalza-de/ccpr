@@ -277,28 +277,10 @@ def sprint_branches_holding_open_decision(project_root, run_id, decision_id):
     ]
 
 
-def sprint_branches_holding_open_run(project_root, run_id):
-    """The `sprint/*` branches, sorted by name, whose copy of the run file of `run_id` is still open."""
-    return [branch for branch, state in _sprint_branch_copies(project_root, run_id) if state.status == "open"]
-
-
 def _write(project_root, run_id, run_state, body):
     _verify_runs_dir(project_root, create=True)
     path = _run_path(project_root, run_id)
     atomic.write_atomic(path, _render(run_state, body))
-
-
-def load_run_from_branch(project_root, run_id, branch):
-    """The copy of `run_id`'s run file on `branch` (without checking it out): its `RunState`,
-    or `None` if the branch has no such file or the copy does not load. A git failure
-    while reading it raises `gitops.GitError`.
-    """
-    path = _relative_to_project(_run_path(project_root, run_id), project_root)
-    raw = gitops.read_ref_file(project_root, f"refs/heads/{branch}", path)
-    if raw is None:
-        return None
-    loaded = document.load_markdown_text(raw, RunState, file=f"{branch}:{path}")
-    return loaded.document if loaded.ok else None
 
 
 def load_run(project_root, run_id):
@@ -1104,16 +1086,6 @@ def mirror_provider(project_root, run_state, mirror, work_items_config):
     return _work_items_provider(project_root, work_items_config)
 
 
-def mirror_closed_run(provider, run_state, mirror, note=None, tick_acceptance=False):
-    """The tracker mirror of a run closed earlier without one (see `_mirror_close()`); a
-    `None` provider mirrors nothing.
-    """
-    if provider is None:
-        return
-    _mirror_close(provider, run_state, mirror, note, tick_acceptance)
-    _write_close_note(provider, run_state, note, tick_acceptance)
-
-
 def close(
     project_root,
     run_id,
@@ -1127,7 +1099,6 @@ def close(
     last_gate=None,
     accepted_changes=None,
     event="close",
-    record_mirror=None,
     close_note=None,
     tick_acceptance=False,
 ):
@@ -1151,10 +1122,6 @@ def close(
 
     `provider`, if given, is used as-is (the caller already resolved and health-checked it).
 
-    `record_mirror` (`"done"` | `"open"` | `None`) writes the `mirror:` line into the
-    commit body without mirroring anything: for a close whose mirror a later step makes.
-    `mirror`, if given, wins.
-
     `close_note` is the text written into the work item body after the state mirror (see
     `_mirror_close()`); with `mirror="open"` and none given it is the `ended_note()`.
     `tick_acceptance` also ticks the open acceptance boxes in that write. Without a `mirror`
@@ -1173,9 +1140,8 @@ def close(
         lines.append(f"handoff: {handoff}")
     if run_state.work_item is not None:
         lines.append(f"work-item: {run_state.work_item}")
-        recorded = mirror if mirror is not None else record_mirror
-        if recorded is not None:
-            lines.append(f"mirror: {recorded}")
+        if mirror is not None:
+            lines.append(f"mirror: {mirror}")
     if detail:
         lines.append(detail)
     changes = {"status": "closed"}
@@ -1207,9 +1173,6 @@ class AbandonOutcome:
 
     closed: bool
     work_item: str | None = None
-    sprint_close: object = None  # flow.SprintClose, iff the run was closed on its sprint branch
-    sprint_branches_open: list = dataclasses.field(default_factory=list)  # sprint branches still showing the run open
-    sprint_branches_error: str | None = None  # why the sprint branches could not be checked
     worktree_close: dict | None = None  # `landing.abandon_worktree()`'s result, iff the run was in a worktree
 
 
@@ -1252,8 +1215,6 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
 
     A run in a worktree, or with its sprint in one, then has its worktree removed without force
     (`landing.abandon_worktree`): one with uncommitted work stays and is named; its branch always stays.
-    The sprint branches are searched for an open copy of the run only for a sprint checked out in the main
-    checkout: the copy on the branch of a sprint worktree is only the one from before the sprint.
 
     Raises `AbandonReasonRequiredError`, `RunNotFoundError` (also for a string
     that is no run id), `RunNotOpenError`, plus `close()`'s errors.
@@ -1277,14 +1238,14 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
     if run_state is not None:
         if run_state.status != "open":
             raise RunNotOpenError(f"run {run_id!r} is already closed")
-        # flow and landing import this module (landing through sprintrun), so they are imported here.
-        from . import flow, landing
+        # landing imports this module (through sprintrun), so it is imported here.
+        from . import landing
 
         try:
-            sprint_close = flow.close_leaving_the_sprint_branch(
+            close(
                 project_root,
-                run_state,
-                result="abandoned",
+                run_id,
+                "abandoned",
                 work_items_config=work_items_config,
                 mirror="open",
                 detail=f"reason: {reason.strip()}",
@@ -1292,14 +1253,9 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
             )
         except WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
             raise landing.mirror_failure_after_cleanup(project_root, run_state, exc) from exc
-        outcome = AbandonOutcome(closed=True, sprint_close=sprint_close)
+        outcome = AbandonOutcome(closed=True)
         if worktrees.run_checkout(project_root, run_state) is not None:
             outcome.worktree_close = landing.abandon_worktree(project_root, run_state)
-        if sprint_close is None and not run_state.sprint_worktree:
-            try:
-                outcome.sprint_branches_open = sprint_branches_holding_open_run(project_root, run_id)
-            except EngineError as error:
-                outcome.sprint_branches_error = str(error)
         return outcome
     return _delete_run_file(project_root, run_id, path, reason.strip())
 

@@ -72,7 +72,6 @@ def test_decide_discard_sprint_json_names_the_branch_the_items_the_provider_and_
     assert any("keep their state" in note for note in discarded["notes"])
     assert not any("stay done in the tracker" in note for note in discarded["notes"])
     assert payload["worktree_close"]["worktree_removed"] is True and payload["worktree_close"]["branch_kept"] is True
-    assert "sprint_close" in payload and payload["sprint_close"] is None
 
 
 def test_decide_discard_sprint_with_the_youtrack_provider_says_the_items_stay_done_in_the_tracker():
@@ -102,7 +101,7 @@ def test_decide_entry_point_reports_the_youtrack_provider_of_the_config(monkeypa
     discarded = SimpleNamespace(
         sprint="TESTPROJ Sprint 1", branch="sprint/TESTPROJ-Sprint-1", base="main", done_items=[done]
     )
-    outcome = SimpleNamespace(run_state=None, sprint_close=None, worktree_close=None, discarded=discarded)
+    outcome = SimpleNamespace(run_state=None, worktree_close=None, discarded=discarded)
     config = SimpleNamespace(work_items=WorkItemsConfig(provider="youtrack", youtrack=make_config()))
     ctx = SimpleNamespace(resolution=None, project_root=Path("."), config=config)
     monkeypatch.setattr(decide_cmd.context, "build_context", lambda project=None: ctx)

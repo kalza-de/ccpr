@@ -515,7 +515,6 @@ def test_an_abort_closes_the_run_removes_the_sprint_worktree_and_keeps_the_branc
     outcome = gate.decide(resolution, project, run_id, "decision-gate", "abort", config=CONFIG)
 
     assert not _wt(project, run_id).exists() and gitops.branch_exists(project, BRANCH)
-    assert outcome.sprint_close is None
     closure = outcome.worktree_close
     assert (closure["branch"], closure["worktree_removed"], closure["branch_kept"]) == (BRANCH, True, True)
     assert runs.list_open(project).runs == []
@@ -634,16 +633,15 @@ def test_discard_sprint_still_works_with_uncommitted_work_in_either_checkout(pro
 # -- ccpr runs abandon during a sprint -----------------------------------------------------------------------------------
 
 
-def test_abandoning_a_run_during_its_sprint_removes_the_worktree_keeps_the_branch_and_scans_no_sprint_branch(project):
+def test_abandoning_a_run_during_its_sprint_removes_the_worktree_keeps_the_branch(project):
     _resolution, run_id, _decision_id = _sprint_run(project)
 
     outcome = runs.abandon(project, run_id, "no longer needed", work_items_config=FILES_WORK_ITEMS_CONFIG)
 
-    assert outcome.closed is True and outcome.sprint_close is None
+    assert outcome.closed is True
     closure = outcome.worktree_close
     assert (closure["branch"], closure["worktree_removed"], closure["branch_kept"]) == (BRANCH, True, True)
     assert not _wt(project, run_id).exists() and gitops.branch_exists(project, BRANCH)
-    assert outcome.sprint_branches_open == [] and outcome.sprint_branches_error is None
 
 
 def test_abandoning_a_run_whose_sprint_worktree_has_uncommitted_work_keeps_it_and_names_it(project):
@@ -654,19 +652,3 @@ def test_abandoning_a_run_whose_sprint_worktree_has_uncommitted_work_keeps_it_an
 
     assert [item["what"] for item in outcome.worktree_close["left"]] == [f"the worktree {_wt(project, run_id)}"]
     assert (_wt(project, run_id) / "wip.txt").exists()
-
-
-def test_abandoning_a_run_with_a_legacy_sprint_branch_still_lists_the_branches_that_show_it_open(project):
-    from _legacy_sprint import start_legacy_sprint
-
-    resolution = make_resolution(
-        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
-    )
-    state = runs.start(resolution, "software-project", project)
-    start_legacy_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
-    git(project, "checkout", "-q", "main")
-
-    outcome = runs.abandon(project, state.run, "no longer needed", work_items_config=FILES_WORK_ITEMS_CONFIG)
-
-    assert outcome.worktree_close is None
-    assert outcome.sprint_branches_open == [BRANCH]

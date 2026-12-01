@@ -2,9 +2,11 @@
 boxes ticked only after a passed gate, and a close note for every close.
 """
 
+from types import SimpleNamespace
+
 import pytest
 
-from ccpr.engine import gate, runs, workitems
+from ccpr.engine import gate, gitops, runs, workitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
 from ccpr.schema.config import WorkItemsConfig
@@ -234,6 +236,46 @@ def test_a_failed_body_write_without_ticking_does_not_mention_boxes(project, mon
 
     assert f"ccpr item note {item_id} 'Run {state.run} ended: aborted.'" in str(excinfo.value)
     assert "acceptance boxes" not in str(excinfo.value)
+
+
+class _FailingProvider:
+    """A provider whose state change fails with `failure`."""
+
+    def __init__(self, failure):
+        self._failure = failure
+
+    def get_item(self, item_id):
+        return SimpleNamespace(fields=SimpleNamespace(state="in-progress"))
+
+    def set_state(self, item_id, state):
+        raise self._failure
+
+
+def _mirror_failure_message(project, failure):
+    state, item_id = _start_with_item(project, (FILES_WORK_ITEMS_CONFIG, FilesWorkItemProvider(project)))
+    with pytest.raises(runs.WorkItemMirrorError) as caught:
+        runs.close(project, state.run, "aborted", provider=_FailingProvider(failure), mirror="open")
+    return str(caught.value), state.run, item_id
+
+
+def test_a_failed_item_commit_says_the_commit_failed_and_names_the_item_set_way_out(project):
+    message, run_id, item_id = _mirror_failure_message(project, gitops.GitError("git commit failed: hook rejected"))
+
+    assert message == (
+        f"run {run_id!r} closed, but the commit of work item {item_id!r} failed: git commit failed: hook rejected -- "
+        f"fix that cause, then run `ccpr item set {item_id} --state open`, then "
+        f"`ccpr item note {item_id} 'Run {run_id} ended: aborted.'` from the main session or a human terminal"
+    )
+
+
+def test_a_tracker_failure_still_says_to_fix_the_tracker(project):
+    message, run_id, item_id = _mirror_failure_message(project, workitems.WorkItemError("tracker down"))
+
+    assert message == (
+        f"run {run_id!r} closed, but updating work item {item_id!r} to 'open' failed: tracker down -- fix the "
+        f"tracker, then run `ccpr item set {item_id} --state open`, then "
+        f"`ccpr item note {item_id} 'Run {run_id} ended: aborted.'` from the main session or a human terminal"
+    )
 
 
 # -- the gate: which close ticks ---------------------------------------------------------------------

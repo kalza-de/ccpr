@@ -163,7 +163,6 @@ class DecideOutcome:
 
     run_state: object  # ccpr.schema.run.RunState | None
     discarded: object = None  # ccpr.engine.flow.SprintDiscard, iff the option was `discard-sprint`
-    sprint_close: object = None  # ccpr.engine.flow.SprintClose, iff `abort` closed the run on a sprint branch
     worktree_close: dict | None = (
         None  # as `GateReport.worktree_close`, iff `abort` or `pass-with-conditions` closed it
     )
@@ -1300,8 +1299,7 @@ def _close_dod(project_root, run_id, work_items_config, *, provider, last_gate, 
 
 def _abandon_worktree_of(project_root, run_state):
     """What `landing.abandon_worktree` did for a run just closed without a passed DoD, as data; `None` for a
-    run without a worktree. Takes the state read before the close: after an abort on a sprint branch the
-    checkout no longer has the run file.
+    run without a worktree. Takes the state read before the close.
     """
     return (
         landing.abandon_worktree(project_root, run_state) if worktrees.run_checkout(project_root, run_state) else None
@@ -1600,19 +1598,17 @@ def _decide_gate(resolution, project_root, run_id, run_state, decision, option, 
         # its commit fails, so a failed abort leaves the decision open. The
         # choice is recorded in the close commit.
         try:
-            sprint_close = flow.close_leaving_the_sprint_branch(
+            runs.close(
                 project_root,
-                run_state,
-                result="aborted",
+                run_id,
+                "aborted",
                 work_items_config=config.work_items if config else None,
                 mirror="open",
                 detail=f"decision: {decision_id} -> abort",
             )
         except runs.WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
             raise landing.mirror_failure_after_cleanup(project_root, run_state, exc) from exc
-        return DecideOutcome(
-            run_state=None, sprint_close=sprint_close, worktree_close=_abandon_worktree_of(project_root, run_state)
-        )
+        return DecideOutcome(run_state=None, worktree_close=_abandon_worktree_of(project_root, run_state))
 
     decided = dataclasses.replace(decision, state="decided", choice=option)
     new_decisions = [decided if d.id == decision_id else d for d in run_state.decisions]

@@ -204,25 +204,3 @@ def test_decide_abort_without_a_sprint_says_nothing_about_a_second_close(tmp_pat
     assert text.returncode == 0, text.stderr
     assert text.stdout.splitlines()[1:] == []
     assert text.stdout.startswith("run ") and text.stdout.endswith(" closed\n")
-
-
-def test_decide_abort_json_without_a_sprint_has_a_null_sprint_close(tmp_path):
-    project_root = make_project(tmp_path)
-    _fail_triage_gate_three_times(project_root)
-
-    result = run_ccpr(project_root, "decide", _open_decision_id(project_root), "abort", "--json")
-
-    assert result.returncode == 0, result.stderr
-    payload = json.loads(result.stdout)
-    assert "sprint_close" in payload and payload["sprint_close"] is None
-
-
-def test_decide_retry_json_has_a_null_sprint_close(tmp_path):
-    project_root = make_project(tmp_path)
-    _fail_triage_gate_three_times(project_root)
-
-    result = run_ccpr(project_root, "decide", _open_decision_id(project_root), "retry", "--json")
-
-    assert result.returncode == 0, result.stderr
-    payload = json.loads(result.stdout)
-    assert "sprint_close" in payload and payload["sprint_close"] is None

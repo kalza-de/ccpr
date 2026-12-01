@@ -12,7 +12,7 @@ import sys
 from ..engine import gate as gate_mod, landing, runs as runs_mod
 from ..engine.workitems import provider_class
 from ..text_safety import sanitize_for_terminal
-from . import context, render
+from . import context
 
 
 @context.guarded("ccpr decide")
@@ -48,17 +48,13 @@ def run(argv):
         return context.EXIT_USAGE_ERROR
     run_state = outcome.run_state
 
-    if outcome.sprint_close is not None:
-        closed, phase = True, None  # an abort on a sprint branch; the checkout is on the base branch now
-    else:
-        closed, phase = _closed_and_phase(ctx.project_root, run_id, run_state)
+    closed, phase = _closed_and_phase(ctx.project_root, run_id, run_state)
     payload = {
         "run": run_id,
         "decision": args.decision_id,
         "choice": args.option,
         "closed": closed,
         "phase": phase,
-        "sprint_close": render.sprint_close_payload(outcome.sprint_close),
     }
 
     if outcome.worktree_close is not None:
@@ -80,8 +76,6 @@ def run(argv):
             print("\n".join(landing.closure_lines(outcome.worktree_close)))
     elif closed:
         print(f"run {run_id} closed")
-        if outcome.sprint_close is not None:
-            print(render.sprint_close_line(outcome.sprint_close))
         if outcome.worktree_close is not None:
             print("\n".join(landing.closure_lines(outcome.worktree_close)))
     else:
