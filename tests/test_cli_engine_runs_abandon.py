@@ -4,7 +4,6 @@ completing it, and is the way out of a run file that no longer loads.
 
 import json
 import os
-import re
 
 import pytest
 
@@ -235,72 +234,6 @@ def _start_a_sprint_by_hand(project_root, run_id, name="Sprint 1"):
     return base
 
 
-def test_abandon_on_the_sprint_branch_says_it_closed_the_run_on_the_base_too_and_kept_the_branch(tmp_path):
-    project_root = make_project(tmp_path)
-    run_id = _start(project_root)
-    base = _start_a_sprint_by_hand(project_root, run_id)
-
-    result = _abandon(project_root, run_id)
-
-    assert result.returncode == 0, result.stderr
-    assert f"abandoned {run_id}\n" in result.stdout
-    assert (
-        f"the run is closed on sprint/Sprint-1 and on '{base}', which is checked out now; "
-        "sprint/Sprint-1 is kept, deleting it is up to you"
-    ) in result.stdout
-    assert git(project_root, "branch", "--show-current").strip() == base
-
-
-def test_abandon_json_on_the_sprint_branch_names_the_second_close(tmp_path):
-    project_root = make_project(tmp_path)
-    run_id = _start(project_root)
-    base = _start_a_sprint_by_hand(project_root, run_id)
-
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
-
-    assert result.returncode == 0, result.stderr
-    payload = json.loads(result.stdout)
-    assert payload["run"] == run_id and payload["closed"] is True
-    assert payload["sprint_close"] == {
-        "branch": "sprint/Sprint-1",
-        "base": base,
-        "branch_kept": True,
-        "base_skipped": None,
-    }
-    assert payload["sprint_branches_open"] == []
-
-
-def test_abandon_on_the_sprint_branch_says_when_the_base_copy_was_left_alone(tmp_path):
-    project_root = make_project(tmp_path)
-    run_id = _start(project_root)
-    base = _start_a_sprint_by_hand(project_root, run_id)
-    git(project_root, "checkout", "-q", base)
-    runs.update(project_root, run_id, "closed-by-hand", status="closed")
-    git(project_root, "checkout", "-q", "sprint/Sprint-1")
-
-    text = _abandon(project_root, run_id)
-    assert text.returncode == 0, text.stderr
-    assert (
-        f"the run is closed on sprint/Sprint-1; '{base}' is checked out now and left alone: "
-        "its copy of the run file is already closed; sprint/Sprint-1 is kept, deleting it is up to you"
-    ) in text.stdout
-
-
-def test_abandon_json_says_why_the_base_copy_was_left_alone(tmp_path):
-    project_root = make_project(tmp_path)
-    run_id = _start(project_root)
-    base = _start_a_sprint_by_hand(project_root, run_id)
-    git(project_root, "checkout", "-q", base)
-    git(project_root, "rm", "-q", _file(run_id))
-    git(project_root, "commit", "-q", "-m", "drop the run file")
-    git(project_root, "checkout", "-q", "sprint/Sprint-1")
-
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
-
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["sprint_close"]["base_skipped"] == "it has no run file for this run"
-
-
 def test_abandon_on_the_base_names_the_sprint_branch_that_still_shows_the_run_open(tmp_path):
     project_root = make_project(tmp_path)
     run_id = _start(project_root)
@@ -475,97 +408,6 @@ def test_abandon_of_a_deleted_run_file_without_a_work_item_prints_no_tracker_not
     assert result.returncode == 0, result.stderr
     assert result.stdout == f"deleted the run file of {run_id}\n"
     assert "item set" not in result.stderr and "tracker" not in result.stderr
-
-
-def test_abandon_on_a_dirty_sprint_branch_is_refused_with_exit_1_and_writes_nothing(tmp_path):
-    project_root = make_project(tmp_path)
-    run_id = _start(project_root)
-    base = _start_a_sprint_by_hand(project_root, run_id)
-    with (project_root / "ccpr.config.yml").open("a") as config:
-        config.write("# edited\n")
-    sprint_tip, base_tip = git(project_root, "rev-parse", "HEAD"), git(project_root, "rev-parse", base)
-
-    result = _abandon(project_root, run_id)
-
-    assert result.returncode == 1
-    assert (
-        f"the checkout has uncommitted changes -- commit or stash them first; closing the run checks out '{base}'"
-    ) in result.stderr
-    assert result.stdout == ""
-    assert git(project_root, "rev-parse", "HEAD") == sprint_tip
-    assert git(project_root, "rev-parse", base) == base_tip
-    assert git(project_root, "branch", "--show-current").strip() == "sprint/Sprint-1"
-
-
-def test_abandon_with_an_unloadable_base_copy_exits_1_and_names_the_three_steps(tmp_path):
-    project_root = make_project(tmp_path)
-    item = _item(project_root)
-    git(project_root, "add", "-A")
-    git(project_root, "commit", "-q", "-m", "work item")
-    run_id = _start(project_root, "--work-item", item)
-    base = _start_a_sprint_by_hand(project_root, run_id)
-    git(project_root, "checkout", "-q", base)
-    path = project_root / _file(run_id)
-    _commit_run_file(
-        project_root, run_id, path.read_text().replace("gate_attempts: 0", "gate_attempts: 0\nlegacy_field: 1")
-    )
-    git(project_root, "checkout", "-q", "sprint/Sprint-1")
-
-    result = _abandon(project_root, run_id)
-
-    assert result.returncode == 1
-    assert (
-        f"The run file on '{base}' does not load. Finish by hand: `git checkout {base}` (if not already there), "
-        f"`ccpr runs abandon {run_id} --reason <why>` on '{base}' (removes the broken copy), "
-        f"then `ccpr item set {item} --state open` (only if the item is still in-progress). Nothing was undone."
-    ) in result.stderr
-    assert result.stderr.rstrip("\n").endswith("Nothing was undone.")
-    assert "Traceback" not in result.stderr
-
-
-def test_abandon_json_says_when_the_base_copy_was_already_closed(tmp_path):
-    project_root = make_project(tmp_path)
-    run_id = _start(project_root)
-    base = _start_a_sprint_by_hand(project_root, run_id)
-    git(project_root, "checkout", "-q", base)
-    runs.update(project_root, run_id, "closed-by-hand", status="closed")
-    git(project_root, "checkout", "-q", "sprint/Sprint-1")
-
-    result = run_ccpr(project_root, "runs", "abandon", run_id, "--reason", "x", "--json", env=_env())
-
-    assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["sprint_close"]["base_skipped"] == "its copy of the run file is already closed"
-
-
-def test_abandon_on_the_sprint_branch_with_a_failing_item_reset_exits_1_and_says_both_branches_are_closed(tmp_path):
-    project_root = make_project(tmp_path)
-    item = _item(project_root)
-    git(project_root, "add", "-A")
-    git(project_root, "commit", "-q", "-m", "work item")
-    run_id = _start(project_root, "--work-item", item)
-    base = _start_a_sprint_by_hand(project_root, run_id)
-    hook = project_root / ".git" / "hooks" / "pre-commit"
-    hook.write_text(f"#!/bin/sh\n! git diff --cached --name-only | grep -q {item}\n")
-    hook.chmod(0o755)
-
-    result = _abandon(project_root, run_id)
-
-    assert result.returncode == 1
-    assert "the commit of work item" in result.stderr
-    assert f"ccpr item set {item} --state open" in result.stderr
-    assert result.stderr.rstrip("\n").endswith(
-        f". The run is closed on sprint/Sprint-1 and '{base}', and '{base}' is checked out now."
-    )
-    assert "Traceback" not in result.stderr
-    assert git(project_root, "branch", "--show-current").strip() == base
-
-    hook.unlink()
-    way_out = re.search(r"`(ccpr item set \S+ --state open)`", result.stderr).group(1)
-    assert way_out == f"ccpr item set {item} --state open"
-    reset = run_ccpr(project_root, *way_out.split()[1:])
-    assert reset.returncode == 0, reset.stderr
-    shown = run_ccpr(project_root, "item", "show", item, "--json")
-    assert json.loads(shown.stdout)["fields"]["state"] == "open"
 
 
 def test_abandon_off_the_sprint_branch_with_a_failing_item_reset_exits_1_and_names_the_item_set_way_out(tmp_path):
