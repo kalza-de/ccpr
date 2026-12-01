@@ -36,8 +36,8 @@ The messages are one line and use no backtick or `$(`: inside double quotes both
 would run a command. Only `$rc` expands.
 
 `settings.json` and `settings.local.json` are never read or written through a
-symlink: `merge_settings()`, `set_default_mode()`, `add_additional_directory()` and `add_allow_rules()` raise
-`InvalidSettingsError` first. Reading through a planted symlink and
+symlink: `merge_settings()`, `set_default_mode()`, `add_additional_directory()`, `add_allow_rules()` and
+`set_auto_compact_window()` raise `InvalidSettingsError` first. Reading through a planted symlink and
 merging its content into what is written back would be a file-read primitive
 (same stance as `ccpr.install.agents`).
 """
@@ -278,6 +278,23 @@ def add_allow_rules(project_root, rules):
     allowed.extend(added)
     _write_local_settings(local_path, data)
     return added
+
+
+def set_auto_compact_window(project_root, value):
+    """Set `autoCompactWindow` to `value` in
+    `<project_root>/.claude/settings.local.json`, creating the file if missing,
+    keeping every other entry. Returns whether it was set (`False`: the key is
+    already there, with any value, and the file is not written). Raises
+    `InvalidSettingsError` (writing nothing) like `set_default_mode()`.
+    """
+    local_path = _local_settings_path(project_root)
+    data = _load_local_settings(local_path)
+
+    if "autoCompactWindow" in data:
+        return False
+    data["autoCompactWindow"] = value
+    _write_local_settings(local_path, data)
+    return True
 
 
 def _local_settings_path(project_root):
