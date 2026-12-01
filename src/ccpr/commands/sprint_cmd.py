@@ -134,7 +134,7 @@ def _configure_worktree(parser):
 
 def _sprint_branch_of_the_run(ctx, explicit_run_id):
     """`sprint/<name>` of the selected run while its sprint lives in a worktree, else `None`: the branch of the
-    main checkout is then the integration branch (a sprint checked out there, or no open run at all).
+    main checkout is then the integration branch (a change run, or no open run at all).
     """
     try:
         run_id = context.resolve_run_id_for_change(ctx, explicit_run_id)

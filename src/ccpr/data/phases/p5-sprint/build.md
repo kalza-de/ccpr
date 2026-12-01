@@ -40,11 +40,6 @@ branch. The item worktree holds a copy of `.ccpr-state/` that is stale and must
 never be used; nobody stages or commits anything under `.ccpr-state/`,
 `.claude/`, `.ccpr-custom/` or `ccpr.config.yml`.
 
-A sprint that was started before the sprint moved into its own worktree has no
-`sprint_worktree` in `ccpr status --json`: its sprint branch is checked out in
-the main checkout, and `<sprint worktree>` below is the main checkout too, so
-every `git -C <sprint worktree>` is `git -C <project root>`.
-
 ccpr finds the project root through the git common directory, so a bare
 `ccpr` typed inside a worktree acts on the main checkout, and so does
 `--project <worktree>`. A writing command still refuses while the main

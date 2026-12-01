@@ -1261,7 +1261,9 @@ step), a sprint is recorded, the tracker can write `open`, `in-progress`,
 `item/*` branch, and the installed ccpr can continue the run. The branch it finds
 checked out is the branch the runner started on. For a sprint in its worktree that branch must be the run's base
 branch (`sprint_base`), else it refuses with `the main checkout is on '<branch>', not on the sprint's base branch
-'<base>'`, and a run of that layout that records no `sprint_base` is refused too. The sprint worktree is checked as
+'<base>'`, and a run of that layout that records no `sprint_base` is refused too. A run whose sprint has no sprint worktree (a
+leftover: ccpr no longer creates one) is refused before anything starts, with a message that names
+`ccpr runs abandon <run> --reason <why>`. The sprint worktree is checked as
 well: it must exist, be on its sprint branch `sprint/<name>` (not on another branch, not on a detached HEAD), be
 clean (changes under `.claude/agent-memory/` do not count) and have no git operation in progress; each refusal
 names the sprint worktree and its path. Both checkouts are checked again before each item and after every session, the closing session included. It also refuses
@@ -1287,8 +1289,7 @@ Code's `*` spans several words, so `git -C * status` would also match
 arguments. An item session gets `ccpr`, `git -C <worktree>` with `status`,
 `add`, `commit`, `diff` or `log`, `git -C <sprint worktree>` with `status`, `diff`, `log`, `merge`,
 `branch --merged`, `branch --show-current` or `branch -d`, `git -C <project root>` with `status`, `add`,
-`commit`, `branch --show-current` or `worktree remove`, `cd` and the project's test command. For a run
-without a sprint worktree the sprint worktree is the project root. The
+`commit`, `branch --show-current` or `worktree remove`, `cd` and the project's test command. The
 closing session gets `ccpr` and read-only git on the project root: `git -C
 <project root>` with `status`, `log` or `diff`, no worktree rule and no
 writing git. There is no bare `git ...` rule, because a bare command follows the
