@@ -147,6 +147,18 @@ def test_decide_abort_closes_the_run(tmp_path):
     assert json.loads(runs_list.stdout)["open"] == []
 
 
+def test_decide_json_of_abort_and_retry_has_exactly_the_decision_keys(tmp_path):
+    expected = {"run", "decision", "choice", "closed", "phase"}
+    for option in ("abort", "retry"):
+        project_root = make_project(tmp_path / option)
+        _fail_triage_gate_three_times(project_root)
+
+        result = run_ccpr(project_root, "decide", _open_decision_id(project_root), option, "--json")
+
+        assert result.returncode == 0, result.stderr
+        assert set(json.loads(result.stdout)) == expected
+
+
 def test_decide_unknown_decision_id_is_an_engine_error(tmp_path):
     project_root = make_project(tmp_path)
     run_ccpr(project_root, "runs", "start", "bugfix")

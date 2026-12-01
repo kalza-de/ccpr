@@ -1207,6 +1207,30 @@ def test_next_iteration_clears_the_sprint_so_the_next_iteration_gets_a_new_one(p
     assert second.sprint == "APP Sprint 2"
 
 
+def test_discard_sprint_without_a_worktree_starts_the_same_iteration_and_touches_no_other_ref(project):
+    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    git(project, "branch", "sprint/APP-Sprint-1")
+    before = runs.load_run(project, run_id)
+    current = gitops.current_branch(project)
+    other_refs = [
+        line for line in git(project, "for-each-ref").splitlines() if not line.endswith(f"refs/heads/{current}")
+    ]
+
+    updated = decide_repeat(resolution, project, run_id, decision_id, "discard-sprint")
+
+    assert updated == runs.load_run(project, run_id)
+    [decision] = updated.decisions
+    assert (decision.id, decision.state, decision.choice) == (decision_id, "decided", "discard-sprint")
+    assert updated.iteration == before.iteration
+    assert updated.phase == before.phase
+    assert (updated.sprint, updated.sprint_base, updated.sprint_worktree) == (None, None, False)
+    assert (updated.steps_done, updated.outcome, updated.gate_passed, updated.gate_attempts) == ([], None, False, 0)
+    assert gitops.current_branch(project) == current
+    assert [
+        line for line in git(project, "for-each-ref").splitlines() if not line.endswith(f"refs/heads/{current}")
+    ] == other_refs
+
+
 def test_an_unknown_decision_is_a_plain_unknown_decision_whatever_a_sprint_branch_records(project):
     resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
     git(project, "branch", "sprint/APP-Sprint-1")
