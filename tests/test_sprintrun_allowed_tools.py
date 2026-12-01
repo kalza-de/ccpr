@@ -235,22 +235,9 @@ def test_an_item_session_may_merge_in_the_sprint_worktree_but_not_in_the_project
         assert not _allowed(command, rules), command
 
 
-def test_a_session_of_a_run_without_a_sprint_worktree_gets_the_sprint_rules_on_the_project_root():
-    rules = sprintrun.allowed_tools(PROJECT, WORKTREE, "pytest -q")
-
-    for command in (
-        f"git -C {PROJECT} merge --no-ff -m x item/IC-1",
-        f"git -C {PROJECT} merge --abort",
-        f"git -C {PROJECT} branch --merged",
-        f"git -C {PROJECT} branch -d item/IC-1",
-        f"git -C {PROJECT} worktree remove --force {WORKTREE}",
-    ):
-        assert _allowed(command, rules), command
-    assert sorted(_git_rules(rules)) == sorted(
-        _expected_git_rules(WORKTREE, _WORKTREE_SUBCOMMANDS)
-        + _expected_git_rules(PROJECT, [*_SPRINT_WORKTREE_SUBCOMMANDS, "add", "commit", "worktree remove"])
-    )
-    assert len(rules) == len(set(rules))
+def test_an_item_session_without_a_sprint_worktree_is_refused():
+    with pytest.raises(ValueError, match="sprint worktree"):
+        sprintrun.allowed_tools(PROJECT, WORKTREE, "pytest -q")
 
 
 def test_the_closing_session_gets_no_sprint_worktree_rule_even_when_one_is_named():

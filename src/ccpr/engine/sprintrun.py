@@ -130,13 +130,12 @@ def check_sprint_worktree(sprint_worktree):
         raise RunnerRefusedError(f"the sprint worktree {path} has uncommitted changes -- commit or stash them first")
 
 
-def check_checkouts(project_root, main_branch, sprint_worktree=None):
-    """The main checkout as `check_main_checkout` wants it (on `main_branch`) and, for a sprint in its own
-    worktree, the sprint worktree as `check_sprint_worktree` wants it. Returns the main checkout's branch.
+def check_checkouts(project_root, main_branch, sprint_worktree):
+    """The main checkout as `check_main_checkout` wants it (on `main_branch`) and the sprint worktree as
+    `check_sprint_worktree` wants it. Returns the main checkout's branch.
     """
     branch = check_main_checkout(project_root, main_branch)
-    if sprint_worktree is not None:
-        check_sprint_worktree(sprint_worktree)
+    check_sprint_worktree(sprint_worktree)
     return branch
 
 
@@ -291,9 +290,8 @@ def allowed_tools(project_root, worktree=None, test_command=None, sprint_worktre
     `status`, `add`, `commit`, `diff` and `log`, `git -C <sprint worktree>` for the merge of an item into the
     sprint branch and what follows (`merge`, `branch --merged|--show-current|-d`, `status`, `diff`, `log`),
     `git -C <project root>` for the rest of the main checkout steps of build.md, `cd` and the test command (run as
-    `cd <worktree> && <commands.tests>`). A run without a sprint worktree (its sprint branch is checked out in
-    the main checkout) has `sprint_worktree` left out, which is the project root. The closing session (no
-    `worktree`) gets `ccpr` and `git -C <project root> status|log|diff` only.
+    `cd <worktree> && <commands.tests>`). An item session without `sprint_worktree` raises `ValueError`. The
+    closing session (no `worktree`) gets `ccpr` and `git -C <project root> status|log|diff` only.
 
     Each path gets a rule as given and, when it differs, for its realpath (a path
     may be reached through a symlink, as `/tmp` on macOS). A path the shell would quote (one with a space, for
@@ -307,8 +305,10 @@ def allowed_tools(project_root, worktree=None, test_command=None, sprint_worktre
     rules = ["Bash(ccpr)", "Bash(ccpr *)"]
     if worktree is None:
         return rules + _git_rules(project_root, _CLOSING_PROJECT_GIT)
+    if not sprint_worktree:
+        raise ValueError("an item session needs the sprint worktree, where the item is merged into the sprint branch")
     rules += _git_rules(worktree, _WORKTREE_GIT)
-    rules += _git_rules(sprint_worktree or project_root, _SPRINT_WORKTREE_GIT)
+    rules += _git_rules(sprint_worktree, _SPRINT_WORKTREE_GIT)
     rules += _git_rules(project_root, _PROJECT_GIT)
     commands = ["cd"]
     if test_command and test_command.strip():
@@ -430,14 +430,14 @@ def _protected_paths(changed):
     return ", ".join(sorted({path for _sha, path in changed}))
 
 
-def unsafe_since(project_root, start_branch, head_before, sprint_worktree=None, sprint_head_before=None):
+def unsafe_since(project_root, start_branch, head_before, sprint_worktree, sprint_head_before):
     """Why the commits since `head_before` or the checkout cannot be accepted
     (the checkout must be as the runner left it, no non-engine commit may have
     touched what only a human changes), or `None`. The same conditions after a
-    session and when a start finds the marker of an unchecked one. For a sprint
-    in its own worktree the same holds for that worktree and the commits since
-    `sprint_head_before`; the engine commits only on the main checkout's branch, so
-    no commit on the sprint branch is skipped as the engine's own.
+    session and when a start finds the marker of an unchecked one. The same holds
+    for the sprint worktree and the commits since `sprint_head_before`; the engine
+    commits only on the main checkout's branch, so no commit on the sprint branch
+    is skipped as the engine's own.
     """
     try:
         check_checkouts(project_root, start_branch, sprint_worktree)
@@ -446,13 +446,11 @@ def unsafe_since(project_root, start_branch, head_before, sprint_worktree=None, 
     changed = protected_path_changes(project_root, head_before)
     if changed:
         return f"a session changed protected paths ({_protected_paths(changed)}); a human must look"
-    if sprint_worktree is not None:
-        changed = protected_path_changes(sprint_worktree.path, sprint_head_before, skip_engine_commits=False)
-        if changed:
-            return (
-                f"a session changed protected paths in the sprint worktree ({_protected_paths(changed)}); "
-                "a human must look"
-            )
+    changed = protected_path_changes(sprint_worktree.path, sprint_head_before, skip_engine_commits=False)
+    if changed:
+        return (
+            f"a session changed protected paths in the sprint worktree ({_protected_paths(changed)}); a human must look"
+        )
     return None
 
 
@@ -463,24 +461,22 @@ def unmerged_done_reason(item_id, merge_branch):
     )
 
 
-def recheck_unclean_end(project_root, marker, marker_path, start_branch, sprint, provider, say, sprint_worktree=None):
+def recheck_unclean_end(project_root, marker, marker_path, start_branch, sprint, provider, say, sprint_worktree):
     """A marker whose session is gone means the previous runner ended before its
     post-session checks: run them now over `head_before..HEAD`, with the checkout
     required to be on the marker's `start_branch` (the current branch for a marker
-    of an older version, which has none). For a sprint in its own worktree
-    (`sprint_worktree`) the marker must carry `sprint_head_before`, without which
-    the re-check refuses, and the sprint worktree is checked over
+    of an older version, which has none). The marker must carry `sprint_head_before`,
+    without which the re-check refuses, and the sprint worktree is checked over
     `sprint_head_before..HEAD` too. Clean: remove the marker and go on. Not clean, or the marker's item cannot be read:
     `RunnerRefusedError`, the marker stays. As after a live session, an item that
     left `sprint` is not held to the done-means-merged check.
     """
     head_before, item = marker["head_before"], marker["item"]
     sprint_head_before = marker.get("sprint_head_before")
-    if sprint_worktree is not None and sprint_head_before is None:
+    if sprint_head_before is None:
         raise RunnerRefusedError(
-            f"a previous session ended uncleanly and its marker {marker_path} has no sprint_head_before, which a "
-            "sprint in its own worktree needs for the re-check -- look at the sprint worktree, then remove the "
-            "marker by hand"
+            f"a previous session ended uncleanly and its marker {marker_path} has no sprint_head_before, which the "
+            "re-check of the sprint worktree needs -- look at the sprint worktree, then remove the marker by hand"
         )
     # The branch the interrupted runner started on; an older marker has none, the current branch stands in.
     recorded_branch = marker.get("start_branch", start_branch)
@@ -494,19 +490,17 @@ def recheck_unclean_end(project_root, marker, marker_path, start_branch, sprint,
                 f"marker: {marker_path}"
             ) from exc
         if current.fields.sprint == sprint and current.fields.state == "done":
-            if sprint_worktree is None:
-                merged = done_is_merged(project_root, item, head_before)
-            else:
-                merged = done_is_merged(sprint_worktree.path, item, sprint_head_before)
-            if not merged:
-                reason = unmerged_done_reason(item, start_branch if sprint_worktree is None else sprint_worktree.branch)
+            if not done_is_merged(sprint_worktree.path, item, sprint_head_before):
+                reason = unmerged_done_reason(item, sprint_worktree.branch)
     if reason is not None:
         raise RunnerRefusedError(
             f"a previous session ended uncleanly and its re-check failed: {reason}; marker: {marker_path}"
         )
     marker_path.unlink(missing_ok=True)
-    sprint_range = "" if sprint_worktree is None else f" (sprint worktree {sprint_head_before[:7]}..HEAD)"
-    say(f"a previous session ended uncleanly; re-checked {head_before[:7]}..HEAD: clean{sprint_range}")
+    say(
+        f"a previous session ended uncleanly; re-checked {head_before[:7]}..HEAD: clean "
+        f"(sprint worktree {sprint_head_before[:7]}..HEAD)"
+    )
 
 
 def _first_line(entry):
@@ -514,9 +508,8 @@ def _first_line(entry):
 
 
 def _branch_note(project_root, item_id, start_branch):
-    """Whether the item's branch landed in `start_branch` (the sprint branch for a sprint in its own worktree,
-    where `project_root` is the sprint worktree: `item/<id>` is a shared ref, but the merge is looked up in the
-    checkout it landed in), for the park text: a human reading a parked ticket needs to know if the work is
+    """Whether the item's branch landed in `start_branch` (the sprint branch; `project_root` is the sprint
+    worktree: `item/<id>` is a shared ref, but the merge is looked up in the checkout it landed in), for the park text: a human reading a parked ticket needs to know if the work is
     already merged.
     """
     branch = f"{gitops.ITEM_BRANCH_PREFIX}{item_id}"
@@ -531,7 +524,7 @@ def _branch_note(project_root, item_id, start_branch):
     return f"branch {branch} exists with no commits of its own"
 
 
-def _item_prompt(run_id, info, item_id, project_root, sprint_worktree=None):
+def _item_prompt(run_id, info, item_id, project_root, sprint_worktree):
     prompt = (
         f"Sprint run {run_id}, step {info.id}. Follow the step file {info.document} for exactly one item: {item_id}. "
         "Do that item, record it as the step file says, and stop. Do not look for another item and do not mark the "
@@ -539,12 +532,10 @@ def _item_prompt(run_id, info, item_id, project_root, sprint_worktree=None):
         f"{item_worktree(project_root, item_id)}; every git command runs as `git -C <that path> ...`, "
         "the project root for the main checkout and the worktree for the item's code."
     )
-    if sprint_worktree is not None:
-        prompt += (
-            f" The sprint worktree is {sprint_worktree.path}, the place where the item is merged into the sprint "
-            f"branch {sprint_worktree.branch}; git there runs as `git -C {sprint_worktree.path} ...`."
-        )
-    return prompt
+    return prompt + (
+        f" The sprint worktree is {sprint_worktree.path}, the place where the item is merged into the sprint "
+        f"branch {sprint_worktree.branch}; git there runs as `git -C {sprint_worktree.path} ...`."
+    )
 
 
 def _final_prompt(run_id, info, project_root):
@@ -610,8 +601,8 @@ def _kill_group(process):
 
 
 def _sprint_checkout(project_root, run_state):
-    """The sprint worktree of a run whose sprint lives in one, else `None`. Refuses a run that records no
-    `sprint_base`: the main checkout has nothing to be checked against.
+    """The sprint worktree of the run. Refuses a run whose sprint has none (a leftover that ccpr no longer runs) and
+    one that records no `sprint_base`: the main checkout has nothing to be checked against.
     """
     if not run_state.sprint_worktree:
         raise RunnerRefusedError(
@@ -659,18 +650,16 @@ def run_sprint(
     provider = make_provider()
     provider.check_states_settable(RUNNER_STATES)
     start_branch = check_main_checkout(project_root)
-    if sprint_checkout is not None:
-        if start_branch != run_state.sprint_base:
-            raise RunnerRefusedError(
-                f"the main checkout is on {start_branch!r}, not on the sprint's base branch {run_state.sprint_base!r}"
-            )
-        check_sprint_worktree(sprint_checkout)
+    if start_branch != run_state.sprint_base:
+        raise RunnerRefusedError(
+            f"the main checkout is on {start_branch!r}, not on the sprint's base branch {run_state.sprint_base!r}"
+        )
+    check_sprint_worktree(sprint_checkout)
     if unchecked is not None:
         recheck_unclean_end(project_root, unchecked, marker_path, start_branch, sprint, provider, say, sprint_checkout)
     common = gitops.common_dir(project_root)
-    sprint_worktree = sprint_checkout.path if sprint_checkout is not None else None
-    integration = sprint_worktree or project_root  # where an item is merged into the sprint
-    merge_branch = sprint_checkout.branch if sprint_checkout is not None else start_branch
+    integration = sprint_checkout.path  # where an item is merged into the sprint
+    merge_branch = sprint_checkout.branch
     logs = _log_dir(project_root, run_id)
     logs.mkdir(parents=True, exist_ok=True)
     worktrees = worktrees_dir(project_root)
@@ -692,7 +681,7 @@ def run_sprint(
             "--permission-mode",
             "acceptEdits",
             "--allowedTools",
-            *allowed_tools(project_root, worktree, test_command, sprint_worktree),
+            *allowed_tools(project_root, worktree, test_command, sprint_checkout.path),
             *source_read_rules(resolution, project_root),
             "--add-dir",
             str(worktrees),
@@ -711,7 +700,7 @@ def run_sprint(
         marker_path.unlink(missing_ok=True)
 
     def sprint_head():
-        return gitops.rev_parse_head(sprint_worktree) if sprint_worktree is not None else None
+        return gitops.rev_parse_head(sprint_checkout.path)
 
     def stop_if_unsafe(log_path, head_before, sprint_head_before):
         """After a session: the checkouts must be as the runner left them, and no
@@ -749,7 +738,6 @@ def run_sprint(
             questions_before = len(itemflow.section_entries(picked.item.body, itemflow.QUESTIONS_HEADING))
             head_before = gitops.rev_parse_head(project_root)
             sprint_head_before = sprint_head()
-            integration_head_before = sprint_head_before if sprint_checkout is not None else head_before
             say(f"{item_id}: starting a session")
             code, log_path = start_session(
                 item_id,
@@ -773,7 +761,7 @@ def run_sprint(
             done_unmerged = (
                 after.fields.sprint == sprint
                 and state == "done"
-                and not done_is_merged(integration, item_id, integration_head_before)
+                and not done_is_merged(integration, item_id, sprint_head_before)
             )
             session_checked()
             entries = itemflow.section_entries(after.body, itemflow.QUESTIONS_HEADING)

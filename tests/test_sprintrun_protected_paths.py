@@ -99,9 +99,14 @@ def test_a_rename_out_of_a_protected_directory_is_reported_with_the_old_path(tmp
 def test_the_sprint_session_check_accepts_an_engine_commit_but_not_a_human_one_on_a_protected_path(tmp_path):
     repo, base = _repo_with_base(tmp_path)
     branch = git(repo, "branch", "--show-current").strip()
+    sprint_path = tmp_path / "sprint-worktree"
+    git(repo, "worktree", "add", "-q", "-b", "sprint/x", str(sprint_path))
+    sprint = sprintrun.SprintWorktree(str(sprint_path), "sprint/x")
+    sprint_base = git(sprint_path, "rev-parse", "HEAD").strip()
     _commit_file(repo, ".ccpr-state/x.yml", "chore(ccpr): a run start")
-    assert sprintrun.unsafe_since(repo, branch, base) is None
+    assert sprintrun.unsafe_since(repo, branch, base, sprint, sprint_base) is None
 
     _commit_file(repo, "ccpr.config.yml", "feat: sneaky")
 
-    assert "a session changed protected paths (ccpr.config.yml)" in sprintrun.unsafe_since(repo, branch, base)
+    reason = sprintrun.unsafe_since(repo, branch, base, sprint, sprint_base)
+    assert "a session changed protected paths (ccpr.config.yml)" in reason
