@@ -9,7 +9,7 @@ of done) and recording the verdict.
   `runs.close(..., "done")` for a DoD) or records the failure. The third
   consecutive failure opens a `Decision` instead.
 - `decide()` resolves any open decision (a gate decision here, a repeat
-  decision via `flow.apply_repeat_decision()`).
+  decision via `flow.record_repeat_decision()`).
 
 A run with an open gate decision refuses `evaluate()`
 (`GateDecisionPendingError`), as it does for any open decision. See docs/adr/0004-run-state-flow-and-gate-engine.md
@@ -1421,7 +1421,7 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
     """Apply a human's choice on an open decision; the one entry for every kind.
 
     The decision, its state and the option are validated here once (`GateError`),
-    then a `repeat` decision goes to `flow.apply_repeat_decision()` and a gate
+    then a `repeat` decision goes to `flow.record_repeat_decision()` and a gate
     decision (`phase-gate`/`dod-gate`) to `_decide_gate()`. Returns a `DecideOutcome`.
     """
     run_state = runs.load_run(project_root, run_id)
@@ -1440,13 +1440,8 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
         return _decide_repeat_in_sprint_worktree(
             resolution, project_root, run_state, decision, option, _done_items_of_sprint(project_root, config)
         )
-    if decision.kind == "repeat" and option == flow.DISCARD_SPRINT:
-        discarded = flow.discard_sprint(
-            resolution, project_root, run_id, decision, _done_items_of_sprint(project_root, config)
-        )
-        return DecideOutcome(run_state=discarded.run_state, discarded=discarded)
     if decision.kind == "repeat":
-        return DecideOutcome(run_state=flow.apply_repeat_decision(resolution, project_root, run_id, decision, option))
+        return DecideOutcome(run_state=flow.record_repeat_decision(resolution, project_root, run_id, decision, option))
     return _decide_gate(
         resolution,
         project_root,
@@ -1560,8 +1555,8 @@ def _unknown_decision_message(project_root, run_id, decision_id):
 
 
 def _done_items_of_sprint(project_root, config):
-    """`flow.discard_sprint()`'s lister: the items of a sprint whose state is `done`, read
-    from the configured work-item provider.
+    """The lister `decide()` uses for `discard-sprint`: the items of a sprint whose state is `done`,
+    read from the configured work-item provider.
     """
 
     def done_items_of(sprint):

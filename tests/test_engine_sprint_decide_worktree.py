@@ -10,7 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from _sprint_test_helpers import add_sprint
 from ccpr.engine import flow, gate, gitops, landing, runs, worktrees
+from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.schema.run import Decision
 
 from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG, commit_all, git, init_repo, make_resolution
@@ -390,6 +392,110 @@ def test_discard_sprint_keeps_a_worktree_with_uncommitted_work_and_names_it(proj
     assert [item["what"] for item in outcome.worktree_close["left"]] == [f"the worktree {_wt(project, run_id)}"]
     assert outcome.worktree_close["worktree_removed"] is False
     assert (_wt(project, run_id) / "wip.txt").exists()
+
+
+def test_a_started_sprint_offers_discard_sprint_as_a_third_option(project):
+    _resolution, run_id, _decision_id = _sprint_run(project)
+
+    options = runs.load_run(project, run_id).decisions[0].options
+
+    assert options == ["next-iteration", "phase-complete", "discard-sprint"]
+
+
+def test_discard_sprint_is_not_offered_and_refused_when_the_run_has_no_sprint(project):
+    resolution = make_resolution(
+        "software-project", ["sprint"], step_groups={"sprint": [["iterate"]]}, repeats={"sprint": "per-sprint"}
+    )
+    state = runs.start(resolution, "software-project", project)
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision = runs.load_run(project, state.run).decisions[0]
+    head = git(project, "rev-parse", "HEAD").strip()
+
+    with pytest.raises(gate.GateError, match="'discard-sprint' is not one of decision"):
+        _decide(resolution, project, state.run, decision.id, "discard-sprint")
+
+    assert git(project, "rev-parse", "HEAD").strip() == head
+
+
+def test_discard_sprint_is_refused_on_a_gate_decision(project):
+    resolution, run_id, _decision_id = _sprint_run(project)
+    gate_decision = Decision(
+        id="decision-gate", question="retry?", options=["retry", "abort"], state="open", kind="phase-gate"
+    )
+    run_state = runs.load_run(project, run_id)
+    runs.update(project, run_id, "test", decisions=[*run_state.decisions, gate_decision])
+    head = git(project, "rev-parse", "HEAD").strip()
+
+    with pytest.raises(gate.GateError, match="'discard-sprint' is not one of decision 'decision-gate'"):
+        _decide(resolution, project, run_id, "decision-gate", "discard-sprint")
+
+    assert git(project, "rev-parse", "HEAD").strip() == head
+
+
+def _item_of_the_sprint(project, sprint, state, title):
+    provider = FilesWorkItemProvider(project)
+    item = provider.create_item(title=title, type="task", priority="medium", sprint=sprint, state=state)
+    commit_all(project, f"add {title}")
+    return item.fields.id
+
+
+def test_discard_sprint_lists_the_sprint_items_the_tracker_reads_as_done(project):
+    resolution, run_id, decision_id = _sprint_run(project)
+    finished = _item_of_the_sprint(project, "APP Sprint 1", "done", "finished")
+    _item_of_the_sprint(project, "APP Sprint 1", "open", "unfinished")
+    _item_of_the_sprint(project, None, "done", "finished outside the sprint")
+
+    outcome = _decide(resolution, project, run_id, decision_id, "discard-sprint")
+
+    assert [item.fields.id for item in outcome.discarded.done_items] == [finished]
+
+
+def test_discard_sprint_lists_nothing_for_a_sprint_without_finished_items(project):
+    resolution, run_id, decision_id = _sprint_run(project)
+
+    outcome = _decide(resolution, project, run_id, decision_id, "discard-sprint")
+
+    assert outcome.discarded.done_items == []
+
+
+def test_discard_sprint_lists_the_done_items_of_the_youtrack_provider(project, monkeypatch):
+    from ccpr.engine.workitems.youtrack import YouTrackWorkItemProvider
+    from ccpr.schema.config import WorkItemsConfig
+    from _youtrack_fake import _FakeYouTrack, make_config
+
+    tracker = _FakeYouTrack()
+    monkeypatch.setattr(
+        YouTrackWorkItemProvider,
+        "from_config",
+        classmethod(
+            lambda cls, root, config, *, project_key=None: cls(
+                root, config.youtrack, token=tracker.token, request_json=tracker
+            )
+        ),
+    )
+    resolution, run_id, decision_id = _sprint_run(project)
+    provider = YouTrackWorkItemProvider(project, make_config(), token=tracker.token, request_json=tracker)
+    sprint = add_sprint(provider, "TESTPROJ Sprint 1")
+    finished = provider.create_item(title="finished", type="task", priority="medium", sprint=sprint.name, state="done")
+    provider.create_item(title="unfinished", type="task", priority="medium", sprint=sprint.name, state="open")
+    config = SimpleNamespace(work_items=WorkItemsConfig(provider="youtrack", youtrack=make_config()))
+    runs.update(project, run_id, "test", sprint=sprint.name)
+
+    outcome = gate.decide(resolution, project, run_id, decision_id, "discard-sprint", config=config)
+
+    assert [item.fields.id for item in outcome.discarded.done_items] == [finished.fields.id]
+
+
+def test_discard_sprint_without_work_items_config_is_refused_before_anything_is_written(project):
+    resolution, run_id, decision_id = _sprint_run(project)
+    head = git(project, "rev-parse", "HEAD").strip()
+
+    with pytest.raises(gate.WorkItemsUnavailableError, match="discard-sprint lists the sprint's finished items"):
+        gate.decide(resolution, project, run_id, decision_id, "discard-sprint", config=None)
+
+    assert git(project, "rev-parse", "HEAD").strip() == head and _wt(project, run_id).is_dir()
+    assert [d.state for d in runs.load_run(project, run_id).decisions] == ["open"]
 
 
 # -- abort -------------------------------------------------------------------------------------------------------------

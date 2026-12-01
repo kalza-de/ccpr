@@ -8,14 +8,11 @@ disk. The transition functions (`step_done`, `record_outcome`,
 through `ccpr.engine.runs.update`, which commits exactly the run file at once.
 """
 
-import subprocess
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
 from ccpr.engine import flow, gate, gitops, readonly, runs, workitems
-from ccpr.errors import EngineError
 from ccpr.install.layout import STATE_GITIGNORE
 from ccpr.resolver import resolve
 from ccpr.schema.run import Decision
@@ -1166,7 +1163,7 @@ def _ignore_state_locks(project):
     commit_all(project, "ignore state locks")
 
 
-def _sprint_run_with_a_started_sprint(project, phase_ids=("sprint",)):
+def _legacy_sprint_run_with_a_started_sprint(project, phase_ids=("sprint",)):
     _ignore_state_locks(project)
     resolution = make_resolution(
         "software-project",
@@ -1176,6 +1173,33 @@ def _sprint_run_with_a_started_sprint(project, phase_ids=("sprint",)):
     )
     state = runs.start(resolution, "software-project", project)
     start_legacy_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
+    flow.step_done(resolution, project, state.run, "iterate")
+    flow.gate_passed(resolution, project, state.run)
+    decision_id = runs.load_run(project, state.run).decisions[0].id
+    return resolution, state.run, decision_id
+
+
+def _sprint_run_with_a_started_sprint(project, phase_ids=("sprint",)):
+    """A run whose sprint exists in the tracker and is recorded in the run, with its gate passed so the
+    repeat decision is open. No branch or worktree is made: the decision only reads the run state.
+    """
+    _ignore_state_locks(project)
+    resolution = make_resolution(
+        "software-project",
+        list(phase_ids),
+        step_groups={"sprint": [["iterate"]]},
+        repeats={"sprint": "per-sprint"},
+    )
+    state = runs.start(resolution, "software-project", project)
+    sprint = runs._work_items_provider(project, FILES_WORK_ITEMS_CONFIG, project_key="APP").create_next_sprint()
+    runs.update(
+        project,
+        state.run,
+        "sprint",
+        f"sprint: {sprint.name}",
+        sprint=sprint.name,
+        sprint_base=gitops.current_branch(project),
+    )
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
@@ -1210,239 +1234,9 @@ def _parents(project, ref):
     return git(project, "rev-list", "--parents", "-n", "1", ref, "--").split()[1:]
 
 
-@pytest.mark.parametrize("option", ["next-iteration", "phase-complete"])
-def test_deciding_a_sprint_merges_the_sprint_branch_into_the_base_with_a_merge_commit(project, option):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ("sprint", "p-final"))
-    sprint_branch = "sprint/APP-Sprint-1"
-    _commit_on(project, sprint_branch, "built-in-the-sprint.md")
-    git(project, "commit", "-q", "--allow-empty", "-m", "more work")
-
-    updated = decide_repeat(resolution, project, run_id, decision_id, option)
-
-    assert gitops.current_branch(project) == base
-    tip = git(project, "rev-parse", base).strip()
-    assert len(_parents(project, base)) == 2
-    assert git(project, "rev-parse", f"{base}^2").strip() == git(project, "rev-parse", sprint_branch).strip()
-    assert (project / "built-in-the-sprint.md").is_file()
-    assert gitops.branch_exists(project, sprint_branch)
-    assert runs.load_run(project, run_id).decisions[0].choice == option
-    assert updated.sprint is None and updated.sprint_base is None
-    message = git(project, "log", "-1", "--format=%B", tip, "--")
-    assert run_id in message.splitlines()[0] and "sprint: APP Sprint 1" in message
-
-
-@pytest.mark.parametrize("option", ["next-iteration", "phase-complete"])
-def test_a_tag_on_an_older_commit_named_like_the_sprint_branch_does_not_stand_in_for_it_in_the_merge(project, option):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project, ("sprint", "p-final"))
-    sprint_branch = "sprint/APP-Sprint-1"
-    git(project, "tag", sprint_branch, base)
-
-    decide_repeat(resolution, project, run_id, decision_id, option)
-
-    assert gitops.is_ancestor(project, f"refs/heads/{sprint_branch}", f"refs/heads/{base}")
-    subject = git(project, "log", "-1", "--format=%s", f"refs/heads/{base}", "--").strip()
-    assert subject == f"chore(ccpr): {run_id} merge {sprint_branch}"
-
-
-def test_deciding_a_sprint_records_the_decision_as_its_own_commit_on_the_sprint_branch(project):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-
-    decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    assert (
-        git(project, "log", "-1", "--format=%s", "sprint/APP-Sprint-1", "--").strip()
-        == f"chore(ccpr): {run_id} decision"
-    )
-
-
-def _refusal_leaves_everything_as_it_was(project, run_id, head, branch):
-    assert gitops.rev_parse_head(project) == head
-    assert gitops.current_branch(project) == branch
-    assert [d.state for d in runs.load_run(project, run_id).decisions] == ["open"]
-
-
-def test_deciding_a_sprint_is_refused_with_uncommitted_changes(project):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    (project / "README.md").write_text("edited\n")
-    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
-
-    with pytest.raises(flow.SprintMergeRefusedError, match="uncommitted changes"):
-        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
-
-
-def _memory_file_committed_on_both_sides_with_different_content(project):
-    """The base and the sprint branch (which has the base merged) hold the same
-    memory file with different content; the checkout is on the sprint branch."""
-    base = gitops.current_branch(project)
-    memory = project / ".claude" / "agent-memory" / "senior-developer" / "notes.md"
-    memory.parent.mkdir(parents=True)
-    git(project, "checkout", "-q", base)
-    memory.write_text("base\n")
-    commit_all(project, "memory on the base")
-    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
-    git(project, "merge", "-q", "--no-edit", base)
-    memory.write_text("sprint\n")
-    commit_all(project, "memory on the sprint branch")
-    return memory
-
-
-def test_deciding_a_sprint_is_refused_with_a_modified_agent_memory_file_and_writes_nothing(project):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    memory = _memory_file_committed_on_both_sides_with_different_content(project)
-    memory.write_text("edited after the commit\n")
-    run_file = runs._run_path(project, run_id)
-    run_file_before = run_file.read_bytes()
-    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
-    refs_before = git(project, "for-each-ref")
-
-    with pytest.raises(flow.SprintMergeRefusedError) as caught:
-        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    assert ".claude/agent-memory/senior-developer/notes.md" in str(caught.value)
-    assert "commit or stash" in str(caught.value)
-    assert run_file.read_bytes() == run_file_before
-    assert git(project, "for-each-ref") == refs_before
-    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
-
-
-def test_deciding_a_sprint_is_refused_with_an_untracked_agent_memory_file(project):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    memory = project / ".claude" / "agent-memory" / "qa" / "new.md"
-    memory.parent.mkdir(parents=True)
-    memory.write_text("new\n")
-    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
-
-    with pytest.raises(flow.SprintMergeRefusedError) as caught:
-        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    assert ".claude/agent-memory/qa/new.md" in str(caught.value)
-    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
-
-
-def test_deciding_a_sprint_is_refused_while_the_base_is_not_merged_into_the_sprint_branch(project):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    _commit_on(project, base, "moved-on-the-base.md")
-    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
-    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
-
-    with pytest.raises(flow.SprintMergeRefusedError) as caught:
-        decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
-
-    assert f"base branch {base!r} is not merged into sprint/APP-Sprint-1" in str(caught.value)
-    assert f"git merge --no-ff refs/heads/{base}" in str(caught.value)
-    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
-
-
-def test_a_tag_named_like_the_base_branch_does_not_stand_in_for_the_base_when_deciding_a_sprint(project):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    _commit_on(project, base, "moved-on-the-base.md")
-    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
-    git(project, "tag", base, "HEAD")
-    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
-
-    with pytest.raises(flow.SprintMergeRefusedError, match="is not merged into"):
-        decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
-
-    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
-
-
-def test_deciding_a_sprint_is_refused_when_the_base_branch_no_longer_exists_and_writes_nothing(project):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    git(project, "branch", "-D", base)
-    run_file = runs._run_path(project, run_id)
-    run_file_before = run_file.read_bytes()
-    head, branch = gitops.rev_parse_head(project), gitops.current_branch(project)
-    refs_before = git(project, "for-each-ref")
-
-    with pytest.raises(flow.SprintMergeRefusedError) as caught:
-        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    assert f"the base branch {base!r} of sprint 'APP Sprint 1' no longer exists" in str(caught.value)
-    assert run_file.read_bytes() == run_file_before
-    assert git(project, "for-each-ref") == refs_before
-    _refusal_leaves_everything_as_it_was(project, run_id, head, branch)
-
-
-def test_deciding_a_sprint_is_refused_while_a_git_operation_is_in_progress(project):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    (project / "CLASH.md").write_text("sprint side\n")
-    commit_all(project, "clash on the sprint branch")
-    git(project, "checkout", "-q", "-b", "other", base)
-    (project / "CLASH.md").write_text("other side\n")
-    commit_all(project, "clash on another branch")
-    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
-    subprocess.run(["git", "-C", str(project), "merge", "other"], capture_output=True, text=True)
-    head = gitops.rev_parse_head(project)
-
-    with pytest.raises(EngineError, match="merge is in progress"):
-        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    assert gitops.rev_parse_head(project) == head
-    assert [d.state for d in runs.load_run(project, run_id).decisions] == ["open"]
-
-
-def test_a_run_without_a_sprint_base_is_decided_as_before_with_no_branch_change(project):
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    runs.update(project, run_id, "test", sprint_base=None)
-
-    updated = decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    assert gitops.current_branch(project) == "sprint/APP-Sprint-1"
-    assert updated.iteration == 1
-    assert len(_parents(project, "sprint/APP-Sprint-1")) == 1
-
-
-def _check_out_scratch(project, base):
-    git(project, "checkout", "-q", "-b", "scratch")
-
-
-def _detach_head(project, base):
-    git(project, "checkout", "-q", "--detach")
-
-
-@pytest.mark.parametrize(
-    ("leave_the_sprint_branch", "named"),
-    [
-        (_check_out_scratch, "'scratch'"),
-        (_detach_head, "detached HEAD"),
-    ],
-    ids=["other-branch", "detached-head"],
-)
-def test_a_decision_taken_off_the_sprint_branch_is_refused_and_writes_nothing(project, leave_the_sprint_branch, named):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    leave_the_sprint_branch(project, base)
-    run_file = runs._run_path(project, run_id)
-    run_file_before = run_file.read_bytes() if run_file.exists() else None
-    head_before = git(project, "rev-parse", "HEAD")
-    branch_before = gitops.current_branch(project)
-    refs_before = git(project, "for-each-ref")
-
-    with pytest.raises(flow.SprintMergeRefusedError) as caught:
-        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    message = str(caught.value)
-    assert named.format(base=base) in message
-    assert "sprint/APP-Sprint-1" in message
-    assert "git checkout sprint/APP-Sprint-1" in message
-    assert f"deciding merges sprint/APP-Sprint-1 into {base!r}" in message
-    assert run_file.read_bytes() == run_file_before
-    assert git(project, "rev-parse", "HEAD") == head_before
-    assert gitops.current_branch(project) == branch_before
-    assert git(project, "for-each-ref") == refs_before
-
-
 def test_a_decision_taken_on_the_base_branch_is_refused_because_the_base_does_not_know_it(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
     head_before = git(project, "rev-parse", "HEAD")
     refs_before = git(project, "for-each-ref")
@@ -1461,7 +1255,7 @@ def test_a_decision_taken_on_the_base_branch_is_refused_because_the_base_does_no
 
 def test_an_unknown_decision_without_a_sprint_branch_of_the_run_stays_a_plain_unknown_decision(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
     git(project, "branch", "-D", "sprint/APP-Sprint-1")
 
@@ -1473,7 +1267,7 @@ def test_an_unknown_decision_without_a_sprint_branch_of_the_run_stays_a_plain_un
 
 def test_a_sprint_branch_that_does_not_hold_the_decision_is_not_named(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
 
     with pytest.raises(gate.GateError) as caught:
@@ -1484,7 +1278,7 @@ def test_a_sprint_branch_that_does_not_hold_the_decision_is_not_named(project):
 
 def test_several_sprint_branches_holding_the_decision_are_all_named_in_sorted_order(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "branch", "sprint/ZZ-copy", "sprint/APP-Sprint-1")
     git(project, "branch", "sprint/AA-copy", "sprint/APP-Sprint-1")
     git(project, "checkout", "-q", base)
@@ -1501,7 +1295,7 @@ def test_several_sprint_branches_holding_the_decision_are_all_named_in_sorted_or
 
 def test_one_sprint_branch_holding_the_decision_is_named_with_the_single_branch_message(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
 
     with pytest.raises(gate.GateError) as caught:
@@ -1516,7 +1310,7 @@ def test_one_sprint_branch_holding_the_decision_is_named_with_the_single_branch_
 
 def test_a_sprint_branch_forked_from_the_base_without_the_decision_is_not_named(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
     git(project, "branch", "sprint/unrelated", base)
     git(project, "branch", "-D", "sprint/APP-Sprint-1")
@@ -1537,7 +1331,7 @@ def _commit_run_file_on_new_sprint_branch(project, run_id, branch, source, rewri
 
 def test_a_sprint_branch_without_the_runs_file_is_skipped(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
     git(project, "checkout", "-q", "-b", "sprint/no-run-file", "sprint/APP-Sprint-1")
     git(project, "rm", "-q", str(runs._run_path(project, run_id)))
@@ -1553,7 +1347,7 @@ def test_a_sprint_branch_without_the_runs_file_is_skipped(project):
 
 def test_a_sprint_branch_whose_run_file_does_not_parse_is_skipped(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     _commit_run_file_on_new_sprint_branch(
         project, run_id, "sprint/broken", "sprint/APP-Sprint-1", lambda _content: "not a run file\n"
     )
@@ -1575,7 +1369,7 @@ def _commit_non_utf8_run_file_on_new_sprint_branch(project, run_id, branch, sour
 
 def test_a_sprint_branch_whose_run_file_is_not_utf8_is_skipped(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     _commit_non_utf8_run_file_on_new_sprint_branch(project, run_id, "sprint/binary", "sprint/APP-Sprint-1")
     git(project, "checkout", "-q", base)
     git(project, "branch", "-D", "sprint/APP-Sprint-1")
@@ -1588,7 +1382,7 @@ def test_a_sprint_branch_whose_run_file_is_not_utf8_is_skipped(project):
 
 def test_a_sprint_branch_whose_run_file_is_not_utf8_does_not_hide_another_matching_branch(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     _commit_non_utf8_run_file_on_new_sprint_branch(project, run_id, "sprint/binary", "sprint/APP-Sprint-1")
     git(project, "checkout", "-q", base)
 
@@ -1604,7 +1398,7 @@ def test_a_sprint_branch_whose_run_file_is_not_utf8_does_not_hide_another_matchi
 
 def test_a_failing_branch_lookup_leaves_the_plain_unknown_decision_message(project, monkeypatch):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "checkout", "-q", base)
 
     def failing_lookup(*_args):
@@ -1620,7 +1414,7 @@ def test_a_failing_branch_lookup_leaves_the_plain_unknown_decision_message(proje
 
 def test_a_tag_named_like_the_sprint_branch_does_not_change_the_branch_name_shown(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "tag", "sprint/APP-Sprint-1", "sprint/APP-Sprint-1")
     git(project, "checkout", "-q", base)
 
@@ -1637,7 +1431,7 @@ def test_a_tag_named_like_the_sprint_branch_does_not_change_the_branch_name_show
 
 def test_a_tag_on_another_commit_named_like_the_sprint_branch_does_not_hide_the_branch_name(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     git(project, "tag", "sprint/APP-Sprint-1", base)
     git(project, "checkout", "-q", base)
 
@@ -1653,7 +1447,7 @@ def test_a_tag_on_another_commit_named_like_the_sprint_branch_does_not_hide_the_
 
 def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_this_runs_decision(project):
     base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
+    resolution, run_id, decision_id = _legacy_sprint_run_with_a_started_sprint(project)
     _commit_run_file_on_new_sprint_branch(
         project,
         run_id,
@@ -1668,72 +1462,6 @@ def test_a_sprint_branch_whose_run_file_records_another_run_is_not_named_for_thi
         decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
 
     assert str(caught.value) == f"unknown decision {decision_id!r}"
-
-
-def test_a_decision_already_decided_on_the_sprint_branch_is_not_pointed_to(project):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    gate.decide(
-        resolution,
-        project,
-        run_id,
-        decision_id,
-        "discard-sprint",
-        config=SimpleNamespace(work_items=FILES_WORK_ITEMS_CONFIG),
-    )
-    assert gitops.current_branch(project) == base
-
-    with pytest.raises(gate.GateError) as caught:
-        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    assert str(caught.value) == f"unknown decision {decision_id!r}"
-
-
-def test_a_failed_checkout_after_the_decision_was_recorded_says_what_state_the_repo_is_in(project, monkeypatch):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    real_run = gitops.run
-
-    def run(repo_root, args, **kwargs):
-        if args[:1] == ["checkout"]:
-            raise gitops.GitError("git checkout failed: simulated")
-        return real_run(repo_root, args, **kwargs)
-
-    monkeypatch.setattr(gitops, "run", run)
-
-    with pytest.raises(flow.SprintMergeIncompleteError) as caught:
-        decide_repeat(resolution, project, run_id, decision_id, "next-iteration")
-
-    message = str(caught.value)
-    assert f"decision {decision_id} is recorded on sprint/APP-Sprint-1" in message
-    assert "checking out" in message and "simulated" in message
-    assert "checked out now: 'sprint/APP-Sprint-1'" in message
-    assert f"git checkout {base}" in message and "git merge --no-ff refs/heads/sprint/APP-Sprint-1" in message
-    assert "nothing was undone" in message
-    assert gitops.current_branch(project) == "sprint/APP-Sprint-1"
-    assert runs.load_run(project, run_id).decisions[0].state == "decided"
-
-
-def test_a_failed_merge_after_the_decision_was_recorded_says_what_state_the_repo_is_in(project, monkeypatch):
-    base = gitops.current_branch(project)
-    resolution, run_id, decision_id = _sprint_run_with_a_started_sprint(project)
-    real_run = gitops.run
-
-    def run(repo_root, args, **kwargs):
-        if args[:1] == ["merge"]:
-            raise gitops.GitError("git merge failed: simulated")
-        return real_run(repo_root, args, **kwargs)
-
-    monkeypatch.setattr(gitops, "run", run)
-
-    with pytest.raises(flow.SprintMergeIncompleteError) as caught:
-        decide_repeat(resolution, project, run_id, decision_id, "phase-complete")
-
-    message = str(caught.value)
-    assert "merging" in message and "simulated" in message
-    assert f"checked out now: {base!r}" in message
-    assert "git merge --no-ff refs/heads/sprint/APP-Sprint-1" in message and "git merge --abort" in message
-    assert gitops.branch_exists(project, "sprint/APP-Sprint-1")
 
 
 def test_phase_complete_clears_the_sprint(project):
@@ -1775,7 +1503,8 @@ def test_the_sprint_checks_fail_with_no_sprint_after_the_next_iteration_began(pr
     state = runs.start(
         resolution, "software-project", project, work_item=epic_id, work_items_config=FILES_WORK_ITEMS_CONFIG
     )
-    start_legacy_sprint(resolution, project, state.run, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
+    sprint = runs._work_items_provider(project, FILES_WORK_ITEMS_CONFIG, project_key="APP").create_next_sprint()
+    runs.update(project, state.run, "sprint", f"sprint: {sprint.name}", sprint=sprint.name)
     flow.step_done(resolution, project, state.run, "iterate")
     flow.gate_passed(resolution, project, state.run)
     decision_id = runs.load_run(project, state.run).decisions[0].id
