@@ -1090,7 +1090,8 @@ Resolves an open decision (ids look like `decision-1`).
   `1` with `decision <id> could not be recorded: ... the merge stays; fix the cause, then decide again`, and
   deciding again goes on from the merge. A worktree or branch that could not be removed is named in the
   output and under `worktree_close` (`--json`). For a run that recorded a sprint without a worktree, `next-iteration`
-  and `phase-complete` only record the decision: nothing is merged and no branch is changed.
+  and `phase-complete` only record the decision: nothing is merged and no branch is changed. `discard-sprint` of such
+  a sprint starts the same iteration again and changes no branch; the sprint branch is left as it is.
 - `discard-sprint` (only offered while the run has a sprint) of a sprint in its worktree merges nothing: it
   records the decision on the base branch, starts the iteration again, removes the sprint worktree without force
   (one with uncommitted work stays and is named, under `worktree_close`) and keeps `sprint/<name>`. The output

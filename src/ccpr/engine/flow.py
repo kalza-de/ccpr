@@ -528,9 +528,9 @@ def record_repeat_decision(resolution, project_root, run_id, decision, option):
     has already validated the decision and the option.
 
     `next-iteration` restarts the phase's steps at `iteration + 1`; `phase-complete` advances (on the last
-    phase it only records the choice and `next_action()` surfaces `DodDue`). `discard-sprint` of a sprint in
-    its worktree starts the same iteration again (`_fresh_phase_state`): the sprint's steps and gate are
-    thrown away with it.
+    phase it only records the choice and `next_action()` surfaces `DodDue`). `discard-sprint` starts the same
+    iteration again (`_fresh_phase_state`), for a sprint with or without a worktree: the sprint's steps and gate
+    are thrown away with it, and no branch is touched.
     """
     resolved, _entry, run_state = _load_open(resolution, project_root, run_id)
     decision_id = decision.id

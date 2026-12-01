@@ -208,7 +208,8 @@ from it. A worktree or branch that could not be removed is named in the output, 
 by hand; the merge and the decision stay.
 
 A run that recorded a sprint but no `sprint_worktree` (a sprint started in the main checkout, which ccpr no longer
-finishes) only has its decision recorded: nothing is merged and no branch is changed. While the main checkout is on
+finishes) has its decision recorded: nothing is merged and no branch is changed. `discard-sprint` of such a run
+starts the same iteration again; the sprint branch is left as it is. While the main checkout is on
 `sprint/<name>`, every writing command is refused, and the `sprint-branch` gate criterion fails with
 ``the sprint was started in the main checkout, which ccpr no longer finishes -- end the run with `ccpr runs abandon` ``.
 Switch the main checkout back to the base branch and end the run with `ccpr runs abandon`.
