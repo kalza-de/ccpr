@@ -227,10 +227,14 @@ configuration questions (that is the `project-setup` recipe). In order:
    where the path as `ccpr next` prints it differs because of a symlink, also for that path. A data
    directory inside the project gets no rule. It says what it added, or that the rule was already there. A
    rule for an earlier data directory (after a Python or install change) stays in the file; `init` does not
-   remove it. If git tracks `.claude/settings.local.json`, step 4 adds no ignore line for
+   remove it. In the same file it also sets `autoCompactWindow` to `500000`, so that a long orchestrator
+   session compacts earlier, but only when the key is missing: an existing value stays whatever it is, and
+   `init` says `autoCompactWindow is already set (<value>), left as it is`. A project that already uses ccpr
+   gets this key, and the hint to run `/compact` after a closed run (`BRIEF.md`), only after a new ccpr
+   release, a reinstall and `ccpr init`. If git tracks `.claude/settings.local.json`, step 4 adds no ignore line for
    it and this step writes no path or rule into it; `init` then says `settings.local.json: .claude/settings.local.json
    is tracked by git` and names the way out: run `git rm --cached .claude/settings.local.json`, then
-   `ccpr init` again, which adds them. `init` stops with exit `1`, naming the file and writing
+   `ccpr init` again, which adds them (the `autoCompactWindow` key counts as one of the writes). `init` stops with exit `1`, naming the file and writing
    nothing into it, if the file is a symlink, cannot be read, is not valid JSON, is not a JSON object, has a
    `permissions` that is not a JSON object, or has a `permissions.additionalDirectories` or a
    `permissions.allow` that is not a JSON array; in that last case the worktrees directory is already in the

@@ -194,3 +194,10 @@ criterion that cannot be met in scope, returned by the `plan` step, and, in a `b
 `ccpr status` shows `gate_attempts_left`, how many failed attempts remain before
 that decision opens (null once the gate has passed); read it there instead of counting or
 opening run files.
+
+## After a run closes
+
+When a run's definition of done has passed and the run is closed, tell the
+human in one line that this is a good point to run `/compact`, and name what
+the session still needs afterwards (open decisions, a push waiting for
+approval). Do not compact yourself.
