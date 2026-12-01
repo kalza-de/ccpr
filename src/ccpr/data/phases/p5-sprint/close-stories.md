@@ -22,8 +22,8 @@ states of the tracker are the source of truth for the gate. `done` is set by
    document, the retro, the holistic report, the agent memory and what `may_change`) does not
    count; a code change on the base branch after this step fails the criterion again, and the way
    out is `ccpr runs land` again and a new holistic review. A sprint without `sprint_worktree` in
-   `ccpr status --json` (started before the sprint moved into its own worktree) has its branch checked out in
-   the main checkout: run `git merge --no-ff refs/heads/<base>` there instead.
+   `ccpr status --json` (started before the sprint moved into its own worktree) is no longer finished
+   by ccpr: stop, tell the human and end the run with `ccpr runs abandon`.
 2. Run `ccpr item list --epic <epic-id> --sprint "<name>"` and compare it
    with `## Implementation` and `## Review`. Show the human three groups:
    the items that are `done`, the items that are parked (`open` with
@@ -34,7 +34,7 @@ states of the tracker are the source of truth for the gate. `done` is set by
    in its ticket.
 4. For every item that is not `done`, check whether its work already landed:
    `git -C <sprint worktree> branch --merged` lists `item/<id>` if it is reachable from the sprint
-   branch (for a sprint without `sprint_worktree` the sprint worktree is the main checkout), but a fresh
+   branch, but a fresh
    branch with no commits of its own is listed too: it is
    merged only if `git -C <sprint worktree> log --merges --grep "(<id>)" --oneline` finds its merge
    commit. A merged branch on an item that is `open`, `in-progress` or
