@@ -262,44 +262,6 @@ def branch_exists(repo_root, branch):
     return result.returncode == 0
 
 
-def local_branches(repo_root, prefix):
-    """The names of the local branches that start with `prefix`, sorted."""
-    names = run(repo_root, ["for-each-ref", "--format=%(refname)", f"refs/heads/{prefix}"])
-    return sorted(name.removeprefix("refs/heads/") for name in names.splitlines())
-
-
-def read_ref_file(repo_root, ref, path):
-    """The content of `path` as committed at `ref`; `None` if `ref` has no such path or the
-    file isn't UTF-8 text. Raises `GitError` when git itself fails, so a failure is never
-    mistaken for a missing file.
-    """
-    rel = str(path).replace("\\", "/")
-    if not run(repo_root, ["ls-tree", "--name-only", ref, "--", rel]):
-        return None
-    try:
-        result = run_git(
-            ["git", "-C", str(repo_root), "show", f"{ref}:{rel}"],
-            capture_output=True,
-            text=True,
-        )
-    except UnicodeDecodeError:
-        return None
-    if result.returncode != 0:
-        raise GitError(
-            f"git show {ref}:{rel} failed in {repo_root}: {first_stderr_line(result.stderr.strip())}",
-            stderr=result.stderr.strip(),
-        )
-    return result.stdout
-
-
-def show_ref_content(repo_root, ref, path):
-    """`read_ref_file()`, with `None` also when git fails."""
-    try:
-        return read_ref_file(repo_root, ref, path)
-    except GitError:
-        return None
-
-
 def ensure_valid_branch_name(repo_root, branch):
     """Refuse a name `git check-ref-format --branch` rejects. Raises `GitError`."""
     valid = run_git(

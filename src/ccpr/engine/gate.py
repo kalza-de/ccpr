@@ -1428,7 +1428,7 @@ def decide(resolution, project_root, run_id, decision_id, option, *, items=None,
 
     decision = next((d for d in run_state.decisions if d.id == decision_id), None)
     if decision is None:
-        raise GateError(_unknown_decision_message(project_root, run_id, decision_id))
+        raise GateError(f"unknown decision {decision_id!r}")
     if decision.state != "open":
         raise GateError(f"decision {decision_id!r} is not open")
     if option not in decision.options:
@@ -1526,30 +1526,6 @@ def _refuse_unclean_sprint_decision(project_root, run_state, branch):
     not_ready = landing.worktree_not_ready_reason(project_root, run_state, "decide again")
     if not_ready:
         raise flow.SprintMergeRefusedError(f"{not_ready}; {consequence}")
-
-
-def _unknown_decision_message(project_root, run_id, decision_id):
-    """`unknown decision`, plus the sprint branches that hold the decision when this
-    checkout is not on one of them.
-    """
-    message = f"unknown decision {decision_id!r}"
-    try:
-        branches = runs.sprint_branches_holding_open_decision(project_root, run_id, decision_id)
-    except EngineError:
-        return message
-    if not branches:
-        return message
-    if len(branches) == 1:
-        branch = branches[0]
-        return (
-            f"{message} on this checkout: it is recorded on the sprint branch {branch} of this run "
-            f"-- check it out first (git checkout {branch}), then decide again"
-        )
-    return (
-        f"{message} on this checkout: it is recorded as open on several sprint branches of this run: "
-        f"{', '.join(branches)} -- check out the one this sprint runs on (git checkout <branch>), "
-        "then decide again"
-    )
 
 
 def _done_items_of_sprint(project_root, config):
