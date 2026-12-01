@@ -212,6 +212,8 @@ one closing session completes the step (`ccpr step done`), which the runner
 verifies. Sessions are bound to the run through the existing session binding
 (`--session-id`), and their output goes to a log under the git common dir.
 
+> **Note 01.12.2026 (IC-320):** the old layout described in the two notes below (a sprint branch checked out in the main checkout, `flow.apply_repeat_decision`, `flow.discard_sprint`, `flow.close_leaving_the_sprint_branch`) is removed; see the note under decision 9 of [ADR 0013](0013-one-worktree-per-run.md).
+
 **Note 01.11.2026: the sprint branch.** `RunState` gets `sprint_base`, the
 branch that was checked out when `ccpr sprint start` created and checked out
 `sprint/<sprint name>`; it is reset together with `sprint`. A new engine-checked

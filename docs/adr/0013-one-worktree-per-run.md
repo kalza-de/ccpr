@@ -183,6 +183,12 @@ decisions behind that.
    run as before, so a run open at the upgrade is not broken; only runs
    started with the new version get a worktree. The record is left out while
    it has its default value, since older ccpr loaders reject unknown fields.
+
+   > **Note 01.12.2026 (IC-320):** the paths kept for runs open at the upgrade
+   > are removed. A writing command is refused while the main checkout is on
+   > a `sprint/*` branch, also for an open run that recorded a sprint without
+   > a worktree, and the criterion `sprint-branch` fails for such a sprint
+   > with the way out `ccpr runs abandon`.
 10. **The sprint runner picks its run among several open runs.** With a
     worktree per run, several open runs are the normal case, and today
     `ccpr sprint run` without `--run` refuses as soon as more than one run is
