@@ -7,6 +7,7 @@ sys.path, whether or not ccpr is also installed.
 import os
 import shutil
 import sys
+import tempfile
 import threading
 from pathlib import Path
 
@@ -43,13 +44,37 @@ def _isolate_ccpr_config_dir(monkeypatch, tmp_path):
     monkeypatch.delenv("CCPR_SESSION_ID", raising=False)
 
 
+_GIT_CONFIG_TEXT = "[init]\n\tdefaultBranch = main\n[user]\n\tname = Test User\n\temail = test-user@example.invalid\n"
+_session_dirs = []
+
+
+def pytest_configure(config):
+    """Applies the env isolation once per process (the controller and every
+    xdist worker), before any test module is imported. Modules that copy
+    `os.environ` at import time (`CCPR_ENV = ccpr_env(...)`) then carry it too;
+    the per-test fixtures below only change `os.environ` while a test runs.
+    Each process makes its own directory, overriding any value inherited from
+    the controller, and removes only that one."""
+    directory = Path(tempfile.mkdtemp(prefix="ccpr-test-session-"))
+    _session_dirs.append(directory)
+    git_config = directory / "gitconfig"
+    git_config.write_text(_GIT_CONFIG_TEXT)
+    os.environ["GIT_CONFIG_GLOBAL"] = str(git_config)
+    os.environ["GIT_CONFIG_SYSTEM"] = os.devnull
+    os.environ["CCPR_CONFIG_DIR"] = str(directory / "ccpr-config-dir")
+    os.environ.pop("CCPR_SESSION_ID", None)
+
+
+def pytest_unconfigure(config):
+    for directory in _session_dirs:
+        shutil.rmtree(directory, ignore_errors=True)
+    _session_dirs.clear()
+
+
 @pytest.fixture(scope="session")
-def _pinned_git_config_file(tmp_path_factory):
-    """One git config file per xdist worker: default branch and an invented
-    identity, nothing else."""
-    path = tmp_path_factory.mktemp("git-config") / "gitconfig"
-    path.write_text("[init]\n\tdefaultBranch = main\n[user]\n\tname = Test User\n\temail = test-user@example.invalid\n")
-    return path
+def _pinned_git_config_file():
+    """The global git config file `pytest_configure` made for this process."""
+    return Path(os.environ["GIT_CONFIG_GLOBAL"])
 
 
 @pytest.fixture(autouse=True)
