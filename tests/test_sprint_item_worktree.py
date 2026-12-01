@@ -107,21 +107,6 @@ def test_a_project_without_an_open_run_keeps_the_branch_of_the_main_checkout(tmp
     assert payload["integration_branch"] == "main"
 
 
-def test_a_run_whose_sprint_branch_is_checked_out_in_the_main_checkout_still_uses_that_branch(tmp_path):
-    from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG
-    from _legacy_sprint import start_legacy_sprint
-
-    root = make_project(tmp_path, config=sprint_config())
-    run_id = json.loads(run_ccpr(root, "runs", "start", "sprint-loop", "--json").stdout)["run"]
-    start_legacy_sprint(None, root, run_id, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
-    commit_file(root, "merged-item.txt", "an earlier item\n")
-
-    payload = _prepare(root)
-
-    assert payload["integration_branch"] == SPRINT_BRANCH
-    assert (_item_worktree(root) / "merged-item.txt").exists()
-
-
 def test_a_run_that_builds_in_a_worktree_of_its_own_does_not_make_its_run_branch_the_integration_branch(tmp_path):
     from _run_worktree_test_helpers import project, start
 

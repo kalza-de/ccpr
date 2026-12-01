@@ -3472,132 +3472,29 @@ def test_a_glob_exception_lets_the_phase_add_a_nested_file_but_keeps_the_other_p
 # -- sprint-branch: the base branch is merged into the sprint branch ----------------
 
 
-def _sprint_branch_gate(project, *, with_base=True):
-    """A run in a per-sprint phase with `SprintBranchCriterion`, a sprint recorded
+def _sprint_branch_gate(project):
+    """A run in a per-sprint phase with `SprintBranchCriterion`, a sprint recorded without a worktree
     on the real `sprint/<name>` branch (made by hand) and its base branch."""
     base = gitops.current_branch(project)
     manifest = _manifest("sprint", exit=[SprintBranchCriterion(type="sprint-branch")])
     resolution = _resolution("pb", ["sprint"], {"sprint": manifest})
     state = runs.start(resolution, "pb", project)
     git(project, "checkout", "-q", "-b", "sprint/APP-Sprint-1")
-    runs.update(project, state.run, "sprint", sprint="APP Sprint 1", sprint_base=base if with_base else None)
+    runs.update(project, state.run, "sprint", sprint="APP Sprint 1", sprint_base=base)
     result = lambda: evaluate_report(resolution, project, state.run, None).criteria[0]  # noqa: E731
     return base, state.run, result
 
 
-def test_sprint_branch_criterion_passes_on_the_sprint_branch_with_the_base_merged_in(project):
+def test_sprint_branch_criterion_fails_for_a_sprint_without_a_worktree_and_names_abandon(project):
     _base, _run, result = _sprint_branch_gate(project)
 
-    assert (result().type, result().status) == ("sprint-branch", "pass")
-
-
-def test_sprint_branch_criterion_fails_while_the_base_branch_is_not_merged(project):
-    base, _run, result = _sprint_branch_gate(project)
-    git(project, "checkout", "-q", base)
-    (project / "ON-BASE.md").write_text("new on the base\n")
-    commit_all(project, "work on the base branch")
-    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
-
     failed = result()
 
     assert failed.status == "fail"
-    assert f"base branch {base!r} is not merged into sprint/APP-Sprint-1" in failed.detail
-    assert f"git merge --no-ff refs/heads/{base}" in failed.detail
-
-
-def test_sprint_branch_criterion_is_not_fooled_by_a_tag_named_like_the_base_branch(project):
-    base, _run, result = _sprint_branch_gate(project)
-    git(project, "checkout", "-q", base)
-    (project / "ON-BASE.md").write_text("new on the base\n")
-    commit_all(project, "work on the base branch")
-    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
-    git(project, "tag", base, "HEAD")
-
-    failed = result()
-
-    assert failed.status == "fail"
-    assert "is not merged into" in failed.detail
-
-
-def test_sprint_branch_criterion_passes_again_once_the_base_is_merged(project):
-    base, _run, result = _sprint_branch_gate(project)
-    git(project, "checkout", "-q", base)
-    (project / "ON-BASE.md").write_text("new on the base\n")
-    commit_all(project, "work on the base branch")
-    git(project, "checkout", "-q", "sprint/APP-Sprint-1")
-    git(project, "merge", "-q", "--no-ff", "-m", "merge base", base)
-
-    assert result().status == "pass"
-
-
-def test_sprint_branch_criterion_fails_on_another_branch_and_names_both(project):
-    _base, _run, result = _sprint_branch_gate(project)
-    git(project, "checkout", "-q", "-b", "scratch")
-
-    failed = result()
-
-    assert failed.status == "fail"
-    assert "checked out: 'scratch'" in failed.detail and "sprint/APP-Sprint-1" in failed.detail
-    assert "check out sprint/APP-Sprint-1" in failed.detail
-
-
-def test_sprint_branch_criterion_fails_on_a_detached_head(project):
-    _base, _run, result = _sprint_branch_gate(project)
-    git(project, "checkout", "-q", "--detach")
-
-    failed = result()
-
-    assert failed.status == "fail"
-    assert "detached HEAD" in failed.detail
-
-
-def _assert_shown_escaped(detail):
-    assert "\x1b" not in detail and "\u202e" not in detail
-    assert "evil" in detail
-
-
-def test_sprint_branch_criterion_detail_shows_a_non_printing_character_in_the_base_name_escaped(project):
-    _base, run, result = _sprint_branch_gate(project)
-    runs.update(project, run, "sprint", sprint_base="release\x1b[2J\u202eevil")
-
-    failed = result()
-
-    assert failed.status == "fail"
-    _assert_shown_escaped(failed.detail)
-    assert "release" in failed.detail
-
-
-def test_sprint_branch_criterion_detail_shows_a_non_printing_character_in_the_sprint_branch_name_escaped(project):
-    _base, run, result = _sprint_branch_gate(project, with_base=False)
-    runs.update(project, run, "sprint", sprint="APP\x1b[2J\u202eevil Sprint")
-
-    failed = result()
-
-    assert failed.status == "fail"
-    assert "no base branch recorded" in failed.detail
-    _assert_shown_escaped(failed.detail)
-
-
-def test_sprint_branch_criterion_detail_shows_a_non_printing_character_in_the_checked_out_branch_name_escaped(project):
-    _base, _run, result = _sprint_branch_gate(project)
-    git(project, "checkout", "-q", "-b", "scratch\u202eevil")
-
-    failed = result()
-
-    assert failed.status == "fail"
-    _assert_shown_escaped(failed.detail)
-    # `!r` alone would also hide the character, but as `\u202e`; the sanitised name is the one shown, so
-    # the backslash is escaped once more. This pins that the sanitising call stays in place.
-    assert "checked out: 'scratch\\\\u202eevil'" in failed.detail
-
-
-def test_sprint_branch_criterion_fails_when_the_sprint_has_no_recorded_base(project):
-    _base, _run, result = _sprint_branch_gate(project, with_base=False)
-
-    failed = result()
-
-    assert failed.status == "fail"
-    assert "no base branch recorded" in failed.detail
+    assert failed.detail == (
+        "the sprint was started in the main checkout, which ccpr no longer finishes -- "
+        "end the run with `ccpr runs abandon`"
+    )
 
 
 def test_sprint_branch_criterion_fails_when_the_run_has_no_sprint(project):

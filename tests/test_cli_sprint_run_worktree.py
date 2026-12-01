@@ -1,7 +1,6 @@
 """`ccpr sprint run` for a sprint that lives in its own worktree (`sprint_worktree: true` in the run file): the
 runner checks the main checkout (on `sprint_base`) and the sprint worktree (on `sprint/<name>`), and looks for the
-merge of a finished item in the sprint worktree. A sprint checked out in the main checkout keeps its behaviour;
-the tests of that layout are the ones in this file built on `_legacy_project`.
+merge of a finished item in the sprint worktree.
 """
 
 import json
@@ -72,16 +71,6 @@ def _project(tmp_path):
     run_id = json.loads(started.stdout)["run"]
     assert run_ccpr(project_root, "sprint", "start").returncode == 0
     return project_root, run_id, worktrees.run_worktree_path(project_root, run_id)
-
-
-def _legacy_project(tmp_path):
-    from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG
-    from _legacy_sprint import start_legacy_sprint
-
-    project_root = _clean_project(tmp_path)
-    run_id = json.loads(run_ccpr(project_root, "runs", "start", "unattended-loop", "--json").stdout)["run"]
-    start_legacy_sprint(None, project_root, run_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
-    return project_root, run_id
 
 
 def _item(project_root, title, priority="medium"):
@@ -231,22 +220,6 @@ def test_the_item_prompt_names_the_sprint_worktree_as_the_place_items_are_merged
         f"{SPRINT_BRANCH}; git there runs as `git -C {sprint_worktree} ...`." in item_prompt
     )
     assert "sprint worktree" not in closing_prompt
-
-
-def test_the_prompt_and_the_marker_of_a_sprint_in_the_main_checkout_do_not_mention_a_sprint_worktree(tmp_path):
-    project_root, run_id = _legacy_project(tmp_path)
-    item = _item(project_root, "A")
-
-    fields = _marker_while_a_session_runs(project_root, run_id, tmp_path, {item: [["sleep", 60]]})
-
-    prompt = _calls(tmp_path)[0]["argv"][-1]
-    assert "sprint worktree" not in prompt
-    assert prompt.endswith(
-        f"The project root is {os.path.abspath(project_root)} and the worktree of the item is "
-        f"{sprintrun.item_worktree(project_root, item)}; every git command runs as `git -C <that path> ...`, "
-        "the project root for the main checkout and the worktree for the item's code."
-    )
-    assert set(fields) == {"pid", "pgid", "item", "head_before", "start_branch"}
 
 
 # --- the start -------------------------------------------------------------------------------------------------
@@ -693,87 +666,3 @@ def test_the_recheck_refuses_a_dirty_sprint_worktree_and_keeps_the_marker(tmp_pa
     assert "sprint worktree" in str(raised.value) and "uncommitted changes" in str(raised.value)
     assert str(marker) in str(raised.value)
     assert marker.exists() and said == []
-
-
-def test_the_recheck_of_a_marker_of_an_old_layout_run_needs_no_sprint_head(tmp_path):
-    project_root, run_id = _legacy_project(tmp_path)
-    item = _item(project_root, "A")
-    marker = _write_marker(project_root, run_id, item)
-
-    result = _run(project_root, tmp_path, {item: BUILT, "final": [["step-done"]]})
-
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert "clean" in result.stdout and "sprint worktree" not in result.stdout
-    assert not marker.exists()
-    assert git(project_root, "log", "--merges", "--format=%s").count(f"({item})") == 1
-
-
-def test_the_old_layout_still_merges_checks_and_parks_in_the_main_checkout(tmp_path):
-    project_root, _run_id = _legacy_project(tmp_path)
-    item = _item(project_root, "A")
-    unmerged = _item(project_root, "B", priority="low")
-
-    result = _run(project_root, tmp_path, {item: BUILT, unmerged: [], "final": [["step-done"]]})
-
-    assert result.returncode == 0, result.stdout + result.stderr
-    assert f"({item})" in git(project_root, "log", "--merges", "--format=%s")
-    assert _state(project_root, unmerged) == "open"  # parked with a question, as before
-
-
-def test_a_sprint_in_the_main_checkout_stops_on_a_done_item_without_a_merge_naming_its_branch(tmp_path):
-    project_root, _run_id = _legacy_project(tmp_path)
-    item = _item(project_root, "A")
-    branch = git(project_root, "branch", "--show-current").strip()
-
-    result = _run(project_root, tmp_path, {item: [["set-done"]], "final": [["step-done"]]})
-
-    assert result.returncode == 1
-    assert f"{item} is done but item/{item} is not merged into '{branch}'" in result.stdout
-
-
-def test_a_sprint_in_the_main_checkout_parks_with_the_branch_it_was_merged_into(tmp_path):
-    project_root, _run_id = _legacy_project(tmp_path)
-    item = _item(project_root, "A")
-    branch = git(project_root, "branch", "--show-current").strip()
-
-    result = _run(project_root, tmp_path, {item: [["merge"]], "final": [["step-done"]]})
-
-    assert result.returncode == 0, result.stdout + result.stderr
-    body = json.loads(run_ccpr(project_root, "item", "show", item, "--json").stdout)["body"]
-    assert f"branch item/{item} is merged into {branch}" in body
-
-
-def test_the_recheck_of_a_sprint_in_the_main_checkout_looks_for_the_merge_there(tmp_path):
-    project_root, run_id = _legacy_project(tmp_path)
-    merged, unmerged = _item(project_root, "A"), _item(project_root, "B", priority="low")
-    branch = git(project_root, "branch", "--show-current").strip()
-    marker = _write_marker(project_root, run_id, unmerged)
-    assert run_ccpr(project_root, "item", "set", unmerged, "--state", "done").returncode == 0
-
-    refused = _run(project_root, tmp_path, {"final": [["step-done"]]})
-
-    assert refused.returncode == 1
-    assert f"{unmerged} is done but item/{unmerged} is not merged into '{branch}'" in refused.stderr
-    assert marker.exists() and _calls(tmp_path) == []
-
-    marker.unlink()
-    marker = _write_marker(project_root, run_id, merged)
-    _merge_item_into(project_root, merged)
-    assert run_ccpr(project_root, "item", "set", merged, "--state", "done").returncode == 0
-    assert run_ccpr(project_root, "item", "set", unmerged, "--state", "open").returncode == 0
-
-    goes_on = _run(project_root, tmp_path, {"final": [["step-done"]]})
-
-    assert goes_on.returncode == 0, goes_on.stdout + goes_on.stderr
-    assert not marker.exists()
-
-
-def test_a_sprint_in_the_main_checkout_does_not_take_a_merge_from_before_the_session_as_the_proof(tmp_path):
-    project_root, _run_id = _legacy_project(tmp_path)
-    item = _item(project_root, "A")
-    _merge_item_into(project_root, item)
-
-    result = _run(project_root, tmp_path, {item: [["set-done"]], "final": [["step-done"]]})
-
-    assert result.returncode == 1
-    assert f"{item} is done but item/{item} is not merged" in result.stdout

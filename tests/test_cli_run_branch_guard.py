@@ -1,12 +1,12 @@
 """A writing `ccpr` command refuses to run while the main checkout has a `run/*` branch
 checked out: a run builds in its own worktree, and the engine commits its state on whatever
-branch the main checkout has. The same goes for a `sprint/*` branch (a sprint builds in its own worktree), except
-for a run that started its sprint in the main checkout (`test_cli_legacy_sprint.py`). Ordinary branches and
-linked worktrees stay supported.
+branch the main checkout has. The same goes for a `sprint/*` branch (a sprint builds in its own worktree), also
+for an open run that recorded a sprint without a worktree. Ordinary branches and linked worktrees stay supported.
 """
 
 import json
 
+from ccpr.engine import runs
 from _cli_engine_test_helpers import make_project, run_ccpr, git
 from _run_worktree_test_helpers import branches as _branches, project as _project, start as _start, worktree_of as _wt
 
@@ -80,6 +80,23 @@ def test_a_writing_command_refuses_on_a_sprint_branch_naming_it_and_the_way_out_
     assert "switch it back to the integration branch first" in result.stderr
     assert git(root, "rev-parse", "HEAD") == head
     assert "changed" not in run_ccpr(root, "item", "show", item).stdout
+
+
+def test_a_writing_command_is_refused_on_a_sprint_branch_although_an_open_run_recorded_a_sprint_without_a_worktree(
+    tmp_path,
+):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    base = git(root, "branch", "--show-current").strip()
+    runs.update(root, run_id, "sprint", sprint="One", sprint_base=base)
+    git(root, "checkout", "-q", "-b", "sprint/One")
+    head = git(root, "rev-parse", "HEAD")
+
+    result = run_ccpr(root, "item", "add", "--title", "t", "--type", "task", "--priority", "medium")
+
+    assert result.returncode == 1
+    assert "sprint/One" in result.stderr and "a sprint builds in its own worktree" in result.stderr
+    assert git(root, "rev-parse", "HEAD") == head
 
 
 def test_the_way_out_of_the_sprint_branch_refusal_works(tmp_path):

@@ -26,7 +26,7 @@ from ccpr.commands import (
     steps_cmd,
     workitem_cmd,
 )
-from ccpr.engine import gitops, runs
+from ccpr.engine import gitops
 from ccpr.hooks import entrypoints as hook_entrypoints
 from ccpr.hooks.context import CONSTITUTION_PATH, malformed_constitution_lines
 from ccpr.install.run import run_init
@@ -115,8 +115,7 @@ def _project_flag(argv):
 def _refuse_while_git_is_busy(argv):
     """Raise before a writing command does anything (no file write, no tracker
     call) if git is in the middle of an operation, its index is locked, or an
-    item's, a run's or a sprint's branch (`item/*`, `run/*`, `sprint/*`) is checked out, except a `sprint/*`
-    branch that an open run started its sprint on in the main checkout (the old layout). A
+    item's, a run's or a sprint's branch (`item/*`, `run/*`, `sprint/*`) is checked out. A
     project root that cannot be determined is left to the command itself to
     report.
     """
@@ -131,11 +130,7 @@ def _refuse_while_git_is_busy(argv):
     gitops.ensure_git_idle(project_root)
     gitops.ensure_not_on_item_branch(project_root)
     gitops.ensure_not_on_run_branch(project_root)
-    try:
-        gitops.ensure_not_on_sprint_branch(project_root)
-    except gitops.SprintBranchCheckedOutError:
-        if not runs.sprint_checked_out_for_an_open_run(project_root):
-            raise
+    gitops.ensure_not_on_sprint_branch(project_root)
 
 
 def build_parser():

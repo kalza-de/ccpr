@@ -624,9 +624,8 @@ def _evaluate_sprint_branch(criterion_id, project_root, run_state, entry=None):
     """Pass when the run's sprint is ready to go: for a sprint in its worktree, the worktree is on the sprint
     branch with no merge in progress and nothing uncommitted, and the base branch has no change outside
     `.ccpr-state/` and the paths the phase commits on it itself (`_phase_paths_on_the_base_branch`) that the
-    sprint branch lacks; for a sprint branch checked out in the main checkout (a run started before the sprint
-    worktree), the checkout is on it and the run's `sprint_base` is an ancestor of `HEAD`. `fail` names what is
-    wrong and the way out.
+    sprint branch lacks. A sprint without a worktree (started in the main checkout) always fails. `fail` names
+    what is wrong and the way out.
     """
 
     def fail(detail):
@@ -636,29 +635,9 @@ def _evaluate_sprint_branch(criterion_id, project_root, run_state, entry=None):
         return fail("the run has no sprint for this iteration -- start one with `ccpr sprint start`")
     if run_state.sprint_worktree:
         return _evaluate_landed_sprint(criterion_id, project_root, run_state, entry)
-    branch = gitops.sprint_branch(run_state.sprint)
-    shown_branch = sanitize_for_terminal(branch)
-    base = run_state.sprint_base
-    if not base:
-        return fail(
-            f"no base branch recorded for the sprint (sprint_base) -- it was started before the sprint branch "
-            f"existed; merge the branch it came from into {shown_branch} by hand and decide with the human"
-        )
-    shown_base = sanitize_for_terminal(base)
-    current = gitops.current_branch(project_root)
-    if current != branch:
-        shown_current = sanitize_for_terminal(current) if current else "detached HEAD"
-        return fail(
-            f"not on the sprint branch (checked out: {shown_current!r}, expected: {shown_branch!r}) -- "
-            f"check out {shown_branch}"
-        )
-    if not gitops.is_ancestor(project_root, f"refs/heads/{base}", "HEAD"):
-        return fail(
-            f"the base branch {shown_base!r} is not merged into {shown_branch} -- "
-            f"merge it: git merge --no-ff refs/heads/{shown_base}"
-        )
-    return CriterionResult(
-        criterion_id, "sprint-branch", "pass", detail=f"on {shown_branch}, base branch {shown_base!r} is merged in"
+    return fail(
+        "the sprint was started in the main checkout, which ccpr no longer finishes -- "
+        "end the run with `ccpr runs abandon`"
     )
 
 

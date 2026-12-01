@@ -4,8 +4,6 @@ the sprint worktree; with `commands.setup` there is none."""
 import json
 
 from _cli_engine_test_helpers import make_project, run_ccpr
-from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG
-from _legacy_sprint import start_legacy_sprint
 from _sprint_worktree_test_helpers import sprint_config
 
 
@@ -56,18 +54,4 @@ def test_with_commands_setup_there_is_no_warning_in_text_or_json(tmp_path):
 
     assert plain.returncode == 0 and as_json.returncode == 0
     assert "warning" not in plain.stderr
-    assert "warning" not in json.loads(as_json.stdout)
-
-
-def test_an_old_layout_sprint_has_no_worktree_and_so_no_warning_in_text_or_json(tmp_path):
-    root = make_project(tmp_path, config=sprint_config(None))
-    run_id = json.loads(run_ccpr(root, "runs", "start", "sprint-loop", "--json").stdout)["run"]
-    start_legacy_sprint(None, root, run_id, work_items_config=FILES_WORK_ITEMS_CONFIG, project_key="APP")
-
-    plain = run_ccpr(root, "sprint", "start")
-    as_json = run_ccpr(root, "sprint", "start", "--json")
-
-    assert plain.returncode == 0, plain.stderr
-    assert as_json.returncode == 0, as_json.stderr
-    assert plain.stderr == ""
     assert "warning" not in json.loads(as_json.stdout)

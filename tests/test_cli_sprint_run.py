@@ -144,23 +144,6 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
     assert "nothing pickable" in calls[1]["argv"][-1]
 
 
-def test_a_run_that_started_its_sprint_in_the_main_checkout_gets_the_sprint_rules_on_the_project_root(tmp_path):
-    from _engine_test_helpers import FILES_WORK_ITEMS_CONFIG
-    from _legacy_sprint import start_legacy_sprint
-
-    project_root = _clean_project(tmp_path)
-    run_id = json.loads(run_ccpr(project_root, "runs", "start", "unattended-loop", "--json").stdout)["run"]
-    start_legacy_sprint(None, project_root, run_id, work_items_config=FILES_WORK_ITEMS_CONFIG)
-    item = _item(project_root, "A")
-
-    _run(project_root, tmp_path, {item: [["resolve"], ["merge"], ["accept"]], "final": [["step-done"]]})
-
-    argv = _calls(tmp_path)[0]["argv"]
-    root = os.path.abspath(project_root)
-    assert f"Bash(git -C {root} merge *)" in argv and f"Bash(git -C {root} branch -d *)" in argv
-    assert not any(str(worktrees.run_worktree_path(project_root, run_id)) in arg for arg in argv[:-1])
-
-
 def test_an_item_session_gets_the_rules_of_its_worktree_and_the_closing_session_those_of_the_project_root_only(
     tmp_path,
 ):
