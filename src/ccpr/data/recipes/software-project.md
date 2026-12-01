@@ -104,8 +104,8 @@ time.
    close the sprint with the human, a retro, then a whole-sprint review. The
    main checkout stays on the branch the sprint started from; the human's decision after it
    merges the sprint branch into that branch and removes the sprint worktree. A
-   run that started its sprint before the sprint moved into its own worktree finishes the
-   old way, with the sprint branch checked out in the main checkout. The result is
+   sprint branch is never checked out in the main checkout: a writing command is refused
+   while it is. The result is
    `.ccpr-docs/project/sprint.md`, overwritten by each sprint. See
    the manifest of the `p5-sprint` phase.
 9. **p6-qa** -- is it stable enough to ship? Test cases for the features,

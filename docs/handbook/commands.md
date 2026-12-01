@@ -116,9 +116,8 @@ read-only below is guarded: it refuses, and changes nothing, when
   acts on the main checkout (the project root is the parent of the git common
   dir) and is refused only when the main checkout itself has an `item/<id>`,
   `run/<run id>` or `sprint/<name>` branch checked out. The message names the branch and says to switch
-  the main checkout back to the integration branch first. An open run that started its sprint before the sprint
-  moved into its own worktree (its run file has a sprint and no `sprint_worktree`) finishes the old way with its
-  sprint branch checked out in the main checkout, so that checkout is not refused while such a run is open.
+  the main checkout back to the integration branch first. This holds for a run that recorded a sprint without a
+  worktree too: its sprint branch in the main checkout is refused like any other.
 
 Not guarded (never refused by the git check): `check`, `start`, `status`, `next`, `roadmap`, `runs`
 (list), `runs select`, `inbox` (list), `inbox mark-seen`, `item show|list`,
@@ -829,21 +828,9 @@ into the commit.
 
 An open run that loads is closed like an abort
 (`chore(ccpr): <run> abandon`, `result: abandoned`), its work item goes back to
-`open` under the abort rules, and session bindings are removed. On the run's
-sprint branch (a run that started its sprint in the main checkout) it closes the run there without the tracker
-update, checks out
-the base branch, closes the run there in one more commit and only then resets
-the work item on the base branch (with the `files` provider the base branch gets
-the close commit and the item commit), with the refusals and the way out of a
-failure that `decide ... abort` has; `sprint/<name>` is kept. A run whose sprint is in its worktree is closed on
+`open` under the abort rules, and session bindings are removed. A run whose sprint is in its worktree is closed on
 the base branch, and the sprint worktree is removed without force: one with uncommitted work stays and is
-named, and `sprint/<name>` is kept. On another branch, while a `sprint/*`
-branch still shows the run as open, the output (and `--json`, under
-`sprint_branches_open`) names it: the run is closed on the current branch, the
-sprint branch can be deleted. If the sprint branches cannot be read, the
-abandon stands (exit 0) and the output says so with the reason (`--json`:
-`sprint_branches_error`, present only then). `--json` prints `run`, `closed`,
-`sprint_close` and `sprint_branches_open` (for a deleted run file: `run`,
+named, and `sprint/<name>` is kept. `--json` prints `run` and `closed` (for a deleted run file: `run`,
 `closed`, `work_item`). A run file that
 does not load is deleted instead (a commit if tracked, plain
 removal if not) and the tracker is not touched. An already closed run is
@@ -1102,69 +1089,17 @@ Resolves an open decision (ids look like `decision-1`).
   error names `ccpr runs land` and deciding again. If recording the decision fails after the merge, it exits
   `1` with `decision <id> could not be recorded: ... the merge stays; fix the cause, then decide again`, and
   deciding again goes on from the merge. A worktree or branch that could not be removed is named in the
-  output and under `worktree_close` (`--json`). The old layout, below, applies to the other runs.
-- A repeat decision of a sprint that recorded its base branch (`sprint_base`) but no `sprint_worktree` (its sprint
-  branch is checked out in the main checkout) must be taken on the sprint branch
-  and then also merges the sprint. On any other checkout it exits `1` with
-  `the checkout is on '<branch>' (or: detached HEAD), not on the sprint branch
-  sprint/<name> -- check out sprint/<name> (git checkout sprint/<name>), then
-  decide again; deciding merges sprint/<name> into '<base>'`, and nothing is
-  written. On the sprint branch `decide` records the decision (its commit lands on the
-  sprint branch), checks out the base branch and runs `git merge --no-ff` of
-  `sprint/<name>` into it, so the base ends with the decision's run state. The
-  sprint branch is kept. Before it writes anything it refuses
-  (`the checkout has uncommitted changes ...`, `the base branch '<base>' is not
-  merged into sprint/<name> -- merge it first ...`, or a git operation in
-  progress), so the merge cannot conflict. If checking out the base or the
-  merge fails after the decision was recorded, it exits `1` with
-  `decision <id> is recorded on sprint/<name>, but checking out|merging
-  '<base>' failed ... Finish by hand: ...`; nothing is undone and the message
-  names the checked-out branch and the git commands to finish. A run without
-  `sprint_base` records the decision as before, on whatever branch is checked
-  out.
+  output and under `worktree_close` (`--json`). For a run that recorded a sprint without a worktree, `next-iteration`
+  and `phase-complete` only record the decision: nothing is merged and no branch is changed.
 - `discard-sprint` (only offered while the run has a sprint) of a sprint in its worktree merges nothing: it
   records the decision on the base branch, starts the iteration again, removes the sprint worktree without force
   (one with uncommitted work stays and is named, under `worktree_close`) and keeps `sprint/<name>`. The output
   (and `--json`, under `discarded`) lists the sprint's items already `done` in the tracker: with the
   `youtrack` provider they stay `done` there and you clean them up; with the `files` provider they are
-  committed on the base branch and keep their state, so you reopen what should be built again. For a run that
-  started its sprint in the main checkout, `discard-sprint` is taken on the sprint branch like the other two, with the same refusals except that the
-  base need not be merged into the sprint branch. It records the decision on
-  `sprint/<name>` and checks out the base branch; the base gets no commit and
-  the sprint branch is kept (deleting it is up to you). Off the sprint branch it
-  exits `1` and names `git checkout sprint/<name>`. The output (and `--json`,
-  under `discarded`) lists the sprint's items already `done` in the tracker.
-  With the `youtrack` provider they stay `done` there and you clean them up; with
-  the `files` provider they went with the branch and the base shows their state
-  from before the sprint, but the sprint's entry in `.ccpr-state/sprints.yml`
-  stays on the base. If the checkout fails after the record it exits `1` with
-  how to finish by hand. Details: [ending a run](ending-a-run.md).
-- Taking a decision on the base branch while the run's sprint branch holds it
-  exits `1` with `unknown decision '<id>' on this checkout: it is recorded on the
-  sprint branch sprint/<name> of this run -- check it out first (git checkout
-  sprint/<name>), then decide again`. If several `sprint/*` branches of the run
-  hold the decision as open, the message names all of them, sorted by name: `...
-  it is recorded as open on several sprint branches of this run: sprint/<a>,
-  sprint/<b> -- check out the one this sprint runs on (git checkout <branch>),
-  then decide again`. Without such a branch it stays `unknown decision '<id>'`.
+  committed on the base branch and keep their state, so you reopen what should be built again. Details: [ending a run](ending-a-run.md).
 - `retry` clears the decision and resets the attempt counter. `abort` closes the
   run (`result: aborted`) and sets the work item back to `open` under the same
-  rules as `runs abandon`. On the run's sprint branch it also checks out the
-  base branch and closes the run there in one more commit; only then, on the
-  base branch, the work item is reset once (with the `files` provider the base
-  branch gets the close commit and the item commit), and `sprint/<name>` is kept;
-  the output and `--json` (under
-  `sprint_close`) say so, or say why the base branch's copy was left alone
-  (already closed, or no run file). `decide --json` always has the key
-  `sprint_close`, `null` for every decision that closed nothing on a sprint
-  branch, as `runs abandon --json` has it. It refuses first, writing nothing, over a
-  dirty checkout (agent memory included), a busy git or a missing base branch,
-  naming the way out; if the checkout or the second close fails after the first
-  commit it exits `1`, the work item is not reset yet, and the error names
-  `git checkout <base>` and `ccpr runs abandon <run> --reason <why>` on the base
-  branch, or `ccpr item set <id> --state open` when the base copy is already
-  closed; when the base copy does not load, `runs abandon` removes it and
-  `ccpr item set <id> --state open` resets the item. A tracker error of the reset comes last, after both closes (exit `1`); it says the run is closed on both branches and the base branch is checked out. Details:
+  rules as `runs abandon`. Details:
   [ending a run](ending-a-run.md).
 - `pass-with-conditions` needs at least one `--item`, records the ids as
   deferred items, then behaves like a pass. The gate creates no items: create
@@ -1249,7 +1184,7 @@ ccpr sprint worktree <id> [--project <dir>] [--run <run-id>] [--json]
 Prepares the worktree of item `<id>` for the sprint build and runs the
 project's `commands.setup` in it. The integration branch is the sprint branch `sprint/<name>` of the selected run
 (`--run`, else auto-selected like every command that acts on a run) while its sprint lives in its worktree;
-for a run without a sprint worktree (its sprint branch is checked out in the main checkout, or it has no sprint)
+for a run without a sprint worktree (it has no sprint)
 and for a project without an open run it is the branch checked out in the main checkout. The worktree is
 `<project>.worktrees/<id>` next to the project, on branch `item/<id>`. A sprint branch that does not exist is
 refused with exit `1`, nothing changed, and the message names the command that restores it. Refused with exit `1`, nothing changed, on a
@@ -1328,8 +1263,7 @@ branch (`sprint_base`), else it refuses with `the main checkout is on '<branch>'
 '<base>'`, and a run of that layout that records no `sprint_base` is refused too. The sprint worktree is checked as
 well: it must exist, be on its sprint branch `sprint/<name>` (not on another branch, not on a detached HEAD), be
 clean (changes under `.claude/agent-memory/` do not count) and have no git operation in progress; each refusal
-names the sprint worktree and its path. For a sprint checked out in the main checkout only the main checkout is
-checked. Both checkouts are checked again before each item and after every session, the closing session included. It also refuses
+names the sprint worktree and its path. Both checkouts are checked again before each item and after every session, the closing session included. It also refuses
 while a session marker (`session.json` under the runner's local directory)
 names a process group that is still alive, naming the pid and the item. If the
 marker's session is gone (the earlier runner was killed), it first re-runs the

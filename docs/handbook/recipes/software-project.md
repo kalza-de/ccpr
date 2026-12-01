@@ -352,10 +352,9 @@ built again.
 remove the sprint worktree without force (one with uncommitted work stays and is named); the sprint branch is
 kept. See [ending a run](../ending-a-run.md).
 
-A run that started its sprint before the sprint moved into its own worktree finishes the old way: its sprint
-branch is checked out in the main checkout, `close-stories` merges the base branch there, and `decide`, `abort`
-and `abandon` check out the base branch from the sprint branch. Its next sprint starts in a worktree. See
-[ending a run](../ending-a-run.md).
+A sprint branch checked out in the main checkout is not supported: a writing command is refused while the main
+checkout is on a `sprint/*` branch, and the `sprint-branch` criterion fails for a sprint without a worktree, naming
+`ccpr runs abandon` as the way out.
 
 ## P6 quality assurance
 
