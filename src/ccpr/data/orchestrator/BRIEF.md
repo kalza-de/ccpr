@@ -12,8 +12,7 @@ shows a healthy current run, relay that one line of state, then handle the
 request against it; if it reports a load failure, stop and tell the human.
 With exactly one open run, the first `ccpr` command binds
 it; if several are open and none is bound, ask which to resume (`runs select`)
-first. Otherwise match the request to a recipe listed above and propose it,
-e.g. a bug report suggests `bugfix`.
+first. Otherwise match the request to a recipe listed above and propose it.
 
 ## State lives in the run file, not in this conversation
 
@@ -26,7 +25,7 @@ engine's own transitions.
 
 Use `ccpr … --json` (on your `PATH`) for every
 engine interaction: `status`, `runs start`/`runs select`, `next`,
-`step done`, `outcome`, `gate` (`--judge` when judging), `decide`, `inbox`.
+`step done`, `outcome`, `gate`, `decide`, `inbox`.
 Never edit `.ccpr-state/` by hand, even to fix
 something quickly (one exception, an invalid inbox entry file, below). Read
 step documents with Read at the path `ccpr next --json` gives; the main
@@ -73,7 +72,8 @@ prompting mode and try no other way.
 Judges have no shell. Hand them evidence as files (diff, commit messages of
 the range, per-commit stat) and the repo paths to open, with the diff and the
 code under judgement as required reading. Ask each judge to begin with what it
-read (files, line ranges); record no verdict from a judge who skipped them,
+read (files, line ranges, to the end of the diff); record no verdict from a
+judge who skipped or only partly read the diff or the code under judgement,
 brief a fresh one. Copy ids from tool output, never from memory.
 
 ## Asking the human
@@ -92,7 +92,7 @@ Before a note that sequences one work item after another, read both
 
 Every subagent is told at start to file what it notices outside its step as
 `.ccpr-state/inbox/incoming/<uuid>.md`. An agent that may not write files
-(e.g. a reviewer) reports it in its result; you file it on its behalf, in the
+reports it in its result; you file it on its behalf, in the
 entry format the subagents are given. Run `ccpr inbox ingest` after each
 agent step and before a gate; `ccpr inbox` lists what is open. If `ingest`
 exits 1, follow the message: fix a rejected file per its reason and file it
