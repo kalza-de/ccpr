@@ -161,3 +161,40 @@ def test_hook_command_applies_the_budget_end_to_end(tmp_path):
     additional = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
     assert len(additional) <= BUDGET
     assert POINTER_RE.search(additional)
+
+
+def _joined_length(lines):
+    return sub.context._joined_length(lines)
+
+
+def test_a_long_constitution_with_skipped_lines_keeps_the_note_within_the_budget(tmp_path):
+    clean = _long_constitution_project(tmp_path / "clean", must=60)
+    dirty = sub._new_project(tmp_path / "dirty")
+    malformed = "\n".join(f"- rule without an id {number}" for number in range(40))
+    sub._write_constitution(dirty, _constitution(must=60) + malformed + "\n")
+    room = _joined_length(sub.context._constitution_lines(clean, 3000))
+
+    lines = sub.context._constitution_lines(dirty, room)
+
+    numbers = ", ".join(str(number) for number in range(63, 103))
+    note = (
+        f"Note: .claude/rules/constitution.md lines {numbers} are not of the form "
+        "`- C<n>: <sentence>` and were skipped."
+    )
+    assert lines[-1] == note
+    assert _joined_length(lines) <= room
+    assert len(_shown_must_numbers("\n".join(lines))) > 0
+
+
+def test_the_constitution_header_counts_against_the_room_of_the_rules(tmp_path):
+    project = _long_constitution_project(tmp_path, must=60)
+    rules, _ = sub.context._scan_constitution(project)
+    header = "Project constitution (.claude/rules/constitution.md), binding for your work; a Must rule is never broken:"
+    one_more = sub.context._constitution_body(rules, 11, 0)
+    room = _joined_length([header, *one_more]) - 1
+
+    lines = sub.context._constitution_lines(project, room)
+
+    assert lines[0] == header
+    assert _joined_length(lines) <= room
+    assert len(_shown_must_numbers("\n".join(lines))) == 10
