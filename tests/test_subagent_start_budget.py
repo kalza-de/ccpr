@@ -198,3 +198,24 @@ def test_the_constitution_header_counts_against_the_room_of_the_rules(tmp_path):
     assert lines[0] == header
     assert _joined_length(lines) <= room
     assert len(_shown_must_numbers("\n".join(lines))) == 10
+
+
+def _should_numbers(lines):
+    (should_line,) = [line for line in lines if line.startswith("Should:")]
+    return [int(n) for n in re.findall(r"C(\d+): rule", should_line)], should_line
+
+
+def test_a_room_for_all_must_and_some_should_rules_cuts_the_should_rules_from_the_end(tmp_path):
+    project = _long_constitution_project(tmp_path, must=5, should=8)
+    rules, _ = sub.context._scan_constitution(project)
+    header = "Project constitution (.claude/rules/constitution.md), binding for your work; a Must rule is never broken:"
+    room = _joined_length([header, *sub.context._constitution_body(rules, 5, 3)])
+
+    lines = sub.context._constitution_lines(project, room)
+
+    assert _joined_length(lines) <= room
+    assert _shown_must_numbers("\n".join(lines)) == [1, 2, 3, 4, 5]
+    assert POINTER_RE.search("\n".join(lines)) is None
+    numbers, should_line = _should_numbers(lines)
+    assert numbers == [101, 102, 103]
+    assert should_line.endswith("(5 more -- see .claude/rules/constitution.md)")
