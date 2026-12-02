@@ -681,13 +681,18 @@ def _findings_lines(data_root):
     return lines
 
 
+_MAX_NOTICE_RUN_IDS = 10
+
+
 def _several_runs_notice(open_runs):
     """The one line that replaces the step pointer when several runs are open: the
     SubagentStart payload names no run, so ccpr cannot tell which one the subagent is for.
     """
-    ids = ", ".join(_sanitize_id(run.run) for run in open_runs)
+    ids = ", ".join(_sanitize_id(run.run) for run in open_runs[:_MAX_NOTICE_RUN_IDS])
+    hidden = len(open_runs) - _MAX_NOTICE_RUN_IDS
+    more = f" ({hidden} more)" if hidden > 0 else ""
     return (
-        f"[ccpr] several runs are open ({ids}); ccpr cannot tell which one this subagent is for, "
+        f"[ccpr] several runs are open ({ids}){more}; ccpr cannot tell which one this subagent is for, "
         "so the briefing must name the run and its step document."
     )
 

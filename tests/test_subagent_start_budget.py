@@ -2,6 +2,7 @@
 persists hook output above 10000 characters to a file and shows the model
 only a preview), however long the project's constitution is."""
 
+import copy
 import re
 import sys
 from pathlib import Path
@@ -104,3 +105,46 @@ def test_a_normal_constitution_is_unchanged_and_has_no_pointer_line(tmp_path):
     assert additional.splitlines()[len(sub.ALWAYS_LINES) + 1] == (
         "Must: C1: No personal data leaves the EU. | C2: Every dependency has an OSI-approved licence."
     )
+
+
+def test_the_several_runs_notice_lists_at_most_ten_run_ids_and_counts_the_rest(tmp_path):
+    project = sub._new_project(tmp_path)
+    sub._start_bound_run(project)
+    for _ in range(14):
+        sub._start_second_run(project)
+    open_ids = [run_state.run for run_state in sub.runs.list_open(project).runs]
+
+    additional = _context(project)
+
+    (notice,) = sub._several_runs_notice_lines(additional)
+    assert notice.startswith(f"[ccpr] several runs are open ({', '.join(open_ids[:10])}) (5 more); ")
+    assert open_ids[10] not in notice
+
+
+def test_the_budget_holds_with_many_open_runs_with_long_ids(tmp_path, monkeypatch):
+    project = _long_constitution_project(tmp_path)
+    sub._start_bound_run(project)
+    sub._start_second_run(project)
+    real = sub.runs.list_open(project)
+    real.runs = [copy.copy(real.runs[0]) for _ in range(200)]
+    for number, run_state in enumerate(real.runs):
+        run_state.run = f"change-{number:04d}-" + "a" * 50
+    monkeypatch.setattr(sub.runs, "list_open", lambda root: real)
+
+    additional = _context(project)
+
+    assert len(additional) <= BUDGET
+    assert "(190 more)" in additional
+    assert POINTER_RE.search(additional)
+
+
+def test_with_no_room_left_only_the_pointer_lines_of_the_constitution_remain(tmp_path):
+    project = _long_constitution_project(tmp_path, must=60, should=12)
+
+    lines = sub.context._constitution_lines(project, 0)
+
+    assert lines == [
+        "Project constitution (.claude/rules/constitution.md), binding for your work; a Must rule is never broken:",
+        "Must: (60 more Must rules, read .claude/rules/constitution.md before you act)",
+        "Should: (12 more -- see .claude/rules/constitution.md)",
+    ]
