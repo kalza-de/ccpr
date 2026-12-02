@@ -43,7 +43,8 @@ The layout of the ccpr source tree; the files under `src/ccpr/data/` ship inside
 | `src/ccpr/data/phases/<id>/` | Reusable phases (`manifest.md` plus one file per step) |
 | `src/ccpr/data/regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`: `gdpr` and `accessibility`. |
 | `src/ccpr/data/baseline/rules.md` | The baseline rules `B<n>` that every project gets and cannot weaken. The `SubagentStart` hook hands them to every subagent. |
-| `src/ccpr/data/orchestrator/BRIEF.md` | The brief injected at session start |
+| `src/ccpr/data/baseline/findings.md` | The out-of-scope findings duty and the inbox entry format. The `SubagentStart` hook hands them to every subagent. |
+| `src/ccpr/data/orchestrator/BRIEF.md` | The brief injected at session start. Claude Code delivers a hook output only up to 10000 characters, so it stays short; the rules for agents live in the two baseline files. |
 | `src/ccpr/data/hooks/registry.yml` | The list of what `init` registers |
 | `schemas/*.schema.json` | JSON Schemas generated from the code, for editor support |
 | `docs/adr/` | Design decisions, see the [index](../adr/README.md) |
@@ -285,7 +286,7 @@ Context hooks never block. Who may run which `ccpr` command is in
 | --- | --- |
 | Team guard | Which subagents may start: the run's current team, its gate and review judges (including the definition-of-done judges once that is due) and a small core pack (`project-guide`, `wingman`, `Explore`, `claude-code-guide`). With no run bound, only the core pack. |
 | Session start, prompt submit | Inject the orchestrator brief, open runs and a one-line status |
-| Subagent start | Gives each subagent the baseline rules and the constitution rules and points it to its step document |
+| Subagent start | Gives each subagent the baseline rules, the out-of-scope findings duty and the constitution rules and points it to its step document |
 
 ### Permission rules
 
