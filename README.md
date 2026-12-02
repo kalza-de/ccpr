@@ -11,7 +11,7 @@
   <img src="docs/logo/badge-python.svg" alt="python: &gt;= 3.12" height="20">
   <img src="docs/logo/badge-platform.svg" alt="platform: macOS | Linux" height="20">
   <img src="docs/logo/badge-requires.svg" alt="requires: Claude Code" height="20">
-  <img src="docs/logo/badge-status.svg" alt="status: early (0.x)" height="20">
+  <img src="docs/logo/badge-status.svg" alt="status: pre-1.0" height="20">
 </p>
 
 # ccpr
@@ -20,7 +20,7 @@ ccpr makes Claude Code follow a fixed process instead of improvising. A recipe (
 
 It is for developers and small teams who let Claude Code build or change real projects and want a reviewed, repeatable process.
 
-Early (0.x): interfaces change between releases. `software-project` runs from discovery through QA; shipping is the separate `release` recipe, and operations after a release are not built.
+Pre-1.0 (0.x): command output and file formats can still change between releases. `software-project` runs from discovery through QA; shipping is the separate `release` recipe, and operations after a release are not built.
 
 You talk to Claude in natural language; a small `ccpr` CLI exists for setup and as an escape hatch. Documentation: the [handbook](docs/handbook/README.md) (storage, commands, one guide per recipe), the [concept](docs/concept.md) and the [design decisions](docs/adr/README.md).
 
