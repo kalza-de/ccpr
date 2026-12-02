@@ -219,3 +219,71 @@ def test_a_room_for_all_must_and_some_should_rules_cuts_the_should_rules_from_th
     numbers, should_line = _should_numbers(lines)
     assert numbers == [101, 102, 103]
     assert should_line.endswith("(5 more -- see .claude/rules/constitution.md)")
+
+
+def test_a_constitution_with_only_must_rules_has_no_should_line(tmp_path):
+    project = _long_constitution_project(tmp_path, must=3, should=0)
+
+    lines = sub.context._constitution_lines(project, 9000)
+
+    assert [line for line in lines if line.startswith("Should:")] == []
+    assert len(_shown_must_numbers("\n".join(lines))) == 3
+
+
+def test_a_constitution_with_only_should_rules_has_no_must_line(tmp_path):
+    project = sub._new_project(tmp_path)
+    sub._write_constitution(project, "## Should\n\n" + "\n".join(_rule("C", i) for i in range(1, 4)) + "\n")
+
+    lines = sub.context._constitution_lines(project, 9000)
+
+    assert [line for line in lines if line.startswith("Must:")] == []
+    numbers, _ = _should_numbers(lines)
+    assert numbers == [1, 2, 3]
+
+
+def test_the_room_counts_each_line_with_its_separator_in_characters(tmp_path):
+    assert sub.context._joined_length(["ab", "c", ""]) == 3 + 2 + 1
+    project = _long_constitution_project(tmp_path, must=60)
+    rules, _ = sub.context._scan_constitution(project)
+    header = "Project constitution (.claude/rules/constitution.md), binding for your work; a Must rule is never broken:"
+    eleven = [header, *sub.context._constitution_body(rules, 11, 0)]
+    room = len("\n".join(["previous line", *eleven])) - len("previous line")
+
+    assert len(_shown_must_numbers("\n".join(sub.context._constitution_lines(project, room)))) == 11
+    assert len(_shown_must_numbers("\n".join(sub.context._constitution_lines(project, room - 1)))) == 10
+
+
+def test_the_whole_output_fits_the_budget_to_the_character(tmp_path, monkeypatch):
+    project = _long_constitution_project(tmp_path, must=60)
+    sub._start_bound_run(project)
+    monkeypatch.setattr(sub.context, "SUBAGENT_START_BUDGET", 9000)
+    base = _context(project)
+    cut = len(_shown_must_numbers(base))
+    rules, _ = sub.context._scan_constitution(project)
+    pointer_line_one_more = sub.context._constitution_body(rules, cut + 1, 0)[0]
+    exact = len(base) - len(_constitution_must_line(base)) + len(pointer_line_one_more)
+
+    monkeypatch.setattr(sub.context, "SUBAGENT_START_BUDGET", exact)
+    assert len(_shown_must_numbers(_context(project))) == cut + 1
+    monkeypatch.setattr(sub.context, "SUBAGENT_START_BUDGET", exact - 1)
+    assert len(_shown_must_numbers(_context(project))) == cut
+
+
+def _notice_for(tmp_path, extra_runs):
+    project = sub._new_project(tmp_path)
+    sub._start_bound_run(project)
+    for _ in range(extra_runs):
+        sub._start_second_run(project)
+    (notice,) = sub._several_runs_notice_lines(_context(project))
+    return notice
+
+
+def test_exactly_ten_open_runs_are_listed_without_a_more_count(tmp_path):
+    notice = _notice_for(tmp_path, 9)
+
+    assert ") (" not in notice.split(";")[0]
+    assert "more)" not in notice
+
+
+def test_eleven_open_runs_list_ten_and_count_one_more(tmp_path):
+    assert ") (1 more); " in _notice_for(tmp_path, 10)
