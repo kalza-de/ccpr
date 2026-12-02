@@ -1,0 +1,106 @@
+"""The SubagentStart context stays within a character budget (Claude Code
+persists hook output above 10000 characters to a file and shows the model
+only a preview), however long the project's constitution is."""
+
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "hooks"))
+import test_subagent_start as sub  # noqa: E402
+
+BUDGET = 9000
+POINTER_RE = re.compile(r"\((\d+) more Must rules, read \.claude/rules/constitution\.md before you act\)")
+
+
+def _rule(prefix, number, length=240):
+    return f"- {prefix}{number}: " + ("rule %d " % number).ljust(length, "x")
+
+
+def _constitution(must=60, should=0):
+    text = "## Must\n\n" + "\n".join(_rule("C", i) for i in range(1, must + 1)) + "\n"
+    if should:
+        text += "\n## Should\n\n" + "\n".join(_rule("C", 100 + i) for i in range(1, should + 1)) + "\n"
+    return text
+
+
+def _context(project, payload=None):
+    return sub._additional_context(sub._build(project, payload))
+
+
+def _constitution_must_line(additional):
+    (line,) = [line for line in additional.splitlines() if line.startswith("Must: C1:")]
+    return line
+
+
+def _shown_must_numbers(additional):
+    return [int(n) for n in re.findall(r"C(\d+): rule", _constitution_must_line(additional))]
+
+
+def _long_constitution_project(tmp_path, must=60, should=0):
+    project = sub._new_project(tmp_path)
+    sub._write_constitution(project, _constitution(must, should))
+    return project
+
+
+def test_a_long_constitution_keeps_the_context_within_the_budget(tmp_path):
+    project = _long_constitution_project(tmp_path)
+    run_state = sub._start_bound_run(project)
+
+    additional = _context(project)
+
+    assert len(additional) <= BUDGET
+    lines = additional.splitlines()
+    assert all(line in lines for line in sub.ALWAYS_LINES)
+    assert f"[ccpr] run {run_state.run}, phase impl-phase." in lines
+    assert "Project recipe step draft (debugger), from .ccpr-custom/phases/impl-phase/draft.md:" in lines
+    assert sub.context._READ_FIRST_INSTRUCTION in lines
+
+
+def test_the_cut_must_rules_are_replaced_by_a_pointer_with_count_and_path(tmp_path):
+    project = _long_constitution_project(tmp_path)
+
+    additional = _context(project)
+
+    shown = len(_shown_must_numbers(additional))
+    (match,) = POINTER_RE.findall(additional)
+    assert 0 < shown < 60
+    assert shown + int(match) == 60
+    assert _constitution_must_line(additional).endswith(
+        f"({60 - shown} more Must rules, read .claude/rules/constitution.md before you act)"
+    )
+
+
+def test_the_cut_keeps_the_first_must_rules_in_file_order(tmp_path):
+    project = _long_constitution_project(tmp_path)
+
+    additional = _context(project)
+
+    numbers = _shown_must_numbers(additional)
+    assert 0 < len(numbers) < 60
+    assert numbers == list(range(1, len(numbers) + 1))
+    assert f"C{len(numbers) + 1}: rule" not in additional
+
+
+def test_should_rules_are_cut_before_must_rules(tmp_path):
+    project = _long_constitution_project(tmp_path, must=31, should=10)
+
+    additional = _context(project)
+
+    assert len(additional) <= BUDGET
+    assert _shown_must_numbers(additional) == list(range(1, 32))
+    assert POINTER_RE.search(additional) is None
+    (should_line,) = [line for line in additional.splitlines() if line.startswith("Should:")]
+    assert should_line == "Should: (10 more -- see .claude/rules/constitution.md)"
+
+
+def test_a_normal_constitution_is_unchanged_and_has_no_pointer_line(tmp_path):
+    project = sub._new_project(tmp_path)
+    sub._write_constitution(project)
+
+    additional = _context(project)
+
+    assert "Must rules, read" not in additional
+    assert additional.splitlines()[len(sub.ALWAYS_LINES) + 1] == (
+        "Must: C1: No personal data leaves the EU. | C2: Every dependency has an OSI-approved licence."
+    )

@@ -563,7 +563,7 @@ def test_a_symlinked_constitution_adds_nothing(tmp_path):
     _assert_baseline_only(_build(project, _payload("sess-unbound")))
 
 
-def test_every_must_rule_is_listed_however_many_there_are(tmp_path):
+def test_every_must_rule_is_listed_while_the_context_fits_the_budget(tmp_path):
     project = _new_project(tmp_path)
     musts = "".join(f"- C{i}: rule {i}\n" for i in range(1, 15))
     _write_constitution(project, f"## Must\n\n{musts}\n## Should\n\n- C99: late\n")

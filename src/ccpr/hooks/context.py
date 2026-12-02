@@ -473,6 +473,7 @@ def _run_status_line(payload, *, data_root, env):
 
 _STEP_TEXT_MAX_LENGTH = 240  # a constraint is one sentence or two; the step document has the full text
 _MAX_LISTED_ITEMS = 6
+SUBAGENT_START_BUDGET = 9000  # Claude Code keeps hook output above 10000 characters out of the context
 
 _READ_FIRST_INSTRUCTION = (
     "Read the step document before anything else; its constraints take precedence over "
@@ -521,7 +522,7 @@ def _step_lines(info):
 # run time (never copied), so an edit reaches the next spawned subagent.
 CONSTITUTION_PATH = ".claude/rules/constitution.md"
 _CONSTITUTION_MAX_BYTES = 64 * 1024  # a larger file is not a rule list; nothing is injected from it
-_MAX_SHOULD_RULES = 10  # a Must rule is never cut: one left out would silently not bind
+_MAX_SHOULD_RULES = 10  # a Must rule is cut only to fit the budget, and then with a pointer
 _CONSTITUTION_SECTIONS = ("Must", "Should")
 _CONSTITUTION_RULE_RE = re.compile(r"^- (C\d+): (.+)$")
 
@@ -582,37 +583,69 @@ def malformed_constitution_lines(project_root):
     return _scan_constitution(project_root)[1]
 
 
-def _constitution_lines(project_root):
+def _constitution_body(rules, must_shown, should_shown):
+    """The `Must:`/`Should:` lines with the first `must_shown` Must and `should_shown`
+    Should rules; what is left out becomes a pointer to the constitution file.
+    """
+    body = []
+    for section, count in (("Must", must_shown), ("Should", should_shown)):
+        if not rules[section]:
+            continue
+        shown = [_sanitize(rule, _STEP_TEXT_MAX_LENGTH) for rule in rules[section][:count]]
+        text = f"{section}: " + " | ".join(shown)
+        hidden = len(rules[section]) - len(shown)
+        if hidden > 0:
+            if section == "Must":
+                pointer = f"({hidden} more Must rules, read {CONSTITUTION_PATH} before you act)"
+            else:
+                pointer = f"({hidden} more -- see {CONSTITUTION_PATH})"
+            text = f"{text} {pointer}" if shown else f"{section}: {pointer}"
+        body.append(text)
+    return body
+
+
+def _joined_length(lines):
+    """Characters `lines` add to an output that already has lines: each one plus its separator."""
+    return sum(len(line) + 1 for line in lines)
+
+
+def _fit_constitution_body(rules, header, room):
+    """The longest `Must:`/`Should:` lines that fit `room` with the header: the
+    Should rules are cut first (to the cap, then one by one from the end), then
+    the Must rules from the end of file order. With no rule left the pointer
+    lines are returned even if they do not fit.
+    """
+    should_cap = min(len(rules["Should"]), _MAX_SHOULD_RULES)
+    candidates = [(len(rules["Must"]), count) for count in range(should_cap, -1, -1)]
+    candidates += [(count, 0) for count in range(len(rules["Must"]) - 1, -1, -1)]
+    for must_shown, should_shown in candidates:
+        body = _constitution_body(rules, must_shown, should_shown)
+        if _joined_length([header, *body]) <= room:
+            break
+    return body
+
+
+def _constitution_lines(project_root, room):
     """The constitution as injected context, `[]` when there is nothing to say.
-    Every Must rule is listed; Should rules are capped, with a pointer to the
-    file for the rest. Lines that look like rules but were skipped are named in
-    a closing note, so the subagent knows rules may be missing.
+    All Must rules that fit `room` characters are listed, the rest as a pointer
+    to the file; Should rules are capped and cut first. Lines that look like
+    rules but were skipped are named in a closing note, so the subagent knows
+    rules may be missing.
     """
     rules, malformed = _scan_constitution(project_root)
-    body = []
-    for section in _CONSTITUTION_SECTIONS:
-        if rules[section]:
-            limit = _MAX_SHOULD_RULES if section == "Should" else None
-            shown = [_sanitize(rule, _STEP_TEXT_MAX_LENGTH) for rule in rules[section][:limit]]
-            text = f"{section}: " + " | ".join(shown)
-            hidden = len(rules[section]) - len(shown)
-            if hidden > 0:
-                text += f" ({hidden} more -- see {CONSTITUTION_PATH})"
-            body.append(text)
-    lines = []
-    if body:
-        lines = [
-            f"Project constitution ({CONSTITUTION_PATH}), binding for your work; a Must rule is never broken:",
-            *body,
-        ]
+    note = []
     if malformed:
         numbers = ", ".join(str(number) for number in malformed)
         subject, verb = ("line", "is") if len(malformed) == 1 else ("lines", "are")
         was = "was" if len(malformed) == 1 else "were"
-        lines.append(
+        note = [
             f"Note: {CONSTITUTION_PATH} {subject} {numbers} {verb} not of the form `- C<n>: <sentence>` and {was} skipped."
-        )
-    return lines
+        ]
+    lines = []
+    if rules["Must"] or rules["Should"]:
+        header = f"Project constitution ({CONSTITUTION_PATH}), binding for your work; a Must rule is never broken:"
+        lines = [header, *_fit_constitution_body(rules, header, room - _joined_length(note))]
+    return lines + note
 
 
 def _baseline_lines(data_root):
@@ -704,6 +737,10 @@ def build_subagent_start_context(payload, *, data_root, env):
     notice, since the payload names no run. The baseline is read from `data_root` and never merged with the
     constitution, so a project cannot weaken it. `""` only without a project.
 
+    The output stays within `SUBAGENT_START_BUDGET` characters where it can: the
+    constitution gets what the other parts leave, Should rules are cut before
+    Must rules, and rules left out become a pointer to the constitution file.
+
     `session_id` is the main session's id (verified against the Claude Code
     hooks documentation), so the binding is found the same way as for the
     orchestrator's own hooks. A prose instruction to consult the step
@@ -715,13 +752,15 @@ def build_subagent_start_context(payload, *, data_root, env):
     if project_root is None or not project_root.is_dir():
         return ""
 
-    lines = _baseline_lines(data_root) + _findings_lines(data_root) + _constitution_lines(project_root)
+    always = _baseline_lines(data_root) + _findings_lines(data_root)
     try:
-        lines += _step_context_lines(payload, project_root, data_root=data_root)
+        step_lines = _step_context_lines(payload, project_root, data_root=data_root)
     except Exception as exc:
         # A broken run/recipe must not cost the baseline or the constitution,
         # but must not vanish either.
-        lines.append(_degrade("step document", exc))
+        step_lines = [_degrade("step document", exc)]
+    room = SUBAGENT_START_BUDGET - len("\n".join(always + step_lines))
+    lines = always + _constitution_lines(project_root, room) + step_lines
     if not lines:
         return ""
     envelope = {"hookSpecificOutput": {"hookEventName": "SubagentStart", "additionalContext": "\n".join(lines)}}
