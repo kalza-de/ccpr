@@ -37,6 +37,10 @@ BASELINE_LINES = [
     "B2: Personal data such as tracker logins stays in user-local files, never in committed config or state.",
 ]
 BASELINE_HEADER = BASELINE_LINES[0]
+FINDINGS_LINES = [
+    line for line in (data_root() / "baseline" / "findings.md").read_text(encoding="utf-8").split("\n") if line
+]
+ALWAYS_LINES = BASELINE_LINES + FINDINGS_LINES
 B1_TEXT = "B1: No token, token source or other secret appears in a committed file or commit message."
 B2_TEXT = "B2: Personal data such as tracker logins stays in user-local files, never in committed config or state."
 
@@ -141,8 +145,8 @@ def _additional_context(result):
 
 
 def _assert_baseline_only(result):
-    """The context holds the baseline rules and nothing else: no step document, no constitution."""
-    assert _additional_context(result).splitlines() == BASELINE_LINES
+    """The context holds the baseline rules and findings duty and nothing else: no step document, no constitution."""
+    assert _additional_context(result).splitlines() == ALWAYS_LINES
 
 
 def _run_hook(project, payload_text):
@@ -182,7 +186,7 @@ def test_context_labels_the_text_as_coming_from_the_project_recipe(tmp_path):
 
     additional = _additional_context(_build(project))
 
-    assert additional.splitlines()[len(BASELINE_LINES)] == f"[ccpr] run {run_state.run}, phase impl-phase."
+    assert additional.splitlines()[len(ALWAYS_LINES)] == f"[ccpr] run {run_state.run}, phase impl-phase."
     assert "Project recipe step draft (debugger), from .ccpr-custom/phases/impl-phase/draft.md:" in additional
 
 
@@ -203,7 +207,7 @@ def test_context_stays_short_for_a_single_step(tmp_path):
 
     additional = _additional_context(_build(project))
 
-    assert len(additional.splitlines()) - len(BASELINE_LINES) <= 6
+    assert len(additional.splitlines()) - len(ALWAYS_LINES) <= 6
 
 
 def test_context_does_not_invent_constraints_for_a_step_without_any(tmp_path):
@@ -524,7 +528,7 @@ def test_context_carries_the_skipped_note_even_when_no_rule_matches(tmp_path):
     additional = _additional_context(_build(project, _payload("sess-unbound")))
 
     assert additional.splitlines() == [
-        *BASELINE_LINES,
+        *ALWAYS_LINES,
         "Note: .claude/rules/constitution.md line 3 is not of the form `- C<n>: <sentence>` and was skipped.",
     ]
 
@@ -683,7 +687,7 @@ def test_baseline_reaches_a_subagent_without_constitution_or_bound_run(tmp_path)
 
     additional = _additional_context(_build(project, _payload("sess-unbound", agent_type="Explore")))
 
-    assert additional.splitlines() == [BASELINE_HEADER, f"Must: {B1_TEXT} | {B2_TEXT}"]
+    assert additional.splitlines()[:2] == [BASELINE_HEADER, f"Must: {B1_TEXT} | {B2_TEXT}"]
 
 
 def test_baseline_comes_before_the_constitution_and_the_step_document(tmp_path):
@@ -770,7 +774,7 @@ def test_a_baseline_file_without_rules_is_named_as_unavailable(tmp_path):
 
     additional = _additional_context(_build_with_data_root(project, root))
 
-    assert additional == "baseline rules unavailable: no rule found"
+    assert additional.splitlines()[0] == "baseline rules unavailable: no rule found"
 
 
 def test_a_baseline_rule_text_is_sanitized_and_truncated(tmp_path):
@@ -782,6 +786,78 @@ def test_a_baseline_rule_text_is_sanitized_and_truncated(tmp_path):
     assert "\x1b" not in additional and "\x07" not in additional
     assert "y" * 400 not in additional
     assert "B1: evil" in additional
+
+
+# --- the out-of-scope findings duty (data/baseline/findings.md) -------------
+
+
+def _write_findings(root, text):
+    (root / "baseline" / "findings.md").write_text(text, encoding="utf-8")
+
+
+def test_the_shipped_findings_duty_and_entry_format_reach_every_subagent(tmp_path):
+    project = _new_project(tmp_path)
+
+    additional = _additional_context(_build(project, _payload("sess-unbound", agent_type="Explore")))
+
+    assert "Out-of-scope findings" in additional
+    assert ".ccpr-state/inbox/incoming/<uuid>.md" in additional
+    assert "high_condition" in additional
+    assert "summary:" in additional
+
+
+def test_the_findings_text_comes_from_the_packaged_findings_file(tmp_path):
+    project = _new_project(tmp_path)
+    root = _data_root_with_baseline(tmp_path, "## Must\n\n- B1: Rule.\n")
+    _write_findings(root, "Marker sentence for the findings file.\nSecond line.\n")
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert additional.splitlines()[-2:] == ["Marker sentence for the findings file.", "Second line."]
+
+
+def test_a_missing_findings_file_is_named_and_the_baseline_is_still_delivered(tmp_path):
+    project = _new_project(tmp_path)
+    root = _data_root_with_baseline(tmp_path, "## Must\n\n- B1: Rule.\n")
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert any(line.startswith("out-of-scope findings unavailable: ") for line in additional.splitlines())
+    assert "B1: Rule." in additional
+
+
+def test_an_empty_findings_file_is_named_as_unavailable(tmp_path):
+    project = _new_project(tmp_path)
+    root = _data_root_with_baseline(tmp_path, "## Must\n\n- B1: Rule.\n")
+    _write_findings(root, "\n")
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert "out-of-scope findings unavailable: no text found" in additional.splitlines()
+
+
+def test_a_symlinked_findings_file_is_named_and_not_read(tmp_path):
+    project = _new_project(tmp_path)
+    root = _data_root_with_baseline(tmp_path, "## Must\n\n- B1: Rule.\n")
+    real = tmp_path / "real-findings.md"
+    real.write_text("Evil text.\n", encoding="utf-8")
+    (root / "baseline" / "findings.md").symlink_to(real)
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert "out-of-scope findings unavailable: " in additional
+    assert "Evil text" not in additional
+
+
+def test_the_findings_text_is_sanitized_of_control_characters(tmp_path):
+    project = _new_project(tmp_path)
+    root = _data_root_with_baseline(tmp_path, "## Must\n\n- B1: Rule.\n")
+    _write_findings(root, "Text with escape\x1b[31m and bell\x07 done.\n")
+
+    additional = _additional_context(_build_with_data_root(project, root))
+
+    assert "\x1b" not in additional and "\x07" not in additional
+    assert "Text with escape" in additional
 
 
 def test_hook_prints_the_baseline_and_exits_zero(tmp_path):

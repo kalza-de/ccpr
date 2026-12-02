@@ -508,6 +508,7 @@ _CONSTITUTION_RULE_RE = re.compile(r"^- (C\d+): (.+)$")
 # The baseline rules ccpr ships: read from the package at run time, same format
 # as the constitution, with `B<n>` ids.
 BASELINE_RULES_PATH = Path("baseline") / "rules.md"
+FINDINGS_PATH = Path("baseline") / "findings.md"
 _BASELINE_RULE_RE = re.compile(r"^- (B\d+): (.+)$")
 _BASELINE_HEADER = (
     "ccpr baseline rules (shipped with ccpr, cannot be weakened by the project), "
@@ -610,6 +611,23 @@ def _baseline_lines(data_root):
     return [_BASELINE_HEADER, "Must: " + " | ".join(shown)]
 
 
+def _findings_lines(data_root):
+    """The out-of-scope findings duty and entry format every subagent gets: the
+    lines of the packaged file, control characters removed, indentation kept
+    (the example is YAML). A file that cannot be read or holds no text becomes
+    one degrade line, never an exception and never silence.
+    """
+    try:
+        text = saferead.read_text(Path(data_root) / FINDINGS_PATH, max_size=_CONSTITUTION_MAX_BYTES)
+    except saferead.UnsafeFileReadError as exc:
+        return [_degrade("out-of-scope findings", exc)]
+    lines = [_CONTROL_CHARS_RE.sub("", line).rstrip() for line in text.split("\n")]
+    lines = [line for line in lines if line]
+    if not lines:
+        return [_degrade("out-of-scope findings", "no text found")]
+    return lines
+
+
 def _several_runs_notice(open_runs):
     """The one line that replaces the step pointer when several runs are open: the
     SubagentStart payload names no run, so ccpr cannot tell which one the subagent is for.
@@ -657,9 +675,10 @@ def _step_context_lines(payload, project_root, *, data_root):
 
 def build_subagent_start_context(payload, *, data_root, env):
     """The `SubagentStart` hook output: an `additionalContext` envelope with
-    (1) the baseline rules ccpr ships, (2) the project constitution's rules,
-    for every spawned subagent -- both bind all work in the project, whether or
-    not a run is open or a step names the agent -- and (3) a pointer to the step
+    (1) the baseline rules ccpr ships and the out-of-scope findings duty,
+    (2) the project constitution's rules, for every spawned subagent -- all
+    bind work in the project, whether or not a run is open or a step names
+    the agent -- and (3) a pointer to the step
     document of the run bound to the spawning session, for an agent a current
     step names. With several runs open the pointer is replaced by a
     notice, since the payload names no run. The baseline is read from `data_root` and never merged with the
@@ -676,7 +695,7 @@ def build_subagent_start_context(payload, *, data_root, env):
     if project_root is None or not project_root.is_dir():
         return ""
 
-    lines = _baseline_lines(data_root) + _constitution_lines(project_root)
+    lines = _baseline_lines(data_root) + _findings_lines(data_root) + _constitution_lines(project_root)
     try:
         lines += _step_context_lines(payload, project_root, data_root=data_root)
     except Exception as exc:

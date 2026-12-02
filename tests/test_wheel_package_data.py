@@ -167,6 +167,7 @@ def test_wheel_contains_the_orchestrator_brief_and_the_hook_registry(wheel):
     assert "ccpr/data/orchestrator/BRIEF.md" in names
     assert "ccpr/data/hooks/registry.yml" in names
     assert "ccpr/data/baseline/rules.md" in names
+    assert "ccpr/data/baseline/findings.md" in names
 
 
 def test_installed_wheel_loads_the_hook_registry_through_data_root(installed_venv, tmp_path):

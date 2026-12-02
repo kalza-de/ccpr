@@ -1,7 +1,7 @@
-"""Guards `src/ccpr/data/orchestrator/BRIEF.md`'s own example content against schema
-drift (IC-81): the "Out-of-scope findings" section documents the
+"""Guards `src/ccpr/data/baseline/findings.md`'s own example content against schema
+drift (IC-81): the text every subagent gets at start documents the
 `.ccpr-state/inbox/incoming/<uuid>.md` entry format with one worked
-example. That example is extracted straight out of BRIEF.md here and
+example. That example is extracted straight out of the file here and
 run through the real `ccpr.engine.inbox.ingest()` pipeline, so a
 future change to `ccpr.schema.inbox.InboxEntry` that the doc doesn't
 follow fails this test instead of silently rotting the doc.
@@ -18,21 +18,16 @@ from _engine_test_helpers import init_repo  # noqa: E402
 
 from ccpr.engine import inbox  # noqa: E402
 
-BRIEF_PATH = data_root() / "orchestrator" / "BRIEF.md"
+FINDINGS_PATH = data_root() / "baseline" / "findings.md"
 
-_SECTION_RE = re.compile(r"## Out-of-scope findings\n(.*?)(?=\n## |\Z)", re.S)
 _FENCE_RE = re.compile(r"```\n(.*?)```", re.S)
 
 
 def _extract_example():
-    """The fenced frontmatter example inside BRIEF.md's "Out-of-scope
-    findings" section, exactly as written there.
-    """
-    brief = BRIEF_PATH.read_text(encoding="utf-8")
-    section_match = _SECTION_RE.search(brief)
-    assert section_match, "BRIEF.md has no 'Out-of-scope findings' section"
-    fence_match = _FENCE_RE.search(section_match.group(1))
-    assert fence_match, "BRIEF.md's 'Out-of-scope findings' section has no fenced example"
+    """The fenced frontmatter example in findings.md, exactly as written there."""
+    findings = FINDINGS_PATH.read_text(encoding="utf-8")
+    fence_match = _FENCE_RE.search(findings)
+    assert fence_match, "findings.md has no fenced example"
     return fence_match.group(1)
 
 
