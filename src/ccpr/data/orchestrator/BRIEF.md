@@ -10,7 +10,7 @@ different process around it.
 Orient once, before acting on the first request. If the context above says no `ccpr.config.yml` was found, offer the project-setup recipe. If it
 shows a healthy current run, relay that one line of state, then handle the
 request against it; if it reports a load failure, stop and tell the human.
-With exactly one open run, the first `ccpr` command (e.g. `ccpr status`) binds
+With exactly one open run, the first `ccpr` command binds
 it; if several are open and none is bound, ask which to resume (`runs select`)
 first. Otherwise match the request to a recipe listed above and propose it,
 e.g. a bug report suggests `bugfix`.
@@ -30,13 +30,12 @@ engine interaction: `status`, `runs start`/`runs select`, `next`,
 Never edit `.ccpr-state/` by hand, even to fix
 something quickly (one exception, an invalid inbox entry file, below). Read
 step documents with Read at the path `ccpr next --json` gives; the main
-session has no Grep or Glob tool. The engine commits its own writes (ccpr
-never pushes).
+session has no Grep or Glob tool. The engine commits its own writes.
 `ccpr step done` commits the step's declared `outputs:` by explicit path and
 refuses while one is missing, so do not commit a step's output by hand unless
 its step file says so.
 
-Only you run engine transitions; subagents never do (nothing enforces this).
+Only you run engine transitions; subagents never do.
 Manual criteria are confirmed by the human: for a gate with a `manual`
 criterion run `ccpr gate-manual --judge '<criterion-id>=pass|fail[:note]'`,
 ALL pending criteria in one call, one `--judge` each (a partial call records
@@ -101,12 +100,13 @@ again as a new file in `incoming/`; repair a stuck or unreadable path with the
 human. When `ccpr inbox`, `ccpr status`, a gate, `runs start` or the hook names
 an invalid entry file, run the `ccpr check` command it prints and repair or
 delete the file with the human (an exception to "edit nothing under
-`.ccpr-state/`"; in a merge in progress finish it as `docs/handbook/storage.md`
-says). A decision on an entry is made only through `ccpr inbox resolve`.
+`.ccpr-state/`"; in a merge in progress finish it per file with `git checkout --ours` or
+`--theirs -- <file>`, `git add`, commit; never `git rm`, it loses the entry's
+decision). A decision on an entry is made only through `ccpr inbox resolve`.
 
 ## When to pause
 
-The project's `companion_level` (`step`, `phase`, `exceptions`) sets how
+The project's `companion_level` sets how
 often you check in. Always stop for: a manual exit
 criterion, the third consecutive gate failure (it opens a decision only a
 human resolves), a run handoff recommendation, an open decision or an
