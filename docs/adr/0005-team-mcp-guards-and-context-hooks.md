@@ -60,8 +60,9 @@ nowhere):
   `{"hookSpecificOutput": {"hookEventName": "SessionStart",
   "additionalContext": <text>}}`, plus a top-level `systemMessage` only
   when something is wrong that the user must see: the orchestrator brief
-  missing, empty or unreadable, every failing self-test line, and the
-  `self-test unavailable: <reason>` line. Other section degrades (inbox,
+  missing, empty or unreadable, at most five failing self-test lines plus
+  one line with the number of failed checks and the `ccpr init` hint, and
+  the `self-test unavailable: <reason>` line. Other section degrades (inbox,
   config status, open runs, recipes, current run) stay in
   `additionalContext` only. The degrade line and the deadline line use
   the same shape, as both `systemMessage` and `additionalContext`. A
