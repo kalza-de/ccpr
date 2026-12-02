@@ -443,6 +443,35 @@ def test_inbox_summary_line_shows_open_high_and_new_counts(tmp_path):
     assert "1 high" in line
 
 
+def _write_invalid_entries(project, count):
+    entries = project / ".ccpr-state" / "inbox" / "entries"
+    entries.mkdir(parents=True, exist_ok=True)
+    names = [f"{n:016x}.md" for n in range(count)]
+    for name in names:
+        (entries / name).write_text("", encoding="utf-8")
+    return [f".ccpr-state/inbox/entries/{name}" for name in names]
+
+
+def test_inbox_summary_line_caps_the_listed_invalid_entries(tmp_path):
+    project = _new_project(tmp_path)
+    paths = _write_invalid_entries(project, 8)
+
+    line = context.inbox_summary_line(project)
+
+    assert (
+        line == f"inbox invalid entry: {', '.join(paths[:5])} and 3 more -- see why with {inbox.CHECK_ENTRIES_COMMAND}"
+    )
+
+
+def test_inbox_summary_line_lists_five_invalid_entries_without_a_more_part(tmp_path):
+    project = _new_project(tmp_path)
+    paths = _write_invalid_entries(project, 5)
+
+    line = context.inbox_summary_line(project)
+
+    assert line == f"inbox invalid entry: {', '.join(paths)} -- see why with {inbox.CHECK_ENTRIES_COMMAND}"
+
+
 def test_inbox_summary_line_reports_pending_incoming_files_and_leaves_them_alone(tmp_path):
     project = tmp_path / "project"
     init_repo(project)

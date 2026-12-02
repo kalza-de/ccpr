@@ -78,3 +78,19 @@ def test_session_start_context_with_stale_agent_copies_fits_the_budget(tmp_path)
 
     assert len([r for r in results if r.status == "fail" and r.id.startswith("agent-copy:")]) >= 15
     _assert_fits_and_keeps_the_brief(text)
+
+
+def test_session_start_context_with_many_invalid_inbox_entries_fits_the_budget(tmp_path):
+    project = _long_project(tmp_path)
+    (project / "ccpr.config.yml").write_text(DEFAULT_CONFIG, encoding="utf-8")
+    assert run_init(data_root=data_root(), project=project, non_interactive=True).exit_code == 0
+    entries = project / ".ccpr-state" / "inbox" / "entries"
+    entries.mkdir(parents=True, exist_ok=True)
+    for number in range(60):
+        (entries / f"{number:016x}.md").write_text("", encoding="utf-8")
+
+    text = _session_start_text(project)
+
+    assert "inbox invalid entry:" in text
+    assert len(text) <= SESSION_START_BUDGET
+    assert context.load_brief(data_root()) in text

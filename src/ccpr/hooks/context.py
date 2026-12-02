@@ -42,6 +42,7 @@ MAX_OPEN_RUNS_SHOWN = 10
 # Same cap for the resolvable-recipes list.
 MAX_RECIPES_SHOWN = 10
 MAX_SELF_TEST_LINES = 5
+MAX_INVALID_INBOX_ENTRIES_SHOWN = 5
 
 _SANITIZE_MAX_LENGTH = 80
 # `text_safety`'s invisible/control set, minus the whitespace left to the
@@ -235,9 +236,11 @@ def inbox_summary_line(project_root):
     if counts.get("unreadable"):
         parts.append(f"inbox unavailable: cannot read {', '.join(counts['unreadable'])} -- repair it")
     if counts.get("invalid"):
-        parts.append(
-            f"inbox invalid entry: {inbox.shown_paths(counts['invalid'])} -- see why with {inbox.CHECK_ENTRIES_COMMAND}"
-        )
+        invalid = counts["invalid"]
+        listed = inbox.shown_paths(invalid[:MAX_INVALID_INBOX_ENTRIES_SHOWN])
+        if len(invalid) > MAX_INVALID_INBOX_ENTRIES_SHOWN:
+            listed += f" and {len(invalid) - MAX_INVALID_INBOX_ENTRIES_SHOWN} more"
+        parts.append(f"inbox invalid entry: {listed} -- see why with {inbox.CHECK_ENTRIES_COMMAND}")
     return " | ".join(parts) or None
 
 
