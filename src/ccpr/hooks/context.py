@@ -41,6 +41,7 @@ MAX_OPEN_RUNS_SHOWN = 10
 
 # Same cap for the resolvable-recipes list.
 MAX_RECIPES_SHOWN = 10
+MAX_SELF_TEST_LINES = 5
 
 _SANITIZE_MAX_LENGTH = 80
 # `text_safety`'s invisible/control set, minus the whitespace left to the
@@ -269,6 +270,22 @@ def self_test_warning_lines(project_root, data_root):
     return [f"self-test: {r.id}: {_sanitize(r.message, max_length=200)}" for r in results if r.status == "fail"]
 
 
+def capped_self_test_lines(lines):
+    """At most `MAX_SELF_TEST_LINES` of the failed-check `lines`, then one line with
+    the number of failed checks and the command that reruns the full self-test.
+    The count line is there whenever at least one check failed; no lines, no
+    count line.
+    """
+    if not lines:
+        return []
+    shown = lines[:MAX_SELF_TEST_LINES]
+    noun = "check" if len(lines) == 1 else "checks"
+    count_line = (
+        f"self-test: {len(lines)} {noun} failed, {len(shown)} shown -- run `ccpr init`, which reruns the full self-test"
+    )
+    return [*shown, count_line]
+
+
 def _brief_path(data_root):
     return Path(data_root) / "orchestrator" / "BRIEF.md"
 
@@ -358,7 +375,7 @@ def build_session_start_context(payload, *, data_root, env):
             sections.append(insecure_http_line)
 
         try:
-            warnings = self_test_warning_lines(project_root, data_root)
+            warnings = capped_self_test_lines(self_test_warning_lines(project_root, data_root))
         except Exception as exc:
             warnings = [_degrade("self-test", exc)]
         sections.extend(warnings)

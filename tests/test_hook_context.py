@@ -1227,13 +1227,34 @@ def test_session_start_user_lines_are_empty_without_a_brief_or_self_test_problem
     assert result.user_lines == ()
 
 
-def test_session_start_user_lines_carry_every_self_test_fail_line(tmp_path, monkeypatch):
+def test_session_start_user_lines_carry_every_self_test_fail_line_below_the_cap(tmp_path, monkeypatch):
     result = _session_start_result(
         tmp_path, monkeypatch, self_test_lines=["self-test: a: broken", "self-test: b: missing"]
     )
 
-    assert result.user_lines == ("self-test: a: broken", "self-test: b: missing")
-    assert "self-test: a: broken" in result.text and "self-test: b: missing" in result.text
+    count_line = "self-test: 2 checks failed, 2 shown -- run `ccpr init`, which reruns the full self-test"
+    assert result.user_lines == ("self-test: a: broken", "self-test: b: missing", count_line)
+    assert all(line in result.text for line in result.user_lines)
+
+
+def test_session_start_still_counts_a_single_failed_self_test_check(tmp_path, monkeypatch):
+    result = _session_start_result(tmp_path, monkeypatch, self_test_lines=["self-test: a: broken"])
+
+    count_line = "self-test: 1 check failed, 1 shown -- run `ccpr init`, which reruns the full self-test"
+    assert result.user_lines == ("self-test: a: broken", count_line)
+    assert all(line in result.text for line in result.user_lines)
+
+
+def test_session_start_caps_the_self_test_lines_and_counts_the_rest(tmp_path, monkeypatch):
+    lines = [f"self-test: check-{n}: broken" for n in range(15)]
+
+    result = _session_start_result(tmp_path, monkeypatch, self_test_lines=lines)
+
+    count_line = "self-test: 15 checks failed, 5 shown -- run `ccpr init`, which reruns the full self-test"
+    assert result.user_lines == (*lines[:5], count_line)
+    assert all(line in result.text for line in result.user_lines)
+    assert "check-5:" not in result.text
+    assert "ccpr self-test" not in result.text
 
 
 def test_session_start_user_lines_carry_the_self_test_unavailable_line(tmp_path, monkeypatch):

@@ -150,6 +150,22 @@ def test_session_start_failure_is_one_json_object_with_system_message_and_contex
     }
 
 
+def test_session_start_hook_command_with_failing_checks_keeps_the_brief(tmp_path, monkeypatch, capsys):
+    project = init_repo(tmp_path / ("nested-directory-" * 6) / "project")
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
+
+    code = _run(monkeypatch, "session-start", _payload())
+
+    obj = json.loads(capsys.readouterr().out)
+    additional_context = obj["hookSpecificOutput"]["additionalContext"]
+    assert code == 0
+    assert len(additional_context) <= 9000
+    assert (data_root() / "orchestrator" / "BRIEF.md").read_text(encoding="utf-8").strip() in additional_context
+    system_lines = obj["systemMessage"].split("\n")
+    assert len([line for line in system_lines if line.startswith("self-test: ") and " checks failed," not in line]) == 5
+    assert any(line.startswith("self-test: 16 checks failed, 5 shown -- run `ccpr init`") for line in system_lines)
+
+
 def test_session_start_shows_the_user_the_self_test_failures_and_keeps_the_brief_in_context(
     tmp_path, monkeypatch, capsys
 ):
@@ -163,8 +179,8 @@ def test_session_start_shows_the_user_the_self_test_failures_and_keeps_the_brief
     context = obj["hookSpecificOutput"]["additionalContext"]
     assert code == 0
     assert "orchestrator" in context.lower()
-    assert "self-test: settings-file" in context
-    assert any(line.startswith("self-test: settings-file") for line in obj["systemMessage"].split("\n"))
+    assert "self-test: agent-copy:" in context
+    assert any(line.startswith("self-test: agent-copy:") for line in obj["systemMessage"].split("\n"))
     assert "orchestrator" not in obj["systemMessage"].lower()
 
 
