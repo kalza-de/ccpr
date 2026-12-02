@@ -119,10 +119,16 @@ by the shell fallback of the hook command and not covered here.
   are listed; a helper no step names, or a payload without `agent_type`,
   gets no step pointer. With more than one open run the payload names none
   of them, so no subagent gets a pointer, not even one of the bound run; one
-  notice line names the open run ids and says the briefing must name the run
-  and its step document. No bound run, closed run or no current step: no
+  notice line names the first ten open run ids (then a count of the rest)
+  and says the briefing must name the run and its step document. No bound run, closed run or no current step: no
   step pointer, but the baseline rules and the constitution rules still
-  come. A baseline file that cannot be read or holds no rule, or a failing
+  come.
+  The whole output is held to 9000 characters (Claude Code keeps hook
+  output above 10000 out of the model's context): the baseline, the
+  findings duty, the step pointer and the notes stay whole, the
+  constitution gets the room left, Should rules are cut first and then Must
+  rules from the end of file order, and the Must line ends with
+  "(K more Must rules, read .claude/rules/constitution.md before you act)". A baseline file that cannot be read or holds no rule, or a failing
   step lookup, is named in the context as `<part> unavailable: <reason>`
   and does not remove the other parts; an unreadable constitution file adds
   nothing, and an unsafe session id only drops the step pointer; a
