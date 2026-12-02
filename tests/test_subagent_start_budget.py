@@ -3,6 +3,7 @@ persists hook output above 10000 characters to a file and shows the model
 only a preview), however long the project's constitution is."""
 
 import copy
+import json
 import re
 import sys
 from pathlib import Path
@@ -148,3 +149,15 @@ def test_with_no_room_left_only_the_pointer_lines_of_the_constitution_remain(tmp
         "Must: (60 more Must rules, read .claude/rules/constitution.md before you act)",
         "Should: (12 more -- see .claude/rules/constitution.md)",
     ]
+
+
+def test_hook_command_applies_the_budget_end_to_end(tmp_path):
+    project = _long_constitution_project(tmp_path)
+    sub._start_bound_run(project)
+
+    result = sub._run_hook(project, json.dumps(sub._payload()))
+
+    assert result.returncode == 0, result.stderr
+    additional = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
+    assert len(additional) <= BUDGET
+    assert POINTER_RE.search(additional)
