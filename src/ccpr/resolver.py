@@ -9,8 +9,9 @@ Source order is fixed: ccpr's own data root, each `recipe_sources` entry
 *add* recipe/phase ids, never redefine one, so a duplicate id is an
 error, not a merge.
 
-Agents are loaded only from ccpr's own `agents/` (in the data root): shared sources and
-`.ccpr-custom` can reference existing agents but not add new ones.
+Agents come from two places: ccpr's own `agents/` (in the data root) and the
+project's `.ccpr-custom/agents/` (own agents, see `load_project_agents`). A
+`recipe_sources` directory cannot add agents; an `agents/` directory in it is ignored.
 
 `resolve()` takes an already-parsed `ProjectConfig` (or `None`); `load_config()`
 is the one lookup that produces it; the config only adds `recipe_sources`.
@@ -172,8 +173,11 @@ def resolve(data_root, project_root=None, config=None):
     sources, source_errors = _discover_sources(data_root, project_root, config)
     errors.extend(source_errors)
 
-    agents, agent_errors = _load_agents(data_root)
+    shipped_agents, agent_errors = _load_agents(data_root)
     errors.extend(agent_errors)
+    project_agents, project_agent_issues = load_project_agents(data_root, project_root)
+    errors.extend(project_agent_issues)
+    agents = {**project_agents, **shipped_agents}
 
     recipe_records = []
     phase_records = []
@@ -265,6 +269,27 @@ def _load_agents(data_root):
             )
             continue
         agents[result.document.name] = result.document
+    return agents, issues
+
+
+def load_project_agents(data_root, project_root):
+    """`(agents, issues)` for the project's own agents in
+    `<project_root>/.ccpr-custom/agents/<name>.md`: valid ones by name, and one
+    issue per refused file or field. No project root has no own agents.
+    """
+    agents = {}
+    issues = []
+    if project_root is None:
+        return agents, issues
+    agents_dir = Path(project_root) / LOCAL_SOURCE_DIR / "agents"
+    if not agents_dir.is_dir():
+        return agents, issues
+
+    for path in sorted(agents_dir.glob("*.md")):
+        result = document.load_agent_document(path)
+        issues.extend(result.issues)
+        if result.ok:
+            agents[result.document.name] = result.document
     return agents, issues
 
 

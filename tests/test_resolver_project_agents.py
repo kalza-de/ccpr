@@ -1,0 +1,98 @@
+"""Own agents: `<project>/.ccpr-custom/agents/<name>.md` are loaded by the resolver
+and may be named in a phase team, a recipe team override and as a step `agent`.
+Judging stays with shipped agents. Each test works in a throwaway data root
+(shipped agents dev, qa, reviewer) and a throwaway project.
+"""
+
+import shutil
+from pathlib import Path
+
+import pytest
+
+from ccpr.resolver import resolve
+
+HAPPY_ROOT = Path(__file__).parent / "fixtures" / "resolver" / "happy"
+
+AGENT_TEXT = "---\nname: {name}\ndescription: Own agent.\n{extra}---\nOwn agent prompt.\n"
+
+
+@pytest.fixture
+def data_root(tmp_path):
+    root = tmp_path / "ccpr"
+    shutil.copytree(HAPPY_ROOT, root)
+    return root
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "project"
+    (root / ".ccpr-custom").mkdir(parents=True)
+    return root
+
+
+def _write_agent(project, name, extra="", text=None):
+    path = project / ".ccpr-custom" / "agents" / f"{name}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text if text is not None else AGENT_TEXT.format(name=name, extra=extra), encoding="utf-8")
+    return path
+
+
+def _write_recipe_using(project, agent, *, gate_by=None, exit_by=None, dod_by=None, team_override=True):
+    """A project phase `own` whose team and step name `agent`, and a recipe `own-recipe` using it."""
+    phase_dir = project / ".ccpr-custom" / "phases" / "own"
+    phase_dir.mkdir(parents=True, exist_ok=True)
+    gate_line = f"gate_by: {gate_by}\n" if gate_by else ""
+    exit_item = (
+        f"  - type: review\n    by: {exit_by}\n    check: reviewed\n"
+        if exit_by
+        else '  - type: manual\n    check: "done"\n'
+    )
+    (phase_dir / "manifest.md").write_text(
+        f"---\nid: own\ntitle: Own\ntags:\n  - build\nteam:\n  - {agent}\n{gate_line}inputs: []\noutputs: []\n"
+        f"steps:\n  - work\nexit:\n{exit_item}---\n# Own\n",
+        encoding="utf-8",
+    )
+    (phase_dir / "work.md").write_text(f"---\nid: work\nagent: {agent}\n---\nDo the work.\n", encoding="utf-8")
+    team = f"    team:\n      - {agent}\n      - dev\n" if team_override else ""
+    dod = f"dod:\n  - type: review\n    by: {dod_by}\n    check: reviewed\n" if dod_by else ""
+    recipes = project / ".ccpr-custom" / "recipes"
+    recipes.mkdir(parents=True, exist_ok=True)
+    (recipes / "own-recipe.md").write_text(
+        f"---\nid: own-recipe\nversion: 1\ntitle: Own\nsummary: Own recipe.\nwork_item:\n  mode: none\n"
+        f"{dod}phases:\n  - use: own\n{team}---\n# Own recipe\n",
+        encoding="utf-8",
+    )
+
+
+def _issues(resolution):
+    return [(issue.file, issue.field, issue.reason) for issue in resolution.errors]
+
+
+def test_project_agent_is_accepted_in_phase_team_recipe_team_override_and_step_agent(data_root, project):
+    _write_agent(project, "mobile-dev")
+    _write_recipe_using(project, "mobile-dev")
+
+    resolution = resolve(data_root, project_root=project)
+
+    assert resolution.errors == []
+    entry = resolution.recipe("own-recipe").phases[0]
+    assert entry.team == ["mobile-dev", "dev"]
+    assert entry.manifest.team == ["mobile-dev"]
+    assert [step.agent for step in entry.steps] == ["mobile-dev"]
+
+
+def test_project_agent_is_unknown_without_the_file(data_root, project):
+    _write_recipe_using(project, "mobile-dev")
+
+    resolution = resolve(data_root, project_root=project)
+
+    fields = {field for _file, field, reason in _issues(resolution) if "unknown agent 'mobile-dev'" in reason}
+    assert fields == {"team[0]", "phases[0].team[0]", "agent"}
+
+
+def test_schema_error_in_project_agent_file_is_reported_with_file_and_field(data_root, project):
+    path = _write_agent(project, "mobile-dev", text="---\nname: mobile-dev\n---\nBody.\n")
+
+    resolution = resolve(data_root, project_root=project)
+
+    assert [(file, field) for file, field, _reason in _issues(resolution)] == [(str(path), "description")]
