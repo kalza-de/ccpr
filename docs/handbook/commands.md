@@ -898,8 +898,11 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
   criterion the command line and the content tree it ran on (`command_passes` in the run file, in the
   `gate-pass` commit). The `command` criterion of the definition of done then passes without running when the
   worktree's tree still equals the recorded one, ignoring `.ccpr-state/`, the agents' memory and the files other
-  runs write themselves (review reports, triage notes, retros, test-environment records); every other file
-  counts, `.ccpr-docs/project/` and `.claude/rules/` included. The detail reads `skipped: <name> already passed on
+  runs write themselves (review reports, triage notes, retros, test-environment records); every other tracked
+  file counts, `.ccpr-docs/project/` and `.claude/rules/` included, and so does an untracked file unless
+  `.gitignore` matches it (generated files, `.env`, build output are not compared). The tree is the run's
+  worktree, or the project for a run without a worktree. A failed run of the command drops its record, so the
+  next gate runs it. The detail reads `skipped: <name> already passed on
   this tree in phase <phase>, gate attempt <n>, commit <sha>`. It runs as before when the key is absent or empty,
   the command is not listed, nothing was recorded, the command line in `commands` changed, the tree differs or
   cannot be compared, and always in a phase gate; `landed` is checked first either way. Only a passed gate

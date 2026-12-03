@@ -253,8 +253,10 @@ Both pending checks are judged in one `ccpr gate --judge` call.
 **Skipping the second suite (opt-in).** With `skip_unchanged_commands: [tests]` in `ccpr.config.yml`, the
 definition of done does not run `commands.tests` again when the tree is the one it passed on at a phase gate of this
 run, apart from the files the engine and other runs write themselves (review reports, retros, `.ccpr-state/`,
-agent memory); one changed source file makes it run. The environment is not compared, so another interpreter or a
-tool updated outside the lock file is not seen a second time. `ccpr gate --full` runs it anyway. Details: [`ccpr gate`](../commands.md#ccpr-gate). A
+agent memory); one changed source file makes it run. Untracked files that `.gitignore` matches are not compared
+(tracked files always count), and the tree is the run's worktree. The environment is not compared, so another
+interpreter or a tool updated outside the lock file is not seen a second time. A failed run of the command drops
+the record, so the next gate runs it. `ccpr gate --full` runs it anyway. Details: [`ccpr gate`](../commands.md#ccpr-gate). A
 ccpr older than the release that added the key refuses a config that sets it; pin the version first.
 
 When all pass, the run merges `run/<run id>` into the integration branch with
