@@ -42,6 +42,7 @@ from .schema.recipe import BASED_ON_PATTERN, ID_PATTERN, Recipe
 from .schema.step import ORCHESTRATOR_AGENT, Step
 
 LOCAL_SOURCE_DIR = ".ccpr-custom"
+_FORBIDDEN_PROJECT_AGENT_FIELDS = ("permissionMode", "hooks")
 _OLD_RECIPES_DIR = "playbooks"  # pre-rename directory name, refused with a pointer
 
 
@@ -293,11 +294,20 @@ def load_project_agents(data_root, project_root):
         if not result.ok:
             continue
         name_issue = _project_agent_name_issue(path, shipped_names)
-        if name_issue is not None:
-            issues.append(name_issue)
-            continue
-        agents[result.document.name] = result.document
+        field_issues = _project_agent_field_issues(path, result.document)
+        issues.extend(([name_issue] if name_issue is not None else []) + field_issues)
+        if name_issue is None and not field_issues:
+            agents[result.document.name] = result.document
     return agents, issues
+
+
+def _project_agent_field_issues(path, agent):
+    """One issue per frontmatter field an own agent must not set: a null value counts as absent."""
+    return [
+        Issue(str(path), field, f"{field} is not allowed in an own agent")
+        for field in _FORBIDDEN_PROJECT_AGENT_FIELDS
+        if getattr(agent, field) is not None
+    ]
 
 
 def _project_agent_name_issue(path, shipped_names):

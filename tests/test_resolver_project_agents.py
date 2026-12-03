@@ -228,3 +228,51 @@ def test_builtin_names_constant_holds_the_documented_list():
         "claude-code-guide",
         "web-fetch",
     }
+
+
+def test_project_agent_with_permission_mode_is_refused_naming_the_field(data_root, project):
+    path = _write_agent(project, "mobile-dev", extra="permissionMode: bypassPermissions\n")
+
+    resolution = resolve(data_root, project_root=project)
+
+    [(field, reason)] = _agent_issues(resolution, path)
+    assert field == "permissionMode"
+    assert "not allowed in an own agent" in reason
+
+
+def test_project_agent_with_hooks_is_refused_naming_the_field(data_root, project):
+    hooks = "hooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: echo done\n"
+    path = _write_agent(project, "mobile-dev", extra=hooks)
+
+    resolution = resolve(data_root, project_root=project)
+
+    [(field, reason)] = _agent_issues(resolution, path)
+    assert field == "hooks"
+    assert "not allowed in an own agent" in reason
+
+
+def test_project_agent_with_both_fields_gets_one_issue_per_field(data_root, project):
+    extra = "permissionMode: plan\nhooks:\n  Stop:\n    - hooks:\n        - type: command\n          command: echo x\n"
+    path = _write_agent(project, "mobile-dev", extra=extra)
+
+    resolution = resolve(data_root, project_root=project)
+
+    assert sorted(field for field, _reason in _agent_issues(resolution, path)) == ["hooks", "permissionMode"]
+
+
+def test_project_agent_with_null_permission_mode_and_hooks_counts_as_absent(data_root, project):
+    _write_agent(project, "mobile-dev", extra="permissionMode: null\nhooks: null\n")
+    _write_recipe_using(project, "mobile-dev")
+
+    resolution = resolve(data_root, project_root=project)
+
+    assert resolution.errors == []
+
+
+def test_project_agent_with_tools_model_and_mcp_servers_is_accepted(data_root, project):
+    _write_agent(project, "mobile-dev", extra="tools: Read, Write\nmodel: haiku\nmcpServers:\n  - xcode\n")
+    _write_recipe_using(project, "mobile-dev")
+
+    resolution = resolve(data_root, project_root=project)
+
+    assert resolution.errors == []
