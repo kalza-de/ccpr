@@ -218,7 +218,8 @@ def _run_check(argv):
             "writes (with their cross-checks), and the resolver check of "
             "the project's `.ccpr-custom` and the `recipe_sources` of ccpr.config.yml, "
             "whose files (only these) are not counted in `N file(s) checked`, and the project's own "
-            "regulatory packs in `.ccpr-custom/regulatory/`)"
+            "regulatory packs in `.ccpr-custom/regulatory/` and own agents in "
+            "`.ccpr-custom/agents/`, whose files are not counted either)"
         ),
     )
     args = parser.parse_args(argv)

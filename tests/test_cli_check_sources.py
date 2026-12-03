@@ -92,6 +92,19 @@ def test_check_help_ties_cross_checks_to_the_files_provider_and_the_not_counted_
     assert "whose files (only these) are not counted in `N file(s) checked`" in help_text
 
 
+def test_check_help_names_the_own_agents_directory_as_checked_and_not_counted(capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "1000")
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["check", "--help"])
+
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert stop.value.code == 0
+    assert (
+        "the project's own regulatory packs in `.ccpr-custom/regulatory/` and own agents in "
+        "`.ccpr-custom/agents/`, whose files are not counted either" in help_text
+    )
+
+
 def test_check_help_names_the_directory_of_the_work_item_files_and_the_files_provider(capsys, monkeypatch):
     monkeypatch.setenv("COLUMNS", "1000")
     with pytest.raises(SystemExit) as stop:
