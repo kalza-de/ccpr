@@ -801,6 +801,37 @@ def test_self_test_warning_lines_name_an_agent_copy_that_differs_from_the_instal
     assert any(line.startswith(f"self-test: agent-copy:{edited}:") and "differs" in line for line in lines)
 
 
+def _project_with_synced_own_agent(tmp_path):
+    from ccpr.install.agents import sync_agents
+
+    project = tmp_path / "project"
+    init_repo(project)
+    source = project / ".ccpr-custom" / "agents" / "mobile-dev.md"
+    source.parent.mkdir(parents=True)
+    source.write_text("---\nname: mobile-dev\ndescription: Own agent.\n---\nOwn prompt.\n", encoding="utf-8")
+    sync_agents(data_root(), project)
+    return project, source
+
+
+def test_self_test_warning_lines_name_an_own_agent_copy_that_differs_from_its_source(tmp_path):
+    project, _source = _project_with_synced_own_agent(tmp_path)
+    (project / ".claude" / "agents" / "mobile-dev.md").write_text("edited by hand\n", encoding="utf-8")
+
+    lines = context.self_test_warning_lines(project, data_root())
+
+    assert any(line.startswith("self-test: agent-copy:mobile-dev.md:") and "differs" in line for line in lines)
+
+
+def test_self_test_warning_lines_name_an_invalid_own_agent_source(tmp_path):
+    project, source = _project_with_synced_own_agent(tmp_path)
+    source.write_text("---\nname: mobile-dev\n---\nNo description.\n", encoding="utf-8")
+
+    lines = context.self_test_warning_lines(project, data_root())
+
+    assert any(line.startswith("self-test: agent-source:mobile-dev:") and "description" in line for line in lines)
+    assert not any("stale" in line for line in lines)
+
+
 def test_self_test_warning_lines_sanitizes_a_checks_own_message(tmp_path, monkeypatch):
     """A check's `message` is mostly trusted (paths, static text), but
     e.g. `_check_agent_copies()` interpolates filenames globbed from
