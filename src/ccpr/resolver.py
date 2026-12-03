@@ -37,7 +37,8 @@ from .schema.criteria import (
 )
 from .schema.document import Issue
 from .schema.phase import ParallelStep, PhaseManifest, split_step_reference
-from .schema.recipe import BASED_ON_PATTERN, Recipe
+from .schema.agent import CLAUDE_CODE_BUILTIN_AGENTS
+from .schema.recipe import BASED_ON_PATTERN, ID_PATTERN, Recipe
 from .schema.step import ORCHESTRATOR_AGENT, Step
 
 LOCAL_SOURCE_DIR = ".ccpr-custom"
@@ -285,12 +286,33 @@ def load_project_agents(data_root, project_root):
     if not agents_dir.is_dir():
         return agents, issues
 
+    shipped_names = {path.stem for path in (Path(data_root) / "agents").glob("*.md")}
     for path in sorted(agents_dir.glob("*.md")):
         result = document.load_agent_document(path, no_follow_symlink=True)
         issues.extend(result.issues)
-        if result.ok:
-            agents[result.document.name] = result.document
+        if not result.ok:
+            continue
+        name_issue = _project_agent_name_issue(path, shipped_names)
+        if name_issue is not None:
+            issues.append(name_issue)
+            continue
+        agents[result.document.name] = result.document
     return agents, issues
+
+
+def _project_agent_name_issue(path, shipped_names):
+    name = path.stem
+    if not ID_PATTERN.match(name):
+        reason = f"agent name {name!r} must be lowercase letters, digits and single hyphens (like a recipe id)"
+    elif name in shipped_names:
+        reason = f"{name!r} is the name of a shipped agent"
+    elif name == ORCHESTRATOR_AGENT:
+        reason = f"{ORCHESTRATOR_AGENT!r} is reserved and must not name a real agent"
+    elif name in CLAUDE_CODE_BUILTIN_AGENTS:
+        reason = f"{name!r} is the name of a Claude Code built-in agent"
+    else:
+        return None
+    return Issue(str(path), "name", reason)
 
 
 def shipped_agent_names(data_root):

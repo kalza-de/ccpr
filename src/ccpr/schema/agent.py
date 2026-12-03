@@ -20,6 +20,14 @@ from dataclasses import dataclass
 from typing import Literal
 
 
+# Agent types Claude Code starts on its own (case-sensitive), read from
+# https://code.claude.com/docs/en/sub-agents.md; the page does not say the list
+# is complete. A project agent with one of these names would override the
+# built-in (documented for `Explore`), so `ccpr check` and `ccpr init` refuse it.
+CLAUDE_CODE_BUILTIN_AGENTS = frozenset(
+    {"Explore", "Plan", "general-purpose", "claude", "statusline-setup", "claude-code-guide", "web-fetch"}
+)
+
 PermissionMode = Literal["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions", "plan", "manual"]
 
 

@@ -157,3 +157,74 @@ def test_symlinked_project_agent_source_is_refused_and_not_usable(data_root, pro
     assert [(f, field) for f, field, _ in link_issues] == [(str(link), "<file>")]
     assert "symlink" in link_issues[0][2]
     assert any("unknown agent 'mobile-dev'" in reason for _f, _field, reason in _issues(resolution))
+
+
+def _agent_issues(resolution, path):
+    return [(field, reason) for file, field, reason in _issues(resolution) if file == str(path)]
+
+
+def test_project_agent_named_like_a_shipped_agent_is_refused(data_root, project):
+    path = _write_agent(project, "dev")
+
+    resolution = resolve(data_root, project_root=project)
+
+    [(field, reason)] = _agent_issues(resolution, path)
+    assert field == "name"
+    assert "'dev'" in reason and "shipped agent" in reason
+
+
+def test_project_agent_named_orchestrator_is_refused(data_root, project):
+    path = _write_agent(project, "orchestrator")
+
+    resolution = resolve(data_root, project_root=project)
+
+    [(field, reason)] = _agent_issues(resolution, path)
+    assert field == "name"
+    assert "'orchestrator' is reserved" in reason
+
+
+@pytest.mark.parametrize("name", ["general-purpose", "claude", "statusline-setup", "claude-code-guide", "web-fetch"])
+def test_project_agent_named_like_a_builtin_is_refused(data_root, project, name):
+    path = _write_agent(project, name)
+
+    resolution = resolve(data_root, project_root=project)
+
+    [(field, reason)] = _agent_issues(resolution, path)
+    assert field == "name"
+    assert f"{name!r}" in reason and "Claude Code built-in" in reason
+
+
+@pytest.mark.parametrize("name", ["Explore", "Plan"])
+def test_builtin_names_with_capital_letters_are_refused_by_the_name_rule(data_root, project, name):
+    path = _write_agent(project, name)
+
+    resolution = resolve(data_root, project_root=project)
+
+    [(field, reason)] = _agent_issues(resolution, path)
+    assert field == "name"
+    assert f"{name!r}" in reason and "lowercase letters, digits and single hyphens" in reason
+
+
+@pytest.mark.parametrize("name", ["Mobile-Dev", "mobile_dev", "mobile--dev", "-mobile", "mobile-"])
+def test_project_agent_name_must_be_a_kebab_case_id(data_root, project, name):
+    path = _write_agent(project, name)
+
+    resolution = resolve(data_root, project_root=project)
+
+    [(field, reason)] = _agent_issues(resolution, path)
+    assert field == "name"
+    assert "lowercase letters, digits and single hyphens" in reason
+
+
+def test_builtin_names_constant_holds_the_documented_list():
+    from ccpr.schema.agent import CLAUDE_CODE_BUILTIN_AGENTS
+
+    assert CLAUDE_CODE_BUILTIN_AGENTS == {
+        "Explore",
+        "Plan",
+        "general-purpose",
+        "claude",
+        "statusline-setup",
+        "claude-code-guide",
+        "web-fetch",
+    }
