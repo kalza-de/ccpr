@@ -880,7 +880,7 @@ ccpr gate [--run <run-id>] [--json]
 Evaluates the due gate: the phase's exit criteria or, after the last phase, the
 definition of done. Machine-checkable criteria (artifacts, `command`,
 `workitems`, `inbox`, `sprint-branch`, `unchanged`, `read-only`, `landed`) run once, except the implicit `landed` of a definition of done: it is checked before the
-`command` criteria and again after them. `review` and `manual` criteria are `pending`, each with its judge.
+`command` criteria and again after them. A `command` criterion of the definition of done can be skipped when `skip_unchanged_commands` is set (see below). `review` and `manual` criteria are `pending`, each with its judge.
 
 | Flag | Meaning |
 | --- | --- |
