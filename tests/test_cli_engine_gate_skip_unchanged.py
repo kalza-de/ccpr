@@ -149,3 +149,33 @@ def test_the_switch_off_run_never_skips(tmp_path, args):
     assert runs_so_far() == 2
     assert "command_passes" not in (root / ".ccpr-state" / "runs" / f"{run_id}.md").read_text(encoding="utf-8")
     assert "command_passes" not in report
+
+
+def test_a_failed_full_run_drops_the_record_so_the_next_gate_runs_the_command(tmp_path):
+    flag = tmp_path / "fail.flag"
+    log = tmp_path / "tests-ran.log"
+    script = tmp_path / "count.sh"
+    script.write_text(f"#!/bin/sh\necho ran >> '{log}'\n[ ! -e '{flag}' ]\n", encoding="utf-8")
+    script.chmod(0o755)
+    root = worktree_project(tmp_path, setup=None, tests=str(script))
+    data = ccpr_data_dir(root)
+    (data / "recipes" / "skipper.md").write_text(RECIPE, encoding="utf-8")
+    (data / "phases" / "buildit").mkdir()
+    (data / "phases" / "buildit" / "manifest.md").write_text(PHASE, encoding="utf-8")
+    (data / "phases" / "buildit" / "do-it.md").write_text(STEP, encoding="utf-8")
+    config = root / "ccpr.config.yml"
+    config.write_text(config.read_text(encoding="utf-8") + "skip_unchanged_commands:\n  - tests\n", encoding="utf-8")
+    commit_all(root, "switch skipping on")
+    _at_the_dod(root)
+    flag.write_text("", encoding="utf-8")
+
+    failed = run_ccpr(root, "gate", "--full", "--json")
+    flag.unlink()
+    result = run_ccpr(root, "gate", "--json")
+
+    assert failed.returncode != 0
+    assert result.returncode == 0, result.stdout + result.stderr
+    _report, criterion = _dod_criterion(result)
+    assert criterion["status"] == "pass"
+    assert not criterion["detail"].startswith("skipped")
+    assert len(log.read_text(encoding="utf-8").splitlines()) == 3

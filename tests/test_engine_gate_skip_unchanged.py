@@ -81,7 +81,8 @@ def _record_pass(project, run_id, command_line, *, name="tests"):
     """Record a pass of `name` on the run's worktree as it is now, as a passed build gate would."""
     tree_path = _worktree(project, run_id)
     record = commandskip.pass_record(tree_path, command_line, commandskip.tree_before(tree_path), "build", 2)
-    return runs.update(project, run_id, "test", command_passes={name: record}), record
+    earlier = runs.load_run(project, run_id).command_passes
+    return runs.update(project, run_id, "test", command_passes={**earlier, name: record}), record
 
 
 def _dod_run(project, command_line, *, record=True):
@@ -373,3 +374,85 @@ def test_the_dod_takes_no_tree_for_recording(project, counter, monkeypatch):
 
     assert runs_so_far() == 1
     assert taken == []
+
+
+def _failing_gate(project, resolution, config, run_id):
+    return gate.record(gate.evaluate(resolution, project, run_id, config), config)
+
+
+def test_a_failed_command_drops_only_its_own_record(project, counter):
+    command_line, _runs_so_far = counter
+    resolution = _resolution(exit=(TESTS, LINT))
+    state = runs.start(resolution, "pb", project)
+    _state, _tests_pass = _record_pass(project, state.run, command_line)
+    _state, lint_pass = _record_pass(project, state.run, "true", name="lint")
+    config = _config("false", skip=["tests", "lint"], lint="true")
+
+    report = _failing_gate(project, resolution, config, state.run)
+
+    assert report.verdict == "failed"
+    assert runs.load_run(project, state.run).command_passes == {"lint": lint_pass}
+
+
+def test_a_failing_gate_whose_command_passed_keeps_its_record(project, counter):
+    command_line, _runs_so_far = counter
+    resolution = _resolution(exit=(TESTS, DOCS))
+    state = runs.start(resolution, "pb", project)
+    _state, _record = _record_pass(project, state.run, command_line)
+    config = _config(command_line, skip=["tests"], docs="false")
+
+    report = _failing_gate(project, resolution, config, state.run)
+
+    assert report.verdict == "failed"
+    assert "tests" in runs.load_run(project, state.run).command_passes
+
+
+def test_the_field_leaves_the_run_file_when_the_last_record_is_dropped(project, counter):
+    command_line, _runs_so_far = counter
+    resolution = _resolution()
+    state = runs.start(resolution, "pb", project)
+    _state, _record = _record_pass(project, state.run, command_line)
+    assert "command_passes" in _run_file(project, state.run)
+
+    _failing_gate(project, resolution, _config("false"), state.run)
+
+    assert runs.load_run(project, state.run).command_passes == {}
+    assert "command_passes" not in _run_file(project, state.run)
+
+
+def test_a_failed_phase_gate_drops_the_record_of_its_failed_command(project, counter):
+    command_line, _runs_so_far = counter
+    resolution = _resolution()
+    state = runs.start(resolution, "pb", project)
+    _state, _record = _record_pass(project, state.run, command_line)
+
+    report = _failing_gate(project, resolution, _config("false"), state.run)
+
+    assert report.scope == "phase"
+    assert runs.load_run(project, state.run).command_passes == {}
+
+
+def test_a_failed_dod_command_drops_its_record(project, counter):
+    resolution, state, _recorded = _dod_run(project, "an older command line")
+    config = _config("false")
+
+    report, criterion = _dod(resolution, project, state, config)
+    assert (report.scope, criterion.status) == ("dod", "fail")
+    gate.record(gate.evaluate(resolution, project, state.run, config), config)
+
+    assert runs.load_run(project, state.run).command_passes == {}
+
+
+def test_a_command_not_run_because_landed_failed_keeps_its_record(project, counter):
+    command_line, _runs_so_far = counter
+    resolution, state, _recorded = _dod_run(project, command_line)
+    _commit_in_worktree(project, state.run, "src.py", "x = 1\n")
+    (project / "stray.txt").write_text("stray\n")
+    commit_all(project, "main moved")
+    config = _config(command_line)
+
+    report = gate.record(gate.evaluate(resolution, project, state.run, config), config)
+
+    assert report.verdict == "failed"
+    assert report.criteria[0].id == "landed"
+    assert "tests" in runs.load_run(project, state.run).command_passes

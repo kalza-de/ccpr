@@ -1142,6 +1142,7 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
     implicit = _implicit_criterion_id(scope, entry, run_state)
     results = []
     candidates = {}
+    listed = {}
     landed = None
     if implicit == _LANDED_ID:
         landed = _evaluate_landed(_LANDED_ID, project_root, run_state)
@@ -1155,6 +1156,8 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
             if skipped is not None:
                 results.append(skipped)
                 continue
+            if _listed_for_skipping(criterion, config):
+                listed[criterion_id] = criterion.run
             candidate = _candidate_pass(criterion, scope, run_state, project_root, config)
             if candidate is not None:
                 candidates[criterion_id] = candidate
@@ -1179,7 +1182,7 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
         results.append(_evaluate_read_only(run_state, project_root))
     elif implicit == _DEFAULT_UNCHANGED_ID:
         results.append(_evaluate_default_unchanged(run_state, entry, project_root))
-    return results, candidates
+    return results, candidates, listed
 
 
 def _compute_verdict(criteria):
@@ -1214,6 +1217,8 @@ class Evaluation:
     report: GateReport
     # criterion id -> (command name, CommandPass) of each listed command criterion of a phase gate, taken before it ran
     command_candidates: dict = field(default_factory=dict)
+    # criterion id -> command name of each listed command criterion that was run (not skipped) at either scope
+    listed_commands: dict = field(default_factory=dict)
 
 
 def evaluate(resolution, project_root, run_id, config, *, force_full=False):
@@ -1223,7 +1228,7 @@ def evaluate(resolution, project_root, run_id, config, *, force_full=False):
     (`skip_unchanged_commands`).
     """
     resolved, run_state, scope, entry = _scope(resolution, project_root, run_id)
-    criteria, candidates = _run_criteria(
+    criteria, candidates, listed = _run_criteria(
         resolution, resolved, run_state, scope, entry, project_root, config, force_full
     )
     report = GateReport(
@@ -1235,7 +1240,7 @@ def evaluate(resolution, project_root, run_id, config, *, force_full=False):
         verdict=_compute_verdict(criteria),
         inbox=_inbox_counts(project_root),
     )
-    return Evaluation(resolution, project_root, run_state, scope, criteria, report, candidates)
+    return Evaluation(resolution, project_root, run_state, scope, criteria, report, candidates, listed)
 
 
 @dataclass
@@ -1291,8 +1296,10 @@ def _gate_decision(run_state, scope, attempt):
     )
 
 
-def _record_failure(project_root, run_id, run_state, scope, attempt, last_gate):
+def _record_failure(project_root, run_id, run_state, scope, attempt, last_gate, command_passes=None):
+    """Record a failed gate; `command_passes`, if given, replaces the run's record of passed commands."""
     detail = f"phase: {run_state.phase}\nattempt: {attempt}"
+    recorded = {} if command_passes is None else {"command_passes": command_passes}
     if attempt >= FAILURE_STREAK_FOR_DECISION:
         decision = _gate_decision(run_state, scope, attempt)
         runs.update(
@@ -1303,9 +1310,10 @@ def _record_failure(project_root, run_id, run_state, scope, attempt, last_gate):
             last_gate=last_gate,
             gate_attempts=attempt,
             decisions=[*run_state.decisions, decision],
+            **recorded,
         )
     else:
-        runs.update(project_root, run_id, "gate-fail", detail, last_gate=last_gate, gate_attempts=attempt)
+        runs.update(project_root, run_id, "gate-fail", detail, last_gate=last_gate, gate_attempts=attempt, **recorded)
 
 
 def _dod_close_note(project_root, run_id, conditions):
@@ -1440,6 +1448,18 @@ def _passed_commands(evaluation):
     return {**evaluation.run_state.command_passes, **added} if added else None
 
 
+def _surviving_commands(evaluation, final_criteria):
+    """The run's `command_passes` without the commands that failed in this evaluation, so that a seen failure is
+    never overruled by an older pass; `None` when no recorded command failed.
+    """
+    failed = {c.id for c in final_criteria if c.status in ("fail", "error")}
+    dropped = {evaluation.listed_commands[i] for i in failed if i in evaluation.listed_commands}
+    recorded = evaluation.run_state.command_passes
+    if not dropped & recorded.keys():
+        return None
+    return {name: kept for name, kept in recorded.items() if name not in dropped}
+
+
 def record(evaluation, config, judgements=None):
     """Act on `evaluation`: merge `judgements` (`{criterion_id: (passed, note)}`)
     into the criteria it reports `pending`, then advance the run or record the
@@ -1485,7 +1505,9 @@ def record(evaluation, config, judgements=None):
             command_passes=_passed_commands(evaluation),
         )
     else:
-        _record_failure(project_root, run_id, run_state, scope, attempt, last_gate)
+        _record_failure(
+            project_root, run_id, run_state, scope, attempt, last_gate, _surviving_commands(evaluation, final_criteria)
+        )
 
     return dataclasses.replace(
         evaluation.report,
