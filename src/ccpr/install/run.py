@@ -7,8 +7,9 @@ interactive recipe. This must be safe to run non-interactively on
 every clone and in CI, and idempotent (a second run changes nothing).
 
 Before anything is written, entries of the submodule installation are
-detected (`ccpr.install.legacy`) and an existing `ccpr.config.yml` is checked
-with `load_config`; any finding aborts with exit 1.
+detected (`ccpr.install.legacy`), an existing `ccpr.config.yml` is checked
+with `load_config` and the project's own agents with `load_project_agents`;
+any finding aborts with exit 1.
 
 Exit codes: 0 = ok, 1 = a setup step, the legacy detection, the config check or the final self-test failed,
 2 = usage error (the project root couldn't be determined: no such directory,
@@ -32,7 +33,7 @@ from ccpr.install.self_test import REGISTRY_MISSING_REASON, self_test
 from ccpr import saferead
 from ccpr.paths import UnsafeStatePathError
 from ccpr.readrules import read_rules_for_root
-from ccpr.resolver import load_config
+from ccpr.resolver import load_config, load_project_agents
 from ccpr.schema.check import CONFIG_FILENAME
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry
@@ -98,6 +99,12 @@ CONFIG_NOT_WRITTEN_HINT = (
 )
 
 
+AGENTS_NOT_WRITTEN_HINT = (
+    "nothing was written except a git init accepted in this run; repair the files in .ccpr-custom/agents "
+    "and run ccpr init again"
+)
+
+
 def _unreadable_project_file(project_root, messages, exc):
     return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[f"cannot read a project file: {exc}"])
 
@@ -105,6 +112,12 @@ def _unreadable_project_file(project_root, messages, exc):
 def _config_errors(project_root):
     """One line per issue of an existing `ccpr.config.yml`; an absent config has none."""
     return [f"invalid {CONFIG_FILENAME}: {issue.format()}" for issue in load_config(project_root).issues]
+
+
+def _project_agent_errors(data_root, project_root):
+    """One line per issue of the project's own agents (`.ccpr-custom/agents/`); none without them."""
+    _agents, issues = load_project_agents(data_root, project_root)
+    return [f"invalid own agent: {issue.format()}" for issue in issues]
 
 
 def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isatty):
@@ -127,6 +140,10 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
     config_errors = _config_errors(project_root)
     if config_errors:
         return InitOutcome(EXIT_FAILURE, project_root, errors=[*config_errors, CONFIG_NOT_WRITTEN_HINT])
+
+    agent_errors = _project_agent_errors(data_root, project_root)
+    if agent_errors:
+        return InitOutcome(EXIT_FAILURE, project_root, errors=[*agent_errors, AGENTS_NOT_WRITTEN_HINT])
 
     registry, registry_error = _load_registry(data_root)
     if registry_error is not None:
