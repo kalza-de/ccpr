@@ -171,6 +171,20 @@ def test_annotated_string_gets_max_length():
     assert schema["properties"]["text"] == {"type": "string", "maxLength": 5}
 
 
+def test_annotated_int_gets_minimum():
+    from typing import Annotated
+
+    from ccpr.schema.jsonschema_gen import Minimum
+
+    @dataclass
+    class WithMinimum:
+        count: Annotated[int, Minimum(5)]
+
+    schema = generate_schema(WithMinimum)
+
+    assert schema["properties"]["count"] == {"type": "integer", "minimum": 5}
+
+
 def test_inbox_summary_documents_the_filing_limit():
     from ccpr.schema.inbox import SUMMARY_MAX_LENGTH, InboxEntry
 

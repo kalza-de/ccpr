@@ -12,9 +12,9 @@ comment on a field's declaration line becomes that property's
 `description`. Editing either changes the generated schemas.
 
 A constraint with no Python type equivalent (e.g. a non-empty array)
-is attached with `typing.Annotated[list[X], MinItems(n)]` or
-`typing.Annotated[str, MaxLength(n)]` (markers in
-`ccpr.schema.jsonschema_annotations`). `_dataclass_schema()` resolves
+is attached with `typing.Annotated[list[X], MinItems(n)]`,
+`typing.Annotated[str, MaxLength(n)]` or `typing.Annotated[int, Minimum(n)]`
+(markers in `ccpr.schema.jsonschema_annotations`). `_dataclass_schema()` resolves
 hints with `include_extras=True`; the runtime loader does not, so the
 metadata affects only the generated schema, never loading.
 """
@@ -29,7 +29,7 @@ import typing
 from .agent import Agent
 from .config import ProjectConfig
 from .inbox import InboxEntry
-from .jsonschema_annotations import MaxLength, MinItems
+from .jsonschema_annotations import MaxLength, MinItems, Minimum
 from .phase import PhaseManifest
 from .recipe import Recipe
 from .regulatory import RegulatoryPack
@@ -123,6 +123,8 @@ def _json_type_for(tp, definitions):
                 schema["minItems"] = meta.value
             elif isinstance(meta, MaxLength):
                 schema["maxLength"] = meta.value
+            elif isinstance(meta, Minimum):
+                schema["minimum"] = meta.value
         return schema
 
     origin = typing.get_origin(tp)

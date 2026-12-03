@@ -27,3 +27,14 @@ class MaxLength:
     """
 
     value: int
+
+
+@dataclass(frozen=True)
+class Minimum:
+    """`typing.Annotated[int, Minimum(n)]` -- the generated integer
+    schema for that field gets `minimum: n`. Schema-only: the runtime
+    loader does not enforce it, so a check for the same bound lives where
+    the document is loaded.
+    """
+
+    value: int
