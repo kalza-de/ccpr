@@ -16,13 +16,36 @@
 
 # ccpr
 
-ccpr makes Claude Code follow a fixed process instead of improvising. A recipe (a bugfix, a planned change, a full software project) defines phases, a team of subagents per phase, reviews, exit gates and a definition of done, and a deterministic engine tells Claude the next step from a state file that lives in your git history.
+ccpr makes Claude Code follow a fixed process instead of improvising.
 
 It is for developers and small teams who let Claude Code build or change real projects and want a reviewed, repeatable process.
 
-Pre-1.0 (0.x): command output and file formats can still change between releases. `software-project` runs from discovery through QA; shipping is the separate `release` recipe, and operations after a release are not built.
+Pre-1.0: command output and file formats can still change between releases. `software-project` runs from discovery through QA; shipping is the separate `release` recipe, and operations after a release are not built.
 
 You talk to Claude in natural language; a small `ccpr` CLI exists for setup and as an escape hatch. Documentation: the [handbook](docs/handbook/README.md) (storage, commands, one guide per recipe), the [concept](docs/concept.md) and the [design decisions](docs/adr/README.md).
+
+## Why ccpr
+
+You let Claude Code work on a project that someone has to maintain. Your
+`CLAUDE.md` says: test first, get a review, stay in scope. Most of the time
+that is what happens. When it is not, you find out in the diff, or later. The
+session that wrote the code is also the one that says it is fine. And a few
+sessions in, it is hard to tell where a job stands and what was checked and
+decided.
+
+`CLAUDE.md`, rules and skills tell Claude what you want. ccpr builds on Claude
+Code's own rules, hooks and permission rules and adds three things:
+
+- **An order.** A recipe lists the phases; the engine computes the next step
+  from the recipe and the run file, not from the conversation.
+- **Gates.** A phase ends only when its criteria hold, for example: a command
+  passes, a file exists, an agent that did not do the work has reviewed it,
+  or you confirm.
+- **A record.** The run state, every gate result and every decision you were
+  asked for are committed with your project.
+
+The process is yours: the shipped recipes are a starting point, and a project
+adds its own recipes and phases. More in the [concept](docs/concept.md).
 
 ## Getting started
 
