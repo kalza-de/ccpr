@@ -26,7 +26,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import bare_project, new_project, run_guard_case, start_run  # noqa: E402
+from helpers import add_own_agents, bare_project, new_project, run_guard_case, start_run  # noqa: E402
 
 from ccpr.engine import session  # noqa: E402
 
@@ -89,6 +89,35 @@ def test_agent_outside_the_allowed_set_is_blocked_naming_agent_allowed_set_and_p
     # real team/judge members -- not just "blocked".
     assert "debugger" in result.stderr
     assert "code-reviewer" in result.stderr
+
+
+def _project_with_own_agents(tmp_path, *team_agents, unlisted=()):
+    project = new_project(tmp_path)
+    add_own_agents(project, in_team=team_agents, unlisted=unlisted)
+    return project
+
+
+def test_project_agent_in_team_is_allowed_through_the_hook_command(tmp_path):
+    project = _project_with_own_agents(tmp_path, "mobile-dev")
+    run_state = start_run(project)
+    session.bind(project, "sess-own-allowed", run_state.run)
+
+    result = _run(_payload("sess-own-allowed", subagent_type="mobile-dev"), project_dir=project)
+
+    assert result.returncode == 0, result.stderr
+    assert "'mobile-dev' is allowed" in result.stdout
+
+
+def test_unlisted_project_agent_is_blocked_through_the_hook_command(tmp_path):
+    project = _project_with_own_agents(tmp_path, "mobile-dev", unlisted=("tax-adviser",))
+    run_state = start_run(project)
+    session.bind(project, "sess-own-blocked", run_state.run)
+
+    result = _run(_payload("sess-own-blocked", subagent_type="tax-adviser"), project_dir=project)
+
+    assert result.returncode == 2
+    assert "'tax-adviser' is not allowed" in result.stderr
+    assert "mobile-dev" in result.stderr
 
 
 def test_broken_input_fails_closed_with_exit_two():

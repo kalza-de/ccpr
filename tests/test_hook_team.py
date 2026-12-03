@@ -12,9 +12,11 @@ from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent / "hooks"))
 from _engine_test_helpers import init_repo  # noqa: E402
+from helpers import add_own_agents, new_project, start_run  # noqa: E402
 
-from ccpr.engine import flow, gitops
+from ccpr.engine import flow, gitops, session
 from ccpr.hooks.team import CORE_PACK, allowed_agents, decide
 from ccpr.schema.agent import CLAUDE_CODE_BUILTIN_AGENTS
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Source
@@ -254,3 +256,41 @@ def test_decide_allows_a_core_pack_agent_with_a_binding_to_a_missing_run_file(tm
     payload = _payload_for_stale_binding(project_root, "project-guide")
 
     assert decide(payload, data_root=data_root(), env={}).allowed
+
+
+# --- own agents (`.ccpr-custom/agents/`) reach the guard through the resolver ---
+
+
+def _bound_project_with_own_agents(tmp_path, *, in_team, unlisted):
+    project = new_project(tmp_path)
+    add_own_agents(project, in_team=in_team, unlisted=unlisted)
+    run_state = start_run(project)
+    session.bind(project, "sess-own", run_state.run)
+    return project
+
+
+def _agent_payload(project, subagent_type):
+    return {
+        "session_id": "sess-own",
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Agent",
+        "tool_input": {"subagent_type": subagent_type},
+        "cwd": str(project),
+    }
+
+
+def test_decide_allows_a_project_agent_in_the_phase_team(tmp_path):
+    project = _bound_project_with_own_agents(tmp_path, in_team=("mobile-dev",), unlisted=())
+
+    result = decide(_agent_payload(project, "mobile-dev"), data_root=data_root(), env={})
+
+    assert result.allowed, result.reason
+
+
+def test_decide_blocks_a_project_agent_not_in_the_phase_team(tmp_path):
+    project = _bound_project_with_own_agents(tmp_path, in_team=("mobile-dev",), unlisted=("tax-adviser",))
+
+    result = decide(_agent_payload(project, "tax-adviser"), data_root=data_root(), env={})
+
+    assert not result.allowed
+    assert "'tax-adviser' is not allowed" in result.reason

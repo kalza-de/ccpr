@@ -138,6 +138,20 @@ def new_project(tmp_path, name="project", *, include_dod=False):
     return project
 
 
+def add_own_agents(project_root, *, in_team=(), unlisted=()):
+    """Own agents in `.ccpr-custom/agents/`: all of `in_team` and `unlisted` as files, the
+    `in_team` ones also in the fixture phase's team."""
+    for name in (*in_team, *unlisted):
+        agent = project_root / ".ccpr-custom" / "agents" / f"{name}.md"
+        agent.parent.mkdir(parents=True, exist_ok=True)
+        agent.write_text(f"---\nname: {name}\ndescription: Own agent.\n---\nOwn prompt.\n", encoding="utf-8")
+    manifest = project_root / ".ccpr-custom" / "phases" / "impl-phase" / "manifest.md"
+    text = manifest.read_text(encoding="utf-8")
+    assert "  - senior-developer\n" in text
+    listing = "".join(f"  - {name}\n" for name in in_team)
+    manifest.write_text(text.replace("  - senior-developer\n", f"  - senior-developer\n{listing}"), encoding="utf-8")
+
+
 def bare_project(tmp_path, name="project"):
     """A real git project with no fixture recipes -- for cases that
     never get as far as resolving one (no bound run, broken input,

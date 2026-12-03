@@ -251,6 +251,38 @@ def test_context_is_baseline_only_for_an_unsafe_session_id(tmp_path):
     _assert_baseline_only(_build(project, _payload("../evil")))
 
 
+def _add_own_agent_to_the_team(project, name="mobile-dev"):
+    """An own agent `name` in the phase team; the project must resolve without errors, which
+    fails when the resolver does not load `.ccpr-custom/agents/`."""
+    agent = project / ".ccpr-custom" / "agents" / f"{name}.md"
+    agent.parent.mkdir(parents=True)
+    agent.write_text(f"---\nname: {name}\ndescription: Own agent.\n---\nOwn prompt.\n", encoding="utf-8")
+    manifest = project / ".ccpr-custom" / "phases" / "impl-phase" / "manifest.md"
+    text = manifest.read_text(encoding="utf-8")
+    assert "  - senior-developer\n" in text
+    manifest.write_text(text.replace("  - senior-developer\n", f"  - senior-developer\n  - {name}\n"), encoding="utf-8")
+    assert resolve(data_root(), project_root=project, config=None).errors == []
+
+
+def test_project_agent_gets_baseline_and_its_step_pointer(tmp_path):
+    project = _new_project(tmp_path, steps=(("draft", "mobile-dev"),))
+    _add_own_agent_to_the_team(project)
+    _start_bound_run(project)
+
+    additional = _additional_context(_build(project, _payload(agent_type="mobile-dev")))
+
+    assert additional.splitlines()[: len(ALWAYS_LINES)] == ALWAYS_LINES
+    assert "Project recipe step draft (mobile-dev), from .ccpr-custom/phases/impl-phase/draft.md:" in additional
+
+
+def test_project_agent_without_a_step_gets_baseline_only(tmp_path):
+    project = _new_project(tmp_path)
+    _add_own_agent_to_the_team(project)
+    _start_bound_run(project)
+
+    _assert_baseline_only(_build(project, _payload(agent_type="mobile-dev")))
+
+
 def test_parallel_steps_are_narrowed_to_the_spawned_agents_type(tmp_path):
     project = _new_project(tmp_path, steps=(("write", "senior-developer"), ("triage", "debugger")), parallel=True)
     _start_bound_run(project)
