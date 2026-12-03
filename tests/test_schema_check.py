@@ -178,3 +178,28 @@ def test_discover_default_files_on_a_repo_with_no_content_yet_is_empty(tmp_path)
     found = discover_default_files(tmp_path)
 
     assert found == []
+
+
+def test_a_file_in_a_regulatory_dir_is_checked_as_a_regulatory_pack(tmp_path):
+    valid = tmp_path / "regulatory" / "nis2.md"
+    invalid = tmp_path / "regulatory" / "gobd.md"
+    valid.parent.mkdir()
+    valid.write_text(
+        "---\nid: nis2\ntitle: Pack\ncriteria:\n  - tags: [security]\n    criterion:\n"
+        "      type: manual\n      check: audit trail\n---\n# Pack\n"
+    )
+    invalid.write_text("---\nid: gobd\ntitle: Pack\n---\n# Pack\n")
+
+    assert derive_kind(valid) == "regulatory-pack"
+    assert check_file(valid) == []
+    assert [issue.field for issue in check_file(invalid)] == ["criteria"]
+
+
+def test_a_regulatory_pack_that_is_a_symlink_is_reported(tmp_path):
+    target = tmp_path / "elsewhere.md"
+    target.write_text("---\nid: nis2\ntitle: Pack\ncriteria: []\n---\n# Pack\n")
+    link = tmp_path / "regulatory" / "nis2.md"
+    link.parent.mkdir()
+    link.symlink_to(target)
+
+    assert check_file(link) != []

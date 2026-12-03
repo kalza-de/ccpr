@@ -5,6 +5,8 @@ File-kind derivation rule (location/name based):
 - `ccpr.config.yml` (by filename, anywhere) -> project config.
 - `<...>/recipes/<name>.md` (direct child of a `recipes/` dir) -> recipe.
 - `<...>/agents/<name>.md` (direct child of an `agents/` dir) -> agent.
+- `<...>/regulatory/<name>.md` (direct child of a `regulatory/` dir) -> regulatory pack
+  (schema only; the cross-file rules run in `ccpr check` without a path).
 - `<...>/phases/<phase-id>/manifest.md` -> phase manifest.
 - `<...>/phases/<phase-id>/<anything-else>.md` -> step file.
 - `<...>/.ccpr-state/runs/<run-id>.md` -> run state.
@@ -26,6 +28,7 @@ from .config import ProjectConfig
 from .inbox import InboxEntry
 from .phase import PhaseManifest
 from .recipe import Recipe
+from .regulatory import RegulatoryPack
 from .run import RunState
 from .sections import QUESTIONS_HEADING, section_entries
 from .workitem import MilestonesFile, SprintsFile, dependency_problems
@@ -59,6 +62,8 @@ def derive_kind(path):
         return "recipe"
     if path.parent.name == "agents":
         return "agent"
+    if path.parent.name == "regulatory":
+        return "regulatory-pack"
     if path.parent.parent.name == "phases":
         return "phase-manifest" if path.name == "manifest.md" else "step"
     if path.parent.name == "runs" and path.parent.parent.name == ".ccpr-state":
@@ -80,6 +85,8 @@ _LOADERS = {
     "phase-manifest": lambda path: document.load_markdown_document(path, PhaseManifest),
     "step": document.load_step_document,
     "agent": document.load_agent_document,
+    # no_follow_symlink: a project pack is read by the gate the same way.
+    "regulatory-pack": lambda path: document.load_markdown_document(path, RegulatoryPack, no_follow_symlink=True),
     "config": lambda path: document.load_yaml_document(path, ProjectConfig),
     # no_follow_symlink: a run/inbox file can be a leaf symlink delivered by a hostile merge.
     "run": lambda path: document.load_markdown_document(path, RunState, no_follow_symlink=True),
