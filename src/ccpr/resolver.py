@@ -286,7 +286,7 @@ def load_project_agents(data_root, project_root):
         return agents, issues
 
     for path in sorted(agents_dir.glob("*.md")):
-        result = document.load_agent_document(path)
+        result = document.load_agent_document(path, no_follow_symlink=True)
         issues.extend(result.issues)
         if result.ok:
             agents[result.document.name] = result.document

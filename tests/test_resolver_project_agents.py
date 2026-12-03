@@ -141,3 +141,19 @@ def test_unknown_judge_stays_an_unknown_agent_not_a_project_agent(data_root, pro
     resolution = resolve(data_root, project_root=project)
 
     assert _judge_reason_for(resolution, "gate_by") == ["unknown agent 'ghost'"]
+
+
+def test_symlinked_project_agent_source_is_refused_and_not_usable(data_root, project, tmp_path):
+    real = tmp_path / "elsewhere.md"
+    real.write_text(AGENT_TEXT.format(name="mobile-dev", extra=""), encoding="utf-8")
+    link = project / ".ccpr-custom" / "agents" / "mobile-dev.md"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(real)
+    _write_recipe_using(project, "mobile-dev")
+
+    resolution = resolve(data_root, project_root=project)
+
+    link_issues = [(f, field, reason) for f, field, reason in _issues(resolution) if f == str(link)]
+    assert [(f, field) for f, field, _ in link_issues] == [(str(link), "<file>")]
+    assert "symlink" in link_issues[0][2]
+    assert any("unknown agent 'mobile-dev'" in reason for _f, _field, reason in _issues(resolution))

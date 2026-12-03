@@ -203,9 +203,10 @@ def load_yaml_document(path, cls, *, no_follow_symlink=False, precheck=None):
     return LoadResult(instance if not issues else None, None, issues)
 
 
-def load_agent_document(path):
-    """Load an agent definition, also enforcing name == filename stem."""
-    result = load_markdown_document(path, Agent)
+def load_agent_document(path, *, no_follow_symlink=False):
+    """Load an agent definition, also enforcing name == filename stem.
+    `no_follow_symlink`: see `load_markdown_document()`."""
+    result = load_markdown_document(path, Agent, no_follow_symlink=no_follow_symlink)
     if result.ok and result.document.name != path.stem:
         issue = Issue(
             str(path),
