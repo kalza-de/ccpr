@@ -27,6 +27,7 @@ from ccpr.commands import (
     workitem_cmd,
 )
 from ccpr.engine import gitops
+from ccpr.engine.gate import check_project_regulatory_packs
 from ccpr.hooks import entrypoints as hook_entrypoints
 from ccpr.hooks.context import CONSTITUTION_PATH, malformed_constitution_lines
 from ccpr.install.run import run_init
@@ -291,6 +292,9 @@ def _run_check(argv):
         # parent, duplicate milestone or id after a bad merge); the dedup
         # above collapses the re-parsed structural issues.
         for issue in load_work_items(work_item_project_root).issues:
+            _print_issue(issue)
+
+        for issue in check_project_regulatory_packs(data_root(), work_item_project_root):
             _print_issue(issue)
 
         resolver_errors, resolver_warnings = _resolver_issues(work_item_project_root)

@@ -39,7 +39,7 @@ from ..schema.criteria import (
     UnchangedCriterion,
     WorkItemsCriterion,
 )
-from ..resolver import shipped_agent_names
+from ..resolver import LOCAL_SOURCE_DIR, shipped_agent_names
 from ..schema.document import Issue
 from ..schema.frontmatter import FrontmatterError, extract_frontmatter
 from ..schema.recipe import ID_PATTERN
@@ -1040,23 +1040,49 @@ def _clash_issue(project_path, shipped_path):
     )
 
 
-def _load_pack_file(path, stem, *, project_agent_names=None):
-    """The `RegulatoryPack` in `path`, or raise `UnknownRegulatoryPackError`
-    carrying every problem with the file path. `project_agent_names` is set
-    only for a project pack: its review judges must be among them, and the
-    file is never read through a symlink.
+def _pack_file_problems(path, stem, *, project_agent_names=None):
+    """`(pack, issues)` for the pack file `path`; `pack` is None when it has
+    issues. `project_agent_names` is set only for a project pack: its review
+    judges must be among them, and the file is never read through a symlink.
     """
     is_project = project_agent_names is not None
     result = document.load_markdown_document(path, RegulatoryPack, no_follow_symlink=is_project)
-    issues = list(result.issues)
-    if result.ok:
-        issues = _pack_id_issues(path, stem, result.document)
-        if is_project:
-            issues += _pack_judge_issues(path, result.document, project_agent_names)
+    if not result.ok:
+        return None, list(result.issues)
+    issues = _pack_id_issues(path, stem, result.document)
+    if is_project:
+        issues += _pack_judge_issues(path, result.document, project_agent_names)
+    return (None if issues else result.document), issues
+
+
+def _load_pack_file(path, stem, *, project_agent_names=None):
+    """The `RegulatoryPack` in `path`, or raise `UnknownRegulatoryPackError`
+    carrying every problem with the file path.
+    """
+    pack, issues = _pack_file_problems(path, stem, project_agent_names=project_agent_names)
     if issues:
         details = "; ".join(issue.format() for issue in issues)
         raise UnknownRegulatoryPackError(f"regulatory pack {stem!r} is invalid: {details}")
-    return result.document
+    return pack
+
+
+def check_project_regulatory_packs(data_root, project_root):
+    """`Issue`s of every `<project>/.ccpr-custom/regulatory/*.md`, sorted by
+    file, whether or not `ccpr.config.yml` names it: the rules of
+    `load_regulatory_pack()` for a project pack (schema, id equal to the file
+    name, no shipped pack of that name, review judges among the shipped agents).
+    """
+    pack_dir = Path(project_root) / LOCAL_SOURCE_DIR / "regulatory"
+    if not pack_dir.is_dir():
+        return []
+    agent_names = shipped_agent_names(data_root)
+    issues = []
+    for path in sorted(pack_dir.glob("*.md")):
+        shipped_path = _pack_path(data_root, path.stem)
+        if shipped_path.is_file():
+            issues.append(_clash_issue(path, shipped_path))
+        issues.extend(_pack_file_problems(path, path.stem, project_agent_names=agent_names)[1])
+    return issues
 
 
 def load_regulatory_pack(data_root, pack_name, custom_root=None):
