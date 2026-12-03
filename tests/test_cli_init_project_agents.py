@@ -79,6 +79,19 @@ def test_init_names_the_way_out_of_a_refused_project_agent(tmp_path):
     assert ".ccpr-custom/agents" in last_line
 
 
+def test_init_succeeds_after_the_refused_project_agent_is_repaired_as_the_message_says(tmp_path):
+    project = _project(tmp_path)
+    source = _write_agent(project, "mobile-dev", extra="permissionMode: plan\n")
+    assert _run_init(project).returncode == 1
+
+    _write_agent(project, "mobile-dev")
+    result = _run_init(project)
+
+    assert result.returncode == 0, result.stderr
+    assert (project / ".claude" / "agents" / "mobile-dev.md").read_bytes() == source.read_bytes()
+    assert "permissionMode" not in source.read_text(encoding="utf-8")
+
+
 def test_init_copies_a_valid_project_agent_and_a_second_run_changes_nothing(tmp_path):
     project = _project(tmp_path)
     source = _write_agent(project, "mobile-dev", extra="tools: Read, Write\n")
