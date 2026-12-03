@@ -45,13 +45,26 @@ from ..schema.regulatory import RegulatoryPack
 from ..schema.run import Decision, LastGate
 from ..schema.workitem import OPEN_STATES as _OPEN_WORKITEM_STATES
 from ..text_safety import sanitize_for_terminal
-from . import artifact_paths, flow, gitops, inbox, landing, legacy_outputs, readonly, runs, workitems, worktrees
+from . import (
+    artifact_paths,
+    commandskip,
+    flow,
+    gitops,
+    inbox,
+    landing,
+    legacy_outputs,
+    readonly,
+    runs,
+    workitems,
+    worktrees,
+)
 from .commandrun import DEFAULT_COMMAND_TIMEOUT_SECONDS, CommandNotRunError, run_command_line
 
 _MAX_ARTIFACT_READ_SIZE = 1024 * 1024  # 1 MiB
 _GATE_DECISION_OPTIONS = ("retry", "pass-with-conditions", "abort")
 FAILURE_STREAK_FOR_DECISION = 3
 _FULL_SHA_RE = re.compile(r"[0-9a-f]{40}\Z")
+_SHORT_SHA = 7
 
 # A trailing '#' sequence closes the heading only after whitespace (CommonMark):
 # "# C#" has text "C#", "# Auth #" has text "Auth".
@@ -1081,6 +1094,24 @@ def _not_run_after_landed(criterion_id):
     return CriterionResult(criterion_id, "command", "fail", detail=detail)
 
 
+def _skipped_command(criterion_id, criterion, scope, run_state, project_root, config):
+    """The passing result of a command criterion of the definition of done that already passed in this run on
+    the tree it would run on again (`config.skip_unchanged_commands`, `commandskip.earlier_pass`), else `None`.
+    """
+    if scope != "dod" or config is None or criterion.run not in (config.skip_unchanged_commands or ()):
+        return None
+    command_line = (config.commands or {}).get(criterion.run)  # unknown: no record has it, the command errors
+    earlier = commandskip.earlier_pass(run_state, criterion.run, command_line, _command_root(project_root, run_state))
+    if earlier is None:
+        return None
+    detail = (
+        f"skipped: `{criterion.run}` already passed on this tree in phase {earlier.phase}, "
+        f"gate attempt {earlier.attempt}, commit {earlier.commit[:_SHORT_SHA]}; "
+        "run `ccpr gate --full` to run it anyway"
+    )
+    return CriterionResult(criterion_id, "command", "pass", detail=detail)
+
+
 def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config):
     scoped = _scoped_criteria(resolution, resolved, scope, entry, config)
     fallback_judge = entry.manifest.gate_by if scope == "phase" else None
@@ -1096,6 +1127,11 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
         if landed is not None and landed.status != "pass" and isinstance(criterion, CommandCriterion):
             results.append(_not_run_after_landed(criterion_id))
             continue
+        if isinstance(criterion, CommandCriterion):
+            skipped = _skipped_command(criterion_id, criterion, scope, run_state, project_root, config)
+            if skipped is not None:
+                results.append(skipped)
+                continue
         results.append(
             _evaluate_criterion(
                 criterion_id,
