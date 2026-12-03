@@ -16,7 +16,7 @@ from pathlib import Path
 
 from ..errors import EngineError
 from ..text_safety import sanitize_for_terminal
-from . import gitops, runs, sprintrun, worktrees
+from . import gitops, readonly, runs, sprintrun, worktrees
 
 _STATE_DIR = ".ccpr-state"
 # What other runs commit on the integration branch themselves: their review report, triage note, retro and test
@@ -216,18 +216,12 @@ def _protected_reason(path, run_state, found):
     )
 
 
-def _excluded(pathspec):
-    if pathspec.startswith(":(glob)"):
-        return ":(exclude,glob)" + pathspec[len(":(glob)") :]
-    return f":(exclude){pathspec}"
-
-
 def _moved_in_code(project_root, run_range, ignore_paths=()):
     """Whether the integration branch has a change outside `.ccpr-state/` and `ignore_paths` (pathspecs)
     that the run branch lacks.
     """
     fork = gitops.run(project_root, ["merge-base", run_range.base, run_range.head])
-    ignored = [_excluded(path) for path in ignore_paths]
+    ignored = [readonly.exclude_pathspec(path) for path in ignore_paths]
     changed = gitops.run(
         project_root,
         ["diff", "--name-only", fork, run_range.base, "--", ".", f":(exclude){_STATE_DIR}", *ignored],

@@ -751,3 +751,36 @@ def _tree_of(project, files):
         blob = gitops.run(project, ["hash-object", "-w", "--stdin"], input=text)
         gitops.run(project, ["update-index", "--add", "--cacheinfo", f"100644,{blob},{name}"], env=env)
     return gitops.run(project, ["write-tree"], env=env)
+
+
+def test_changed_path_ids_excludes_a_glob_pathspec(project):
+    base = readonly.compute_baseline(project).tree
+    reviews = project / "reports" / "reviews"
+    reviews.mkdir(parents=True)
+    (reviews / "run-1-review.md").write_text("report\n")
+
+    changed = readonly.changed_path_ids(project, base, ["."], excluding=[":(glob)reports/reviews/*-review.md"])
+
+    assert changed == {}
+
+
+def test_changed_path_ids_still_counts_a_path_next_to_the_glob(project):
+    base = readonly.compute_baseline(project).tree
+    reviews = project / "reports" / "reviews"
+    reviews.mkdir(parents=True)
+    (reviews / "run-1-review.md").write_text("report\n")
+    (reviews / "notes.md").write_text("notes\n")
+
+    changed = readonly.changed_path_ids(project, base, ["."], excluding=[":(glob)reports/reviews/*-review.md"])
+
+    assert list(changed) == ["reports/reviews/notes.md"]
+
+
+def test_changed_path_ids_excludes_a_plain_path(project):
+    base = readonly.compute_baseline(project).tree
+    (project / "scratch.txt").write_text("x\n")
+    (project / "kept.txt").write_text("y\n")
+
+    changed = readonly.changed_path_ids(project, base, ["."], excluding=["scratch.txt"])
+
+    assert list(changed) == ["kept.txt"]

@@ -177,6 +177,13 @@ _NO_BLOB = "0" * 40
 DEFAULT_UNCHANGED_PATHS = (".ccpr-custom/", "ccpr.config.yml", ".claude/rules/constitution.md")
 
 
+def exclude_pathspec(pathspec):
+    """The git exclude form of `pathspec`: a `:(glob)` pathspec keeps its glob matching."""
+    if pathspec.startswith(":(glob)"):
+        return ":(exclude,glob)" + pathspec[len(":(glob)") :]
+    return f":(exclude){pathspec}"
+
+
 def changed_path_ids(project_root, base, paths, *, excluding=(), merged_from=None):
     """`{path: content id}` for the paths under the pathspecs `paths` whose content in the working
     tree differs from `base` (a commit or tree hash): modified, deleted, and new untracked files,
@@ -191,7 +198,7 @@ def changed_path_ids(project_root, base, paths, *, excluding=(), merged_from=Non
     ignored files stay invisible.
     """
     working_tree = _content_tree_hash(project_root, paths)
-    exclusions = [":(exclude)" + d for d in (*_EXCLUDED_DIRS, *excluding)]
+    exclusions = [exclude_pathspec(d) for d in (*_EXCLUDED_DIRS, *excluding)]
 
     def differing_from(tree):
         fields = gitops.run_nul(
