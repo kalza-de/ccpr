@@ -3418,8 +3418,9 @@ def test_unchanged_criterion_in_the_dod_is_measured_from_the_run_base(project):
 
 
 def _default_unchanged_run(project, *, team=("senior-developer",), read_only=False, may_change=None):
-    (project / ".ccpr-custom").mkdir()
+    (project / ".ccpr-custom" / "agents").mkdir(parents=True)
     (project / ".ccpr-custom" / "recipe.md").write_text("recipe\n")
+    (project / ".ccpr-custom" / "agents" / "mobile-dev.md").write_text("own agent\n")
     (project / ".claude" / "rules").mkdir(parents=True)
     (project / ".claude" / "rules" / "one.md").write_text("one\n")
     (project / ".claude" / "rules" / "constitution.md").write_text("constitution\n")
@@ -3455,6 +3456,17 @@ def test_a_phase_with_subagents_fails_the_default_check_when_a_protected_path_ch
     target = project / relative_path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("changed\n")
+
+    result = _default_result(resolution, project, state.run)
+
+    assert result.status == "fail"
+    assert relative_path in result.detail
+
+
+@pytest.mark.parametrize("relative_path", [".ccpr-custom/agents/mobile-dev.md", ".ccpr-custom/agents/new-agent.md"])
+def test_unchanged_fails_on_a_new_or_edited_project_agent_source(project, relative_path):
+    resolution, state = _default_unchanged_run(project)
+    (project / relative_path).write_text("changed\n")
 
     result = _default_result(resolution, project, state.run)
 
