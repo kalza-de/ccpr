@@ -229,9 +229,24 @@ model or system prompt, an own agent can.
   `Plan`, `general-purpose`, `claude`, `statusline-setup`,
   `claude-code-guide` and `web-fetch`.
 - **Frontmatter.** `permissionMode` and `hooks` are refused. `tools`,
-  `model`, `mcpServers` (by name only: the schema has no inline server
-  mapping) and the other shipped fields are allowed; a field the schema does
-  not know is refused. A symlinked source is refused.
+  `model`, `autoCompactWindow` (an integer of at least 100000; a smaller
+  value or a non-integer such as `200k` is refused with file and field),
+  `mcpServers` (by name only) and the other shipped fields are allowed; a
+  field the schema does not know is refused. A symlinked source is refused.
+- **MCP servers.** An inline `mcpServers` mapping (a server with its own start
+  command inside the agent file) is refused. Define the server in the
+  project's `.mcp.json` and name it in the agent's `mcpServers` list:
+
+  ```
+  {"mcpServers": {"xcode": {"command": "invented-mcp-server", "args": []}}}
+  ```
+
+  and in `.ccpr-custom/agents/<name>.md`:
+
+  ```
+  mcpServers:
+    - xcode
+  ```
 - **Never a judge.** An own agent may be a team member or a step's agent. It may not be a phase's `gate_by`, the `by` of a
   `review` criterion (in an exit criterion or the recipe's `dod`) or a
   regulatory pack's judge: judging stays with shipped agents.
