@@ -294,3 +294,96 @@ def test_a_sync_killed_while_copying_an_agent_leaves_no_partial_file_and_a_rerun
     assert sorted(result.created) == [".claude/agents/agent-one.md", ".claude/agents/agent-two.md"]
     for src in (ccpr_root / "agents").glob("*.md"):
         assert (_dest_agents_dir(project_root) / src.name).read_bytes() == src.read_bytes()
+
+
+def _write_project_agent(project_root, name, text=None):
+    path = project_root / ".ccpr-custom" / "agents" / f"{name}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text or f"---\nname: {name}\ndescription: Own agent.\n---\nOwn prompt.\n", encoding="utf-8")
+    return path
+
+
+def test_project_agent_is_copied_as_a_plain_file_and_listed_in_the_managed_block(ccpr_root, project_root):
+    source = _write_project_agent(project_root, "mobile-dev")
+
+    result = sync_agents(ccpr_root, project_root)
+
+    dest = _dest_agents_dir(project_root) / "mobile-dev.md"
+    assert result.ok
+    assert ".claude/agents/mobile-dev.md" in result.created
+    assert dest.read_bytes() == source.read_bytes()
+    assert not dest.is_symlink()
+    assert ".claude/agents/mobile-dev.md" in (project_root / ".gitignore").read_text()
+
+
+def test_project_agent_copy_is_removed_when_its_source_is_gone(ccpr_root, project_root):
+    source = _write_project_agent(project_root, "mobile-dev")
+    sync_agents(ccpr_root, project_root)
+
+    source.unlink()
+    result = sync_agents(ccpr_root, project_root)
+
+    assert result.removed == [".claude/agents/mobile-dev.md"]
+    assert not (_dest_agents_dir(project_root) / "mobile-dev.md").exists()
+    assert ".claude/agents/mobile-dev.md" not in (project_root / ".gitignore").read_text()
+
+
+def test_a_changed_project_agent_source_updates_its_copy(ccpr_root, project_root):
+    source = _write_project_agent(project_root, "mobile-dev")
+    sync_agents(ccpr_root, project_root)
+    source.write_text("---\nname: mobile-dev\ndescription: Changed.\n---\nNew prompt.\n", encoding="utf-8")
+
+    result = sync_agents(ccpr_root, project_root)
+
+    assert result.updated == [".claude/agents/mobile-dev.md"]
+    assert (_dest_agents_dir(project_root) / "mobile-dev.md").read_bytes() == source.read_bytes()
+
+
+def test_foreign_file_with_a_project_agents_name_is_a_conflict_and_is_not_overwritten(ccpr_root, project_root):
+    _write_project_agent(project_root, "mobile-dev")
+    dest_dir = _dest_agents_dir(project_root)
+    dest_dir.mkdir(parents=True)
+    (dest_dir / "mobile-dev.md").write_text("project-authored, not a ccpr copy\n")
+
+    result = sync_agents(ccpr_root, project_root)
+
+    assert result.conflicts == [".claude/agents/mobile-dev.md"]
+    assert (dest_dir / "mobile-dev.md").read_text() == "project-authored, not a ccpr copy\n"
+
+
+def test_project_agent_source_symlink_is_never_copied(ccpr_root, project_root, tmp_path):
+    real = tmp_path / "elsewhere.md"
+    real.write_text("---\nname: mobile-dev\ndescription: Own agent.\n---\nPrompt.\n", encoding="utf-8")
+    link = project_root / ".ccpr-custom" / "agents" / "mobile-dev.md"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(real)
+
+    result = sync_agents(ccpr_root, project_root)
+
+    assert ".claude/agents/mobile-dev.md" not in result.created
+    assert not (_dest_agents_dir(project_root) / "mobile-dev.md").exists()
+
+
+def test_invalid_project_agent_source_is_never_copied(ccpr_root, project_root):
+    _write_project_agent(project_root, "mobile-dev", "---\nname: mobile-dev\n---\nNo description.\n")
+    _write_project_agent(project_root, "agent-one")
+
+    result = sync_agents(ccpr_root, project_root)
+
+    assert not (_dest_agents_dir(project_root) / "mobile-dev.md").exists()
+    assert (_dest_agents_dir(project_root) / "agent-one.md").read_bytes() == (
+        ccpr_root / "agents" / "agent-one.md"
+    ).read_bytes()
+    assert ".claude/agents/mobile-dev.md" not in result.created
+
+
+def test_a_second_run_leaves_project_agent_copies_unchanged(ccpr_root, project_root):
+    _write_project_agent(project_root, "mobile-dev")
+    sync_agents(ccpr_root, project_root)
+    gitignore_before = (project_root / ".gitignore").read_bytes()
+
+    result = sync_agents(ccpr_root, project_root)
+
+    assert ".claude/agents/mobile-dev.md" in result.unchanged
+    assert result.created == [] and result.updated == [] and result.removed == []
+    assert (project_root / ".gitignore").read_bytes() == gitignore_before

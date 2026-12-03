@@ -1,6 +1,7 @@
 """Agent copy sync for `ccpr init`.
 
-Copies every `<data_root>/agents/*.md` into `<project_root>/.claude/agents/` as a
+Copies every `<data_root>/agents/*.md` and every valid own agent
+`<project_root>/.ccpr-custom/agents/*.md` into `<project_root>/.claude/agents/` as a
 plain file (never a symlink) and maintains a managed block in the project's
 `.gitignore` listing each copy individually, never the whole directory: a
 project may keep its own agents there too.
@@ -22,6 +23,7 @@ from pathlib import Path
 
 from ccpr.atomic import write_atomic
 from ccpr.install import projectfiles
+from ccpr.resolver import agent_source_files
 
 GITIGNORE_MANAGED_START = "# >>> ccpr managed >>>"
 GITIGNORE_MANAGED_END = "# <<< ccpr managed <<<"
@@ -50,7 +52,6 @@ class AgentSyncResult:
 
 def sync_agents(data_root, project_root):
     """Sync agent copies and the managed `.gitignore` block. Idempotent."""
-    source_dir = Path(data_root) / "agents"
     dest_dir = Path(project_root) / DEST_SUBDIR
     dest_dir.mkdir(parents=True, exist_ok=True)
 
@@ -60,7 +61,7 @@ def sync_agents(data_root, project_root):
     result = AgentSyncResult()
     managed_now = set()
 
-    source_files = sorted(source_dir.glob("*.md")) if source_dir.is_dir() else []
+    source_files, _refused = agent_source_files(data_root, project_root)
     current_rel_paths = set()
 
     for src in source_files:

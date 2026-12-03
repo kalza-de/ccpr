@@ -301,6 +301,19 @@ def load_project_agents(data_root, project_root):
     return agents, issues
 
 
+def agent_source_files(data_root, project_root):
+    """`(files, issues)`: every agent definition `ccpr init` copies into
+    `.claude/agents/`, the shipped ones and the project's valid own ones, sorted
+    by file name; `issues` are those of the refused own agent files. The one
+    source list of `sync_agents` and the self-test.
+    """
+    agents_dir = Path(data_root) / "agents"
+    shipped = list(agents_dir.glob("*.md")) if agents_dir.is_dir() else []
+    agents, issues = load_project_agents(data_root, project_root)
+    own = [Path(project_root) / LOCAL_SOURCE_DIR / "agents" / f"{name}.md" for name in agents]
+    return sorted(shipped + own, key=lambda path: path.name), issues
+
+
 def _project_agent_field_issues(path, agent):
     """One issue per frontmatter field an own agent must not set: a null value counts as absent."""
     return [
