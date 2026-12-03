@@ -16,6 +16,7 @@ from _engine_test_helpers import init_repo  # noqa: E402
 
 from ccpr.engine import flow, gitops
 from ccpr.hooks.team import CORE_PACK, allowed_agents, decide
+from ccpr.schema.agent import CLAUDE_CODE_BUILTIN_AGENTS
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Source
 from ccpr.schema.criteria import ManualCriterion, ReviewCriterion
 from ccpr.schema.phase import PhaseManifest
@@ -95,6 +96,12 @@ def test_core_pack_includes_the_builtin_read_only_agents():
     """
     assert {"project-guide", "wingman", "Explore", "claude-code-guide"} <= CORE_PACK
     assert "general-purpose" not in CORE_PACK
+
+
+def test_core_pack_builtins_are_all_in_the_project_agent_reserved_names():
+    shipped_names = {"project-guide", "wingman"}
+
+    assert CORE_PACK - shipped_names <= CLAUDE_CODE_BUILTIN_AGENTS
 
 
 def test_effective_team_members_are_allowed():

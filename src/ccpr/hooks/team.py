@@ -46,8 +46,9 @@ from .payload import get_tool_input, get_tool_name
 
 # Agents every phase may start. `Explore` and `claude-code-guide` are Claude
 # Code's read-only built-in agent types (case-sensitive, verified against
-# https://code.claude.com/docs/en/sub-agents); other built-ins need an explicit
-# recipe listing.
+# https://code.claude.com/docs/en/sub-agents). No recipe can list another built-in
+# (`general-purpose`, `Plan`, ...): the resolver refuses it as an unknown agent, so
+# the guard blocks it; a new role comes through an own agent.
 CORE_PACK = frozenset({"project-guide", "wingman", "Explore", "claude-code-guide"})
 
 # Both matcher alternatives on this guard (see the module docstring).
