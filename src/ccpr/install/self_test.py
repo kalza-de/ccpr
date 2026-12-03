@@ -6,8 +6,9 @@ CLI, the session-start hook and `--json` render the same checks their own way.
 session start); the default also verifies the work-item provider is reachable.
 
 Checks:
-- agent copies: `.claude/agents/*.md` byte-identical to `<data_root>/agents/*.md`
-  and no leftover copy of an agent ccpr no longer ships (else fail).
+- agent copies: `.claude/agents/*.md` byte-identical to `<data_root>/agents/*.md` and
+  the valid own agents in `.ccpr-custom/agents/*.md`, and no leftover copy of an agent
+  without a source (else fail); each refused own agent file is a fail of its own.
 - legacy entries of the submodule installation (`ccpr.install.legacy`): any finding fails,
   the message is the finding lines.
 - every hook in `<data_root>/hooks/registry.yml` registered in `.claude/settings.json` with
@@ -39,7 +40,7 @@ from ccpr.engine.workitems import provider_class
 from ccpr.install import agents as agents_mod
 from ccpr.install import legacy as legacy_mod
 from ccpr.install.settings import PERMISSION_RULES, hook_command
-from ccpr.resolver import load_config
+from ccpr.resolver import LOCAL_SOURCE_DIR, agent_source_files, load_config
 from ccpr.schema.check import CONFIG_FILENAME
 from ccpr.schema.document import load_yaml_document
 from ccpr.schema.hook_registry import HookRegistry
@@ -77,9 +78,10 @@ def self_test(project_root, data_root, *, quick=False):
 def _check_agent_copies(data_root, project_root):
     results = []
     source_dir = data_root / "agents"
+    own_source_dir = project_root / LOCAL_SOURCE_DIR / "agents"
     dest_dir = project_root / ".claude" / "agents"
 
-    source_files = sorted(source_dir.glob("*.md")) if source_dir.is_dir() else []
+    source_files, source_issues = agent_source_files(data_root, project_root)
     source_names = {src.name for src in source_files}
 
     for src in source_files:
@@ -93,8 +95,11 @@ def _check_agent_copies(data_root, project_root):
             continue
         results.append(CheckResult(check_id, "ok", f"{dest}: matches {src}"))
 
+    results.extend(_own_agent_source_failures(source_issues))
+    refused_names = {Path(issue.file).name for issue in source_issues}
+
     managed = agents_mod.read_managed_block(project_root / ".gitignore")
-    stale_names = sorted({Path(entry).name for entry in managed} - source_names)
+    stale_names = sorted({Path(entry).name for entry in managed} - source_names - refused_names)
     for name in stale_names:
         dest = dest_dir / name
         if dest.is_file() and not dest.is_symlink():
@@ -102,12 +107,22 @@ def _check_agent_copies(data_root, project_root):
                 CheckResult(
                     f"agent-copy:{name}",
                     "fail",
-                    f"{dest}: stale copy -- {name} is no longer shipped in {source_dir}, "
-                    "run `ccpr init` again to remove it",
+                    f"{dest}: stale copy -- {name} has no agent source (shipped in {source_dir}, "
+                    f"own in {own_source_dir}), run `ccpr init` again to remove it",
                 )
             )
 
     return results
+
+
+def _own_agent_source_failures(source_issues):
+    """One fail per refused own agent file, naming the file and every reason."""
+    reasons_by_stem = {}
+    for issue in source_issues:
+        reasons_by_stem.setdefault(Path(issue.file).stem, []).append(issue.format())
+    return [
+        CheckResult(f"agent-source:{stem}", "fail", "; ".join(reasons)) for stem, reasons in reasons_by_stem.items()
+    ]
 
 
 def _check_legacy_entries(project_root):

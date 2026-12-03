@@ -121,6 +121,93 @@ def test_stale_agent_copy_no_longer_shipped_is_a_fail(ccpr_root, tmp_path):
     assert any(r.id == "agent-copy:agent-one.md" and "stale" in r.message for r in fails)
 
 
+def _healthy_project_with_own_agent(ccpr_root, tmp_path, name="mobile-dev", source_text=None):
+    """A healthy project whose own agent `name` has a source, a copy and a managed block entry."""
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    _write_healthy_project(ccpr_root, project_root)
+    source = project_root / ".ccpr-custom" / "agents" / f"{name}.md"
+    source.parent.mkdir(parents=True)
+    text = source_text or f"---\nname: {name}\ndescription: Own agent.\n---\nOwn prompt.\n"
+    source.write_text(text, encoding="utf-8")
+    (project_root / ".claude" / "agents" / f"{name}.md").write_text(text, encoding="utf-8")
+    (project_root / ".gitignore").write_text(
+        f"# >>> ccpr managed >>>\n.claude/agents/{name}.md\n# <<< ccpr managed <<<\n", encoding="utf-8"
+    )
+    return project_root, source
+
+
+def test_own_agent_with_a_matching_copy_is_ok_and_not_reported_as_stale(ccpr_root, tmp_path):
+    project_root, _source = _healthy_project_with_own_agent(ccpr_root, tmp_path)
+
+    results = self_test(project_root, ccpr_root)
+
+    assert _fails(results) == []
+    assert any(r.id == "agent-copy:mobile-dev.md" and r.status == "ok" for r in results)
+
+
+def test_project_agent_copy_that_differs_from_its_source_fails(ccpr_root, tmp_path):
+    project_root, _source = _healthy_project_with_own_agent(ccpr_root, tmp_path)
+    (project_root / ".claude" / "agents" / "mobile-dev.md").write_text("tampered\n")
+
+    fails = _fails(self_test(project_root, ccpr_root))
+
+    assert [r.id for r in fails] == ["agent-copy:mobile-dev.md"]
+    assert "differs" in fails[0].message
+
+
+def test_own_agent_without_a_copy_is_a_fail(ccpr_root, tmp_path):
+    project_root, _source = _healthy_project_with_own_agent(ccpr_root, tmp_path)
+    (project_root / ".claude" / "agents" / "mobile-dev.md").unlink()
+
+    fails = _fails(self_test(project_root, ccpr_root))
+
+    assert [r.id for r in fails] == ["agent-copy:mobile-dev.md"]
+    assert "missing" in fails[0].message
+
+
+def test_copy_without_any_source_is_stale(ccpr_root, tmp_path):
+    project_root, source = _healthy_project_with_own_agent(ccpr_root, tmp_path)
+    source.unlink()
+
+    fails = _fails(self_test(project_root, ccpr_root))
+
+    assert [r.id for r in fails] == ["agent-copy:mobile-dev.md"]
+    assert "stale" in fails[0].message and "ccpr init" in fails[0].message
+
+
+def test_invalid_own_agent_source_is_a_fail_naming_the_file_and_its_copy_is_not_called_stale(ccpr_root, tmp_path):
+    project_root, source = _healthy_project_with_own_agent(
+        ccpr_root, tmp_path, source_text="---\nname: mobile-dev\n---\nNo description.\n"
+    )
+
+    fails = _fails(self_test(project_root, ccpr_root))
+
+    assert [r.id for r in fails] == ["agent-source:mobile-dev"]
+    assert str(source) in fails[0].message and "description" in fails[0].message
+    assert "stale" not in fails[0].message
+
+
+def test_symlinked_own_agent_source_is_a_fail(ccpr_root, tmp_path):
+    project_root, source = _healthy_project_with_own_agent(ccpr_root, tmp_path)
+    real = tmp_path / "elsewhere.md"
+    real.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+    source.unlink()
+    source.symlink_to(real)
+
+    fails = _fails(self_test(project_root, ccpr_root))
+
+    assert [r.id for r in fails] == ["agent-source:mobile-dev"]
+
+
+def test_own_agent_named_like_a_shipped_agent_fails_as_a_source(ccpr_root, tmp_path):
+    project_root, source = _healthy_project_with_own_agent(ccpr_root, tmp_path, name="agent-one")
+
+    fails = _fails(self_test(project_root, ccpr_root))
+
+    assert "agent-source:agent-one" in [r.id for r in fails]
+
+
 def test_healthy_install_reports_legacy_entries_as_ok(ccpr_root, tmp_path):
     project_root = tmp_path / "project"
     project_root.mkdir()
