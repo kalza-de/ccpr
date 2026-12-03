@@ -16,8 +16,9 @@ project file. Nothing has committed it yet.
      are not committed.
    - `.gitignore`: carries the managed block that ignores those agent
      copies.
-   - `.ccpr-custom`: the project's own recipes and phases, tracked in the
-     repository.
+   - `.ccpr-custom`: the project's own recipes, phases, regulatory packs and
+     agents, tracked in the repository. The copies of its agents in
+     `.claude/agents/` stay ignored like the package's.
    - `.claude/agent-memory`: the agents' project memory, tracked project
      content (never ignored). In a setup run `specialize/apply` writes the
      stack rules there and does not commit them, so this commit includes it

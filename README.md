@@ -45,7 +45,7 @@ Code's own rules, hooks and permission rules and adds three things:
   asked for are committed with your project.
 
 The process is yours: the shipped recipes are a starting point, and a project
-adds its own recipes and phases. More in the [concept](docs/concept.md).
+adds its own recipes, phases, regulatory packs and agents. More in the [concept](docs/concept.md).
 
 ## Getting started
 
