@@ -96,3 +96,48 @@ def test_schema_error_in_project_agent_file_is_reported_with_file_and_field(data
     resolution = resolve(data_root, project_root=project)
 
     assert [(file, field) for file, field, _reason in _issues(resolution)] == [(str(path), "description")]
+
+
+def _judge_reason_for(resolution, field):
+    return [reason for _file, f, reason in _issues(resolution) if f == field]
+
+
+def test_project_agent_as_gate_by_is_refused(data_root, project):
+    _write_agent(project, "mobile-dev")
+    _write_recipe_using(project, "dev", gate_by="mobile-dev", team_override=False)
+
+    resolution = resolve(data_root, project_root=project)
+
+    manifest = str(project / ".ccpr-custom" / "phases" / "own" / "manifest.md")
+    assert [(file, field) for file, field, _ in _issues(resolution)] == [(manifest, "gate_by")]
+    assert "project agent 'mobile-dev' cannot judge" in _judge_reason_for(resolution, "gate_by")[0]
+
+
+def test_project_agent_as_exit_review_by_is_refused(data_root, project):
+    _write_agent(project, "mobile-dev")
+    _write_recipe_using(project, "dev", exit_by="mobile-dev", team_override=False)
+
+    resolution = resolve(data_root, project_root=project)
+
+    manifest = str(project / ".ccpr-custom" / "phases" / "own" / "manifest.md")
+    assert [(file, field) for file, field, _ in _issues(resolution)] == [(manifest, "exit[0].by")]
+    assert "project agent 'mobile-dev' cannot judge" in _judge_reason_for(resolution, "exit[0].by")[0]
+
+
+def test_project_agent_as_dod_review_by_is_refused(data_root, project):
+    _write_agent(project, "mobile-dev")
+    _write_recipe_using(project, "dev", dod_by="mobile-dev", team_override=False)
+
+    resolution = resolve(data_root, project_root=project)
+
+    recipe = str(project / ".ccpr-custom" / "recipes" / "own-recipe.md")
+    assert [(file, field) for file, field, _ in _issues(resolution)] == [(recipe, "dod[0].by")]
+    assert "project agent 'mobile-dev' cannot judge" in _judge_reason_for(resolution, "dod[0].by")[0]
+
+
+def test_unknown_judge_stays_an_unknown_agent_not_a_project_agent(data_root, project):
+    _write_recipe_using(project, "dev", gate_by="ghost", team_override=False)
+
+    resolution = resolve(data_root, project_root=project)
+
+    assert _judge_reason_for(resolution, "gate_by") == ["unknown agent 'ghost'"]

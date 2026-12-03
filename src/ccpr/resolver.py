@@ -198,7 +198,7 @@ def resolve(data_root, project_root=None, config=None):
 
     errors.extend(_check_step_completeness(phases_by_id))
 
-    cross_errors, cross_warnings = _cross_check(recipes_by_id, phases_by_id, agents)
+    cross_errors, cross_warnings = _cross_check(recipes_by_id, phases_by_id, agents=agents, judge_agents=shipped_agents)
     errors.extend(cross_errors)
     warnings.extend(cross_warnings)
 
@@ -485,21 +485,28 @@ def _check_step_completeness(phases_by_id):
     return errors
 
 
-def _cross_check(recipes_by_id, phases_by_id, agents):
+def _cross_check(recipes_by_id, phases_by_id, *, agents, judge_agents):
+    """`agents` are all agents a team or step may name; `judge_agents` the shipped
+    ones, the only agents that may judge (`gate_by`, a review criterion's `by`)."""
     errors = []
     warnings = []
 
+    def check_judge(name, file, field):
+        if name not in agents:
+            errors.append(Issue(file, field, f"unknown agent {name!r}"))
+        elif name not in judge_agents:
+            errors.append(Issue(file, field, f"project agent {name!r} cannot judge: judging stays with shipped agents"))
+
     def check_criterion(criterion, file, field_prefix):
         if isinstance(criterion, ReviewCriterion):
-            if criterion.by not in agents:
-                errors.append(Issue(file, f"{field_prefix}.by", f"unknown agent {criterion.by!r}"))
+            check_judge(criterion.by, file, f"{field_prefix}.by")
 
     for record in phases_by_id.values():
         manifest = record.manifest
         file = str(record.path)
 
-        if manifest.gate_by is not None and manifest.gate_by not in agents:
-            errors.append(Issue(file, "gate_by", f"unknown agent {manifest.gate_by!r}"))
+        if manifest.gate_by is not None:
+            check_judge(manifest.gate_by, file, "gate_by")
 
         for i, member in enumerate(manifest.team):
             if member not in agents:

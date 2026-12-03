@@ -87,6 +87,19 @@ def test_check_reports_a_pack_file_not_named_in_the_config(project, capsys):
     assert str(path) in capsys.readouterr().out
 
 
+def test_check_refuses_a_project_agent_as_pack_judge(project, capsys):
+    agent = project / ".ccpr-custom" / "agents" / "tax-reviewer.md"
+    agent.parent.mkdir(parents=True)
+    agent.write_text("---\nname: tax-reviewer\ndescription: Own agent.\n---\nPrompt.\n", encoding="utf-8")
+    pack = _write_pack(project, "nis2", _pack_text("nis2", by="tax-reviewer"))
+
+    exit_code = cli.main(["check"])
+
+    out = capsys.readouterr().out
+    assert exit_code == 1
+    assert f"{pack}: criteria: review judge 'tax-reviewer' is not a shipped agent" in out
+
+
 def test_check_of_one_pack_file_checks_the_schema_only(project, capsys):
     clash = _write_pack(project, "gdpr", _pack_text("gdpr", by="auditor-of-nis2"))
 
