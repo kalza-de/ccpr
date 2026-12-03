@@ -108,6 +108,13 @@ report, and a `qa-tester` confirms that every acceptance criterion the run took
 on is met, or that the review report or a follow-up work item names the reason
 for each one left out.
 
+**Skipping the second suite (opt-in).** With `skip_unchanged_commands: [tests]` in `ccpr.config.yml`, the
+definition of done does not run `commands.tests` again when the tree is the one it passed on at a phase gate of this
+run, apart from the files the engine and other runs write themselves (review reports, retros, `.ccpr-state/`,
+agent memory); one changed source file makes it run. The environment is not compared, so another interpreter or a
+tool updated outside the lock file is not seen a second time. `ccpr gate --full` runs it anyway. Details: [`ccpr gate`](../commands.md#ccpr-gate). A
+ccpr older than the release that added the key refuses a config that sets it; pin the version first.
+
 When all pass, the run merges `run/<run id>` into the integration branch with
 `git merge --no-ff`, removes the worktree, deletes the branch and sets the work
 item to `done`. Pushing stays with you. The ways a run ends without that, and

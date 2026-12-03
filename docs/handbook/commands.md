@@ -874,7 +874,7 @@ gate passes.
 ```
 ccpr gate [--run <run-id>] [--json]
           [--judge <criterion-id>=pass|fail[:note]] [--non-interactive]
-          [--list]
+          [--list] [--full]
 ```
 
 Evaluates the due gate: the phase's exit criteria or, after the last phase, the
@@ -887,11 +887,26 @@ definition of done. Machine-checkable criteria (artifacts, `command`,
 | `--judge <id>=pass\|fail[:note]` | Judge a pending criterion other than a `manual` one (that is `ccpr gate-manual`). Repeatable. |
 | `--non-interactive` | Never prompt, even on a terminal. |
 | `--list` | Print one line `<id> <type>` for each criterion of the due gate (with `--json`, a list of `{id, type}`) and run nothing. With `--judge` it is a usage error: exit `2`, nothing recorded. |
+| `--full` | Run every `command` criterion, even one that `skip_unchanged_commands` would skip (see below). Without that key in `ccpr.config.yml` it changes nothing. |
 
 - On a terminal, pending `manual` criteria are prompted `[y/n]` even without
   `--judge`. If a `review` criterion is still pending afterwards, the answers are
   discarded and nothing is recorded.
 - A `command` criterion keeps the whole output of its command in a local-only file (see [storage](storage.md)) and its detail names it: `exit <code>`, then `full output: <path>`, then the last 4000 characters of the output. If the file cannot be written, the status stays as it is and the second line reads `full output not kept: <reason>`.
+- **Skipping a command in the definition of done (opt-in).** With `skip_unchanged_commands: [tests]` in
+  `ccpr.config.yml` (command names from `commands`), a passed phase gate records for each listed `command`
+  criterion the command line and the content tree it ran on (`command_passes` in the run file, in the
+  `gate-pass` commit). The `command` criterion of the definition of done then passes without running when the
+  worktree's tree still equals the recorded one, ignoring `.ccpr-state/`, the agents' memory and the files other
+  runs write themselves (review reports, triage notes, retros, test-environment records); every other file
+  counts, `.ccpr-docs/project/` and `.claude/rules/` included. The detail reads `skipped: <name> already passed on
+  this tree in phase <phase>, gate attempt <n>, commit <sha>`. It runs as before when the key is absent or empty,
+  the command is not listed, nothing was recorded, the command line in `commands` changed, the tree differs or
+  cannot be compared, and always in a phase gate; `landed` is checked first either way. Only a passed gate
+  records, and the latest pass of a command replaces the earlier one. The environment is not compared: another
+  interpreter, an updated tool outside the lock file or a flaky test is not seen a second time. `--full` (also
+  on `ccpr gate-manual`) runs the command anyway. A `ccpr` older than the release that added the key refuses a
+  config that sets it.
 - The `inbox` criterion fails while an entry is open, a finding waits in `incoming/`, or an inbox
   directory cannot be read (a symlink, a file instead of a directory, no permission). In the last case
   the detail starts with `cannot read <paths> -- repair it`, and it counts as a failed attempt like an open
@@ -929,7 +944,7 @@ Exit: `0` passed or open report, `1` failed verdict, `2` judge errors, `4` the i
 
 #### `ccpr gate-manual`
 
-The same command and flags as `ccpr gate`, except that `--judge` also takes
+The same command and flags as `ccpr gate` (`--full` included), except that `--judge` also takes
 `manual` criteria: all pending criteria of the gate, manual and others, in one
 call. It stores no verdict beforehand and adds no run state. It has its own
 `ask` rule, so Claude Code puts the question to the human.

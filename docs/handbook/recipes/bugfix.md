@@ -250,6 +250,13 @@ After the last gate, the definition of done is checked:
 
 Both pending checks are judged in one `ccpr gate --judge` call.
 
+**Skipping the second suite (opt-in).** With `skip_unchanged_commands: [tests]` in `ccpr.config.yml`, the
+definition of done does not run `commands.tests` again when the tree is the one it passed on at a phase gate of this
+run, apart from the files the engine and other runs write themselves (review reports, retros, `.ccpr-state/`,
+agent memory); one changed source file makes it run. The environment is not compared, so another interpreter or a
+tool updated outside the lock file is not seen a second time. `ccpr gate --full` runs it anyway. Details: [`ccpr gate`](../commands.md#ccpr-gate). A
+ccpr older than the release that added the key refuses a config that sets it; pin the version first.
+
 When all pass, the run merges `run/<run id>` into the integration branch with
 `git merge --no-ff` in the main checkout, closes with the result `done`,
 removes the worktree and deletes the branch. The work item (if any) is set to
