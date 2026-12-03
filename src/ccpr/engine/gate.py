@@ -1115,11 +1115,12 @@ def _candidate_pass(criterion, scope, run_state, project_root, config):
     return criterion.run, record
 
 
-def _skipped_command(criterion_id, criterion, scope, run_state, project_root, config):
+def _skipped_command(criterion_id, criterion, scope, run_state, project_root, config, force_full):
     """The passing result of a command criterion of the definition of done that already passed in this run on
-    the tree it would run on again (`config.skip_unchanged_commands`, `commandskip.earlier_pass`), else `None`.
+    the tree it would run on again (`config.skip_unchanged_commands`, `commandskip.earlier_pass`), else `None`;
+    always `None` with `force_full`.
     """
-    if scope != "dod" or not _listed_for_skipping(criterion, config):
+    if force_full or scope != "dod" or not _listed_for_skipping(criterion, config):
         return None
     command_line = (config.commands or {}).get(criterion.run)  # unknown: no record has it, the command errors
     earlier = commandskip.earlier_pass(run_state, criterion.run, command_line, _command_root(project_root, run_state))
@@ -1133,7 +1134,7 @@ def _skipped_command(criterion_id, criterion, scope, run_state, project_root, co
     return CriterionResult(criterion_id, "command", "pass", detail=detail)
 
 
-def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config):
+def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config, force_full):
     scoped = _scoped_criteria(resolution, resolved, scope, entry, config)
     fallback_judge = entry.manifest.gate_by if scope == "phase" else None
     workitems_provider = _workitems_provider_if_needed(project_root, config, [c for _, c, _ in scoped])
@@ -1150,7 +1151,7 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
             results.append(_not_run_after_landed(criterion_id))
             continue
         if isinstance(criterion, CommandCriterion):
-            skipped = _skipped_command(criterion_id, criterion, scope, run_state, project_root, config)
+            skipped = _skipped_command(criterion_id, criterion, scope, run_state, project_root, config, force_full)
             if skipped is not None:
                 results.append(skipped)
                 continue
@@ -1215,13 +1216,16 @@ class Evaluation:
     command_candidates: dict = field(default_factory=dict)
 
 
-def evaluate(resolution, project_root, run_id, config):
+def evaluate(resolution, project_root, run_id, config, *, force_full=False):
     """Run every machine-checkable criterion of the gate that is due (phase exit
     or DoD) once. Never writes. Raises `NotGateDueError`, `GateDecisionPendingError`
-    or `UnknownRegulatoryPackError`.
+    or `UnknownRegulatoryPackError`. `force_full` runs every command criterion, skipping none
+    (`skip_unchanged_commands`).
     """
     resolved, run_state, scope, entry = _scope(resolution, project_root, run_id)
-    criteria, candidates = _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config)
+    criteria, candidates = _run_criteria(
+        resolution, resolved, run_state, scope, entry, project_root, config, force_full
+    )
     report = GateReport(
         recipe=run_state.recipe,
         phase=run_state.phase,

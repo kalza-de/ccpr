@@ -9,6 +9,8 @@ a TTY and no `--non-interactive`, a pending `manual` criterion is also
 offered as a y/n prompt in both commands; `review` criteria never are (they
 need an agent's judgement).
 
+`--full` runs every command criterion even where `skip_unchanged_commands` would skip it.
+
 `--list` prints the id and type of each criterion of the due gate and runs
 nothing; a manual `--judge` is refused from the same list, before any
 criterion runs.
@@ -84,6 +86,11 @@ def _run(argv, prog):
         action="store_true",
         help="never prompt for a pending manual criterion, even in a TTY",
     )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="run every command criterion, even one `skip_unchanged_commands` would skip",
+    )
     args = parser.parse_args(argv)
 
     if args.list and args.judge:
@@ -116,7 +123,7 @@ def _run(argv, prog):
             )
             return context.EXIT_USAGE_ERROR
 
-    evaluation = gate_mod.evaluate(ctx.resolution, ctx.project_root, run_id, ctx.config)
+    evaluation = gate_mod.evaluate(ctx.resolution, ctx.project_root, run_id, ctx.config, force_full=args.full)
     report = evaluation.report
 
     interactive = sys.stdin.isatty() and not args.non_interactive
