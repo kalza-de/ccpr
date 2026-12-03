@@ -1604,11 +1604,13 @@ def test_project_pack_with_a_schema_error_is_refused_with_the_file_path(project)
 
 def test_project_pack_name_with_a_traversal_segment_is_refused(project):
     outside = project / ".ccpr-custom" / "outside.md"
-    outside.parent.mkdir(parents=True)
-    outside.write_text(_pack_text("outside"))
+    (outside.parent / "regulatory").mkdir(parents=True)
+    outside.write_text(_pack_text("../outside"))
 
-    with pytest.raises(gate.UnknownRegulatoryPackError):
+    with pytest.raises(gate.UnknownRegulatoryPackError) as excinfo:
         _evaluate_project_packs(project, ["../outside"])
+
+    assert str(outside) not in str(excinfo.value), str(excinfo.value)
 
 
 def test_project_pack_that_is_a_symlink_is_refused(project, tmp_path):
