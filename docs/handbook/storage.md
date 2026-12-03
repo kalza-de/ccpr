@@ -87,8 +87,9 @@ The layout of the ccpr source tree; the files under `src/ccpr/data/` ship inside
 In this order: the installed package, every path under `recipe_sources` in
 `ccpr.config.yml` (relative to the project root), then `.ccpr-custom/` in the
 project. A project may add new recipe and phase ids but never redefine an
-existing one. Agents load only from the package's `src/ccpr/data/agents/`; `.ccpr-custom/`
-can refer to existing agents but cannot add new ones. Put process changes in
+existing one. Agents load from the package's `src/ccpr/data/agents/` and from the
+project's `.ccpr-custom/agents/` (see [Own agents](#own-agents)); an `agents/`
+directory inside a `recipe_sources` directory is not loaded. Put process changes in
 `.ccpr-custom/`, never inside the installed package: it is replaced on every
 update.
 
@@ -160,6 +161,7 @@ else you staged stays staged):
 | --- | --- | --- | --- |
 | `ccpr.config.yml` | Project configuration, for example `work_items`, `companion_level`, `commands`, `regulatory`, `recipe_sources`, `project`, `skip_unchanged_commands` (names of `commands` whose definition-of-done run is skipped on an unchanged tree; see [`ccpr gate`](commands.md#ccpr-gate)) | `ccpr config write` (main session; subagents are asked not to run it, and a config change fails the gate criterion `unchanged`). Do not write it by hand. | You. `config write` does not commit. In `project-setup` the `commit` step commits it with the setup (`chore: set up ccpr`); if it is still uncommitted when the setup gate passes, the engine commits it as a declared output of the setup phase. |
 | `.ccpr-custom/regulatory/<name>.md` | The project's own regulatory packs, named under `regulatory:` in `ccpr.config.yml`. The `id` equals the file name, a name that is also a shipped pack's is an error, review judges are shipped agents. The directory is protected like the rest of `.ccpr-custom/`. | You and the main session | You |
+| `.ccpr-custom/agents/<name>.md` | The project's own agents, same schema as the shipped ones. `ccpr init` copies them to `.claude/agents/`. The directory is protected like the rest of `.ccpr-custom/`. See [Own agents](#own-agents). | You and the main session | You |
 | `.ccpr-custom/recipes/`, `.ccpr-custom/phases/<id>/` | The project's own recipes and phases | You and the main session (a change by a phase with subagents fails the gate criterion `unchanged`) | You. Despite the name this is committed project content. `init` creates `.ccpr-custom/recipes/.gitkeep` but does not commit it. |
 | `.claude/settings.json` | Hook registrations and ccpr's permission rules (`deny`, `ask`, `allow`), merged next to the project's own settings | `ccpr init` (idempotent). The `Edit(.claude/settings.json)` deny rule blocks edits in every session, the main session included. | You. `init` does not commit it. |
 | `.claude/rules/constitution.md` | The project's rules: `## Must` and `## Should`, one rule per bullet with a stable id | The main session, after you confirmed each rule | The engine, as a declared output of the `constitution` step |
@@ -191,18 +193,69 @@ with no commits of its own looks merged.
 
 | Path | Content | Why it is not committed |
 | --- | --- | --- |
-| `.claude/agents/<name>.md` | Plain-file copies of the 15 shipped agents (never symlinks) | They are copies of the package's `src/ccpr/data/agents/`; every clone re-creates them with `init`. `init` also removes a copy whose source agent no longer exists. |
+| `.claude/agents/<name>.md` | Plain-file copies of the 15 shipped agents and of the project's own agents (never symlinks) | They are copies of the package's `src/ccpr/data/agents/` and of `.ccpr-custom/agents/`; every clone re-creates them with `init`. `init` also removes a copy whose source agent no longer exists. |
 | `.gitignore`, managed block | A block between `# >>> ccpr managed >>>` and `# <<< ccpr managed <<<` listing each copied agent file individually | The directory is not ignored as a whole, because a project may keep its own agents there. The block lives in the committed `.gitignore`; `init` rewrites only that block. |
 
-Never adapt an agent definition in a project: `init` overwrites every copy with
-the installed definition and prints one line per copy that differed, and the
+Never adapt a shipped agent's definition in a project: `init` overwrites every copy with
+the installed definition (or, for an own agent, with its source in `.ccpr-custom/agents/`) and prints one line per copy that differed, and the
 session start warns about a copy that differs. What an agent should know about
 your project goes into its agent memory (`.claude/agent-memory/<agent>/MEMORY.md`).
 
-A file in `.claude/agents/` that is not a previous `init` copy is reported as
-a conflict and never overwritten. A project's own agents stay untouched, but
-ccpr cannot use them: recipes can only name ccpr's own agents, and the team
-guard blocks any other subagent.
+A file in `.claude/agents/` that is not a previous `init` copy and has the
+name of an agent `init` would copy is reported as a conflict and never
+overwritten. A file with any other name stays untouched, but ccpr cannot use
+it: recipes name only shipped and own agents (below), and the team guard
+blocks any other subagent.
+
+### Own agents
+
+A project defines a role ccpr does not ship (a mobile developer, a tax
+reviewer) as `.ccpr-custom/agents/<name>.md`, with the same schema as a
+shipped agent (the `name` in the frontmatter equals the file name). A recipe
+or phase in `.ccpr-custom/` may then name it in a `team` and as a step's
+`agent`. Agent memory (`.claude/agent-memory/<agent>/MEMORY.md`) is the other
+way to give an agent project knowledge; it cannot change an agent's tools,
+model or system prompt, an own agent can.
+
+- **Copy.** `ccpr init` copies each own agent to `.claude/agents/` like a
+  shipped one: a plain file, listed in the managed block of `.gitignore`,
+  removed when its source is gone, a conflict when a foreign file has the
+  name. Run `ccpr init` after every change to an own agent; the self-test and
+  the session start warn about a copy that differs from its source.
+- **Protected.** `.ccpr-custom/` is a protected path, so a run that changes an
+  own agent fails the gate criterion `unchanged`.
+- **Name.** Kebab-case lowercase (like a recipe id). The name may not be a
+  shipped agent's, `orchestrator` or a Claude Code built-in: `Explore`,
+  `Plan`, `general-purpose`, `claude`, `statusline-setup`,
+  `claude-code-guide` and `web-fetch`.
+- **Frontmatter.** `permissionMode` and `hooks` are refused. `tools`,
+  `model`, `mcpServers` (by name only: the schema has no inline server
+  mapping) and the other shipped fields are allowed; a field the schema does
+  not know is refused. A symlinked source is refused.
+- **Never a judge.** An own agent may be a team member or a step's agent. It may not be a phase's `gate_by`, the `by` of a
+  `review` criterion (in an exit criterion or the recipe's `dod`) or a
+  regulatory pack's judge: judging stays with shipped agents.
+- **Checks.** `ccpr check` without a path checks every file in
+  `.ccpr-custom/agents/` (not counted in `N file(s) checked`); with a path it
+  checks the schema only. `ccpr init` checks them first and refuses an invalid
+  one before it writes anything: `invalid own agent: <file>: <field>: <reason>`,
+  exit `1`. The session-start self-test reports an invalid source as a fail
+  naming the file. Only `check` and `init` enforce these rules: the runtime
+  (team guard, hooks) does not validate an own agent's frontmatter again.
+- **`recipe_sources`.** An `agents/` directory inside a `recipe_sources`
+  directory is not loaded.
+
+To make a hand-made agent in `.claude/agents/` usable, move it and run `init`:
+
+```
+git mv .claude/agents/<name>.md .ccpr-custom/agents/<name>.md
+ccpr init
+```
+
+After the move the file in `.claude/agents/` is a copy that `init` manages. An
+agent that sets `permissionMode` or `hooks`, or has a name the rules above
+refuse, must be changed first. The schema limits (no inline `mcpServers`
+mapping, no unknown fields) hold for own agents as for shipped ones.
 
 `init` commits only its `.ccpr-state` scaffold (the `.gitkeep` files and the
 two `.gitignore` files in `.ccpr-state/` and `.ccpr-state/inbox/incoming/`) as

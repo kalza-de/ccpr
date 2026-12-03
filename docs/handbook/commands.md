@@ -205,10 +205,14 @@ configuration questions (that is the `project-setup` recipe). In order:
    counts as already there only as git reads it: spaces and tabs at either end
    are ignored, nothing else. A file without any line ending gets `\n`, and a
    lone `\r` is never taken as a line ending.
-5. Copies `agents/*.md` of ccpr to `.claude/agents/` as plain files and updates
-   the managed block in `.gitignore`. A file that is not an earlier copy is a
-   conflict (exit `1`) and is never overwritten; the copy of an agent ccpr no
-   longer ships is removed. A copy that is overwritten because it differed is
+5. Copies `agents/*.md` of ccpr and the project's own agents in
+   `.ccpr-custom/agents/*.md` to `.claude/agents/` as plain files and updates
+   the managed block in `.gitignore`. An own agent file that is invalid (name,
+   schema, `permissionMode` or `hooks`, a symlink) stops `init` before anything
+   is written: exit `1`, one line `invalid own agent: <file>: <field>: <reason>`
+   each. A file that is not an earlier copy is a
+   conflict (exit `1`) and is never overwritten; the copy of an agent whose
+   source is gone is removed. A copy that is overwritten because it differed is
    named in one line each: `agent copy overwritten: <path> differed from the
    installed definition`.
 6. Merges ccpr's hook registrations and its permission rules (`deny`, `ask` and `allow`:
@@ -316,10 +320,14 @@ be in its own `team`).
   but the files are not counted in `N file(s) checked`. It also checks every pack file in
   `.ccpr-custom/regulatory/`, whether `ccpr.config.yml` names it or not (not counted either): the
   schema, an `id` equal to the file name, a name that is also a shipped pack's, and review judges that
-  are shipped agents. Each error carries the file path.
+  are shipped agents. It checks every file in `.ccpr-custom/agents/` as well (not counted either):
+  the schema, a kebab-case name equal to the file name, no clash with a shipped agent, `orchestrator` or a Claude Code
+  built-in, no `permissionMode` or `hooks`, no symlink, and no use as a judge (`gate_by`, a
+  `review` criterion's `by`). Each error carries the file path. See [Own agents](storage.md#own-agents).
 - **Paths:** exactly those files, or every `.md` under a directory; resolver and
-  work-item cross-checks are skipped. A pack file under a `regulatory/` directory is checked against
-  its schema only; the clash and judge checks run only in `ccpr check` without a path.
+  work-item cross-checks are skipped. A pack file under a `regulatory/` directory and an agent file
+  under `.ccpr-custom/agents/` are checked against their schema only; the clash, name and judge
+  checks run only in `ccpr check` without a path.
 - **Inbox entries:** `ccpr check .ccpr-state/inbox/entries` is the command the inbox messages name for an
   invalid entry file. It reports every `*.md` directly in `entries/` that the inbox does not list, each with the
   file and the reason, and exits `1`. It also reports a `*.md` in a subdirectory of `entries/`, which the inbox

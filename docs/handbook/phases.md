@@ -45,6 +45,9 @@ authors:
 - A step file's frontmatter `id` must equal its file name without `.md`.
 - A step's agent must be `orchestrator` or a member of the phase's
   effective team; `ccpr check` reports the phase, step and agent otherwise.
+  A project's own agent (`.ccpr-custom/agents/`) counts as a team member
+  and as a step agent, but never as a judge, see
+  [Own agents](storage.md#own-agents).
   This is stricter than the run-time team guard, which also admits core
   agents, the `gate_by` agent and review judges.
 - A step may declare `unattended: true` (only an `orchestrator` step may;
