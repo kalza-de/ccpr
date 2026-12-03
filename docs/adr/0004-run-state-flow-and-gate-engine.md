@@ -138,6 +138,13 @@ runs every machine-checkable criterion and never writes:
   match the criterion's tags. The package ships the packs `gdpr` and
   `accessibility` under `src/ccpr/data/regulatory/`.
 
+  > **Note 2026-12-03 (IC-436):** a project can also ship its own packs in
+  > `.ccpr-custom/regulatory/<name>.md`, listed under `regulatory:` like a shipped
+  > one. A project pack whose name is a shipped pack's is an error (no shadow, no
+  > merge); its review judges must be shipped agents. For every pack, shipped or
+  > not, `id` must equal the file name. `ccpr check`, `ccpr config write` and the
+  > gate apply the same loader.
+
 So there are seven declared criterion types (`artifact`, `command`, `review`,
 `manual`, `workitems`, `inbox`, `unchanged`) and one derived from the phase, `read-only`.
 

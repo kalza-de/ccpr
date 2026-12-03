@@ -101,6 +101,10 @@ Recipe walkthroughs: [tutor](../handbook/recipes/tutor.md),
 [project-setup](../handbook/recipes/project-setup.md),
 [software-project](../handbook/recipes/software-project.md).
 
+> **Note 2026-12-03 (IC-436):** the same extension rule (new names only, never a shadow
+> or a merge) applies to regulatory packs in `.ccpr-custom/regulatory/`: a project pack
+> with a shipped pack's name is an error, see [ADR 0004](0004-run-state-flow-and-gate-engine.md).
+
 ## Consequences
 
 - A recipe reads top to bottom. Anyone, and the orchestrator, can see

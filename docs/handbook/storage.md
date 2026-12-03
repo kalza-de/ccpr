@@ -41,7 +41,7 @@ The layout of the ccpr source tree; the files under `src/ccpr/data/` ship inside
 | `src/ccpr/data/agents/*.md` | The 15 shipped subagent definitions. `ccpr init` copies them into the project. |
 | `src/ccpr/data/recipes/*.md` | Shipped recipes: `tutor`, `bugfix`, `change`, `inbox-triage`, `backlog-review`, `project-setup`, `release`, `software-project` |
 | `src/ccpr/data/phases/<id>/` | Reusable phases (`manifest.md` plus one file per step) |
-| `src/ccpr/data/regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`: `gdpr` and `accessibility`. |
+| `src/ccpr/data/regulatory/` | Regulatory packs named under `regulatory:` in `ccpr.config.yml`: `gdpr` and `accessibility`. The project's own packs live in `.ccpr-custom/regulatory/` (see below). |
 | `src/ccpr/data/baseline/rules.md` | The baseline rules `B<n>` that every project gets and cannot weaken. The `SubagentStart` hook hands them to every subagent. |
 | `src/ccpr/data/baseline/findings.md` | The out-of-scope findings duty and the inbox entry format. The `SubagentStart` hook hands them to every subagent. |
 | `src/ccpr/data/orchestrator/BRIEF.md` | The brief injected at session start. Claude Code delivers a hook output only up to 10000 characters, so it stays short; the rules for agents live in the two baseline files. |
@@ -159,6 +159,7 @@ else you staged stays staged):
 | Path | Content | Written by | Committed by |
 | --- | --- | --- | --- |
 | `ccpr.config.yml` | Project configuration, for example `work_items`, `companion_level`, `commands`, `regulatory`, `recipe_sources`, `project`, `skip_unchanged_commands` (names of `commands` whose definition-of-done run is skipped on an unchanged tree; see [`ccpr gate`](commands.md#ccpr-gate)) | `ccpr config write` (main session; subagents are asked not to run it, and a config change fails the gate criterion `unchanged`). Do not write it by hand. | You. `config write` does not commit. In `project-setup` the `commit` step commits it with the setup (`chore: set up ccpr`); if it is still uncommitted when the setup gate passes, the engine commits it as a declared output of the setup phase. |
+| `.ccpr-custom/regulatory/<name>.md` | The project's own regulatory packs, named under `regulatory:` in `ccpr.config.yml`. The `id` equals the file name, a name that is also a shipped pack's is an error, review judges are shipped agents. The directory is protected like the rest of `.ccpr-custom/`. | You and the main session | You |
 | `.ccpr-custom/recipes/`, `.ccpr-custom/phases/<id>/` | The project's own recipes and phases | You and the main session (a change by a phase with subagents fails the gate criterion `unchanged`) | You. Despite the name this is committed project content. `init` creates `.ccpr-custom/recipes/.gitkeep` but does not commit it. |
 | `.claude/settings.json` | Hook registrations and ccpr's permission rules (`deny`, `ask`, `allow`), merged next to the project's own settings | `ccpr init` (idempotent). The `Edit(.claude/settings.json)` deny rule blocks edits in every session, the main session included. | You. `init` does not commit it. |
 | `.claude/rules/constitution.md` | The project's rules: `## Must` and `## Should`, one rule per bullet with a stable id | The main session, after you confirmed each rule | The engine, as a declared output of the `constitution` step |

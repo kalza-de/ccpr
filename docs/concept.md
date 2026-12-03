@@ -277,7 +277,7 @@ session the runner checks the checkout and the protected paths.
   package ships the packs `gdpr` and `accessibility`.
 - Work-item providers `files` and `youtrack`, both in the package.
 
-**Open outside the rebuild:** more regulatory packs, more recipes.
+**Open outside the rebuild:** more shipped regulatory packs, more recipes. A project can ship its own regulatory packs in `.ccpr-custom/regulatory/` (IC-436); own agents are a separate item.
 
 **Non-goal.** ccpr has no server, no database and no user management; state
 is files in the project's git repository and, for work items, the tracker.

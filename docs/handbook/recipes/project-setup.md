@@ -70,7 +70,7 @@ one without writing anything.
 | Companion level | `step`, `phase` or `exceptions`: how often the orchestrator checks in with you. Unrelated to Claude Code's own plan mode, which ccpr never sets. |
 | Permission mode | `no change` (default), `accept edits` or `auto`, for you only. A choice is written by `ccpr config permission-mode` into `.claude/settings.local.json` after the config write; Claude Code asks you to confirm it. Asked only in a session with a human, never headless. |
 | Public repo | Yes or no. Asked once for the `constitution` step; not written to the config; used by the `constitution` step. |
-| Regulatory | Names of packs shipped in the package under `src/ccpr/data/regulatory/` (`gdpr` and `accessibility`). A name with no pack file is refused at write time. Leave it empty if no regime applies. |
+| Regulatory | Names of packs: those shipped in the package under `src/ccpr/data/regulatory/` (`gdpr` and `accessibility`) and the project's own in `.ccpr-custom/regulatory/<name>.md` (a pack in the same format, its review judges shipped agents only; a name that is also a shipped pack's is refused, never shadowed). A name found in neither place, or a pack that is invalid, is refused at write time. Leave it empty if no regime applies. |
 | Git host | Only if detection found no remote or an unknown one. Needs the project type. |
 | Test and lint commands | A selection of confirm, correct or leave out per command; asked outright if there are none. |
 

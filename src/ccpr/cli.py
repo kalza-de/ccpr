@@ -217,7 +217,8 @@ def _run_check(argv):
             "the project's work-item files in `.ccpr-state/workitems/`, which the `files` provider "
             "writes (with their cross-checks), and the resolver check of "
             "the project's `.ccpr-custom` and the `recipe_sources` of ccpr.config.yml, "
-            "whose files (only these) are not counted in `N file(s) checked`)"
+            "whose files (only these) are not counted in `N file(s) checked`, and the project's own "
+            "regulatory packs in `.ccpr-custom/regulatory/`)"
         ),
     )
     args = parser.parse_args(argv)

@@ -313,9 +313,13 @@ be in its own `team`).
   `depends_on` problems; `files` provider only). The resolver also checks the
   project's `.ccpr-custom/` (its recipes and phases) and each directory named in
   `recipe_sources` of `ccpr.config.yml`: an error in their files is reported,
-  but the files are not counted in `N file(s) checked`.
+  but the files are not counted in `N file(s) checked`. It also checks every pack file in
+  `.ccpr-custom/regulatory/`, whether `ccpr.config.yml` names it or not (not counted either): the
+  schema, an `id` equal to the file name, a name that is also a shipped pack's, and review judges that
+  are shipped agents. Each error carries the file path.
 - **Paths:** exactly those files, or every `.md` under a directory; resolver and
-  work-item cross-checks are skipped.
+  work-item cross-checks are skipped. A pack file under a `regulatory/` directory is checked against
+  its schema only; the clash and judge checks run only in `ccpr check` without a path.
 - **Inbox entries:** `ccpr check .ccpr-state/inbox/entries` is the command the inbox messages name for an
   invalid entry file. It reports every `*.md` directly in `entries/` that the inbox does not list, each with the
   file and the reason, and exits `1`. It also reports a `*.md` in a subdirectory of `entries/`, which the inbox
@@ -402,7 +406,8 @@ step of `project-setup` has a complete example) into `ccpr.config.yml`.
   PEP 440 version string, the write is refused with exit 1 and nothing written;
   repair the file by hand, or delete it, run `config write` again and have the
   human run `config pin-version`.
-- The result is validated (including the shipped regulatory packs), a unified
+- The result is validated (including every regulatory pack named, shipped or the project's own in
+  `.ccpr-custom/regulatory/`; an invalid or clashing project pack is refused with its file path), a unified
   diff is printed, the file is written atomically. A symlinked config is
   refused. A config that is not a regular file (for example a directory) is
   refused and nothing is written, also with `--dry-run`.
