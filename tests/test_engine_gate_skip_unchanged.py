@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 from _engine_test_helpers import commit_all, evaluate_report, git, init_repo
 
-from ccpr.engine import commandskip, flow, landing, readonly, runs, worktrees
+from ccpr.engine import commandskip, flow, gate, landing, readonly, runs, worktrees
 from ccpr.resolver import Resolution, ResolvedPhaseEntry, ResolvedRecipe, Source
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 from ccpr.schema.criteria import CommandCriterion
 from ccpr.schema.phase import PhaseManifest
+from ccpr.schema.run import CommandPass
 from ccpr.schema.recipe import MilestonePolicy, PhaseEntry, Recipe, WorkItemPolicy
 
 TESTS = CommandCriterion(type="command", run="tests")
@@ -39,8 +40,10 @@ def counter(tmp_path):
     return str(script), runs_so_far
 
 
-def _resolution():
-    manifest = PhaseManifest(id="build", title="Build", tags=[], team=[], inputs=[], outputs=[], steps=[], exit=[TESTS])
+def _resolution(exit=(TESTS,)):
+    manifest = PhaseManifest(
+        id="build", title="Build", tags=[], team=[], inputs=[], outputs=[], steps=[], exit=list(exit)
+    )
     source = Source("ccpr", "ccpr", Path("/dev/null"))
     recipe = Recipe(
         id="pb",
@@ -240,3 +243,133 @@ def test_dod_skips_after_a_landing_merge_that_brought_only_engine_outputs(projec
     assert report.verdict == "passed"
     assert criterion.detail.startswith("skipped: `tests` already passed")
     assert runs_so_far() == 0
+
+
+# -- recording at a passed phase gate ----------------------------------------------------------------------------
+
+LINT = CommandCriterion(type="command", run="lint")
+DOCS = CommandCriterion(type="command", run="docs")
+
+
+def _gate_phase(project, resolution, config):
+    """Start a run and give its phase gate its verdict; returns the run id, the report and the run as recorded."""
+    state = runs.start(resolution, "pb", project)
+    report = gate.record(gate.evaluate(resolution, project, state.run, config), config)
+    return state.run, report, runs.load_run(project, state.run)
+
+
+def _run_file(project, run_id):
+    return (project / ".ccpr-state" / "runs" / f"{run_id}.md").read_text(encoding="utf-8")
+
+
+def test_a_passed_phase_gate_records_each_listed_passed_command(project, counter):
+    command_line, _runs_so_far = counter
+    resolution = _resolution(exit=(TESTS, LINT, DOCS))
+    config = _config(command_line, skip=["tests", "lint"], lint="true", docs="true")
+    state = runs.start(resolution, "pb", project)
+    worktree = _worktree(project, state.run)
+    tree_before = commandskip.tree_before(worktree)
+    head = git(worktree, "rev-parse", "HEAD").strip()
+
+    report = gate.record(gate.evaluate(resolution, project, state.run, config), config)
+
+    assert report.verdict == "passed"
+    assert runs.load_run(project, state.run).command_passes == {
+        "tests": CommandPass(command_line, tree_before, head, "build", 1),
+        "lint": CommandPass("true", tree_before, head, "build", 1),
+    }
+
+
+def test_a_failed_gate_records_nothing(project, counter):
+    command_line, _runs_so_far = counter
+    resolution = _resolution(exit=(TESTS, LINT))
+    config = _config(command_line, skip=["tests", "lint"], lint="false")
+
+    run_id, report, recorded = _gate_phase(project, resolution, config)
+
+    assert report.verdict == "failed"
+    assert recorded.command_passes == {}
+    assert "command_passes" not in _run_file(project, run_id)
+
+
+def test_a_later_pass_replaces_the_earlier_record(project, counter):
+    command_line, _runs_so_far = counter
+    resolution = _resolution()
+    config = _config(command_line)
+    state = runs.start(resolution, "pb", project)
+    _state, earlier = _record_pass(project, state.run, "an older command line")
+    _commit_in_worktree(project, state.run, "src.py", "changed = True\n")
+
+    gate.record(gate.evaluate(resolution, project, state.run, config), config)
+
+    later = runs.load_run(project, state.run).command_passes["tests"]
+    assert later.command == command_line
+    assert later.tree != earlier.tree
+    assert later.commit == git(_worktree(project, state.run), "rev-parse", "HEAD").strip()
+
+
+@pytest.mark.parametrize("skip", [None, []], ids=["switch-absent", "switch-empty"])
+def test_nothing_is_recorded_while_the_switch_is_off(project, counter, skip):
+    command_line, _runs_so_far = counter
+
+    run_id, report, recorded = _gate_phase(project, _resolution(), _config(command_line, skip=skip))
+
+    assert report.verdict == "passed"
+    assert recorded.command_passes == {}
+    assert "command_passes" not in _run_file(project, run_id)
+
+
+def test_a_hash_failure_records_nothing_and_the_gate_still_passes(project, counter, monkeypatch):
+    command_line, _runs_so_far = counter
+
+    def fail(root):
+        raise OSError("git is gone")
+
+    monkeypatch.setattr(commandskip, "tree_before", fail)
+
+    _run_id, report, recorded = _gate_phase(project, _resolution(), _config(command_line))
+
+    assert report.verdict == "passed"
+    assert recorded.command_passes == {}
+
+
+def test_the_recorded_tree_is_the_one_before_the_command_ran(project, tmp_path):
+    script = tmp_path / "leaves_a_file.sh"
+    script.write_text("#!/bin/sh\necho output > side-effect.txt\n")
+    script.chmod(0o755)
+    resolution = _resolution()
+    config = _config(str(script))
+    state = runs.start(resolution, "pb", project)
+    worktree = _worktree(project, state.run)
+    tree_before = commandskip.tree_before(worktree)
+
+    gate.record(gate.evaluate(resolution, project, state.run, config), config)
+
+    assert (worktree / "side-effect.txt").exists()
+    assert commandskip.tree_before(worktree) != tree_before
+    assert runs.load_run(project, state.run).command_passes["tests"].tree == tree_before
+
+
+def test_a_pass_of_another_command_stays_recorded_when_a_later_gate_records_one(project, counter):
+    command_line, _runs_so_far = counter
+    resolution = _resolution()
+    state = runs.start(resolution, "pb", project)
+    _state, lint_pass = _record_pass(project, state.run, "true", name="lint")
+    config = _config(command_line)
+
+    gate.record(gate.evaluate(resolution, project, state.run, config), config)
+
+    assert runs.load_run(project, state.run).command_passes["lint"] == lint_pass
+    assert "tests" in runs.load_run(project, state.run).command_passes
+
+
+def test_the_dod_takes_no_tree_for_recording(project, counter, monkeypatch):
+    command_line, runs_so_far = counter
+    resolution, state, _recorded = _dod_run(project, "an older command line")
+    taken = []
+    monkeypatch.setattr(commandskip, "tree_before", lambda root: taken.append(root))
+
+    _dod(resolution, project, state, _config(command_line))
+
+    assert runs_so_far() == 1
+    assert taken == []

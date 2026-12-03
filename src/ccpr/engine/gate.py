@@ -21,7 +21,7 @@ import dataclasses
 import posixpath
 import re
 import shlex
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -1094,11 +1094,32 @@ def _not_run_after_landed(criterion_id):
     return CriterionResult(criterion_id, "command", "fail", detail=detail)
 
 
+def _listed_for_skipping(criterion, config):
+    return config is not None and criterion.run in (config.skip_unchanged_commands or ())
+
+
+def _candidate_pass(criterion, scope, run_state, project_root, config):
+    """`(command name, CommandPass)` a listed command criterion of a phase gate records if it passes, taken
+    before the command runs so that what the command leaves behind is not part of the tree; `None` when it is
+    not listed, not a phase gate, or the tree cannot be taken (the gate goes on).
+    """
+    if scope != "phase" or not _listed_for_skipping(criterion, config):
+        return None
+    command_line = (config.commands or {}).get(criterion.run)  # unknown: the criterion errors, nothing is recorded
+    root = _command_root(project_root, run_state)
+    try:
+        tree = commandskip.tree_before(root)
+        record = commandskip.pass_record(root, command_line, tree, run_state.phase, run_state.gate_attempts + 1)
+    except Exception:  # noqa: BLE001 -- nothing is recorded; the criterion itself is judged as usual
+        return None
+    return criterion.run, record
+
+
 def _skipped_command(criterion_id, criterion, scope, run_state, project_root, config):
     """The passing result of a command criterion of the definition of done that already passed in this run on
     the tree it would run on again (`config.skip_unchanged_commands`, `commandskip.earlier_pass`), else `None`.
     """
-    if scope != "dod" or config is None or criterion.run not in (config.skip_unchanged_commands or ()):
+    if scope != "dod" or not _listed_for_skipping(criterion, config):
         return None
     command_line = (config.commands or {}).get(criterion.run)  # unknown: no record has it, the command errors
     earlier = commandskip.earlier_pass(run_state, criterion.run, command_line, _command_root(project_root, run_state))
@@ -1119,6 +1140,7 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
 
     implicit = _implicit_criterion_id(scope, entry, run_state)
     results = []
+    candidates = {}
     landed = None
     if implicit == _LANDED_ID:
         landed = _evaluate_landed(_LANDED_ID, project_root, run_state)
@@ -1132,6 +1154,9 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
             if skipped is not None:
                 results.append(skipped)
                 continue
+            candidate = _candidate_pass(criterion, scope, run_state, project_root, config)
+            if candidate is not None:
+                candidates[criterion_id] = candidate
         results.append(
             _evaluate_criterion(
                 criterion_id,
@@ -1153,7 +1178,7 @@ def _run_criteria(resolution, resolved, run_state, scope, entry, project_root, c
         results.append(_evaluate_read_only(run_state, project_root))
     elif implicit == _DEFAULT_UNCHANGED_ID:
         results.append(_evaluate_default_unchanged(run_state, entry, project_root))
-    return results
+    return results, candidates
 
 
 def _compute_verdict(criteria):
@@ -1186,6 +1211,8 @@ class Evaluation:
     scope: str  # "phase" | "dod"
     criteria: list  # list[CriterionResult], machine results as computed now
     report: GateReport
+    # criterion id -> (command name, CommandPass) of each listed command criterion of a phase gate, taken before it ran
+    command_candidates: dict = field(default_factory=dict)
 
 
 def evaluate(resolution, project_root, run_id, config):
@@ -1194,7 +1221,7 @@ def evaluate(resolution, project_root, run_id, config):
     or `UnknownRegulatoryPackError`.
     """
     resolved, run_state, scope, entry = _scope(resolution, project_root, run_id)
-    criteria = _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config)
+    criteria, candidates = _run_criteria(resolution, resolved, run_state, scope, entry, project_root, config)
     report = GateReport(
         recipe=run_state.recipe,
         phase=run_state.phase,
@@ -1204,7 +1231,7 @@ def evaluate(resolution, project_root, run_id, config):
         verdict=_compute_verdict(criteria),
         inbox=_inbox_counts(project_root),
     )
-    return Evaluation(resolution, project_root, run_state, scope, criteria, report)
+    return Evaluation(resolution, project_root, run_state, scope, criteria, report, candidates)
 
 
 @dataclass
@@ -1342,7 +1369,18 @@ def _abandon_worktree_of(project_root, run_state):
     )
 
 
-def _advance(resolution, project_root, run_id, scope, config, *, provider=None, last_gate=None, conditions=None):
+def _advance(
+    resolution,
+    project_root,
+    run_id,
+    scope,
+    config,
+    *,
+    provider=None,
+    last_gate=None,
+    conditions=None,
+    command_passes=None,
+):
     """Act on a passed verdict; returns `(closed, result, handoff, worktree_close)`.
 
     A passed DoD always closes (`result="done"`, `mirror="done"`); see `_close_dod` for a run in a worktree,
@@ -1361,6 +1399,8 @@ def _advance(resolution, project_root, run_id, scope, config, *, provider=None, 
 
     `conditions`, the linked item ids of a `pass-with-conditions`, make a DoD close note them and tick no
     box; ignored for phase scope.
+
+    `command_passes`, if given, is recorded in the commit of a phase gate's transition; ignored for the DoD.
     """
     work_items_config = config.work_items if config else None
 
@@ -1373,13 +1413,27 @@ def _advance(resolution, project_root, run_id, scope, config, *, provider=None, 
     run_state = runs.load_run(project_root, run_id)  # before the close: after it the checkout may lack the file
     try:
         outcome = flow.gate_passed(
-            resolution, project_root, run_id, work_items_config=work_items_config, last_gate=last_gate
+            resolution,
+            project_root,
+            run_id,
+            work_items_config=work_items_config,
+            last_gate=last_gate,
+            command_passes=command_passes,
         )
     except runs.WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
         raise landing.mirror_failure_after_cleanup(project_root, run_state, exc) from exc
     if isinstance(outcome, flow.RunFinished):
         return True, outcome.result, outcome.handoff, _abandon_worktree_of(project_root, run_state)
     return False, None, None, None
+
+
+def _passed_commands(evaluation):
+    """The run's `command_passes` with the candidates of this passed gate added, the latest pass of a command
+    replacing the earlier one; `None` when there is nothing to add. Every command criterion of a passed gate
+    passed, so each candidate counts.
+    """
+    added = dict(evaluation.command_candidates.values())
+    return {**evaluation.run_state.command_passes, **added} if added else None
 
 
 def record(evaluation, config, judgements=None):
@@ -1418,7 +1472,13 @@ def record(evaluation, config, judgements=None):
     closed, close_result, handoff, worktree_close = False, None, None, None
     if verdict == "passed":
         closed, close_result, handoff, worktree_close = _advance(
-            resolution, project_root, run_id, scope, config, last_gate=last_gate
+            resolution,
+            project_root,
+            run_id,
+            scope,
+            config,
+            last_gate=last_gate,
+            command_passes=_passed_commands(evaluation),
         )
     else:
         _record_failure(project_root, run_id, run_state, scope, attempt, last_gate)

@@ -429,7 +429,7 @@ def _accepted_changes_after(entry, project_root, run_state):
     return merged
 
 
-def gate_passed(resolution, project_root, run_id, *, work_items_config=None, last_gate=None):
+def gate_passed(resolution, project_root, run_id, *, work_items_config=None, last_gate=None, command_passes=None):
     """Record that the current phase/iteration's gate passed and commit it
     (one `gate-pass` commit), after committing the phase's declared outputs
     (`_commit_phase_outputs()`) on every path below, so a document edited after
@@ -448,7 +448,8 @@ def gate_passed(resolution, project_root, run_id, *, work_items_config=None, las
     - Otherwise advances to the next phase; on the last phase it only marks
       `gate_passed` and the next `next_action()` surfaces `DodDue`.
 
-    `last_gate`, if given, is recorded in that same commit.
+    `last_gate`, if given, is recorded in that same commit; so is `command_passes` when the run goes on (a run
+    closed by an ending outcome needs none).
 
     Returns the updated `RunState`, or a `RunFinished` when the run was closed.
     """
@@ -484,6 +485,8 @@ def gate_passed(resolution, project_root, run_id, *, work_items_config=None, las
     recorded = {} if last_gate is None else {"last_gate": last_gate}
     if accepted_changes is not None:
         recorded["accepted_changes"] = accepted_changes
+    if command_passes is not None:
+        recorded["command_passes"] = command_passes
 
     if entry.repeat == "per-sprint":
         decision = _repeat_decision(run_state)
