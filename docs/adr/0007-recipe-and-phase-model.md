@@ -105,6 +105,8 @@ Recipe walkthroughs: [tutor](../handbook/recipes/tutor.md),
 > or a merge) applies to regulatory packs in `.ccpr-custom/regulatory/`: a project pack
 > with a shipped pack's name is an error, see [ADR 0004](0004-run-state-flow-and-gate-engine.md).
 
+> **Note 2026-12-03 (IC-437):** the same rule applies to agents. A project's own agents live in `.ccpr-custom/agents/<name>.md` (same schema as the shipped ones, name equal to the file name, which is kebab-case lowercase). A name that is a shipped agent's, `orchestrator` or a Claude Code built-in is an error, never a shadow. An own agent may be in a phase or recipe team and a step's agent; it may not be a judge (`gate_by`, a `review` criterion's `by`, a pack's judge): judging stays with shipped agents, so a run cannot change its own judge. `permissionMode` and `hooks` in an own agent are refused. The resolver loads only `.ccpr-custom/agents/`; an `agents/` directory inside a `recipe_sources` directory is ignored. Only `ccpr check` and `ccpr init` enforce this: the runtime does not validate an own agent's frontmatter again. Details: [storage](../handbook/storage.md#own-agents).
+
 ## Consequences
 
 - A recipe reads top to bottom. Anyone, and the orchestrator, can see

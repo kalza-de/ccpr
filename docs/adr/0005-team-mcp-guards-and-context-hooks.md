@@ -24,12 +24,18 @@ mechanics are in ADR 0001.
 core pack, the run's effective team, or its judges (the phase's `gate_by`
 and review-criterion reviewers; DoD judges once the DoD is due). Core
 pack: `project-guide`, `wingman`, and Claude Code's read-only built-ins
-`Explore` and `claude-code-guide`. Other built-ins (`general-purpose`,
-`Plan`, ...) need an explicit recipe listing. No bound run: core pack
+`Explore` and `claude-code-guide`. No recipe can list any other built-in
+(`general-purpose`, `Plan`, ...): the resolver knows only ccpr's agents and
+the project's own agents, so such a listing fails `ccpr check` as an unknown
+agent and the guard blocks the launch. A new role comes through an own agent
+in `.ccpr-custom/agents/`. No bound run: core pack
 only. Any inconsistency (unresolvable recipe, invalid run file, unsafe
-session id) fails closed. Agents load only from ccpr's own `agents/`.
+session id) fails closed. Agents load from ccpr's own `agents/` and the
+project's `.ccpr-custom/agents/`.
 `SendMessage` is denied via `.claude/settings.json`, so a subagent cannot
 be continued outside this check. *Superseded by [ADR 0010](0010-wall-check-request.md): the state guard that denied a subagent any write to that file is gone; an `Edit(.claude/settings.json)` deny rule protects it now.*
+
+> **Note 2026-12-03 (IC-437):** The sentence that other built-ins "need an explicit recipe listing" was wrong from the start of the resolver check (IC-91): no recipe could list them. The text above now matches the code. The guard still decides by name only, so an own agent in the phase team starts like a shipped one, and one outside the team is blocked. Own agents may be team members and step agents, never judges (see [ADR 0007](0007-recipe-and-phase-model.md)).
 
 **MCP tool guard** *(superseded: removed, see the note at the top)* (`hooks/mcp_guard.py`, removed since; logic `scripts/ccpr/hooks/mcp.py`, removed since).
 `PreToolUse` on `mcp__.*`. A phase manifest's optional `mcp_tools` is a

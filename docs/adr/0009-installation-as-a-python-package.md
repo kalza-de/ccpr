@@ -79,6 +79,8 @@ into agent memory, rules into `.claude/rules/`, processes into
 `.ccpr-local/`.
 *19.11.2026: superseded in part by [ADR 0014](0014-project-file-layout.md): the project's own recipes and phases are in `.ccpr-custom/` now.*
 
+> **Note 2026-12-03 (IC-437):** "Never adapted" still holds for the shipped agents. A project that needs a role ccpr does not ship defines a new agent of its own in `.ccpr-custom/agents/`; `init` copies it into `.claude/agents/` like a shipped one. It cannot take over a shipped agent's name. See [ADR 0007](0007-recipe-and-phase-model.md).
+
 **`ccpr init` stays technical**: no questions, idempotent, safe on every
 clone and in CI. It creates the directories, copies the agents into
 `.claude/agents/` (gitignored), merges hook registrations and permission

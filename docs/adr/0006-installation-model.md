@@ -113,12 +113,14 @@ project's or the person's choice in their own Claude settings.
 - Agent copies appear in `.claude/agents/` but not in git history; every
   clone must run `init`.
 - Project agents in `.claude/agents/` stay untouched but cannot take part in
-  recipes (recipes name ccpr's own agents).
+  recipes (recipes name ccpr's own agents; but see the note of 2026-12-03).
 - Users update by hand and must confirm drifted runs one by one.
 
 > **Note 2026-10-22 (IC-192), see [ADR 0009](0009-installation-as-a-python-package.md), Addendum 14.10.2026:** There is no drift to confirm any more and `runs upgrade` is removed; see the note above. A user raises the project's `ccpr_version` with `ccpr config pin-version`.
 
 > **Note 2026-10-23 (IC-193, IC-163):** `init` no longer ignores `.claude/` as a whole. A blanket ignore line (`.claude`, `.claude/`, `/.claude`, `/.claude/`, each also with `/*` or `/**`) in `.gitignore` is replaced by `.claude/settings.local.json`, and the replacement is reported; the agent copies stay ignored one by one in the managed block, so agent memory, rules and `settings.json` can be committed. `init` also writes `.claude/agent-memory/**/MEMORY.md merge=union` to `.gitattributes` (once), because agents append to `MEMORY.md` on parallel branches.
+
+> **Note 2026-12-03 (IC-437):** A project can define its own agents in `.ccpr-custom/agents/<name>.md`. `init` copies them to `.claude/agents/` like the shipped ones: plain files, listed in the managed `.gitignore` block, removed when the source is gone, a conflict when a foreign file has the name. `init` validates them first and refuses an invalid one before it writes anything (`invalid own agent: <file>: <field>: <reason>`). The self-test and the session start report a drifted copy and an invalid source. A hand-made file in `.claude/agents/` stays unusable; it moves to `.ccpr-custom/agents/` (see the [handbook](../handbook/storage.md#own-agents)).
 
 ## Alternatives considered
 
