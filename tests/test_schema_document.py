@@ -133,6 +133,58 @@ def test_agent_name_matching_stem_passes(tmp_path):
     assert result.ok
 
 
+def test_agent_auto_compact_window_below_minimum_is_refused(tmp_path):
+    path = write(
+        tmp_path,
+        "senior-developer.md",
+        "---\nname: senior-developer\ndescription: x\nautoCompactWindow: 99999\n---\nbody\n",
+    )
+
+    result = load_agent_document(path)
+
+    assert not result.ok
+    assert [issue.format() for issue in result.issues] == [
+        f"{path}: autoCompactWindow: must be at least 100000, got 99999"
+    ]
+
+
+def test_agent_auto_compact_window_at_minimum_passes(tmp_path):
+    path = write(
+        tmp_path,
+        "senior-developer.md",
+        "---\nname: senior-developer\ndescription: x\nautoCompactWindow: 100000\n---\nbody\n",
+    )
+
+    result = load_agent_document(path)
+
+    assert result.ok
+    assert result.document.autoCompactWindow == 100000
+
+
+def test_agent_name_and_window_issues_are_both_reported(tmp_path):
+    path = write(
+        tmp_path,
+        "senior-developer.md",
+        "---\nname: wrong-name\ndescription: x\nautoCompactWindow: 5\n---\nbody\n",
+    )
+
+    result = load_agent_document(path)
+
+    assert [issue.field for issue in result.issues] == ["name", "autoCompactWindow"]
+
+
+def test_agent_with_string_window_is_refused_with_file_and_field(tmp_path):
+    path = write(
+        tmp_path,
+        "senior-developer.md",
+        "---\nname: senior-developer\ndescription: x\nautoCompactWindow: 200k\n---\nbody\n",
+    )
+
+    result = load_agent_document(path)
+
+    assert [(issue.file, issue.field) for issue in result.issues] == [(str(path), "autoCompactWindow")]
+
+
 def test_step_body_must_not_be_empty(tmp_path):
     path = write(tmp_path, "implement.md", "---\nid: implement\nagent: senior-developer\n---\n\n\n")
 

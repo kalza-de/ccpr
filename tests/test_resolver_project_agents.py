@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from ccpr.resolver import resolve
+from ccpr.schema.document import Issue
 
 HAPPY_ROOT = Path(__file__).parent / "fixtures" / "resolver" / "happy"
 
@@ -276,3 +277,29 @@ def test_project_agent_with_tools_model_and_mcp_servers_is_accepted(data_root, p
     resolution = resolve(data_root, project_root=project)
 
     assert resolution.errors == []
+
+
+def test_project_agent_with_small_auto_compact_window_is_refused(data_root, project):
+    path = _write_agent(project, "mobile-dev", extra="autoCompactWindow: 99999\n")
+
+    resolution = resolve(data_root, project_root=project)
+
+    assert Issue(str(path), "autoCompactWindow", "must be at least 100000, got 99999") in resolution.errors
+    assert _agent_issues(resolution, path) == [("autoCompactWindow", "must be at least 100000, got 99999")]
+
+
+def test_project_agent_with_valid_auto_compact_window_is_accepted(data_root, project):
+    _write_agent(project, "mobile-dev", extra="autoCompactWindow: 100000\n")
+    _write_recipe_using(project, "mobile-dev")
+
+    resolution = resolve(data_root, project_root=project)
+
+    assert resolution.errors == []
+
+
+def test_project_agent_with_inline_mcp_servers_mapping_is_refused(data_root, project):
+    path = _write_agent(project, "mobile-dev", extra="mcpServers:\n  xcode:\n    command: invented-cmd\n")
+
+    resolution = resolve(data_root, project_root=project)
+
+    assert [(file, field) for file, field, _reason in _issues(resolution)] == [(str(path), "mcpServers")]

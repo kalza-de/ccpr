@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from .. import saferead
 import yaml
-from .agent import Agent
+from .agent import AUTO_COMPACT_WINDOW_MINIMUM, Agent
 from .frontmatter import FrontmatterError, extract_frontmatter
 from .inbox import ENTRY_ID_RE, FINGERPRINT_LENGTH, InboxEntry, invalid_timestamp_reason
 from .invisible import find_invisible_characters
@@ -203,18 +203,28 @@ def load_yaml_document(path, cls, *, no_follow_symlink=False, precheck=None):
     return LoadResult(instance if not issues else None, None, issues)
 
 
+def _agent_post_issues(path, agent):
+    """Checks on a loaded agent that the generic loader cannot make: it checks
+    types only, and `name` needs the file path."""
+    issues = []
+    if agent.name != path.stem:
+        issues.append(Issue(str(path), "name", f"must equal the filename stem {path.stem!r}, got {agent.name!r}"))
+    window = agent.autoCompactWindow
+    if window is not None and window < AUTO_COMPACT_WINDOW_MINIMUM:
+        reason = f"must be at least {AUTO_COMPACT_WINDOW_MINIMUM}, got {window}"
+        issues.append(Issue(str(path), "autoCompactWindow", reason))
+    return issues
+
+
 def load_agent_document(path, *, no_follow_symlink=False):
-    """Load an agent definition, also enforcing name == filename stem.
+    """Load an agent definition, also enforcing name == filename stem and
+    autoCompactWindow >= `AUTO_COMPACT_WINDOW_MINIMUM`.
     `no_follow_symlink`: see `load_markdown_document()`."""
     result = load_markdown_document(path, Agent, no_follow_symlink=no_follow_symlink)
-    if result.ok and result.document.name != path.stem:
-        issue = Issue(
-            str(path),
-            "name",
-            f"must equal the filename stem {path.stem!r}, got {result.document.name!r}",
-        )
-        return LoadResult(None, result.body, [issue])
-    return result
+    if not result.ok:
+        return result
+    issues = _agent_post_issues(path, result.document)
+    return LoadResult(None, result.body, issues) if issues else result
 
 
 def load_step_document(path):

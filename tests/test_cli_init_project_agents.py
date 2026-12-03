@@ -118,3 +118,25 @@ def test_init_reports_a_foreign_file_with_a_project_agents_name_as_a_conflict(tm
     assert result.returncode == 1
     assert "conflict: .claude/agents/mobile-dev.md already exists and is not a previous ccpr copy" in result.stderr
     assert foreign.read_text(encoding="utf-8") == "project-authored\n"
+
+
+def test_init_refuses_a_project_agent_with_small_auto_compact_window_and_writes_nothing(tmp_path):
+    project = _project(tmp_path)
+    path = _write_agent(project, "mobile-dev", extra="autoCompactWindow: 99999\n")
+    head_before = git(project, "rev-parse", "HEAD")
+
+    result = _run_init(project)
+
+    _assert_refused_and_nothing_written(result, project, head_before)
+    assert f"{path}: autoCompactWindow: must be at least 100000, got 99999" in result.stderr
+
+
+def test_init_refuses_a_project_agent_with_inline_mcp_servers_mapping(tmp_path):
+    project = _project(tmp_path)
+    path = _write_agent(project, "mobile-dev", extra="mcpServers:\n  xcode:\n    command: invented-cmd\n")
+    head_before = git(project, "rev-parse", "HEAD")
+
+    result = _run_init(project)
+
+    _assert_refused_and_nothing_written(result, project, head_before)
+    assert f"{path}:4: mcpServers: expected a list, got mapping" in result.stderr

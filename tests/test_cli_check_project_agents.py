@@ -105,3 +105,15 @@ def test_check_of_one_project_agent_file_checks_the_schema_only(project, capsys)
     out = capsys.readouterr().out
     assert exit_code == 0, out
     assert out.splitlines()[-1] == "1 file(s) checked, 0 error(s)"
+
+
+def test_check_of_one_agent_file_refuses_a_small_auto_compact_window(project, capsys):
+    path = _write_agent(project, "mobile-dev", extra="autoCompactWindow: 99999\n")
+
+    exit_code = cli.main(["check", str(path)])
+
+    out = capsys.readouterr().out
+    assert exit_code == 1
+    [line] = [line for line in out.splitlines() if "autoCompactWindow" in line]
+    assert line.startswith(f"{path}: autoCompactWindow:")
+    assert line.endswith("must be at least 100000, got 99999")
