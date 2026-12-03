@@ -579,31 +579,38 @@ def invalid_notice(counts):
     return f"inbox: {invalid_problem(counts['invalid'])}, then repair or delete it; the counts above may be too low"
 
 
-def incoming_message(waiting_line, stuck):
+def incoming_message(waiting_line, stuck, limit=None):
     """The text for the `incoming/` part of an inbox problem, or `None` for none.
 
     `waiting_line` is the reader's own sentence about files waiting for `ingest`
     (or `None`); `stuck` is the `counts()` list of files `ingest` cannot read. Each
     stuck file is named with its reason and the advice is to repair or remove it by
     hand, because running `ingest` again changes nothing. Every reader of
-    `incoming/` builds its message here.
+    `incoming/` builds its message here. With a `limit`, only that many stuck
+    files are named, followed by `and N more`; the count and the wording stay
+    based on all of them.
     """
     parts = [waiting_line] if waiting_line else []
     if stuck:
         many = len(stuck) > 1
+        listed = shown_paths(stuck if limit is None else stuck[:limit])
+        if limit is not None and len(stuck) > limit:
+            listed += f" and {len(stuck) - limit} more"
         parts.append(
-            f"{len(stuck)} stuck in incoming/: {shown_paths(stuck)} -- repair or remove "
+            f"{len(stuck)} stuck in incoming/: {listed} -- repair or remove "
             f"{'them' if many else 'it'} by hand -- ingest cannot read {'them' if many else 'it'}"
         )
     return "; ".join(parts) or None
 
 
-def incoming_notice(counts):
-    """The line telling that findings wait for `ingest` or are stuck, or `None` when neither."""
+def incoming_notice(counts, limit=None):
+    """The line telling that findings wait for `ingest` or are stuck, or `None` when neither.
+    `limit` caps the stuck files named, as in `incoming_message`.
+    """
     waiting_line = (
         f"{counts['incoming']} incoming, not yet ingested -- run `ccpr inbox ingest`" if counts["incoming"] else None
     )
-    return incoming_message(waiting_line, counts.get("stuck"))
+    return incoming_message(waiting_line, counts.get("stuck"), limit=limit)
 
 
 def _last_seen_path(project_root):

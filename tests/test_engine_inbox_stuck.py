@@ -155,3 +155,60 @@ def test_files_in_an_unsearchable_incoming_directory_count_as_waiting_and_none_i
     assert counts["incoming"] == 1
     assert "stuck" not in counts
     assert counts["unreadable"] == [inbox.INCOMING_SUBDIR.as_posix()]
+
+
+def _stuck_names(count):
+    return [f"incoming/s{n}.md (not a regular file)" for n in range(count)]
+
+
+def test_incoming_message_with_a_limit_names_that_many_and_counts_the_rest():
+    stuck = _stuck_names(7)
+
+    message = inbox.incoming_message(None, stuck, limit=5)
+
+    assert message == (
+        f"7 stuck in incoming/: {', '.join(stuck[:5])} and 2 more "
+        "-- repair or remove them by hand -- ingest cannot read them"
+    )
+
+
+def test_incoming_message_with_a_limit_keeps_the_them_wording_from_the_full_list():
+    message = inbox.incoming_message(None, _stuck_names(2), limit=1)
+
+    assert message.endswith("and 1 more -- repair or remove them by hand -- ingest cannot read them")
+
+
+def test_incoming_message_names_everything_when_the_count_equals_the_limit():
+    stuck = _stuck_names(5)
+
+    assert inbox.incoming_message(None, stuck, limit=5) == inbox.incoming_message(None, stuck)
+    assert "more" not in inbox.incoming_message(None, stuck, limit=5)
+
+
+def test_incoming_message_without_a_limit_names_every_stuck_file():
+    stuck = _stuck_names(8)
+
+    message = inbox.incoming_message(None, stuck)
+
+    assert ", ".join(stuck) in message
+    assert "more" not in message
+
+
+def test_incoming_notice_passes_the_limit_on():
+    counts = {"incoming": 0, "stuck": _stuck_names(6)}
+
+    assert "and 1 more" in inbox.incoming_notice(counts, limit=5)
+    assert "more" not in inbox.incoming_notice(counts)
+
+
+def test_the_gate_inbox_criterion_names_every_stuck_file(project):
+    from ccpr.engine import gate
+
+    for n in range(8):
+        (_incoming(project) / f"s{n}.md").mkdir()
+
+    result = gate._evaluate_inbox("inbox", project)
+
+    assert result.status == "fail"
+    assert all(f"incoming/s{n}.md (not a regular file)" in result.detail for n in range(8))
+    assert "more" not in result.detail

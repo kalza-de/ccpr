@@ -231,7 +231,7 @@ def inbox_summary_line(project_root):
     parts = []
     if counts["open"]:
         parts.append(f"Inbox: {counts['open']} open ({counts['high']} high), {counts['new']} new since last time")
-    if notice := inbox.incoming_notice(counts):
+    if notice := inbox.incoming_notice(counts, limit=MAX_INVALID_INBOX_ENTRIES_SHOWN):
         parts.append(f"Inbox: {notice}")
     if counts.get("unreadable"):
         parts.append(f"inbox unavailable: cannot read {', '.join(counts['unreadable'])} -- repair it")

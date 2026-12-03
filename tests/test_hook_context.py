@@ -472,6 +472,49 @@ def test_inbox_summary_line_lists_five_invalid_entries_without_a_more_part(tmp_p
     assert line == f"inbox invalid entry: {', '.join(paths)} -- see why with {inbox.CHECK_ENTRIES_COMMAND}"
 
 
+def _stick_directories(project, count):
+    incoming = project / inbox.INCOMING_SUBDIR
+    incoming.mkdir(parents=True, exist_ok=True)
+    for n in range(count):
+        (incoming / f"stuck-{n:02d}.md").mkdir()
+    return [f"incoming/stuck-{n:02d}.md (not a regular file)" for n in range(count)]
+
+
+def test_inbox_summary_line_lists_five_stuck_files_without_a_more_part(tmp_path):
+    project = _new_project(tmp_path)
+    names = _stick_directories(project, 5)
+
+    line = context.inbox_summary_line(project)
+
+    assert (
+        line
+        == f"Inbox: 5 stuck in incoming/: {', '.join(names)} -- repair or remove them by hand -- ingest cannot read them"
+    )
+
+
+def test_inbox_summary_line_caps_six_stuck_files_and_counts_all_of_them(tmp_path):
+    project = _new_project(tmp_path)
+    names = _stick_directories(project, 6)
+
+    line = context.inbox_summary_line(project)
+
+    assert line == (
+        f"Inbox: 6 stuck in incoming/: {', '.join(names[:5])} and 1 more "
+        "-- repair or remove them by hand -- ingest cannot read them"
+    )
+    assert "stuck-05" not in line
+
+
+def test_inbox_summary_line_caps_eight_stuck_files(tmp_path):
+    project = _new_project(tmp_path)
+    names = _stick_directories(project, 8)
+
+    line = context.inbox_summary_line(project)
+
+    assert line.startswith(f"Inbox: 8 stuck in incoming/: {', '.join(names[:5])} and 3 more -- repair")
+    assert "stuck-05" not in line
+
+
 def test_inbox_summary_line_reports_pending_incoming_files_and_leaves_them_alone(tmp_path):
     project = tmp_path / "project"
     init_repo(project)
