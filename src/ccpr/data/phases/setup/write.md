@@ -36,7 +36,7 @@ orchestrator directly.
    project_type: service           # web-app | service | library | cli | mobile | other
    git_host: forgejo-gitea         # github | gitlab | forgejo-gitea | other | unknown
    project_key: CCPR               # optional: short key in sprint names (files provider)
-   regulatory: []                  # pack names from src/ccpr/data/regulatory/*.md: gdpr, accessibility
+   regulatory: []                  # shipped packs (gdpr, accessibility) or own packs in .ccpr-custom/regulatory/<name>.md
    commands:
      tests: pytest -q
      lint: ruff check .

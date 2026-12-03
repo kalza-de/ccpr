@@ -32,9 +32,10 @@ under `.ccpr-state/workitems/`"), not only as an action. The fields:
   once here, and the `constitution` step uses it.
 - **Regulatory** -- the shipped packs are `gdpr` and `accessibility`;
   the human may select none, one or both.
-  Only pack names that `ccpr config write` can actually find under the
-  package's `src/ccpr/data/regulatory/*.md` are accepted; do not let the
-  human name another one, it would fail at write time.
+  Accepted are the package's shipped packs and the project's own packs in
+  `.ccpr-custom/regulatory/<name>.md`; a name found in neither place fails
+  at write time, so do not let the human name one. List the project's own
+  packs next to the shipped ones.
 - **Git host** -- only if `detect` reported `unknown` (no remote
   configured, or a URL it didn't recognise). A `git_host` (or
   `project_key`) answer needs `project_type`.
