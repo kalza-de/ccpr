@@ -18,6 +18,7 @@ import pytest
 
 import yaml
 from _sprint_test_helpers import add_sprint
+from ccpr import paths
 from ccpr.engine import flow, gate, gitops, inbox, runs, workitems
 from ccpr.engine.workitems.files import FilesWorkItemProvider
 from ccpr.resolver import ResolvedPhaseEntry, ResolvedRecipe, Resolution, Source
@@ -1507,6 +1508,149 @@ def test_unknown_regulatory_pack_name_is_an_error(project, ccpr_root):
 
     with pytest.raises(gate.UnknownRegulatoryPackError):
         evaluate_report(resolution, project, state.run, config)
+
+
+# ---------------------------------------------------------------------------
+# project regulatory packs (.ccpr-custom/regulatory/)
+# ---------------------------------------------------------------------------
+
+
+def _pack_text(pack_id, *, by=None, tags="data-handling"):
+    criterion = "type: manual\n      check: the audit trail is complete\n"
+    if by is not None:
+        criterion = f"type: review\n      by: {by}\n      check: the audit trail is complete\n"
+    return f"---\nid: {pack_id}\ntitle: Pack\ncriteria:\n  - tags: [{tags}]\n    criterion:\n      {criterion}---\n# Pack\n"
+
+
+def _write_project_pack(project, name, text):
+    path = project / ".ccpr-custom" / "regulatory" / f"{name}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
+
+
+def _project_pack_gate(project, pack_names, *, shipped_root=None, team=None):
+    shipped = Source("ccpr", "ccpr", shipped_root or paths.data_root())
+    local = Source(".ccpr-custom", "local", project / ".ccpr-custom")
+    manifest = _manifest("build", tags=["data-handling"], team=team)
+    resolution = _resolution("pb", ["build"], {"build": manifest}, source=shipped)
+    resolution.sources.append(local)
+    state = runs.start(resolution, "pb", project)
+    return resolution, state, _config(regulatory=pack_names)
+
+
+def _evaluate_project_packs(project, pack_names, **kwargs):
+    resolution, state, config = _project_pack_gate(project, pack_names, **kwargs)
+    return evaluate_report(resolution, project, state.run, config)
+
+
+def test_project_regulatory_pack_criteria_are_applied_at_a_matching_phase_gate(project):
+    _write_project_pack(project, "nis2", _pack_text("nis2"))
+
+    report = _evaluate_project_packs(project, ["nis2"])
+
+    assert [c.id for c in report.criteria if c.id.startswith("regulatory:")] == ["regulatory:nis2[0]"]
+
+
+def test_project_pack_with_a_shipped_pack_id_is_refused_naming_both_files(project):
+    path = _write_project_pack(project, "gdpr", _pack_text("gdpr"))
+    shipped = paths.data_root() / "regulatory" / "gdpr.md"
+
+    with pytest.raises(gate.UnknownRegulatoryPackError) as excinfo:
+        _evaluate_project_packs(project, ["gdpr"])
+
+    assert str(path) in str(excinfo.value)
+    assert str(shipped) in str(excinfo.value)
+    assert "rename" in str(excinfo.value)
+
+
+def test_project_pack_with_an_unknown_judge_is_refused_with_the_file_path(project):
+    path = _write_project_pack(project, "nis2", _pack_text("nis2", by="auditor-of-nis2"))
+
+    with pytest.raises(gate.UnknownRegulatoryPackError) as excinfo:
+        _evaluate_project_packs(project, ["nis2"])
+
+    assert str(path) in str(excinfo.value)
+    assert "auditor-of-nis2" in str(excinfo.value)
+
+
+def test_project_pack_with_a_shipped_judge_is_accepted(project):
+    _write_project_pack(project, "nis2", _pack_text("nis2", by="security-master"))
+
+    report = _evaluate_project_packs(project, ["nis2"])
+
+    assert any(c.id == "regulatory:nis2[0]" for c in report.criteria)
+
+
+def test_project_pack_whose_id_differs_from_its_file_name_is_refused_with_the_file_path(project):
+    path = _write_project_pack(project, "nis2", _pack_text("gobd"))
+
+    with pytest.raises(gate.UnknownRegulatoryPackError) as excinfo:
+        _evaluate_project_packs(project, ["nis2"])
+
+    assert str(path) in str(excinfo.value)
+    assert "'gobd'" in str(excinfo.value)
+
+
+def test_project_pack_with_a_schema_error_is_refused_with_the_file_path(project):
+    path = _write_project_pack(project, "nis2", "---\nid: nis2\ntitle: Pack\n---\n# Pack\n")
+
+    with pytest.raises(gate.UnknownRegulatoryPackError) as excinfo:
+        _evaluate_project_packs(project, ["nis2"])
+
+    assert str(path) in str(excinfo.value)
+    assert "criteria" in str(excinfo.value)
+
+
+def test_project_pack_name_with_a_traversal_segment_is_refused(project):
+    outside = project / ".ccpr-custom" / "outside.md"
+    outside.parent.mkdir(parents=True)
+    outside.write_text(_pack_text("outside"))
+
+    with pytest.raises(gate.UnknownRegulatoryPackError):
+        _evaluate_project_packs(project, ["../outside"])
+
+
+def test_project_pack_that_is_a_symlink_is_refused(project, tmp_path):
+    target = tmp_path / "elsewhere.md"
+    target.write_text(_pack_text("nis2"))
+    link = project / ".ccpr-custom" / "regulatory" / "nis2.md"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(target)
+
+    with pytest.raises(gate.UnknownRegulatoryPackError) as excinfo:
+        _evaluate_project_packs(project, ["nis2"])
+
+    assert str(link) in str(excinfo.value)
+
+
+def test_unknown_pack_name_message_names_both_searched_locations(project):
+    with pytest.raises(gate.UnknownRegulatoryPackError) as excinfo:
+        _evaluate_project_packs(project, ["nis2"])
+
+    assert str(paths.data_root() / "regulatory" / "nis2.md") in str(excinfo.value)
+    assert str(project / ".ccpr-custom" / "regulatory" / "nis2.md") in str(excinfo.value)
+
+
+def test_project_review_judge_in_the_effective_team_is_an_error(project):
+    _write_project_pack(project, "nis2", _pack_text("nis2", by="security-master"))
+
+    report = _evaluate_project_packs(project, ["nis2"], team=["security-master", "senior-developer"])
+
+    result = next(c for c in report.criteria if c.id == "regulatory:nis2[0]")
+    assert result.status == "error"
+
+
+def test_shipped_pack_whose_id_differs_from_its_file_name_is_refused(project, ccpr_root):
+    (ccpr_root / "regulatory").mkdir()
+    path = ccpr_root / "regulatory" / "gdpr.md"
+    path.write_text(_pack_text("other"))
+
+    with pytest.raises(gate.UnknownRegulatoryPackError) as excinfo:
+        _evaluate_project_packs(project, ["gdpr"], shipped_root=ccpr_root)
+
+    assert str(path) in str(excinfo.value)
+    assert "'other'" in str(excinfo.value)
 
 
 # ---------------------------------------------------------------------------

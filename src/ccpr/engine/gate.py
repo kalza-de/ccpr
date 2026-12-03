@@ -39,6 +39,8 @@ from ..schema.criteria import (
     UnchangedCriterion,
     WorkItemsCriterion,
 )
+from ..resolver import shipped_agent_names
+from ..schema.document import Issue
 from ..schema.frontmatter import FrontmatterError, extract_frontmatter
 from ..schema.recipe import ID_PATTERN
 from ..schema.regulatory import RegulatoryPack
@@ -1007,27 +1009,92 @@ def _data_root(resolution):
     return source.root if source is not None else None
 
 
-def load_regulatory_pack(data_root, pack_name):
-    """Load and validate `<data_root>/regulatory/<pack_name>.md`, or raise
-    `UnknownRegulatoryPackError`. Public because `ccpr.commands.config_cmd`
+def _custom_root(resolution):
+    source = next((s for s in resolution.sources if s.kind == "local"), None)
+    return source.root if source is not None else None
+
+
+def _pack_path(root, pack_name):
+    return Path(root) / "regulatory" / f"{pack_name}.md"
+
+
+def _pack_id_issues(path, stem, pack):
+    if pack.id == stem:
+        return []
+    return [Issue(str(path), "id", f"pack id {pack.id!r} must equal the file name {stem!r}")]
+
+
+def _pack_judge_issues(path, pack, agent_names):
+    return [
+        Issue(str(path), "criteria", f"review judge {entry.criterion.by!r} is not a shipped agent")
+        for entry in pack.criteria
+        if isinstance(entry.criterion, ReviewCriterion) and entry.criterion.by not in agent_names
+    ]
+
+
+def _clash_issue(project_path, shipped_path):
+    return Issue(
+        str(project_path),
+        "id",
+        f"clashes with the shipped pack {shipped_path}: rename the project pack, a shipped pack is never shadowed",
+    )
+
+
+def _load_pack_file(path, stem, *, project_agent_names=None):
+    """The `RegulatoryPack` in `path`, or raise `UnknownRegulatoryPackError`
+    carrying every problem with the file path. `project_agent_names` is set
+    only for a project pack: its review judges must be among them, and the
+    file is never read through a symlink.
+    """
+    is_project = project_agent_names is not None
+    result = document.load_markdown_document(path, RegulatoryPack, no_follow_symlink=is_project)
+    issues = list(result.issues)
+    if result.ok:
+        issues = _pack_id_issues(path, stem, result.document)
+        if is_project:
+            issues += _pack_judge_issues(path, result.document, project_agent_names)
+    if issues:
+        details = "; ".join(issue.format() for issue in issues)
+        raise UnknownRegulatoryPackError(f"regulatory pack {stem!r} is invalid: {details}")
+    return result.document
+
+
+def load_regulatory_pack(data_root, pack_name, custom_root=None):
+    """Load and validate the pack `pack_name`: `<data_root>/regulatory/<name>.md`
+    (shipped) or `<custom_root>/regulatory/<name>.md` (the project's own), or
+    raise `UnknownRegulatoryPackError`. Public because `ccpr.commands.config_cmd`
     pre-checks a `regulatory` answer with the same resolution.
 
+    A name in both places is an error, never a shadow or a merge. A project
+    pack may name only shipped agents as review judges. Every pack's `id` must
+    equal its file name.
+
     `pack_name` is config-supplied and must be a plain kebab-case id before any
-    filesystem join: an absolute-looking name would discard `data_root`
+    filesystem join: an absolute-looking name would discard the root
     (pathlib `/`), a traversal segment could escape `regulatory/`.
     """
-    if data_root is None or not ID_PATTERN.match(pack_name):
+    if not ID_PATTERN.match(pack_name):
         raise UnknownRegulatoryPackError(f"unknown regulatory pack {pack_name!r}")
 
-    path = Path(data_root) / "regulatory" / f"{pack_name}.md"
-    if not path.is_file():
-        raise UnknownRegulatoryPackError(f"unknown regulatory pack {pack_name!r}: no such file {path}")
+    shipped_path = _pack_path(data_root, pack_name) if data_root is not None else None
+    project_path = _pack_path(custom_root, pack_name) if custom_root is not None else None
+    has_shipped = shipped_path is not None and shipped_path.is_file()
+    has_project = project_path is not None and (project_path.is_file() or project_path.is_symlink())
 
-    result = document.load_markdown_document(path, RegulatoryPack)
-    if not result.ok:
-        details = "; ".join(issue.format() for issue in result.issues)
-        raise UnknownRegulatoryPackError(f"regulatory pack {pack_name!r} is invalid: {details}")
-    return result.document
+    if has_shipped and has_project:
+        raise UnknownRegulatoryPackError(
+            f"regulatory pack {pack_name!r} is invalid: {_clash_issue(project_path, shipped_path).format()}"
+        )
+    if has_shipped:
+        return _load_pack_file(shipped_path, pack_name)
+    if has_project:
+        agent_names = shipped_agent_names(data_root) if data_root is not None else []
+        return _load_pack_file(project_path, pack_name, project_agent_names=agent_names)
+
+    searched = [str(path) for path in (shipped_path, project_path) if path is not None]
+    if not searched:
+        raise UnknownRegulatoryPackError(f"unknown regulatory pack {pack_name!r}")
+    raise UnknownRegulatoryPackError(f"unknown regulatory pack {pack_name!r}: no such file {' or '.join(searched)}")
 
 
 def _regulatory_criteria(resolution, config, phase_tags):
@@ -1038,10 +1105,11 @@ def _regulatory_criteria(resolution, config, phase_tags):
         return []
 
     data_root = _data_root(resolution)
+    custom_root = _custom_root(resolution)
     phase_tag_set = set(phase_tags)
     entries = []
     for pack_name in config.regulatory:
-        pack = load_regulatory_pack(data_root, pack_name)
+        pack = load_regulatory_pack(data_root, pack_name, custom_root)
         for i, criterion_entry in enumerate(pack.criteria):
             if phase_tag_set & set(criterion_entry.tags):
                 entries.append((f"regulatory:{pack.id}[{i}]", criterion_entry.criterion))
