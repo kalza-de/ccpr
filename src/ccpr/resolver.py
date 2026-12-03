@@ -268,6 +268,12 @@ def _load_agents(data_root):
     return agents, issues
 
 
+def shipped_agent_names(data_root):
+    """Sorted names of the agents shipped under `<data_root>/agents/`."""
+    agents, _ = _load_agents(data_root)
+    return sorted(agents)
+
+
 def _load_recipes(source):
     dir_ = source.root / "recipes"
     records = []

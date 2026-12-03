@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ccpr.paths import data_root
 
-from ccpr.resolver import resolve
+from ccpr.resolver import resolve, shipped_agent_names
 from ccpr.schema.config import ProjectConfig, WorkItemsConfig
 
 FIXTURES = Path(__file__).parent / "fixtures" / "resolver"
@@ -425,3 +425,14 @@ def test_without_a_project_root_only_the_packaged_data_is_a_source(tmp_path):
 
     assert [s.kind for s in resolution.sources] == ["ccpr"]
     assert resolution.errors == []
+
+
+def test_shipped_agent_names_lists_the_packaged_agents():
+    names = shipped_agent_names(data_root())
+
+    assert "security-master" in names
+    assert names == sorted(path.stem for path in (data_root() / "agents").glob("*.md"))
+
+
+def test_shipped_agent_names_is_empty_without_an_agents_directory(tmp_path):
+    assert shipped_agent_names(tmp_path) == []
