@@ -1,7 +1,7 @@
 """Tests for the per-run state file schema."""
 
 from ccpr.schema.loader import load_dataclass
-from ccpr.schema.run import EntryDeclaration, LastGate, ReadOnlyBaseline, RunState
+from ccpr.schema.run import CommandPass, EntryDeclaration, LastGate, ReadOnlyBaseline, RunState
 
 VALID = {
     "run": "run-2026-01",
@@ -553,3 +553,20 @@ def test_worktree_rejects_a_non_boolean():
 
     assert instance is None
     assert any(i.field_path == "worktree" for i in issues), issues
+
+
+def test_command_passes_default_to_empty():
+    instance, issues = load_dataclass(VALID, RunState)
+
+    assert issues == []
+    assert instance.command_passes == {}
+
+
+def test_command_passes_round_trips():
+    recorded = {"command": "pytest -q", "tree": "a" * 40, "commit": "b" * 40, "phase": "change-build", "attempt": 2}
+    data = {**VALID, "command_passes": {"tests": recorded}}
+
+    instance, issues = load_dataclass(data, RunState)
+
+    assert issues == []
+    assert instance.command_passes == {"tests": CommandPass(**recorded)}

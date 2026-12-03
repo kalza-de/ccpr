@@ -106,6 +106,19 @@ class ReadOnlyBaseline:
 
 
 @dataclass
+class CommandPass:
+    """A command criterion that passed in one of this run's passed phase gates, recorded so a later
+    definition-of-done run of the same command can be skipped (`skip_unchanged_commands`).
+    """
+
+    command: str  # the command line that ran
+    tree: str  # git tree hash of the content the command ran on (see `ccpr.engine.commandskip`)
+    commit: str  # the commit the command ran on
+    phase: str  # the phase whose gate it passed in
+    attempt: int  # the gate attempt it passed on
+
+
+@dataclass
 class RunState:
     """Where a run currently stands within its recipe."""
 
@@ -173,6 +186,9 @@ class RunState:
     # as changes within `may_change`; other runs' `unchanged` checks do not count those contents as changed.
     # Left out of the run file while empty, since older loaders reject unknown fields.
     accepted_changes: dict[str, list[str]] = field(default_factory=dict)
+    # Command name -> the latest pass of that command in a passed phase gate of this run. Left out of the
+    # run file and of the JSON views while empty, since older loaders reject unknown fields.
+    command_passes: dict[str, CommandPass] = field(default_factory=dict)
 
     # The old text/due `conditions` list is rejected hard, no migration
     # shim: `deferred_items` replaces it and the shapes don't convert.

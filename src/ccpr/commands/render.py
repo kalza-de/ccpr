@@ -101,13 +101,14 @@ def criterion_line(criterion):
 def run_view(run_state, project_root):
     """The run as JSON: its fields, with `worktree` the path of the run's worktree, left out for a
     run that does not build in one, and `sprint_worktree` the path of the sprint's worktree, left out
-    while the sprint has none; the worktree's content bases are never shown, and `accepted_changes` is
-    left out while it is empty."""
+    while the sprint has none; the worktree's content bases are never shown, and `accepted_changes` and
+    `command_passes` are left out while they are empty."""
     view = dataclasses.asdict(run_state)
     del view["worktree_iteration_content_base"]
     del view["worktree_run_content_base"]
-    if not run_state.accepted_changes:
-        del view["accepted_changes"]
+    for field in ("accepted_changes", "command_passes"):
+        if not view[field]:
+            del view[field]
     if run_state.worktree:
         view["worktree"] = str(worktrees.run_worktree_path(project_root, run_state.run))
     else:

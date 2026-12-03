@@ -240,6 +240,12 @@
           "type": "string"
         }
       }
+    },
+    "command_passes": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/CommandPass"
+      }
     }
   },
   "additionalProperties": false,
@@ -417,6 +423,40 @@
         "tree"
       ],
       "description": "Git state recorded when a `read_only` phase begins, so its gate\ncan detect whether anything changed during the phase.\n\nCompares content, not commit identity: `tree` is a git tree object\nhash of the project's working tree outside `.ccpr-state/` (tracked\n+ untracked files, ignored files excluded), not `HEAD`. A failed\ngate verdict commits the run file (touching only `.ccpr-state/`),\nwhich moves `HEAD` without the working tree changing; such a\ncommit never changes this hash, so a retry after a legitimate\nfailure is not rejected on a clean tree."
+    },
+    "CommandPass": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "the command line that ran"
+        },
+        "tree": {
+          "type": "string",
+          "description": "git tree hash of the content the command ran on (see `ccpr.engine.commandskip`)"
+        },
+        "commit": {
+          "type": "string",
+          "description": "the commit the command ran on"
+        },
+        "phase": {
+          "type": "string",
+          "description": "the phase whose gate it passed in"
+        },
+        "attempt": {
+          "type": "integer",
+          "description": "the gate attempt it passed on"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "command",
+        "tree",
+        "commit",
+        "phase",
+        "attempt"
+      ],
+      "description": "A command criterion that passed in one of this run's passed phase gates, recorded so a later\ndefinition-of-done run of the same command can be skipped (`skip_unchanged_commands`)."
     }
   }
 }
