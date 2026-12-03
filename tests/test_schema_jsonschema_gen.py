@@ -185,6 +185,14 @@ def test_annotated_int_gets_minimum():
     assert schema["properties"]["count"] == {"type": "integer", "minimum": 5}
 
 
+def test_agent_schema_documents_the_auto_compact_window_minimum():
+    from ccpr.schema.agent import Agent
+
+    schema = generate_schema(Agent)
+
+    assert {"type": "integer", "minimum": 100000} in schema["properties"]["autoCompactWindow"]["anyOf"]
+
+
 def test_inbox_summary_documents_the_filing_limit():
     from ccpr.schema.inbox import SUMMARY_MAX_LENGTH, InboxEntry
 

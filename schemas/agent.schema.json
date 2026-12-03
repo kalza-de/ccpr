@@ -227,6 +227,18 @@
       ],
       "description": "auto-submitted first turn when run as a main session"
     },
+    "autoCompactWindow": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 100000
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "auto-compaction window; an integer of at least 100000"
+    },
     "experimental": {
       "anyOf": [
         {

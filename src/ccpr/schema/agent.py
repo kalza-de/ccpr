@@ -8,16 +8,20 @@ Two fields are intentionally narrower than upstream to avoid an open
 
 - `mcpServers` upstream also accepts a mapping of inline per-server
   configs (transport-specific shapes). Only the "list of server names"
-  form is modeled.
+  form is modeled; an inline mapping is refused, and a server is defined in
+  the project's `.mcp.json` and named here.
 - `experimental` upstream is an open options mapping (e.g.
   `cacheTtl: 5m`). Modeled as `dict[str, str]`: free keys, typed values.
 
-`name` must equal the file's stem; that check needs the file path and
-lives in `ccpr.schema.document.load_agent_document`.
+`name` must equal the file's stem and `autoCompactWindow` must be at least
+`AUTO_COMPACT_WINDOW_MINIMUM`; the generic loader checks types only, so both
+checks live in `ccpr.schema.document.load_agent_document`.
 """
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
+
+from .jsonschema_annotations import Minimum
 
 
 # Agent types Claude Code starts on its own (case-sensitive), read from
@@ -27,6 +31,11 @@ from typing import Literal
 CLAUDE_CODE_BUILTIN_AGENTS = frozenset(
     {"Explore", "Plan", "general-purpose", "claude", "statusline-setup", "claude-code-guide", "web-fetch"}
 )
+
+# Smallest `autoCompactWindow` Claude Code honours (it ignores a smaller value).
+AUTO_COMPACT_WINDOW_MINIMUM = 100000
+
+AutoCompactWindow = Annotated[int, Minimum(AUTO_COMPACT_WINDOW_MINIMUM)]
 
 PermissionMode = Literal["default", "acceptEdits", "auto", "dontAsk", "bypassPermissions", "plan", "manual"]
 
@@ -77,4 +86,5 @@ class Agent:
     isolation: Literal["worktree"] | None = None  # run in a temporary git worktree
     color: Literal["red", "blue", "green", "yellow", "purple", "orange", "pink", "cyan"] | None = None  # display color
     initialPrompt: str | None = None  # auto-submitted first turn when run as a main session
+    autoCompactWindow: AutoCompactWindow | None = None  # auto-compaction window; an integer of at least 100000
     experimental: dict[str, str] | None = None  # experimental options (see module docstring)

@@ -120,3 +120,54 @@ def test_effort_and_isolation_and_color_are_optional_literals():
 
     assert issues == []
     assert instance.effort == "high"
+
+
+def test_auto_compact_window_accepts_an_integer():
+    instance, issues = load_dataclass({**VALID, "autoCompactWindow": 200000}, Agent)
+
+    assert issues == []
+    assert instance.autoCompactWindow == 200000
+
+
+def test_auto_compact_window_defaults_to_none():
+    instance, issues = load_dataclass(VALID, Agent)
+
+    assert issues == []
+    assert instance.autoCompactWindow is None
+
+
+def test_auto_compact_window_rejects_a_string():
+    instance, issues = load_dataclass({**VALID, "autoCompactWindow": "200k"}, Agent)
+
+    assert instance is None
+    assert [(i.field_path, i.reason) for i in issues] == [("autoCompactWindow", "expected an integer, got string")]
+
+
+def test_auto_compact_window_rejects_a_float():
+    instance, issues = load_dataclass({**VALID, "autoCompactWindow": 200000.0}, Agent)
+
+    assert instance is None
+    assert [(i.field_path, i.reason) for i in issues] == [("autoCompactWindow", "expected an integer, got number")]
+
+
+def test_auto_compact_window_rejects_a_bool():
+    instance, issues = load_dataclass({**VALID, "autoCompactWindow": True}, Agent)
+
+    assert instance is None
+    assert [(i.field_path, i.reason) for i in issues] == [("autoCompactWindow", "expected an integer, got boolean")]
+
+
+def test_mcp_servers_inline_mapping_is_rejected():
+    data = {**VALID, "mcpServers": {"xcode": {"command": "invented-cmd"}}}
+
+    instance, issues = load_dataclass(data, Agent)
+
+    assert instance is None
+    assert [i.field_path for i in issues] == ["mcpServers"]
+
+
+def test_mcp_servers_list_of_names_loads():
+    instance, issues = load_dataclass({**VALID, "mcpServers": ["xcode"]}, Agent)
+
+    assert issues == []
+    assert instance.mcpServers == ["xcode"]
