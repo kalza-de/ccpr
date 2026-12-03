@@ -755,6 +755,63 @@ def test_write_accepts_a_regulatory_pack_that_actually_resolves(capsys, project,
     assert "gdpr" in (project / "ccpr.config.yml").read_text(encoding="utf-8")
 
 
+def _write_project_pack(project, name, pack_id, *, by=None):
+    path = project / ".ccpr-custom" / "regulatory" / f"{name}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    criterion = "type: manual\n      check: audit trail\n"
+    if by is not None:
+        criterion = f"type: review\n      by: {by}\n      check: audit trail\n"
+    path.write_text(
+        f"---\nid: {pack_id}\ntitle: Pack\ncriteria:\n  - tags: [security]\n    criterion:\n      {criterion}---\n# Pack\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_write_accepts_a_project_regulatory_pack(capsys, project):
+    _write_project_pack(project, "nis2", "nis2", by="security-master")
+    answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - nis2\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 0, err
+    assert "- nis2" in (project / "ccpr.config.yml").read_text(encoding="utf-8")
+
+
+def test_write_still_refuses_a_name_found_in_neither_place(capsys, project):
+    _write_project_pack(project, "nis2", "nis2")
+    answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - gobd\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert not (project / "ccpr.config.yml").is_file()
+    assert "gobd" in err
+
+
+def test_write_refuses_a_project_pack_that_clashes_with_a_shipped_one(capsys, project):
+    path = _write_project_pack(project, "gdpr", "gdpr")
+    answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - gdpr\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert not (project / "ccpr.config.yml").is_file()
+    assert str(path) in err
+    assert str(config_cmd.data_root() / "regulatory" / "gdpr.md") in err
+
+
+def test_write_refuses_an_invalid_project_pack_naming_its_path(capsys, project):
+    path = _write_project_pack(project, "nis2", "gobd")
+    answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - nis2\n")
+
+    code, out, err = _run(capsys, "write", "--project", str(project), "--answers", str(answers))
+
+    assert code == 1
+    assert not (project / "ccpr.config.yml").is_file()
+    assert str(path) in err
+
+
 def test_write_accepts_the_shipped_packs(capsys, project):
     answers = _write_answers(project, MINIMAL_ANSWERS + "regulatory:\n  - gdpr\n  - accessibility\n")
 

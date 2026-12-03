@@ -52,7 +52,7 @@ from ..install import settings
 from ..engine.workitems import WorkItemError, WorkItemValidationError, provider_class
 from ..atomic import write_atomic
 from ..paths import data_root
-from ..resolver import load_config
+from ..resolver import LOCAL_SOURCE_DIR, load_config
 from ..schema.check import CONFIG_FILENAME
 from ..schema.config import DEFAULT_MILESTONE_FIELD, BacklogReviewConfig, ProjectConfig, ProjectMeta, SetupAnswers
 from ..schema.document import (
@@ -417,7 +417,7 @@ def _run_write(args):
         print("ccpr config write: error: merged config is invalid -- nothing written", file=sys.stderr)
         return context.EXIT_ENGINE_ERROR
 
-    invalid_packs = invalid_regulatory_packs(data_root(), merged.regulatory)
+    invalid_packs = invalid_regulatory_packs(data_root(), merged.regulatory, project_root / LOCAL_SOURCE_DIR)
     if invalid_packs:
         details = "; ".join(f"{name}: {reason}" for name, reason in invalid_packs)
         print(
@@ -739,9 +739,10 @@ def _validate_merged_config(config):
     return issues
 
 
-def invalid_regulatory_packs(data_root, regulatory):
+def invalid_regulatory_packs(data_root, regulatory, custom_root=None):
     """`[(pack_name, reason), ...]` for each `regulatory` entry that
-    `ccpr.engine.gate.load_regulatory_pack()` can't resolve.
+    `ccpr.engine.gate.load_regulatory_pack()` can't resolve, among the shipped
+    packs and those in `custom_root/regulatory/`.
 
     Reuses that function (not a file-exists check) so `write` never accepts a
     pack the gate would later reject on name, presence or parse.
@@ -751,7 +752,7 @@ def invalid_regulatory_packs(data_root, regulatory):
     invalid = []
     for name in regulatory:
         try:
-            gate.load_regulatory_pack(data_root, name)
+            gate.load_regulatory_pack(data_root, name, custom_root)
         except gate.UnknownRegulatoryPackError as exc:
             invalid.append((name, str(exc)))
     return invalid
