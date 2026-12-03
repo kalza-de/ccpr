@@ -884,3 +884,49 @@ def test_backlog_review_rejects_an_unknown_key():
     _, issues = _backlog_review_config({"ask_without_milestones": False})
 
     assert [issue.field_path for issue in issues] == ["backlog_review.ask_without_milestones"]
+
+
+def _skip_unchanged_config(value, commands=None):
+    data = {**VALID_FILES, "commands": commands or {"tests": "pytest -q", "lint": "ruff check ."}}
+    if value is not None:
+        data["skip_unchanged_commands"] = value
+    return load_dataclass(data, ProjectConfig)
+
+
+def test_skip_unchanged_commands_loads_a_list_of_command_names():
+    config, issues = _skip_unchanged_config(["tests"])
+
+    assert issues == []
+    assert config.skip_unchanged_commands == ["tests"]
+
+
+def test_skip_unchanged_commands_is_unset_by_default():
+    config, issues = _skip_unchanged_config(None)
+
+    assert issues == []
+    assert config.skip_unchanged_commands is None
+
+
+def test_skip_unchanged_commands_naming_an_unknown_command_is_invalid():
+    config, issues = _skip_unchanged_config(["tests", "deploy"])
+
+    assert config is None
+    assert [i.field_path for i in issues] == ["<root>"]
+    assert "skip_unchanged_commands: 'deploy' is not a command in `commands`" in issues[0].reason
+
+
+def test_skip_unchanged_commands_without_a_commands_section_is_invalid():
+    data = {**VALID_FILES, "skip_unchanged_commands": ["tests"]}
+
+    config, issues = load_dataclass(data, ProjectConfig)
+
+    assert config is None
+    assert "skip_unchanged_commands: 'tests' is not a command in `commands`" in issues[0].reason
+
+
+@pytest.mark.parametrize("value", ["tests", {"tests": True}, [1], [["tests"]]])
+def test_skip_unchanged_commands_that_is_not_a_list_of_strings_is_invalid(value):
+    config, issues = _skip_unchanged_config(value)
+
+    assert config is None
+    assert any(i.field_path.startswith("skip_unchanged_commands") for i in issues)

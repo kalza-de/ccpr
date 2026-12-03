@@ -294,12 +294,23 @@ class ProjectConfig:
     project: ProjectMeta | None = None  # project type/git host, gathered by project-setup
     ccpr_version: str | None = None  # PEP 440 ccpr version the project expects; set by `ccpr config pin-version`
     backlog_review: BacklogReviewConfig = field(default_factory=BacklogReviewConfig)  # backlog-review recipe settings
+    # Names of `commands` whose definition-of-done run is skipped when the tree already passed them; unset = none
+    skip_unchanged_commands: list[str] | None = None
 
     _removed_fields = _RENAMED_RECIPE_CONFIG_KEYS
 
     def validate(self):
+        issues = []
         reason = None if self.ccpr_version is None else invalid_version_reason(self.ccpr_version)
-        return [f"ccpr_version: {reason}"] if reason else []
+        if reason:
+            issues.append(f"ccpr_version: {reason}")
+        known_commands = self.commands or {}
+        issues.extend(
+            f"skip_unchanged_commands: {name!r} is not a command in `commands`"
+            for name in self.skip_unchanged_commands or []
+            if name not in known_commands
+        )
+        return issues
 
 
 @dataclass

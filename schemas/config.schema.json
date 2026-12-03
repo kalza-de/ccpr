@@ -85,6 +85,19 @@
     "backlog_review": {
       "$ref": "#/$defs/BacklogReviewConfig",
       "description": "backlog-review recipe settings"
+    },
+    "skip_unchanged_commands": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
     }
   },
   "additionalProperties": false,
