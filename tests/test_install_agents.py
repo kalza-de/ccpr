@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from ccpr.install.agents import GITIGNORE_MANAGED_END, GITIGNORE_MANAGED_START, sync_agents
+from ccpr.install.agents import GITIGNORE_MANAGED_END, GITIGNORE_MANAGED_START, read_managed_block, sync_agents
 
 FIXTURE_CCPR_ROOT = Path(__file__).resolve().parent / "fixtures" / "ccpr_root"
 
@@ -59,6 +59,47 @@ def test_fresh_project_lists_each_agent_individually_in_gitignore(ccpr_root, pro
     # in the same directory must stay versioned.
     assert ".claude/agents/\n" not in gitignore
     assert ".claude/agents\n" not in gitignore
+
+
+def _managed_block_lines(project_root):
+    lines = (project_root / ".gitignore").read_text().splitlines()
+    return lines[lines.index(GITIGNORE_MANAGED_START) + 1 : lines.index(GITIGNORE_MANAGED_END)]
+
+
+def test_the_worktrees_directory_is_listed_in_the_managed_block_next_to_the_agent_copies(ccpr_root, project_root):
+    sync_agents(ccpr_root, project_root)
+
+    assert _managed_block_lines(project_root) == [
+        ".ccpr-worktrees/",
+        ".claude/agents/agent-one.md",
+        ".claude/agents/agent-two.md",
+    ]
+
+
+def test_the_worktrees_directory_is_listed_when_the_project_has_no_agent_copies(ccpr_root, project_root):
+    shutil.rmtree(ccpr_root / "agents")
+
+    result = sync_agents(ccpr_root, project_root)
+
+    assert result.created == []
+    assert _managed_block_lines(project_root) == [".ccpr-worktrees/"]
+
+
+def test_a_worktrees_line_in_the_block_is_never_treated_as_an_agent_copy(ccpr_root, project_root):
+    stale = _dest_agents_dir(project_root) / "gone.md"
+    stale.parent.mkdir(parents=True)
+    stale.write_text("an agent ccpr no longer ships\n")
+    gitignore = project_root / ".gitignore"
+    gitignore.write_text(
+        f"{GITIGNORE_MANAGED_START}\n.ccpr-worktrees/\n.claude/agents/gone.md\n{GITIGNORE_MANAGED_END}\n"
+    )
+
+    assert read_managed_block(gitignore) == {".claude/agents/gone.md"}
+    result = sync_agents(ccpr_root, project_root)
+
+    assert result.removed == [".claude/agents/gone.md"]
+    assert not stale.exists()
+    assert ".ccpr-worktrees/" in _managed_block_lines(project_root)
 
 
 def test_second_run_is_byte_identical_and_reports_unchanged(ccpr_root, project_root):

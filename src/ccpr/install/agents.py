@@ -4,7 +4,8 @@ Copies every `<data_root>/agents/*.md` and every valid own agent
 `<project_root>/.ccpr-custom/agents/*.md` into `<project_root>/.claude/agents/` as a
 plain file (never a symlink) and maintains a managed block in the project's
 `.gitignore` listing each copy individually, never the whole directory: a
-project may keep its own agents there too.
+project may keep its own agents there too. The same block lists the worktrees
+directory (`.ccpr-worktrees/`), also when the project has no agent copy.
 
 A destination counts as a previous ccpr copy only if it is a regular file and
 is either byte-identical or listed in the managed block. A symlink or directory
@@ -22,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ccpr.atomic import write_atomic
+from ccpr.engine.worktrees import WORKTREES_DIRNAME
 from ccpr.install import projectfiles
 from ccpr.resolver import agent_source_files
 
@@ -29,6 +31,10 @@ GITIGNORE_MANAGED_START = "# >>> ccpr managed >>>"
 GITIGNORE_MANAGED_END = "# <<< ccpr managed <<<"
 
 DEST_SUBDIR = Path(".claude") / "agents"
+
+# Written into the managed block next to the agent copies, so git ignores the worktrees ccpr builds in. It is
+# not an agent copy: `MANAGED_ENTRY_PATTERN` does not match it, so reading the block never returns it.
+WORKTREES_IGNORE_ENTRY = f"{WORKTREES_DIRNAME}/"
 
 # A flat filename directly under .claude/agents/. `[^/]+` rules out `..` and
 # nested paths; the literal prefix rules out absolute paths.
@@ -104,7 +110,7 @@ def sync_agents(data_root, project_root):
             path.unlink()
         result.removed.append(rel)
 
-    _write_managed_block(gitignore_path, sorted(managed_now))
+    _write_managed_block(gitignore_path, [WORKTREES_IGNORE_ENTRY, *sorted(managed_now)])
 
     return result
 
