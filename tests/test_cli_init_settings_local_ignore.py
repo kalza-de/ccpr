@@ -134,13 +134,13 @@ def test_a_second_init_adds_nothing_and_says_nothing(tmp_path):
 def test_the_line_is_in_gitignore_before_init_writes_the_path_into_the_file(tmp_path, monkeypatch):
     project = _project(tmp_path)
     seen = []
-    real = install_run.settings_mod.add_additional_directory
+    real = install_run.settings_mod.add_allow_rules
 
-    def spy(project_root, directory):
+    def spy(project_root, rules):
         seen.append(_is_ignored(project_root))
-        return real(project_root, directory)
+        return real(project_root, rules)
 
-    monkeypatch.setattr(install_run.settings_mod, "add_additional_directory", spy)
+    monkeypatch.setattr(install_run.settings_mod, "add_allow_rules", spy)
 
     outcome = run_init(project=project, data_root=data_root(), non_interactive=True)
 

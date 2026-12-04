@@ -35,6 +35,15 @@ def worktrees_dir(project_root):
     return root.parent / f"{root.name}.worktrees"
 
 
+def legacy_worktrees_dir(project_root):
+    """Where older ccpr versions kept the worktrees: next to the project, as `<project>.worktrees`. Only
+    `ccpr init` (the entry an older init wrote into `settings.local.json`) and the refusal that names the
+    move into `worktrees_dir` look at it; nothing is created there.
+    """
+    root = Path(project_root).resolve()
+    return root.parent / f"{root.name}.worktrees"
+
+
 def run_worktree_path(project_root, run_id):
     """The path of a run's worktree (`create_run_worktree`)."""
     return worktrees_dir(project_root) / run_id

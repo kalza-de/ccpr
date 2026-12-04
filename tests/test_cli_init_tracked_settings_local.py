@@ -9,7 +9,6 @@ import shlex
 import subprocess
 from pathlib import Path
 
-from ccpr.engine.worktrees import worktrees_dir
 from ccpr.paths import data_root
 
 from _cli_engine_test_helpers import ccpr_argv, ccpr_env, commit_all, git, init_repo
@@ -67,8 +66,24 @@ def test_a_tracked_settings_local_file_gets_no_path_and_no_ignore_line_and_init_
     assert f"gitignore: added {LINE}" not in result.stdout
     assert "is tracked by git" in result.stdout
     assert "wrote no path or rule into it" in result.stdout
-    assert str(worktrees_dir(project)) not in result.stdout
+    assert "additionalDirectories" not in result.stdout
     assert "permissions.allow" not in result.stdout
+
+
+def test_a_tracked_settings_local_file_keeps_the_old_sibling_entry_untouched(tmp_path):
+    project = init_repo(tmp_path / "project")
+    (project / ".claude").mkdir()
+    legacy = str(project.resolve().parent / "project.worktrees")
+    text = json.dumps({"permissions": {"additionalDirectories": [legacy]}}) + "\n"
+    (project / LINE).write_text(text, encoding="utf-8")
+    git(project, "add", "-f", LINE)
+    commit_all(project, "track the local settings")
+
+    result = _init(project)
+
+    assert result.returncode == 0, result.stderr
+    assert (project / LINE).read_text(encoding="utf-8") == text
+    assert "from permissions.additionalDirectories" not in result.stdout
 
 
 def test_the_way_out_the_message_names_run_from_its_text_lets_init_add_the_path(tmp_path):
@@ -85,7 +100,6 @@ def test_the_way_out_the_message_names_run_from_its_text_lets_init_add_the_path(
             result = _init(project)
             assert result.returncode == 0, result.stderr
 
-    assert _directories(project) == [str(worktrees_dir(project))]
     assert _allow(project) == ["Bash(ls)", _data_rule()]
     assert LINE in _gitignore_lines(project)
     assert "is tracked by git" not in result.stdout
@@ -97,7 +111,7 @@ def test_an_untracked_settings_local_file_still_gets_the_path_and_the_ignore_lin
     result = _init(project)
 
     assert result.returncode == 0, result.stderr
-    assert _directories(project) == [str(worktrees_dir(project))]
+    assert _directories(project) is None
     assert _allow(project) == [_data_rule()]
     assert LINE in _gitignore_lines(project)
     assert "is tracked by git" not in result.stdout

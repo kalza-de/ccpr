@@ -25,7 +25,7 @@ def _local(project):
 
 
 def _permissions(project):
-    return json.loads(_local(project).read_text(encoding="utf-8"))["permissions"]
+    return json.loads(_local(project).read_text(encoding="utf-8")).get("permissions", {})
 
 
 def _rule(path):
@@ -59,7 +59,7 @@ def test_the_data_directory_is_read_only_and_not_an_additional_directory(tmp_pat
     _run_cli(project)
 
     permissions = _permissions(project)
-    assert permissions["additionalDirectories"] == [str((tmp_path / "project.worktrees").resolve())]
+    assert "additionalDirectories" not in permissions
     assert all(entry.startswith("Read(") for entry in permissions["allow"])
 
 

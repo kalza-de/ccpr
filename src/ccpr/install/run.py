@@ -17,12 +17,13 @@ no git repository without a `git init` offer, or a submodule / separate git
 directory).
 """
 
+import os
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ccpr.engine import gitops
-from ccpr.engine.worktrees import worktrees_dir
+from ccpr.engine.worktrees import legacy_worktrees_dir
 from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
 from ccpr.install import legacy as legacy_mod
@@ -211,7 +212,6 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
         )
     )
 
-    directory = str(worktrees_dir(project_root))
     if local_settings_tracked:
         messages.append(
             f"settings.local.json: {projectfiles.TARGETED_IGNORE} is tracked by git, so init added no ignore "
@@ -219,14 +219,18 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
             "then `ccpr init` again"
         )
     else:
+        legacy_directory = legacy_worktrees_dir(project_root)
         try:
-            directory_added = settings_mod.add_additional_directory(project_root, directory)
+            removed_directories = settings_mod.remove_additional_directories(
+                project_root, list(dict.fromkeys([str(legacy_directory), os.path.realpath(legacy_directory)]))
+            )
         except settings_mod.InvalidSettingsError as exc:
             return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[str(exc)])
-        if directory_added:
-            messages.append(f"settings.local.json: added {directory} to permissions.additionalDirectories")
-        else:
-            messages.append(f"settings.local.json: {directory} is already in permissions.additionalDirectories")
+        messages.extend(
+            f"settings.local.json: removed {entry} from permissions.additionalDirectories "
+            "(worktrees now live in .ccpr-worktrees/ inside the project)"
+            for entry in removed_directories
+        )
         data_rules = read_rules_for_root(data_root, project_root)
         try:
             rules_added = settings_mod.add_allow_rules(project_root, data_rules)

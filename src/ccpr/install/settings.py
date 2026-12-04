@@ -36,7 +36,7 @@ The messages are one line and use no backtick or `$(`: inside double quotes both
 would run a command. Only `$rc` expands.
 
 `settings.json` and `settings.local.json` are never read or written through a
-symlink: `merge_settings()`, `set_default_mode()`, `add_additional_directory()`, `add_allow_rules()` and
+symlink: `merge_settings()`, `set_default_mode()`, `remove_additional_directories()`, `add_allow_rules()` and
 `set_auto_compact_window()` raise `InvalidSettingsError` first. Reading through a planted symlink and
 merging its content into what is written back would be a file-read primitive
 (same stance as `ccpr.install.agents`).
@@ -237,25 +237,26 @@ def set_default_mode(project_root, mode):
     return previous
 
 
-def add_additional_directory(project_root, directory):
-    """Add `directory` to `permissions.additionalDirectories` in
-    `<project_root>/.claude/settings.local.json`, creating the file if missing,
-    keeping every other entry. Returns whether it was added (`False`: already
-    listed, the file is not written). Raises `InvalidSettingsError` (writing
-    nothing) like `set_default_mode()`, and if `additionalDirectories` is not an array.
+def remove_additional_directories(project_root, directories):
+    """Remove each of `directories` from `permissions.additionalDirectories` in
+    `<project_root>/.claude/settings.local.json`, keeping every other entry and key. Returns the
+    entries removed, in the order of `directories` (none: the file is not written, and a missing file
+    is not created). Raises `InvalidSettingsError` (writing nothing) like `set_default_mode()`, and
+    if `additionalDirectories` is not an array.
     """
     local_path = _local_settings_path(project_root)
     data = _load_local_settings(local_path)
     permissions = _local_permissions(data, local_path)
 
-    directories = permissions.setdefault("additionalDirectories", [])
-    if not isinstance(directories, list):
+    listed = permissions.get("additionalDirectories", [])
+    if not isinstance(listed, list):
         raise InvalidSettingsError(f"{local_path}: permissions.additionalDirectories: expected a JSON array")
-    if directory in directories:
-        return False
-    directories.append(directory)
+    removed = [directory for directory in directories if directory in listed]
+    if not removed:
+        return []
+    permissions["additionalDirectories"] = [entry for entry in listed if entry not in removed]
     _write_local_settings(local_path, data)
-    return True
+    return removed
 
 
 def add_allow_rules(project_root, rules):
