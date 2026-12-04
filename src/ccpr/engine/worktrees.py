@@ -46,6 +46,30 @@ def legacy_worktrees_dir(project_root):
     return root.parent / f"{root.name}.worktrees"
 
 
+def legacy_location_reason(project_root, name):
+    """The refusal for the worktree `name` (a run id or an item id) that an older ccpr built in the sibling
+    directory (`legacy_worktrees_dir`) and that is not in `worktrees_dir` yet: it names the two commands that
+    move it. `None` when there is nothing to move: no old worktree, or one in the new place already.
+    """
+    old = legacy_worktrees_dir(project_root) / name
+    new = worktrees_dir(project_root) / name
+    if not old.is_dir() or new.is_dir():
+        return None
+    root = shlex.quote(str(Path(project_root).resolve()))
+    return (
+        f"the worktree of {name} is still in the old location {old}, but ccpr builds inside the project now, in "
+        f"{WORKTREES_DIRNAME}/ -- move it with `mkdir -p {shlex.quote(str(worktrees_dir(project_root)))}` and "
+        f"`git -C {root} worktree move {shlex.quote(str(old))} {shlex.quote(str(new))}`, then run this command again"
+    )
+
+
+def require_current_location(project_root, name):
+    """Raise `LegacyWorktreeLocationError` (`legacy_location_reason`) for a worktree still in the old place."""
+    reason = legacy_location_reason(project_root, name)
+    if reason is not None:
+        raise LegacyWorktreeLocationError(reason)
+
+
 def require_worktrees_ignored(project_root, name):
     """Refuse, before anything is created, when git does not ignore `<project>/.ccpr-worktrees/<name>`: a worktree
     there would show as a change of the main checkout (and `git add -A` would stage it as a nested repository).
@@ -93,9 +117,15 @@ def run_branch(run_state):
 
 
 def run_checkout(project_root, run_state):
-    """`RunCheckout` of a run (the branch of `run_branch` in the worktree path of `run_worktree_path`), or `None`."""
+    """`RunCheckout` of a run (the branch of `run_branch` in the worktree path of `run_worktree_path`), or `None`.
+
+    Raises `LegacyWorktreeLocationError` for a run whose worktree is still in the old sibling directory.
+    """
     branch = run_branch(run_state)
-    return None if branch is None else RunCheckout(branch, run_worktree_path(project_root, run_state.run))
+    if branch is None:
+        return None
+    require_current_location(project_root, run_state.run)
+    return RunCheckout(branch, run_worktree_path(project_root, run_state.run))
 
 
 @dataclass(frozen=True)
@@ -140,7 +170,7 @@ def review_range_or_reason(project_root, run_state):
     """
     try:
         return review_range(project_root, run_state), None
-    except RunBranchMissingError as exc:
+    except (RunBranchMissingError, LegacyWorktreeLocationError) as exc:
         return None, str(exc)
     except (
         WorktreeError,
@@ -171,6 +201,10 @@ def review_range_warning(project_root, run_state, run_range):
 
 class WorktreeError(EngineError):
     """The item's worktree cannot be prepared; nothing was changed unless the message says otherwise."""
+
+
+class LegacyWorktreeLocationError(WorktreeError):
+    """A worktree is still in the old sibling directory; its message names the commands that move it."""
 
 
 class RunBranchMissingError(WorktreeError):
@@ -217,6 +251,7 @@ def prepare_item_worktree(
     `ItemBranchCheckedOutError`.
     """
     _require_plain_name(item_id, "item id")
+    require_current_location(project_root, item_id)
     require_worktrees_ignored(project_root, item_id)
     if integration_branch is None:
         integration = _integration_branch(project_root)
