@@ -167,3 +167,22 @@ def test_sprint_run_refuses_a_sprint_worktree_in_the_old_location_before_any_ses
     assert old.is_dir()
     _follow_the_move_commands(refused.stderr)
     assert "worktree move" not in run_ccpr(root, "sprint", "run", env=env).stderr
+
+
+def test_sprint_worktree_refuses_while_the_sprint_worktree_is_in_the_old_location_and_the_move_makes_it_work(
+    tmp_path,
+):
+    root, run_id, _worktree = started_sprint(tmp_path)
+    old = _to_the_old_location(root, run_id)
+    before = branches(root)
+
+    refused = run_ccpr(root, "sprint", "worktree", "IC-1")
+
+    assert refused.returncode == 1
+    assert "worktree move" in refused.stderr and "Traceback" not in refused.stderr
+    assert branches(root) == before and "item/IC-1" not in branches(root)
+    assert not _wt(root, "IC-1").exists() and old.is_dir()
+    _follow_the_move_commands(refused.stderr)
+    done = run_ccpr(root, "sprint", "worktree", "IC-1", "--json")
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout)["created"] is True

@@ -141,7 +141,10 @@ def _sprint_branch_of_the_run(ctx, explicit_run_id):
     except context.NothingToDoError:
         return None
     run_state = runs_mod.load_run(ctx.project_root, run_id)
-    return worktrees.run_branch(run_state) if run_state.sprint_worktree else None
+    if not run_state.sprint_worktree:
+        return None
+    worktrees.require_current_location(ctx.project_root, run_id)
+    return worktrees.run_branch(run_state)
 
 
 def _run_worktree(args):
