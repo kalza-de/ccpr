@@ -66,9 +66,11 @@ Details, writers and protection per place: [storage](../handbook/storage.md).
 - ccpr writes nothing into `~/.claude`; `init` writes only inside the
   project. The one deliberate file outside the project is the user-local
   credentials file, because secrets must not be versioned
-  ([ADR 0003](0003-credentials-outside-the-repository.md)). `ccpr sprint run`
-  also creates an empty `<project>.worktrees/` directory next to the project
+  ([ADR 0003](0003-credentials-outside-the-repository.md)). Run and sprint
+  worktrees lie inside the project, in `.ccpr-worktrees/`
   ([storage](../handbook/storage.md#c-local-only)).
+
+  *04.12.2026 (IC-441): worktrees moved from the sibling directory into `.ccpr-worktrees/` inside the project.*
 
 **Agents are copied, not symlinked.** `init` copies `agents/*.md` into
 `.claude/agents/` as plain files, so the copies are pinned to the

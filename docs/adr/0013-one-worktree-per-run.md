@@ -9,6 +9,8 @@
   (protection model), [ADR 0004](0004-run-state-flow-and-gate-engine.md)
   (run state and gate engine)
 
+*04.12.2026 (IC-441): worktrees moved from the sibling directory into `.ccpr-worktrees/` inside the project.*
+
 ## Context
 
 The review of a run reads `run_base..HEAD`
@@ -53,10 +55,10 @@ decisions behind that.
    runs; its reason, a branch checked out in the main checkout, does not apply
    to a worktree.
 3. **Agents write in the worktree; the session stays in the main checkout.**
-   The worktree is `../<project>.worktrees/<run-id>` on branch `run/<run-id>`
-   (the sibling directory C3 already allows). `ccpr init` makes the worktree
-   directory a permitted directory in the user-local
-   `.claude/settings.local.json`, never in a committed file (C1, C2, IC-231).
+   The worktree is `.ccpr-worktrees/<run-id>` inside the project, on branch
+   `run/<run-id>`. `ccpr init` lists the directory in the managed block of
+   `.gitignore`; it needs no permitted directory in `.claude/settings.local.json`
+   (decision 8).
    The hooks already resolve a worktree to the main checkout
    (`src/ccpr/hooks/payload.py`, `src/ccpr/hooks/team.py`). Protected paths are
    checked as in ADR 0012: before the merge the branch diff may list nothing
@@ -123,24 +125,15 @@ decisions behind that.
    > `.claude/settings.local.json`. The runner checks both checkouts, not the
    > sprint worktree instead of the main checkout: the main checkout clean and on
    > `sprint_base`, the sprint worktree clean and on `sprint/<name>`.
-8. **The permitted directory was checked first (11.11.2026, Claude Code
-   2.1.322).** With `permissions.additionalDirectories` naming the worktree
-   directory in `.claude/settings.local.json`, subagents write (Write, Edit)
-   and read in the worktree without a prompt in an interactive session in
-   accept-edits mode: checked for `senior-developer` (Write, Edit) and
-   `code-reviewer` (Read) and, headless, for a general-purpose subagent.
-   Without the entry a headless accept-edits session is denied the write, and
-   the `code-reviewer` read; in auto mode the writes pass without the entry.
-   The headless checks ran before the workspace trust dialog was accepted
-   (their controls under the same condition), the interactive ones after.
-   Decision 3 stands.
-   - An absolute entry works for the main session and the subagents above. A
-     relative entry (`../<project>.worktrees`) works headless for the main
-     session and a `senior-developer` subagent.
-   - The real-path entry does not cover a path through a symlink to the
-     worktree directory (headless: denied; interactive: prompted, and the
-     answer was No). An extra entry
-     naming the symlink path made it work (headless only).
+8. **No permitted directory is needed (checked 04.12.2026, IC-441).** The
+   worktree is inside the project, so subagents write (Write, Edit) and read
+   in it without any `permissions.additionalDirectories` entry: a headless
+   accept-edits session started in the main checkout wrote and read a file in
+   the worktree, and so did a general-purpose subagent. The worktree used to
+   lie in a sibling directory outside the project, where a headless
+   accept-edits session was denied the write without such an entry (checked
+   11.11.2026, Claude Code 2.1.322); `ccpr init` no longer writes the entry and
+   removes the one of the old location. Decision 3 stands.
    - `cd <worktree> && git status --short` was blocked by a Claude Code check
      for a `cd` before a version-control command. Measured by the main
      session, headless in accept-edits mode, with no allow rule, with
@@ -156,28 +149,26 @@ decisions behind that.
      briefings for worktrees use `git -C <worktree>` where it passes the same
      check; each git subcommand needs its own check and allow rule, and for
      the sprint runner this is IC-312.
-   - To repeat it: in a throwaway git repo `<scratch>/proj` with a worktree
-     made by `git worktree add -b run/x ../proj.worktrees/run-x`, set
-     `{"permissions": {"additionalDirectories": ["<scratch>/proj.worktrees"]}}`
-     in `<scratch>/proj/.claude/settings.local.json`. For the
-     `senior-developer` and `code-reviewer` checks, copy the project agents
-     into `<scratch>/proj/.claude/agents/`. Headless, from `<scratch>/proj`:
+   - To repeat it: in a throwaway git repo `<scratch>/proj` with
+     `.ccpr-worktrees/` ignored and a worktree made by
+     `git worktree add -b run/x .ccpr-worktrees/run-x`, and no
+     `additionalDirectories` entry. For the `senior-developer` and
+     `code-reviewer` checks, copy the project agents into
+     `<scratch>/proj/.claude/agents/`. Headless, from `<scratch>/proj`:
      `claude -p "<prompt>" --permission-mode acceptEdits --output-format json
      --allowedTools 'Bash(git status:*)' 'Bash(git -C:*)'`,
-     with a prompt that has a subagent Write `<scratch>/proj.worktrees/run-x/<file>`,
-     Edit it, and run `git -C <scratch>/proj.worktrees/run-x status --short`
-     (it passes only with those two allow rules; without them it is denied;
-     `cd <scratch>/proj.worktrees/run-x && git status --short` shows the
-     block). Interactively, the same prompt in `claude`
-     started in `<scratch>/proj`, in accept-edits mode. Compare with the entry
-     removed.
-   - Not checked: relative and symlink entries interactively; auto mode
+     with a prompt that has a subagent Write
+     `<scratch>/proj/.ccpr-worktrees/run-x/<file>`, Edit it, and run
+     `git -C <scratch>/proj/.ccpr-worktrees/run-x status --short` (it passes
+     only with those two allow rules; without them it is denied;
+     `cd <scratch>/proj/.ccpr-worktrees/run-x && git status --short` shows the
+     block).
+   - Not checked: the default permission mode; auto mode
      headless; git subcommands other than `status`; other allow-rule forms and
      other modes for the `cd <worktree> && git ...` block; a session whose
      working directory is the worktree; Bash by a subagent in the worktree
      interactively in accept-edits mode (the one interactive Bash check ran
-     `cd ... && git` and prompted); `git -C <worktree>` interactively; a
-     `code-reviewer` Read through a relative or symlink entry.
+     `cd ... && git` and prompted); `git -C <worktree>` interactively.
 9. **Open runs finish the old way.** The run file records at `runs start`
    whether the run builds in a worktree. A run file without that record is
    run as before, so a run open at the upgrade is not broken; only runs

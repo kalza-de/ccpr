@@ -208,7 +208,7 @@ only counts, never entry text, which may be agent- or attacker-written.
 from a terminal (a request: never from a Claude Code session, [ADR 0010](0010-wall-check-request.md)),
 works only while the run's current step declares it. It is a loop in the
 engine, not a model: per pickable item (`sprintitems`) it starts one fresh
-`claude -p --permission-mode acceptEdits --allowedTools <rules> --add-dir <worktrees dir>` session
+`claude -p --permission-mode acceptEdits --allowedTools <rules>` session
 that follows the step file for exactly that item; afterwards it judges only
 the item: `done` is done, `open` with a new question is parked, anything else
 is parked by the runner ("session ended without result"). Nothing runs in
@@ -218,6 +218,8 @@ commit that touched protected paths, and on an item that reads `done` without it
 one closing session completes the step (`ccpr step done`), which the runner
 verifies. Sessions are bound to the run through the existing session binding
 (`--session-id`), and their output goes to a log under the git common dir.
+
+*04.12.2026 (IC-441): worktrees moved from the sibling directory into `.ccpr-worktrees/` inside the project.*
 
 > **Note 01.12.2026 (IC-320):** the old layout described in the two notes below (a sprint branch checked out in the main checkout, `flow.apply_repeat_decision`, `flow.discard_sprint`, `flow.close_leaving_the_sprint_branch`) is removed; see the note under decision 9 of [ADR 0013](0013-one-worktree-per-run.md).
 

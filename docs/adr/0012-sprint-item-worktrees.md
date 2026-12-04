@@ -6,6 +6,8 @@
   history, see below), [ADR 0009](0009-installation-as-a-python-package.md)
   (project root), [ADR 0010](0010-wall-check-request.md) (protection model)
 
+*04.12.2026 (IC-441): worktrees moved from the sibling directory into `.ccpr-worktrees/` inside the project.*
+
 ## Context
 
 The `build` step of the `p5-sprint` phase
@@ -34,9 +36,9 @@ On 14.10.2026 it was decided that the worktrees stay.
   receives the whole sprint only when `ccpr decide` merges it.
 - **Code is built in a linked worktree on its own branch** `item/<id>`,
   created with `git worktree add -b item/<id> <worktree> <integration branch>`
-  at `../<project folder>.worktrees/<id>`, next to the project, so no
-  `.gitignore` entry is needed. `ccpr sprint run` creates that directory and
-  passes it to each headless session as `--add-dir`.
+  at `.ccpr-worktrees/<id>` inside the project. `ccpr init` lists that
+  directory in the managed block of `.gitignore`, and no `additionalDirectories`
+  entry or `--add-dir` is needed.
 - **An item reaches the integration branch only through a merge commit** after
   review, acceptance and a protected-path check: the branch diff may list
   nothing under `.ccpr-state/`, `.claude/` (apart from
@@ -65,9 +67,9 @@ On 14.10.2026 it was decided that the worktrees stay.
   of [ADR 0010](0010-wall-check-request.md), not a wall. The worktree rule of
   ADR 0001 describes a guard that no longer exists.
 - Git keeps the worktree metadata under `<git common dir>/worktrees/`. The
-  sibling `<project>.worktrees/` directory is the one place outside the
-  project and its git directory, apart from the credentials file, that ccpr
-  creates (constitution C3).
+  worktrees themselves lie inside the project, in `.ccpr-worktrees/`, so ccpr
+  creates nothing outside the project and its git directory, apart from the
+  credentials file.
 
 ## Addendum 11.11.2026: the environment of a worktree
 
@@ -95,7 +97,7 @@ On 14.10.2026 it was decided that the worktrees stay.
 [ADR 0013](0013-one-worktree-per-run.md) decision 7 moved the sprint into a worktree; this addendum records
 what changed here. The decisions of this record about items stand.
 
-- `ccpr sprint start` creates `<project>.worktrees/<run id>` on a new branch `sprint/<name>` from the branch
+- `ccpr sprint start` creates `.ccpr-worktrees/<run id>` on a new branch `sprint/<name>` from the branch
   checked out in the main checkout, runs `commands.setup` there and records `sprint_worktree` in the run file
   (left out while false). The main checkout stays on its base branch (`sprint_base`) and the engine's state, the
   sprint document and every document a step commits stay on it.

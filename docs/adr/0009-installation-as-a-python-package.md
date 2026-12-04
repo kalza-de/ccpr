@@ -71,8 +71,10 @@ in that project:
 
 ccpr still writes nothing into `~/.claude`. The only file outside the
 project is the user-local credentials file
-([ADR 0003](0003-credentials-outside-the-repository.md)), plus the sibling
-`<project>.worktrees/` directory of the sprint runner.
+([ADR 0003](0003-credentials-outside-the-repository.md)). The worktrees of
+runs and of the sprint runner lie inside the project, in `.ccpr-worktrees/`.
+
+*04.12.2026 (IC-441): worktrees moved from the sibling directory into `.ccpr-worktrees/` inside the project.*
 
 **Agent definitions are never adapted in a project.** Agent knowledge goes
 into agent memory, rules into `.claude/rules/`, processes into

@@ -75,8 +75,10 @@ protect files.
   mode the human picked. Deny and ask rules win over it; a compound command
   (`ccpr status && …`, `cd sub && ccpr decide …`) is judged per part.
 - In the sprint runner: the allow-list of the headless sessions (no
-  `git push`, only the commands the build step names), `acceptEdits` with
-  `--add-dir` limiting writes to the project and its worktrees.
+  `git push`, only the commands the build step names), `acceptEdits`
+  limiting writes to the project, which contains its worktrees.
+
+  *04.12.2026 (IC-441): worktrees moved from the sibling directory into `.ccpr-worktrees/` inside the project.*
 
 **Checks**
 
