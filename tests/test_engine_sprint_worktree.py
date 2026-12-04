@@ -60,6 +60,12 @@ def test_a_run_with_a_sprint_worktree_has_the_sprint_branch_and_its_path(project
     assert worktrees.run_branch(_state(sprint_worktree=True)) == BRANCH
 
 
+def test_the_sprint_worktree_is_inside_the_project(project):
+    checkout = worktrees.run_checkout(project, _state(sprint_worktree=True))
+
+    assert checkout.path == project.resolve() / ".ccpr-worktrees" / RUN
+
+
 def test_a_run_without_either_worktree_has_no_checkout_and_no_branch(project):
     assert worktrees.run_checkout(project, _state()) is None
     assert worktrees.run_branch(_state()) is None

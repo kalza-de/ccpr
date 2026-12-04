@@ -29,10 +29,12 @@ _REMOVE_IT = "remove it, or move it away"
 _SPRINT_START_AGAIN = "run `ccpr sprint start` again"
 
 
+WORKTREES_DIRNAME = ".ccpr-worktrees"
+
+
 def worktrees_dir(project_root):
-    """Where the worktrees live (see build.md): next to the project."""
-    root = Path(project_root).resolve()
-    return root.parent / f"{root.name}.worktrees"
+    """Where the worktrees live (see build.md): inside the project, in a directory `ccpr init` has git ignore."""
+    return Path(project_root).resolve() / WORKTREES_DIRNAME
 
 
 def legacy_worktrees_dir(project_root):
@@ -193,7 +195,7 @@ class ItemWorktree:
 def prepare_item_worktree(
     project_root, item_id, setup_command=None, setup_timeout=DEFAULT_SETUP_TIMEOUT_SECONDS, integration_branch=None
 ):
-    """Make `<project>.worktrees/<item_id>` a clean worktree of branch `item/<item_id>`,
+    """Make `<project>/.ccpr-worktrees/<item_id>` a clean worktree of branch `item/<item_id>`,
     rebased onto `integration_branch` (the sprint branch of a sprint in its worktree) or, without it, onto
     the branch checked out in the main checkout, and run `setup_command` in it.
 
@@ -252,7 +254,7 @@ def prepare_item_worktree(
 
 
 def create_run_worktree(project_root, run_id, setup_command=None, setup_timeout=DEFAULT_SETUP_TIMEOUT_SECONDS):
-    """Make `<project>.worktrees/<run_id>` a new worktree on a new branch `run/<run_id>`, started from
+    """Make `<project>/.ccpr-worktrees/<run_id>` a new worktree on a new branch `run/<run_id>`, started from
     the branch checked out in the main checkout, and run `setup_command` in it.
 
     A run's worktree is always new: anything at the path, a registration of it or an existing
@@ -268,7 +270,7 @@ def create_run_worktree(project_root, run_id, setup_command=None, setup_timeout=
 def create_sprint_worktree(
     project_root, run_id, sprint_name, setup_command=None, setup_timeout=DEFAULT_SETUP_TIMEOUT_SECONDS
 ):
-    """Make `<project>.worktrees/<run_id>` a new worktree on a new branch `sprint/<sprint name>`
+    """Make `<project>/.ccpr-worktrees/<run_id>` a new worktree on a new branch `sprint/<sprint name>`
     (`gitops.sprint_branch`), started from the branch checked out in the main checkout, and run `setup_command` in it.
 
     Refuses, with nothing changed, anything at the path, a registration of it, an existing sprint branch and a name

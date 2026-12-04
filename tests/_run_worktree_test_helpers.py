@@ -78,7 +78,7 @@ def project(tmp_path, setup=SETUP_OK, tests="true"):
 
 
 def worktree_of(root, run_id):
-    return root.parent / "project.worktrees" / run_id
+    return root / ".ccpr-worktrees" / run_id
 
 
 def branches(root):

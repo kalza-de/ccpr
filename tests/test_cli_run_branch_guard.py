@@ -43,7 +43,7 @@ def test_runs_start_refuses_on_a_run_branch_and_creates_no_worktree(tmp_path):
     assert result.returncode == 1
     assert "run/change-ab12" in result.stderr
     assert _branches(root) == branches
-    assert not (root.parent / "project.worktrees").exists()
+    assert not (root / ".ccpr-worktrees").exists()
 
 
 def test_the_way_out_of_the_run_branch_refusal_works(tmp_path):
@@ -128,7 +128,7 @@ def test_runs_start_refuses_on_a_sprint_branch_and_creates_nothing(tmp_path):
 
     assert result.returncode == 1 and "sprint/one" in result.stderr
     assert _branches(root) == branches
-    assert not (root.parent / "project.worktrees").exists()
+    assert not (root / ".ccpr-worktrees").exists()
 
 
 def test_a_branch_that_only_starts_like_run_is_not_refused(tmp_path):

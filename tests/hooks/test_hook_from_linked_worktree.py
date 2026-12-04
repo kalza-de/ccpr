@@ -30,7 +30,7 @@ def _env(*, project_dir=None):
 def _bound_project_with_worktree(tmp_path):
     project = new_project(tmp_path)
     session.bind(project, SESSION, start_run(project).run)
-    worktree = tmp_path / "project.worktrees" / "x"
+    worktree = project / ".ccpr-worktrees" / "x"
     git(project, "worktree", "add", "-q", str(worktree), "-b", "item/x")
     subdirectory = worktree / "deep" / "er"
     subdirectory.mkdir(parents=True)

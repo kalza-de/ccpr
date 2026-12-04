@@ -142,7 +142,7 @@ def test_a_writing_command_from_a_linked_worktree_is_refused_while_a_merge_is_st
     project_with_run, tmp_path
 ):
     project_root, item = project_with_run
-    worktree = tmp_path / "project.worktrees" / "x"
+    worktree = project_root / ".ccpr-worktrees" / "x"
     git(project_root, "worktree", "add", "-q", str(worktree), "-b", "item/x")
     (worktree / "deep").mkdir()
     start_stopped_operation(project_root, "merge")

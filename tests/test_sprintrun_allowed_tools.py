@@ -371,7 +371,7 @@ def test_the_deny_list_of_the_earlier_runner_is_gone():
 
 
 def test_the_worktree_path_of_an_item_is_next_to_the_project_root():
-    assert sprintrun.item_worktree("/work/proj", "IC-1") == "/work/proj.worktrees/IC-1"
+    assert sprintrun.item_worktree("/work/proj", "IC-1") == "/work/proj/.ccpr-worktrees/IC-1"
 
 
 # -- paths the shell quotes -----------------------------------------------------

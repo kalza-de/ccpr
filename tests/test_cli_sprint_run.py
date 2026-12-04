@@ -124,14 +124,14 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
     assert calls[0]["stdin"] == ""
     argv = calls[0]["argv"]
     assert argv[:3] == ["-p", "--permission-mode", "acceptEdits"]
-    assert "--add-dir" in argv and argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
+    assert "--add-dir" not in argv
     # every variadic flag is closed by the next flag, and the prompt follows `--`
-    tools = argv[argv.index("--allowedTools") + 1 : argv.index("--add-dir")]
+    tools = argv[argv.index("--allowedTools") + 1 : argv.index("--session-id")]
     assert "--disallowedTools" not in argv
     assert "Bash(ccpr *)" in tools
     worktree = sprintrun.item_worktree(project_root, item)
     assert f"Bash(git -C {worktree} commit *)" in tools
-    sprint_worktree = worktrees.run_worktree_path(project_root, run_id)  # `<project>.worktrees/<run id>`
+    sprint_worktree = worktrees.run_worktree_path(project_root, run_id)  # `<project>/.ccpr-worktrees/<run id>`
     assert f"Bash(git -C {sprint_worktree} merge *)" in tools
     assert f"Bash(git -C {sprint_worktree} branch -d *)" in tools
     assert f"Bash(git -C {os.path.abspath(project_root)} merge *)" not in tools
@@ -139,7 +139,7 @@ def test_a_done_item_is_followed_by_the_closing_session_that_completes_the_step(
         rule.startswith("Bash(git -C *") or rule.startswith("Bash(git ") and " -C " not in rule for rule in tools
     )
     assert "Bash(true)" in tools and "Bash(true *)" in tools  # the project's test command (DEFAULT_CONFIG: "true")
-    assert argv[-2] == "--", "the prompt follows `--`, independent of the variadic --add-dir"
+    assert argv[-2] == "--", "the prompt follows `--`, independent of the variadic --allowedTools"
     assert f"exactly one item: {item}." in argv[-1] and run_id in argv[-1] and "build.md" in argv[-1]
     assert "nothing pickable" in calls[1]["argv"][-1]
 
@@ -1096,8 +1096,7 @@ def _assert_each_session_may_read_its_step_document(tmp_path):
         read_dirs = _read_rule_directories(argv)
         assert any(document.is_relative_to(directory) for directory in read_dirs), (document, read_dirs)
         assert any(document.resolve().is_relative_to(directory) for directory in read_dirs), (document, read_dirs)
-        assert argv.count("--add-dir") == 1
-        assert argv[argv.index("--add-dir") + 1].endswith("project.worktrees")
+        assert "--add-dir" not in argv
 
 
 def test_each_session_may_read_the_step_document_it_is_told_to_follow(tmp_path):

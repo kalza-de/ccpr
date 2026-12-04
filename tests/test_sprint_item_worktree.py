@@ -11,7 +11,7 @@ from _sprint_worktree_test_helpers import SPRINT_BRANCH, commit_file, started_sp
 
 
 def _item_worktree(root, item="IC-1"):
-    return root.parent / "project.worktrees" / item
+    return root / ".ccpr-worktrees" / item
 
 
 def _prepare(root, item="IC-1", *extra):

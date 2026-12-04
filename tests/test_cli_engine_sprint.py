@@ -52,7 +52,7 @@ def test_sprint_start_makes_the_sprint_worktree_and_records_the_base_branch(tmp_
     assert result.returncode == 0, result.stderr
     payload = json.loads(result.stdout)
     assert payload["sprint_base"] == base
-    worktree = project_root.parent / "project.worktrees" / run_id
+    worktree = project_root / ".ccpr-worktrees" / run_id
     assert Path(payload["sprint_worktree"]).resolve() == worktree.resolve()
     assert _branch_of(worktree) == "sprint/APP-Sprint-1"
     assert _branch_of(project_root) == base
@@ -65,7 +65,7 @@ def test_sprint_start_runs_commands_setup_in_the_sprint_worktree(tmp_path):
     result = run_ccpr(project_root, "sprint", "start")
 
     assert result.returncode == 0, result.stderr
-    assert (project_root.parent / "project.worktrees" / run_id / "setup-ran").read_text() == "ok"
+    assert (project_root / ".ccpr-worktrees" / run_id / "setup-ran").read_text() == "ok"
     assert not (project_root / "setup-ran").exists()
 
 
@@ -77,7 +77,7 @@ def test_sprint_start_with_a_failing_setup_exits_1_naming_the_cause_and_leaves_n
 
     assert result.returncode == 1
     assert "exit status 4" in result.stderr and "Traceback" not in result.stderr
-    assert not (project_root.parent / "project.worktrees" / run_id).exists()
+    assert not (project_root / ".ccpr-worktrees" / run_id).exists()
 
 
 def test_sprint_start_after_a_failing_setup_names_starting_again_not_removing_what_is_gone(tmp_path):
@@ -97,7 +97,7 @@ def test_sprint_start_after_a_failing_setup_names_starting_again_not_removing_wh
     again = run_ccpr(project_root, "sprint", "start", "--json")
     assert again.returncode == 0, again.stderr
     assert json.loads(again.stdout)["sprint"] == "APP Sprint 2"
-    assert (project_root.parent / "project.worktrees" / run_id).is_dir()
+    assert (project_root / ".ccpr-worktrees" / run_id).is_dir()
 
 
 def test_sprint_start_prints_the_worktree_path_in_plain_text(tmp_path):
@@ -105,7 +105,7 @@ def test_sprint_start_prints_the_worktree_path_in_plain_text(tmp_path):
 
     result = run_ccpr(project_root, "sprint", "start")
 
-    expected = (project_root.parent / "project.worktrees" / run_id).resolve()
+    expected = (project_root / ".ccpr-worktrees" / run_id).resolve()
     assert f"worktree: {expected}" in result.stdout
 
 

@@ -21,7 +21,7 @@ def _project_with_run(tmp_path, setup):
 
 
 def _sprint_worktree(root, text):
-    return (root.parent / "project.worktrees" / text.split("(run ")[1].split(",")[0]).resolve()
+    return (root / ".ccpr-worktrees" / text.split("(run ")[1].split(",")[0]).resolve()
 
 
 def test_a_sprint_start_without_commands_setup_warns_on_stderr_naming_the_sprint_worktree(tmp_path):

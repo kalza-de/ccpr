@@ -41,7 +41,7 @@ def test_a_recipe_without_the_field_starts_as_before_without_a_worktree_or_a_wor
     started = _start(root, "plain")
 
     assert "worktree" not in started
-    assert not (root.parent / "project.worktrees").exists()
+    assert not (root / ".ccpr-worktrees").exists()
     assert not [b for b in _branches(root) if b.startswith("run/")]
     assert "worktree" not in (root / ".ccpr-state" / "runs" / f"{started['run']}.md").read_text(encoding="utf-8")
     plain = run_ccpr(root, "runs", "start", "plain")
@@ -104,7 +104,7 @@ def test_a_failing_setup_exits_one_naming_the_cause_and_leaves_nothing(tmp_path)
     assert git(root, "rev-parse", "HEAD") == head
     assert _branches(root) == branches
     assert _run_files(root) == []
-    assert list((root.parent / "project.worktrees").iterdir()) == []
+    assert list((root / ".ccpr-worktrees").iterdir()) == []
     assert git(root, "worktree", "list", "--porcelain").count("worktree ") == 1
 
 

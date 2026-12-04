@@ -85,11 +85,16 @@ def test_a_new_item_gets_a_worktree_on_a_new_branch_from_the_integration_branch(
     assert result.setup is None
 
 
-def test_the_worktree_is_created_next_to_the_project_not_inside_it(project):
+def test_the_worktrees_directory_is_inside_the_project(project, tmp_path):
+    link = tmp_path / "linked-project"
+    link.symlink_to(project)
+
     prepare_item_worktree(project, ITEM)
 
-    assert _wt(project).parent == project.parent / "project.worktrees"
-    assert not (project / "project.worktrees").exists()
+    assert worktrees.worktrees_dir(project) == project.resolve() / ".ccpr-worktrees"
+    assert worktrees.worktrees_dir(link) == project.resolve() / ".ccpr-worktrees"
+    assert _wt(project).parent == project / ".ccpr-worktrees"
+    assert not (project.parent / "project.worktrees").exists()
     assert _wt(project).resolve() in _registered_paths(project)
 
 

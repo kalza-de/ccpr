@@ -33,7 +33,7 @@ def _project(tmp_path, setup=None):
 
 
 def _worktree(project_root, item="IC-1"):
-    return project_root.parent / "project.worktrees" / item
+    return project_root / ".ccpr-worktrees" / item
 
 
 def test_a_new_item_worktree_is_created_and_reported_as_json(tmp_path):
@@ -49,6 +49,16 @@ def test_a_new_item_worktree_is_created_and_reported_as_json(tmp_path):
     assert payload["created"] is True and payload["rebased"] is False
     assert payload["commits"] == [] and payload["setup"] is None
     assert git(_worktree(project_root), "branch", "--show-current").strip() == "item/IC-1"
+
+
+def test_sprint_worktree_creates_the_item_worktree_inside_the_project(tmp_path):
+    project_root = _project(tmp_path)
+
+    result = run_ccpr(project_root, "sprint", "worktree", "IC-1", "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert Path(json.loads(result.stdout)["worktree"]) == project_root.resolve() / ".ccpr-worktrees" / "IC-1"
+    assert not (project_root.parent / "project.worktrees").exists()
 
 
 def test_commits_of_a_rebased_branch_carry_the_new_hash_and_subject(tmp_path):
@@ -256,7 +266,7 @@ def test_plain_output_shows_a_control_character_of_the_worktree_path_sanitized(t
     result = run_ccpr(odd_root, "sprint", "worktree", "IC-1")
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines()[0].endswith("pro\\x1bject.worktrees/IC-1")
+    assert result.stdout.splitlines()[0].endswith("pro\\x1bject/.ccpr-worktrees/IC-1")
     assert "\x1b" not in result.stdout
 
 
@@ -323,4 +333,3 @@ def test_the_project_option_names_the_project_when_run_from_a_directory_outside_
     assert result.returncode == 0, result.stderr
     assert git(_worktree(project_root), "branch", "--show-current").strip() == "item/IC-1"
     assert list(elsewhere.iterdir()) == []
-    assert not (elsewhere.parent / "elsewhere.worktrees").exists()

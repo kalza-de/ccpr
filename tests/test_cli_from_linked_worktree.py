@@ -32,8 +32,8 @@ def _incoming(checkout):
 
 
 def _linked_worktree(tmp_path, project_root):
-    """`<tmp>/project.worktrees/x` on branch `item/x`, and a subdirectory in it."""
-    worktree = tmp_path / "project.worktrees" / "x"
+    """`<project>/.ccpr-worktrees/x` on branch `item/x`, and a subdirectory in it."""
+    worktree = project_root / ".ccpr-worktrees" / "x"
     git(project_root, "worktree", "add", "-q", str(worktree), "-b", "item/x")
     subdirectory = worktree / "deep" / "er"
     subdirectory.mkdir(parents=True)

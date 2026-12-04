@@ -23,7 +23,7 @@ def started_sprint(tmp_path, *, setup=None, recipe="sprint-loop"):
     run_id = json.loads(_ok(run_ccpr(root, "runs", "start", recipe, "--json")).stdout)["run"]
     started = json.loads(_ok(run_ccpr(root, "sprint", "start", "--json")).stdout)
     assert "sprint_worktree" in started
-    return root, run_id, root.parent / "project.worktrees" / run_id
+    return root, run_id, root / ".ccpr-worktrees" / run_id
 
 
 def _ok(result):

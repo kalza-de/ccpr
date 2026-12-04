@@ -34,11 +34,20 @@ def git(root, *args):
     return result.stdout
 
 
-def init_repo(root):
+def init_repo(root, *, ignore_worktrees=True):
+    """A fresh git repository at `root`. `ignore_worktrees` has git ignore `.ccpr-worktrees/` through
+    `.git/info/exclude`, as the managed `.gitignore` block of `ccpr init` does for a real project; ccpr refuses
+    to create a worktree where that is not so, and `.gitignore` itself stays free for the test's own lines.
+    """
     root.mkdir(parents=True, exist_ok=True)
     git(root, "init", "-q")
     git(root, "config", "user.email", "test@example.com")
     git(root, "config", "user.name", "Test")
+    if ignore_worktrees:
+        exclude = root / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        with exclude.open("a", encoding="utf-8") as handle:
+            handle.write(".ccpr-worktrees/\n")
     return root
 
 
@@ -75,7 +84,7 @@ def _ignore_packaged_data(directory, names):
     return ["data"] if Path(directory).name == "ccpr" and Path(directory).parent.name == "src" else []
 
 
-def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_ROOT):
+def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_ROOT, ignore_worktrees=True):
     """A fresh `<tmp_path>/project` plus a ccpr copy `<tmp_path>/ccpr`:
     this repo's own `src/` (the engine, without its shipped
     `ccpr/data/`) plus `source_root`'s `recipes/`/`phases/`/`agents/` tree
@@ -91,7 +100,7 @@ def make_project(tmp_path, *, config=DEFAULT_CONFIG, source_root=FIXTURE_CCPR_RO
     project_root = tmp_path / "project"
     ccpr_root = ccpr_copy_root(project_root)
 
-    init_repo(project_root)
+    init_repo(project_root, ignore_worktrees=ignore_worktrees)
     (project_root / "ccpr.config.yml").write_text(config, encoding="utf-8")
     commit_all(project_root, "initial project state")
 

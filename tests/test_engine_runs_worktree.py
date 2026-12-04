@@ -80,6 +80,14 @@ def test_start_creates_the_runs_worktree_on_its_branch_runs_the_setup_and_record
     assert git(project, "log", "-1", "--format=%s").strip() == f"chore(ccpr): {state.run} start"
 
 
+def test_start_creates_the_run_worktree_inside_the_project(project):
+    state = runs.start(_resolution(), "change", project)
+
+    assert _wt(project, state.run) == project.resolve() / ".ccpr-worktrees" / state.run
+    assert _wt(project, state.run).is_dir()
+    assert not (project.parent / "project.worktrees").exists()
+
+
 def test_the_worktree_is_made_before_the_run_file_is_written(project, monkeypatch):
     seen = {}
     real_create = worktrees.create_run_worktree

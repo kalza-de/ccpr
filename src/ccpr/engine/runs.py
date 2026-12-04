@@ -743,7 +743,7 @@ def start_sprint(resolution, project_root, run_id, *, work_items_config=None, pr
     `run_id` for its current iteration, committed as `sprint` on the branch the main
     checkout stays on.
 
-    The sprint's branch `sprint/<name>` is made in a new worktree `<project>.worktrees/<run id>`
+    The sprint's branch `sprint/<name>` is made in a new worktree `<project>/.ccpr-worktrees/<run id>`
     (`worktrees.create_sprint_worktree`, which runs `setup_command` in it), started from the branch
     checked out in the main checkout (recorded as `sprint_base`); the run records `sprint_worktree` and
     the worktree's content base.

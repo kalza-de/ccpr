@@ -12,9 +12,8 @@ the roles and the `ccpr item` commands; the runner only judges the outcome:
 
 Sessions run `--permission-mode acceptEdits` (file edits without a prompt; every
 other command still goes through the project's allowlist and the hooks, and a
-denied command ends up as a question like any other) with `--add-dir` for the
-directory the item worktrees live in and read-only `Read` rules for the source
-directories outside the project (where the step documents are). They are bound to the run through the
+denied command ends up as a question like any other) with read-only `Read` rules for
+the source directories outside the project (where the step documents are). They are bound to the run through the
 existing session binding, never through a second mechanism. Nothing runs in
 parallel and nothing is retried. Session output goes to a log under the git
 common dir (local, never committed), next to a `session.json` marker that exists
@@ -322,7 +321,7 @@ def source_read_rules(resolution, project_root):
 
     Step documents come from the ccpr data root and the recipe sources; outside the
     project a headless session may not read them unasked. A `Read` rule grants reading
-    only, unlike `--add-dir`, which would make the directory editable under `acceptEdits`.
+    only: a directory added with `--add-dir` would be editable under `acceptEdits`.
     The rule form and the symlink handling are those of `read_rules_for_root`.
     """
     rules = []
@@ -662,8 +661,6 @@ def run_sprint(
     merge_branch = sprint_checkout.branch
     logs = _log_dir(project_root, run_id)
     logs.mkdir(parents=True, exist_ok=True)
-    worktrees = worktrees_dir(project_root)
-    worktrees.mkdir(parents=True, exist_ok=True)
 
     result = SprintRunResult()
     started = set()
@@ -683,8 +680,6 @@ def run_sprint(
             "--allowedTools",
             *allowed_tools(project_root, worktree, test_command, sprint_checkout.path),
             *source_read_rules(resolution, project_root),
-            "--add-dir",
-            str(worktrees),
             "--session-id",
             session_id,
             "--",

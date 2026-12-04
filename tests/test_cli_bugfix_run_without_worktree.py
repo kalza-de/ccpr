@@ -33,7 +33,7 @@ def _start_under_the_recipe_of_before_the_upgrade(root):
 def test_a_bugfix_run_started_without_a_worktree_passes_the_landing_phase_and_closes_without_a_merge(tmp_path):
     root = make_real_project(tmp_path)
     run_id = _start_under_the_recipe_of_before_the_upgrade(root)
-    assert not (root.parent / "project.worktrees" / run_id).exists()
+    assert not (root / ".ccpr-worktrees" / run_id).exists()
     reach_fix_phase(root, run_id)
     reach_retro_phase(root, run_id)
     finish_retro_phase(root, run_id)

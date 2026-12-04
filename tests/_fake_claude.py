@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A stand-in for the `claude` binary in the sprint runner tests (CCPR_CLAUDE_BIN).
 
-Called like `claude -p --permission-mode acceptEdits --add-dir <dir> --session-id <id> <prompt>`.
+Called like `claude -p --permission-mode acceptEdits --session-id <id> <prompt>`.
 What it does comes from the FAKE_CLAUDE_SCENARIO env var, a JSON object
 `{"<item id>": <action>, "final": <action>}`; an item without an entry does nothing.
 An action is a list of steps:
@@ -90,11 +90,11 @@ def ccpr_run(*args):
 sprint_worktree_match = re.search(r"The sprint worktree is (.+?), the place where", prompt)
 sprint_worktree = sprint_worktree_match.group(1) if sprint_worktree_match else None
 integration = sprint_worktree or "."  # where an item is merged into the sprint branch
-# The closing prompt names no sprint worktree; the sprint-* steps find it as the runner's worktrees directory
-# (--add-dir) plus the run id, where `ccpr sprint start` puts it.
+# The closing prompt names no sprint worktree; the sprint-* steps find it in the project's worktrees directory
+# (the session's cwd) under the run id, where `ccpr sprint start` puts it.
 run_match = re.search(r"Sprint run (\S+),", prompt)
-if sprint_worktree is None and run_match and "--add-dir" in argv:
-    sprint_worktree = os.path.join(argv[argv.index("--add-dir") + 1], run_match.group(1))
+if sprint_worktree is None and run_match:
+    sprint_worktree = os.path.join(os.getcwd(), ".ccpr-worktrees", run_match.group(1))
 
 
 def git(*args, repo="."):

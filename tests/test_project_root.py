@@ -51,7 +51,7 @@ def test_root_from_a_subdirectory(repo):
 
 
 def test_root_from_a_linked_worktree_is_the_main_checkout(repo):
-    worktree = repo.parent / "repo.worktrees" / "x"
+    worktree = repo / ".ccpr-worktrees" / "x"
     _git(repo, "worktree", "add", str(worktree), "-b", "item/x")
     (worktree / "deep").mkdir()
 

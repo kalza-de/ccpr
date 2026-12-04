@@ -33,7 +33,7 @@ def _run(project_root, *args):
 
 def test_project_worktree_acts_on_the_main_checkout_and_is_not_refused(tmp_path):
     project_root = make_project(tmp_path)
-    worktree = tmp_path / "project.worktrees" / "x"
+    worktree = project_root / ".ccpr-worktrees" / "x"
     git(project_root, "worktree", "add", "-q", str(worktree), "-b", "item/x")
     incoming = project_root / ".ccpr-state" / "inbox" / "incoming"
     incoming.mkdir(parents=True)

@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ccpr.engine import gitops
-from ccpr.engine.worktrees import legacy_worktrees_dir
+from ccpr.engine.worktrees import WORKTREES_DIRNAME, legacy_worktrees_dir
 from ccpr.install import agents as agents_mod
 from ccpr.install import layout as layout_mod
 from ccpr.install import legacy as legacy_mod
@@ -228,7 +228,7 @@ def _run_init_steps(*, data_root, project, non_interactive, input_fn, stdin_isat
             return InitOutcome(EXIT_FAILURE, project_root, messages=messages, errors=[str(exc)])
         messages.extend(
             f"settings.local.json: removed {entry} from permissions.additionalDirectories "
-            "(worktrees now live in .ccpr-worktrees/ inside the project)"
+            f"(worktrees now live in {WORKTREES_DIRNAME}/ inside the project)"
             for entry in removed_directories
         )
         data_rules = read_rules_for_root(data_root, project_root)
