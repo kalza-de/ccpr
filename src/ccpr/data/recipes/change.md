@@ -44,7 +44,7 @@ tracker -- outside the `software-project` flow: no discovery, no concept,
 no sprint. The work item is the specification; its acceptance criteria
 are what the run is judged against.
 
-Four phases, built in the run's own worktree `<project>.worktrees/<run-id>` on
+Four phases, built in the run's own worktree `.ccpr-worktrees/<run-id>` inside the project on
 the branch `run/<run-id>` (the session stays in the main checkout):
 
 - `change-build`: `senior-developer` first plans the item (`plan`: what

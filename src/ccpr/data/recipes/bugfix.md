@@ -117,7 +117,7 @@ the next phase in the recipe's own `phases` list.
 ## The worktree
 
 The code and the tests of `fix` and `review` live in the run's
-worktree, `<project>.worktrees/<run id>`; the `tests` command of the
+worktree, `.ccpr-worktrees/<run id>` inside the project; the `tests` command of the
 `fix` exit and of the definition of done runs there. `tests`, `lint` and
 `commands.setup` must therefore leave only git-ignored output in the
 worktree: any other new file makes the definition of done's implicit

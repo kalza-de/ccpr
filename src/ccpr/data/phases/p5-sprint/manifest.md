@@ -152,7 +152,7 @@ under the run's epic.
 
 ## The sprint worktree
 
-`ccpr sprint start` creates the worktree `../<project-folder>.worktrees/<run id>` on a new branch
+`ccpr sprint start` creates the worktree `.ccpr-worktrees/<run id>` (inside the project) on a new branch
 `sprint/<sprint name>` (whitespace in the name becomes `-`), started from the branch that is checked out,
 runs `commands.setup` in it and records `sprint_worktree` in the run file, next to the branch it started from
 (`sprint_base`). The main checkout stays on the base branch. It refuses a dirty checkout, a detached HEAD, a git

@@ -30,7 +30,7 @@ provider) on whatever branch the main checkout has. So the **main checkout
 stays on its base branch (`sprint_base` in `ccpr runs --json`, usually `main`),
 and every `ccpr` command is run there, by you, the orchestrator**. The sprint
 branch `sprint/<name>` lives in the sprint worktree,
-`../<project-folder>.worktrees/<run-id>` (`ccpr status --json` names it as
+`.ccpr-worktrees/<run-id>` inside the project (`ccpr status --json` names it as
 `sprint_worktree`). Code is built in a linked worktree on its own branch,
 `item/<id>`, which starts from the sprint branch, and is merged into the sprint
 branch in the sprint worktree, never into the base branch: the base branch
@@ -49,8 +49,9 @@ you, in their result text, and you run every `ccpr` command (`item resolve`,
 `item ask`, ...) yourself. Do not hand the developer `ccpr item resolve`
 even though its role may run it.
 
-The worktree goes outside the project tree, next to it:
-`../<project-folder>.worktrees/<id>` (nothing needs a `.gitignore` entry).
+The worktree goes inside the project, in `.ccpr-worktrees/<id>`. `ccpr init` lists
+`.ccpr-worktrees/` in the managed block of `.gitignore`, so git ignores it; the block must be
+committed, or `ccpr sprint worktree` refuses and names `ccpr init`.
 
 **Every git command names its directory.** The sprint runner's prompt names
 the absolute paths `<project root>` (the main checkout), `<sprint worktree>`
@@ -99,7 +100,7 @@ the item would be picked again in the same state.
    one (or the item you were given). Exit `3`: nothing is pickable; the
    `remaining` list says why for each unfinished item. Go to "Done".
 2. Take the item: `ccpr item set <id> --state in-progress`.
-3. Prepare the worktree for `<worktree>` = `../<project-folder>.worktrees/<id>`
+3. Prepare the worktree for `<worktree>` = `.ccpr-worktrees/<id>` (inside the project)
    with `ccpr sprint worktree <id> --json`. It creates the worktree on branch
    `item/<id>` starting from the sprint branch, or brings an existing one up to date (a rebase onto the
    sprint branch), and runs `commands.setup` of `ccpr.config.yml` in it.

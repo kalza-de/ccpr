@@ -32,7 +32,7 @@ item any state but `open`.
    (`git add .ccpr-docs/project/sprint.md`, then
    `git commit -m "docs: sprint proposal" -- .ccpr-docs/project/sprint.md`).
    Then run `ccpr sprint start --json` and read the `sprint` and `sprint_worktree` fields.
-   It creates the sprint and its worktree `../<project-folder>.worktrees/<run-id>` on a new branch
+   It creates the sprint and its worktree `.ccpr-worktrees/<run-id>` (inside the project) on a new branch
    `sprint/<name>`, started from the branch that is checked out (the base branch,
    recorded as `sprint_base`), and runs `commands.setup` in it; the main checkout stays on
    the base branch. It is idempotent within an iteration: a re-run returns the sprint already
