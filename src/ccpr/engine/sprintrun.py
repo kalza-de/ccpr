@@ -38,7 +38,7 @@ from ..readrules import read_rules_for_root
 from ..saferead import UnsafeFileReadError, read_text
 from ..schema.workitem import TERMINAL_STATES
 from . import flow, gitops, itemflow, readonly, runs, session, sprintitems, stepdocs
-from .worktrees import run_branch, run_worktree_path, worktrees_dir
+from .worktrees import legacy_location_reason, run_branch, run_worktree_path, worktrees_dir
 
 CLAUDE_BIN_ENV = "CCPR_CLAUDE_BIN"  # a test hook: the binary to run instead of `claude`
 DEFAULT_TIMEOUT_SECONDS = 3 * 60 * 60
@@ -613,6 +613,9 @@ def _sprint_checkout(project_root, run_state):
             f"run {run_state.run!r} has its sprint in a worktree but records no sprint_base -- "
             "the main checkout cannot be checked against its base branch"
         )
+    legacy_reason = legacy_location_reason(project_root, run_state.run)
+    if legacy_reason is not None:
+        raise RunnerRefusedError(legacy_reason)
     return SprintWorktree(str(run_worktree_path(project_root, run_state.run)), run_branch(run_state))
 
 

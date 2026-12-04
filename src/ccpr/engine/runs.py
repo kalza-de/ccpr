@@ -1213,6 +1213,8 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
     if run_state is not None:
         if run_state.status != "open":
             raise RunNotOpenError(f"run {run_id!r} is already closed")
+        if run_state.worktree or run_state.sprint_worktree:
+            worktrees.require_current_location(project_root, run_id)  # before the run is closed
         # landing imports this module (through sprintrun), so it is imported here.
         from . import landing
 
@@ -1229,7 +1231,7 @@ def abandon(project_root, run_id, reason, *, work_items_config=None):
         except WorkItemMirrorError as exc:  # the run is closed; only the tracker mirror failed
             raise landing.mirror_failure_after_cleanup(project_root, run_state, exc) from exc
         outcome = AbandonOutcome(closed=True)
-        if worktrees.run_checkout(project_root, run_state) is not None:
+        if worktrees.run_branch(run_state) is not None:
             outcome.worktree_close = landing.abandon_worktree(project_root, run_state)
         return outcome
     return _delete_run_file(project_root, run_id, path, reason.strip())

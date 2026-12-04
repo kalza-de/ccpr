@@ -135,6 +135,9 @@ def _quoted(path):
 def _missing_worktree_reason(project_root, path, run_state):
     if Path(path).is_dir():
         return None
+    in_the_old_location = worktrees.legacy_location_reason(project_root, run_state.run)
+    if in_the_old_location is not None:
+        return in_the_old_location
     root = _quoted(project_root)
     return (
         f"the worktree {path} of run {run_state.run} is missing -- `git -C {root} worktree prune` forgets it, then "
@@ -415,6 +418,12 @@ def remove_worktree(project_root, run_state):
     untracked files stays. Returns `[{"what", "how"}]` for what is left, empty when it is gone.
     """
     path = worktrees.run_worktree_path(project_root, run_state.run)
+    old_path = worktrees.legacy_worktrees_dir(project_root) / run_state.run
+    if worktrees.legacy_location_reason(project_root, run_state.run) is not None:
+        how = (
+            f"look at what is in it, then `git -C {_quoted(project_root)} worktree remove --force {_quoted(old_path)}`"
+        )
+        return [{"what": f"the worktree {old_path}", "how": how}]
     try:
         gitops.run(project_root, ["worktree", "remove", str(path)])
     except gitops.GitError:
@@ -465,7 +474,7 @@ def mirror_failure_after_cleanup(project_root, run_state, failure):
     has its worktree removed (`abandon_worktree`) and the returned error names what was removed, left and kept.
     A run without a worktree gets `failure` back unchanged.
     """
-    if worktrees.run_checkout(project_root, run_state) is None:
+    if worktrees.run_branch(run_state) is None:
         return failure
     told = str(failure).rstrip(".")
     try:

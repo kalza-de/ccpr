@@ -1470,9 +1470,7 @@ def _abandon_worktree_of(project_root, run_state):
     """What `landing.abandon_worktree` did for a run just closed without a passed DoD, as data; `None` for a
     run without a worktree. Takes the state read before the close.
     """
-    return (
-        landing.abandon_worktree(project_root, run_state) if worktrees.run_checkout(project_root, run_state) else None
-    )
+    return landing.abandon_worktree(project_root, run_state) if worktrees.run_branch(run_state) else None
 
 
 def _advance(

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from ccpr.engine import worktrees
+from ccpr.engine import flow, gate, landing, runs, worktrees
 from ccpr.engine.worktrees import WorktreeError
 
 from _cli_engine_test_helpers import commit_all, git, init_repo
@@ -138,3 +138,77 @@ def test_no_reason_when_the_worktree_is_in_both_places(project):
     (worktrees.legacy_worktrees_dir(project) / RUN).mkdir(parents=True)
 
     assert worktrees.legacy_location_reason(project, RUN) is None
+
+
+# -- the callers that do not go through run_checkout ----------------------------------------------------------------
+
+
+def test_the_missing_worktree_reason_of_the_landing_names_the_move_not_worktree_add(project):
+    state, old = legacy_run(project)
+
+    reason = landing.worktree_not_ready_reason(project, state, "run the gate again")
+
+    assert reason == worktrees.legacy_location_reason(project, RUN)
+    assert "worktree add" not in reason
+
+
+def test_the_missing_worktree_reason_without_an_old_worktree_still_names_worktree_add(project):
+    state = SimpleNamespace(run=RUN, run_base="abc", worktree=True, sprint_worktree=False, sprint=None)
+
+    assert "worktree add" in landing.worktree_not_ready_reason(project, state, "run the gate again")
+
+
+def test_removing_the_worktree_of_a_closed_legacy_run_leaves_it_and_names_the_old_path(project):
+    state, old = legacy_run(project)
+
+    left = landing.remove_worktree(project, state)
+
+    assert old.is_dir()
+    assert [entry["what"] for entry in left] == [f"the worktree {old}"]
+    assert f"worktree remove --force {shlex.quote(str(old))}" in left[0]["how"]
+
+
+def test_abandoning_the_worktree_of_a_closed_legacy_run_reports_it_instead_of_raising(project):
+    state, old = legacy_run(project)
+
+    closure = landing.abandon_worktree(project, state)
+
+    assert closure["worktree_removed"] is False and old.is_dir()
+
+
+def test_the_cleanup_after_a_close_does_not_raise_for_a_legacy_run(project):
+    state, old = legacy_run(project)
+
+    assert gate._abandon_worktree_of(project, state)["worktree_removed"] is False
+    failure = runs.WorkItemMirrorError("mirror failed")
+    told = landing.mirror_failure_after_cleanup(project, state, failure)
+
+    assert isinstance(told, runs.WorkItemMirrorError) and "mirror failed" in str(told)
+
+
+def test_a_fresh_phase_state_refuses_a_run_in_the_old_location(project):
+    state, _old = legacy_run(project)
+    entry = SimpleNamespace(manifest=SimpleNamespace(read_only=False))
+
+    with pytest.raises(WorktreeError, match="worktree move"):
+        flow._fresh_phase_state(project, state, entry, 0)
+
+
+def test_a_fresh_phase_state_pins_the_worktree_base_of_a_run_in_the_new_location(project):
+    worktrees.create_run_worktree(project, RUN)
+    state = SimpleNamespace(run=RUN, run_base="abc", worktree=True, sprint_worktree=False, sprint=None)
+    entry = SimpleNamespace(manifest=SimpleNamespace(read_only=False))
+
+    assert flow._fresh_phase_state(project, state, entry, 0)["worktree_iteration_content_base"]
+
+
+def test_the_sprint_branch_criterion_errors_with_the_move_commands_for_a_sprint_in_the_old_location(project):
+    worktrees.create_sprint_worktree(project, RUN, "APP Sprint 1")
+    old = move_to_the_old_location(project, RUN)
+    state = SimpleNamespace(
+        run=RUN, run_base="abc", worktree=False, sprint_worktree=True, sprint="APP Sprint 1", sprint_base="main"
+    )
+
+    result = gate._evaluate_landed_sprint("sprint-branch", project, state, None)
+
+    assert result.status == "error" and "worktree move" in result.detail and old.is_dir()
