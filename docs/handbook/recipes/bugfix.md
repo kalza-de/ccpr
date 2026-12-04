@@ -69,7 +69,7 @@ the `fix` phase checks it and sets it up when it is missing (see
 entry is an error; once the judgements are recorded in that call it counts
 as a failed gate attempt.
 
-The run builds in its own git worktree, `<project>.worktrees/<run id>`, on a
+The run builds in its own git worktree, `.ccpr-worktrees/<run id>` inside the project, on a
 new branch `run/<run id>` that starts from the branch checked out in the main
 checkout, the integration branch. Your session stays in the main checkout; the
 agents write, commit and test the fix in the worktree. Every writing ccpr
@@ -84,8 +84,9 @@ no environment of its own, on stderr; with `--json` the warning is in the field
 worktree: any other new file makes the definition of done fail at its `landed`
 check, which is checked before the suite and again after it.
 
-After upgrading ccpr, run `ccpr init` once in an existing project: it grants the
-worktrees directory in `.claude/settings.local.json`. A run started before the
+After upgrading ccpr, run `ccpr init` once in an existing project: it lists the
+worktrees directory in the managed block of `.gitignore` (commit it; see
+[where worktrees live](../storage.md#where-worktrees-live)). A run started before the
 upgrade has no worktree, runs on as before and passes `landing` with nothing to
 land.
 

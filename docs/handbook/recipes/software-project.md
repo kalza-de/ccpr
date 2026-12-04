@@ -157,8 +157,8 @@ The orchestrator goes through the proposal with you:
 2. Dependencies are set (`--depends-on`). A dependency must be in the sprint
    or already `done`, otherwise the item waits for it all sprint and is not
    built. Unknown ids and cycles are refused.
-3. `ccpr sprint start` creates the sprint and, next to the project, the sprint
-   worktree `<project>.worktrees/<run id>` on a new branch `sprint/<sprint name>`
+3. `ccpr sprint start` creates the sprint and, inside the project, the sprint
+   worktree `.ccpr-worktrees/<run id>` on a new branch `sprint/<sprint name>`
    (whitespace becomes `-`), started from the branch that is checked out, and runs
    `commands.setup` in it. The main checkout stays on that branch, the base branch, and has to be clean
    before: the orchestrator commits the sprint document first. The base branch is recorded in the run

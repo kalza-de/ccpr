@@ -207,7 +207,10 @@ configuration questions (that is the `project-setup` recipe). In order:
    lone `\r` is never taken as a line ending.
 5. Copies `agents/*.md` of ccpr and the project's own agents in
    `.ccpr-custom/agents/*.md` to `.claude/agents/` as plain files and updates
-   the managed block in `.gitignore`. An own agent file that is invalid (name,
+   the managed block in `.gitignore`. The same block lists `.ccpr-worktrees/`, the directory inside the
+   project where run and sprint worktrees live, also when the project has no agent copy; commit the
+   block, because `ccpr runs start` and `ccpr sprint start` refuse while git does not ignore that
+   directory. An own agent file that is invalid (name,
    schema, `permissionMode` or `hooks`, a symlink) stops `init` before anything
    is written: exit `1`, one line `invalid own agent: <file>: <field>: <reason>`
    each. A file that is not an earlier copy is a
@@ -219,11 +222,11 @@ configuration questions (that is the `project-setup` recipe). In order:
    `SendMessage`, run and settings files, `ccpr decide`, `ccpr runs abandon`, `ccpr`) into
    `.claude/settings.json`; nothing else in the file changes. A file that is not
    a JSON object, or is a symlink, stops `init`.
-7. Adds the worktrees directory (`<project>.worktrees` next to the project, as an absolute path) to
-   `permissions.additionalDirectories` in the user-local `.claude/settings.local.json`, never in
-   `.claude/settings.json`, so that subagents may write in a run's worktree. It creates the file if it is
-   missing, keeps every other key and entry, and adds nothing twice. It says what it added, or that the
-   directory was already there. In the same file it adds a read-only rule `Read(/<absolute path>/**)` for the
+7. Removes the entry an older ccpr wrote for the worktrees directory (the sibling directory
+   `<project>.worktrees`, as an absolute path) from `permissions.additionalDirectories` in the
+   user-local `.claude/settings.local.json`, and says what it removed. Any other entry stays, a missing file
+   is not created, and ccpr writes no `additionalDirectories` entry any more, because the worktrees lie
+   inside the project. In the same file it adds a read-only rule `Read(/<absolute path>/**)` for the
    ccpr data directory to `permissions.allow`, because the step documents that `ccpr next` names lie in that
    directory, outside the project, and a session in the default permission mode would ask before reading
    them. The rule gives no write access. It is written for the resolved path of the data directory and,
@@ -240,8 +243,7 @@ configuration questions (that is the `project-setup` recipe). In order:
    `ccpr init` again, which adds them (the `autoCompactWindow` key counts as one of the writes). `init` stops with exit `1`, naming the file and writing
    nothing into it, if the file is a symlink, cannot be read, is not valid JSON, is not a JSON object, has a
    `permissions` that is not a JSON object, or has a `permissions.additionalDirectories` or a
-   `permissions.allow` that is not a JSON array; in that last case the worktrees directory is already in the
-   file.
+   `permissions.allow` that is not a JSON array.
 8. Runs a self-test (agent copies, settings and hooks; the `legacy-entries`
    check, which fails on the same entries as step 2; with a config, its
    validity and the work-item provider: `youtrack` needs a resolvable token, a
@@ -683,7 +685,7 @@ Starts a run and binds the session to it (if `CCPR_SESSION_ID` is set).
   against), and commits
   `chore(ccpr): <run> start`.
 - A recipe with `worktree: true` (a boolean in its frontmatter, `false` when left out) gets its own git
-  worktree: before it writes the run file, `ccpr runs start` creates `<project>.worktrees/<run id>` on a
+  worktree: before it writes the run file, `ccpr runs start` creates `.ccpr-worktrees/<run id>` (inside the project) on a
   new branch `run/<run id>` from the branch checked out in the main checkout, and runs `commands.setup` of
   `ccpr.config.yml` in it if there is one. The run branch starts from the last commit of that branch
   (`refs/heads/<branch>`), so uncommitted changes in the main checkout, and the run file itself, which is
@@ -1166,7 +1168,7 @@ handed back and no branch is touched). Refused when none is
 recorded and the gate has passed or a decision is open, and in a phase that does
 not repeat per sprint. A new iteration or phase resets it.
 
-It also creates the sprint worktree `<project>.worktrees/<run id>` on a new branch `sprint/<sprint name>`
+It also creates the sprint worktree `.ccpr-worktrees/<run id>` (inside the project) on a new branch `sprint/<sprint name>`
 (whitespace in the name becomes `-`: `sprint/APP-Sprint-3`), started from the branch that is checked out in the
 main checkout, runs `commands.setup` in it, and records `sprint_worktree` and that branch as `sprint_base` in
 the run file; the main checkout stays on the base branch, where the run-file commit lands. `--json` and the
@@ -1218,7 +1220,7 @@ project's `commands.setup` in it. The integration branch is the sprint branch `s
 (`--run`, else auto-selected like every command that acts on a run) while its sprint lives in its worktree;
 for a run without a sprint worktree (it has no sprint)
 and for a project without an open run it is the branch checked out in the main checkout. The worktree is
-`<project>.worktrees/<id>` next to the project, on branch `item/<id>`. A sprint branch that does not exist is
+`.ccpr-worktrees/<id>` inside the project, on branch `item/<id>`. A sprint branch that does not exist is
 refused with exit `1`, nothing changed, and the message names the command that restores it. Refused with exit `1`, nothing changed, on a
 detached HEAD or with an `item/*` branch checked out in the main checkout, and
 for an id other than letters, digits, `.`, `_` and `-`. Four cases:
@@ -1257,7 +1259,7 @@ install in it imports the main checkout's `src/`.
 after the command, `hash` and `subject`, oldest first) and `setup` (`null`
 without `commands.setup`, else `command` and `status` `ok`). Exit `0` only when
 the worktree is ready and the setup, if any, succeeded; `1` refused or failed;
-`2` usage error. ccpr itself writes only into `<project>.worktrees/` and the git
+`2` usage error. ccpr itself writes only into the project (its worktrees go into `.ccpr-worktrees/`) and the git
 directory; what `commands.setup` writes is up to that command.
 
 ### `ccpr sprint run`

@@ -234,7 +234,7 @@ to the ticket; the item goes back to `open` and waits for the sprint's end.
 It works with both providers.
 
 **Quarantine through a sprint branch.** `ccpr sprint start` creates `sprint/<n>` in a worktree of its own,
-`<project>.worktrees/<run id>`, from the branch that is checked out (recorded as the run's `sprint_base`); the
+`.ccpr-worktrees/<run id>` inside the project, from the branch that is checked out (recorded as the run's `sprint_base`); the
 main checkout stays on that base branch, where the engine commits its state. Items merge into the sprint branch in
 that worktree after their own checks; dependent items start from there and see their predecessors' code. Only the
 whole sprint goes to the base branch, at the sprint's end: `close-stories` first runs `ccpr runs land`, which
@@ -258,8 +258,8 @@ state. `abort` of a three-failure decision and `ccpr runs abandon` close the run
 sprint worktree; the sprint branch is kept.
 
 Protection in the autopilot: the headless sessions' allow-list contains no
-`git push` and only the commands of the build step; `acceptEdits` with
-`--add-dir` limits writes to the project and its worktrees; after each
+`git push` and only the commands of the build step; `acceptEdits`
+limits writes to the project, which contains its worktrees; after each
 session the runner checks the checkout and the protected paths.
 
 ## Scope

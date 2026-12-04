@@ -123,7 +123,7 @@ leaves a run and a work item that disagree. The run is authoritative.
 
 | Situation | What you see | What to do |
 | --- | --- | --- |
-| **Kill during `sprint start`** | Up to three steps in this order: the sprint in `sprints.yml` (a commit with `files`), the worktree `<project>.worktrees/<run id>` on the new branch `sprint/<name>`, then the run file commit on the base branch. A kill after the first leaves a sprint no run holds; a kill after the second leaves the worktree and branch without a recorded sprint; a kill before the first leaves `sprints.yml` modified. | Remove a leftover worktree (`git worktree remove --force <path>`) and its `sprint/<name>` branch (`git branch -D`), and run `sprint start` again; it creates the next sprint, one number is skipped (harmless). A modified `sprints.yml` is committed by the next sprint write. Remove an unwanted sprint from `sprints.yml` by hand before the next start; with the tracker provider delete it in the tracker. |
+| **Kill during `sprint start`** | Up to three steps in this order: the sprint in `sprints.yml` (a commit with `files`), the worktree `.ccpr-worktrees/<run id>` on the new branch `sprint/<name>`, then the run file commit on the base branch. A kill after the first leaves a sprint no run holds; a kill after the second leaves the worktree and branch without a recorded sprint; a kill before the first leaves `sprints.yml` modified. | Remove a leftover worktree (`git worktree remove --force <path>`) and its `sprint/<name>` branch (`git branch -D`), and run `sprint start` again; it creates the next sprint, one number is skipped (harmless). A modified `sprints.yml` is committed by the next sprint write. Remove an unwanted sprint from `sprints.yml` by hand before the next start; with the tracker provider delete it in the tracker. |
 | **Kill during `inbox ingest`** | The entry is written before the incoming file is removed. `ccpr inbox` shows `N incoming, not yet ingested -- run ccpr inbox ingest`. | Run `ccpr inbox ingest` again. It converges to one entry per finding and commits what is uncommitted under `entries/` and `rejected/`. `occurrences` may be one too high. |
 | **Kill during `inbox resolve`** | Like any write; after a hard kill the entry file differs from `HEAD`. Entries have no tamper check. | `git status`; if the entry shows the new status, commit it, else repeat. A resolved entry is final. |
 
@@ -328,7 +328,7 @@ writes nothing, and neither does a `handoff:` outcome.
 other. A human starts it in a terminal, never a Claude Code session.
 The runner keeps no state between calls except one marker while a session
 runs. It leaves the item states in the tracker, the branches `item/<id>` and
-worktrees `../<project>.worktrees/<id>`, the sprint document, and one log per
+worktrees `.ccpr-worktrees/<id>`, the sprint document, and one log per
 session under `<git common dir>/ccpr/runner/<run id>/` (local, never
 committed). Before each session (items and the closing session) the runner
 writes `session.json` next to the logs: the session's process group (`pid`,

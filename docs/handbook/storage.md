@@ -24,7 +24,7 @@ and repairing a run see [ending a run](ending-a-run.md).
 | **A. The installed package** (`ccpr`, once per machine) | The framework: engine, hooks, recipes, phases, agents, schemas | Not in your project; installed with `uv tool` | Nobody inside your project. You update it with `uv tool upgrade ccpr`, or by installing a new tag if you pinned a concrete tag ([updating ccpr](commands.md#updating-ccpr)). |
 | **B. The project repo** | Run state, work items, inbox, configuration, the project's own recipes, agent memory, rules, documents | Yes, the project's own repo | The engine, you, the main session, subagents |
 | **C. Local only** | Session bindings, the inbox "seen" marker, sprint runner logs, credentials, lock and temp files | Never committed | The engine |
-| **D. Item worktrees** | One linked git worktree per item built in the sprint build | Linked worktrees of the project repo, outside the project folder | Orchestrator and `senior-developer` (plain git) |
+| **D. Item worktrees** | One linked git worktree per item built in the sprint build | Linked worktrees of the project repo, in `.ccpr-worktrees/` inside the project folder (ignored by git) | Orchestrator and `senior-developer` (plain git) |
 
 The framework is versioned once and shared (A). Everything describing the
 state of the work is committed with the project, so git history is the audit
@@ -312,16 +312,15 @@ hooks call `ccpr hook <name>` and fail closed without it.
 
 ccpr does not touch your user-level `~/.claude/`; `init` writes only inside
 the project. The only file ccpr writes outside the project is the credentials
-file; besides that, `ccpr sprint run` creates the empty directory
-`<project>.worktrees/` next to the project.
+file. Run and sprint worktrees lie inside the project, in `.ccpr-worktrees/`.
 
 ## D. Item worktrees
 
-The sprint branch itself lives in the sprint worktree `<project folder>.worktrees/<run id>`, which `ccpr sprint start` creates next to the project (the same sibling directory) and `ccpr decide` removes after it merged the sprint branch into the base branch; the main checkout stays on the base branch.
+The sprint branch itself lives in the sprint worktree `.ccpr-worktrees/<run id>` inside the project (the same directory), which `ccpr sprint start` creates and `ccpr decide` removes after it merged the sprint branch into the base branch; the main checkout stays on the base branch.
 
 The sprint build works on each item in its own linked git worktree on branch
-`item/<id>`, at `../<project folder>.worktrees/<id>`: a sibling of the project
-folder, so nothing needs a `.gitignore` entry. `ccpr sprint worktree <id>` creates it, on a new branch `item/<id>` from the sprint branch `sprint/<sprint name>` of the run (dependent items see their predecessors' code), and runs `commands.setup` in it. git does not copy ignored files such as a `.venv` into a worktree, so `commands.setup` is what gives it its environment; see [`sprint worktree`](commands.md#ccpr-sprint-worktree). After a merge into the sprint branch
+`item/<id>`, at `.ccpr-worktrees/<id>` inside the project, which git ignores
+(see [where worktrees live](#where-worktrees-live)). `ccpr sprint worktree <id>` creates it, on a new branch `item/<id>` from the sprint branch `sprint/<sprint name>` of the run (dependent items see their predecessors' code), and runs `commands.setup` in it. git does not copy ignored files such as a `.venv` into a worktree, so `commands.setup` is what gives it its environment; see [`sprint worktree`](commands.md#ccpr-sprint-worktree). After a merge into the sprint branch
 the main session removes the worktree and deletes the branch; branch and
 worktree of a parked item stay for the next sprint. Git keeps worktree
 metadata under `<git common dir>/worktrees/`.
@@ -378,6 +377,39 @@ Everything else in the project is not blocked by a hook. A change to
 subagents is caught by the gate criterion `unchanged`; a run file that differs
 from `HEAD` only warns when it is read. Which role may run which `ccpr` command,
 and that nothing writes to `.git/`, are requests in the agent and step texts.
+
+### Where worktrees live
+
+Every worktree ccpr builds (a run's, a sprint's, an item's) is a directory below `.ccpr-worktrees/` in the
+project root, named by its run id or item id.
+
+- **The ignore entry.** `ccpr init` lists `.ccpr-worktrees/` in the managed block of `.gitignore`. Commit the
+  block. While git does not ignore the directory (not by `.gitignore`, `.git/info/exclude` or a global
+  excludes file), `ccpr runs start`, `ccpr sprint start` and `ccpr sprint worktree` refuse before they create
+  anything, and the message names the way out: run `ccpr init`, commit `.gitignore`, run the command again.
+  With the entry in place, `git status` of the main checkout stays clean while a worktree is open.
+- **A worktree from an older ccpr.** Older versions built the worktrees in a sibling directory,
+  `<project folder>.worktrees/`. A run or sprint opened before the upgrade, with its worktree still there, is
+  refused by every command that needs the worktree until you move it. The message names the two commands:
+  `mkdir -p <project>/.ccpr-worktrees` and `git -C <project> worktree move <old path> <new path>`; uncommitted
+  work moves with the worktree. `ccpr init` also removes the entry an older version wrote for that sibling
+  directory into `permissions.additionalDirectories` of `.claude/settings.local.json`; no entry is needed for
+  the new place. Other entries stay.
+- **Tools that ignore `.gitignore`** also see the worktrees, each a full copy of the project: plain `find`,
+  `du` and `grep -r`, a Docker build context without a `.dockerignore`, backup tools and IDE indexers. `ruff`
+  honours `.gitignore` and skips them. `pytest` skips dot directories by default, so a project without
+  `testpaths` does not collect from them either.
+- **Rules and `CLAUDE.md` load twice.** A Claude Code session in the main checkout that reads a file in a
+  worktree also loads that worktree's `CLAUDE.md` and `.claude/rules/` (checked 04.12.2026). A run that
+  changes a rule therefore shows the old and the new text side by side in such a session. ccpr copies nothing
+  from `.claude/` into a worktree, so ignored files such as agent copies and `settings.local.json` are not
+  there.
+- **Permission rules reach the worktree.** The deny rules in `.claude/settings.json` (for example
+  `Edit(ccpr.config.yml)`) also match the worktree's copies of those files, because the worktree is inside
+  the project; landing refuses these paths as well.
+- **`git clean -xdff` deletes a worktree.** In the main checkout, `git clean` with the force flag twice and
+  `-x` removes the ignored `.ccpr-worktrees/` directory, uncommitted work in it included. A single `-f`
+  (`-xdf`) skips it. Committed work survives on the branch `run/<run id>` or `item/<id>`.
 
 ### Item worktrees
 

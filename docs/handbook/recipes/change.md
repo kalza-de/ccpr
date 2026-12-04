@@ -40,7 +40,7 @@ ccpr runs start change --work-item <id>
 ```
 
 The work item is required and must be a story or a task. The run builds in its
-own git worktree, `<project>.worktrees/<run id>`, on the branch `run/<run id>`;
+own git worktree, `.ccpr-worktrees/<run id>` inside the project, on the branch `run/<run id>`;
 your session stays in the main checkout. Set `commands.tests` and
 `commands.lint` in `ccpr.config.yml` first: the `change-build` gate and the
 definition of done run both.
