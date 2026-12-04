@@ -8,6 +8,7 @@ __pycache__/
 uv.lock
 
 # >>> ccpr managed >>>
+.ccpr-worktrees/
 .claude/agents/business-analyst.md
 .claude/agents/code-reviewer.md
 .claude/agents/debugger.md
