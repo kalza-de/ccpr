@@ -88,6 +88,20 @@ def test_start_creates_the_run_worktree_inside_the_project(project):
     assert not (project.parent / "project.worktrees").exists()
 
 
+def test_start_refuses_when_the_worktrees_directory_is_not_ignored_and_changes_nothing(tmp_path):
+    root = init_repo(tmp_path / "unignored", ignore_worktrees=False)
+    (root / "README.md").write_text("project\n")
+    commit_all(root, "initial project state")
+    head, branches = _head(root), _branches(root)
+
+    with pytest.raises(WorktreeError) as refusal:
+        runs.start(_resolution(), "change", root)
+
+    assert "`ccpr init`" in str(refusal.value) and ".gitignore" in str(refusal.value)
+    _nothing_left(root, head, branches)
+    assert git(root, "log", "-1", "--format=%s").strip() == "initial project state"
+
+
 def test_the_worktree_is_made_before_the_run_file_is_written(project, monkeypatch):
     seen = {}
     real_create = worktrees.create_run_worktree

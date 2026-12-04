@@ -790,3 +790,38 @@ def test_importing_the_runs_engine_in_a_fresh_interpreter_succeeds_and_pulls_in_
     result = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True)
 
     assert result.returncode == 0, result.stderr
+
+
+def test_an_item_worktree_is_refused_when_the_worktrees_directory_is_not_ignored_and_nothing_is_created(tmp_path):
+    root = init_repo(tmp_path / "unignored", ignore_worktrees=False)
+    (root / "base.txt").write_text("base\n", encoding="utf-8")
+    commit_all(root, "base")
+    branches = git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+
+    with pytest.raises(WorktreeError, match=r"`ccpr init`.*\.gitignore"):
+        prepare_item_worktree(root, ITEM)
+
+    assert git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads") == branches
+    assert not (root / ".ccpr-worktrees").exists()
+
+
+def test_a_run_worktree_is_refused_when_the_worktrees_directory_is_not_ignored_and_nothing_is_created(tmp_path):
+    root = init_repo(tmp_path / "unignored", ignore_worktrees=False)
+    (root / "base.txt").write_text("base\n", encoding="utf-8")
+    commit_all(root, "base")
+
+    with pytest.raises(WorktreeError, match=r"`ccpr init`.*\.gitignore"):
+        worktrees.create_run_worktree(root, "change-ab12")
+
+    assert not (root / ".ccpr-worktrees").exists()
+    assert not gitops.branch_exists(root, "run/change-ab12")
+
+
+def test_a_worktrees_directory_ignored_by_a_gitignore_line_is_accepted(tmp_path):
+    root = init_repo(tmp_path / "ignored-by-gitignore", ignore_worktrees=False)
+    (root / ".gitignore").write_text(".ccpr-worktrees/\n", encoding="utf-8")
+    commit_all(root, "ignore the worktrees")
+
+    created = worktrees.create_run_worktree(root, "change-ab12")
+
+    assert Path(created.worktree).is_dir()

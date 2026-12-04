@@ -24,11 +24,19 @@ def git(root, *args):
     return result.stdout
 
 
-def init_repo(root):
+def init_repo(root, *, ignore_worktrees=True):
+    """A fresh git repository at `root`; `ignore_worktrees` has git ignore `.ccpr-worktrees/` through
+    `.git/info/exclude` (what the managed `.gitignore` block of `ccpr init` does), which ccpr requires before
+    it builds a worktree there."""
     root.mkdir(parents=True, exist_ok=True)
     git(root, "init", "-q")
     git(root, "config", "user.email", "test@example.com")
     git(root, "config", "user.name", "Test")
+    if ignore_worktrees:
+        exclude = root / ".git" / "info" / "exclude"
+        exclude.parent.mkdir(exist_ok=True)
+        with exclude.open("a", encoding="utf-8") as handle:
+            handle.write(".ccpr-worktrees/\n")
     return root
 
 

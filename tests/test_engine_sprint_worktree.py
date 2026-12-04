@@ -224,3 +224,17 @@ def test_a_failing_setup_removes_the_sprint_worktree_and_branch_and_says_so(proj
     assert "start the run again" not in message and "remove it" not in message
     assert _branches(project) == before
     assert not _wt(project).exists()
+
+
+def test_a_sprint_worktree_is_refused_when_the_worktrees_directory_is_not_ignored_and_nothing_is_created(tmp_path):
+    root = init_repo(tmp_path / "unignored", ignore_worktrees=False)
+    (root / "base.txt").write_text("base\n", encoding="utf-8")
+    commit_all(root, "base")
+    branches = _branches(root)
+
+    with pytest.raises(WorktreeError, match=r"`ccpr init`.*\.gitignore"):
+        worktrees.create_sprint_worktree(root, RUN, SPRINT)
+
+    assert _branches(root) == branches
+    assert not (root / ".ccpr-worktrees").exists()
+    assert git(root, "worktree", "list", "--porcelain").count("worktree ") == 1

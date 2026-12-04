@@ -46,6 +46,19 @@ def legacy_worktrees_dir(project_root):
     return root.parent / f"{root.name}.worktrees"
 
 
+def require_worktrees_ignored(project_root, name):
+    """Refuse, before anything is created, when git does not ignore `<project>/.ccpr-worktrees/<name>`: a worktree
+    there would show as a change of the main checkout (and `git add -A` would stage it as a nested repository).
+    """
+    if gitops.is_ignored(project_root, f"{WORKTREES_DIRNAME}/{name}"):
+        return
+    raise WorktreeError(
+        f"git does not ignore {WORKTREES_DIRNAME}/ in {project_root}, so a worktree there would show up as a "
+        "change of the main checkout -- run `ccpr init`, which lists the directory in the managed block of "
+        ".gitignore, commit .gitignore, then run this command again"
+    )
+
+
 def run_worktree_path(project_root, run_id):
     """The path of a run's worktree (`create_run_worktree`)."""
     return worktrees_dir(project_root) / run_id
@@ -204,6 +217,7 @@ def prepare_item_worktree(
     `ItemBranchCheckedOutError`.
     """
     _require_plain_name(item_id, "item id")
+    require_worktrees_ignored(project_root, item_id)
     if integration_branch is None:
         integration = _integration_branch(project_root)
     elif gitops.branch_exists(project_root, integration_branch):
@@ -286,6 +300,7 @@ def create_sprint_worktree(
 def _create_worktree(project_root, run_id, branch, setup_command, setup_timeout, way_out, after_setup_failure):
     """`way_out` goes with a refusal (something is in the way), `after_setup_failure` with a failed setup, whose
     worktree and branch are removed again."""
+    require_worktrees_ignored(project_root, run_id)
     integration = _integration_branch(project_root)
     path = run_worktree_path(project_root, run_id)
     _refuse_anything_at(path, project_root, way_out)

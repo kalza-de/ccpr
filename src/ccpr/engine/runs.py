@@ -759,7 +759,8 @@ def start_sprint(resolution, project_root, run_id, *, work_items_config=None, pr
     Raises `RunNotFoundError`, `RunNotOpenError`, `RecipeNotFoundError`,
     `SprintNotAllowedError`, `SprintNotRecordedError` (the sprint exists but its worktree could not be made or
     recorded; what was made is removed again), `WorkItemConfigMissingError`,
-    `WorkItemUnavailableError` and `RunFileError`.
+    `WorkItemUnavailableError`, `RunFileError` and `WorktreeError` (git does not ignore the worktrees
+    directory; raised before the sprint is created).
     """
     project_root = Path(project_root)
     run_state, _body = _read(project_root, run_id)
@@ -793,6 +794,7 @@ def start_sprint(resolution, project_root, run_id, *, work_items_config=None, pr
                 "a run in a worktree has no sprints"
             )
         base = _require_checkout_for_sprint_branch(project_root)
+        worktrees.require_worktrees_ignored(project_root, run_id)  # before the sprint is created in the tracker
         provider = _work_items_provider(project_root, work_items_config, project_key=project_key)
         sprint = provider.create_next_sprint()
         branch = gitops.sprint_branch(sprint.name)
