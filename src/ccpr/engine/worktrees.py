@@ -49,11 +49,16 @@ def legacy_worktrees_dir(project_root):
 def legacy_location_reason(project_root, name):
     """The refusal for the worktree `name` (a run id or an item id) that an older ccpr built in the sibling
     directory (`legacy_worktrees_dir`) and that is not in `worktrees_dir` yet: it names the two commands that
-    move it. `None` when there is nothing to move: no old worktree, or one in the new place already.
+    move it. `None` when there is nothing to move: no old worktree, or one in the new place already. A worktree
+    is where git registers it, not wherever a directory happens to be; git is asked (`git worktree list`) only
+    when a directory exists at the old path.
     """
     old = legacy_worktrees_dir(project_root) / name
     new = worktrees_dir(project_root) / name
-    if not old.is_dir() or new.is_dir():
+    if not old.is_dir():
+        return None
+    registered = _registered_worktrees(project_root)
+    if old.resolve() not in registered or new.resolve() in registered:
         return None
     root = shlex.quote(str(Path(project_root).resolve()))
     return (

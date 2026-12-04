@@ -212,3 +212,29 @@ def test_the_sprint_branch_criterion_errors_with_the_move_commands_for_a_sprint_
     result = gate._evaluate_landed_sprint("sprint-branch", project, state, None)
 
     assert result.status == "error" and "worktree move" in result.detail and old.is_dir()
+
+
+def test_a_plain_directory_in_the_new_location_does_not_hide_the_refusal_of_a_registered_old_worktree(project):
+    _state, old = legacy_run(project)
+    (worktrees.worktrees_dir(project) / RUN).mkdir(parents=True)
+
+    reason = worktrees.legacy_location_reason(project, RUN)
+
+    assert reason is not None and str(old) in reason
+
+
+def test_a_plain_directory_in_the_old_location_that_git_does_not_register_is_no_legacy_worktree(project):
+    (worktrees.legacy_worktrees_dir(project) / RUN).mkdir(parents=True)
+
+    assert worktrees.legacy_location_reason(project, RUN) is None
+    state = SimpleNamespace(run=RUN, run_base="abc", worktree=True, sprint_worktree=False, sprint=None)
+    assert "worktree add" in landing.worktree_not_ready_reason(project, state, "run the gate again")
+
+
+def test_no_reason_when_git_registers_a_worktree_in_both_places(project):
+    worktrees.create_run_worktree(project, RUN)
+    old = worktrees.legacy_worktrees_dir(project) / RUN
+    old.parent.mkdir()
+    git(project, "worktree", "add", "-q", "--detach", str(old))
+
+    assert worktrees.legacy_location_reason(project, RUN) is None
