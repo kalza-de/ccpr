@@ -116,6 +116,28 @@ def test_runs_abandon_refuses_before_closing_anything_and_the_move_makes_it_work
     assert not _wt(root, run_id).exists()
 
 
+def test_runs_abandon_refuses_a_sprint_run_in_the_old_location_before_closing_anything_and_the_move_makes_it_work(
+    tmp_path,
+):
+    root, run_id, _worktree = started_sprint(tmp_path)
+    old = _to_the_old_location(root, run_id)
+    head = git(root, "rev-parse", "HEAD").strip()
+    run_file = _run_text(root, run_id)
+
+    refused = run_ccpr(root, "runs", "abandon", run_id, "--reason", "no longer needed")
+
+    assert refused.returncode == 1
+    assert "worktree move" in refused.stderr and "Traceback" not in refused.stderr
+    assert git(root, "rev-parse", "HEAD").strip() == head
+    assert _run_text(root, run_id) == run_file and "status: open" in run_file
+    assert old.is_dir() and not _wt(root, run_id).exists()
+    _follow_the_move_commands(refused.stderr)
+    done = run_ccpr(root, "runs", "abandon", run_id, "--reason", "no longer needed")
+    assert done.returncode == 0, done.stderr
+    assert "status: open" not in _run_text(root, run_id)
+    assert not _wt(root, run_id).exists()
+
+
 def test_sprint_worktree_refuses_an_item_in_the_old_location_and_the_move_makes_it_work(tmp_path):
     root = _project(tmp_path, setup=None)
     assert run_ccpr(root, "sprint", "worktree", "IC-1").returncode == 0
