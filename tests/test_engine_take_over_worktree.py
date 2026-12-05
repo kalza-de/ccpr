@@ -205,6 +205,7 @@ def test_two_remotes_with_the_branch_refuse_and_name_them(tmp_path, project, ori
 
     message = _refusal(clone)
 
+    assert "several remotes" in message
     assert f"origin/{BRANCH}" in message and f"team/{BRANCH}" in message
     assert _run_named(message, f"git branch {BRANCH} team/{BRANCH}", clone).returncode == 0
     assert take_over_run_worktree(clone, RUN).source == "local-branch"
