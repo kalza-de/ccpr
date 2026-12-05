@@ -118,6 +118,16 @@ def test_text_output_files_provider_says_no_assignee(tmp_path):
     assert "assignee: none set (this tracker knows no login)" in lines
 
 
+def test_text_output_for_a_worktree_that_was_there_already_says_so(tmp_path):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+
+    result = _take_over(root, run_id)
+
+    assert result.returncode == 0, result.stderr
+    assert f"branch: run/{run_id} (the worktree was there already)" in result.stdout.splitlines()
+
+
 def test_no_setup_command_warns_and_names_it_in_the_json(tmp_path):
     root, run_id = _handed_over(tmp_path, setup=None)
 
@@ -193,6 +203,7 @@ def test_the_way_out_status_names_for_a_branch_held_only_by_a_remote_takes_the_r
     result = run_ccpr(clone, *shlex.split(command)[1:])
 
     assert result.returncode == 0, result.stderr
+    assert f"branch: run/{run_id} (created from origin/run/{run_id})" in result.stdout.splitlines()
     status = json.loads(run_ccpr(clone, "status", "--run", run_id, "--json").stdout)
     assert status["review_range"] == {"base": "refs/heads/main", "head": f"refs/heads/run/{run_id}"}
     assert "review_range_error" not in status
