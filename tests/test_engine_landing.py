@@ -252,6 +252,13 @@ def test_upstream_of_is_none_when_one_half_of_the_setting_is_missing(tmp_path, m
     assert gitops.upstream_of(root, f"run/{run_id}") is None
 
 
+def test_upstream_of_is_none_when_the_merge_setting_is_not_a_branch_ref(tmp_path):
+    root, run_id, _state = _pushed(tmp_path)
+    git(root, "config", f"branch.run/{run_id}.merge", f"run/{run_id}")
+
+    assert gitops.upstream_of(root, f"run/{run_id}") is None
+
+
 def test_close_names_remote_delete_when_upstream_set(tmp_path):
     root, run_id, run_state = _pushed(tmp_path)
 
