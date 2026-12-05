@@ -85,11 +85,7 @@ def _run_start(args):
         reason=args.reason,
         setup_command=setup_command,
     )
-    if ctx.session_id:
-        try:
-            session_mod.bind(ctx.project_root, ctx.session_id, run_state.run)
-        except UnsafeSessionId as exc:
-            context.print_warning("ccpr runs start", f"could not bind session: {exc}")
+    _bind_session(ctx, run_state.run, "ccpr runs start")
 
     if args.work_item is not None:
         _print_login_hint("ccpr runs start", ctx.project_root, work_items_config)
@@ -176,6 +172,69 @@ def _run_select(args):
     return context.EXIT_OK
 
 
+def _configure_take_over(parser):
+    context.add_global_flags(parser)
+    parser.add_argument("run_id", metavar="<run-id>")
+
+
+_SOURCE_TEXT = {
+    "existing-worktree": "the worktree was there already",
+    "local-branch": "from the local branch",
+}
+
+
+def _run_take_over(args):
+    ctx = context.build_context(project=args.project)
+    work_items_config = ctx.config.work_items if ctx.config is not None else None
+    setup_command = (ctx.config.commands or {}).get("setup") if ctx.config is not None else None
+
+    result = runs_mod.take_over(
+        ctx.resolution,
+        ctx.project_root,
+        args.run_id,
+        work_items_config=work_items_config,
+        setup_command=setup_command,
+    )
+    session = _bind_session(ctx, args.run_id, "ccpr runs take-over")
+    if result.run_state.work_item is not None:
+        _print_login_hint("ccpr runs take-over", ctx.project_root, work_items_config)
+
+    taken = result.worktree
+    warning = worktrees.no_setup_warning(ctx.project_root, args.run_id) if setup_command is None else None
+    if args.json:
+        view = render.run_view(result.run_state, ctx.project_root)
+        view.update(
+            branch=taken.branch, source=taken.source, remote=taken.remote, session=session, assignee=result.assignee
+        )
+        if warning is not None:
+            view["warning"] = warning
+        print(json.dumps(view, indent=2))
+    else:
+        print(f"took over {render.run_summary_line(result.run_state)}")
+        print(f"worktree: {sanitize_for_terminal(taken.worktree)}")
+        origin = (
+            _SOURCE_TEXT.get(taken.source) or f"created from {sanitize_for_terminal(f'{taken.remote}/{taken.branch}')}"
+        )
+        print(f"branch: {sanitize_for_terminal(taken.branch)} ({origin})")
+        print(f"assignee: {result.assignee or 'none set (this tracker knows no login)'}")
+        if warning is not None:
+            context.print_warning("ccpr runs take-over", warning)
+    return context.EXIT_OK
+
+
+def _bind_session(ctx, run_id, prog):
+    """Bind the session of the environment (`CCPR_SESSION_ID`) to `run_id`, which is skipped without one; returns
+    the session id when bound, else `None` (an unsafe id is a warning)."""
+    if not ctx.session_id:
+        return None
+    try:
+        session_mod.bind(ctx.project_root, ctx.session_id, run_id)
+    except UnsafeSessionId as exc:
+        context.print_warning(prog, f"could not bind session: {exc}")
+        return None
+    return ctx.session_id
+
+
 def _run_land(args):
     ctx = context.build_context(project=args.project)
     run_id = context.resolve_run_id_for_change(ctx, args.run)
@@ -243,6 +302,13 @@ def _abandon_payload(run_id, outcome):
 SUBCOMMANDS = (
     context.Subcommand("start", "start a run of a recipe and bind this session to it", _configure_start, _run_start),
     context.Subcommand("select", "bind this session to an open run", _configure_select, _run_select),
+    context.Subcommand(
+        "take-over",
+        "continue a run handed over from another clone: make its worktree here from the run branch (local or "
+        "remote-tracking), run commands.setup, bind this session and assign its work item to you",
+        _configure_take_over,
+        _run_take_over,
+    ),
     context.Subcommand(
         "bind", "bind the work item of a run started with `work_item.mode: later`", _configure_bind, _run_bind
     ),
