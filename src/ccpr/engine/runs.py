@@ -122,6 +122,10 @@ class RunNotOpenError(EngineError):
     """An operation that requires an open run was called on a closed one."""
 
 
+class TakeOverRefusedError(EngineError):
+    """`take_over()` on a run that has no worktree of its own to continue in; nothing was changed."""
+
+
 class MidFlowEntryError(EngineError):
     """A mid-flow `start()` declaration is not a legal phase boundary."""
 
@@ -685,6 +689,64 @@ def start(
         _mirror_in_progress(provider, run_id, work_item, "was created")
 
     return run_state
+
+
+@dataclass(frozen=True)
+class TakeOver:
+    """What `take_over()` did: the `run_state`, its `worktree` (`worktrees.TakenOverWorktree`) and the `assignee`
+    login the work item was given (`None`: no work item, or a tracker without a known login)."""
+
+    run_state: RunState
+    worktree: worktrees.TakenOverWorktree
+    assignee: str | None
+
+
+def take_over(
+    resolution,
+    project_root,
+    run_id,
+    *,
+    work_items_config=None,
+    setup_command=None,
+    setup_timeout=worktrees.DEFAULT_SETUP_TIMEOUT_SECONDS,
+):
+    """Continue the open run `run_id`, which has `worktree: true`, in this clone: its worktree on `run/<run id>`
+    (`worktrees.take_over_run_worktree`, which runs `setup_command` in a new one), then, for a run with a work
+    item, the item `in-progress` and assigned to the acting login. Writes no run state and makes no commit.
+
+    Raises `RunNotFoundError`, `RunNotOpenError`, `TakeOverRefusedError` (no worktree of its own, or its sprint
+    in a sprint worktree), `CcprMismatchError` (`refuse_when_run_cannot_continue`) and what the worktree
+    refuses (`worktrees.WorktreeError`, `WorktreeSetupError`): each leaves everything as it was. A tracker
+    failure after the worktree exists raises `WorkItemMirrorError` and leaves the worktree.
+    """
+    project_root = Path(project_root)
+    run_state = load_run(project_root, run_id)
+    if run_state.status != "open":
+        raise RunNotOpenError(f"run {run_id!r} is {run_state.status!r}, not open")
+    if run_state.sprint_worktree:
+        raise TakeOverRefusedError(
+            f"run {run_id} has its sprint in a sprint worktree, which take-over does not continue -- "
+            "only a run with a worktree of its own (`worktree: true`) can be taken over"
+        )
+    if not run_state.worktree:
+        raise TakeOverRefusedError(
+            f"run {run_id} has no worktree of its own (its recipe does not set `worktree: true`), so there is "
+            "nothing to take over"
+        )
+    refuse_when_run_cannot_continue(resolution, project_root, run_id)
+
+    provider = None
+    if run_state.work_item is not None:
+        provider = _work_items_provider(project_root, work_items_config)
+        provider.acting_login()  # before the worktree exists, so a broken credentials file fails cleanly
+
+    taken = worktrees.take_over_run_worktree(project_root, run_id, setup_command, setup_timeout)
+
+    assignee = None
+    if provider is not None:
+        _mirror_in_progress(provider, run_id, run_state.work_item, "was taken over")
+        assignee = provider.acting_login()
+    return TakeOver(run_state, taken, assignee)
 
 
 def bind_work_item(resolution, project_root, run_id, work_item, *, work_items_config=None):
