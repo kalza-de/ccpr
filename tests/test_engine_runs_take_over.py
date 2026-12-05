@@ -169,6 +169,23 @@ def test_a_failing_setup_leaves_the_tracker_alone_and_the_worktree_removed(proje
     assert tracker.assignee_writes == []
 
 
+def test_a_failing_login_lookup_is_raised_before_the_worktree_is_made(project, tracker, monkeypatch):
+    item = make_work_item(project, state="open")
+    state = _handed_over_run(project, work_item=item)
+
+    def broken_login():
+        raise runs.workitems.WorkItemError("credentials file is unreadable")
+
+    monkeypatch.setattr(tracker, "acting_login", broken_login)
+    before = _snapshot(project)
+
+    with pytest.raises(runs.workitems.WorkItemError, match="credentials file is unreadable"):
+        _take_over(project, state.run, setup_command=MARKER_SETUP)
+
+    assert not _wt(project, state.run).exists()
+    assert _snapshot(project) == before
+
+
 def test_assignee_set_to_acting_login(project, tracker):
     item = make_work_item(project, state="open")
     state = _handed_over_run(project, work_item=item)
