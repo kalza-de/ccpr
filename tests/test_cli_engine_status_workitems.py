@@ -12,6 +12,7 @@ slice has since landed, so the duplicate was folded back in here.
 
 import json
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
@@ -598,3 +599,10 @@ def test_closed_run_has_no_warning(owned, capsys):
 
     assert out["status"] == "closed"
     assert "ownership_warning" not in out["work_item"]
+
+
+def test_ownership_warning_is_none_for_a_closed_run_even_when_the_login_is_known():
+    item = SimpleNamespace(assignee="olli", fields=SimpleNamespace(id="X-1"))
+
+    assert status_cmd._ownership_warning(SimpleNamespace(status="closed", run="r1"), item, "me") is None
+    assert status_cmd._ownership_warning(SimpleNamespace(status="open", run="r1"), item, "me") is not None
