@@ -67,19 +67,23 @@ def _overdue_milestones(provider, open_items, *, today):
     return overdue
 
 
-def _mirror_notice(run_state, item, provider):
+def _acting_login(provider):
+    """The acting login of `provider`, `None` when the tracker does not know it or cannot read it."""
+    try:
+        return provider.acting_login()
+    except workitems.WorkItemError:
+        return None
+
+
+def _mirror_notice(run_state, item, login):
     """A hint when an open run's work item is still `open` (or `ready`) in the tracker: the
     start is committed before the tracker is updated, so a kill in between
     leaves exactly that. An item in any other state, or held by someone else,
-    was moved on purpose and gets no hint. No tracker call beyond the item
-    already fetched; an unreadable login only skips the assignee check.
+    was moved on purpose and gets no hint. `login` is the acting login, `None` when unknown:
+    the assignee check is then skipped.
     """
     if run_state.status != "open" or item.fields.state not in UNSTARTED_STATES:
         return None
-    try:
-        login = provider.acting_login()
-    except workitems.WorkItemError:
-        login = None
     if login is not None and item.assignee is not None and not workitems.same_login(item.assignee, login):
         return None
     return (
@@ -88,10 +92,25 @@ def _mirror_notice(run_state, item, provider):
     )
 
 
+def _ownership_warning(run_state, item, login):
+    """A warning when the work item of an open run is assigned to someone other than the acting login: the run may
+    be in use in another clone. `None` for a closed run, an unassigned item and an unknown login (the files provider
+    has none); the way out is `ccpr runs take-over`.
+    """
+    if run_state.status != "open" or item.assignee is None or login is None:
+        return None
+    if workitems.same_login(item.assignee, login):
+        return None
+    return (
+        f"work item {item.fields.id} is assigned to {item.assignee}, not to you -- if run {run_state.run} is "
+        f"meant to continue in this clone, take it over with `ccpr runs take-over {run_state.run}`"
+    )
+
+
 def _work_item_view(ctx, run_state, *, today):
     """The `"work_item"` status payload section, or `None` if the run has no
     work item to report on (no `work_item`, no config). For an item that is not
-    an epic it is `{id, title, type, state}` plus `mirror_notice` when there is
+    an epic it is `{id, title, type, state}` plus `mirror_notice` and `ownership_warning` when there is
     one. A `WorkItemError` becomes a one-line notice, never a crash:
     `ccpr status` is a read-only view of the run.
     """
@@ -108,7 +127,12 @@ def _work_item_view(ctx, run_state, *, today):
     except workitems.WorkItemError as exc:
         return {"error": str(exc)}
 
-    notice = _mirror_notice(run_state, epic, provider)
+    login = _acting_login(provider) if run_state.status == "open" else None
+    notices = {
+        "mirror_notice": _mirror_notice(run_state, epic, login),
+        "ownership_warning": _ownership_warning(run_state, epic, login),
+    }
+    notices = {key: text for key, text in notices.items() if text is not None}
     if epic.fields.type != "epic":
         item_view = {
             "id": epic.fields.id,
@@ -116,8 +140,7 @@ def _work_item_view(ctx, run_state, *, today):
             "type": epic.fields.type,
             "state": epic.fields.state,
         }
-        if notice is not None:
-            item_view["mirror_notice"] = notice
+        item_view.update(notices)
         return item_view
 
     try:
@@ -133,8 +156,7 @@ def _work_item_view(ctx, run_state, *, today):
         "open_items": [_work_item_summary(item) for item in open_items],
         "overdue_milestones": overdue_milestones,
     }
-    if notice is not None:
-        view["mirror_notice"] = notice
+    view.update(notices)
     return view
 
 
@@ -299,8 +321,9 @@ def _print_work_item(work_item):
     if "error" in work_item:
         print(f"work item: unavailable ({sanitize_for_terminal(work_item['error'])})")
         return
-    if "mirror_notice" in work_item:
-        print(sanitize_for_terminal(work_item["mirror_notice"]))
+    for key in ("mirror_notice", "ownership_warning"):
+        if key in work_item:
+            print(sanitize_for_terminal(work_item[key]))
     if "epic" not in work_item:
         item_id = sanitize_for_terminal(work_item["id"])
         title = sanitize_for_terminal(work_item["title"])

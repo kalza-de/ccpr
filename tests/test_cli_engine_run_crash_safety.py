@@ -198,10 +198,10 @@ def test_an_unreadable_login_does_not_crash_the_mirror_notice_and_an_item_held_b
     held = SimpleNamespace(fields=SimpleNamespace(id="X-1", state="open"), assignee="Bob")
 
     assert "ccpr item set X-1 --state in-progress" in status_cmd._mirror_notice(
-        open_run, item, provider(workitems.WorkItemError("bad credentials file"))
+        open_run, item, status_cmd._acting_login(provider(workitems.WorkItemError("bad credentials file")))
     )
-    assert status_cmd._mirror_notice(open_run, held, provider("alice")) is None
-    assert status_cmd._mirror_notice(open_run, held, provider("bob")) is not None
+    assert status_cmd._mirror_notice(open_run, held, status_cmd._acting_login(provider("alice"))) is None
+    assert status_cmd._mirror_notice(open_run, held, status_cmd._acting_login(provider("bob"))) is not None
 
 
 def test_the_mirror_notice_also_fires_for_a_ready_item_the_start_did_not_move_on():
@@ -209,10 +209,9 @@ def test_the_mirror_notice_also_fires_for_a_ready_item_the_start_did_not_move_on
 
     from ccpr.commands import status_cmd
 
-    provider = SimpleNamespace(acting_login=lambda: None)
     ready = SimpleNamespace(fields=SimpleNamespace(id="X-1", state="ready"), assignee=None)
 
-    notice = status_cmd._mirror_notice(SimpleNamespace(status="open"), ready, provider)
+    notice = status_cmd._mirror_notice(SimpleNamespace(status="open"), ready, None)
 
     assert "X-1 is ready, not in-progress" in notice
 

@@ -13,8 +13,11 @@ slice has since landed, so the duplicate was folded back in here.
 import json
 from datetime import date
 
-from _cli_engine_test_helpers import make_project, run_ccpr
-from ccpr.commands import status_cmd
+import pytest
+
+from _claiming_test_helpers import AssigneeProvider
+from _cli_engine_test_helpers import DEFAULT_CONFIG, make_project, run_ccpr, use_copy_data
+from ccpr.commands import runs_cmd, status_cmd
 from ccpr.engine import workitems as workitems_mod
 from ccpr.engine.workitems.provider import Item
 from ccpr.schema.workitem import Milestone, WorkItem
@@ -441,3 +444,157 @@ def test_status_text_output_neutralises_a_control_character_in_the_state_of_a_no
     assert f"work item: {story_id} A story (in-progress\\x1b[2K\\x07)" in out.splitlines()
     assert "\x1b" not in out
     assert "\x07" not in out
+
+
+# -- ownership: the work item of an open run is assigned to someone else ------------------------------------
+# In-process, against a tracker double with assignees and a known acting login.
+
+
+@pytest.fixture
+def owned(tmp_path, monkeypatch):
+    """`(root, provider)`: a project whose `bugfix` run (in a worktree) was started by the acting login `me`."""
+    root = make_project(tmp_path, config=DEFAULT_CONFIG + '  setup: "true"\n')
+    provider = AssigneeProvider(root)
+    monkeypatch.setattr(workitems_mod, "get_provider", lambda project_root, config, **_: provider)
+    return root, provider
+
+
+def _start_run_on(root, provider, *, type="bug"):
+    item = provider.create_item(title="an item", type=type, priority="medium", state="open").fields.id
+    assert runs_cmd.run(["start", "bugfix", "--project", str(root), "--work-item", item]) == 0
+    return item
+
+
+def _status(root, capsys, *flags):
+    capsys.readouterr()
+    assert status_cmd.run(["--project", str(root), *flags]) == 0
+    return capsys.readouterr().out
+
+
+def _run_id(root):
+    return next(p.stem for p in (root / ".ccpr-state" / "runs").iterdir() if p.suffix == ".md")
+
+
+def test_status_warns_when_item_assigned_to_someone_else(owned, capsys):
+    root, provider = owned
+    item = _start_run_on(root, provider)
+    provider.assignees[item] = "olli"
+
+    payload = json.loads(_status(root, capsys, "--json"))
+    text = _status(root, capsys)
+
+    warning = payload["work_item"]["ownership_warning"]
+    assert f"work item {item} is assigned to olli, not to you" in warning
+    assert f"`ccpr runs take-over {_run_id(root)}`" in warning
+    assert warning in text.splitlines()
+
+
+def test_the_way_out_the_warning_names_clears_it(owned, capsys):
+    root, provider = owned
+    item = _start_run_on(root, provider)
+    provider.assignees[item] = "olli"
+    warning = json.loads(_status(root, capsys, "--json"))["work_item"]["ownership_warning"]
+    command = next(part for index, part in enumerate(warning.split("`")) if index % 2 == 1)
+
+    assert runs_cmd.run([*command.split()[2:], "--project", str(root)]) == 0
+
+    assert "ownership_warning" not in json.loads(_status(root, capsys, "--json"))["work_item"]
+    assert provider.get_item(item).assignee == "me"
+
+
+def test_no_warning_for_own_assignee_case_insensitive(owned, capsys):
+    root, provider = owned
+    item = _start_run_on(root, provider)
+    provider.assignees[item] = "ME"
+
+    assert "ownership_warning" not in json.loads(_status(root, capsys, "--json"))["work_item"]
+
+
+def test_no_warning_when_unassigned(owned, capsys):
+    root, provider = owned
+    item = _start_run_on(root, provider)
+    del provider.assignees[item]
+
+    assert "ownership_warning" not in json.loads(_status(root, capsys, "--json"))["work_item"]
+
+
+def test_no_warning_when_login_unknown(owned, capsys):
+    root, provider = owned
+    item = _start_run_on(root, provider)
+    provider.assignees[item] = "olli"
+    provider.login = None
+
+    assert "ownership_warning" not in json.loads(_status(root, capsys, "--json"))["work_item"]
+
+
+def test_a_login_the_tracker_cannot_read_gives_no_warning_and_no_crash(owned, capsys, monkeypatch):
+    root, provider = owned
+    item = _start_run_on(root, provider)
+    provider.assignees[item] = "olli"
+
+    def unreadable():
+        raise workitems_mod.WorkItemError("bad credentials file")
+
+    monkeypatch.setattr(provider, "acting_login", unreadable)
+
+    assert "ownership_warning" not in json.loads(_status(root, capsys, "--json"))["work_item"]
+
+
+def test_no_warning_with_files_provider(tmp_path, capsys):
+    root = _make_project(tmp_path)
+    item = _add_item(root, "--title", "A bug", "--type", "bug", "--priority", "high")
+    run_ccpr(root, "runs", "start", "bugfix", "--work-item", item)
+
+    assert "ownership_warning" not in _status_json(root)["work_item"]
+
+
+def test_no_ownership_warning_on_tracker_error(owned, capsys, monkeypatch):
+    root, provider = owned
+    item = _start_run_on(root, provider)
+    provider.assignees[item] = "olli"
+
+    def unreachable(item_id):
+        raise workitems_mod.WorkItemError("simulated: store unreachable")
+
+    monkeypatch.setattr(provider, "get_item", unreachable)
+
+    payload = json.loads(_status(root, capsys, "--json"))
+
+    assert payload["work_item"] == {"error": "simulated: store unreachable"}
+
+
+def test_warning_is_sanitized(owned, capsys):
+    root, provider = owned
+    item = _start_run_on(root, provider)
+    provider.assignees[item] = "olli\x1b[2K\x07"
+
+    text = _status(root, capsys)
+
+    assert "\x1b" not in text and "\x07" not in text
+    assert "is assigned to olli\\x1b[2K\\x07, not to you" in text
+
+
+def test_epic_view_carries_warning(owned, capsys, monkeypatch):
+    root, provider = owned
+    use_copy_data(monkeypatch, root)  # the fixture recipe `bugfix` also takes an epic
+    item = _start_run_on(root, provider, type="epic")
+    provider.assignees[item] = "olli"
+
+    payload = json.loads(_status(root, capsys, "--json"))
+    text = _status(root, capsys)
+
+    assert f"work item {item} is assigned to olli" in payload["work_item"]["ownership_warning"]
+    assert any(line.startswith(f"work item {item} is assigned to olli") for line in text.splitlines())
+
+
+def test_closed_run_has_no_warning(owned, capsys):
+    root, provider = owned
+    item = _start_run_on(root, provider)
+    run_id = _run_id(root)
+    provider.assignees[item] = "olli"
+    assert runs_cmd.run(["abandon", run_id, "--reason", "test", "--project", str(root)]) == 0
+
+    out = json.loads(_status(root, capsys, "--run", run_id, "--json"))
+
+    assert out["status"] == "closed"
+    assert "ownership_warning" not in out["work_item"]
