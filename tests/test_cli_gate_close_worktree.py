@@ -7,7 +7,7 @@ import shlex
 
 from _cli_engine_test_helpers import ccpr_data_dir, git, run_ccpr
 from _run_worktree_test_helpers import branches, commit_file, commits, land, project as _project, reach_dod
-from _run_worktree_test_helpers import run_named, worktree_of as _wt
+from _run_worktree_test_helpers import push_with_upstream, remote_branches, run_named, worktree_of as _wt
 
 
 def _ready(tmp_path, **kwargs):
@@ -590,3 +590,44 @@ def test_the_way_out_of_a_merge_conflict_at_close_works_through_the_cli_from_the
     assert closed.returncode == 0, closed.stderr
     assert (root / "shared.txt").read_text(encoding="utf-8") == "resolved\n"
     assert "status: closed" in _status_of(root, run_id)
+
+
+def test_dod_close_output_and_json_name_remote_delete(tmp_path, monkeypatch):
+    root, run_id, _own = _ready(tmp_path)
+    bare = push_with_upstream(root, run_id)
+    delete = f"git push origin --delete run/{run_id}"
+
+    as_json = _gate(root)
+
+    assert as_json.returncode == 0, as_json.stderr
+    assert json.loads(as_json.stdout)["worktree_close"]["delete_remote_branch"] == delete
+    assert f"run/{run_id}" not in branches(root)  # the local branch is gone: the upstream was read before
+    monkeypatch.chdir(root)
+    assert run_named(f"`{delete}`", "git push origin --delete").returncode == 0
+    assert f"run/{run_id}" not in remote_branches(bare)
+
+
+def test_dod_close_text_names_remote_delete(tmp_path):
+    root, run_id, _own = _ready(tmp_path)
+    push_with_upstream(root, run_id)
+
+    result = run_ccpr(root, "gate")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == (
+        f"kept the remote branch of run/{run_id} -- delete it with `git push origin --delete run/{run_id}`"
+    )
+
+
+def test_pass_with_conditions_close_names_remote_delete(tmp_path):
+    root = _project(tmp_path, setup=None, tests="false")
+    run_id = reach_dod(root)
+    decision, item = _failing_dod_until_a_decision(root, run_id)
+    push_with_upstream(root, run_id)
+
+    result = run_ccpr(root, "decide", decision, "pass-with-conditions", "--item", item, "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["worktree_close"]["delete_remote_branch"] == (
+        f"git push origin --delete run/{run_id}"
+    )

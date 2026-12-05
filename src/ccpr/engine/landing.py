@@ -79,9 +79,13 @@ class RunClosure:
     worktree_removed: bool = False
     branch_deleted: bool = False
     left: list = field(default_factory=list)
+    delete_remote_branch: str | None = None  # the command that deletes the branch's upstream; set only with one
 
     def to_dict(self):
-        return asdict(self)
+        data = asdict(self)
+        if self.delete_remote_branch is None:
+            del data["delete_remote_branch"]
+        return data
 
     def lines(self):
         return closure_lines(self.to_dict())
@@ -100,6 +104,10 @@ def closure_lines(closure):
     if closure["branch_deleted"]:
         lines.append(f"deleted branch {closure['branch']}")
     lines.extend(f"left {item['what']} -- remove it by hand: {item['how']}" for item in closure["left"])
+    if closure.get("delete_remote_branch"):
+        lines.append(
+            f"kept the remote branch of {closure['branch']} -- delete it with `{closure['delete_remote_branch']}`"
+        )
     if closure.get("branch_kept"):
         lines.append(f"kept branch {closure['branch']} -- delete it with `{closure['delete_branch']}`")
     return [sanitize_for_terminal(line) for line in lines]
@@ -446,10 +454,23 @@ def delete_branch(project_root, run_state, merge_commit):
     return []
 
 
+def delete_remote_branch_command(project_root, branch):
+    """The command that deletes the upstream of the local `branch` on its remote, or `None` when the branch has
+    none. Read before the local branch goes: deleting it drops the setting that names the upstream.
+    """
+    upstream = gitops.upstream_of(project_root, branch)
+    if upstream is None:
+        return None
+    remote, remote_branch = upstream
+    return f"git push {shlex.quote(remote)} --delete {shlex.quote(remote_branch)}"
+
+
 def close_worktree(project_root, run_state, integration, merge_commit):
     """After the run is closed: remove its worktree, then delete its branch; each failure is named in the
-    result and never undoes the merge.
+    result and never undoes the merge. The result names the command that deletes the remote branch when the
+    run branch had an upstream.
     """
+    remote_delete = delete_remote_branch_command(project_root, worktrees.run_branch(run_state))
     worktree_left = remove_worktree(project_root, run_state)
     branch_left = delete_branch(project_root, run_state, merge_commit)
     return RunClosure(
@@ -460,6 +481,7 @@ def close_worktree(project_root, run_state, integration, merge_commit):
         worktree_removed=not worktree_left,
         branch_deleted=not branch_left,
         left=[*worktree_left, *branch_left],
+        delete_remote_branch=remote_delete,
     )
 
 
@@ -487,14 +509,18 @@ def mirror_failure_after_cleanup(project_root, run_state, failure):
 def abandon_worktree(project_root, run_state):
     """After a run is closed without a passed definition of done (abandoned, aborted, ended by an outcome):
     remove its worktree without force; the branch always stays. Returns the `RunClosure` as data, with
-    `branch_kept` and `delete_branch`, the command that deletes the branch, which `closure_lines` prints.
+    `branch_kept` and `delete_branch`, the command that deletes the branch, which `closure_lines` prints, and
+    the command that deletes its upstream when it has one.
     """
+    branch = worktrees.run_branch(run_state)
+    remote_delete = delete_remote_branch_command(project_root, branch)
     left = remove_worktree(project_root, run_state)
     closure = RunClosure(
-        branch=worktrees.run_branch(run_state),
+        branch=branch,
         worktree=str(worktrees.run_worktree_path(project_root, run_state.run)),
         worktree_removed=not left,
         left=left,
+        delete_remote_branch=remote_delete,
     )
     return {
         **closure.to_dict(),

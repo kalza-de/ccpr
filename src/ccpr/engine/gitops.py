@@ -270,6 +270,26 @@ def remote_tracking_refs(repo_root, branch):
     return [remote for remote in remotes if _ref_exists(repo_root, f"refs/remotes/{remote}/{branch}")]
 
 
+def upstream_of(repo_root, branch):
+    """`(remote, branch name on that remote)` that the local `branch` follows, from `branch.<branch>.remote` and
+    `branch.<branch>.merge`, when its remote-tracking branch exists; else `None`: no upstream, a local one (remote
+    `.`), or a remote-tracking branch that is gone. Looks only at what is configured and fetched.
+    """
+    remote = _config_value(repo_root, f"branch.{branch}.remote")
+    merge = _config_value(repo_root, f"branch.{branch}.merge")
+    if remote is None or merge is None or remote == "." or not merge.startswith("refs/heads/"):
+        return None
+    upstream_branch = merge.removeprefix("refs/heads/")
+    if not _ref_exists(repo_root, f"refs/remotes/{remote}/{upstream_branch}"):
+        return None
+    return remote, upstream_branch
+
+
+def _config_value(repo_root, key):
+    result = run_git(["git", "-C", str(repo_root), "config", "--get", key], capture_output=True, text=True)
+    return result.stdout.strip() or None if result.returncode == 0 else None
+
+
 def _ref_exists(repo_root, ref):
     result = run_git(["git", "-C", str(repo_root), "rev-parse", "--verify", "-q", ref], capture_output=True, text=True)
     return result.returncode == 0

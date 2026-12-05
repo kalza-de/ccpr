@@ -652,3 +652,26 @@ def test_abandoning_a_run_whose_sprint_worktree_has_uncommitted_work_keeps_it_an
 
     assert [item["what"] for item in outcome.worktree_close["left"]] == [f"the worktree {_wt(project, run_id)}"]
     assert (_wt(project, run_id) / "wip.txt").exists()
+
+
+def test_next_iteration_names_the_remote_delete_of_the_sprint_branch_when_it_has_an_upstream(project, tmp_path):
+    resolution, run_id, decision_id = _sprint_run(project)
+    _commit(_wt(project, run_id), "built.txt")
+    bare = tmp_path / "remote.git"
+    git(tmp_path, "init", "-q", "--bare", str(bare))
+    git(project, "remote", "add", "origin", str(bare))
+    git(_wt(project, run_id), "push", "-q", "-u", "origin", BRANCH)
+
+    outcome = _decide(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert outcome.worktree_close["branch_deleted"] is True
+    assert outcome.worktree_close["delete_remote_branch"] == f"git push origin --delete {BRANCH}"
+
+
+def test_next_iteration_without_an_upstream_has_no_remote_delete(project):
+    resolution, run_id, decision_id = _sprint_run(project)
+    _commit(_wt(project, run_id), "built.txt")
+
+    outcome = _decide(resolution, project, run_id, decision_id, "next-iteration")
+
+    assert "delete_remote_branch" not in outcome.worktree_close

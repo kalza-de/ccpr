@@ -6,7 +6,8 @@ import json
 import shlex
 
 from _cli_engine_test_helpers import ccpr_data_dir, git, run_ccpr
-from _run_worktree_test_helpers import branches, commit_file, project as _project, reach_dod, run_named, start as _start
+from _run_worktree_test_helpers import branches, commit_file, project as _project, push_with_upstream, reach_dod
+from _run_worktree_test_helpers import run_named, start as _start
 from _run_worktree_test_helpers import worktree_of as _wt
 
 
@@ -192,3 +193,42 @@ def test_an_abort_decision_of_a_run_without_a_worktree_prints_what_it_always_did
     plain = run_ccpr(root, "decide", decision, "abort")
     assert plain.returncode == 0, plain.stderr
     assert plain.stdout.splitlines() == [f"run {run_id} closed"]
+
+
+def test_an_abort_decision_names_the_remote_delete(tmp_path):
+    root, run_id, decision = _aborted_run(tmp_path)
+    push_with_upstream(root, run_id)
+    delete = f"git push origin --delete run/{run_id}"
+
+    as_json = run_ccpr(root, "decide", decision, "abort", "--json")
+
+    assert as_json.returncode == 0, as_json.stderr
+    assert json.loads(as_json.stdout)["worktree_close"]["delete_remote_branch"] == delete
+
+
+def test_an_abort_decision_prints_the_remote_delete(tmp_path):
+    root, run_id, decision = _aborted_run(tmp_path)
+    push_with_upstream(root, run_id)
+
+    result = run_ccpr(root, "decide", decision, "abort")
+
+    assert result.returncode == 0, result.stderr
+    assert (
+        f"kept the remote branch of run/{run_id} -- delete it with `git push origin --delete run/{run_id}`"
+        in result.stdout.splitlines()
+    )
+
+
+def test_an_end_outcome_names_the_remote_delete(tmp_path):
+    root = _project(tmp_path, setup=None)
+    run_id = _start(root, "with-outcome")["run"]
+    push_with_upstream(root, run_id)
+    assert run_ccpr(root, "step", "done", "investigate").returncode == 0
+    assert run_ccpr(root, "outcome", "not_reproducible").returncode == 0
+
+    result = run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass", "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["worktree_close"]["delete_remote_branch"] == (
+        f"git push origin --delete run/{run_id}"
+    )

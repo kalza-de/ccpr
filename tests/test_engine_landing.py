@@ -197,3 +197,170 @@ def test_the_way_out_of_a_merge_that_cannot_be_aborted_works_from_the_message_te
     assert run_named(str(raised.value), "git merge --abort").returncode == 0
 
     assert not (root / ".git" / "MERGE_HEAD").exists()
+
+
+# -- the remote branch of a closed run: named when the run branch has an upstream ---------------------------------
+
+
+def _pushed(tmp_path, remote="origin"):
+    """A started run whose branch is pushed to the bare remote `remote` with the upstream set; returns
+    `(root, run_id, run_state)`."""
+    root, run_id, run_state = _started(tmp_path)
+    bare = tmp_path / "bare.git"
+    git(tmp_path, "init", "-q", "--bare", str(bare))
+    git(root, "remote", "add", remote, str(bare))
+    git(root, "push", "-q", "-u", remote, f"run/{run_id}")
+    return root, run_id, run_state
+
+
+def _close(root, run_state):
+    commit_file(worktree_of(root, run_state.run), "own.txt", "own\n")
+    if gitops.upstream_of(root, f"run/{run_state.run}") is not None:
+        git(
+            worktree_of(root, run_state.run), "push", "-q"
+        )  # what the handover did: the upstream has the commits, so `branch -d` may delete
+    integration, merge_commit = landing.merge_run_branch(root, run_state)
+    return landing.close_worktree(root, run_state, integration, merge_commit)
+
+
+def test_upstream_of_names_the_remote_and_the_branch_the_local_branch_follows(tmp_path):
+    root, run_id, _state = _pushed(tmp_path)
+
+    assert gitops.upstream_of(root, f"run/{run_id}") == ("origin", f"run/{run_id}")
+
+
+def test_upstream_of_names_the_real_branch_name_of_the_upstream(tmp_path):
+    root, run_id, _state = _pushed(tmp_path)
+    git(root, "push", "-q", "origin", f"run/{run_id}:refs/heads/handover")
+    git(root, "fetch", "-q", "origin")
+    git(root, "config", f"branch.run/{run_id}.merge", "refs/heads/handover")
+
+    assert gitops.upstream_of(root, f"run/{run_id}") == ("origin", "handover")
+
+
+def test_upstream_of_is_none_without_an_upstream(tmp_path):
+    root, run_id, _state = _started(tmp_path)
+
+    assert gitops.upstream_of(root, f"run/{run_id}") is None
+
+
+@pytest.mark.parametrize("missing", ["remote", "merge"])
+def test_upstream_of_is_none_when_one_half_of_the_setting_is_missing(tmp_path, missing):
+    root, run_id, _state = _pushed(tmp_path)
+    git(root, "config", "--unset", f"branch.run/{run_id}.{missing}")
+
+    assert gitops.upstream_of(root, f"run/{run_id}") is None
+
+
+def test_close_names_remote_delete_when_upstream_set(tmp_path):
+    root, run_id, run_state = _pushed(tmp_path)
+
+    closure = _close(root, run_state)
+
+    assert closure.delete_remote_branch == f"git push origin --delete run/{run_id}"
+    assert closure.to_dict()["delete_remote_branch"] == closure.delete_remote_branch
+    assert f"kept the remote branch of run/{run_id} -- delete it with `git push origin --delete run/{run_id}`" in (
+        closure.lines()
+    )
+
+
+def test_the_named_remote_delete_command_deletes_the_branch_on_the_remote(tmp_path, monkeypatch):
+    from _run_worktree_test_helpers import run_named
+
+    root, run_id, run_state = _pushed(tmp_path)
+    closure = _close(root, run_state)
+    bare = tmp_path / "bare.git"
+    assert f"refs/heads/run/{run_id}" in git(bare, "for-each-ref")
+
+    monkeypatch.chdir(root)
+
+    result = run_named("\n".join(closure.lines()), "git push origin --delete")
+
+    assert result.returncode == 0, result.stderr
+    assert f"refs/heads/run/{run_id}" not in git(bare, "for-each-ref")
+
+
+def test_upstream_read_before_branch_is_deleted(tmp_path):
+    root, run_id, run_state = _pushed(tmp_path)
+
+    closure = _close(root, run_state)
+
+    assert closure.branch_deleted is True
+    assert not gitops.branch_exists(root, f"run/{run_id}")
+    assert closure.delete_remote_branch is not None
+
+
+def test_close_without_upstream_adds_nothing(tmp_path):
+    root, _run_id, run_state = _started(tmp_path)
+
+    closure = _close(root, run_state)
+
+    assert closure.delete_remote_branch is None
+    assert "delete_remote_branch" not in closure.to_dict()
+    assert not any("remote" in line for line in closure.lines())
+
+
+def test_gone_upstream_adds_nothing(tmp_path):
+    root, run_id, run_state = _pushed(tmp_path)
+    git(root, "update-ref", "-d", f"refs/remotes/origin/run/{run_id}")
+
+    closure = _close(root, run_state)
+
+    assert closure.delete_remote_branch is None
+
+
+def test_upstream_remote_dot_adds_nothing(tmp_path):
+    root, run_id, run_state = _started(tmp_path)
+    git(root, "config", f"branch.run/{run_id}.remote", ".")
+    git(root, "config", f"branch.run/{run_id}.merge", "refs/heads/main")
+
+    closure = _close(root, run_state)
+
+    assert closure.delete_remote_branch is None
+
+
+def test_remote_name_with_slash(tmp_path):
+    root, run_id, run_state = _pushed(tmp_path, remote="team/fork")
+
+    closure = _close(root, run_state)
+
+    assert closure.delete_remote_branch == f"git push team/fork --delete run/{run_id}"
+
+
+def test_remote_name_is_shell_quoted(tmp_path):
+    root, run_id, run_state = _pushed(tmp_path, remote="team$fork")
+
+    closure = _close(root, run_state)
+
+    assert closure.delete_remote_branch == f"git push 'team$fork' --delete run/{run_id}"
+
+
+def test_the_remote_delete_line_has_no_terminal_escapes(tmp_path):
+    lines = landing.closure_lines(
+        {
+            "integration_branch": None,
+            "worktree_removed": False,
+            "branch_deleted": False,
+            "left": [],
+            "branch": "run/x",
+            "worktree": "w",
+            "delete_remote_branch": "git push 'o\x1b[2K' --delete run/x",
+        }
+    )
+
+    assert lines and not any("\x1b" in line for line in lines)
+
+
+def test_abandon_names_the_remote_delete_next_to_the_kept_branch(tmp_path):
+    root, run_id, run_state = _pushed(tmp_path)
+
+    closure = landing.abandon_worktree(root, run_state)
+
+    assert closure["delete_remote_branch"] == f"git push origin --delete run/{run_id}"
+    assert closure["branch_kept"] is True
+
+
+def test_abandon_without_upstream_has_no_remote_key(tmp_path):
+    root, _run_id, run_state = _started(tmp_path)
+
+    assert "delete_remote_branch" not in landing.abandon_worktree(root, run_state)

@@ -210,3 +210,17 @@ def reach_landing(root, while_preparing=lambda run_id: None):
     assert run_ccpr(root, "step", "done", "prepare").returncode == 0
     assert run_ccpr(root, "gate-manual", "--judge", "exit[0]=pass").returncode == 0
     return run_id
+
+
+def push_with_upstream(root, run_id, remote="origin"):
+    """Push `run/<run id>` of `root` to a new bare repository next to the project, with the upstream set (what a
+    handover leaves); returns the bare repository's path."""
+    bare = root.parent / "remote.git"
+    git(root.parent, "init", "-q", "--bare", str(bare))
+    git(root, "remote", "add", remote, str(bare))
+    git(worktree_of(root, run_id), "push", "-q", "-u", remote, f"run/{run_id}")
+    return bare
+
+
+def remote_branches(bare):
+    return git(bare, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()

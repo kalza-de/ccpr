@@ -5,7 +5,8 @@ import shlex
 import shutil
 
 from _cli_engine_test_helpers import git, run_ccpr
-from _run_worktree_test_helpers import branches, commit_file, project as _project, run_named, start as _start
+from _run_worktree_test_helpers import branches, commit_file, project as _project, push_with_upstream, remote_branches
+from _run_worktree_test_helpers import run_named, start as _start
 from _run_worktree_test_helpers import worktree_of as _wt
 
 
@@ -119,3 +120,30 @@ def test_the_kept_branch_line_is_free_of_terminal_escapes():
 
     assert lines[-1].startswith("kept branch run/x")
     assert not any("\x1b" in line for line in lines)
+
+
+def test_abandon_output_and_json_name_remote_delete(tmp_path, monkeypatch):
+    root, run_id = _started(tmp_path)
+    bare = push_with_upstream(root, run_id)
+    delete = f"git push origin --delete run/{run_id}"
+
+    result = _abandon(root, run_id, "--json")
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)["worktree_close"]["delete_remote_branch"] == delete
+    monkeypatch.chdir(root)
+    assert run_named(f"`{delete}`", "git push origin --delete").returncode == 0
+    assert f"run/{run_id}" not in remote_branches(bare)
+
+
+def test_abandon_text_names_remote_delete(tmp_path):
+    root, run_id = _started(tmp_path)
+    push_with_upstream(root, run_id)
+
+    result = _abandon(root, run_id)
+
+    assert result.returncode == 0, result.stderr
+    assert (
+        f"kept the remote branch of run/{run_id} -- delete it with `git push origin --delete run/{run_id}`"
+        in result.stdout.splitlines()
+    )
