@@ -34,7 +34,7 @@ The session-start hook exports `CCPR_SESSION_ID`; in a plain terminal it is
 not set. `--run` only matters for commands that act on an existing run:
 `status`, `next`, `step done`, `outcome`, `gate`, `gate-manual`, `decide`, `runs bind`
 and `sprint start|worktree|next-item|run`. Everywhere else it is accepted
-and ignored (`runs`, `runs start`, `runs select`, `runs abandon`, `inbox`,
+and ignored (`runs`, `runs start`, `runs select`, `runs take-over`, `runs abandon`, `inbox`,
 `item`, `milestone`, `roadmap`, `sprint list`).
 
 ### Subcommands
@@ -133,7 +133,7 @@ request in the agent and step texts, not enforced:
 | Commands | Who | How |
 | --- | --- | --- |
 | `decide`, `runs abandon`, `gate-manual`, `config pin-version`, `config permission-mode` | the human only | permission prompt (`ask` rules); `gate-manual` takes the full `--judge` set including `manual` criteria, `gate --judge` refuses a `manual` one |
-| `gate`, `step done`, `outcome`, `runs start\|bind\|select\|land`, `sprint start`, `sprint worktree`, `inbox ingest\|mark-seen\|note\|resolve` | the orchestrator in the main session | request: subagents only read |
+| `gate`, `step done`, `outcome`, `runs start\|bind\|select\|take-over\|land`, `sprint start`, `sprint worktree`, `inbox ingest\|mark-seen\|note\|resolve` | the orchestrator in the main session | request: subagents only read |
 | `sprint run` | the human, in a terminal | request: never from a Claude Code session |
 | `item add`, `item set`, `item note`, `milestone add`, `milestone release` | main session or a human terminal | request |
 | `item ask` | every role | request |
@@ -607,6 +607,12 @@ For a run that builds in a worktree (see [`ccpr runs start`](#ccpr-runs-start)),
 `worktree: <path>` after `run base:` and `--json` has `worktree` with that path. Both are left out
 for any other run.
 
+For an open run whose work item is assigned to someone other than your tracker login, `--json` has
+`work_item.ownership_warning` and the text a line before the `work item:` line (next to `mirror_notice`). It names the
+assignee and `ccpr runs take-over <run-id>`, because the run may be in use in another clone (see
+[handover](handover.md)). It is left out for a closed run, an unassigned item, an unknown login (the files provider has
+none) and a tracker error (the `unavailable` notice stays). The session-start hook makes no tracker call and shows no such warning.
+
 For a run whose sprint lives in its own worktree (see [`ccpr sprint start`](#ccpr-sprint-start)), the text has the line
 `sprint worktree: <path>` after `run base:` and `--json` has `sprint_worktree` with that path. Both are left out
 while the run has no sprint worktree.
@@ -621,7 +627,7 @@ pull brings in during the run, are not in it. For a run whose sprint lives in it
 `sprint/<name>` that the branch checked out in the main checkout does not reach (`head` is
 `refs/heads/sprint/<name>`), so a base that `ccpr runs land` merged into the sprint branch is not in it either. When
 the main checkout is on a detached HEAD or has a `run/*`, `sprint/*` or `item/*` branch checked out, or when
-the run branch of a run in a worktree, or the sprint branch of a sprint in its worktree, does not exist, the range cannot be determined: `ccpr status` still exits `0`
+the run branch of a run in a worktree, or the sprint branch of a sprint in its worktree, does not exist (for a run branch that exists only as a remote-tracking branch, such as after a handover, the way out is `ccpr runs take-over <run-id>`; without one it is the `git reflog` restore), the range cannot be determined: `ccpr status` still exits `0`
 and shows everything else, `--json` has `review_range` as `null` and `review_range_error` with the reason and the
 way out, and the text has `review range: cannot be determined -- <reason and way out>` in place of the range.
 A run without a worktree is not affected.
@@ -735,6 +741,41 @@ ccpr runs select [--project <dir>] [--json] <run-id>
 
 Binds this session to an open run. Needs `CCPR_SESSION_ID` (else exit `2`); an
 unknown or closed run is an error. Writes only the local binding, no commit.
+
+### `ccpr runs take-over`
+
+```
+ccpr runs take-over [--project <dir>] [--json] <run-id>
+```
+
+Continues an open run that builds in a worktree in this clone, typically one handed over from another clone (see
+[handover](handover.md)). `<run-id>` is required, never auto-selected. In this order:
+
+1. The worktree `.ccpr-worktrees/<run-id>`: on the local branch `run/<run-id>` if it exists; else, when exactly one
+   remote-tracking branch `<remote>/run/<run-id>` exists, on a new local branch that tracks it; a worktree that is
+   registered on `run/<run-id>` already is used as it is.
+2. `commands.setup` runs in a new worktree and in a reused one (with the warning of `runs start` when there is no setup
+   command). A failing setup or an interrupt removes the worktree and only a branch this command created; a local
+   `run/<run-id>` that existed before stays, and a reused worktree is never removed.
+3. The session is bound when `CCPR_SESSION_ID` is set, like `runs select`; without it nothing is bound and the
+   command still works.
+4. For a run with a work item, the item is set `in-progress` and assigned to your tracker login. A tracker failure then
+   leaves the worktree and names `ccpr item set <id> --state in-progress`, which repairs both. With the files provider
+   there is no login: the output says `none set`.
+
+It writes no run state, makes no commit, and never fetches or pushes. It refuses, with nothing changed: an unknown or
+closed run, a run without `worktree: true`, a run whose sprint lives in a sprint worktree, a run the installed ccpr
+cannot continue, `.ccpr-worktrees/` not ignored by git, a worktree in the old location, a path that exists but is not a
+worktree or is one on another branch, `run/<run-id>` checked out in another worktree, no local and no remote-tracking
+branch (names `git fetch`), a local branch that differs from its remote-tracking branch (behind, ahead or diverged:
+the message names the git command for that case), a branch on several remotes (names them) and, like every writing
+command, a main checkout with a `run/*`, `sprint/*` or `item/*` branch checked out or git in the middle of an
+operation.
+
+Text output: `took over <run summary>`, `worktree: <path>`, `branch: <name> (<where from>)` and `assignee: <login>`.
+`--json` has the run's view plus `branch`, `source` (`existing-worktree`, `local-branch` or `remote-branch`), `remote`
+(the remote of the remote-tracking branch, else `null`), `session` (the bound session id or `null`), `assignee` (the
+login or `null`) and `warning` (only when there is one, for example no setup command).
 
 ### `ccpr runs bind`
 
@@ -856,7 +897,8 @@ leaves behind: [ending a run](ending-a-run.md).
 A run that builds in a worktree has its worktree removed after the close, with `git worktree remove` and no
 `--force`: a worktree with uncommitted or untracked files stays, and the output names it with the command that removes
 it by hand. The branch `run/<run id>` always stays, so built work is not lost, and the output names it with the command
-`git branch -D run/<run id>` that deletes it. Nothing is merged. `--json` has `worktree_close` with the fields
+`git branch -D run/<run id>` that deletes it, and, when the branch has an upstream, the command that deletes the remote
+branch (`delete_remote_branch`, as for [a closed run](#closing-a-run-in-a-worktree)). Nothing is merged. `--json` has `worktree_close` with the fields
 described under [closing a run in a worktree](#closing-a-run-in-a-worktree), plus `branch_kept` (`true`) and
 `delete_branch` (the command). A run without a worktree prints as before.
 
@@ -1035,7 +1077,14 @@ The plain output of `ccpr gate` and `ccpr decide` has one line per fact: `merged
 branch> (<commit>)` or `nothing to merge: ...`, `removed worktree <path>`, `deleted branch run/<run id>` and
 `left <what> -- remove it by hand: <how>`. `--json` has `worktree_close` with `branch`, `worktree`,
 `integration_branch`, `merge_commit` (`null` when nothing was merged), `worktree_removed`, `branch_deleted` and `left`
-(each with `what` and `how`). The key is left out for a run without a worktree.
+(each with `what` and `how`), and `delete_remote_branch` when the run branch has an upstream (see below). The key
+`worktree_close` is left out for a run without a worktree.
+
+When `run/<run id>` has an upstream when the run closes (a handover or a push with `-u` sets one), the plain output
+ends with ``kept the remote branch of run/<run id> -- delete it with `git push <remote> --delete <branch>` `` with the
+real remote and branch name, and `worktree_close` has `delete_remote_branch` with the command. The upstream is read
+before the local branch is deleted; ccpr never deletes the remote branch itself. Nothing is added without an upstream
+or when the remote-tracking branch is gone.
 
 `ccpr decide <id> abort` and a passed phase gate with an ending outcome (`end:`, `handoff:`) close a run in a
 worktree like [`ccpr runs abandon`](#ccpr-runs-abandon): nothing is merged, the worktree is removed without

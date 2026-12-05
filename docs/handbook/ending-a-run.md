@@ -143,6 +143,10 @@ to. That is not an error; the session reads as unbound.
 Use `ccpr runs`, then `ccpr runs select <run-id>` (main session; needs
 `CCPR_SESSION_ID`, exported by the session-start hook), or `--run <id>`.
 
+A run that was pushed from another clone shows up here the same way, but has no worktree in this clone: `ccpr status`
+then says that the run branch exists only as a remote-tracking branch. Continue it with
+`ccpr runs take-over <run-id>` ([handover](handover.md)), which makes the worktree and binds the session.
+
 ## 3. Ending a run
 
 A run ends in exactly one of the ways below. There is deliberately no
@@ -178,9 +182,10 @@ tried.
 - A passed definition of done merges `run/<run id>` into the integration branch before the close commit, then removes
   the worktree and deletes the branch. A merge that fails leaves the run open and the merge aborted. A worktree or
   branch that cannot be removed stays and is named; the merge is never undone. Details and the output:
-  [commands](commands.md#closing-a-run-in-a-worktree).
+  [commands](commands.md#closing-a-run-in-a-worktree). When the branch has an upstream (the run was pushed or
+  handed over), the output also names `git push <remote> --delete run/<run id>`; ccpr leaves the remote branch to you.
 - `ccpr runs abandon` removes the worktree unless it holds uncommitted work and always keeps `run/<run id>`; the output
-  names the branch and the command that deletes it.
+  names the branch and the command that deletes it, and the remote branch's delete command when it has an upstream.
 - `ccpr decide ... abort` and an ending outcome (`end:`, `handoff:`) close a run in a worktree like `ccpr runs
   abandon`: the worktree is removed unless it holds uncommitted work, `run/<run id>` is kept and the output names the
   command that deletes it.
@@ -435,6 +440,7 @@ error (exit 2).
 | is in progress (merge, rebase, ...) | Finish or abort the git operation |
 | unresolved conflicts in | Resolve and `git add` |
 | multiple open runs | `ccpr runs select <id>` or `--run <id>` |
+| exists as ... only; continue the run in this clone with | `ccpr runs take-over <id>` |
 | several open runs have a sprint | `--run <id>` (`ccpr sprint run` only) |
 | could not be committed ... run ccpr inbox ingest again | Run `ccpr inbox ingest` again |
 | the start may have been interrupted before the tracker was updated | `ccpr item set <id> --state in-progress` |

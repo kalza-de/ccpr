@@ -206,5 +206,8 @@ decisions behind that.
 - Step texts that name `run_base..HEAD` or `iteration_base..HEAD` change to
   the new ranges: the review phase (`manifest.md`, `review.md`), the
   holistic review, `p5-sprint` and every other user found when this is built.
+- A run can be continued in another clone: after the human pushes `main` and `run/<run-id>`,
+  `ccpr runs take-over <run-id>` makes the worktree there from the branch. ccpr pushes and fetches nothing; the
+  remote branch outlives the landing, and the close output names the command that deletes it.
 - ADR 0012 describes the sprint branch in the main checkout; that part becomes
   history with decision 7.
