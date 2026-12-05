@@ -262,6 +262,19 @@ def branch_exists(repo_root, branch):
     return result.returncode == 0
 
 
+def remote_tracking_refs(repo_root, branch):
+    """The names of the remotes that have a remote-tracking branch `branch` (`refs/remotes/<remote>/<branch>`),
+    in the order `git remote` lists them. Looks only at refs already fetched; nothing is contacted.
+    """
+    remotes = run(repo_root, ["remote"]).splitlines()
+    return [remote for remote in remotes if _ref_exists(repo_root, f"refs/remotes/{remote}/{branch}")]
+
+
+def _ref_exists(repo_root, ref):
+    result = run_git(["git", "-C", str(repo_root), "rev-parse", "--verify", "-q", ref], capture_output=True, text=True)
+    return result.returncode == 0
+
+
 def ensure_valid_branch_name(repo_root, branch):
     """Refuse a name `git check-ref-format --branch` rejects. Raises `GitError`."""
     valid = run_git(

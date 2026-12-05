@@ -4,6 +4,7 @@ so what other runs land on the integration branch, or a pull brings in, is not i
 """
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -355,3 +356,63 @@ def test_status_prints_the_warning_without_terminal_control_characters(tmp_path,
     assert exit_code == 0
     assert "review range warning: warn" in out
     assert "\x1b" not in out and "\x07" not in out
+
+
+def _clone_with_only_the_remote_run_branch(tmp_path, run_id, root):
+    """A bare `origin` holding `main` and `run/<run id>` of `root`, and a clone of it that has the remote-tracking
+    branch `origin/run/<run id>` but no local `run/<run id>` branch."""
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "clone", "-q", "--bare", str(root), str(origin))
+    git(root, "remote", "add", "origin", str(origin))
+    git(root, "push", "-q", "origin", "main", f"run/{run_id}")
+    clone = tmp_path / "receiving-clone"
+    git(tmp_path, "clone", "-q", str(origin), str(clone))
+    assert "run/" not in git(clone, "branch", "--list", "run/*")
+    return clone
+
+
+def test_missing_local_run_branch_with_remote_tracking_names_take_over(tmp_path):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    clone = _clone_with_only_the_remote_run_branch(tmp_path, run_id, root)
+
+    payload, plain = _undeterminable(clone, run_id)
+
+    assert payload["review_range"] is None
+    assert f"`ccpr runs take-over {run_id}`" in payload["review_range_error"]
+    assert f"origin/run/{run_id}" in payload["review_range_error"]
+    assert "git reflog" not in payload["review_range_error"]
+    assert f"review range: cannot be determined -- {payload['review_range_error']}" in plain.splitlines()
+
+
+def test_missing_run_branch_without_remote_keeps_reflog_way_out(tmp_path):
+    root = _project(tmp_path)
+    run_id = _start(root)["run"]
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "clone", "-q", "--bare", str(root), str(origin))
+    git(root, "remote", "add", "origin", str(origin))
+    git(root, "worktree", "remove", "--force", str(_wt(root, run_id)))
+    git(root, "branch", "-D", f"run/{run_id}")
+
+    message = _undeterminable(root, run_id)[0]["review_range_error"]
+
+    assert "`git reflog` lists the commit" in message
+    assert "take-over" not in message
+
+
+def test_sprint_branch_missing_never_names_take_over(tmp_path):
+    root = _project(tmp_path)
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "clone", "-q", "--bare", str(root), str(origin))
+    git(root, "remote", "add", "origin", str(origin))
+    git(root, "branch", "sprint/alpha")
+    git(root, "push", "-q", "origin", "sprint/alpha")
+    git(root, "fetch", "-q", "origin")
+    git(root, "branch", "-D", "sprint/alpha")
+    state = SimpleNamespace(run="change-0001", run_base=None, worktree=False, sprint_worktree=True, sprint="alpha")
+
+    with pytest.raises(worktrees.RunBranchMissingError) as raised:
+        worktrees.review_range(root, state)
+
+    assert "git reflog" in str(raised.value)
+    assert "take-over" not in str(raised.value)

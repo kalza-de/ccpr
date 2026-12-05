@@ -162,11 +162,24 @@ def review_range(project_root, run_state):
     integration = _integration_branch(project_root)
     branch = checkout.branch
     if not gitops.branch_exists(project_root, branch):
-        raise RunBranchMissingError(
-            f"the branch {branch} of run {run_state.run} does not exist, so its review range cannot be determined -- "
-            f"restore it with `git branch {branch} <last commit of the run>` (`git reflog` lists the commit)"
-        )
+        raise RunBranchMissingError(_missing_branch_reason(project_root, run_state, branch))
     return ReviewRange(_head_ref(integration), _head_ref(branch))
+
+
+def _missing_branch_reason(project_root, run_state, branch):
+    """Why the review range of a run whose `branch` is missing cannot be determined, with the way out: a run
+    in its own worktree whose branch only exists as a remote-tracking branch (handed over from another clone)
+    is continued with `ccpr runs take-over`, any other run restores the branch from the reflog.
+    """
+    cannot = f"the branch {branch} of run {run_state.run} does not exist, so its review range cannot be determined -- "
+    remotes = gitops.remote_tracking_refs(project_root, branch) if run_state.worktree else []
+    if remotes:
+        held_by = ", ".join(f"{remote}/{branch}" for remote in remotes)
+        return (
+            f"{cannot}it exists as {held_by} only; continue the run in this clone with "
+            f"`ccpr runs take-over {run_state.run}`"
+        )
+    return f"{cannot}restore it with `git branch {branch} <last commit of the run>` (`git reflog` lists the commit)"
 
 
 def review_range_or_reason(project_root, run_state):
