@@ -239,6 +239,16 @@ class RunWorktree:
     branch: str
     integration_branch: str
     setup: dict | None = None  # None without `commands.setup`, else {"command", "status": "ok"}
+    branch_created: bool = True  # False for a branch that was there before (`remove_run_worktree` keeps it)
+
+
+@dataclass(frozen=True)
+class TakenOverWorktree(RunWorktree):
+    """What `take_over_run_worktree` found or made: `source` is `existing-worktree`, `local-branch` or
+    `remote-branch`, `remote` the remote of the remote-tracking branch a `remote-branch` was made from."""
+
+    source: str = "local-branch"
+    remote: str | None = None
 
 
 @dataclass(frozen=True)
@@ -361,9 +371,18 @@ def _create_worktree(project_root, run_id, branch, setup_command, setup_timeout,
         raise WorktreeError(f"branch {branch} already exists -- {way_out}")
 
     created = RunWorktree(str(path), branch, integration)
+    add = ["worktree", "add", "-b", branch, str(path), _head_ref(integration)]
+    return _add_and_set_up(project_root, created, add, setup_command, setup_timeout, after_setup_failure)
+
+
+def _add_and_set_up(project_root, created, add_args, setup_command, setup_timeout, after_setup_failure):
+    """`git <add_args>` (a `worktree add` of `created`), then the setup. A failure after the add, an interrupt
+    included, removes what `created` says was made (`_removal_outcome`); a refusal of the add itself removes nothing.
+    Returns `created` with the setup result."""
+    path = created.worktree
     setup_started = False
     try:
-        gitops.run(project_root, ["worktree", "add", "-b", branch, str(path), _head_ref(integration)])
+        gitops.run(project_root, add_args)
         if setup_command is None:
             return created
         setup_started = True
@@ -378,6 +397,115 @@ def _create_worktree(project_root, run_id, branch, setup_command, setup_timeout,
     return dataclasses.replace(created, setup=setup)
 
 
+def take_over_run_worktree(project_root, run_id, setup_command=None, setup_timeout=DEFAULT_SETUP_TIMEOUT_SECONDS):
+    """Continue the run `run_id` in this clone: make `<project>/.ccpr-worktrees/<run_id>` a worktree on the
+    existing branch `run/<run_id>`, or, when only a remote-tracking branch of it exists (the run was handed over from
+    another clone and fetched), on a new local branch that tracks it, and run `setup_command` in it. A registered
+    worktree on the run branch is reused as it is (only the setup runs). Never fetches or pushes.
+
+    Refuses, with nothing changed (`WorktreeError`): a path that is not a worktree or one on another branch, a run
+    branch checked out elsewhere, no branch at all (names `git fetch`), a local branch that differs from its
+    remote-tracking branch (names the command for behind, ahead or diverged), several remotes holding the branch,
+    a worktree in the old location, a directory git does not ignore, a detached main checkout. A failing setup or an
+    interrupt removes the worktree and only a branch this call created before it raises `WorktreeSetupError`, which
+    says so.
+    """
+    _require_plain_name(run_id, "run id")
+    require_current_location(project_root, run_id)
+    require_worktrees_ignored(project_root, run_id)
+    integration = _integration_branch(project_root)
+    branch = f"{gitops.RUN_BRANCH_PREFIX}{run_id}"
+    path = run_worktree_path(project_root, run_id)
+    again = f"run `ccpr runs take-over {run_id}` again"
+    registered = _registered_worktrees(project_root)
+
+    if path.resolve() in registered:
+        return _reuse_registered_worktree(
+            project_root, path, registered[path.resolve()], branch, integration, again, (setup_command, setup_timeout)
+        )
+    _refuse_anything_at(path, project_root, _REMOVE_IT)
+    for other, checked_out in registered.items():
+        if checked_out == branch:
+            raise WorktreeError(
+                f"branch {branch} is checked out in another worktree, {other} -- remove that worktree "
+                f"(`git worktree remove {shlex.quote(str(other))}`) or switch it to another branch, then {again}"
+            )
+
+    remotes = gitops.remote_tracking_refs(project_root, branch)
+    if gitops.branch_exists(project_root, branch):
+        for remote in remotes:
+            _refuse_when_different(project_root, branch, remote, again)
+        created = TakenOverWorktree(str(path), branch, integration, branch_created=False)
+        add = ["worktree", "add", str(path), branch]
+    elif not remotes:
+        raise WorktreeError(
+            f"there is no branch {branch} here, neither local nor remote-tracking -- fetch it from the remote the run "
+            f"was handed over to with `git fetch`, then {again}"
+        )
+    elif len(remotes) > 1:
+        choices = " or ".join(f"`git branch {branch} {remote}/{branch}`" for remote in remotes)
+        raise WorktreeError(
+            f"{branch} exists on several remotes ({', '.join(f'{remote}/{branch}' for remote in remotes)}) -- "
+            f"create the local branch from the right one with {choices}, then {again}"
+        )
+    else:
+        remote = remotes[0]
+        created = TakenOverWorktree(
+            str(path), branch, integration, branch_created=True, source="remote-branch", remote=remote
+        )
+        add = ["worktree", "add", "--track", "-b", branch, str(path), f"refs/remotes/{remote}/{branch}"]
+    return _add_and_set_up(project_root, created, add, setup_command, setup_timeout, again)
+
+
+def _refuse_when_different(project_root, branch, remote, again):
+    """Refuse a local `branch` whose commit is not the one of `remote/branch`, with the command for its case."""
+    remote_ref = f"{remote}/{branch}"
+    local_tip = gitops.run(project_root, ["rev-parse", f"refs/heads/{branch}"])
+    remote_tip = gitops.run(project_root, ["rev-parse", f"refs/remotes/{remote_ref}"])
+    if local_tip == remote_tip:
+        return
+    differ = f"{branch} and {remote_ref} point to different commits"
+    quoted_remote = shlex.quote(remote)
+    if gitops.is_ancestor(project_root, local_tip, remote_tip):
+        raise WorktreeError(
+            f"{differ}; the local branch is behind -- bring it up with `git branch -f {branch} {remote_ref}`, "
+            f"then {again}"
+        )
+    if gitops.is_ancestor(project_root, remote_tip, local_tip):
+        raise WorktreeError(
+            f"{differ}; the local branch is ahead -- push it first with `git push {quoted_remote} {branch}`, "
+            f"then {again}"
+        )
+    raise WorktreeError(
+        f"{differ}; they have diverged -- see the difference with `git log --left-right --oneline "
+        f"{branch}...{remote_ref}`, then a human merges or resets the local branch, and {again}"
+    )
+
+
+def _reuse_registered_worktree(project_root, path, occupant, branch, integration, again, setup):
+    """The worktree registered at `path` is the run's when it has `branch` checked out; only its setup runs, and a
+    failing setup removes nothing, since take-over made nothing."""
+    if occupant != branch:
+        raise WorktreeError(
+            f"{path} is a worktree on {_describe_checkout(occupant)}, not on branch {branch} -- a human must look"
+        )
+    if not path.is_dir():
+        raise WorktreeError(
+            f"{path} is registered as a worktree but its directory is missing -- "
+            "`git worktree prune` forgets it, then " + again
+        )
+    reused = TakenOverWorktree(str(path), branch, integration, branch_created=False, source="existing-worktree")
+    setup_command, setup_timeout = setup
+    if setup_command is None:
+        return reused
+    try:
+        return dataclasses.replace(reused, setup=run_setup(path, setup_command, setup_timeout))
+    except WorktreeSetupError as exc:
+        raise WorktreeSetupError(
+            f"{exc}\nnothing was removed: the worktree and its branch were there already -- fix the setup, then {again}"
+        ) from exc
+
+
 def remove_run_worktree(project_root, created):
     """Remove the worktree directory and the branch `create_run_worktree` made (`created` is its result).
 
@@ -385,12 +513,15 @@ def remove_run_worktree(project_root, created):
     """
     path, branch = created.worktree, created.branch
     failures = []
-    for args in (["worktree", "remove", "--force", path], ["branch", "-D", branch]):
+    removals = [["worktree", "remove", "--force", path]]
+    if created.branch_created:
+        removals.append(["branch", "-D", branch])
+    for args in removals:
         try:
             gitops.run(project_root, args)
         except gitops.GitError as exc:
             failures.append(str(exc))
-    left = _what_is_left(project_root, path, branch)
+    left = _what_is_left(project_root, path, branch if created.branch_created else None)
     if left:
         raise WorktreeError(
             f"the run's worktree could not be removed completely ({'; '.join(failures)}) -- still there: "
@@ -403,6 +534,10 @@ def _removal_outcome(project_root, created, after_setup_failure):
         remove_run_worktree(project_root, created)
     except WorktreeError as exc:
         return str(exc)
+    if not created.branch_created:
+        return (
+            f"the worktree was removed, the branch {created.branch} stays -- fix the setup, then {after_setup_failure}"
+        )
     return f"the worktree and branch were removed -- fix the setup, then {after_setup_failure}"
 
 
@@ -413,7 +548,7 @@ def _what_is_left(project_root, path, branch):
         left.append((f"the directory {path}", f"delete the directory {path}"))
     if Path(path).resolve() in _registered_worktrees(project_root):
         left.append(("its registration as a git worktree", "run `git worktree prune`"))
-    if gitops.branch_exists(project_root, branch):
+    if branch is not None and gitops.branch_exists(project_root, branch):
         left.append((f"branch {branch}", f"run `git branch -D {branch}`"))
     return left
 
