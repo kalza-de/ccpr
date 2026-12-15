@@ -5,8 +5,9 @@ counts and lenient about the rest: every `assistant` line is a counted entry and
 below, else the read fails naming the file, the line and the Claude Code version (never the content);
 entries of any other type are not counted and are only looked at for their time and for whether a human
 wrote them. A `user` entry without an `origin` that is flagged `isMeta` or `isCompactSummary` is Claude
-Code's own bookkeeping before a human's entry and is no event at all. A line that is not a JSON object fails too, except the last line of a file that has no line
-ending and does not parse: it is still being written.
+Code's own bookkeeping before a human's entry and is no event at all. A line that is not a JSON object
+fails too, except the last line of a file that has no line ending and does not parse: it is still being
+written.
 
 Counted per message id, not per line: one assistant message is often written as several lines that
 repeat its usage, so per field the largest value counts, and a tool call counts once per `tool_use` id,

@@ -108,6 +108,98 @@ def test_a_result_that_names_the_run_for_another_tool_call_is_not_a_start(projec
     assert _found(project) == []
 
 
+def _call_with_result(project, command, result, session="session-1"):
+    entries = [_call(command, "c-1"), result_entry(2, "c-1")]
+    entries[1]["message"]["content"][0]["content"] = [{"type": "text", "text": result}]
+    _session(project, session, entries)
+
+
+def _run_field(run, indent=2):
+    return f'{{\n{" " * indent}"run": "{run}",\n{" " * indent}"phase": "plan"\n}}'
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ccpr step done plan --json",
+        "ccpr gate --json --judge 'exit[0]=pass'",
+        "ccpr runs land --json",
+        "ccpr gate-manual --json --judge x=pass",
+        "ccpr outcome bug --json",
+        "ccpr decide d1 retry --json",
+        "ccpr runs select --json",
+        "ccpr runs select",
+        "cd /somewhere && ccpr step done plan --json",
+    ],
+)
+def test_a_changing_call_without_a_run_whose_result_names_the_run_is_matched(project, command):
+    _call_with_result(project, command, _run_field(RUN))
+
+    assert _found(project) == ["session-1"]
+
+
+def test_a_changing_call_without_a_run_whose_result_is_a_plain_string_is_matched(project):
+    entries = [_call("ccpr step done plan --json", "c-1"), result_entry(2, "c-1")]
+    entries[1]["message"]["content"][0]["content"] = _run_field(RUN)
+    _session(project, "session-1", entries)
+
+    assert _found(project) == ["session-1"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "ccpr step done plan --run change-ffff --json",
+        "ccpr step done plan --run=change-ffff --json",
+        "ccpr runs select change-ffff --json",
+        "ccpr runs take-over change-ffff --json",
+        "ccpr runs abandon change-ffff --json",
+        "ccpr step done plan --run",
+    ],
+)
+def test_a_call_that_names_another_run_is_not_matched_through_its_result(project, command):
+    _call_with_result(project, command, _run_field(RUN))
+
+    assert _found(project) == []
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        _run_field("change-ffff"),
+        _run_field(RUN, indent=4),
+        f'[\n  {{\n    "run": "{RUN}"\n  }}\n]',
+        f"commit abc\n\n    chore(ccpr): {RUN} close",
+        f'  "run": "{RUN}-2",',
+        f'text "run": "{RUN}"',
+        f'  "item": "{RUN}"',
+        "  run: " + RUN,
+    ],
+)
+def test_a_result_that_does_not_carry_the_top_level_run_field_of_the_run_is_not_matched(project, result):
+    _call_with_result(project, "ccpr step done plan --json", result)
+
+    assert _found(project) == []
+
+
+@pytest.mark.parametrize("command", ["ccpr status --json", "ccpr runs --json", "git log", f"cat {RUN}.json"])
+def test_a_call_that_does_not_change_the_run_is_not_matched_through_its_result(project, command):
+    _call_with_result(project, command, _run_field(RUN))
+
+    assert _found(project) == []
+
+
+def test_a_result_of_another_tool_call_with_the_run_field_is_not_matched(project):
+    entries = [
+        _call("ccpr step done plan --json", "c-1"),
+        result_entry(2, "c-2"),
+    ]
+    entries[1]["message"]["content"][0]["content"] = _run_field(RUN)
+    _session(project, "session-1", entries)
+
+    assert _found(project) == []
+
+
 @pytest.mark.parametrize(
     "command",
     [

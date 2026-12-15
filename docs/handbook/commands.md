@@ -890,7 +890,8 @@ paths, never transcript text. `--json` has the same numbers: `run`, `complete`, 
 local file per run and session under `<git common dir>/ccpr/run-sessions/`, kept after the run closes
 ([storage](storage.md#c-local-only)). A run started before ccpr wrote these notes has none; its sessions are found
 through the `ccpr` calls that name it in the project's transcripts (`step`, `outcome`, `gate`, `gate-manual`, `decide`,
-`sprint`, `runs select|take-over|abandon|land|bind` with the run id, or a `runs start` whose result names it). The
+`sprint`, `runs select|take-over|abandon|land|bind` with the run id, a `runs start` whose result names it, or one of
+these calls without a run whose `--json` result has the run id as its top-level `run` field). The
 transcripts are read from `projects/` in `$CLAUDE_CONFIG_DIR` when that is set and not empty, else in Claude Code's
 default directory in your home directory (the rule `sprint run` uses for Claude Code's `.claude.json`); that Claude
 Code puts its transcripts there is assumed from the variable's name and was not verified. A session's subagents are read
@@ -921,8 +922,8 @@ counted; the main session's span includes waiting for its subagents, and the age
 time and waiting for a human as such; a permission prompt, which looks like a running tool and counts as active; a
 machine asleep during a task (active); a background task that runs while the next event is human input (counted
 as waiting); another run in the same session at the same time (counted in both); transcripts on other machines (a
-run handed over between machines is measured in part on each); sessions that continued an older run without naming it,
-and the item sessions of an older sprint run; billing (the token counts are Claude Code's own). Human input is
+run handed over between machines is measured in part on each); sessions that continued an older run without naming it
+and without `--json`, and the item sessions of an older sprint run; billing (the token counts are Claude Code's own). Human input is
 recognised by the `origin` Claude Code writes; a version without it shows the waiting as active time.
 
 ### `ccpr runs abandon`

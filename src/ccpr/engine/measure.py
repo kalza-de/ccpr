@@ -43,8 +43,9 @@ NOT_MEASURED = (
     "subagents. An agent has no wall time.",
     "Another run in the same session at the same time is counted in both runs.",
     "Only transcripts on this machine are read: a run handed over between machines is measured in part on each.",
-    "A run started before sessions were recorded is matched through `ccpr` calls that name it in the project's "
-    "transcripts: a session that continued it without naming it is missed, and so are the item sessions of "
+    "A run started before sessions were recorded is matched through `ccpr` calls that name it, or whose "
+    "`--json` result carries its id as the `run` field, in the project's transcripts: a session that "
+    "continued it without naming it and without `--json` is missed, and so are the item sessions of "
     "an older sprint run.",
     "Token counts are what Claude Code writes into its transcripts, not billing; a tool call is a tool_use "
     "block, counted whether or not it succeeded.",
